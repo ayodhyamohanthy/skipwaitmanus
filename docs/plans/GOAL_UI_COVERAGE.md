@@ -161,7 +161,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/admin/schema` | `pages/AdminSchema` | `D-048-p3-admin-ops` | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/smoke` | `pages/AdminSmoke` | `D-048-p3-admin-ops` | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/money-check` | `pages/AdminMoneyCheck` | `D-048-p3-admin-money` (D-167) | D-048-p3-admin-money: to be added by its lane packet |
-| `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | D-048-p3-admin-ops: to be added by its lane packet |
+| `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | ADMIN-skippie-goal: goal page built (D-528); captures and exact-SHA acceptance owed |
 | `/admin/feedback` | `pages/goal/admin/GoalAdminFeedback` | `FEEDBACK-admin-ui` | FEEDBACK-admin-ui: goal page built behind `GIVE_FEEDBACK_ENABLED = false` (D-472); captures and exact-SHA acceptance owed by `FEEDBACK-release` |
 | `/admin/open-referrals` | `pages/goal/admin/GoalAdminOpenReferrals` | `OPEN-metrics` | OPEN-metrics: private supplied-snapshot admin panel, released by `OPEN-release` (D-425, D-497, `OPEN_TO_REFERRALS_ENABLED = true`; false is the rollback); 1280/390 captures in `design/goal-ui/captures/open-to-referrals/` |
 | `/components` | — | none: DEV-only showcase, never shipped | — |
@@ -270,6 +270,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/UnifiedInbox.tsx`: `inbox/InboxThreadList.tsx`
 - `pages/Verify.tsx`: `verify/VerifyPanels.tsx`
 - `pages/Work.tsx`: `profile/AddWorkSheet.tsx`, `profile/WorkCard.tsx`
+- `pages/goal/settings/PrivacySection.tsx` (row `RSEARCH-seeker-ui`, D-460/D-475; goal-native find-me opt-in, exclusions and anonymous Interests list mounted only while the shared switch is on): `offers/FindMeOptIn.tsx`, `offers/FindMeInterests.tsx`
 
 ## 5. Components nothing imports (retire, do not redesign)
 `DisplayPrefsSync.tsx`, `ReferrerCreditsCard.tsx`, `ReferrerFastTrackCard.tsx`, `RequestStatusTimeline.tsx`, `requests/RequestRow.tsx` and `requests/RequestSummary.tsx` had no importer under `client/src/pages/` on `dd849c48`. `D-048-K-kit` re-checks each with `git grep`, including imports from `App.tsx`, `main.tsx` and tests, and deletes it only if it is still unused.

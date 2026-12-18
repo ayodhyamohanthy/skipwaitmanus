@@ -4384,24 +4384,165 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "architect",
+      "packet": "docs/plans/ALERTS-channels.md",
+      "syncedTo": "D-571",
+      "status": "todo",
       "epic": "FIRSTVISIT-fixes",
       "id": "ALERTS-channels",
       "title": "Alerts beyond email: Slack/Teams, WhatsApp (paid: owner approves spend)",
       "tier": 1,
       "lane": "alerts-channels",
       "branch": "agent/queue/alerts-channels",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/FIRSTVISIT-fixes.md",
-        "docs/plans/assignments.json",
-        "docs/DECISIONS.md",
-        "docs/KIT_V4_BUILD_PLAN.md",
-        "AGENTS.md"
+      "dependsOn": [
+        "ALERTS-channels-contracts",
+        "ALERTS-channels-migration"
       ],
-      "note": "Packet §2d (7). Architect; D-031/D-428."
+      "owns": [
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/alertChannelsStore.ts",
+        "server/alertChannelsRoutes.ts",
+        "server/alertChannelsDelivery.ts",
+        "server/whatsappAlertDelivery.ts",
+        "server/whatsappAlertWebhook.ts",
+        "server/alertChannels.test.ts",
+        "server/whatsappAlertDelivery.test.ts",
+        "server/whatsappAlertWebhook.test.ts",
+        "server/seekerJobAlertsSweep.ts",
+        "server/seekerJobAlerts.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "server/_core/index.ts",
+        "server/configContract.test.ts",
+        ".env.example",
+        "wrangler.jsonc",
+        "src/worker.ts",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/ALERTS-channels.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 1 backend build row: encrypted alertChannelDestinations/alertChannelDeliveries store (blind lookup for STOP and duplicate prevention), ownership-scoped /api/alert-channels routes behind ALERTS_CHANNELS_ENABLED, Slack and Microsoft Teams delivery in the existing seeker-alerts-digest sweep, WhatsApp Business Cloud API sender + E.164 code verification + signed STOP webhook + WHATSAPP_MONTHLY_MESSAGE_CAP hard stop and owner-gated provider keys (token, phone id, app secret, webhook verify token, alert/verify template names) behind WHATSAPP_ALERTS_ENABLED, privacy erasure, env/config contract and fake-transport tests; both switches stay false; no session spends. Existing email digest, referrer Slack and Web Push stay unchanged."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ALERTS-channels.md",
+      "syncedTo": "D-571",
+      "epic": "FIRSTVISIT-fixes",
+      "status": "todo",
+      "dependsOn": [],
+      "id": "ALERTS-channels-contracts",
+      "title": "Alert channels contracts: Slack/Teams webhook and WhatsApp E.164 validation, digest message builders, caps and dark switches",
+      "tier": 2,
+      "lane": "alerts-channels-contracts",
+      "branch": "agent/queue/alerts-channels-contracts",
+      "owns": [
+        "shared/alertChannels.ts",
+        "shared/alertChannels.test.ts",
+        "docs/plans/ALERTS-channels.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 2: pin ALERTS_CHANNELS_ENABLED=false, WHATSAPP_ALERTS_ENABLED=false, ALERT_CHANNELS_PATH, WHATSAPP_WEBHOOK_PATH, MAX channel messages 1 per canonical person per UTC day; strict Zod destination/status/start/verify schemas; strict Slack and Microsoft Teams webhook allowlists (reject HTTP, other hosts, credentials, fragments, redirects), E.164 phone normalization; pure Slack Block Kit, Teams Adaptive Card and WhatsApp template parameter builders from digest facts only (no candidate names, resumes, request text, OTPs or tokens); escaping/truncation/caps and tests."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ALERTS-channels.md",
+      "syncedTo": "D-571",
+      "epic": "FIRSTVISIT-fixes",
+      "status": "todo",
+      "dependsOn": [
+        "ALERTS-channels-contracts"
+      ],
+      "id": "ALERTS-channels-migration",
+      "title": "Alert channels additive migration: alertChannelDestinations and alertChannelDeliveries SQL verified apply-twice",
+      "tier": 1,
+      "lane": "alerts-channels-migration",
+      "branch": "agent/queue/alerts-channels-migration",
+      "owns": [
+        "drizzle/deploy/*_alert_channels.sql",
+        "e2e/alert-channels-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/ALERTS-channels.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-571, packet docs/plans/ALERTS-channels.md §3.6. Tier 1: allocate the next free drizzle/deploy number against main and open reservations at build time; add alertChannelDestinations (one per canonicalPersonId; encrypted destinationCiphertext, destinationLookup (HMAC lookup), destinationHint, channel enum slack/teams/whatsapp, isActive, verifiedAt, verificationCodeHash/expires/attempts/sentAt, timestamps; person RESTRICT/user CASCADE FKs; unique person, unique channel+lookup, index user) and alertChannelDeliveries (person, destination FK CASCADE, channel, utcDay CHAR(10), status leased/sent/failed/unknown, lease owner/expiry, attemptCount, sentAt, timestamps; unique person+utcDay, indexes destination and channel+sentAt). InnoDB/utf8mb4/utf8mb4_bin, caller-supplied timestamps, no CHECK, bind ENUMs, read-only parent/drift preflight, apply twice fresh/populated and rollback retains; no runtime or switch change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ALERTS-channels.md",
+      "syncedTo": "D-571",
+      "epic": "FIRSTVISIT-fixes",
+      "status": "todo",
+      "dependsOn": [
+        "ALERTS-channels-contracts"
+      ],
+      "id": "ALERTS-channels-ui",
+      "title": "Alert channels settings UI: connect/disconnect Slack and Microsoft Teams webhooks and WhatsApp verification behind the dark switches",
+      "tier": 2,
+      "lane": "alerts-channels-ui",
+      "branch": "agent/queue/alerts-channels-ui",
+      "owns": [
+        "client/src/components/settings/settingsApi.ts",
+        "client/src/pages/goal/settings/NotificationsSection.tsx",
+        "client/src/pages/goal/settings/alertChannels.tsx",
+        "client/src/pages/goal/settings/alertChannels.test.tsx",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/ALERTS-channels.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 2: add the 'Alerts beyond email' section hidden while ALERTS_CHANNELS_ENABLED=false; Slack/Teams webhook connect, masked status, replace/disconnect; WhatsApp phone + six-digit verification flow only while WHATSAPP_ALERTS_ENABLED=true; pending/loading/error/offline/signed-out/validating states; never redisplay a saved raw URL/phone; causal truth copy (email stays on; one digest per day; disconnect any time); 44px phone targets, 0px overflow 320/390/1280, keyboard and screen-reader names; existing referrer Slack and WebPush sections unchanged."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ALERTS-channels.md",
+      "syncedTo": "D-571",
+      "epic": "FIRSTVISIT-fixes",
+      "status": "todo",
+      "dependsOn": [
+        "ALERTS-channels",
+        "ALERTS-channels-ui"
+      ],
+      "id": "ALERTS-channels-release",
+      "title": "Release free alert channels (Slack + Microsoft Teams): flip ALERTS_CHANNELS_ENABLED = true after composed proof, captures and axe clean scan",
+      "tier": 2,
+      "lane": "alerts-channels-release",
+      "branch": "agent/queue/alerts-channels-release",
+      "owns": [
+        "shared/alertChannels.ts",
+        "shared/alertChannels.test.ts",
+        "design/goal-ui/captures/alert-channels/**",
+        "docs/qa/alert-channels.md",
+        "docs/plans/ALERTS-channels.md",
+        "docs/plans/assignments.json",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/SYSTEM_MAP.md"
+      ],
+      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 2 release: flip ALERTS_CHANNELS_ENABLED = true for free Slack/Teams only after composed real-server/MySQL proof with an injected fake transport (no live external chat message), migration apply-twice, 1280/390/320 captures of connected/pending/error/empty states with 0 overflow and 0 axe WCAG 2.2 AA findings, focused tests and exact-head required CI; false is the one-line rollback; WHATSAPP_ALERTS_ENABLED stays false; 24 h Sentry watch follows as monitoring only (D-497); no prices, plans, login, identity, legal or dependency change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ALERTS-channels.md",
+      "syncedTo": "D-571",
+      "epic": "FIRSTVISIT-fixes",
+      "status": "owner",
+      "dependsOn": [
+        "ALERTS-channels",
+        "ALERTS-channels-ui"
+      ],
+      "id": "ALERTS-whatsapp-release",
+      "title": "Release WhatsApp alert channel: owner approves Meta WhatsApp Business Cloud API account/credentials, template, budget cap and privacy wording, then flip WHATSAPP_ALERTS_ENABLED = true after proof",
+      "tier": 1,
+      "lane": "alerts-whatsapp-release",
+      "branch": "agent/queue/alerts-whatsapp-release",
+      "owns": [
+        "shared/alertChannels.ts",
+        "shared/alertChannels.test.ts",
+        "design/goal-ui/captures/alert-channels-whatsapp/**",
+        "docs/qa/alert-channels-whatsapp.md",
+        "docs/plans/ALERTS-channels.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 1, owner-gated spend (D-031, D-428, D-434): owner gets the exact paid item (Meta WhatsApp Business Cloud API phone/credentials, approved message template, provider spending limit and WHATSAPP_MONTHLY_MESSAGE_CAP hard stop, current public price with source/date and any required Privacy processor wording) and does the one provisioning/payment action; no session spends, creates the account or edits legal text. After owner approval, set the provider secrets, verify fake-transport composed proof (cap 0/at-cap refusal, one message per person per UTC day, STOP signed webhook, code expiry/attempts, erasure, no raw phone/code in logs/API), 1280/390 captures and exact-head CI, then flip WHATSAPP_ALERTS_ENABLED = true; false is the rollback; no live WhatsApp message is sent by a session (D-547)."
     },
     {
       "id": "D-048-K-kit-company-claim-signin",
@@ -20580,7 +20721,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
       "syncedTo": "D-497",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RSEARCH-seeker-ui",
       "title": "Referrer candidate search: the seeker's opt-in toggle with exclusions and an Interests list with the quote before Accept (D-460)",
@@ -20593,7 +20734,13 @@
       "owns": [
         "client/src/components/offers/",
         "client/src/pages/goal/settings/FindMeToggle.tsx",
-        "docs/plans/REFERRER-search.md"
+        "docs/plans/REFERRER-search.md",
+        "client/src/pages/goal/settings/PrivacySection.tsx",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "scripts/goalUiCoverage.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "design/goal-ui/captures/rsearch-seeker-ui/"
       ],
       "note": "Plain consent text, off by default; captures at 390, 320 and 1280; Human and Gauge lines in the PR. The opt-in is offered where a seeker's target company has no referrer yet: 'Let verified employees find you', the demand hook (D-460 (4)). D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it."
     },
@@ -24001,7 +24148,9 @@
         "server/companyDirectoryRoutes.ts",
         "server/companyDirectoryRoutes.test.ts",
         "docs/plans/QUALITY-ten.md",
-        "design/goal-ui/captures/quality-employer/**"
+        "design/goal-ui/captures/quality-employer/**",
+        "client/src/pages/explore/CompanySeoDirectory.tsx",
+        "client/src/pages/companySeo.test.tsx"
       ],
       "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Live releases bb4cc39f and 7cfe1908: GET /explore/no-such-company-zzz -> 503, GET /explore/reviewer -> 503, GET /companies/no-such-domain-zzz.com -> 503, while GET /api/company-seo/directory/no-such-company-zzz answers 404 state not_found and a malformed slug (no-such-domain-zzz.example) renders the edge's own real 404 page, so the container-response path for a not_found document turns valid documents into the 503 fallback (the edge unit test server/companySeoEdge.test.ts:387 expects 404). This breaks unknown company links and the D-536 factual opening-only company page: while the demo referrer's QA walk-in at reviewer.skipwait.me was live, GET /explore/reviewer answered 503 and the employer Live QA opening journey failed closed with page_load_failed (run 50175185636; opening cleaned up). Evidence design/goal-ui/captures/quality-employer/edge-probe-20261218.txt and PROOF.md. Fix the edge/container not_found path so an unknown slug renders the real 404 page and a D-536 unlisted opening at /explore/:slug reaches its real company page (pass-through or opening-only page; listed slugs always win). Red-first edge tests, required CI green on the exact head, live evidence after landing, then re-run the employer Live QA mode to verify publish -> My openings -> wall -> company page -> close at 1280 and 390. No invented facts, price, money, login, identity, legal or dependency change. Done — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · ba07, 18 Dec 2026: src/companySeoEdge.ts evaluates the container document at the clock read after the response body arrives (with a bounded 5 s Worker/container clock skew), so a container-generated not_found/unavailable document no longer becomes the 503 fallback; a directory not_found probes GET /api/companies/:slug once and passes a D-536 opening-only /explore/:slug page through to Pages (listed slugs win; missing page -> real noindex 404; failed/mismatched gate -> honest 503). Red-first tests in server/companySeoEdge.test.ts (5 failed then 47 pass), extended local-HTTP server/companySeoEdge.smoke.ts (4 cases pass), focused 238 tests, pnpm check, token audit, migration lint, deploy triggers, build and scope check pass; full vitest 23,028 passed/59 skipped with the 3 known macOS script flakes and 2 parallel flakes that pass alone; required CI, landing, live probe and employer Live QA mode follow.",
       "epic": "ROADMAP"
@@ -24949,7 +25098,7 @@
       "title": "Plain HTML of /contact, /support, /about, /privacy and /terms shows '[email protected]' instead of the support address (Cloudflare email obfuscation), so agents reading without JavaScript cannot find how to reach a person",
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-566",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -24972,7 +25121,7 @@
       "title": "/how-it-works has no main landmark and /help, /safety and /report have two nested ones, so 'Skip to main content' does nothing on one and screen readers announce two mains on three",
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-566",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -24996,8 +25145,8 @@
       "title": "Guide pages end without a next step: a reader of 'How to ask for a referral' and the other public guides gets no in-page way to find their company or start a request",
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "status": "todo",
-      "syncedTo": "D-566",
+      "status": "done",
+      "syncedTo": "D-570",
       "dependsOn": [],
       "epic": "ROADMAP",
       "tier": 3,
@@ -25019,7 +25168,7 @@
       "title": "/help says plan referrals roll over and /support says 'Buy credits'; the monthly plans on sale carry nothing forward and that page is called 'Get more referral requests'",
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-566",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -25075,9 +25224,13 @@
         "scripts/prerender-public-pages.tsx",
         "scripts/prerenderOutput.test.ts",
         "docs/plans/QUALITY-ten.md",
-        "design/goal-ui/captures/perf-tokenised-entry/**"
+        "design/goal-ui/captures/perf-tokenised-entry/**",
+        "shared/inviteUnfurlPage.ts",
+        "functions/share-card/[token].ts",
+        "scripts/inviteUnfurlEdge.test.ts",
+        "scripts/shareCardFunction.test.ts"
       ],
-      "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §PERF-tokenised-entry. The sandbox measured named controls becoming visible, not live slowness. Reproduce /fast, /refer, /r, /appeal and /share-card with fresh links, production-comparable compression and cold slow-4G at 1280/390. Compare LCP and first usable control separately. Only optimize confirmed misses with paired evidence and focused tests; no reproduction means no code change. Never prerender, cache or log link data."
+      "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §PERF-tokenised-entry. The sandbox measured named controls becoming visible, not live slowness. Reproduce /fast, /refer, /r, /appeal and /share-card with fresh links, production-comparable compression and cold slow-4G at 1280/390. Compare LCP and first usable control separately. Only optimize confirmed misses with paired evidence and focused tests; no reproduction means no code change. Never prerender, cache or log link data. Owner addition: shared/inviteUnfurlPage.ts, functions/share-card/[token].ts and their two script tests, because three of the five tokenised routes have Pages Functions that serve the HTML before static _redirects can apply."
     },
     {
       "id": "APPEAL-offline-message",
@@ -25233,7 +25386,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
       "syncedTo": "D-569",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "ADMIN-skippie-goal",
@@ -25251,7 +25404,7 @@
         "docs/plans/QUALITY-ten.md",
         "design/goal-ui/captures/quality-admin/**"
       ],
-      "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/PROOF.md and captures-20261218/results.json): /admin/skippie at 1280 and 390 renders the legacy client/src/pages/AdminSkippie.tsx (AdminNav, kit styling) mounted directly by client/src/App.tsx:353; data-goal-page is null, document.title stays the landing default 'Get referred by a verified employee — skipwait.me' (WCAG 2.4.2), primaryCount 0 and nextStepCount 0; axe 0, overflow 0, controls named and description truthful. docs/plans/GOAL_UI_COVERAGE.md:162 still says to be added by its lane packet and client/src/pages/goal/pageTitle.ts has no adminSkippie key. Fix: build GoalAdminSkippie under AdminGoalFrame/AdminGoalHeading, add adminSkippie to pageTitle.ts, add one Your next step block with one black commit that focuses/starts the question, preserve /api/admin/skippie/ask, approval-card decision calls, the no-self-change wording and every loading/error/denied/approval state; retire AdminNav from this route (AdminSkippie.tsx becomes the thin wrapper) and update GOAL_UI_COVERAGE.md. Acceptance: red-first client/src/pages/goal/admin-ops/adminSkippie.goal.test.tsx with assertGoalPage, own title and one primary; adminOpsSwitch.goal.test.tsx route check; axe 0 at 1280 and 390; captures in design/goal-ui/captures/quality-admin/; Gauge: and Agent: lines on the pull request. No AI provider change, admin authority, approval rule, money, login or legal-text change."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (f86d2212a): GoalAdminSkippie under AdminGoalFrame/AdminGoalHeading with goal line 'Ask Skippy about the platform.', adminSkippie title key, one Your next step block with the one black Ask commit and focused question input, /api/admin/skippie/ask and approval-card decision calls, no-self-change wording, noindex robots meta and every loading/error/denied/approval state preserved; AdminSkippie.tsx is the thin lazy wrapper with no AdminNav; GOAL_UI_COVERAGE.md updated. Focused admin-ops + ratchet + pageIdentity 183 tests pass; local signed-in capture at 1280/390: 200, own title, one h1, one primary, one next step, overflow 0, axe 0, primary-name 0, 0 page errors (design/goal-ui/captures/quality-admin/admin-skippie-20261218/). Required CI, landing and live check follow."
     },
     {
       "id": "P0-deploy-smoke-secret-hygiene",

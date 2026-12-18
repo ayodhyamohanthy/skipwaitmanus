@@ -11,6 +11,7 @@ vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
 }));
 import Safety from "./Safety";
 import Help from "./Help";
+import Support from "./Support";
 import Landed from "./Landed";
 import SignIn from "./SignIn";
 import "./goal/seeker-small/GoalLanded";
@@ -61,8 +62,12 @@ describe("Trust cluster", () => {
     // D-219: the Free limit is the whole answer; no unsold paid plan is named.
     expect(screen.getByText(/^Free: 3 at a time\./)).toBeTruthy();
     expect(screen.queryByText(/paid plans/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Do credits expire?" }));
-    expect(screen.getByText("Purchased credits never expire. Plan credits roll over based on your plan.")).toBeTruthy();
+    // HELP-plan-carryover-truth: the plans on sale carry nothing forward (server/bandedGrants.ts rule 1,
+    // shared/planFamily.ts), so the legacy "plan credits roll over" answer is gone.
+    expect(screen.queryByRole("button", { name: "Do credits expire?" })).toBeNull();
+    expect(screen.queryByText(/Plan credits roll over/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Do unused referrals expire or carry over?" }));
+    expect(screen.getByText(/unused ones don't carry forward\./)).toBeTruthy();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search help" }), { target: { value: "expire" } });
     expect(screen.queryByText(/No answers for/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Why did my referral request expire?" }));
@@ -143,5 +148,23 @@ describe("Decision copy pins (DECISION-COPY-oct26)", () => {
       expect(guide?.callout?.label.length).toBeGreaterThan(10);
     }
     expect(guides.GUIDES.filter(guide => !guide.callout)).toHaveLength(guides.GUIDES.length - 2);
+  });
+});
+
+// HELP-plan-carryover-truth (docs/plans/QUALITY-ten.md): /support speaks in referral words
+// (docs/PRICING.md "Unit and words") and names the /premium link after the page it opens.
+describe("Support in referral words", () => {
+  it("shows no 'credit' anywhere on the page", () => {
+    const { container } = render(<Support />);
+    expect(container.textContent).not.toMatch(/credit/i);
+  });
+
+  it("names the /premium link after that page and promises no re-check it does not do on arrival", () => {
+    render(<Support />);
+    const premium = screen.getAllByRole("link").filter(link => link.getAttribute("href") === "/premium");
+    expect(premium.length).toBeGreaterThan(0);
+    for (const link of premium) expect(link.textContent?.trim()).toBe("Get more referral requests");
+    expect(screen.queryByText(/re-checks the last payment/i)).toBeNull();
+    expect(screen.getByRole("heading", { name: "A payment didn’t add referrals" })).toBeTruthy();
   });
 });
