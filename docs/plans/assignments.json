@@ -1270,17 +1270,66 @@
       "lane": "jobs-index-seed-boards-3",
       "branch": "agent/queue/jobs-index-seed-boards-3",
       "status": "todo",
-      "syncedTo": "D-570",
+      "syncedTo": "D-606",
       "dependsOn": [],
+      "owns": [
+        "docs/plans/JOBS-engine.md",
+        "scripts/jobs-discovery/polite.mts",
+        "server/jobsIndexSeedBoards.test.ts",
+        "server/jobsIndexSeedBoards.ts"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.8 (D-570 (5)). Same rules as JOBS-index-seed-boards plus the §3.8 additions; polite proof over every recorded board before landing. D-606: P0; branch pushed with the data and tests, the polite re-run is what remains.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-606"
+    },
+    {
+      "id": "JOBS-index-seed-boards-4",
+      "title": "P0: prove the public job boards in the December 2026 Common Crawl index (CC-MAIN-2026-51) and add them to the jobs index seed",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-seed-boards-4",
+      "branch": "agent/queue/jobs-index-seed-boards-4",
+      "status": "todo",
+      "syncedTo": "D-606",
+      "dependsOn": [
+        "JOBS-index-seed-boards-3"
+      ],
       "owns": [
         "server/jobsIndexSeedBoards.ts",
         "server/jobsIndexSeedBoards.test.ts",
-        "docs/plans/JOBS-engine.md"
+        "docs/plans/JOBS-engine.md",
+        "scripts/jobs-discovery/**"
       ],
-      "note": "Packet docs/plans/JOBS-engine.md §3.8 (D-570 (5)). Same rules as JOBS-index-seed-boards plus the §3.8 additions; polite proof over every recorded board before landing.",
+      "note": "Packet docs/plans/JOBS-engine.md §3.9 (D-606, D-570). Free source; toolkit and steps in scripts/jobs-discovery/README.md. Lands after -3 (shared file); build ahead on the branch.",
       "epic": "JOBS-engine",
-      "priority": "P1",
-      "priorityBy": "D-570"
+      "priority": "P0",
+      "priorityBy": "D-606"
+    },
+    {
+      "id": "JOBS-index-seed-boards-5",
+      "title": "P0: finish the Firecrawl company-by-company board discovery of larger employers on the owner's account and add the proven boards to the jobs index seed",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-seed-boards-5",
+      "branch": "agent/queue/jobs-index-seed-boards-5",
+      "status": "todo",
+      "syncedTo": "D-606",
+      "dependsOn": [
+        "JOBS-index-seed-boards-4"
+      ],
+      "owns": [
+        "server/jobsIndexSeedBoards.ts",
+        "server/jobsIndexSeedBoards.test.ts",
+        "docs/plans/JOBS-engine.md",
+        "scripts/jobs-discovery/**"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.10 (D-606, D-570). Uses the Firecrawl key saved on the cloud environment; one account at a time, never past the balance. Lands after -4.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-606"
     },
     {
       "id": "JOBS-filters-company-sort",
