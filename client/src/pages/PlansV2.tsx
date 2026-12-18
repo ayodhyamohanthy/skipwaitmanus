@@ -11,6 +11,7 @@ import { EARLY_BIRD_OFFER_COPY, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBi
 import {
   BAND_LEVELS,
   FOUNDING_TERMS,
+  FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD,
   FREE_REFERRALS_PER_MONTH,
   LEVEL_DISPLAY_NAME,
   PLAN_FAMILY,
@@ -24,6 +25,7 @@ import {
   type ReferralLevel,
 } from "@shared/planFamily";
 import { money } from "@/components/plans/format";
+import { FREE_ALLOWANCE_EVERY_MONTH } from "@shared/moneyCopy";
 import type { BandedSales } from "@/components/plans/bandedSales";
 import { BandedPlanAction, bandedPrimaryTarget, outlineButton } from "@/components/plans/BandedPlanAction";
 import { BandedExtraReferrals } from "@/components/plans/BandedExtraReferrals";
@@ -79,7 +81,7 @@ function FreePlanCard({ book }: { book: PlanPriceBook }) {
         Start with {FREE_REFERRALS_PER_MONTH} free referrals every month.
       </h2>
       <p className="mt-1 text-g-small text-g-ink-2">
-        {money(0, book)} / month · verified card required
+        {money(0, book)} / month · {FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? "verified card required" : "no card needed"}
       </p>
       <p className="mt-3 rounded-g-control bg-g-surface-sunken px-2.5 py-1.5 text-g-badge font-medium text-g-ink">
         {FREE_REFERRALS_PER_MONTH} referral requests every month at any level
@@ -201,7 +203,7 @@ export default function PlansV2({ book = "INR", onBookChange, sales, offerHighli
   const recommended = PLAN_FAMILY.find(plan => plan.id === target)?.id ?? PLAN_FAMILY.find(plan => CARD_COPY[plan.id].primary)?.id ?? PLAN_FAMILY[0].id;
   const [picked, setPicked] = useState<PlanFamilyId | null>(null);
   const shown = picked ?? recommended;
-  const planIntroduction = `Every account starts with ${FREE_REFERRALS_PER_MONTH} free referrals every month at any level, with a verified card. Plans add monthly referrals inside a band of referrer levels.`;
+  const planIntroduction = `Every account starts with ${FREE_ALLOWANCE_EVERY_MONTH}. Plans add monthly referrals inside a band of referrer levels.`;
   return (
     <div className="mx-auto max-w-[1200px] px-5 py-2 gdesk:px-8 gdesk:py-12">
       {earlyBirdEnabled ? (

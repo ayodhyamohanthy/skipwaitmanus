@@ -7,8 +7,10 @@
 //   no auth, no query, no router state (D-048-F-static-frame). Every link is a
 //   plain <a>, so the prerendered HTML and the SPA agree.
 // - Prices and allowance rules come from shared/planFamily.ts and shared/moneyCopy.ts.
-//   This static comparison infers no live sales status; /plans owns current availability
-//   and checkout. It enables no pricing flag (D-219, D-146, D-123).
+//   This static comparison fetches nothing, so what is on sale and the free-card condition
+//   come from the same shared mirrors of the deployed switches that /plans and /premium use
+//   (BANDED_SALES_ON, FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD; FIRSTVISIT-pricing-consistency).
+//   /plans owns the live offer. It enables no pricing flag (D-219, D-146, D-123).
 // - Referral-only wording (D-173, D-180): no "credit"/"credits" and no noun
 //   "ask" on screen; a bought balance is never a guaranteed referral.
 // - One black commit, in "Your next step": "See plans and prices" -> /plans.
@@ -24,7 +26,7 @@ import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
 import { PLAN_FAMILY, planFeeMinor } from "@shared/planFamily";
 import { PRICING_CATEGORY_SUMMARY } from "@shared/landingContent";
-import { ASK_COST_SENTENCE, CREDIT_RULE, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ALLOWANCE_LINE, ON_SALE_SENTENCE, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 
 export const GOAL_PAGE = { goalLine: "Know what a referral request costs." } as const;
 
@@ -62,7 +64,7 @@ function Plans() {
         })}
       </div>
       <p className="text-g-meta text-g-ink-2">
-        Extra referrals are priced per referrer level with volume discounts; the full list and current availability are on the plans page. Legacy referral packs remain paused, and referral requests already bought still work.
+        {ON_SALE_SENTENCE} The full list and current availability are on the plans page.
       </p>
     </section>
   );
@@ -87,7 +89,7 @@ export default function GoalPricing() {
           </section>
           <section aria-labelledby="goal-pricing-free" className="border border-g-hairline bg-g-surface p-5">
             <h2 id="goal-pricing-free" className="text-g-heading text-g-ink">Free</h2>
-            <p className="mt-2 text-g-body text-g-ink">3 free referrals a month at any level with a verified card; no carry-forward.</p>
+            <p className="mt-2 text-g-body text-g-ink">{FREE_ALLOWANCE_LINE}</p>
             <p className="mt-1 text-g-meta text-g-ink-2">{REFERRER_MONEY_SENTENCE}</p>
           </section>
           <GoalNextStep reason="Compare the plans, what each includes and the extra referral prices before you choose.">

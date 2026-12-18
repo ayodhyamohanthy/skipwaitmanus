@@ -372,3 +372,64 @@ describe("structured employment type (JOBS-search-scale, section 4.4)", () => {
     expect(parse([{ name: "Salary", value: "$100,000" }])).not.toHaveProperty("salaryMin");
   });
 });
+
+describe("array and object metadata values (issue #2912 follow-up)", () => {
+  const board = (metadata: unknown) => ({
+    jobs: [{
+      id: 42,
+      title: "Staff Engineer",
+      absolute_url: "https://boards.greenhouse.io/cloudflare/jobs/42",
+      location: { name: "Remote in the US" },
+      content: "<p>Build things.</p>",
+      metadata,
+    }],
+  });
+
+  it("parses a board whose metadata values are arrays and objects", async () => {
+    const payload = board([
+      { name: "Employment Type", value: "Full-time" },
+      { name: "Currency", value: { unit: "USD", amount: 1000 } },
+      { name: "Currency Range", value: { unit: "USD", min_value: 1000, max_value: 2000 } },
+      { name: "Locations", value: ["Remote in the US", "Canada"] },
+      { name: "Tags", value: [{ name: "Engineering" }] },
+    ]);
+    const result = await fetchJobBoard(
+      { provider: "greenhouse", boardToken: "cloudflare" },
+      { fetchImpl: async () => new Response(JSON.stringify(payload), { status: 200 }) },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.notModified) throw new Error("expected a parsed board");
+    expect(result.jobs).toHaveLength(1);
+    expect(result.jobs[0]).toMatchObject({
+      externalId: "42",
+      title: "Staff Engineer",
+      applyUrl: "https://boards.greenhouse.io/cloudflare/jobs/42",
+      employmentType: "full_time",
+    });
+    expect(() => parseGreenhouseJobs(payload)).not.toThrow();
+  });
+
+  it("keeps scalar metadata parsing unchanged", () => {
+    const jobs = parseGreenhouseJobs(board([
+      { name: "Employment Type", value: "Intern" },
+      { name: "Salary", value: 120000 },
+      { name: "Note", value: null },
+    ]));
+    expect(jobs[0]).toMatchObject({ employmentType: "internship" });
+  });
+
+  it("still rejects a malformed required field as invalid_payload", async () => {
+    for (const bad of [
+      { jobs: [{ id: 1, absolute_url: "https://boards.greenhouse.io/acme/jobs/1" }] },
+      { jobs: [{ id: 1, title: "Engineer", absolute_url: "not-a-url" }] },
+      { jobs: [{ title: "Engineer", absolute_url: "https://boards.greenhouse.io/acme/jobs/1" }] },
+    ]) {
+      const result = await fetchJobBoard(
+        { provider: "greenhouse", boardToken: "acme" },
+        { fetchImpl: async () => new Response(JSON.stringify(bad), { status: 200 }) },
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.reason).toBe("invalid_payload");
+    }
+  });
+});

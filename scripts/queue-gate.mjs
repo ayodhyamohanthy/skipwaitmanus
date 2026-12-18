@@ -6,7 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { bugIssueBranch, eligibleBugIssue, isDocumentPath, slugOf } from "./nextTaskCore.mjs";
+import { bugIssueBranchMatches, eligibleBugIssue, isDocumentPath, parseBugIssueBranch, slugOf } from "./nextTaskCore.mjs";
 import { readGitOutput } from "./provenanceGitOutput.mjs";
 
 const ASSIGNMENTS = "docs/plans/assignments.json";
@@ -37,7 +37,7 @@ function knownTaskList(tasks) {
 }
 
 
-const bugBranchNumber = branch => /^agent\/bug\/([1-9][0-9]*)-[a-z0-9.-]+$/.exec(branch ?? "")?.[1] ?? null;
+const bugBranchNumber = branch => parseBugIssueBranch(branch)?.number ?? null;
 const closingReference = (text, number) => new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s*(?:[: ]\\s*)?#${number}\\b`, "i").test(String(text ?? ""));
 const nonClosingReference = (text, number) => new RegExp(`\\bRefs\\s+#${number}\\b`).test(String(text ?? ""));
 
@@ -49,7 +49,9 @@ function bugIssueGate({ branch, issues, pullRequestBody, commitMessages = [], cl
   const issue = issues.find(candidate => Number(candidate?.number) === Number(number) && !candidate?.pull_request);
   const eligibility = eligibleBugIssue(issue);
   if (!issue || issue.state !== "open" || !eligibility) return BUG_ISSUE_UNKNOWN;
-  if (bugIssueBranch(issue) !== branch) return `queue-gate: ${BUG_ISSUE_UNKNOWN.slice("queue-gate: ".length)} branch slug does not match issue #${number}.`;
+  // PICKER-bug-post-fix-failure (D-512, D-548): the base branch or a fresh -r<k> round branch for this same live
+  // issue and title slug; any other issue, slug or shape is refused.
+  if (!bugIssueBranchMatches(branch, issue)) return `queue-gate: ${BUG_ISSUE_UNKNOWN.slice("queue-gate: ".length)} branch slug does not match issue #${number}.`;
   const messages = Array.isArray(commitMessages) ? commitMessages.join("\n") : String(commitMessages ?? "");
   if (!nonClosingReference(pullRequestBody, number)) return `queue-gate: issue branch ${branch} must use the exact non-closing reference Refs #${number}.`;
   if (closingReference(pullRequestBody, number) || closingReference(messages, number) || (Array.isArray(closingIssues) && closingIssues.includes(Number(number)))) {
