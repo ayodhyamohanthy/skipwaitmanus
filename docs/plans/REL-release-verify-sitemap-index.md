@@ -98,5 +98,5 @@ fetched on every verify run). No other file changes.
 
 ## Status
 
-- REL-release-verify-sitemap-index: registered — CEO review D-598, Kimi k3.1 pro · 6381, 2026-12-18 —
-  not yet claimed.
+- REL-release-verify-sitemap-index: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-18 — branch
+  agent/queue/rel-release-verify-sitemap-index.
