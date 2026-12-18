@@ -161,7 +161,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/admin/schema` | `pages/AdminSchema` | `D-048-p3-admin-ops` | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/smoke` | `pages/AdminSmoke` | `D-048-p3-admin-ops` | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/money-check` | `pages/AdminMoneyCheck` | `D-048-p3-admin-money` (D-167) | D-048-p3-admin-money: to be added by its lane packet |
-| `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | D-048-p3-admin-ops: to be added by its lane packet |
+| `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | ADMIN-skippie-goal: goal page built (D-528); captures and exact-SHA acceptance owed |
 | `/admin/feedback` | `pages/goal/admin/GoalAdminFeedback` | `FEEDBACK-admin-ui` | FEEDBACK-admin-ui: goal page built behind `GIVE_FEEDBACK_ENABLED = false` (D-472); captures and exact-SHA acceptance owed by `FEEDBACK-release` |
 | `/admin/open-referrals` | `pages/goal/admin/GoalAdminOpenReferrals` | `OPEN-metrics` | OPEN-metrics: private supplied-snapshot admin panel, released by `OPEN-release` (D-425, D-497, `OPEN_TO_REFERRALS_ENABLED = true`; false is the rollback); 1280/390 captures in `design/goal-ui/captures/open-to-referrals/` |
 | `/components` | — | none: DEV-only showcase, never shipped | — |
@@ -257,6 +257,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/ReferrerHome.tsx` (row `DM-KIT-contracts-ui`, Goal-native; `REFERRER_DM_KIT_ENABLED` on since D-538, PR #2755; 3 copyable snippets + a real scannable QR code (ISO/IEC 18004, encoded on the device, PNG save) bound to active alias link): `referrer-home/ReferrerDmKit.tsx`
 - `pages/goal/referrer-home/GoalReferrerHome.tsx` (row `OPEN-referrer-cards`, D-425/D-471; `OPEN_TO_REFERRALS_ENABLED` on since `OPEN-release` D-497; goal-native anonymous cards and role-tied interest step): `referrer-home/OpenCandidates.tsx`, `referrer-home/OpenCandidateInterest.tsx`
 - `pages/goal/referrer-home/GoalReferrerHome.tsx` and `pages/goal/referrer-home/GoalReferrerSetup.tsx` (row `WALL-refer-from-careers`, D-568; goal-native "Roles you refer for" panel): `wall-picks/WallCareersPicksPanel.tsx`, `wall-picks/WallPolicyGate.tsx`, `wall-picks/WallCareerJobRow.tsx`
+- `pages/goal/discovery/GoalWall.tsx` (row `WALL-front`, D-568; goal-native public wall filters and live referral drive cards): `wall-front/WallFilterBar.tsx`, `wall-front/WallDrivesSection.tsx`
 - `pages/ReferrerSetup.tsx`: `referrer-home/SetupWizard.tsx`
 - `pages/goal/referrer/GoalReferrerImpact.tsx` (row `RECORD-referrer-home`, D-552; goal-native record sections): `referrer-record/ReferrerRecordSections.tsx`
 - `pages/conversation/SeekerConversation.tsx` and `pages/conversation/ReferrerConversation.tsx` (row `OUTCOME-capture`, D-558; goal-native one-tap any-news prompt over the existing outcome API, sharing off): `outcome-capture/OutcomeCapturePrompt.tsx`
@@ -265,6 +266,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `components/referrer/ClaimedReview.tsx` (row `FIT-packet`, D-553; goal-native review facts): `referrer-review/FitPacket.tsx`
 - `components/referrer/ReferralPacket.tsx` (row `REFER-portal-kit`, D-556; goal-native, inside the accepted packet): `referrer-review/PortalKit.tsx`
 - `pages/Ask.tsx` and `pages/explore/AskDrawer.tsx` (row `PITCH-card`, D-556; goal-native device-local pitch card beside the Why me reasons): `pitch-card/PitchCardPanel.tsx`, `pitch-card/PitchCardFields.tsx`
+- `pages/goal/settings/AccountSection.tsx`, `pages/goal/referrer/GoalReferrerImpact.tsx` and `pages/goal/sign-in/GoalResetPassword.tsx` (row `D-057-referrer-continuity.ui`, D-057; goal-native private record, personal-login and employment/gap sheets and purpose-bound password setter behind the two off switches): `continuity/PrivateReferrerHistory.tsx`, `continuity/PersonalLoginSheet.tsx`, `continuity/EmploymentSheet.tsx`, `continuity/ReferrerContinuityPanel.tsx`, `continuity/LinkPersonalPassword.tsx`
 - `pages/Settings.tsx`: `settings/AccountPanels.tsx`, `settings/AppPanel.tsx`, `settings/BlockedPeople.tsx`, `settings/NewAskEmailRow.tsx`, `settings/NotificationPanels.tsx`, `settings/PrivacyPanels.tsx`, `settings/RegionPanel.tsx`, `settings/SettingsNav.tsx`, `settings/SlackReviewAlerts.tsx`, `settings/TalentConsentPanel.tsx`, `settings/settingsUi.tsx`
 - `pages/UnifiedInbox.tsx`: `inbox/InboxThreadList.tsx`
 - `pages/Verify.tsx`: `verify/VerifyPanels.tsx`

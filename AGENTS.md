@@ -665,6 +665,16 @@ built-in deterministic fallback text (features never hard-fail).
 
 P0 refund repair authorization (parent, Oct 16): four behavioral regressions reproduced (actual claim/pass/withdraw and expiry, historical claim controls); never-claimed refunds/retries pass. Extend exact scope to `@server/db.ts` only in addition to existing test/plan/summary. No pickedUpAt or claimedAt column exists in declared referral schema; claimCompanyReferralRequest records durable action=claim in referralTransitionEvents in the same request-lock transaction, and pass preserves it. Use that authoritative history under the already-held request lock with a locking read; never infer pickup from pass rows. Preserve eligible reopened withdrawal: transition to withdrawn successfully without refund after historical pickup; expiry closes reopened ask without refund and with truthful notice. Preserve never-claimed and legacy debit refunds and reversal idempotency. No new schema, migration, env, UI or dependencies. First reproduce red, repair, focused suites + full quality gate after latest-main integration, normal main push only, exact deployment pending.
 
+## Pre-accept anonymous clarification (CLARIFY, D-475)
+
+`PRE_ACCEPT_QUESTION_ENABLED = false`: one anonymous question (max 280 chars) and one reply (max 500)
+per claim before acceptance, behind `GET/POST /api/company-referrals/:requestId/pre-accept-question`
+and `POST .../reply`. The store (`server/preAcceptQuestionStore.ts`) locks the request then exchange,
+rechecks the current claim, both canonical participants, two-way blocks, own-employer exclusion and
+current work-email proof, moves no credits or documents and extends no claim deadline. One durable
+outbox row per operation delivers at most one D-060 email per person per UTC day and a transactional
+in-app notice; erasure removes every exchange where either owner is erased.
+
 ## Skippy (in-product assistant)
 The build brief, rules, step-by-step tests and proof, name decision and pre-launch checklist live in `docs/SKIPPY.md` (decisions D-136 to D-143, D-201 and D-540 in `docs/DECISIONS.md`, product summary in `docs/PRD.md`). Read it before touching anything named Skippy or Skippie. Code name Skippie; user-facing name Skippy. **D-540 (Dec 17 2026, SKIPPY-surface):** the D-201 gates passed (`OPS-ai-model-on` set `AI_MODEL=gpt-5.4-mini`, `OPS-ai-durable-caps`, `SKIPPY-fix`, and the `skippy` goal surface is released), so seeker Skippy is open to every signed-in seeker: `SKIPPIE_SEEKER_ENABLED=true` and `SKIPPIE_SEEKER_USER_IDS=all` in `wrangler.jsonc` vars, with `.env.example` blank and setting the switch false or removing it as the rollback (the API answers 404 and every entry hides). Explore, Ask, My referrals and the account menu show a real `/skippy` link only when `GET /api/skippie/access` returns `{ "available": true }` (D-153 zero dead links). `SKIPPIE_PURCHASE_ENABLED` stays off; money, privacy, identity, the sign-in rule and D-201's red-team rules are unchanged. Skippy work comes only from the picker; packets `docs/plans/SKIPPY-fix.md`, `docs/plans/SKIPPY-next.md` and `docs/plans/FIRSTVISIT-fixes.md` §2.29.
 

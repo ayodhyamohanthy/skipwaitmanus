@@ -22,6 +22,7 @@ export const GOAL_PAGE_TITLES = {
   adminPrivacyRequests: "Privacy requests",
   adminReview: "Admin review",
   adminSchema: "Admin schema",
+  adminSkippie: "Admin Skippy",
   adminSmoke: "Admin smoke",
   adminSupport: "Admin support",
   adminTokenRecovery: "Token recovery",
