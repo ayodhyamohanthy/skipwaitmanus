@@ -118,6 +118,15 @@ describe("seeker /conversation on the goal doctrine (D-150)", () => {
     expect(document.querySelectorAll("main [data-g-primary]")).toHaveLength(0);
   });
 
+  it("offers a waiting request its honest state, the share invite and Withdraw, with no countdown (D-439, D-174)", async () => {
+    renderConversation(base);
+    const next = await screen.findByRole("region", { name: "Your next step" });
+    expect(next.textContent).toContain("Waiting for a verified Acme referrer");
+    expect(next.textContent).not.toMatch(/expires|days/i);
+    expect(screen.getByRole("link", { name: "Invite a verified employee" }).getAttribute("href")).toBe("/share");
+    expect(screen.getByRole("button", { name: "Withdraw request" })).toBeTruthy();
+  });
+
   it("labels the Conversation section in the mono kicker, never the numeral style that squeezes words together (D-467 F3)", async () => {
     renderConversation(base);
     const label = await screen.findByRole("heading", { level: 2, name: "Conversation" });
