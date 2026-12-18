@@ -1,4 +1,4 @@
-// REFERRAL-proof-link store (D-556, D-558, D-569, migration 0168): hash-only, two-sided-consent
+// REFERRAL-proof-link store (D-556, D-558, D-569, migration 0170): hash-only, two-sided-consent
 // proof links for an accepted or referred private referral. The link token is derived from the
 // server secret and never stored; only its SHA-256 hex digest lives in the database. Every owner
 // action and every public read re-runs the full eligibility chain: current acceptance epoch, a

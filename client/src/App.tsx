@@ -53,6 +53,8 @@ const Developers = lazy(() => import("./pages/Developers"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Referrer = lazy(() => import("./pages/Referrer"));
 const ReferrerImpact = lazy(() => import("./pages/ReferrerImpact"));
+const WallLink = lazy(() => import("./pages/goal/wall-link/GoalWallLink"));
+const WallReferrerLinkPublic = lazy(() => import("./pages/goal/wall-link/GoalWallReferrerLinkPublic"));
 const ReferDoor = lazy(() => import("./pages/ReferDoor"));
 const Premium = lazy(() => import("./pages/Premium"));
 const Billing = lazy(() => import("./pages/Billing"));
@@ -206,6 +208,7 @@ function Router() {
           <Route path="/referrer-setup">
             <AppShell><ReferrerSetup /></AppShell>
           </Route>
+          <Route path="/referrer/wall-link" component={WallLink} />
           <Route path="/refer" component={ReferDoor} />
           <Route path="/safety">
             <AppShell><Safety /></AppShell>
@@ -331,6 +334,7 @@ function Router() {
           <Route path="/pt-br/como-escolher-plataforma-de-indicacoes" component={GuidePage} />
           <Route path="/offline" component={Offline} />
           <Route path="/wall" component={OpportunityWall} />
+          <Route path="/w/:token" component={WallReferrerLinkPublic} />
           <Route path="/jobs" component={JobExplorer} />
           <Route path="/employer" component={EmployerDashboard} />
           <Route path="/employer/talent" component={TalentDiscovery} />

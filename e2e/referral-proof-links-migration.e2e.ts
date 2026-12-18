@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import mysql, { type Connection, type RowDataPacket } from "mysql2/promise";
 import { expect, test } from "playwright/test";
 
-// REFERRAL-proof-link (D-556, D-558, D-569): 0168_referral_proof_links.sql on real MySQL 8.
+// REFERRAL-proof-link (D-556, D-558, D-569): 0170_referral_proof_links.sql on real MySQL 8.
 // Additive hash-only proof-link storage only; no backfill or runtime write. Applies twice, starts
 // empty, preserves rows and millisecond UTC timestamps across replay, enforces the lifecycle,
 // consent, expiry and hash checks, unique live/operation keys and RESTRICT parent links.
-const migration = () => readFileSync(new URL("../drizzle/deploy/0168_referral_proof_links.sql", import.meta.url), "utf8");
+const migration = () => readFileSync(new URL("../drizzle/deploy/0170_referral_proof_links.sql", import.meta.url), "utf8");
 const createdAt = "2026-12-18 10:00:00.000";
 const expiresAt = "2027-03-18 10:00:00.000";
 const referralAt = "2026-12-17 12:00:00.000";

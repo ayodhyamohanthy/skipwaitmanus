@@ -48,6 +48,16 @@ describe("referral packet in the accepted conversation", () => {
     expect(careers).toHaveBeenCalled();
   });
 
+  it("carries the portal kit inside the packet, pointing the missing email to this thread's messages (D-556)", () => {
+    const { rerender } = render(<ReferrerConversation {...props} />);
+    const nextStep = screen.getByRole("region", { name: "Your next step" });
+    expect(within(nextStep).getByRole("button", { name: "Copy all details" })).toBeTruthy();
+    expect(within(nextStep).getByText(/ask them for it in the messages below/)).toBeTruthy();
+    rerender(<ReferrerConversation {...props} canMessage={false} />);
+    expect(screen.queryByText(/messages below/)).toBeNull();
+    expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+  });
+
   it("is absent with the production switch off", () => {
     state.enabled = false;
     render(<ReferrerConversation {...props} />);

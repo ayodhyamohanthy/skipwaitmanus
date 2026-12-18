@@ -136,8 +136,8 @@ describe("referral drives exact 0139 schema and readiness metadata", () => {
     ]);
   });
 
-  it("keeps the switch false and the backend modules free of environment reads", () => {
-    expect(REFERRAL_DRIVES_ENABLED).toBe(false);
+  it("ships on and keeps the backend modules free of environment reads", () => {
+    expect(REFERRAL_DRIVES_ENABLED).toBe(true);
     for (const file of ["referralDrivesStore.ts", "referralDrivesRoutes.ts"]) {
       const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
       expect(source, file).not.toMatch(/process\.env|import\.meta\.env/);
@@ -535,8 +535,8 @@ describe("referral drives early feature gate and server wiring", () => {
     expect(typeof referralDrivesFeatureGateMiddleware).toBe("function");
   });
 
-  it("still exports the dark feature switch through the shared contract only", () => {
-    expect(REFERRAL_DRIVES_ENABLED).toBe(false);
+  it("exports the shipped feature switch through the shared contract only", () => {
+    expect(REFERRAL_DRIVES_ENABLED).toBe(true);
     expect(typeof createReferralDriveStore).toBe("function");
   });
 });

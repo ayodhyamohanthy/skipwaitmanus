@@ -111,6 +111,15 @@ describe("OpenCandidates: switch and card states", () => {
     expect(screen.getByText(/People who choose to be found by verified employees at Acme/)).toBeTruthy();
   });
 
+  it("turns a verification refusal into a link to verify, not a retry that cannot help", async () => {
+    stubFetch({ cards: () => fail(403, { error: "Verify your work email to see open referrals." }) as ReturnType<typeof ok> });
+    renderCandidates();
+    expect(await screen.findByText("Verify your work email to see open referrals.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Verify work email" }).getAttribute("href")).toBe("/verify");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByText("We could not load open candidates. Try again.")).toBeNull();
+  });
+
   it("shows a retryable error, then recovers on Try again", async () => {
     let attempt = 0;
     stubFetch({

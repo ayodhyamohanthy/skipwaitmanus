@@ -201,6 +201,8 @@ export function requestTabFor(request: Pick<ReferralRequest, "status">): Exclude
   return "Closed";
 }
 
+const REQUEST_TABS = ["Pending", "Shortlisted", "Closed"] as const satisfies readonly Exclude<OpenReferralTab, "Interested in you">[];
+
 function tabSlug(tab: OpenReferralTab): string {
   return tab.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 }
@@ -218,7 +220,8 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   useDisplayPrefs();
 
   const scope = userId ?? "session";
-  const [openTab, setOpenTab] = useState<OpenReferralTab>("Interested in you");
+  // The seeker's own choice wins; until they choose, the page opens where their next action is (see defaultTab).
+  const [chosenTab, setOpenTab] = useState<OpenReferralTab | null>(null);
   const requestsQuery = useQuery({ queryKey: ["requests", "mine", scope], enabled: isSignedIn, retry: false, queryFn: () => fetchMyRequests(fetchToken) });
   const inboxQuery = useQuery({
     queryKey: openReferralInboxQueryKey(scope),
@@ -227,7 +230,10 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
     queryFn: () => fetchOpenReferralInbox(fetchToken),
   });
 
-  const loading = isSignedIn && (requestsQuery.isPending || (requestsQuery.isError && requestsQuery.isFetching));
+  // With the inbox on, the tabs wait for its first answer (or failure) so the opening tab never jumps
+  // under the seeker; a later refetch, such as opening its tab, never blanks the page again.
+  const inboxSettling = openToReferralsEnabled && !inboxQuery.isFetched;
+  const loading = isSignedIn && (requestsQuery.isPending || inboxSettling || (requestsQuery.isError && requestsQuery.isFetching));
   const { showSkeleton, isSlow } = useSlowLoad(loading);
 
   const shell = (body: ReactNode) => <GoalAppShell active="asks" pageTitle="My referrals">{body}</GoalAppShell>;
@@ -267,6 +273,11 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   const requestsByTab: Record<Exclude<OpenReferralTab, "Interested in you">, ReferralRequest[]> = { Pending: [], Shortlisted: [], Closed: [] };
   for (const request of requests) requestsByTab[requestTabFor(request)].push(request);
   const tabCount = (tab: OpenReferralTab) => tab === "Interested in you" ? openInterests.length : requestsByTab[tab].length;
+  // OPEN-release: open on "Interested in you" only when an interest waits for the seeker's decision;
+  // otherwise on their own requests (the first tab that has any), so a sent request is never hidden.
+  const defaultTab: OpenReferralTab = openInterests.length > 0 ? "Interested in you"
+    : REQUEST_TABS.find(tab => requestsByTab[tab].length > 0) ?? "Pending";
+  const openTab = chosenTab ?? defaultTab;
   const slotsNotice = full ? (
     <p role="status" className="mx-4 mt-3 rounded-g-tile bg-g-surface-sunken px-3 py-2 text-g-meta text-g-ink-2 gdesk:mx-5">
       {full.lead} {full.next}

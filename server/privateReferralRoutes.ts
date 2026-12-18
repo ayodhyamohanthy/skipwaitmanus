@@ -54,7 +54,7 @@ import { hasReferralContactInput, referralContactErrors } from "../shared/referr
 import { DISCOVERED_REQUEST_ENABLED } from "../shared/companies";
 import { addDiscoveredCompany, DiscoveredCompanyAddError } from "./discoveredCompanyAdd";
 import { bandedSalesEnabled } from "./billingSettings";
-import { previewBandedAskCost as defaultBandedAskQuote, getSupplyRewardSummary as defaultSupplyRewardSummary } from "./db";
+import { previewBandedAskCost as defaultBandedAskQuote, getSupplyRewardSummary as defaultSupplyRewardSummary, getDb, resolveAskJobContext } from "./db";
 import { SUPPLY_REWARD_V2_ENABLED, supplyRewardSummarySchema, type SupplyRewardSummary } from "../shared/supplyReward";
 import { BlockedPersonalLinkError } from "./blockedPairs";
 import { OwnEmployerError } from "./ownEmployerGuard";
@@ -243,6 +243,8 @@ export type PrivateReferralRouteDeps = {
   grantAdminTokenAdjustment?: (adminUserId: number, input: { recipientUserId: number; role: "job_seeker" | "referrer"; tokenCount: number; caseReference: string; reason: string }) => Promise<{ adjustmentId: number; recipientUserId: number; role: "job_seeker" | "referrer"; tokenCount: number; newBalance: number }>;
   getCreditSummary?: (userId: number, role: "job_seeker" | "referrer") => Promise<unknown>;
   previewBandedAskCost?: (userId: number, input: string | { targetRoleUrl?: string; catalogJobId?: number; opportunityId?: number }) => Promise<BandedAskQuote>;
+  /** Legacy quote path (banded sales off): the job level resolved for a catalog job or opening. */
+  quoteCatalogJobLevel?: (input: { catalogJobId?: number; opportunityId?: number }) => Promise<JobLevel>;
   /** D-079: provider-truth card-validation re-read on the return path (webhook lag); fail-open, alerts inside. */
   reconcileCardValidation?: (userId: number) => Promise<unknown>;
   listCreditLedger?: (userId: number, role: "job_seeker" | "referrer", limit: number) => Promise<CreditLedgerEntry[]>;
@@ -966,7 +968,13 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         res.set("Cache-Control", "private, no-store");
         return res.json(quote);
       }
-      const level = assignJobLevel({ url: normalizeTargetRoleUrl(url) }).level;
+      const level: JobLevel = catalogJobId || opportunityId
+        ? await (deps.quoteCatalogJobLevel ?? (async input => {
+            const database = await getDb();
+            if (!database) throw new Error("Database unavailable");
+            return (await resolveAskJobContext(database, input)).level as JobLevel;
+          }))({ ...(catalogJobId ? { catalogJobId } : {}), ...(opportunityId ? { opportunityId } : {}) })
+        : assignJobLevel({ url: normalizeTargetRoleUrl(url) }).level;
       const cost = askLevelCostEnabled() ? creditsForLevel(level) : 1;
       const summary = (await deps.getCreditSummary?.(identity.account.id, "job_seeker")) as { totalAvailable?: unknown } | undefined;
       const totalAvailable = typeof summary?.totalAvailable === "number" ? summary.totalAvailable : null;
@@ -2313,5 +2321,5 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   });
 }
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
-import { assignJobLevel, creditsForLevel } from "../shared/jobLevel";
+import { assignJobLevel, creditsForLevel, type JobLevel } from "../shared/jobLevel";
 import { askLevelCostEnabled } from "./db";

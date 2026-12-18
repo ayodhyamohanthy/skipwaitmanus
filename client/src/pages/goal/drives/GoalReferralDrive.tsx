@@ -34,7 +34,7 @@ const LOAD_FAILED = "We couldn't load this drive. Try again.";
 const UNAVAILABLE = "This drive is not available.";
 
 export function referralDriveApiPath(slug: string): string {
-  return `/api/referral-drives/${encodeURIComponent(slug)}`;
+  return `/api/drives/${encodeURIComponent(slug)}`;
 }
 
 /** The drive link opens the real composer with the role's public HTTPS link, or the company door when no link exists. */

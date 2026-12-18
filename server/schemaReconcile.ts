@@ -478,7 +478,7 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
     leftAt IS NULL OR (leftAt >= joinedAt AND leaveOperationId IS NOT NULL)
   )
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin` },
-  // REFERRAL-proof-link (0168, D-556/D-558/D-569): hash-only two-sided proof links.
+  // REFERRAL-proof-link (0170, D-556/D-558/D-569): hash-only two-sided proof links.
   { table: "referralProofLinks", createSql: `CREATE TABLE IF NOT EXISTS referralProofLinks (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   requestId INT NOT NULL,
@@ -1210,7 +1210,7 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "referralCircleMembers", column: "leaveOperationId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL" },
   { table: "referralCircleMembers", column: "joinedAt", definition: "DATETIME(3) NOT NULL" },
   { table: "referralCircleMembers", column: "leftAt", definition: "DATETIME(3) NULL" },
-  // REFERRAL-proof-link (0168, D-556/D-558/D-569): exact migrated columns.
+  // REFERRAL-proof-link (0170, D-556/D-558/D-569): exact migrated columns.
   { table: "referralProofLinks", column: "id", definition: "INT UNSIGNED NOT NULL AUTO_INCREMENT" },
   { table: "referralProofLinks", column: "requestId", definition: "INT NOT NULL" },
   { table: "referralProofLinks", column: "companyId", definition: "INT NOT NULL" },
@@ -1521,6 +1521,11 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   // subtag. Both nullable; null means behaviour exactly as before.
   { table: "accountPreferences", column: "language", definition: "VARCHAR(16) NULL" },
   { table: "accountPreferences", column: "signupLanguage", definition: "VARCHAR(16) NULL" },
+  // GIVING-card (0169, D-557): opt-in public giving record, off by default; flags retained on rollback.
+  { table: "accountPreferences", column: "givingCardEnabled", definition: "TINYINT(1) NOT NULL DEFAULT 0" },
+  { table: "accountPreferences", column: "givingCardShowOnLink", definition: "TINYINT(1) NOT NULL DEFAULT 1" },
+  { table: "accountPreferences", column: "givingCardShowOnLinkedIn", definition: "TINYINT(1) NOT NULL DEFAULT 1" },
+  { table: "accountPreferences", column: "givingCardShowBesideName", definition: "TINYINT(1) NOT NULL DEFAULT 1" },
   { table: "bandedReferralBalances", column: "userId", definition: "INT NOT NULL" },
   { table: "bandedReferralBalances", column: "level", definition: "ENUM('early','mid','senior','executive') NOT NULL" },
   { table: "bandedReferralBalances", column: "includedRemaining", definition: "INT UNSIGNED NOT NULL DEFAULT 0" },
@@ -1723,7 +1728,7 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "referralCircleMembers", name: "referralCircleMembers_leave_uq", columns: "`canonicalPersonId`,`leaveOperationId`" },
   { table: "referralCircleMembers", name: "referralCircleMembers_circle_idx", columns: "`circleId`,`leftAt`,`joinedAt`,`canonicalPersonId`", nonUnique: true },
   { table: "referralCircleMembers", name: "referralCircleMembers_person_idx", columns: "`canonicalPersonId`,`leftAt`,`circleId`", nonUnique: true },
-  // REFERRAL-proof-link (0168, D-556/D-558/D-569): exact migrated keys.
+  // REFERRAL-proof-link (0170, D-556/D-558/D-569): exact migrated keys.
   { table: "referralProofLinks", name: "PRIMARY", columns: "`id`" },
   { table: "referralProofLinks", name: "referralProofLinks_tokenHash_uq", columns: "`tokenHash`" },
   { table: "referralProofLinks", name: "referralProofLinks_liveRequest_uq", columns: "`liveRequestKey`" },
@@ -1991,7 +1996,7 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   { table: "referralCircles", column: "ownerCanonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
   { table: "referralCircleMembers", column: "circleId", referencedTable: "referralCircles", referencedColumn: "id" },
   { table: "referralCircleMembers", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
-  // REFERRAL-proof-link (0168, D-556/D-558/D-569): RESTRICT preserves request, company and consent ownership.
+  // REFERRAL-proof-link (0170, D-556/D-558/D-569): RESTRICT preserves request, company and consent ownership.
   { table: "referralProofLinks", column: "requestId", referencedTable: "referralRequests", referencedColumn: "id" },
   { table: "referralProofLinks", column: "companyId", referencedTable: "companies", referencedColumn: "id" },
   { table: "referralProofLinks", column: "seekerCanonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
