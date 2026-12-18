@@ -75,3 +75,7 @@ Skippy, the plans coverage block or the assistant/MCP strings. Copy only: no pro
 - A 1280 and 390 capture of `/explore` and `/ask` shows "My referrals" and "referral request" and no noun "ask";
   `/skippy` and the plans coverage block are checked the same way; live check after deploy.
 - No change to money, login, privacy, identity, routes, prices or switches.
+
+## Status
+
+- COPY-referral-words: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · ea00 — 2026-12-18 — branch agent/queue/copy-referral-words
