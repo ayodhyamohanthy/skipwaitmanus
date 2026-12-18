@@ -103,6 +103,13 @@ and whoever lands second merges main and keeps both changes.
 
 ## Status
 
-- EXPLORE-directory-chunk: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · a69c —
-  2026-12-18 — branch `agent/queue/explore-directory-chunk`; red-first tests, chunked directory, captures and
-  live check pending.
+- EXPLORE-directory-chunk: built — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · a69c —
+  2026-12-18 — branch `agent/queue/explore-directory-chunk` — [PR #3357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3357):
+  `findModel.ts` `DIRECTORY_CHUNK_SIZE = 24` and pure `visibleDirectoryChunk`; `Explore.tsx` renders 24
+  filtered rows at a time with one `Show more companies` outline button (gone when all rows show), the
+  summary keeps the full filtered count and a query or function change resets the chunk. Red-first 5
+  failed → 66/66 focused pass; captures at 1280/390 in `design/goal-ui/captures/explore-directory-chunk/`
+  (390: 34,608 → 2,787 px, 520 → 24 rows, `How it goes` 34,203 → 2,382 px, 21 clicks → 520 rows; zero
+  overflow/page errors); `pnpm check`, token audit, migration lint, deploy triggers and build pass; full
+  Vitest 23,979 passed with 7 unrelated flakes (3 known macOS script flakes plus 4 load flakes; the two
+  post-opportunity cases also fail on unmodified main); required CI and live check pending.
