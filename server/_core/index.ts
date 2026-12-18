@@ -466,10 +466,10 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     },
     recordActivity: db.recordOperationalActivity,
   });
-  // skipwait.me/sitemap.xml routes to the Worker (wrangler routes), which
-  // forwards it here: the sitemap's live reads come straight from the DB.
-  // SEARCH-job-pages: the sitemap lists only real pages. Job URLs return once a job has its own path and its own
-  // server-rendered content, in a sitemap of their own.
+  // skipwait.me/sitemap.xml, /sitemap-pages.xml and /sitemap-jobs.xml route to the Worker (wrangler routes),
+  // which forwards them here: the sitemap index and its live child sitemaps read straight from the DB.
+  // SEARCH-job-pages-pages (D-545): each open role has its own server-rendered /jobs/<id>-<slug> page, listed
+  // in its own child sitemap; the index keeps page and job URLs independently managed.
   registerSitemapRoutes(app, { listCompanySlugs: async () => (await listCompanyDirectory()).companies });
   registerScheduledJobsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, skippie: { enabled: () => process.env.SKIPPIE_ADMIN_ENABLED === "true", deps: () => createSkippieAdminDeps() } }); // Worker cron tick + admin job status
   // Seeker Skippy (D-136..D-142, step 2): ask-only chat. Off unless SKIPPIE_SEEKER_ENABLED=true,

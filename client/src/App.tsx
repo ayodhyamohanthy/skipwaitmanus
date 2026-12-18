@@ -20,6 +20,7 @@ import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
 import { AppShell } from "./components/AppShell";
 import { CompanySeoRouteLoading } from "./pages/explore/CompanySeoLoading";
+import { parseJobPathSegment } from "@shared/jobPath";
 const Home = lazy(() => import("./pages/Home"));
 const LocalizedLanding = lazy(() => import("./pages/LocalizedLanding"));
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
@@ -157,6 +158,18 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
     if (this.state.error) return <ErrorFallbackSwitch screen="route-error" onRetry={this.retry} legacy={<ErrorScreen screen="route-error" onRetry={this.retry} />} />;
     return this.props.children;
   }
+}
+
+/** SEARCH-job-pages-pages (D-545): `/jobs/<id>-<slug>` selects that role on the existing explorer. */
+function JobPathRedirect() {
+  if (typeof window === "undefined") return null;
+  const segment = window.location.pathname.replace(/^\/jobs\//, "").replace(/\/+$/, "");
+  const parsed = parseJobPathSegment(segment);
+  if (!parsed) return <Redirect to="/jobs" replace />;
+  const params = new URLSearchParams(window.location.search);
+  params.delete("job");
+  params.set("job", String(parsed.id));
+  return <Redirect to={`/jobs?${params.toString()}`} replace />;
 }
 
 function Router() {
@@ -343,6 +356,7 @@ function Router() {
           <Route path="/wall" component={OpportunityWall} />
           <Route path="/w/:token" component={WallReferrerLinkPublic} />
           <Route path="/jobs" component={JobExplorer} />
+          <Route path="/jobs/:jobPath" component={JobPathRedirect} />
           <Route path="/employer" component={EmployerDashboard} />
           <Route path="/employer/talent" component={TalentDiscovery} />
           <Route path="/employer/billing" component={EmployerBilling} />

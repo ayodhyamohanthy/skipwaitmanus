@@ -23837,17 +23837,29 @@
         "server/sitemapCoverage.test.ts",
         "client/src/App.tsx",
         "functions/jobs/[id].ts",
-        "shared/jobPath.ts"
+        "shared/jobPath.ts",
+        "shared/jobPath.test.ts",
+        "shared/sitemap.ts",
+        "shared/sitemapIndex.test.ts",
+        "scripts/jobPageFunction.test.ts",
+        "functions/_middleware.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "src/worker.ts",
+        "wrangler.jsonc",
+        "server/cloudflareOriginBoundary.test.ts",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "e2e/company-seo.e2e.ts"
       ],
       "id": "SEARCH-job-pages-pages",
       "title": "Every open role gets its own indexable page /jobs/<id>-<slug>, server-rendered with JobPosting data, plus /sitemap-jobs.xml (step 2 of SEARCH-job-pages)",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-545",
       "priority": "P1",
       "priorityBy": "D-545",
       "branch": "agent/queue/search-job-pages-pages",
       "lane": "search-job-pages-pages",
-      "note": "D-545: step 2 of docs/plans/SEARCH-job-pages.md, unbuilt when the step-1 branch merged. Owner's Search Console (Dec 17): 1,079 alternate-canonical pages and no job indexable; /jobs/1-test answers 404 live. Build exactly the packet's step 2 and its acceptance: real /jobs/<id>-<slug> path, server-rendered role facts from the employer's own posting, self-canonical, unique title and description, JobPosting JSON-LD matching the visible facts, /jobs?job=<id> redirects or canonicalises to it, /sitemap-jobs.xml listed from a sitemap index, closed roles leave it. Tests per packet section 5; live acceptance per packet."
+      "note": "D-545: step 2 of docs/plans/SEARCH-job-pages.md, unbuilt when the step-1 branch merged. Owner's Search Console (Dec 17): 1,079 alternate-canonical pages and no job indexable; /jobs/1-test answers 404 live. Build exactly the packet's step 2 and its acceptance: real /jobs/<id>-<slug> path, server-rendered role facts from the employer's own posting, self-canonical, unique title and description, JobPosting JSON-LD matching the visible facts, /jobs?job=<id> redirects or canonicalises to it, /sitemap-jobs.xml listed from a sitemap index, closed roles leave it. Tests per packet section 5; live acceptance per packet. Done (DeepSeek V4.1 Flash · 40cc, 2026-12-18): branch agent/queue/search-job-pages-pages, implementation 0d4a58aa8 — shared/jobPath.ts, functions/jobs/[id].ts, functions/_middleware.ts, functions/sitemap.xml.ts, server/sitemapRoutes.ts, shared/sitemap.ts, src/worker.ts, wrangler.jsonc, client/src/App.tsx; tests scripts/jobPageFunction.test.ts, shared/jobPath.test.ts, shared/sitemapIndex.test.ts, server/sitemapRoutes.test.ts, server/sitemapCoverage.test.ts, scripts/seoRouteCoverage.test.ts and e2e/company-seo.e2e.ts; merged latest main including the 0174 e2e-base fix e8b9f9b6b; gate re-run on the final head; live acceptance via /sitemap.xml, /sitemap-jobs.xml and a sampled /jobs/<id>-<slug> after merge."
     },
     {
       "row": "JOBS-single-job-outage-triage",
