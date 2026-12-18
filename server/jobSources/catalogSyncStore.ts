@@ -1,9 +1,11 @@
 import { and, asc, eq, inArray, isNull, lt, ne, or, sql, type Column } from "drizzle-orm";
 import { catalogJobs, companyDomains, companyJobSources } from "../../drizzle/schema";
-import { isOwnBoardEvidence, preferredDuplicateSource } from "../../shared/jobDedupe";
+import { computeJobDedupeKey, isOwnBoardEvidence, preferredDuplicateSource } from "../../shared/jobDedupe";
 import { getDb } from "../db";
+import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import { parseJobSourceEtag } from "./fetch";
+import { parseGreenhouseLocation, type CatalogEmploymentType, type CatalogSalaryPeriod } from "./greenhouse";
 import { seedJobSourcesIfMissing } from "./seed";
 import type { CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
 
@@ -62,7 +64,7 @@ export type StoredCatalogJob = {
   rawLocation: string | null;
   /** The stored JSON array text. */
   locations: string;
-  workMode: string;
+  workMode: CatalogJobUpsert["workMode"];
   department: string | null;
   jobFunction: string | null;
   level: number;
@@ -70,11 +72,11 @@ export type StoredCatalogJob = {
   snippet: string;
   publishedAt: Date | null;
   closedAt: Date | null;
-  employmentType: string | null;
+  employmentType: CatalogEmploymentType | null;
   salaryMin: number | null;
   salaryMax: number | null;
   salaryCurrency: string | null;
-  salaryPeriod: string | null;
+  salaryPeriod: CatalogSalaryPeriod | null;
   dedupeKey: string | null;
 };
 
@@ -124,6 +126,51 @@ export function planCatalogPublication(stored: readonly StoredCatalogJob[], jobs
   });
   const closeIds = stored.filter(row => row.closedAt === null && !published.has(row.externalId)).map(row => row.id);
   return { write, closeIds, unchanged };
+}
+
+/** Stored `locations` JSON text back as places; null when it is not a list of strings, so the row stays untouched. */
+function storedLocationsOf(text: string): string[] | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    return Array.isArray(value) && value.every((place): place is string => typeof place === "string") ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * JOBS-1930-location-reparse (D-595): a 304 keeps the board's complete list, but the stored places were parsed
+ * by whatever parser existed on that day. Re-read each open row's `rawLocation` with the current parser and
+ * return only the rows whose places or work mode changed. A rawLocation that yields no place (a work-mode word
+ * only, as some Greenhouse boards write) keeps the row's office-derived places; only the work mode may change.
+ */
+export function reparseStoredLocations(
+  source: { companyId: number; sourceId: number },
+  stored: readonly StoredCatalogJob[],
+): CatalogJobUpsert[] {
+  const changed: CatalogJobUpsert[] = [];
+  for (const row of stored) {
+    if (row.closedAt !== null || !row.rawLocation) continue;
+    const parsed = parseGreenhouseLocation(row.rawLocation);
+    const places = parsed.locations.filter(place => !isPlaceholderLocation(place));
+    const locationsChanged = places.length > 0 && row.locations !== JSON.stringify(places);
+    const workModeChanged = row.workMode !== parsed.workMode;
+    if (!locationsChanged && !workModeChanged) continue;
+    const locations = locationsChanged ? places : storedLocationsOf(row.locations);
+    if (locations === null) continue;
+    changed.push({
+      companyId: source.companyId, sourceId: source.sourceId, externalId: row.externalId, title: row.title,
+      rawLocation: row.rawLocation, locations, workMode: parsed.workMode, department: row.department,
+      jobFunction: row.jobFunction, level: row.level, applyUrl: row.applyUrl, snippet: row.snippet,
+      publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+      employmentType: row.employmentType, salaryMin: row.salaryMin, salaryMax: row.salaryMax,
+      salaryCurrency: row.salaryCurrency, salaryPeriod: row.salaryPeriod,
+      dedupeKey: locationsChanged
+        ? computeJobDedupeKey({ companyId: source.companyId, title: row.title, locations, rawLocation: row.rawLocation, applyUrl: row.applyUrl })
+        : row.dedupeKey,
+    });
+  }
+  return changed;
 }
 
 /** One open row another source of the same company holds for a dedupe key. */
@@ -299,7 +346,12 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         const locked = await lockSource(tx, expected);
         if (!locked) return { applied: false, closed: 0, count: 0 };
         let closed = 0;
-        if (!publication.notModified) {
+        if (publication.notModified) {
+          // JOBS-1930-location-reparse (D-595): a 304 is still the board's complete list, so re-parse rows stored
+          // before a parser fix and write only those whose places or work mode changed.
+          const stored = await readStoredJobs(tx, locked.id);
+          await writeJobs(tx, reparseStoredLocations({ companyId: locked.companyId, sourceId: locked.id }, stored), now, writeChunk);
+        } else {
           const stored = await readStoredJobs(tx, locked.id);
           const domains = await companyDomainsOf(tx, locked.companyId);
           const incomingKeys = Array.from(new Set(publication.jobs
