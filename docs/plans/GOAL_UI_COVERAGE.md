@@ -161,7 +161,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/admin/schema` | `pages/AdminSchema` | `D-048-p3-admin-ops` | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/smoke` | `pages/AdminSmoke` | `D-048-p3-admin-ops` | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/money-check` | `pages/AdminMoneyCheck` | `D-048-p3-admin-money` (D-167) | D-048-p3-admin-money: to be added by its lane packet |
-| `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | D-048-p3-admin-ops: to be added by its lane packet |
+| `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | ADMIN-skippie-goal: goal page built (D-528); captures and exact-SHA acceptance owed |
 | `/admin/feedback` | `pages/goal/admin/GoalAdminFeedback` | `FEEDBACK-admin-ui` | FEEDBACK-admin-ui: goal page built behind `GIVE_FEEDBACK_ENABLED = false` (D-472); captures and exact-SHA acceptance owed by `FEEDBACK-release` |
 | `/admin/open-referrals` | `pages/goal/admin/GoalAdminOpenReferrals` | `OPEN-metrics` | OPEN-metrics: private supplied-snapshot admin panel, released by `OPEN-release` (D-425, D-497, `OPEN_TO_REFERRALS_ENABLED = true`; false is the rollback); 1280/390 captures in `design/goal-ui/captures/open-to-referrals/` |
 | `/components` | — | none: DEV-only showcase, never shipped | — |
