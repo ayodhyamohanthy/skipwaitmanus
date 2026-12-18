@@ -4363,24 +4363,150 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "architect",
+      "packet": "docs/plans/VOUCH-evidence.md",
+      "syncedTo": "D-572",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "VOUCH-contracts",
+      "title": "VOUCH-evidence contracts: default-off switch, bounds, honest copy constants, strict verified-employer, AI brief and evidence-view schemas, intro-call slot helper (D-572)",
+      "tier": 2,
+      "lane": "vouch-contracts",
+      "branch": "agent/queue/vouch-contracts",
+      "dependsOn": [],
+      "owns": [
+        "shared/vouchEvidence.ts",
+        "shared/vouchEvidence.test.ts",
+        "docs/plans/VOUCH-evidence.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Pure shared contracts and red-first tests: VOUCH_EVIDENCE_ENABLED = false, limits, closed copy constants (no score, rank or employment claim), route path helpers, strict vouchAiBriefSchema, verified-employer and evidence-response schemas, employer validators and the pure intro-call slot/draft helper. No route, table or component."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/VOUCH-evidence.md",
+      "syncedTo": "D-572",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "VOUCH-storage",
+      "title": "VOUCH-evidence storage: additive guarded migration for seekerVerifiedEmployers, seekerEmployerVerificationCodes, askPastEmployers and askEvidenceBriefs with Drizzle models, reconciliation, erasure and owner-scoped store (D-572)",
+      "tier": 1,
+      "lane": "vouch-storage",
+      "branch": "agent/queue/vouch-storage",
+      "dependsOn": [
+        "VOUCH-contracts"
+      ],
+      "owns": [
+        "drizzle/schema.ts",
+        "drizzle/deploy/*_vouch_evidence.sql",
+        "e2e/vouch-evidence-migration.e2e.ts",
+        "server/schemaReconcile.ts",
+        "server/vouchEvidenceStore.ts",
+        "server/vouchEvidenceStore.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "docs/plans/VOUCH-evidence.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Allocate the next free migration number against main and open branches (0171 expected on 18 Dec 2026); guarded additive four-table migration proven apply-twice with drift refusal and populated-legacy preservation, real-MySQL e2e, Drizzle models, SELECT-only schemaReconcile declarations and privacy-erasure removal. Owner-scoped store: atomic one-use verification code consume, attempt limit, app-clock expiry, max 5 employers per account and one per domain, request snapshot insert, brief row create/claim/read with bounded attempts. No HTTP route, UI, sign-in or money change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/VOUCH-evidence.md",
+      "syncedTo": "D-572",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "VOUCH-backend",
+      "title": "VOUCH-evidence backend: employer verification routes, strict evidence send fields and snapshot, evidence read endpoint gated by existing loaders, opted-in AI resume-vs-job brief through the existing model router with caps, deadline and strict validation (D-572)",
+      "tier": 1,
+      "lane": "vouch-backend",
+      "branch": "agent/queue/vouch-backend",
+      "dependsOn": [
+        "VOUCH-contracts",
+        "VOUCH-storage"
+      ],
+      "owns": [
+        "server/vouchEvidenceRoutes.ts",
+        "server/vouchEvidenceRoutes.test.ts",
+        "server/vouchEvidenceService.ts",
+        "server/vouchEvidenceService.test.ts",
+        "server/vouchEvidenceBrief.ts",
+        "server/vouchEvidenceBrief.test.ts",
+        "shared/companyReferralRequest.ts",
+        "server/privateReferralRoutes.ts",
+        "server/db.ts",
+        "server/_core/index.ts",
+        "server/_core/modelRouter.ts",
+        "docs/plans/VOUCH-evidence.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Session-gated employer email-code send/verify/list/remove (corporate domain, deliverable check, 10-minute TTL, 5 attempts, resend cooldown, hourly limits, raw email deleted on consume, only companyName/emailDomain/verifiedAt stored). Optional strict evidence field on POST /api/company-referrals: 400 evidence_unavailable while the switch is off, invalid/foreign/too-many ids refused before charge, snapshot inside the creation transaction, no price/lifecycle/idempotency change. GET /api/company-referrals/:requestId/evidence uses only getClaimedCompanyReferralDetail or getUnclaimedCompanyReferralPreview, private no-store, 404 while off. AI brief: seeker consent row, generated once per request lazily through routeChat with the seeker's canonical person id, 12 s timeoutMs option (default unchanged), 12,000-char truncated local resume text and public job text, untrusted-data prompt (D-140), strict validation, unavailable on every failure, no raw text stored or logged. No UI, migration, provider, env key or dependency change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/VOUCH-evidence.md",
+      "syncedTo": "D-572",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "VOUCH-ui",
+      "title": "VOUCH-evidence UI: Settings verified-employers verify/list/remove, send-step evidence choices with honest AI consent, shared VouchEvidence section on queue detail and claimed review, Suggest a 15-min call draft button in accepted conversations (D-572)",
+      "tier": 2,
+      "lane": "vouch-ui",
+      "branch": "agent/queue/vouch-ui",
+      "dependsOn": [
+        "VOUCH-contracts"
+      ],
+      "owns": [
+        "client/src/pages/goal/settings/VerifiedEmployersSection.tsx",
+        "client/src/pages/goal/settings/verifiedEmployersSection.test.tsx",
+        "client/src/pages/goal/settings/GoalSettings.tsx",
+        "client/src/components/ask/EvidenceChoices.tsx",
+        "client/src/components/ask/evidenceChoices.test.tsx",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/explore/askSend.ts",
+        "client/src/components/referrer-review/VouchEvidence.tsx",
+        "client/src/components/referrer-review/vouchEvidence.test.tsx",
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/components/thread/introCallDraft.ts",
+        "client/src/components/thread/introCallDraft.test.ts",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/ReferralConversation.tsx",
+        "docs/plans/VOUCH-evidence.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Behind VOUCH_EVIDENCE_ENABLED: Settings verify/list/remove verified employers (code, wrong, expired, resend, limit, non-work domain, remove); send-step EvidenceChoices ticking max 3 verified employers and the default-off AI summary consent with exact copy, wired into the send body through useAskComposer/askSend; shared VouchEvidence section on the queue detail and ClaimedReview (replaces the queue's inline pinned-work block, no score or verdict copy, honest labels, loading/empty/error/offline/retry and brief states); Suggest a 15-min call button fills an editable message draft in accepted conversations and never auto-sends. Keyboard/screen-reader names and 320/390/1280 no overflow. No route, schema or money change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/VOUCH-evidence.md",
+      "syncedTo": "D-572",
+      "status": "todo",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-evidence",
       "title": "Evidence for vouching for a stranger: verified past employers, work samples, an AI résumé-vs-job brief, an optional intro call",
       "tier": 1,
       "lane": "vouch-evidence",
       "branch": "agent/queue/vouch-evidence",
-      "dependsOn": [],
-      "owns": [
-        "docs/plans/FIRSTVISIT-fixes.md",
-        "docs/plans/assignments.json",
-        "docs/DECISIONS.md",
-        "docs/KIT_V4_BUILD_PLAN.md",
-        "AGENTS.md"
+      "dependsOn": [
+        "VOUCH-contracts",
+        "VOUCH-storage",
+        "VOUCH-backend",
+        "VOUCH-ui"
       ],
-      "note": "Packet §2d (6). Architect: write the packet first."
+      "owns": [
+        "shared/vouchEvidence.ts",
+        "shared/vouchEvidence.test.ts",
+        "design/goal-ui/captures/vouch-evidence/**",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/VOUCH-evidence.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Retained release after VOUCH-contracts, VOUCH-storage, VOUCH-backend and VOUCH-ui (D-572, packet docs/plans/VOUCH-evidence.md). Flip VOUCH_EVIDENCE_ENABLED = true only after the composed seeker-referrer journey on the real server path, 1280/390/320 captures with 0 overflow, 0 console errors and 0 axe WCAG 2.2 AA findings, focused tests and exact-head required CI, then live readback; false is the one-line rollback and the 24 h Sentry watch is monitoring only (D-497). No money, login, legal, pricing, dependency, env key or provider change."
     },
     {
       "row": "ROADMAP",
