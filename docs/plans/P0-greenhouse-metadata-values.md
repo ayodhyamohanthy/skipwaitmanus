@@ -43,4 +43,4 @@ No other files are in this row.
 
 ## Status
 
-- P0-greenhouse-metadata-values: registered — DeepSeek V4.1 Flash · 2f58 — 2026-12-18 — row registered after the post-landing live readback of PR #3312 showed `invalid_payload` on the 12 boards; fix, tests and live readback pending.
+- P0-greenhouse-metadata-values: in progress — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-18 — branch agent/queue/p0-greenhouse-metadata-values — red-first tests written (array/object metadata failed on the old schema), schema accepts any JSON metadata value and scalar parsing is unchanged; full gate and live readback pending.
