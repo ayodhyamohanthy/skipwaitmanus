@@ -20,6 +20,7 @@ import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
 import { AppShell } from "./components/AppShell";
 import { CompanySeoRouteLoading } from "./pages/explore/CompanySeoLoading";
+import { parseJobPathSegment } from "@shared/jobPath";
 const Home = lazy(() => import("./pages/Home"));
 const LocalizedLanding = lazy(() => import("./pages/LocalizedLanding"));
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
@@ -75,6 +76,9 @@ const GoalRadar = lazy(() => import("./pages/goal/radar/GoalRadar"));
 // REFERRAL-proof-link (D-556, D-558, D-569): participant proof-link management and the public token page.
 const GoalReferralProof = lazy(() => import("./pages/goal/referral-proof/GoalReferralProof"));
 const GoalReferralProofPublic = lazy(() => import("./pages/goal/referral-proof/GoalReferralProofPublic"));
+// VERIFIED-history (D-553): the person's private verified work history and its public share page.
+const GoalVerifiedHistory = lazy(() => import("./pages/goal/verified-history/GoalVerifiedHistory"));
+const GoalVerifiedHistoryPublic = lazy(() => import("./pages/goal/verified-history/GoalVerifiedHistoryPublic"));
 // CIRCLE-ui (D-476): Trusted Referral Circles; the app's 404 until REFERRAL_CIRCLES_ENABLED.
 const GoalCircles = lazy(() => import("./pages/goal/circles/GoalCircles"));
 // DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
@@ -154,6 +158,18 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
     if (this.state.error) return <ErrorFallbackSwitch screen="route-error" onRetry={this.retry} legacy={<ErrorScreen screen="route-error" onRetry={this.retry} />} />;
     return this.props.children;
   }
+}
+
+/** SEARCH-job-pages-pages (D-545): `/jobs/<id>-<slug>` selects that role on the existing explorer. */
+function JobPathRedirect() {
+  if (typeof window === "undefined") return null;
+  const segment = window.location.pathname.replace(/^\/jobs\//, "").replace(/\/+$/, "");
+  const parsed = parseJobPathSegment(segment);
+  if (!parsed) return <Redirect to="/jobs" replace />;
+  const params = new URLSearchParams(window.location.search);
+  params.delete("job");
+  params.set("job", String(parsed.id));
+  return <Redirect to={`/jobs?${params.toString()}`} replace />;
 }
 
 function Router() {
@@ -264,6 +280,9 @@ function Router() {
           <Route path="/referral-proof">
             <AppShell><GoalReferralProof /></AppShell>
           </Route>
+          <Route path="/verified-history">
+            <AppShell><GoalVerifiedHistory /></AppShell>
+          </Route>
           <Route path="/warm-paths">
             {WARM_PATH_FINDER_ENABLED ? <AppShell><GoalWarmPaths /></AppShell> : <NotFound />}
           </Route>
@@ -307,6 +326,7 @@ function Router() {
           <Route path="/about" component={About} />
           <Route path="/how-it-works" component={GoalHowItWorks} />
           <Route path="/proof/:token" component={GoalReferralProofPublic} />
+          <Route path="/history/:token" component={GoalVerifiedHistoryPublic} />
           <Route path="/contact" component={Contact} />
           <Route path="/pricing" component={Pricing} />
           <Route path="/support" component={SupportRoute} />
@@ -336,6 +356,7 @@ function Router() {
           <Route path="/wall" component={OpportunityWall} />
           <Route path="/w/:token" component={WallReferrerLinkPublic} />
           <Route path="/jobs" component={JobExplorer} />
+          <Route path="/jobs/:jobPath" component={JobPathRedirect} />
           <Route path="/employer" component={EmployerDashboard} />
           <Route path="/employer/talent" component={TalentDiscovery} />
           <Route path="/employer/billing" component={EmployerBilling} />

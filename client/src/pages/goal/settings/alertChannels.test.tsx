@@ -45,12 +45,12 @@ const inputValues = (container: HTMLElement) => Array.from(container.querySelect
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("Settings: Alerts beyond email", () => {
-  it("renders nothing while the channels switch is off and never calls the API", async () => {
+  it("renders nothing when the channels flag is off (the one-line rollback) and never calls the API", async () => {
     const fetch = mockFetch();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { container } = render(
       <QueryClientProvider client={client}>
-        <AlertChannelsSettings getToken={async () => "tok"} online />
+        <AlertsBeyondEmail getToken={async () => "tok"} online flags={{ channels: false, whatsapp: false }} />
       </QueryClientProvider>,
     );
     expect(container.textContent).toBe("");
@@ -58,12 +58,26 @@ describe("Settings: Alerts beyond email", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("renders the released Slack/Teams section from the shipped switch and reads the masked status", async () => {
+    const fetch = mockFetch();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <AlertChannelsSettings getToken={async () => "tok"} online />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "Alerts beyond email" })).toBeTruthy();
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url) === "/api/alert-channels")).toBe(true));
+    expect(screen.getByLabelText("Slack webhook URL for daily alerts")).toBeTruthy();
+    expect(screen.queryByText(/WhatsApp/i)).toBeNull();
+  });
+
   it("connects a Slack webhook, shows only the masked status and clears the raw URL", { timeout: 15000 }, async () => {
     const fetch = mockFetch();
     const user = userEvent.setup();
     const { container } = renderSection();
     expect(await screen.findByRole("heading", { name: "Alerts beyond email" })).toBeTruthy();
-    const input = await screen.findByLabelText("Slack incoming-webhook URL");
+    const input = await screen.findByLabelText("Slack webhook URL for daily alerts");
     expect(screen.getByText(/At most one channel message a day/i)).toBeTruthy();
     expect(screen.getByText(/Email stays on/i)).toBeTruthy();
     expect(screen.getByText(/never include your resume/i)).toBeTruthy();
@@ -71,17 +85,17 @@ describe("Settings: Alerts beyond email", () => {
     expect(input.className).toContain("min-h-11");
     await user.type(input, "https://example.com/webhook");
     expect(screen.getByRole("alert").textContent).toContain("Slack incoming webhooks start with https://hooks.slack.com/");
-    expect(screen.getByRole("button", { name: "Connect Slack" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button", { name: "Connect Slack for daily alerts" }).getAttribute("aria-disabled")).toBe("true");
     await user.clear(input);
     await user.type(input, "https://hooks.slack.com/services/T000/B000/XXXX");
-    await user.click(screen.getByRole("button", { name: "Connect Slack" }));
+    await user.click(screen.getByRole("button", { name: "Connect Slack for daily alerts" }));
     await waitFor(() => expect(screen.getByText("Slack connected")).toBeTruthy());
     const put = fetch.mock.calls.find(([, init]) => (init as RequestInit)?.method === "PUT");
     expect(String(put?.[0])).toBe("/api/alert-channels/slack");
     expect(JSON.parse((put?.[1] as RequestInit).body as string)).toEqual({ webhookUrl: "https://hooks.slack.com/services/T000/B000/XXXX" });
     expect(screen.getByText("https://hooks.slack.com/…")).toBeTruthy();
     expect(container.textContent).not.toContain("services/T000");
-    expect(screen.queryByLabelText("Slack incoming-webhook URL")).toBeNull();
+    expect(screen.queryByLabelText("Slack webhook URL for daily alerts")).toBeNull();
   });
 
   it("validates and connects a Microsoft Teams webhook", { timeout: 15000 }, async () => {
@@ -172,7 +186,7 @@ describe("Settings: Alerts beyond email", () => {
     mockFetch();
     const first = renderSection();
     expect(screen.getByText("Checking your alert channel…")).toBeTruthy();
-    expect(await screen.findByLabelText("Slack incoming-webhook URL")).toBeTruthy();
+    expect(await screen.findByLabelText("Slack webhook URL for daily alerts")).toBeTruthy();
     first.unmount();
 
     let calls = 0;
@@ -180,7 +194,7 @@ describe("Settings: Alerts beyond email", () => {
     renderSection();
     expect(await screen.findByText("We could not load your alert channel.")).toBeTruthy();
     await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByLabelText("Slack incoming-webhook URL")).toBeTruthy();
+    expect(await screen.findByLabelText("Slack webhook URL for daily alerts")).toBeTruthy();
     cleanup();
 
     mockFetch({ "GET /api/alert-channels": () => json({ error: "Sign in required" }, 401) });
@@ -207,14 +221,14 @@ describe("Settings: Alerts beyond email", () => {
     });
     const user = userEvent.setup();
     renderSection();
-    const input = await screen.findByLabelText("Slack incoming-webhook URL");
+    const input = await screen.findByLabelText("Slack webhook URL for daily alerts");
     await user.type(input, "https://hooks.slack.com/services/T000/B000/XXXX");
-    await user.click(screen.getByRole("button", { name: "Connect Slack" }));
+    await user.click(screen.getByRole("button", { name: "Connect Slack for daily alerts" }));
     expect(await screen.findByText("This Slack channel is already connected to another SkipWait account.")).toBeTruthy();
-    expect(screen.getByLabelText("Slack incoming-webhook URL")).toBeTruthy();
+    expect(screen.getByLabelText("Slack webhook URL for daily alerts")).toBeTruthy();
   });
 
-  it("keeps Notifications unchanged while the switches are off", async () => {
+  it("shows the released Alerts beyond email section inside Notifications while keeping email and push rows", async () => {
     const fetch = mockFetch({
       "GET /api/company-referrals/access": () => json({ verifiedCompanyAccess: false, workEmailDomain: null }),
       "GET /api/push/state": () => json({ version: 1, state: "unavailable", reason: "disabled" }),
@@ -226,8 +240,9 @@ describe("Settings: Alerts beyond email", () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByRole("heading", { name: "How we reach you" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Alerts beyond email" })).toBeTruthy();
     await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url) === "/api/company-referrals/access")).toBe(true));
-    expect(screen.queryByText("Alerts beyond email")).toBeNull();
-    expect(fetch.mock.calls.some(([url]) => String(url).includes("/api/alert-channels"))).toBe(false);
+    expect(fetch.mock.calls.some(([url]) => String(url) === "/api/alert-channels")).toBe(true);
+    expect(screen.queryByText(/WhatsApp/i)).toBeNull();
   });
 });

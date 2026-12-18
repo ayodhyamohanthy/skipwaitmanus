@@ -1241,6 +1241,27 @@
       "priorityBy": "D-570"
     },
     {
+      "id": "JOBS-index-seed-boards-2",
+      "title": "Add the second batch of D-570 proven employer boards to the jobs index seed (the rest of the owner's Firecrawl discovery), each re-proven before landing",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-seed-boards-2",
+      "branch": "agent/queue/jobs-index-seed-boards-2",
+      "status": "todo",
+      "syncedTo": "D-570",
+      "dependsOn": [],
+      "owns": [
+        "server/jobsIndexSeedBoards.ts",
+        "server/jobsIndexSeedBoards.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.7 (D-570 (5)). Same rules as JOBS-index-seed-boards: public facts only, proven boards with open jobs only, polite re-run before landing.",
+      "epic": "JOBS-engine",
+      "priority": "P1",
+      "priorityBy": "D-570"
+    },
+    {
       "id": "JOBS-filters-company-sort",
       "title": "/jobs has no company filter and no sort; add a multi-select company filter with live counts and a most-relevant or newest sort, both in the URL",
       "row": "ROADMAP",
@@ -4622,7 +4643,7 @@
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
       "epic": "FIRSTVISIT-fixes",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "ALERTS-channels",
         "ALERTS-channels-ui"
@@ -4646,9 +4667,10 @@
         "client/src/pages/goal/settings/alertChannels.test.tsx",
         "e2e/alert-channels-release.e2e.ts",
         "client/src/pages/settingsGoal.test.tsx",
-        "client/src/pages/goal/settings/alertChannels.tsx"
+        "client/src/pages/goal/settings/alertChannels.tsx",
+        ".github/workflows/ci.yml"
       ],
-      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 2 release: flip ALERTS_CHANNELS_ENABLED = true for free Slack/Teams only after composed real-server/MySQL proof with an injected fake transport (no live external chat message), migration apply-twice, 1280/390/320 captures of connected/pending/error/empty states with 0 overflow and 0 axe WCAG 2.2 AA findings, focused tests and exact-head required CI; false is the one-line rollback; WHATSAPP_ALERTS_ENABLED stays false; 24 h Sentry watch follows as monitoring only (D-497); no prices, plans, login, identity, legal or dependency change. Owns widened 18 Dec 2026 (D-200, DeepSeek V4.1 Flash 1214 · e3ce): the switch flip requires updating the off-pins in server/alertChannels.test.ts and client/src/pages/goal/settings/alertChannels.test.tsx (both owned by earlier rows), and the composed real-server/MySQL proof with a fake transport lives in e2e/alert-channels-release.e2e.ts."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · e3ce, 18 Dec 2026: ALERTS_CHANNELS_ENABLED = true in shared/alertChannels.ts (false is the one-line rollback; WHATSAPP_ALERTS_ENABLED stays false). e2e/alert-channels-release.e2e.ts proves on the real Express server, real client bundle and real MySQL 8 with 0172 applied twice: Slack and Teams connect/replace/disconnect through the real routes with masked hints only, validation error, WhatsApp hidden and 404, 12 captures at 1280/390/320 with 0 overflow and 0 axe WCAG 2.2 AA findings in design/goal-ui/captures/alert-channels/, and real store + delivery with a fake transport sending one message per person per UTC day, zero on empty, no same-day retry after failure and WhatsApp skipped before HTTP. Focused contract/route/store/UI/WhatsApp/sweep tests pass with the released pins; docs/qa/alert-channels.md records the runbook and sanitized receipt; AGENTS.md, docs/PRD.md and docs/SYSTEM_MAP.md synced. No price, plan, login, identity, legal or dependency change; canonical deploy and live readback follow the merge; 24 h Sentry watch is monitoring only (D-497). Owns widened 18 Dec 2026 (D-200, DeepSeek V4.1 Flash 1214 · e3ce): the switch flip requires updating the off-pins in server/alertChannels.test.ts and client/src/pages/goal/settings/alertChannels.test.tsx (both owned by earlier rows), and the composed real-server/MySQL proof with a fake transport lives in e2e/alert-channels-release.e2e.ts. Owns widened 18 Dec 2026 (D-200, DeepSeek V4.1 Flash 1214 · e3ce): the switch flip requires updating the off-pins in server/alertChannels.test.ts and client/src/pages/goal/settings/alertChannels.test.tsx (both owned by earlier rows), and the composed real-server/MySQL proof with a fake transport lives in e2e/alert-channels-release.e2e.ts. Owns widened again 18 Dec 2026 (D-200, DeepSeek V4.1 Flash 1214 · e3ce): the e2e journeys job timeout-minutes is 15 while the 846-test suite now takes ~12 min of tests plus ~3 min setup on a slower runner; bump it to 20 minutes so the composed proof and the queue are not cancelled at the limit."
     },
     {
       "row": "ROADMAP",
@@ -6901,6 +6923,26 @@
         "docs/plans/FIX-red-main-0162-deploy-owned.md"
       ],
       "note": "Main CI runs 50265283889 (664e0aa38), 50265984587 (85c35c2d3) and 50270152583 (db1fd3b81) failed e2e journeys at the migration gate: 0162_pre_accept_questions.sql ERROR 3141 at line 319. After PR #2838 (a989429cb) added the preAcceptQuestions and preAcceptQuestionOutbox Drizzle models to drizzle/schema.ts, the next main push builds the e2e base schema from a revision that contains them, drizzle-kit push creates the two tables with the wrong shape, and 0162's strict preflight refuses. Fix on the picker red-main lock branch, PR #3239: both tables join DEPLOY_OWNED_TABLES (children before parents) so 0162 creates them itself (BUG-2366), with the completeness pin in scripts/e2eServerBase.test.ts and the 30-table drop order pin in scripts/migrationGateCleanup.test.ts. Local MySQL 8.0.46 prepare proof: 0162 applied in run 1, skipped in run 2, gate passed, database ready; both script suites 69/69. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-open-referrals-epoch was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FIX-red-main-0174-deploy-owned",
+      "title": "Red main 831cb700b: drop the 0174 ATS employer tables from the e2e base so the migration creates them",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-0174-deploy-owned.md",
+      "tier": 2,
+      "lane": "fix-red-main-0174-deploy-owned",
+      "branch": "agent/queue/fix-main-831cb700",
+      "status": "todo",
+      "syncedTo": "D-582",
+      "dependsOn": [],
+      "owns": [
+        "scripts/e2e-server.mjs",
+        "scripts/e2eServerBase.test.ts",
+        "scripts/migrationGateCleanup.test.ts",
+        "docs/plans/FIX-red-main-0174-deploy-owned.md"
+      ],
+      "note": "Main CI run 50314871489 (831cb700b) failed e2e journeys at the migration gate: 0174_ats_employer_submit.sql ERROR 3141 at line 123; PR #2939 run 50314284330 failed the same way. After PR #3264 (bd2f4df34) added the atsEmployerConnections and atsEmployerSubmissions Drizzle models to drizzle/schema.ts with migration 0174, the next main push builds the e2e base schema from bd2f4df34, drizzle-kit push creates the two tables with the wrong shape, and 0174 strict preflight refuses. Fix on the picker red-main lock branch, PR #3311: both tables join DEPLOY_OWNED_TABLES (children before parents) so 0174 creates them itself (BUG-2366), with the completeness pin in scripts/e2eServerBase.test.ts and the drop-order pin in scripts/migrationGateCleanup.test.ts. Local MySQL 8.0.46 prepare proof: failed at 0174 before; after the fix run 1 applied 103, run 2 applied 0, gate passed and database ready; focused suites 72/72. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-0162-deploy-owned was; no owner-direct label or bypass.",
       "epic": "ROADMAP"
     },
     {
@@ -15900,7 +15942,7 @@
       "tier": 1,
       "lane": "d048-kit-claimed-review",
       "branch": "agent/queue/d048-k-kit-claimed-review-runtime-20261218",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-580",
       "dependsOn": [],
       "owns": [
@@ -15957,9 +15999,12 @@
         "client/src/pages/plans.goLive.test.tsx",
         "client/src/pages/plans.paymentRoute.test.tsx",
         "client/src/pages/creditPacksOnSale.test.tsx",
-        "client/src/test/goalDesignRatchet.baseline.json"
+        "client/src/test/goalDesignRatchet.baseline.json",
+        "client/src/components/plans/UpgradeMoments.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "design/goal-ui/captures/d048-k-kit-plans-legacy/"
       ],
-      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live paths: (1) PlansV2Connected renders the kit Plans page for every `/plans?payment=pending` hosted-checkout return (PendingCheckoutReturn), and (2) App.tsx renders the whole kit Plans page when VITE_PLAN_FAMILY_V2=false (the plan-family rollback). Money path, Tier 1: the pending-return recovery (readPendingCheckout/clearPendingCheckout, also used by bandedSales.ts) must keep working byte-for-byte in behaviour. Design and money calls: a goal pending-checkout return screen, and whether the VITE_PLAN_FAMILY_V2=false rollback keeps a kit body or is retired. No price, catalog, checkout or refund change; no real payment in QA. D-580 (Dec 18): re-carriered to agent/queue/d048-k-kit-plans-legacy-runtime-20261218 because PR #2141 merged only PendingCheckoutReturn; Plans.tsx and components/plans/{PlanCards,PlansCredits,PlansKitSections,PlansReference}.tsx still import kit Button; retire them before D-048-K-kit lands.",
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live paths: (1) PlansV2Connected renders the kit Plans page for every `/plans?payment=pending` hosted-checkout return (PendingCheckoutReturn), and (2) App.tsx renders the whole kit Plans page when VITE_PLAN_FAMILY_V2=false (the plan-family rollback). Money path, Tier 1: the pending-return recovery (readPendingCheckout/clearPendingCheckout, also used by bandedSales.ts) must keep working byte-for-byte in behaviour. Design and money calls: a goal pending-checkout return screen, and whether the VITE_PLAN_FAMILY_V2=false rollback keeps a kit body or is retired. No price, catalog, checkout or refund change; no real payment in QA. D-580 (Dec 18): re-carriered to agent/queue/d048-k-kit-plans-legacy-runtime-20261218 because PR #2141 merged only PendingCheckoutReturn; Plans.tsx and components/plans/{PlanCards,PlansCredits,PlansKitSections,PlansReference}.tsx still import kit Button; retire them before D-048-K-kit lands. D-200 widening (new-provider-13 · bc03, Dec 18): owns also names client/src/components/plans/UpgradeMoments.tsx (its kit classes move to goal tokens with the rest of the page), client/src/components/goal/goalBoundary.test.ts (register the migrated files) and design/goal-ui/captures/d048-k-kit-plans-legacy/ (committed after captures and receipt).",
       "epic": "D-048-p3"
     },
     {
@@ -23792,17 +23837,29 @@
         "server/sitemapCoverage.test.ts",
         "client/src/App.tsx",
         "functions/jobs/[id].ts",
-        "shared/jobPath.ts"
+        "shared/jobPath.ts",
+        "shared/jobPath.test.ts",
+        "shared/sitemap.ts",
+        "shared/sitemapIndex.test.ts",
+        "scripts/jobPageFunction.test.ts",
+        "functions/_middleware.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "src/worker.ts",
+        "wrangler.jsonc",
+        "server/cloudflareOriginBoundary.test.ts",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "e2e/company-seo.e2e.ts"
       ],
       "id": "SEARCH-job-pages-pages",
       "title": "Every open role gets its own indexable page /jobs/<id>-<slug>, server-rendered with JobPosting data, plus /sitemap-jobs.xml (step 2 of SEARCH-job-pages)",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-545",
       "priority": "P1",
       "priorityBy": "D-545",
       "branch": "agent/queue/search-job-pages-pages",
       "lane": "search-job-pages-pages",
-      "note": "D-545: step 2 of docs/plans/SEARCH-job-pages.md, unbuilt when the step-1 branch merged. Owner's Search Console (Dec 17): 1,079 alternate-canonical pages and no job indexable; /jobs/1-test answers 404 live. Build exactly the packet's step 2 and its acceptance: real /jobs/<id>-<slug> path, server-rendered role facts from the employer's own posting, self-canonical, unique title and description, JobPosting JSON-LD matching the visible facts, /jobs?job=<id> redirects or canonicalises to it, /sitemap-jobs.xml listed from a sitemap index, closed roles leave it. Tests per packet section 5; live acceptance per packet."
+      "note": "D-545: step 2 of docs/plans/SEARCH-job-pages.md, unbuilt when the step-1 branch merged. Owner's Search Console (Dec 17): 1,079 alternate-canonical pages and no job indexable; /jobs/1-test answers 404 live. Build exactly the packet's step 2 and its acceptance: real /jobs/<id>-<slug> path, server-rendered role facts from the employer's own posting, self-canonical, unique title and description, JobPosting JSON-LD matching the visible facts, /jobs?job=<id> redirects or canonicalises to it, /sitemap-jobs.xml listed from a sitemap index, closed roles leave it. Tests per packet section 5; live acceptance per packet. Done (DeepSeek V4.1 Flash · 40cc, 2026-12-18): branch agent/queue/search-job-pages-pages, implementation 0d4a58aa8 — shared/jobPath.ts, functions/jobs/[id].ts, functions/_middleware.ts, functions/sitemap.xml.ts, server/sitemapRoutes.ts, shared/sitemap.ts, src/worker.ts, wrangler.jsonc, client/src/App.tsx; tests scripts/jobPageFunction.test.ts, shared/jobPath.test.ts, shared/sitemapIndex.test.ts, server/sitemapRoutes.test.ts, server/sitemapCoverage.test.ts, scripts/seoRouteCoverage.test.ts and e2e/company-seo.e2e.ts; merged latest main including the 0174 e2e-base fix e8b9f9b6b; gate re-run on the final head; live acceptance via /sitemap.xml, /sitemap-jobs.xml and a sampled /jobs/<id>-<slug> after merge."
     },
     {
       "row": "JOBS-single-job-outage-triage",
@@ -24636,7 +24693,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/DESK-strategy.md",
       "syncedTo": "D-553",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [
         "D-057-referrer-continuity.integration"
@@ -24657,9 +24714,19 @@
         "server/_core/index.ts",
         "client/src/App.tsx",
         "docs/plans/DESK-strategy.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "drizzle/schema.ts",
+        "drizzle/deploy/0171_verified_history_links.sql",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "shared/telemetryScrub.ts",
+        "shared/telemetryScrub.test.ts",
+        "functions/_middleware.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/SYSTEM_MAP.md",
+        "design/goal-ui/captures/verified-history/"
       ],
-      "note": "D-553, packet docs/plans/DESK-strategy.md. Built on D-057 continuity. Share link shows employer names and verified date ranges only (no email, colleagues, requests or outcomes); revocable, expiring, person-created. Login rule, referrer surfaces and privacy floors unchanged. Contract, privacy and cross-user tests, 1280/390 captures and live check (D-547)."
+      "note": "D-553, packet docs/plans/DESK-strategy.md. Built on D-057 continuity. Share link shows employer names and verified date ranges only (no email, colleagues, requests or outcomes); revocable, expiring, person-created. Login rule, referrer surfaces and privacy floors unchanged. Built by new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 65e8 (2026-12-18): shared/verifiedHistory.ts + tests (strict owner/public/share contracts; D-057 projection from continuity events, work-email aliases and the profile into deduplicated employer periods), server/verifiedHistoryRoutes.ts + tests (GET /api/verified-history/me, POST /share and /share/revoke session-scoped with same-origin JSON writes and rate limit; public GET /api/verified-history/public/:token with no-store/no-referrer/noindex and 404 on revoked/expired/unknown/inactive; one opt-in share row in additive verifiedHistoryLinks migration 0171, privacy erasure deletes it, token scrubbed), client/src/pages/goal/verified-history/ (goal-native /verified-history and public /history/:token, all states), routes/coverage/system map updated, 1280/390 captures in design/goal-ui/captures/verified-history/. PR #3221; required CI and live check pending."
     },
     {
       "row": "ROADMAP",
@@ -25738,7 +25805,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEO-company-fresh-reread.md",
       "syncedTo": "D-581",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -25774,6 +25841,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-582 CEO review: live /api/companies/wipro/reply-signal shows band 1, 65 decisions and /api/companies/stripe/reply-signal shows band 1, 5 decisions while /api/public-proof is insufficient for every block; Wipro is the live-QA sandbox company and the demo seeker/referrer accounts made those decisions. loadCompanyReplySignal filters only company domain and approve/pass, with no sandbox/operator/admin/suspended exclusion that companyOutcomeCounts.ts and publicProofRoutes.ts already apply. Exclude a decision when the request seeker or deciding actor is a sandbox account (isSandboxAccount), admin role, suspended, or an operator domain (skipwait.me, reviewer.skipwait.me, admin email domain), reusing the companyOutcomeCounts predicate; keep the response contract, 90-day window, earliest approve/pass per request and 3-decision floor; red-first tests in server/companyReplySignal.test.ts; add the exclusion to the reply-signal line in client/public/llms.txt; live readback of Wipro and Stripe before done. The switched-off siblings companyResponseSignal.ts and companyResponseTime.ts carry the same query shape and their release rows must apply the same exclusion before flipping; this row changes neither. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-labels.md",
+      "syncedTo": "D-583",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-labels",
+      "title": "Drop the leftover \"in the US\" location labels from the public company jobs Location filter (issue #1930, D-153)",
+      "lane": "jobs-1930-location-labels",
+      "branch": "agent/queue/jobs-1930-location-labels",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/JOBS-1930-location-labels.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-583 CEO review (issue #1930): live GET /api/companies/stripe/jobs returns facets.locations with \"in the US\": 12 and \"in the US, Canada\": 2 because parseGreenhouseLocation removes the mode word but only strips a leading from/the, leaving in the US and joining in the US, Canada. Fix parseGreenhouseLocation so Remote in the US/Canada yields whole places (US, Canada) and keeps every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts; PR #2052 is not a landable carrier (D-166; conflicting, typecheck red, branch ccr-*) so reuse its greenhouse diff only and do not land it; live readback of Stripe facets before issue closes (D-547, Refs #1930 never a closing keyword). No schema, switch, env key, dependency, price, money, login, identity, privacy or legal change."
     }
   ]
 }
