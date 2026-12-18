@@ -1132,6 +1132,10 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
       open: task.status === "todo" && Boolean(info) && !landed,
       // D-412 (3): the open pull request's tip changes only documentation while the row owns code: it is unbuilt.
       statusOnly: task.status === "todo" && Boolean(info) && !landed && factsOnTip && statusOnlyPull({ task, paths: facts.paths }),
+      // PICKER-empty-landing, issue #3164: the open pull request's own commits beyond main change no file (the
+      // loader's `noFileCommits`), so there is nothing to land. PR #1666 was handed out as LAND and auto-land queued
+      // it while GitHub read changed_files: 0.
+      emptyPull: task.status === "todo" && Boolean(info) && !landed && info.noFileCommits === true,
       packet, writers: packet ? everyone(archMarkers, ["Claim", "Takeover"]) : [],
       packetLander: packet ? (archMarkers.at(-1)?.verb === "Land claim" ? archMarkers.at(-1).who : null) : null,
       // The pull request's changed paths (null when unknown) and whether the CI review gate already clears its tip.
@@ -1353,6 +1357,12 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
       if (v.pr && v.statusOnly) {
         if (!idle) return skip(v, `${v.owner ?? "another agent"} is building it on ${v.work}; its pull request ${v.pr} holds only status notes`);
         return { kind: "takeover", task: v.task, work: v.work, from: v.owner, since: workAt(v), statusOnly: true, why: `Its pull request ${v.pr} holds only status notes (every changed path is documentation) while the row owns code: build the implementation the packet describes; nothing is reviewed or landed until it is there (D-412)` };
+      }
+      // PICKER-empty-landing (issue #3164): a pull request whose own commits change no file is not built work, so it is
+      // never a landing or a make-green; its holder keeps building and once quiet anyone takes that build over.
+      if (v.pr && v.emptyPull) {
+        if (!idle) return skip(v, `${v.owner ?? "another agent"} is building it on ${v.work}; its pull request ${v.pr} changes no file`);
+        return { kind: "takeover", task: v.task, work: v.work, from: v.owner, since: workAt(v), emptyPull: true, why: `Its pull request ${v.pr} changes no file: every commit beyond main is a claim or takeover marker, a merge of main or an empty status commit. Build the work the packet describes on this branch; nothing is landed or made green for a pull request that carries nothing (issue #3164)` };
       }
       if (v.pr && v.ci === "error") return skip(v, `cannot read CI for ${v.pr}; skipped until it can be read`);
       if (v.pr && needsReview(v)) return tier1(v);
@@ -1668,6 +1678,7 @@ function ownStage(v, claimant) {
     // The builder side holds a Tier 1 pull request only while its CI is red before any review passed or any fix stage owns it.
     // D-286: a red that is only the review gate is not the builder's to make green; only a review clears it.
     if (v.statusOnly) return { kind: "continue", of: "build", task: v.task, work: v.work, pr: v.pr, tier1: false, statusOnly: true, at: v.at };
+    if (v.emptyPull) return { kind: "continue", of: "build", task: v.task, work: v.work, pr: v.pr, tier1: false, emptyPull: true, at: v.at };
     if (v.pr && needsReview(v) && !(v.ci === "red" && !v.gateOnlyRed && ["needs-review", "in-review"].includes(v.review))) return null;
     return { kind: "continue", of: v.pr ? (v.ci === "green" ? "land" : v.ci === "red" ? "green" : "build") : "build", task: v.task, work: v.work, pr: v.pr, tier1: Boolean(v.pr) && needsReview(v), at: v.at };
   }
@@ -1885,7 +1896,8 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
     else if (task.status === "architect") state = archHeld ? (quiet ? "quiet" : "packet") : "architect";
     else if (!v.open) state = task.dependsOn.some(d => !doneIds.has(d)) ? "waiting" : "todo";
     // D-412 (3): a pull request holding only status notes is unbuilt, so it never reads pr-green (nor auto-lands).
-    else if (pr && v.statusOnly) state = quiet ? "quiet" : "building";
+    // PICKER-empty-landing (issue #3164): neither does one whose own commits change no file.
+    else if (pr && (v.statusOnly || v.emptyPull)) state = quiet ? "quiet" : "building";
     else if (pr) state = { red: "pr-red", green: "pr-green", running: "pr-running", "running-after-red": "pr-running" }[v.ci] ?? "pr-open";
     else state = quiet ? "quiet" : "building";
     // Reports gate only open tasks, so only they colour the board; a Tier 1 pull request is green only once its review passed.
@@ -1908,6 +1920,8 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
       ...(v.said?.status === "blocked" ? { blockAgeHours: Math.max(0, Math.floor((now - v.said.at) / HOUR)), blockWaitingForEvidence: v.blockWaitingForEvidence } : {}),
       ...(task.epic ? { epic: task.epic } : {}),
       ...(pr && state !== "done" ? { behindMain: Number.isSafeInteger(behind) && behind >= 0 ? behind : null } : {}),
+      // PICKER-empty-landing (issue #3164): an open pull request whose own commits change no file; auto-land never queues it.
+      ...(pr && v.emptyPull ? { emptyPull: true } : {}),
       holder,
       // D-412 (4): a claim quiet past the lease (the picker's own `quiet`, D-085: 2 hours) is free; the board says so.
       ...(holder && quiet && state !== "done" ? { free: true } : {}),
