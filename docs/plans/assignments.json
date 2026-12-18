@@ -6572,6 +6572,24 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FIX-red-main-open-referrals-epoch",
+      "title": "Red main f48dc54d: the open-referrals release journey seeds linked canonical people with a past session epoch so a fresh dev session stays valid",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-open-referrals-epoch.md",
+      "tier": 2,
+      "lane": "fix-red-main-open-referrals-epoch",
+      "branch": "agent/queue/fix-main-f48dc54d",
+      "status": "todo",
+      "syncedTo": "D-570",
+      "dependsOn": [],
+      "owns": [
+        "e2e/open-referrals-release.e2e.ts",
+        "docs/plans/FIX-red-main-open-referrals-epoch.md"
+      ],
+      "note": "Main CI run 50236480273 (f48dc54d5) failed e2e journeys in e2e/open-referrals-release.e2e.ts grantViaApi: preview answered 401 after a 200 dev-auth login that set a fresh app_session_id. The test raw-inserts canonicalPeople after login; its sessionsValidAfter CURRENT_TIMESTAMP default landed in the next second (06:04:10Z vs iat 06:04:09Z), so verifySession rejected the fresh session as revoked. Fix on the picker red-main lock branch, PR #3185: the three raw canonicalPeople inserts use an explicit past sessionsValidAfter, as the other e2e suites do; red-first reproduction 3/12 invalid before, 0/30 after. Test-only; registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-install-bar-escape was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "P0-2835-fedcm-console",
       "title": "Incident #2835: the release smoke reads Chrome's FedCM 'Provider's accounts list is empty.' line (a visitor with no Google account) as a page error",
       "row": "ROADMAP",
@@ -24586,7 +24604,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
       "syncedTo": "D-556",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -24605,7 +24623,7 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Replaces per-referrer stats (D-176, D-454); D-086 floor; sourced and dated; agent-readable (D-443)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Replaces per-referrer stats (D-176, D-454); D-086 floor; sourced and dated; agent-readable (D-443). Built: shared/companyReplySignal.ts + 11 tests (strict insufficient | shown with band, decisions and UTC asOf; 3-decision floor over the last 90 days; coarse day bands 1, 3, 7, 14, 30, 60, 90 or longer; median only; no referrer, name, rank or exact duration), server/companyReplySignal.ts + 13 tests (earliest approve or pass per request at the company's owned domains, earliest over the whole event history before the 90-day window judges it; GET /api/companies/:slug/reply-signal: 404 off, 400 bad slug, 404 unknown company, sanitised 503), client/src/pages/explore/CompanyReplySignal.tsx + 5 tests (one quiet section under the company facts, loading/insufficient/malformed/failure/offline render nothing, next step untouched) mounted on ExploreCompany; explore.test.tsx reads and llms.txt updated. Required CI and live check follow merge (D-547)."
     },
     {
       "row": "ROADMAP",
@@ -25230,6 +25248,24 @@
         "design/goal-ui/captures/quality-admin/**"
       ],
       "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/PROOF.md and captures-20261218/results.json): /admin/skippie at 1280 and 390 renders the legacy client/src/pages/AdminSkippie.tsx (AdminNav, kit styling) mounted directly by client/src/App.tsx:353; data-goal-page is null, document.title stays the landing default 'Get referred by a verified employee — skipwait.me' (WCAG 2.4.2), primaryCount 0 and nextStepCount 0; axe 0, overflow 0, controls named and description truthful. docs/plans/GOAL_UI_COVERAGE.md:162 still says to be added by its lane packet and client/src/pages/goal/pageTitle.ts has no adminSkippie key. Fix: build GoalAdminSkippie under AdminGoalFrame/AdminGoalHeading, add adminSkippie to pageTitle.ts, add one Your next step block with one black commit that focuses/starts the question, preserve /api/admin/skippie/ask, approval-card decision calls, the no-self-change wording and every loading/error/denied/approval state; retire AdminNav from this route (AdminSkippie.tsx becomes the thin wrapper) and update GOAL_UI_COVERAGE.md. Acceptance: red-first client/src/pages/goal/admin-ops/adminSkippie.goal.test.tsx with assertGoalPage, own title and one primary; adminOpsSwitch.goal.test.tsx route check; axe 0 at 1280 and 390; captures in design/goal-ui/captures/quality-admin/; Gauge: and Agent: lines on the pull request. No AI provider change, admin authority, approval rule, money, login or legal-text change."
+    },
+    {
+      "id": "P0-deploy-smoke-secret-hygiene",
+      "title": "P0: Deploy API fails the tracked-secret hygiene check on the quality-admin capture comment, blocking every API deploy on main (D-019, D-570)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "tier": 2,
+      "lane": "p0-deploy-smoke-secret-hygiene",
+      "branch": "agent/queue/p0-deploy-smoke-secret-hygiene",
+      "status": "todo",
+      "syncedTo": "D-570",
+      "dependsOn": [],
+      "owns": [
+        "design/goal-ui/captures/quality-admin/capture.mjs",
+        "docs/plans/QUALITY-ten.md"
+      ],
+      "note": "Registered by new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · ba07 (D-200, D-570) from the failed Deploy API run 50243207499 at 892f991d5 (incident #3186). scripts/assert-smoke-secret-hygiene.sh rejects the repro comment in design/goal-ui/captures/quality-admin/capture.mjs:9, which carries the admin smoke secret name followed by an equals sign and an angle-bracket fixture placeholder, so every Deploy API run on main fails at Assert smoke secret hygiene while the comment stays. Change only that comment so the shell reads the value from the caller environment (secret name followed by =, then dollar-sign variable expansion), never a literal placeholder; prove bash scripts/assert-smoke-secret-hygiene.sh passes on the branch. No product, price, money, login, identity, legal, schema, check-script or dependency change.",
+      "epic": "ROADMAP"
     }
   ]
 }
