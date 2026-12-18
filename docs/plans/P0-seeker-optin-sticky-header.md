@@ -116,4 +116,4 @@ change.
 
 ## Status
 
-- P0-seeker-optin-sticky-header: registered — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 1348 — 2026-12-19 — CEO review (D-599); build, tests and red-main e2e proof pending.
+- P0-seeker-optin-sticky-header: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 53fb — 2026-12-19 — branch agent/queue/p0-seeker-optin-sticky-header
