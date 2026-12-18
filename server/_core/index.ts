@@ -64,6 +64,8 @@ import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askI
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
 import { registerReferralProofRoutes } from "../referralProofRoutes";
 import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } from "../seekerJobAlertsRoutes";
+import { alertChannelsFeatureGateMiddleware, registerAlertChannelsRoutes } from "../alertChannelsRoutes";
+import { registerWhatsAppWebhookRoutes } from "../whatsappAlertWebhook";
 import { registerSeekerRadarRoutes } from "../seekerRadarRoutes";
 import { requestShareActivityRow } from "../requestSharing";
 import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
@@ -161,6 +163,7 @@ import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
 import { registerReferrerRecordRoutes } from "../referrerRecordRoutes";
 import { registerGivingCardRoutes } from "../givingCardRoutes";
 import { registerFitPacketRoutes } from "../fitPacket";
+import { registerVouchEvidenceRoutes } from "../vouchEvidenceRoutes";
 import { registerPitchCardRoutes } from "../pitchCardRoutes";
 import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
 import { setReferrerScreenName } from "../referrerScreenName";
@@ -233,6 +236,9 @@ async function startServer() {
   // global JSON parser for the same reason: the WorkOS-Signature covers the
   // exact raw bytes, so this route parses its own body.
   registerWorkosWebhookRoutes(app, { record: entry => { void db.recordOperationalActivity(entry).catch(() => undefined); }, suspendUserByWorkosId: db.suspendUserByWorkosId, updateUserProfileByWorkosId: db.updateUserProfileByWorkosId });
+  // ALERTS-channels (D-571): Meta WhatsApp webhook (GET verification, signed raw-body POST STOP).
+  // Registered before the global JSON parser because X-Hub-Signature-256 covers the exact raw bytes.
+  registerWhatsAppWebhookRoutes(app, { recordActivity: db.recordOperationalActivity });
   // WorkOS AuthKit is the only production auth authority. The callback route
   // (server/_core/workosAuth.ts) verifies the AuthKit session and issues the
   // app_session_id JWT; resolveWorkosIdentity loads the upserted user for it.
@@ -274,6 +280,9 @@ async function startServer() {
   // ALERTS-backend (D-455/D-475) off answers 404 before body parsers, session renewal or identity work,
   // and the unsubscribe token route carries the no-referrer/no-robots headers from this first boundary.
   app.use(seekerJobAlertsFeatureGateMiddleware);
+  // ALERTS-channels (D-571) off answers 404 before body parsers, session renewal or identity work;
+  // both ALERTS_CHANNELS_ENABLED and WHATSAPP_ALERTS_ENABLED must be true for the WhatsApp endpoints.
+  app.use(alertChannelsFeatureGateMiddleware);
     // Public control-plane bodies stay small. The two deprecated JSON document
   // routes opt into their own authenticated, bounded parser at registration.
   const smallJson = express.json({ limit: "256kb" });
@@ -341,6 +350,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerGivingCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match.
   registerFitPacketRoutes(app, { resolveIdentity });
+  // VOUCH-backend (D-572): verified past-employer routes and the one referrer evidence read (404 while off).
+  registerVouchEvidenceRoutes(app, { resolveIdentity, storageGetBytes });
   // PITCH-card (D-556): the signed-in seeker's real profile facts for prefilling their pitch card.
   registerPitchCardRoutes(app, { resolveIdentity });
   // D-057-referrer-continuity.routes: the private account route group and the WorkOS callback's linking dispatch.
@@ -360,6 +371,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // ALERTS-backend (D-455/D-475): saved job search CRUD and the unauthenticated one-click unsubscribe;
   // released by ALERTS-referrer-joins (ALERTS_DIGEST_ENABLED true); false is the one-line rollback.
   registerSeekerJobAlertsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // ALERTS-channels (D-571): one encrypted alert destination per person behind the dark switches.
+  registerAlertChannelsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerSeekerRadarRoutes(app, { resolveIdentity });
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
   // released by OUTCOME-tracking; REFERRAL_OUTCOMES_ENABLED=false is the one-line rollback.

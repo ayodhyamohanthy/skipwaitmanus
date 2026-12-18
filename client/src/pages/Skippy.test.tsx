@@ -83,7 +83,7 @@ describe("Skippy entrypoint", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send it" }));
     await screen.findByText("Your ask is in.");
     expect(created).toEqual([{ kind: "confirm_send", send: true }]);
-    await screen.findByText("Track it under My asks");
+    await screen.findByText("Track it under My referrals");
   });
 
   it("surfaces a server error instead of failing silently", async () => {
@@ -195,9 +195,9 @@ describe("Skippy goal page without a surface override", () => {
       return new Response(JSON.stringify({ replies: [], session: reviewSession }), { status: 200 });
     }));
     const { container } = render(<Skippy />);
-    await screen.findByRole("button", { name: "Use it for this ask" });
+    await screen.findByRole("button", { name: "Use it for this referral request" });
     assertGoalPage(container, GOAL_PAGE);
-    expect(screen.getByRole("button", { name: "Use it for this ask" }).getAttribute("data-g-primary")).toBe("true");
+    expect(screen.getByRole("button", { name: "Use it for this referral request" }).getAttribute("data-g-primary")).toBe("true");
   });
 
   it("renders quote step with referral wording (no 'credits') and satisfies assertGoalPage", async () => {

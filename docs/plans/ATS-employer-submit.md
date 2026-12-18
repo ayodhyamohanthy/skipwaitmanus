@@ -402,3 +402,7 @@ candidate-facing job-board apply (it is the candidate's own application, not the
 - Repo context: `docs/plans/D-179-ats-referral-validation.md`, `shared/atsReferralProof.ts`,
   `server/careersSiteDetect.ts` and `server/boardDiscovery.ts` (existing Greenhouse/Lever/Ashby/Workable job-board
   detection, read-only job feeds), `docs/plans/DESK-strategy.md`.
+
+## Status
+
+- ATS-EMPLOYER-contracts: built — 047ecb7e4 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · ea00 — 2026-12-18 — [PR #3190](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3190), branch agent/queue/ats-employer-contracts — `shared/atsEmployerSubmit.ts` + 20 red-first tests: capability matrix (Greenhouse/Ashby attributed referral; Lever/Workable source_tag_only, never labeled), minimum scopes, employer connection/consent, two-sided consent with field allowlist/digest/withdrawal, receipt and closed error codes, truth-label schemas/copy, `ATS_EMPLOYER_SUBMIT_ENABLED = false`. Evidence: check 0, token audit OK, migration lint OK, deploy triggers OK, build 0; full vitest 23,080 passed / 59 skipped with 3 macOS-host script failures outside this diff; required CI, release recovery and landing remain pending.

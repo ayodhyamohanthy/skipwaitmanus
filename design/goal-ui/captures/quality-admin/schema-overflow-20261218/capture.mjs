@@ -2,9 +2,10 @@
 // isolated skipwait_adminqa database and the seeded administrator session.
 // Read-only: opens /admin/schema at 1280 and 390, records overflow, document
 // height, summary/failure order, the collapsed passed toggle, axe WCAG 2.2 AA,
-// page errors and screenshots. Repro:
+// page errors and screenshots. Repro (export ADMIN_SMOKE_SECRET to a local e2e fixture value first):
 //   E2E_DATABASE_URL=mysql://root:e2e@127.0.0.1:3306/skipwait_adminqa \
-//   E2E_PORT=3106 ENABLE_ADMIN_SMOKE_FIXTURE=true ADMIN_SMOKE_SECRET=local-fixture-secret \
+//   E2E_PORT=3106 ENABLE_ADMIN_SMOKE_FIXTURE=true \
+//   ADMIN_SMOKE_SECRET=$ADMIN_SMOKE_SECRET \
 //     node scripts/e2e-server.mjs start
 //   node design/goal-ui/captures/quality-admin/schema-overflow-20261218/capture.mjs
 import { chromium } from "playwright";
