@@ -37,10 +37,12 @@ const ACCESS_ENDED = "Resume access has ended. Message the Job Seeker in your pr
 const FIT_PACKET = { requestId: 901, roleTitle: "Product Designer", companyDomain: "acme.com", verified: [], claimed: [], match: { state: "unknown", roleFunction: null, profileFunctions: [], label: "Not enough information to compare the field", detail: "The role or the seeker's stated profile does not name a field. SkipWait does not guess." }, noScoreNote: "No score, no ranking. SkipWait shows only what it checked and what the seeker stated." };
 const isFitPacket = (url: unknown) => String(url).endsWith("/fit-packet");
 const fitPacketResponse = () => new Response(JSON.stringify(FIT_PACKET), { status: 200, headers: { "Content-Type": "application/json" } });
+const isEvidence = (url: unknown) => String(url).endsWith("/evidence");
+const evidenceResponse = () => new Response(JSON.stringify({ requestId: 901, pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } }), { status: 200, headers: { "Content-Type": "application/json" } });
 
 describe("legacy claimed review (/referrer?request=:id)", () => {
   it("before acceptance shows locked files as a count with no file name, link, preview or fetch, and still lets the referrer approve", () => {
-    const fetchDocument = vi.fn(async (url: string) => (isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    const fetchDocument = vi.fn(async (url: string) => (isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
     vi.stubGlobal("fetch", fetchDocument);
     const { onDecide } = renderReview({ ...base, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
     expect(fetchDocument.mock.calls.some(call => String(call[0]).includes("/api/documents"))).toBe(false);
@@ -75,7 +77,7 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
   });
 
   it("offers a PDF in a new tab and preserves the download without fetching or framing it", () => {
-    const fetchDocument = vi.fn(async (url: string) => (isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    const fetchDocument = vi.fn(async (url: string) => (isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
     vi.stubGlobal("fetch", fetchDocument);
     renderReview({ ...base, candidateName: "Asha R.", attachments: [{ id: 31, fileName: "Resume.pdf", mimeType: "application/pdf", fileSize: 10, url: "/api/documents/31" }] });
     expect(fetchDocument.mock.calls.some(call => String(call[0]).includes("/api/documents"))).toBe(false);
@@ -101,7 +103,7 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
 
   it("fetches only the selected image and revokes the preview when access ends", async () => {
     const { create, revoke } = stubObjectUrls();
-    const fetchImage = vi.fn(async (url: string) => (isFitPacket(url) ? fitPacketResponse() : new Response(new Uint8Array([1]), { headers: { "Content-Type": "image/png" } })));
+    const fetchImage = vi.fn(async (url: string) => (isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response(new Uint8Array([1]), { headers: { "Content-Type": "image/png" } })));
     vi.stubGlobal("fetch", fetchImage);
     const { changeRequest } = renderReview(imageRequest);
     expect((await screen.findByRole("img", { name: "Preview of Resume.png" })).getAttribute("src")).toBe("blob:local-preview");
@@ -132,7 +134,7 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
 
   it("does not display unexpected file content and keeps a retry and download", async () => {
     const { create } = stubObjectUrls();
-    const fetchImage = vi.fn(async (url: string) => (isFitPacket(url) ? fitPacketResponse() : new Response("Not an image", { headers: { "Content-Type": "text/plain" } })));
+    const fetchImage = vi.fn(async (url: string) => (isEvidence(url) ? evidenceResponse() : isFitPacket(url) ? fitPacketResponse() : new Response("Not an image", { headers: { "Content-Type": "text/plain" } })));
     vi.stubGlobal("fetch", fetchImage);
     renderReview(imageRequest);
     expect((await screen.findByRole("alert")).textContent).toContain("Could not load the preview");
