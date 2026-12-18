@@ -202,7 +202,7 @@ export function sentAskDetail(input: { company: string; where: string; fastTrack
   const follow = " You'll see every update in My referrals and in your notifications.";
   if (input.fastTrack) {
     return noExpiry
-      ? `Only the ${input.where}employee whose link you used will see it. It stays open until they answer it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}.${follow}`
+      ? `Only the ${input.where}employee whose link you used will see it. It stays open until they answer it or you withdraw it; withdrawing before any verified employee picks it up or passes returns it to your balance, ${CREDIT_ENDED_CAVEAT}. Once someone picks it up, it stays used, unless they step back or don’t confirm the referral in time — then it reopens to other verified employees and you can withdraw it for the refund.${follow}`
       : `Only the ${input.where}employee whose link you used will see it. If they don’t pick it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}.${follow}`;
   }
   if (input.waitingForCoverage) {
@@ -212,11 +212,11 @@ export function sentAskDetail(input: { company: string; where: string; fastTrack
   }
   if (input.firstLook) {
     return noExpiry
-      ? `The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`
+      ? `The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. It stays open until someone answers it or you withdraw it; withdrawing before any verified employee picks it up or passes returns it to your balance, ${CREDIT_ENDED_CAVEAT}. Once someone picks it up, it stays used, unless they step back or don’t confirm the referral in time — then it reopens to other verified employees and you can withdraw it for the refund.${follow}`
       : `The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`;
   }
   return noExpiry
-    ? `It reached verified ${input.where}employees. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`
+    ? `It reached verified ${input.where}employees. It stays open until someone answers it or you withdraw it; withdrawing before any verified employee picks it up or passes returns it to your balance, ${CREDIT_ENDED_CAVEAT}. Once someone picks it up, it stays used, unless they step back or don’t confirm the referral in time — then it reopens to other verified employees and you can withdraw it for the refund.${follow}`
     : `It reached verified ${input.where}employees. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`;
 }
 

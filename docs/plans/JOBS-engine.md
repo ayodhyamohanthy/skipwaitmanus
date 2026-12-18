@@ -206,6 +206,18 @@ USAJOBS notes (read Dec 18 2026, https://developer.usajobs.gov/tutorials/code-li
 
 GLEIF LEI (CC0), SEC EDGAR and UK Companies House (free key, the owner's action) as sources of legal names, countries and official domains for directory companies and discovery candidates; never a source of jobs.
 
+### 3.19 `JOBS-freshness-watchdog` (Tier 2; D-611, P0)
+
+**Owns:** new `server/jobFreshnessWatchdog.ts` and its test, `server/scheduledJobRegistry.ts`, this packet.
+
+An hourly scheduled job: read the newest `catalogJobs` posting time and each source's consecutive failed syncs; when the newest job is over 3 hours old, or any source has failed 3 syncs in a row, send one alert to both administrator addresses through the existing operational-alert path (the one `server/reviewDeliveryRetry.ts` uses), naming the sources and the last good sync time; at most one alert per condition per UTC day, and none while the catalog is switched off. Proof: unit tests for the three cases (fresh, stale catalog, failing source) and the once-a-day limit; then the first live run's record.
+
+### 3.20 `JOBS-newest-first` (Tier 2; D-611, P0)
+
+**Owns:** `shared/jobsResults.ts`, `shared/jobsResults.test.ts`, `server/jobExplorerStore.ts`, `server/jobExplorerStore.test.ts`, `server/jobExplorerRoutes.ts`, `client/src/pages/jobs/`, this packet.
+
+Default `sort` is `newest`; "Most relevant" stays an option and stays in the URL. Every job card shows its posting age from the board's own date ("Posted today", "Posted 2 days ago", "Posted 3 weeks ago"), in the visitor's language; a job with no board date shows none. A search that names a company keeps that company's own jobs first (D-500 follow-up). User surface: Gauge 8/8 and Agent 4/4 with captures at 1280 and 390 (D-528), and the public MCP and `/api/jobs/results` default documented in `client/public/llms.txt`.
+
 ## Status
 
 - `JOBS-discovery-fast-lane`: done — 5be127bb9 — Kimi k3.1 pro · 6381 — 2026-12-19 — branch `agent/queue/jobs-discovery-fast-lane` (D-608). `createDiscoveryIndexSource` marks an eligible discovery candidate whose board already passed the D-424 (3) proof in the discovery step (`discoveryBoardProofed`: a persisted proof intent, `outcome` `proving` with a `resolvedDomain`), and its admission carries the new `JOBS_INDEX_DISCOVERY_LANE_ORIGIN` (`discovery_lane`) instead of `discovery`. `createJobsIndexSweep` lists discovery candidates while the lane has room even when the ladder step is full, checks a proofed one in the D-607 lane against `JOBS_INDEX_CAP_CEILING` (re-proven at check time through the existing `index`), keeps an unproven one on the ladder's cap, puts the proofed ones after the recorded seed boards inside the lane's own limit, and adds today's lane admissions (`countDailyDiscoveryLaneAdditions`) to the ladder's room, so the ladder counts only admissions that are not the lane's. Red first: 3 new cases in `server/jobsIndexSweep.test.ts` failed (processed 0 of 1, `limits` empty, `proofed` undefined); green: 45/45 there, 207/207 across the eight related index and board-discovery suites, `tsc --noEmit` clean. Gate on the branch merged with main `1baf7134b`: `pnpm check` 0, token audit OK, migration lint 0, deploy triggers OK, `pnpm build` 0; full local vitest 24,110 passed / 59 skipped / 5 unrelated failures (3 macOS temp-path scripts and 2 server files that fail the same way on main). Unverified until the deploy: the first hourly runs admitting a proofed discovery board in the lane (admissions per run in the run records).
