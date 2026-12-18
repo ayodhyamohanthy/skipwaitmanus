@@ -1457,7 +1457,7 @@
       "tier": 2,
       "lane": "jobs-sources-new-providers",
       "branch": "agent/queue/jobs-sources-new-providers",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-614",
       "dependsOn": [
         "JOBS-sources-fallback"
