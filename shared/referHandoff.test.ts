@@ -15,8 +15,8 @@ const input = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("REFER-handoff contract (D-556)", () => {
-  it("ships behind an off switch and keeps the D-038-A colleague claim cap", () => {
-    expect(REFER_HANDOFF_ENABLED).toBe(false);
+  it("ships on with a one-line rollback and keeps the D-038-A colleague claim cap", () => {
+    expect(REFER_HANDOFF_ENABLED).toBe(true);
     expect(REFER_HANDOFF_COLLEAGUE_CLAIM_LIMIT).toBe(5);
     expect(REFER_HANDOFF_PATH).toBe("/api/referrer/handoff");
   });

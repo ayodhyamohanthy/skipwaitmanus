@@ -47,6 +47,16 @@ in the held-request review surface, registers and gates the route, captures 1280
 `REFER-handoff-wire` carrier is closed as carried here and is not added to main. No price, plan, money, refund, login, identity,
 privacy or legal-text change; D-038/D-147 lifecycle and credit rules stay; the colleague decides freely.
 
+**Mounted and switched on (18 Dec 2026, D-577):** `registerReferHandoffRoutes` is registered in `server/_core/index.ts`,
+`POST /api/referrer/handoff` is listed in `REFERRER_ACTION_ROUTES` so the referrer session gate guards it, and `Handoff` is
+mounted in `client/src/components/referrer/ClaimedReview.tsx` (trigger "Hand off to a colleague", one-line form, honest
+confirmation that disables the old holder's decision buttons, plain refusal). `REFER_HANDOFF_ENABLED` is `true` in
+`shared/referHandoff.ts`; `false` is the one-line rollback that hides the panel and answers the route 404. Captures 1280/390 and
+`capture.mjs`/`PROOF.md` are in `design/goal-ui/captures/refer-handoff/` (zero overflow, zero page errors). Focused tests:
+`shared/referHandoff.test.ts`, `server/referHandoffRoutes.test.ts`, `server/referrerSessionGate.test.ts`,
+`client/src/components/referrer/claimedReview.test.tsx`, `client/src/components/referrer-review/handoff.test.tsx`, goal boundary
+and coverage. The live D-393 sandbox journey and canonical exact-release check follow the deployed merge (D-547).
+
 ### COMPANY-reply-signal (Tier 2, P2)
 
 On a company page, a company-level signal such as "Insiders here usually reply within N days". It is banded, dated and shown only at 3 or more decisions (D-086 floor). It never names or ranks a referrer.

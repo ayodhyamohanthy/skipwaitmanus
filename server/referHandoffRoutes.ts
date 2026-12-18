@@ -7,7 +7,7 @@ import {
 import { isSandboxAccount, isSandboxSeeker } from "../shared/sandboxRequests";
 import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
 import {
-  REFER_HANDOFF_COLLEAGUE_CLAIM_LIMIT, REFER_HANDOFF_ENABLED, REFER_HANDOFF_PATH,
+  REFER_HANDOFF_COLLEAGUE_CLAIM_LIMIT, REFER_HANDOFF_ENABLED,
   handoffNoticeEventKey, handoffOperationKey,
   referHandoffErrorCopy, referHandoffRequestSchema, referHandoffResultSchema, renderHandoffNotice,
   type ReferHandoffErrorCode, type ReferHandoffRequest, type ReferHandoffResult,
@@ -208,7 +208,7 @@ export function registerReferHandoffRoutes(app: Express, deps: ReferHandoffRoute
   const enabled = deps.enabled ?? (() => REFER_HANDOFF_ENABLED);
   let gate: Promise<ReferrerSessionGateDeps> | undefined;
   const loadGate = () => gate ??= deps.gate ? Promise.resolve(deps.gate) : defaultReferrerSessionGateDeps();
-  app.post(REFER_HANDOFF_PATH, async (req, res) => {
+  app.post("/api/referrer/handoff", async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     if (!enabled()) return res.status(404).json({ code: "not_found", error: "Not found" });
     if (!isTrustedAuthPost(req)) return res.status(403).json({ code: "forbidden_origin", error: referHandoffErrorCopy("forbidden_origin") });

@@ -9,7 +9,9 @@ import { Button } from "@/components/kit/button";
 import { ReferralCoverageInviteBanner } from "./CoverageInviteBanner";
 import { VouchChoice, VOUCH_CHOICE_REQUIRED } from "./VouchChoice";
 import { FitPacket } from "@/components/referrer-review/FitPacket";
+import { Handoff } from "@/components/referrer-review/Handoff";
 import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
+import { REFER_HANDOFF_ENABLED } from "@shared/referHandoff";
 import type { VouchBasis } from "@shared/referralVouch";
 
 // Before acceptance the server sends files locked: no name, id or link (D-019(e), shared/referrerAskView.ts). After
@@ -35,7 +37,7 @@ export function ReviewFrame({ screen, eyebrow, title, backHref, children }: { sc
   );
 }
 
-export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, vouch, setVouch, onDecide }: {
+export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, vouch, setVouch, onDecide, handoffEnabled = REFER_HANDOFF_ENABLED }: {
   request: ClaimedCompanyRequest;
   activeDocument: number;
   setActiveDocument: (index: number) => void;
@@ -47,9 +49,14 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   vouch: VouchBasis | null;
   setVouch: (next: VouchBasis) => void;
   onDecide: (approved: boolean) => void;
+  /** REFER-handoff (D-556, D-577): REFER_HANDOFF_ENABLED; tests and the rollback can pass false. */
+  handoffEnabled?: boolean;
 }) {
   const candidate = request.candidateName || "Candidate";
   const attachments = request.attachments;
+  const [handoffOpen, setHandoffOpen] = useState(false);
+  const [handedOff, setHandedOff] = useState(false);
+  useEffect(() => { setHandoffOpen(false); setHandedOff(false); }, [request.id]);
   return (
     <ReviewFrame screen="referrer-review" eyebrow="PRIVATE REVIEW" title={`${candidate} is requesting your referral`} backHref="/inbox">
       {error ? <p role="alert" className="mt-6 rounded-[8px] border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p> : null}
@@ -77,8 +84,22 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
             <textarea value={message} onChange={event => setMessage(event.target.value.slice(0, 3000))} placeholder="A brief update, if helpful." className="min-h-24 w-full resize-none rounded-[7px] border border-border bg-background p-3 text-sm font-normal outline-none focus:border-primary" />
           </label>
           <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5" />
-          <Button type="button" className="mt-5 w-full" disabled={!attachments.length || deciding || !vouch} title={!vouch ? VOUCH_CHOICE_REQUIRED : undefined} onClick={() => onDecide(true)}>{deciding ? "Recording decision…" : "Approve referral"} <Send /></Button>
-          <Button type="button" variant="outline" className="mt-3 w-full" disabled={deciding} onClick={() => onDecide(false)}>Decline respectfully</Button>
+          <Button type="button" className="mt-5 w-full" disabled={handedOff || !attachments.length || deciding || !vouch} title={handedOff ? "This request was handed to a colleague." : !vouch ? VOUCH_CHOICE_REQUIRED : undefined} onClick={() => onDecide(true)}>{deciding ? "Recording decision…" : "Approve referral"} <Send /></Button>
+          <Button type="button" variant="outline" className="mt-3 w-full" disabled={deciding || handedOff} onClick={() => onDecide(false)}>Decline respectfully</Button>
+          {handedOff ? <p role="status" className="mt-3 text-xs text-muted-foreground">Handed off to your colleague. They decide freely.</p> : null}
+          {handoffEnabled ? (
+            handoffOpen ? (
+              <Handoff requestId={request.id} onCancel={() => setHandoffOpen(false)} onHandedOff={() => setHandedOff(true)} />
+            ) : !handedOff ? (
+              <button
+                type="button"
+                className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-[7px] border border-border px-3 text-sm font-semibold text-foreground hover:bg-muted"
+                onClick={() => setHandoffOpen(true)}
+              >
+                Hand off to a colleague
+              </button>
+            ) : null
+          ) : null}
         </aside>
       </section>
     </ReviewFrame>

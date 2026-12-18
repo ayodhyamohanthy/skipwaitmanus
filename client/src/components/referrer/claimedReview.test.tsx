@@ -4,6 +4,7 @@ import type { VouchBasis } from "@shared/referralVouch";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { REFER_HANDOFF_COPY, REFER_HANDOFF_PATH } from "@shared/referHandoff";
 import { ClaimedReview, type ClaimedCompanyRequest } from "./ClaimedReview";
 
 const getToken = vi.hoisted(() => vi.fn(async () => null));
@@ -19,15 +20,15 @@ vi.mock("@/_core/auth", () => ({ useAuth: () => ({ userId: "fixture-referrer", g
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function Review({ request, onDecide }: { request: ClaimedCompanyRequest; onDecide: (approved: boolean) => void }) {
+function Review({ request, onDecide, handoffEnabled }: { request: ClaimedCompanyRequest; onDecide: (approved: boolean) => void; handoffEnabled?: boolean }) {
   const [vouch, setVouch] = useState<VouchBasis | null>(null);
-  return <ClaimedReview request={request} activeDocument={0} setActiveDocument={() => undefined} message="" setMessage={() => undefined} deciding={false} error="" vouch={vouch} setVouch={setVouch} onDecide={onDecide} />;
+  return <ClaimedReview request={request} activeDocument={0} setActiveDocument={() => undefined} message="" setMessage={() => undefined} deciding={false} error="" vouch={vouch} setVouch={setVouch} onDecide={onDecide} handoffEnabled={handoffEnabled} />;
 }
 
-function renderReview(request: ClaimedCompanyRequest) {
+function renderReview(request: ClaimedCompanyRequest, options: { handoffEnabled?: boolean } = {}) {
   const onDecide = vi.fn();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = (value: ClaimedCompanyRequest) => <QueryClientProvider client={queryClient}><Review request={value} onDecide={onDecide} /></QueryClientProvider>;
+  const view = (value: ClaimedCompanyRequest) => <QueryClientProvider client={queryClient}><Review request={value} onDecide={onDecide} handoffEnabled={options.handoffEnabled} /></QueryClientProvider>;
   const mounted = render(view(request));
   return { onDecide, changeRequest: (value: ClaimedCompanyRequest) => mounted.rerender(view(value)) };
 }
@@ -148,5 +149,64 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     renderReview({ ...base, attachments: [] });
     expect(screen.getByText("0 attached")).toBeTruthy();
     expect(screen.getByText("A document is required before this request can be submitted.")).toBeTruthy();
+  });
+});
+
+
+// REFER-handoff (D-556, D-577): the claimed review surface mounts the one-line hand-off panel
+// only while the switch is on; handing off needs the colleague's exact work email and one line
+// under a single operation id, then stops the old claim holder from deciding again.
+describe("REFER-handoff mount on the claimed review", () => {
+  const HANDOFF_NOTE = "Priya owns this team; she can judge the fit in a minute.";
+
+  function stubHandoffFetch() {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      const target = String(url);
+      if (target.endsWith("/fit-packet")) return fitPacketResponse();
+      if (target === REFER_HANDOFF_PATH) {
+        return new Response(JSON.stringify({ requestId: base.id, note: HANDOFF_NOTE, handedAt: "2026-12-18T12:00:00.000Z", replayed: false }), {
+          status: 201, headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("no", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  it("shows the hand-off entry point only when the switch is on and opens the panel without sending", () => {
+    renderReview({ ...base, attachments: [] }, { handoffEnabled: false });
+    expect(screen.queryByRole("button", { name: "Hand off to a colleague" })).toBeNull();
+
+    cleanup();
+    renderReview({ ...base, attachments: [] }, { handoffEnabled: true });
+    fireEvent.click(screen.getByRole("button", { name: "Hand off to a colleague" }));
+    expect(screen.getByText(REFER_HANDOFF_COPY.title)).toBeTruthy();
+    expect(screen.getByLabelText(REFER_HANDOFF_COPY.colleagueLabel)).toBeTruthy();
+    expect(screen.getByLabelText(REFER_HANDOFF_COPY.noteLabel)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: REFER_HANDOFF_COPY.cancel }));
+    expect(screen.queryByText(REFER_HANDOFF_COPY.title)).toBeNull();
+  });
+
+  it("hands the request off under one operation id, confirms honestly and stops the old holder deciding again", async () => {
+    const fetchMock = stubHandoffFetch();
+    const { onDecide } = renderReview({ ...base, attachments: [] }, { handoffEnabled: true });
+    fireEvent.click(screen.getByRole("button", { name: "Hand off to a colleague" }));
+    fireEvent.change(screen.getByLabelText(REFER_HANDOFF_COPY.colleagueLabel), { target: { value: "Priya@Acme.example" } });
+    fireEvent.change(screen.getByLabelText(REFER_HANDOFF_COPY.noteLabel), { target: { value: HANDOFF_NOTE } });
+    fireEvent.click(screen.getByRole("button", { name: REFER_HANDOFF_COPY.submit }));
+    expect(await screen.findByText(REFER_HANDOFF_COPY.successTitle)).toBeTruthy();
+    expect(screen.getByText("Handed off to your colleague. They decide freely.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Decline respectfully" }));
+    expect(onDecide).not.toHaveBeenCalled();
+
+    const handoffCall = fetchMock.mock.calls.find(call => String(call[0]) === REFER_HANDOFF_PATH);
+    expect(handoffCall).toBeTruthy();
+    const init = handoffCall?.[1] as RequestInit;
+    expect(init.method).toBe("POST");
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({ requestId: base.id, colleagueWorkEmail: "Priya@Acme.example", note: HANDOFF_NOTE });
+    expect(String(body.operationId)).toMatch(/^[0-9a-f-]{36}$/);
+    expect(JSON.stringify(body)).not.toContain("candidateId");
   });
 });

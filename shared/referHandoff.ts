@@ -9,12 +9,12 @@ import { MAX_ACTIVE_CLAIMS } from "./referral";
  * touched here: the request already reached a referrer, so its charge stays
  * exactly as it was.
  *
- * The switch ships off. The wiring row (`REFER-handoff-wire`) mounts the route
- * in `server/_core/index.ts` and the panel in the referrer review surface, then
- * turns `REFER_HANDOFF_ENABLED` on after the 1280/390 and live proof (D-223).
- * Setting it back to false is the rollback; the route then answers 404.
+ * The route and the claimed-review panel ship together under
+ * `REFER_HANDOFF_ENABLED = true` after the captured 1280/390 proof and the
+ * sandbox journey (D-556, D-577). Setting it back to false is the one-line
+ * rollback: the route answers 404 and the panel hides.
  */
-export const REFER_HANDOFF_ENABLED = false;
+export const REFER_HANDOFF_ENABLED = true;
 export const REFER_HANDOFF_PATH = "/api/referrer/handoff";
 export const REFER_HANDOFF_NOTE_MAX = 140;
 /** D-038-A: one referrer holds at most this many open claims; a hand-off respects the recipient's cap. */
