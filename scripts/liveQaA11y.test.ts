@@ -589,9 +589,11 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
       },
     };
     class Axe { constructor(_options: { page: unknown }) {} withTags() { return this; } withRules() { return this; } async analyze() { return { violations: [] }; } }
-    const run = (passwords: Record<string, string>) => runA11y({
-      passwords, launch: async () => browser, AxeBuilder: Axe, mkdir: async () => {}, writeFile: async () => {}, now: 1764720000000,
-      fetchText: async (url: string) => url.endsWith("/api/health/ready") ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) }) : `<meta name="git-commit" content="${"b".repeat(40)}">`,
+    const steadyRelease = async (url: string) => url.endsWith("/api/health/ready")
+      ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) })
+      : `<meta name="git-commit" content="${"b".repeat(40)}">`;
+    const run = (passwords: Record<string, string>, fetchText: (url: string) => Promise<string> = steadyRelease) => runA11y({
+      passwords, launch: async () => browser, AxeBuilder: Axe, mkdir: async () => {}, writeFile: async () => {}, now: 1764720000000, fetchText,
     });
     return { events, signIns, run };
   }
@@ -633,5 +635,68 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     expect(events.filter(event => !event.endsWith("/api/documents"))).toEqual([
       "seeker /api/company-referrals", "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
     ]);
+  });
+
+  // LIVE QA #3139: a deploy can land while the accessibility scan is in flight; retry on one stable release.
+  const sha = letter => letter.repeat(40);
+  const releaseFetch = ({ api = [], web = [] }: { api?: string[]; web?: string[] }) => {
+    let apiReads = 0, webReads = 0;
+    const fetchText = async (url: string) => url.endsWith("/api/health/ready")
+      ? JSON.stringify({ ok: true, state: "ready", commitSha: api[Math.min(apiReads++, api.length - 1)] ?? sha("a") })
+      : `<meta name="git-commit" content="${web[Math.min(webReads++, web.length - 1)] ?? sha("b")}">`;
+    return { fetchText, reads: () => ({ api: apiReads, web: webReads }) };
+  };
+
+  it("retries the whole scan when the web release moved mid-run and passes on the stable second attempt", async () => {
+    const server = sandbox();
+    const { signIns, run } = runnerFixture(server);
+    const release = releaseFetch({ web: [sha("b"), sha("c"), sha("c"), sha("c")] });
+    const { summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" }, release.fetchText);
+    expect(release.reads()).toEqual({ api: 4, web: 4 });
+    expect(signIns).toHaveLength(4);
+    expect(summary.release).toEqual({ api: sha("a"), web: sha("c") });
+    expect(summary.roles[0].routes.some(entry => entry.route === "/release")).toBe(false);
+    expect(server.rows.filter(row => row.status === "pending")).toEqual([]);
+  });
+
+  it("retries when the API release moved mid-run and passes on the stable second attempt", async () => {
+    const server = sandbox();
+    const { signIns, run } = runnerFixture(server);
+    const release = releaseFetch({ api: [sha("a"), sha("d"), sha("d"), sha("d")] });
+    const { summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" }, release.fetchText);
+    expect(release.reads()).toEqual({ api: 4, web: 4 });
+    expect(signIns).toHaveLength(4);
+    expect(summary.release).toEqual({ api: sha("d"), web: sha("b") });
+    expect(summary.roles[0].routes.some(entry => entry.route === "/release")).toBe(false);
+  });
+
+  it("retries at most three times and records the /release failure when the release keeps moving", async () => {
+    const server = sandbox();
+    const { signIns, run } = runnerFixture(server);
+    const release = releaseFetch({ web: ["b", "c", "d", "e", "f", "g"].map(sha) });
+    const { code, summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" }, release.fetchText);
+    expect(code).toBe(1);
+    expect(release.reads()).toEqual({ api: 6, web: 6 });
+    expect(signIns).toHaveLength(6);
+    expect(summary.release.web).toBe(sha("f"));
+    expect(summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["exact web/API releases were not ready and unchanged throughout the run"] }));
+    expect(server.rows.filter(row => row.status === "pending")).toEqual([]);
+  });
+
+  it("never retries when the previous attempt's demo request cleanup was not proved", async () => {
+    const server = sandbox();
+    const originalPost = server.api.post;
+    server.api.post = async (target: string, body?: Record<string, unknown>, headers?: Record<string, string>) =>
+      target.endsWith("/withdraw") ? { status: 409, body: { error: "conflicts with the current state" } } : originalPost(target, body, headers);
+    const { signIns, run } = runnerFixture(server);
+    const release = releaseFetch({ web: [sha("b"), sha("c"), sha("c"), sha("c")] });
+    const { code, summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" }, release.fetchText);
+    expect(code).toBe(1);
+    expect(release.reads()).toEqual({ api: 2, web: 2 });
+    expect(signIns).toHaveLength(2);
+    const referrer = summary.roles.find((role: { role: string }) => role.role === "a11y-referrer");
+    const demoProblem = referrer.routes.find((entry: { route: string }) => entry.route === "/demo-request");
+    expect(demoProblem?.fails.some((text: string) => /could not be withdrawn/.test(text))).toBe(true);
+    expect(summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["exact web/API releases were not ready and unchanged throughout the run"] }));
   });
 });

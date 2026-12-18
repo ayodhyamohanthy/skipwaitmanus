@@ -125,7 +125,7 @@ import { askInviteActiveRequestKey } from "../shared/askInvites";
 // Re-exported for every existing caller (tests and companyDirectory.ts import
 // these from ./db); the definitions live in server/referrerAvailability.ts.
 export { DEFAULT_REFERRAL_CAPACITY, isOpenReferrer, isVerifiedEmployeeOfCompany, referrerPreferencesMatch, referralCapacityRemaining } from "./referrerAvailability";
-import { CreditSpendConflictError, InsufficientCreditsError, creditsLedgerTx, freshWalletCycle, isDuplicateKey, readGrantsTx, spendAlreadyRecordedTx, spendCreditsTx, writeLedgerRow, type CyclePatch, type GrantRow, type LedgerTx, type PromoHolding } from "./creditLedger";
+import { CreditSpendConflictError, InsufficientCreditsError, creditsLedgerTx, freshWalletCycle, isDuplicateKey, readGrantsTx, ledgerIdempotencyKeyCandidates, spendAlreadyRecordedTx, spendCreditsTx, writeLedgerRow, type CyclePatch, type GrantRow, type LedgerTx, type PromoHolding  } from "./creditLedger";
 import { assignJobLevel, creditsForLevel, type JobLevel } from "../shared/jobLevel";
 import { MCP_GRANT_PROVIDER } from "../shared/seekerAgents";
 import { freeCreditsRequireCardValidation } from "./billingSettings";
@@ -2930,6 +2930,46 @@ export async function createCompanyReferralRequestInTx(tx: LedgerTx, userId: num
   return runCompanyReferralRequestTx(tx, userId, input, prepared);
 }
 
+/**
+ * GROUP-send (§4.3, §4.5): the public path split in two so a caller's own transaction never waits on the network.
+ * `prepareCompanyReferralRequestOutsideTx` runs the same job/company resolution and optional title enrichment as
+ * `createCompanyReferralRequest`, on the pool and before any lock; `createPreparedCompanyReferralRequestInTx` then
+ * runs the own-employer guard and the unchanged creator inside the caller's transaction, so the request, debit and
+ * the caller's linkage commit or roll back together. Only a handle this module prepared can be sent, and it always
+ * carries the candidate's accepted cost, so a stale quote refuses exactly as on the public path.
+ */
+export type PreparedCompanyReferralRequestHandle = { readonly userId: number; readonly input: Readonly<CreateCompanyReferralInput> };
+const preparedCompanyReferralRequests = new WeakMap<PreparedCompanyReferralRequestHandle, PreparedCompanyReferralRequest>();
+
+export async function prepareCompanyReferralRequestOutsideTx(userId: number, input: CreateCompanyReferralInput): Promise<PreparedCompanyReferralRequestHandle> {
+  if (!Number.isInteger(userId) || userId <= 0) throw new Error("Invalid requester");
+  if (input.expectedCost === undefined) throw new Error("Review the referral cost and try again");
+  acceptedAskCostSchema.parse(input.expectedCost);
+  // Server-only routing stays with its own seams (D-480 direct referrer, D-423 discovery admission).
+  if (input.directReferrerId !== undefined || input.openCompanyRequest) throw new Error("This routing is not available for this request");
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const context = await resolveAskJobContext(db, input);
+  const prepared = await prepareCompanyReferralRequest(db, userId, input, context);
+  const frozenInput: CreateCompanyReferralInput = Object.freeze({
+    ...input,
+    attachmentIds: Object.freeze([...input.attachmentIds]) as number[],
+    ...(input.selectedCompany ? { selectedCompany: Object.freeze({ name: input.selectedCompany.name, domains: Object.freeze([...input.selectedCompany.domains]) as string[] }) } : {}),
+  });
+  const handle: PreparedCompanyReferralRequestHandle = Object.freeze({ userId, input: frozenInput });
+  preparedCompanyReferralRequests.set(handle, prepared);
+  return handle;
+}
+
+export async function createPreparedCompanyReferralRequestInTx(tx: LedgerTx, handle: PreparedCompanyReferralRequestHandle) {
+  const prepared = preparedCompanyReferralRequests.get(handle);
+  if (!prepared) throw new Error("Prepare this request before sending it");
+  const { userId, input } = handle;
+  // PRIVACY-own-employer-guard (D-414 (3), D-415 (2)): checked on the caller's transaction before any wallet read, lock or write.
+  await assertNotOwnEmployer(drizzleOwnEmployerStore(tx), { userId, companyDomain: prepared.companyDomain, idempotencyKey: input.idempotencyKey, ...(input.selectedCompany ? { selectedCompany: input.selectedCompany } : {}) });
+  return runCompanyReferralRequestTx(tx, userId, input, prepared);
+}
+
 export async function createCompanyReferralRequest(userId: number, input: CreateCompanyReferralInput) {
   if (input.expectedCost !== undefined) acceptedAskCostSchema.parse(input.expectedCost);
   if (input.directReferrerId !== undefined && (!Number.isInteger(input.directReferrerId) || input.directReferrerId <= 0)) throw new Error("Invalid direct referrer");
@@ -3116,7 +3156,7 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
       const banded=!sandbox&&bandedSalesEnabled()?await spendBandedReferralTx(tx,{wallet:spendWallet,level,now:summaryNow,meta,expectedCost:input.expectedCost}):null;
       chargedCost=banded?.chargedCost;
       const spent=banded?{wallet:banded.wallet,grants:reconciled.grants,promoRemaining:promoState.grant?.creditsRemaining??null}:await spendCreditsTx(tx,{wallet:spendWallet,grants:reconciled.grants,promo:promoGrantsEnabled()?promoHolding(promoState.grant):null,credits:askCost,meta,now:summaryNow}).catch(error=>{if(error instanceof InsufficientCreditsError)throw new Error(askLevelCostEnabled()?`This ask costs ${askCost} credit${askCost===1?"":"s"} and your balance is lower. Add credits in Plans & credits to send it now, or wait for your included credits to renew.`:"You have no referral credits left. Add a credit pack or choose a plan in Plans & credits to send this ask now, or wait for your included credits to renew.");throw error;});
-      const debitRow=(await tx.select({id:tokenTransactions.id}).from(tokenTransactions).where(and(eq(tokenTransactions.userId,userId),eq(tokenTransactions.role,"job_seeker"),eq(tokenTransactions.idempotencyKey,`${input.idempotencyKey}#1`))).limit(1))[0];if(!debitRow)throw new Error("The referral credit debit was not recorded");
+      const debitRow=(await tx.select({id:tokenTransactions.id}).from(tokenTransactions).where(and(eq(tokenTransactions.userId,userId),eq(tokenTransactions.role,"job_seeker"),inArray(tokenTransactions.idempotencyKey,ledgerIdempotencyKeyCandidates(input.idempotencyKey,1)))).limit(1))[0];if(!debitRow)throw new Error("The referral credit debit was not recorded");
       await tx.update(referralRequests).set({debitTransactionId:debitRow.id}).where(eq(referralRequests.id,requestId));
       const promoAfter=promoState.grant&&spent.promoRemaining!==null?{grant:{...promoState.grant,creditsRemaining:spent.promoRemaining},status:spent.promoRemaining>0?promoState.status:"exhausted" as const}:promoState;
       remaining=await creditSummaryTx(tx,{wallet:spent.wallet,grants:spent.grants,promo:promoAfter,now:summaryNow});

@@ -24,6 +24,13 @@ export type ReferrerAccessResponse = {
    * record and the referrer links stay; referrer actions ask for the code first.
    */
   codeRequired?: boolean;
+  /**
+   * BUG-3154 (D-425, D-497): true only when this verified referrer is admitted to the
+   * referrer side of Open to referrals (a listed company's domain, not a sandbox or
+   * operator account). Present only when the server checked it; absent on older
+   * servers or answers that did not ask, and the home then shows no card section.
+   */
+  openReferralsAvailable?: boolean;
 };
 
 /**
@@ -36,6 +43,8 @@ export const referrerAccessResponseSchema = z.object({
   workEmailDomain: z.string().nullish(),
   // An older server sends no codeRequired: read as false.
   codeRequired: z.boolean().optional(),
+  // Absent unless the server computed the open-referrals verdict for this answer.
+  openReferralsAvailable: z.boolean().optional(),
   ...companyIdentityFieldsSchema.shape,
 }).transform((access): ReferrerAccessResponse => ({
   verifiedCompanyAccess: access.verifiedCompanyAccess,
@@ -44,6 +53,7 @@ export const referrerAccessResponseSchema = z.object({
   companyInitials: access.companyInitials ?? null,
   // Round-trips unchanged: present only when the server sent it, and never true for an unverified answer.
   ...(access.codeRequired === undefined ? {} : { codeRequired: access.verifiedCompanyAccess && access.codeRequired }),
+  ...(access.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: access.verifiedCompanyAccess && access.openReferralsAvailable }),
 }));
 
 /** The one verified-referrer predicate: the server granted access for a company domain. */
