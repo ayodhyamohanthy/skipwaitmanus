@@ -167,6 +167,9 @@ MOVED_SURFACES.add("components/offers/FindMeInterests.tsx");
 // new and goal-native, mounted only by the moved goal /wall.
 MOVED_SURFACES.add("components/wall-front/WallFilterBar.tsx");
 MOVED_SURFACES.add("components/wall-front/WallDrivesSection.tsx");
+// D-048-K-kit-saved-alerts (D-580): the released /alerts Saved tab rebuilt on Goal primitives, mounted only by
+// the moved GoalAlerts page.
+MOVED_SURFACES.add("components/alerts/SavedAlerts.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

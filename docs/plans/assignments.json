@@ -1241,6 +1241,27 @@
       "priorityBy": "D-570"
     },
     {
+      "id": "JOBS-index-seed-boards-2",
+      "title": "Add the second batch of D-570 proven employer boards to the jobs index seed (the rest of the owner's Firecrawl discovery), each re-proven before landing",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-seed-boards-2",
+      "branch": "agent/queue/jobs-index-seed-boards-2",
+      "status": "todo",
+      "syncedTo": "D-570",
+      "dependsOn": [],
+      "owns": [
+        "server/jobsIndexSeedBoards.ts",
+        "server/jobsIndexSeedBoards.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.7 (D-570 (5)). Same rules as JOBS-index-seed-boards: public facts only, proven boards with open jobs only, polite re-run before landing.",
+      "epic": "JOBS-engine",
+      "priority": "P1",
+      "priorityBy": "D-570"
+    },
+    {
       "id": "JOBS-filters-company-sort",
       "title": "/jobs has no company filter and no sort; add a multi-select company filter with live counts and a most-relevant or newest sort, both in the URL",
       "row": "ROADMAP",
@@ -15858,14 +15879,16 @@
       "tier": 2,
       "lane": "d048-kit-saved-alerts",
       "branch": "agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-580",
       "dependsOn": [],
       "owns": [
         "client/src/components/alerts/SavedAlerts.tsx",
         "client/src/components/alerts/savedAlerts.test.tsx",
         "client/src/pages/alertsGoal.test.tsx",
-        "client/src/test/goalDesignRatchet.baseline.json"
+        "client/src/test/goalDesignRatchet.baseline.json",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "design/goal-ui/captures/saved-alerts-retire/**"
       ],
       "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalAlerts (released `alerts`) renders <SavedAlerts> on its Saved view; the list rows, empty card, new-alert form and its buttons are kit Panel/Button/field, so the tab looks Kit v4 inside a goal page. Design call: the goal list-row, empty and inline-form treatment for saved alerts. D-580 (Dec 18): re-carriered to agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1 (PR #2462 proposed this carrier) because PR #2223 merged only captures/docs/scripts and SavedAlerts.tsx still imports kit Button/Panel/field; retire that importer before D-048-K-kit lands.",
       "epic": "D-048-p3"
@@ -15955,9 +15978,12 @@
         "client/src/pages/plans.goLive.test.tsx",
         "client/src/pages/plans.paymentRoute.test.tsx",
         "client/src/pages/creditPacksOnSale.test.tsx",
-        "client/src/test/goalDesignRatchet.baseline.json"
+        "client/src/test/goalDesignRatchet.baseline.json",
+        "client/src/components/plans/UpgradeMoments.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "design/goal-ui/captures/d048-k-kit-plans-legacy/"
       ],
-      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live paths: (1) PlansV2Connected renders the kit Plans page for every `/plans?payment=pending` hosted-checkout return (PendingCheckoutReturn), and (2) App.tsx renders the whole kit Plans page when VITE_PLAN_FAMILY_V2=false (the plan-family rollback). Money path, Tier 1: the pending-return recovery (readPendingCheckout/clearPendingCheckout, also used by bandedSales.ts) must keep working byte-for-byte in behaviour. Design and money calls: a goal pending-checkout return screen, and whether the VITE_PLAN_FAMILY_V2=false rollback keeps a kit body or is retired. No price, catalog, checkout or refund change; no real payment in QA. D-580 (Dec 18): re-carriered to agent/queue/d048-k-kit-plans-legacy-runtime-20261218 because PR #2141 merged only PendingCheckoutReturn; Plans.tsx and components/plans/{PlanCards,PlansCredits,PlansKitSections,PlansReference}.tsx still import kit Button; retire them before D-048-K-kit lands.",
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live paths: (1) PlansV2Connected renders the kit Plans page for every `/plans?payment=pending` hosted-checkout return (PendingCheckoutReturn), and (2) App.tsx renders the whole kit Plans page when VITE_PLAN_FAMILY_V2=false (the plan-family rollback). Money path, Tier 1: the pending-return recovery (readPendingCheckout/clearPendingCheckout, also used by bandedSales.ts) must keep working byte-for-byte in behaviour. Design and money calls: a goal pending-checkout return screen, and whether the VITE_PLAN_FAMILY_V2=false rollback keeps a kit body or is retired. No price, catalog, checkout or refund change; no real payment in QA. D-580 (Dec 18): re-carriered to agent/queue/d048-k-kit-plans-legacy-runtime-20261218 because PR #2141 merged only PendingCheckoutReturn; Plans.tsx and components/plans/{PlanCards,PlansCredits,PlansKitSections,PlansReference}.tsx still import kit Button; retire them before D-048-K-kit lands. D-200 widening (new-provider-13 · bc03, Dec 18): owns also names client/src/components/plans/UpgradeMoments.tsx (its kit classes move to goal tokens with the rest of the page), client/src/components/goal/goalBoundary.test.ts (register the migrated files) and design/goal-ui/captures/d048-k-kit-plans-legacy/ (committed after captures and receipt).",
       "epic": "D-048-p3"
     },
     {
@@ -24704,7 +24730,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
       "syncedTo": "D-569",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 1,
       "dependsOn": [
