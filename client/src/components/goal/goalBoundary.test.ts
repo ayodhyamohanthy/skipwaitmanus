@@ -152,6 +152,10 @@ MOVED_SURFACES.add("components/continuity/PersonalLoginSheet.tsx");
 MOVED_SURFACES.add("components/continuity/EmploymentSheet.tsx");
 MOVED_SURFACES.add("components/continuity/ReferrerContinuityPanel.tsx");
 MOVED_SURFACES.add("components/continuity/LinkPersonalPassword.tsx");
+// D-057-referrer-continuity.find: the Find/discovery personal-login nudge, new and goal-native
+// (GoalButton/useOnlineStatus and goal tokens only), mounted only by GoalAppShell and DiscoveryFrame;
+// switch REFERRER_CONTINUITY_ENABLED off.
+MOVED_SURFACES.add("components/continuity/ReferrerFindNudge.tsx");
 // RSEARCH-seeker-ui (D-460/D-475): new goal-native find-me opt-in and interests list, mounted only by
 // FindMeToggle in the moved goal settings PrivacySection.
 MOVED_SURFACES.add("components/offers/FindMeOptIn.tsx");
@@ -160,6 +164,9 @@ MOVED_SURFACES.add("components/offers/FindMeInterests.tsx");
 // new and goal-native, mounted only by the moved goal /wall.
 MOVED_SURFACES.add("components/wall-front/WallFilterBar.tsx");
 MOVED_SURFACES.add("components/wall-front/WallDrivesSection.tsx");
+// D-048-K-kit-saved-alerts (D-580): the released /alerts Saved tab rebuilt on Goal primitives, mounted only by
+// the moved GoalAlerts page.
+MOVED_SURFACES.add("components/alerts/SavedAlerts.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
