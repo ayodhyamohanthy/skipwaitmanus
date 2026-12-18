@@ -34,6 +34,8 @@ the existing `scripts/e2eServerBase.test.ts` pin (its table-name reader now acce
 exact drop-order pin in `scripts/migrationGateCleanup.test.ts`. Main's own push stayed green only because its base was the
 pre-vouch parent; no product code changes.
 
+The next main moves (`88f9105ac`, PR #3229 alert channels, and `cbd26f1ad`) add 0172's `alertChannelDestinations` and `alertChannelDeliveries` models to the schema as well, so the same PR also lists those two in `DEPLOY_OWNED_TABLES` (deliveries before destinations, BUG-2366), adds `0172_alert_channels.sql` to the e2e base pin and adds the two tables to the exact drop-order pin. No product code changes.
+
 ## Owns
 
 `client/src/components/install/installBar.test.tsx`,
