@@ -11,7 +11,7 @@
 // the JS clock the caller passes in (invariant 5), never from DB NOW().
 import { createHash } from "node:crypto";
 import { isDuplicateKeyError } from "./dbErrors";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import { planCreditGrants, promoCreditGrants, tokenBalances, tokenTransactions } from "../drizzle/schema";
 import { BUCKET_SOURCES, type CreditsLedger, type LedgerGrant, type PromoBucket } from "../shared/creditLedger";
@@ -117,6 +117,28 @@ export async function writeLedgerRow(tx: LedgerTx, row: LedgerInsert): Promise<n
   return Number(inserted[0].insertId);
 }
 
+/** tokenTransactions.idempotencyKey is varchar(64); a client key of 63-64 chars plus "#1" would overflow it. */
+const LEDGER_IDEMPOTENCY_KEY_MAX = 64;
+
+/**
+ * BUG-3177: the stored ledger key for a spend. Short keys keep the historical
+ * `${idempotencyKey}#${position}` form (so existing rows and replays still match); a key
+ * that would overflow varchar(64) is derived as `h:${sha256(key).slice(0,56)}#${position}`.
+ */
+export function ledgerIdempotencyKey(idempotencyKey: string, position = 1): string {
+  const direct = `${idempotencyKey}#${position}`;
+  if (direct.length <= LEDGER_IDEMPOTENCY_KEY_MAX) return direct;
+  const digest = createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 56);
+  return `h:${digest}#${position}`;
+}
+
+/** Keys a replay lookup may find: the derived key, plus the legacy direct form when it fits. */
+export function ledgerIdempotencyKeyCandidates(idempotencyKey: string, position = 1): string[] {
+  const derived = ledgerIdempotencyKey(idempotencyKey, position);
+  const legacy = `${idempotencyKey}#${position}`;
+  return legacy.length <= LEDGER_IDEMPOTENCY_KEY_MAX && legacy !== derived ? [derived, legacy] : [derived];
+}
+
 export type SpendMeta = { idempotencyKey: string; referenceType: string; referenceId: string };
 export type PromoHolding = PromoBucket & { tokenCount: number };
 
@@ -139,7 +161,7 @@ export async function spendCreditsTx(tx: LedgerTx, input: { wallet: WalletRow; g
   for (let position = 0; position < allocations.length; position += 1) {
     const allocation = allocations[position];
     const n = allocation.credits;
-    const row: LedgerInsert = { userId: wallet.userId, role: wallet.role, tokenCount: -n, kind: allocation.bucket === "promo" ? "promo_spend" : "credit_spend", source: BUCKET_SOURCES[allocation.bucket], sourceCycleKey: wallet.monthlyCycleKey, referenceType: meta.referenceType, referenceId: `${meta.referenceId}#${position + 1}`, idempotencyKey: `${meta.idempotencyKey}#${position + 1}` };
+    const row: LedgerInsert = { userId: wallet.userId, role: wallet.role, tokenCount: -n, kind: allocation.bucket === "promo" ? "promo_spend" : "credit_spend", source: BUCKET_SOURCES[allocation.bucket], sourceCycleKey: wallet.monthlyCycleKey, referenceType: meta.referenceType, referenceId: `${meta.referenceId}#${position + 1}`, idempotencyKey: ledgerIdempotencyKey(meta.idempotencyKey, position + 1) };
     if (allocation.bucket === "promo" && input.promo) {
       const current = promoRemaining ?? 0;
       const remaining = current - n;
@@ -174,7 +196,7 @@ export async function spendCreditsTx(tx: LedgerTx, input: { wallet: WalletRow; g
 
 /** True when the spend with this key already happened (its first ledger row exists). */
 export async function spendAlreadyRecordedTx(tx: LedgerTx, userId: number, role: WalletRole, idempotencyKey: string): Promise<boolean> {
-  const rows = await tx.select({ id: tokenTransactions.id }).from(tokenTransactions).where(and(eq(tokenTransactions.userId, userId), eq(tokenTransactions.role, role), eq(tokenTransactions.idempotencyKey, `${idempotencyKey}#1`))).limit(1);
+  const rows = await tx.select({ id: tokenTransactions.id }).from(tokenTransactions).where(and(eq(tokenTransactions.userId, userId), eq(tokenTransactions.role, role), inArray(tokenTransactions.idempotencyKey, ledgerIdempotencyKeyCandidates(idempotencyKey, 1)))).limit(1);
   return rows.length > 0;
 }
 
