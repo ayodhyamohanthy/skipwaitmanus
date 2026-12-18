@@ -938,7 +938,14 @@ function loadBranches(tasks) {
     const { merged, commits, merges } = facts.get(sha);
     // D-237: buildView cannot call git, so the loader reports whether the ref carries a file-changing commit.
     // PICKER-landed-marker-continuity: only provably empty, recognized markers (and no merge commit) beyond main.
-    branches.set(name, { tipMs: Number(unix) * 1000, tipSha: sha, merged, work: commits.some(c => c.files.length > 0), markerOnly: markerOnlyOf(commits, merges), markers: markersOn(commits) });
+    // PICKER-empty-landing (issue #3164): and whether every commit it read changes no file, so an open pull request
+    // from it carries nothing to land. A failed read lists no commit, which never counts as proof of emptiness.
+    branches.set(name, {
+      tipMs: Number(unix) * 1000, tipSha: sha, merged,
+      work: commits.some(c => c.files.length > 0),
+      noFileCommits: commits.length > 0 && commits.every(c => !c.files.length),
+      markerOnly: markerOnlyOf(commits, merges), markers: markersOn(commits),
+    });
   }
   return branches;
 }
