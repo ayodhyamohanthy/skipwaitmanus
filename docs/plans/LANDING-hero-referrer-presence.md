@@ -83,4 +83,4 @@ switch, schema, migration or legal-text change; the owner-approved hero wording 
 
 ## Status
 
-- LANDING-hero-referrer-presence: registered — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-18 — row registered by D-592 (CEO review); live hero names stripe/openai/coinbase/pinterest while all four answer `referrerPresence: none`; presence-gated wordmarks, neutral slot text and live readback pending.
+- LANDING-hero-referrer-presence: done — 757f762d0 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-18 — branch agent/queue/hero-referrer-presence — GET /api/landing/wordmarks answers `{ wordmarks: [{ slug, present }] }` from the directory's own `referrerPresence` (strict schema, `public, max-age=60`, sanitised 503); the hero rotates only wordmarks whose `present` is true and holds the neutral slot text "the company you want to join" before the read answers or when none are present; the prerendered snapshot carries the neutral text for `/`, `/es` and `/pt-br`; red-first server/client pins pass; `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` pass; exact-head CI, landing and live readback remain pending.
