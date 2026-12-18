@@ -65,6 +65,7 @@ describe("e2e migration base (BUG-2366, #2371 follow-up)", () => {
     "drizzle/deploy/0165_referral_circles.sql",
     "drizzle/deploy/0172_alert_channels.sql",
     "drizzle/deploy/0173_vouch_evidence.sql",
+    "drizzle/deploy/0174_ats_employer_submit.sql",
   ])(
     "leaves every table %s creates for the migration itself, children before parents",
     file => {
