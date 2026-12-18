@@ -9147,7 +9147,7 @@
       "title": "Release verified company answer-time context and the v1 first-answer admin metric (v1, D-438)",
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-596",
       "epic": "ROADMAP",
       "tier": 2,

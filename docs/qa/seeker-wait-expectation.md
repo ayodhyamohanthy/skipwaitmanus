@@ -1,11 +1,13 @@
 # Seeker answer-time context QA record (SEEKER-wait-expectation, D-438)
 
-Status: build-ahead on the release branch — `DeepSeek V4.1 Flash 1214 · 9cec` — 2026-12-19 —
+Status: release on the release branch, ready to land — `Claude Code · ec9f` — 2026-12-19 —
 branch `agent/queue/seeker-wait-expectation-release-20261218`, merged current `origin/main`
-`54694b769`; `COMPANY_RESPONSE_TIME_ENABLED = true` in `shared/companyResponseTime.ts` (setting it
+(`44069501f`, after the build-ahead of `DeepSeek V4.1 Flash 1214 · 9cec`);
+`COMPANY_RESPONSE_TIME_ENABLED = true` in `shared/companyResponseTime.ts` (setting it
 `false` is the one-line rollback: both routes answer 404 before identity or storage work and the
-client makes no optional read and renders nothing). The flip is **not landed**: two test files
-outside this row's `owns` still pin the switch `false` and fail with it on (see Remaining below).
+client makes no optional read and renders nothing). The takeover updated the two stale switch
+pins outside this row's `owns` to expect the release (Claude Code full edit rights, D-359) in
+`f214d7315`. The flip is **not landed** yet (live verification follows landing).
 Packet: [SEEKER-wait-expectation](../plans/SEEKER-wait-expectation.md) §9.
 
 ## Human and 10/10 precheck
@@ -53,14 +55,14 @@ signal are unchanged; no send, wallet, document, notification or lifecycle path 
 
 ## Remaining (unverified; the flip is not landed)
 
-- **Owns blocker:** flipping the switch fails two tests outside this row's `owns`:
+- **Stale pins updated (was the owns blocker):** flipping the switch had failed
   `server/companyResponseTimeIndexes.test.ts:43` (owned by `SEEKER-wait-index-migration`) and
   `client/src/components/requests/companyResponseTime.test.tsx:63` (owned by `SEEKER-wait-ui`),
-  both asserting `COMPANY_RESPONSE_TIME_ENABLED` is `false`. The release row owns only
-  `shared/companyResponseTime.ts` (switch only) and `shared/companyResponseTime.test.ts`
-  (release assertions), so it cannot edit those two files; the owns need widening or the owning
-  rows need to update the pins before required CI can be green.
-- **Required CI** on the exact head (blocked by the two pins above).
+  both asserting `COMPANY_RESPONSE_TIME_ENABLED` is `false`. The takeover updated both in
+  `f214d7315` (index test pins `true`; the client test moved to a `release switch` block
+  expecting `true`) under Claude Code's full edit rights (D-359), so scope-check lists them as a
+  notice. 13 affected suites / 423 tests pass with the switch on.
+- **Required CI** on the exact head: to be confirmed on the release PR.
 - **Live signed-in journeys** on canonical (search/company/direct `/ask`, draft restore, Send and
   My requests at 1280/390/320, keyboard/screen-reader names, every selectable language,
   slow/offline/retry; referrer decides in the existing work-code session; admin panel proof uses
