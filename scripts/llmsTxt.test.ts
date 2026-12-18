@@ -109,4 +109,17 @@ describe("llms.txt (D-443)", () => {
       expect(crawlerMayRead(target), target).toBe(false);
     }
   });
+
+  // WALL-front (D-568 (3)(d)): the public wall page and its read-only JSON are documented for agents.
+  it("documents the public wall page and its read-only JSON", () => {
+    expect(links).toContain("/wall");
+    const line = text.split("\n").find(entry => entry.includes("Public wall") && entry.includes("GET /api/opportunities"));
+    expect(line).toBeDefined();
+    expect(line).toContain("GET /api/drives");
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("no-store");
+    expect(line).toContain("404 `not_available`");
+    expect(line).toContain("Neither answers a person");
+    expect(text).toContain("Referrals offered");
+  });
 });
