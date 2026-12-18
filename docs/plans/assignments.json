@@ -1216,6 +1216,31 @@
       "epic": "JOBS-engine"
     },
     {
+      "id": "JOBS-index-seed-boards",
+      "title": "The jobs index never reaches companies whose public board only their own careers site names; add the D-570 proven boards to the seed and try a recorded board first, with the D-424 (3) proof unchanged",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-seed-boards",
+      "branch": "agent/queue/jobs-index-seed-boards",
+      "status": "todo",
+      "syncedTo": "D-570",
+      "dependsOn": [],
+      "owns": [
+        "server/jobsIndexSeed.ts",
+        "server/jobsIndexSeed.test.ts",
+        "server/jobsIndexSeedBoards.ts",
+        "server/jobsIndexSeedBoards.test.ts",
+        "server/jobsIndex.ts",
+        "server/jobsIndex.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.6 (D-570). Public facts only (name, official domain, ISO country, board); only boards that passed the proof with open jobs; re-run the proof with the sweep's polite reader before landing. Sandbox discovery data stays out of the repository.",
+      "epic": "JOBS-engine",
+      "priority": "P1",
+      "priorityBy": "D-570"
+    },
+    {
       "id": "JOBS-filters-company-sort",
       "title": "/jobs has no company filter and no sort; add a multi-select company filter with live counts and a most-relevant or newest sort, both in the URL",
       "row": "ROADMAP",
