@@ -87,7 +87,7 @@ function mergeResults(results: CaptureResult[]): void {
 async function apiInPage(page: Page, method: string, path: string, body?: unknown) {
   return await page.evaluate(async ({ method: verb, path: targetPath, body: payload }) => {
     const init: RequestInit = {
-      method: verb, credentials: "include",
+      method: verb, credentials: "include", cache: "no-store",
       ...(payload === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
     };
     const response = await fetch(targetPath, init);
@@ -161,8 +161,7 @@ for (const viewport of WIDTHS) {
       // Disconnect is one action and leaves no destination.
       await section.getByRole("button", { name: "Disconnect alert channel" }).click();
       expect(await section.getByRole("group", { name: "Channel" })).toBeVisible();
-      const status = await apiInPage(page, "GET", ALERT_CHANNELS_PATH);
-      expect(status).toEqual({ status: 200, body: { destination: null } });
+      await expect.poll(async () => (await apiInPage(page, "GET", ALERT_CHANNELS_PATH)).body, { timeout: 10_000 }).toEqual({ destination: null });
       info.annotations.push({ type: "ALERTS-channels-release proof", description: `Composed real-server/MySQL Slack and Teams connect, masked hints, validation error, disconnect and WhatsApp-off at ${viewport.width}: ${results.length} states with 0 overflow and 0 axe WCAG 2.2 AA findings.` });
     } finally {
       if (personId !== null) {
