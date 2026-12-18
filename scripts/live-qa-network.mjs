@@ -132,8 +132,10 @@ async function offline(context) {
       if (!wallet || wallet.free < 1 || !directoryCompany(await get(context, "/api/companies/wipro"))) throw Error("Sandbox preflight refused");
       before = await mine(context);
       await page.goto(`${ORIGIN}/ask`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
-      await page.locator('input[type="url"]').fill(SANDBOX_COMPANY.jobUrl);
-      await page.locator('input[type="url"]').blur();
+      // The composer now also carries the optional LinkedIn contact field (type=url); target the job link by its label (BUG-3158).
+      const jobLink = page.getByLabel(/^Job link/);
+      await jobLink.fill(SANDBOX_COMPANY.jobUrl);
+      await jobLink.blur();
       for (let index = 0; index < reasons.length; index += 1) await page.getByRole("textbox", { name: `Reason ${index + 1}`, exact: true }).fill(reasons[index]);
       await page.locator('input[type="file"]').setInputFiles({ name: RESUME.fileName, mimeType: RESUME.mimeType, buffer: Buffer.from(RESUME.dataUrl.split(",")[1], "base64") });
       await page.waitForFunction(() => [...document.querySelectorAll('button[data-g-primary="true"]')].some(button => button.textContent.includes("Send referral request") && button.getAttribute("aria-disabled") !== "true"), null, { timeout: TIMEOUT });
