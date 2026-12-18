@@ -24,6 +24,10 @@ const darkFile = (source: string, file = "client/src/styles/goalDark.css") => ({
 const darkSource = () =>
   `.dark .g-scope {\n  color-scheme: dark;\n${COLOUR_TOKENS.map(name => `  ${name}: #123456;`).join("\n")}\n}`;
 const darkRules = (source: string, file?: string) => rules([], { cssFiles: [darkFile(source, file)] });
+const addToDarkBlock = (source: string, addition: string) => {
+  const end = source.lastIndexOf("}");
+  return `${source.slice(0, end)}${addition}${source.slice(end)}`;
+};
 
 describe("A1: the live migration-union hex check is unchanged", () => {
   it("passes an approved kit hex and a third-party brand hex", () => {
@@ -165,13 +169,13 @@ describe("R9: the dark counterpart is one scoped block over the 27 light colour 
     expect(darkRules(`${darkSource()}\n/* } */\n.dark .other { --g-ink: #ffffff; }`)).toContain("R9");
   });
   it("rejects a layout or an unknown token", () => {
-    expect(darkRules(darkSource().replace("}", "  --g-rail-w: 104px;\n}"))).toContain("R9");
-    expect(darkRules(darkSource().replace("}", "  --g-bogus: #ffffff;\n}"))).toContain("R9");
+    expect(darkRules(addToDarkBlock(darkSource(), "  --g-rail-w: 104px;\n"))).toContain("R9");
+    expect(darkRules(addToDarkBlock(darkSource(), "  --g-bogus: #ffffff;\n"))).toContain("R9");
   });
   it("rejects a missing or a duplicate colour override", () => {
     const first = COLOUR_TOKENS[0] ?? "--g-canvas";
     expect(darkRules(darkSource().replace(`  ${first}: #123456;\n`, ""))).toContain("R9");
-    expect(darkRules(darkSource().replace("}", `  ${first}: #123456;\n}`))).toContain("R9");
+    expect(darkRules(addToDarkBlock(darkSource(), `  ${first}: #123456;\n`))).toContain("R9");
   });
   it("rejects malformed syntax", () => {
     expect(darkRules(darkSource().replace(/\}\s*$/, ""))).toContain("R9");
