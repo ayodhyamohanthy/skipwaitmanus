@@ -12,7 +12,7 @@
 //  - an outcome bucket is only counted from a row that proves it. Nothing is
 //    inferred from a missing value.
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
-import { BASELINE_WINDOW_DAYS, baselineWeekStarts, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
+import { BASELINE_WINDOW_DAYS, baselineWeekStarts, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
 import { SANDBOX_DOMAIN } from "../shared/sandboxRequests";
 import { isOpenReferrer } from "./companyDirectory";
 import { getDb } from "./db";
@@ -62,7 +62,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
 
   // Coverage: external verified referrers with the directory's own availability predicate.
   // Sandbox (D-393) and operator-domain accounts are not marketplace supply and never get a coverage row.
-  const verified = referrerProfiles.filter(row => isVerified(row) && isExternalReferrerDomain(row.workEmailDomain, operator));
+  const verified = referrerProfiles.filter(row => isVerifiedReferrerProfile(row) && isExternalReferrerDomain(row.workEmailDomain, operator));
   const slots = await source.loadAllocatedSlotCounts(verified.map(row => row.userId));
   const coverageByDomain = new Map<string, { verified: number; available: number; pausedOrFull: number }>();
   for (const referrer of verified) {
@@ -133,20 +133,22 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     const current = firstReferredAt.get(transition.requestId);
     if (current === undefined || at < current) firstReferredAt.set(transition.requestId, at);
   }
+  // The percentage is the share of the window's asks, the same asks the weekly table
+  // counts: an ask created before the window never enters the numerator or the denominator.
   let referredWithin7DaysTotal = 0;
-  let referredWithin7DaysCount = 0;
   for (const request of requests) {
     const referredAt = firstReferredAt.get(request.id);
     if (referredAt === undefined) continue;
-    referredWithin7DaysCount += 1;
+    const bucket = buckets.get(weekKeyFor(toMs(request.createdAt), weeks) ?? "");
+    if (!bucket) continue;
     const visibleAt = request.coverageVisibleAt != null ? toMs(request.coverageVisibleAt) : toMs(request.createdAt);
     if (visibleAt !== null && referredAt - visibleAt <= 7 * DAY_MS) {
       referredWithin7DaysTotal += 1;
-      const bucket = buckets.get(weekKeyFor(toMs(request.createdAt), weeks) ?? "");
-      if (bucket) bucket.referredWithin7Days = (bucket.referredWithin7Days ?? 0) + 1;
+      bucket.referredWithin7Days = (bucket.referredWithin7Days ?? 0) + 1;
     }
   }
-  const referredWithin7DaysPct = referredWithin7DaysCount === 0 ? 0 : Math.round((referredWithin7DaysTotal / referredWithin7DaysCount) * 100);
+  const windowAsks = Array.from(buckets.values()).reduce((total, bucket) => total + bucket.asks, 0);
+  const referredWithin7DaysPct = windowAsks === 0 ? 0 : Math.round((referredWithin7DaysTotal / windowAsks) * 100);
 
   // External referrer activity: distinct verified referrers who acted, operator domains excluded.
   const referrerById = new Map(referrerProfiles.map(row => [row.userId, row]));
@@ -156,7 +158,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     if (!ACTIVITY_ACTIONS.has(transition.action)) continue;
     const at = toMs(transition.createdAt);
     const referrer = referrerById.get(transition.actorUserId);
-    if (!referrer || !isVerified(referrer)) continue;
+    if (!referrer || !isVerifiedReferrerProfile(referrer)) continue;
     if (!isExternalReferrerDomain(referrer.workEmailDomain, operator)) continue;
     activeInWindow.add(referrer.userId);
     if (at >= nowMs - WEEK_MS) activeLast7.add(referrer.userId);
@@ -216,13 +218,4 @@ export async function getReferralFlowBaseline(nowMs: number = Date.now()): Promi
   const db = await getDb();
   if (!db) return emptyFlowBaseline(nowMs, operator);
   return buildFlowBaseline(drizzleFlowBaselineSource(db), { nowMs, operatorDomains: operator });
-}
-
-/**
- * A verified referrer for coverage: a verified work email on an unsuspended
- * account. Paused or at-capacity referrers are still verified, so they stay in
- * the company's count and are reported separately as pausedOrFull.
- */
-function isVerified(row: BaselineReferrerRow): boolean {
-  return Boolean(row.workEmailVerifiedAt) && !row.userSuspended && row.personSuspended !== true;
 }

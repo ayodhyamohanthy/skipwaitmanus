@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueFixEvidence, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, postFixFailureProven, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueFixEvidence, bugIssueTasks, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, postFixFailureProven, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
@@ -1003,8 +1003,11 @@ async function augmentBugIssueTasks({ repo, tasks, openPullList, closedFirst, pr
   const extraMerged = new Map();
   const readComments = async number => {
     if (!commentsByNumber.has(number)) {
-      try { const rows = await github(repo, `/issues/${number}/comments?per_page=100`); commentsByNumber.set(number, Array.isArray(rows) ? rows : null); }
-      catch { commentsByNumber.set(number, null); }
+      try {
+        const first = await github(repo, `/issues/${number}/comments?per_page=100&page=1`);
+        const read = await collectIssueComments({ firstPage: first, fetchPage: page => github(repo, `/issues/${number}/comments?per_page=100&page=${page}`) });
+        commentsByNumber.set(number, read.complete ? read.comments : null);
+      } catch { commentsByNumber.set(number, null); }
     }
     return commentsByNumber.get(number);
   };

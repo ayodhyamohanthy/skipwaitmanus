@@ -111,8 +111,10 @@ jobs:
         run: node scripts/live-qa-passkey.mjs
       # QA-auto-issues (D-409): one bug issue per failing role and page (labels bug, automated), a comment when it fails
       # again, closed when a later run of that role passes. Navigate runs only; the summary is already redacted.
+      # Issue #3372: when the settle bound cleanly skipped capture (settled=false), there is no summary by design —
+      # never file the misleading run:no-summary bug for a skipped run; a real crash or timeout keeps filing it.
       - name: File bugs for failures
-        if: ${{ always() && job.status != 'cancelled' && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
+        if: ${{ always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false' && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -189,7 +191,7 @@ jobs:
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
         run: node scripts/live-qa-a11y.mjs
       - name: File accessibility bugs
-        if: ${{ always() && job.status != 'cancelled' }}
+        if: ${{ always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

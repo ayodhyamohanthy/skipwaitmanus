@@ -120,6 +120,9 @@ MOVED_SURFACES.add("pages/RequestShare.tsx");
 // goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
 MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");
 MOVED_SURFACES.add("components/outcomes/CompanyOutcomesLine.tsx");
+// FIRSTVISIT-pricing-consistency (D-219, D-370 (6)): the per-request ledger history, new and goal-native
+// (GoalNum and goal tokens only), mounted only by the goal /billing page.
+MOVED_SURFACES.add("components/plans/BillingHistory.tsx");
 // FIRSTVISIT-packet-contact (§2.8, D-019(e)): seeker contact details, new and goal-native, mounted only by the
 // moved Ask page and AskDrawer; behind REFERRAL_PACKET_ENABLED (off).
 MOVED_SURFACES.add("components/ask/AskContactFields.tsx");
@@ -212,12 +215,10 @@ describe("goal boundary", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("index.css carries the phase-2 marker once, after the previous last rule", () => {
+  it("index.css carries the phase-2 marker once and no removed kit stylesheet import", () => {
     const css = readFileSync(join(CLIENT_SRC, "index.css"), "utf8");
     const marker = "D-048 phase 2 · goal-UI tokens";
     expect(css.split(marker).length - 1).toBe(1);
-    const lastRule = ".app-footer a{max-width:none;white-space:nowrap;}";
-    expect(css.indexOf(lastRule)).toBeGreaterThan(-1);
-    expect(css.indexOf(marker)).toBeGreaterThan(css.indexOf(lastRule));
+    expect(css).not.toMatch(/@import\s+"\.\/styles\/kit\.css"/);
   });
 });

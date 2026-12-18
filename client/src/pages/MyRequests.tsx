@@ -27,6 +27,7 @@ import {
 import { askView } from "@/components/requests/askView";
 import { companyIdentity } from "@/components/inbox/inboxThreads";
 import { canWithdrawRequest, isClosedRequest, requestNote, slotsFullCopy } from "@/components/requests/requestModel";
+import { seekerPassedCopy } from "@/components/thread/threadModel";
 import { fetchMyRequests, type ReferralRequest } from "@/components/requests/requestsApi";
 import { fetchOpenReferralInbox, openReferralInboxQueryKey } from "@/components/requests/requestsApi";
 import { InterestedInYou } from "@/components/requests/InterestedInYou";
@@ -50,7 +51,10 @@ const SUBTITLE = "Where each request stands and what happens next.";
 function askNextLine(request: ReferralRequest, nowMs: number, company: string): string {
   if (request.status === "pending") {
     const claimed = request.referrerId !== null && request.heldForReferrer !== true && request.unclaimedAssignment !== true;
-    return claimed ? "Nothing to do yet. You’ll hear from us when they decide." : requestNote(request, nowMs);
+    if (claimed) return "Nothing to do yet. You’ll hear from us when they decide.";
+    // FIRSTVISIT-inbox-alerts: an anonymous pass is shown on the request row, not only in alerts.
+    if (request.passedAt) return seekerPassedCopy({ companyDomain: request.companyDomain, companyName: request.companyName ?? null, companyInitials: request.companyInitials ?? null });
+    return requestNote(request, nowMs);
   }
   if ((request.status === "approved" || request.status === "intro_made") && request.unreadMessageCount > 0) return requestNote(request, nowMs);
   if (request.status === "approved") return `Your referrer submits it through ${company}’s process, then marks it Referred.`;

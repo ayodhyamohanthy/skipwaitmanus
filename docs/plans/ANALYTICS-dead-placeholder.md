@@ -87,4 +87,4 @@ no owner provisioning is required.
 
 ## Status
 
-- ANALYTICS-dead-placeholder: registered — DeepSeek V4.1 Flash 1214 — 2026-12-19 — CEO review (D-603); build, tests and live readback pending.
+- ANALYTICS-dead-placeholder: in progress — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-19 — branch agent/queue/analytics-dead-placeholder — red-first tests written (2 failed before the transform), `stripUnsetAnalyticsPlaceholders` and the `analyticsPlaceholderPlugin` added to `vite.config.ts`; build and live readback pending.
