@@ -62,10 +62,27 @@ const BASELINE = {
   referredWithin7DaysPct: 15,
   dataQuality: [{ id: "orphan_ledger", label: "Ledger rows with no ask", count: 2, hint: "Reconcile key." }],
 };
+// ADMIN-revenue-banded (D-604): the live sale is banded, so the panel shows fulfilled
+// banded plan and extra-referral purchases beside the legacy credit-pack totals.
+const BANDED = {
+  totalsByCurrency: [{ currency: "INR", totalAmount: 27800, count: 2 }, { currency: "USD", totalAmount: 549, count: 2 }],
+  byKind: [
+    { kind: "plan", currency: "INR", totalAmount: 22900, count: 1 },
+    { kind: "plan", currency: "USD", totalAmount: 449, count: 1 },
+    { kind: "referral", currency: "INR", totalAmount: 4900, count: 1 },
+    { kind: "referral", currency: "USD", totalAmount: 100, count: 1 },
+  ],
+  byPlan: [
+    { planId: "early_to_mid", currency: "INR", totalAmount: 22900, count: 1 },
+    { planId: "early_to_mid", currency: "USD", totalAmount: 449, count: 1 },
+  ],
+};
+const EMPTY_BANDED = { totalsByCurrency: [], byKind: [], byPlan: [] };
 const REVENUE = {
   byProvider: [{ provider: "chargebee", currency: "INR", totalAmount: 229000, count: 12 }, { provider: "stripe", currency: "USD", totalAmount: 44900, count: 5 }],
   totalsByCurrency: [{ currency: "INR", totalAmount: 229000, count: 12 }, { currency: "USD", totalAmount: 44900, count: 5 }],
   refundedTotalByCurrency: [{ currency: "USD", totalAmount: 4490, count: 1 }],
+  banded: BANDED,
   recordedAt: "2026-09-02T06:00:00.000Z",
 };
 
@@ -118,7 +135,7 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getByText("128")).toBeTruthy();
     expect(screen.getByText("17")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Credit-pack payments" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Plan and credit-pack payments" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Company coverage gaps" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Instrumentation health" })).toBeTruthy();
     // The same corridor repeats across the coverage and demand tables; the
@@ -126,6 +143,38 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getAllByText("acme.example").length).toBe(3);
     expect(screen.getByText("wipro.example")).toBeTruthy();
     expect(screen.getAllByText("₹2290")).toHaveLength(2);
+  });
+
+  it("shows the live banded plan and extra-referral revenue beside legacy credit-pack payments", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Plan and credit-pack payments" });
+    const panel = within(heading.closest("section") as HTMLElement);
+    expect(panel.getByRole("heading", { level: 3, name: "Banded plans and extra referrals" })).toBeTruthy();
+    expect(panel.getByRole("heading", { level: 3, name: "Legacy credit-pack payments" })).toBeTruthy();
+    // Every kind and currency carries its currency total and count.
+    expect(panel.getByText("INR plan purchases")).toBeTruthy();
+    expect(panel.getAllByText("₹229")).toHaveLength(2);
+    expect(panel.getByText("USD plan purchases")).toBeTruthy();
+    expect(panel.getAllByText("$4.49")).toHaveLength(2);
+    expect(panel.getByText("INR extra-referral purchases")).toBeTruthy();
+    expect(panel.getByText("₹49")).toBeTruthy();
+    expect(panel.getByText("USD extra-referral purchases")).toBeTruthy();
+    expect(panel.getByText("$1")).toBeTruthy();
+    expect(panel.getAllByText("1 purchase")).toHaveLength(4);
+    // The banded plan table names each plan and its currency total.
+    const planTable = panel.getByRole("region", { name: "Banded plan purchases by plan" });
+    expect(within(planTable).getAllByText("Early to Mid")).toHaveLength(2);
+    expect(within(planTable).getAllByText("₹229")).toHaveLength(1);
+    // Legacy credit-pack totals keep their own figures and provider table.
+    expect(panel.getByText("INR settled")).toBeTruthy();
+    expect(panel.getByText("USD settled")).toBeTruthy();
+    expect(panel.getAllByText("₹2290").length).toBeGreaterThan(0);
+    expect(panel.getByRole("region", { name: "Credit-pack payments by provider" })).toBeTruthy();
+    // The refund line names legacy-pack refunds only; no banded refund total is invented.
+    expect(panel.getByText(/Legacy credit-pack refunds only/)).toBeTruthy();
+    expect(panel.getByText(/^Refunded \$44\.90 · 1 payment$/)).toBeTruthy();
+    expect(panel.queryByText(/Refunded ₹/)).toBeNull();
   });
 
   // A11Y-admin-ops-scroll-region: at 390 the 520 px tables scroll sideways, so keyboard and
@@ -139,6 +188,7 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
       "Baseline by UTC week",
       "Verified coverage by company",
       "Waiting demand by company",
+      "Banded plan purchases by plan",
       "Credit-pack payments by provider",
       "Company coverage gaps",
     ];
@@ -216,12 +266,41 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
   it("shows the honest empties: no revenue, no uncovered corridor", async () => {
     stub({
       health: reply({ health: { ...HEALTH, coverageGaps: [] }, baseline: { ...BASELINE, weeks: [] } }),
-      revenue: reply({ revenue: { ...REVENUE, byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [] } }),
+      revenue: reply({ revenue: { ...REVENUE, byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: EMPTY_BANDED } }),
     });
     renderPage(<GoalAdminFlowHealth />);
     expect(await screen.findByText("No revenue recorded yet")).toBeTruthy();
     expect(screen.getByText(/No uncovered pending company corridors/)).toBeTruthy();
     expect(screen.getByText(/No asks were recorded in this window yet/)).toBeTruthy();
+  });
+
+  it("names each side honestly when only banded or only legacy revenue is recorded", async () => {
+    stub({ revenue: reply({ revenue: { ...REVENUE, banded: EMPTY_BANDED } }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Plan and credit-pack payments" });
+    let panel = within(heading.closest("section") as HTMLElement);
+    expect(panel.getByText("No banded plan or extra-referral purchases recorded yet")).toBeTruthy();
+    expect(panel.queryByText("INR plan purchases")).toBeNull();
+    expect(panel.getByText("INR settled")).toBeTruthy();
+    cleanup();
+
+    stub({ revenue: reply({ revenue: { ...REVENUE, byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: BANDED } }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const second = await screen.findByRole("heading", { level: 2, name: "Plan and credit-pack payments" });
+    panel = within(second.closest("section") as HTMLElement);
+    expect(panel.getByText("No legacy credit-pack payments recorded yet")).toBeTruthy();
+    expect(panel.queryByText("INR settled")).toBeNull();
+    expect(panel.getByText("INR plan purchases")).toBeTruthy();
+  });
+
+  it("shows the revenue error state with no figures or zeros when the revenue read fails", async () => {
+    stub({ revenue: reply({ error: "We could not load revenue" }, 503) });
+    renderPage(<GoalAdminFlowHealth />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("We could not load revenue");
+    expect(screen.queryByRole("heading", { level: 2, name: "Plan and credit-pack payments" })).toBeNull();
+    expect(screen.queryByText("No revenue recorded yet")).toBeNull();
+    expect(screen.queryByText("INR settled")).toBeNull();
   });
 
   it("asks a signed-out visitor to sign in and loads nothing", () => {
@@ -419,7 +498,7 @@ describe("goal /admin/flow-health first answers after delivery (D-438, switch of
       expect(section.textContent).not.toContain("30 h");
       expect(screen.getByText("Requests created")).toBeTruthy();
       expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
-      expect(screen.getByRole("heading", { level: 2, name: "Credit-pack payments" })).toBeTruthy();
+      expect(screen.getByRole("heading", { level: 2, name: "Plan and credit-pack payments" })).toBeTruthy();
       cleanup();
     }
   });
