@@ -30,6 +30,21 @@ import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
 const HONESTY = "A referral is an introduction. It never promises an interview or a job. Companies decide hiring.";
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
 
+/** PREP-ui-release (D-476): the referrer's optional three-bullet prep note arrives as a private message. */
+export function isInsiderPrepNote(message: Pick<ThreadMessage, "body" | "isMine">): boolean {
+  return !message.isMine && message.body.startsWith("Interview prep from your referrer\n\n");
+}
+
+export function InsiderPrepNoteMessage({ body }: { body: string }) {
+  const [heading, ...parts] = body.split("\n\n");
+  return (
+    <div data-testid="insider-prep-note-message" className="mt-2 grid gap-2 rounded-g-control border border-g-hairline bg-g-surface-sunken p-3">
+      <p className="text-g-label text-g-ink">{heading}</p>
+      {parts.map((part, index) => <p key={index} className="break-words whitespace-pre-line text-g-body text-g-ink-2">{part}</p>)}
+    </div>
+  );
+}
+
 function nextLine(request: ThreadRequest, name: string, unknown: boolean): string | null {
   const claimed = request.referrerId !== null;
   switch (request.status) {
@@ -209,7 +224,7 @@ export function SeekerConversation(props: Props) {
               return (
                 <li key={message.id} className="border-b border-g-hairline py-3">
                   <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">{message.isMine ? "You" : props.referrerLabel}</span>{when ? <GoalNum className="text-g-ink-3">{when}</GoalNum> : null}</p>
-                  <p className="mt-1 break-words text-g-body text-g-ink">{message.body}</p>
+                  {isInsiderPrepNote(message) ? <InsiderPrepNoteMessage body={message.body} /> : <p className="mt-1 break-words text-g-body text-g-ink">{message.body}</p>}
                   {message.moneyRequest && !message.isMine ? <ChatMoneyNotice messageId={message.id} referralRequestId={request.id} /> : null}
                 </li>
               );

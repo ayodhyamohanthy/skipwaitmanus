@@ -22116,7 +22116,7 @@
       "tier": 2,
       "lane": "prep-ui-release",
       "branch": "agent/queue/prep-ui-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-497",
       "dependsOn": [
         "PREP-contracts-backend"
@@ -22133,9 +22133,11 @@
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "client/src/components/goal/goalBoundary.test.ts"
       ],
-      "note": "D-476 (2)(f). Mounts InsiderPrepNoteCard after Mark as referred, proves 1280/390/320 layout, flips INSIDER_PREP_NOTE_ENABLED = true and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "Done — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 3c8e, 18 Dec 2026 (34dd8a085, PR #2894): INSIDER_PREP_NOTE_ENABLED = true in shared/insiderPrepNote.ts (rollback false); InsiderPrepNoteCard mounts in the accepted ReferrerConversation (GET|POST /api/company-referrals/:requestId/prep-note, three prompts, confidentiality reminder and confirmation, read-only once sent, no black commit) and SeekerConversation renders the prep note as its own private message card; goal boundary/coverage updated; focused 56 tests, full local suite 23,624 passed (3 known macOS /var script flakes), pnpm check, token audit, migration lint, deploy triggers and pnpm build green; synthetic 1280/390/320 captures in design/goal-ui/captures/insider-prep-note/. No money, login, legal, dependency or provider change."
     },
     {
       "id": "SHELL-sidebar-240",
