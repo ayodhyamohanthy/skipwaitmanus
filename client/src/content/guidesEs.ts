@@ -28,7 +28,7 @@ const ES_HOW_TO_ASK: SpanishGuide = {
       heading: "¿Cómo le pides a alguien que te refiera en su empresa?",
       paragraphs: [
         "Envía un mensaje corto que nombre un solo puesto, incluya el enlace del empleo, dé una razón por la que encajas, adjunte tu currículum y deje claro que puede decir que no.",
-        "Eso es todo lo que hay que pedir. Los pasos siguientes muestran cómo hacer cada parte, y /referral-request-message-template tiene un texto que puedes copiar.",
+        "Eso es todo lo que hay que pedir. Los pasos siguientes muestran cómo hacer cada parte, y [Plantilla de mensaje para pedir un referido](/referral-request-message-template) tiene un texto que puedes copiar.",
       ],
     },
     {
@@ -49,7 +49,7 @@ const ES_HOW_TO_ASK: SpanishGuide = {
     {
       heading: "¿Qué debe decir el mensaje?",
       paragraphs: [
-        "Nombra el puesto, incluye el enlace del empleo, da una razón por la que encajas, adjunta tu currículum y di con claridad que no pasa nada si dice que no. Hay una versión lista para editar en /referral-request-message-template.",
+        "Nombra el puesto, incluye el enlace del empleo, da una razón por la que encajas, adjunta tu currículum y di con claridad que no pasa nada si dice que no. Hay una versión lista para editar en [Plantilla de mensaje para pedir un referido](/referral-request-message-template).",
         "Envíalo por el canal que esa persona ya usa contigo. Con alguien cercano puede ser un mensaje de texto o un correo. Con un contacto más débil, un mensaje corto por LinkedIn funciona.",
       ],
     },
@@ -80,7 +80,7 @@ const ES_HOW_TO_ASK: SpanishGuide = {
     {
       heading: "Una forma de pedirlo sin tener un contacto",
       paragraphs: [
-        "En skipwait.me puedes enviar una solicitud de referido privada para un puesto concreto. Solo la ven empleados verificados de esa empresa, tu nombre permanece oculto hasta que un empleado acepta referirte, los empleados que refieren nunca reciben dinero y un empleado verificado siempre puede declinar. Tienes 3 referidos gratis cada mes, y el costo se muestra antes de enviar. Lee qué es skipwait.me en /what-is-skipwait.",
+        "En skipwait.me puedes enviar una solicitud de referido privada para un puesto concreto. Solo la ven empleados verificados de esa empresa, tu nombre permanece oculto hasta que un empleado acepta referirte, los empleados que refieren nunca reciben dinero y un empleado verificado siempre puede declinar. Tienes 3 referidos gratis cada mes, y el costo se muestra antes de enviar. Lee qué es skipwait.me en [Qué es skipwait.me](/what-is-skipwait).",
       ],
     },
   ],
