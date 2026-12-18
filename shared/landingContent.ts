@@ -10,6 +10,7 @@
  * Nothing here may state an outcome, count, or identity that the product does
  * not produce itself.
  */
+import { z } from "zod";
 import { COVERAGE_WAIT_REASON, CREDIT_RULE, FREE_ASKS_CHIP, LANDING_REFERRAL_COST, REFERRERS_NEVER_PAID, REFERRER_MONEY_SENTENCE, MONEY_SENTENCE, MONEY_SENTENCE_SHORT, PAID_PLANS_SENTENCE, REFERRING_FREE_LINE } from "./moneyCopy";
 import { CREDIT_PACKS_ON_SALE, firstPackClaim } from "./planCatalog";
 
@@ -273,6 +274,8 @@ export const GLOBAL_LANDING = {
   wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
   /** Read out in the heading for a pasted link whose address names no employer (a job board). */
   slotUnknownCompany: "that company",
+  /** LANDING-hero-referrer-presence (D-592): the slot's neutral text before the presence read answers, or when no wordmark has a verified referrer. */
+  slotNeutralCompany: "the company you want to join",
   /**
    * LANDING-link-first (D-508 (1)): the one bar. It opens on Job link; Search is the second tab and
    * carries BETA and, only while it is chosen, the one Beta line. `{company}` is the pasted link's company.
@@ -352,6 +355,12 @@ export const GLOBAL_LANDING = {
 /** The landing h1's full accessible name: the two light lines plus the visually hidden continuation. */
 export const GOAL_LANDING_H1 = `${GLOBAL_LANDING.h1Lines[0]} ${GLOBAL_LANDING.h1Lines[1]} ${GLOBAL_LANDING.h1Sr}`;
 
+/** LANDING-hero-referrer-presence (D-592): the public read of which hero wordmarks have a verified referrer today. */
+export const LANDING_WORDMARKS_PATH = "/api/landing/wordmarks";
+export const landingWordmarkPresenceSchema = z.object({ slug: z.string().min(1), present: z.boolean() }).strict();
+export const landingWordmarksResponseSchema = z.object({ wordmarks: z.array(landingWordmarkPresenceSchema) }).strict();
+export type LandingWordmarksResponse = z.infer<typeof landingWordmarksResponseSchema>;
+
 /**
  * I18N-es-pt-landing (wave A): the translatable landing surface as one value,
  * so a locale twin (shared/landingContentEs.ts, shared/landingContentPtBr.ts)
@@ -375,6 +384,7 @@ export type LandingGlobalContent = {
   h1Sr: string;
   wordmarks: readonly string[];
   slotUnknownCompany: string;
+  slotNeutralCompany: string;
   barModeLabel: string;
   barLinkTab: string;
   barSearchTab: string;
