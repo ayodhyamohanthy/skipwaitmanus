@@ -77,6 +77,31 @@ export default function GoalAdminFlowHealth() {
               : <GoalStatus status="accepted" label="No request waiting for coverage" />}
           </p>
 
+          {health.activationFunnel ? (
+            <OpsPanel
+              className="mt-5"
+              title="Activation funnel"
+              subtitle={`Last ${health.activationFunnel.windowDays} days, counted from existing server rows and auth events. Counts only — no person, address or request text. Visit and drafted are not measured server-side.`}
+            >
+              {health.activationFunnel.steps.every(step => !step.measured || step.count === 0) ? (
+                <OpsNote>No sign-in or request was recorded in this window yet. Nothing here is estimated or filled in.</OpsNote>
+              ) : (
+                <>
+                  <OpsTable
+                    label="Activation funnel"
+                    head={["Step", "Count", "Conversion"]}
+                    rows={health.activationFunnel.steps.map(step => [
+                      step.label,
+                      step.measured && step.count !== null ? String(step.count) : "Not measured",
+                      step.measured ? (step.conversionPct === null ? "—" : `${step.conversionPct}%`) : "Not measured server-side",
+                    ])}
+                  />
+                  <p className="mt-2 text-g-meta text-g-ink-2">Conversion is the share of the previous measured step. Visit and drafted have no server-side event today; web analytics is the owner-provisioned step (D-054).</p>
+                </>
+              )}
+            </OpsPanel>
+          ) : null}
+
           {health.signInCodes ? (
             <OpsPanel
               className="mt-5"

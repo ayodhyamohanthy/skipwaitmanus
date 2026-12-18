@@ -124,12 +124,30 @@ export const signInCodeFunnelSchema = z.object({
 });
 export type SignInCodeFunnel = z.infer<typeof signInCodeFunnelSchema>;
 
+/** D-054: aggregate server-side activation funnel; visit and ask drafted are honestly not measured. */
+export const activationFunnelStepSchema = z.object({
+  key: z.enum(["visit", "sign_in", "ask_drafted", "request_sent", "seen_by_referrer", "accepted", "referred"]),
+  label: z.string(),
+  measured: z.boolean(),
+  count: z.number().int().nonnegative().nullable(),
+  conversionPct: z.number().int().nonnegative().nullable(),
+});
+export type ActivationFunnelStep = z.infer<typeof activationFunnelStepSchema>;
+export const activationFunnelSchema = z.object({
+  windowDays: z.number().int().positive(),
+  generatedAt: z.string(),
+  steps: z.array(activationFunnelStepSchema),
+});
+export type ActivationFunnel = z.infer<typeof activationFunnelSchema>;
+
 export const flowHealthSchema = z.object({
   funnel: z.object({ requestsCreated: z.number(), requestsClaimed: z.number(), decisionsRecorded: z.number(), waitingForCoverage: z.number() }),
   coverageGaps: z.array(z.object({ companyDomain: z.string(), waitingRequests: z.number(), verifiedCoverage: z.number() })).default([]),
   instrumentation: z.object({ uploadedDocuments: z.number(), recordedFailures: z.number(), moneyRequestsDetected: z.number().optional() }),
   /** Optional so an older API answer still parses; absent means the funnel was not measured. */
   signInCodes: signInCodeFunnelSchema.nullable().optional(),
+  /** Optional so an older API answer still parses; absent or null means the funnel was not measured. */
+  activationFunnel: activationFunnelSchema.nullable().optional(),
 });
 export type FlowHealth = z.infer<typeof flowHealthSchema>;
 
@@ -142,7 +160,7 @@ export const revenueSummarySchema = z.object({
 export type RevenueSummary = z.infer<typeof revenueSummarySchema>;
 
 /** What the kit page renders when a payload arrives without the field. */
-export const EMPTY_FLOW_HEALTH: FlowHealth = { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0 }, signInCodes: null };
+export const EMPTY_FLOW_HEALTH: FlowHealth = { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0 }, signInCodes: null, activationFunnel: null };
 export const EMPTY_REVENUE: RevenueSummary = { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], recordedAt: "" };
 
 export type FlowHealthReport = { health: FlowHealth; baseline: z.infer<typeof flowBaselineSchema> | null; revenue: RevenueSummary };
