@@ -25909,6 +25909,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-588 CEO review (D-173, D-180, D-153): live homepage footer links say \"Credit packs\" and \"Plans and credits\" with summaries \"Credit packs are paused while we update our plans.\" and \"The free monthly allowance, extra referral credits, and what a referral credit buys.\"; /plans title/og:title is \"Plans and credits\" (shared/publicRoutes.ts, client/src/pages/Plans.tsx); /about says \"one-off credit packs are currently paused\". Replace buyer-facing credits/credit packs with referral words (e.g. \"Extra referral requests\", \"Plans and pricing\", \"one-off extra referral requests are currently paused\"), keep the paused-pack truth and internal identifiers, update the pins in scripts/prerenderPublicPages.test.ts and client/src/pages/policyPages.test.tsx red-first, and leave the policy-page meta descriptions (/refunds, /cancellations, /shipping) unchanged. No price, money, legal-text, login, privacy, switch, dependency or route change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-directory-chunk.md",
+      "syncedTo": "D-590",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "EXPLORE-directory-chunk",
+      "title": "Find a referral: show the company directory 24 at a time with Show more companies so /explore is not a 520-row, 34,728 px phone list (D-414, D-437)",
+      "lane": "explore-directory-chunk",
+      "branch": "agent/queue/explore-directory-chunk",
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/findModel.ts",
+        "client/src/pages/explore/findModel.test.ts",
+        "client/src/pages/explore.test.tsx",
+        "design/goal-ui/captures/explore-directory-chunk/**",
+        "docs/plans/EXPLORE-directory-chunk.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-590 CEO review (seeker journey, Find a referral): live https://skipwait.me/explore on web ed92ea1b2 at 390x844 renders 520 company rows from GET /api/companies (74,491 bytes) in one ul aria-label=Companies: document 34,728 CSS px (41.2 viewport heights), list 33,280 px, 3,406 DOM nodes, How it goes heading at y=34,323; at 1280x900 document 28,232 px, How it goes at y=27,765. Every other long list chunks (/jobs 21 rows + Load more roles; company jobs 50 at a time). Render the filtered directory shown in chunks of 24 with one outline GoalButton Show more companies that reveals the next 24 and disappears when all filtered rows show; summary stays the full filtered total; reset the visible chunk on query or function-filter change; all 520 reachable by repeated clicks; existing filter, drawer, empty, error, offline, cookie placement and list semantics unchanged. Pure DIRECTORY_CHUNK_SIZE/visibleDirectoryChunk in findModel.ts; red-first findModel.test.ts + explore.test.tsx (60-company stub: 24 then 48 then 60, button gone, filter/query reset, existing 5-company case unchanged); 390/1280 captures and receipt in design/goal-ui/captures/explore-directory-chunk/ (390 default document under 5,000 px from 34,728, How it goes within 6,000 px, zero overflow); PR body Gauge 8/8, Agent 4/4, Human; live signed-out desktop/phone check after deploy (D-547). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. Report permitted overlaps (D-309/D-314): Explore.tsx, findModel.ts and explore.test.tsx are shared with landed rows PERF-explore-lcp, SEARCH-universal, LOC-typeahead, AUDIT-first-minute-polish, REACH-ui, COPY-referral-words and FIRSTVISIT-job-link-company."
     }
   ]
 }
