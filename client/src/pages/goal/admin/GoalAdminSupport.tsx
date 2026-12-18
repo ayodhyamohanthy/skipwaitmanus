@@ -92,8 +92,10 @@ function Wallet({ view }: { view: SupportView }) {
         {`Plan ${wallet.plan}${wallet.subscriptionStatus ? ` · ${wallet.subscriptionStatus}` : ""}${wallet.subscriptionCurrentTermEnd ? ` · term ends ${supportStamp(wallet.subscriptionCurrentTermEnd)}` : ""}${wallet.cardValidated ? " · card validated" : ""}${wallet.freeCreditsLocked ? " · free referrals locked until a card is validated" : ""}`}
       </p>
       {wallet.ledger.length ? (
-        <div className="overflow-x-auto border-t border-g-hairline">
+        // A11Y-admin-ops-scroll-region: scroll the table inside a named, keyboard-reachable region.
+        <div role="region" aria-label="Wallet and referral ledger table" tabIndex={0} className="overflow-x-auto border-t border-g-hairline focus-visible:shadow-g-focus focus-visible:outline-none">
           <table className="w-full min-w-[520px] text-left">
+            <caption className="sr-only">Wallet and referral ledger</caption>
             <thead><tr className="border-b border-g-hairline text-g-label text-g-ink-3">
               <th scope="col" className="px-4 py-3 font-medium">When</th>
               <th scope="col" className="px-4 py-3 font-medium">Kind</th>
@@ -173,8 +175,10 @@ function Activity({ view }: { view: SupportView }) {
   return (
     <Section title="Last 90 days">
       {view.activity.length === 0 ? <GoalEmptyState title="No activity recorded yet." body="Sign-ins, sends and billing events appear here." /> : (
-        <div className="overflow-x-auto">
+        // A11Y-admin-ops-scroll-region: scroll the table inside a named, keyboard-reachable region.
+        <div role="region" aria-label="Recent activity table" tabIndex={0} className="overflow-x-auto focus-visible:shadow-g-focus focus-visible:outline-none">
           <table className="w-full min-w-[560px] text-left">
+            <caption className="sr-only">Last 90 days activity</caption>
             <thead><tr className="border-b border-g-hairline text-g-label text-g-ink-3">
               <th scope="col" className="px-4 py-3 font-medium">When</th>
               <th scope="col" className="px-4 py-3 font-medium">Event</th>

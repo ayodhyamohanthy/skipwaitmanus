@@ -5,7 +5,7 @@
 // synthetic; no real account, email or request is used.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
 import GoalAdminSupport, { GOAL_PAGE } from "./GoalAdminSupport";
@@ -72,6 +72,23 @@ describe("goal /admin/users/:id/support", () => {
     const { container } = renderPage();
     await screen.findByText("Person Seven");
     assertGoalPage(container, GOAL_PAGE);
+  });
+
+  // A11Y-admin-ops-scroll-region: the wallet ledger and activity tables scroll sideways on a phone
+  // with no focusable child, so each scroll wrapper must be a reachable, named region
+  // (axe scrollable-region-focusable).
+  it("makes the wallet ledger and activity table scroll wrappers keyboard-reachable and named", async () => {
+    stub();
+    renderPage();
+    await screen.findByText("Person Seven");
+    for (const [regionName, tableName] of [["Wallet and referral ledger table", "Wallet and referral ledger"], ["Recent activity table", "Last 90 days activity"]]) {
+      const region = screen.getByRole("region", { name: regionName });
+      expect(region.getAttribute("tabindex")).toBe("0");
+      expect(region.className).toContain("overflow-x-auto");
+      expect(region.className).toContain("focus-visible:shadow-g-focus");
+      const table = within(region).getByRole("table", { name: tableName });
+      expect(table.querySelector("caption")?.textContent).toBe(tableName);
+    }
   });
 
   it("shows the person's identity, wallet, request and activity", async () => {
