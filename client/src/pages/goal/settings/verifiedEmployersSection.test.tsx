@@ -17,8 +17,8 @@ vi.mock("@shared/vouchEvidence", async importOriginal => {
 import VerifiedEmployersSection from "./VerifiedEmployersSection";
 import { VOUCH_PAST_EMPLOYER_NOTE } from "@shared/vouchEvidence";
 
-const ACME = { id: 3, companyName: "Acme Corp", emailDomain: "acme.example", verifiedAt: "2026-12-01T10:00:00.000Z" };
-const NEW = { id: 6, companyName: "Globex", emailDomain: "globex.example", verifiedAt: "2026-12-10T10:00:00.000Z" };
+const ACME = { id: 3, companyName: "Acme Corp", emailDomain: "acme.example", verifiedAt: "2026-12-01T10:00:00.000Z", createdAt: "2026-12-01T10:00:00.000Z" };
+const NEW = { id: 6, companyName: "Globex", emailDomain: "globex.example", verifiedAt: "2026-12-10T10:00:00.000Z", createdAt: "2026-12-10T10:00:00.000Z" };
 
 type Reply = { ok: boolean; status: number; json: () => Promise<unknown> };
 const reply = (body: unknown, status = 200): Reply => ({ ok: status < 400, status, json: async () => body });
@@ -61,7 +61,7 @@ describe("VerifiedEmployersSection (D-572)", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input); const method = init?.method ?? "GET";
       if (url === "/api/seeker/verified-employers" && method === "GET") return reply({ employers: list });
-      if (url === "/api/seeker/verified-employers/code" && method === "POST") return reply({ verificationId: "v-1" });
+      if (url === "/api/seeker/verified-employers/code" && method === "POST") return reply({ sent: true, verificationId: "v-1", emailDomain: "globex.example", expiresAt: "2026-12-18T10:10:00.000Z" });
       if (url === "/api/seeker/verified-employers/verify" && method === "POST") {
         verifyCalls += 1;
         if (verifyCalls === 1) return reply({ error: "That code is wrong or expired." }, 400);
@@ -109,7 +109,7 @@ describe("VerifiedEmployersSection (D-572)", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url === "/api/seeker/verified-employers") return reply({ employers: [] });
-      if (url === "/api/seeker/verified-employers/code" && init?.method === "POST") { sends += 1; return reply({ verificationId: `v-${sends}` }); }
+      if (url === "/api/seeker/verified-employers/code" && init?.method === "POST") { sends += 1; return reply({ sent: true, verificationId: `v-${sends}`, emailDomain: "globex.example", expiresAt: "2026-12-18T10:10:00.000Z" }); }
       return reply({}, 404);
     });
     vi.stubGlobal("fetch", fetchMock);
