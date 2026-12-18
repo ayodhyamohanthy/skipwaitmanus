@@ -24909,7 +24909,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-556",
+      "syncedTo": "D-577",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -24927,9 +24927,19 @@
         "server/referHandoffRoutes.test.ts",
         "client/src/components/referrer-review/Handoff.tsx",
         "docs/plans/FEATURE-map-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/_core/index.ts",
+        "server/referrerSessionGate.ts",
+        "server/referrerSessionGate.test.ts",
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "client/src/components/referrer/claimedReview.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/components/referrer-review/handoff.test.tsx",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/SYSTEM_MAP.md",
+        "design/goal-ui/captures/refer-handoff/**"
       ],
-      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547). D-577 unblock: owns widened for the mount/wiring slice (server/_core/index.ts, server/referrerSessionGate.ts + test, client/src/components/referrer/ClaimedReview.tsx + test, goalBoundary.test.ts, handoff.test.tsx, GOAL_UI_COVERAGE.md, SYSTEM_MAP.md, design/goal-ui/captures/refer-handoff/**); branch-only REFER-handoff-wire is closed as carried here; mount, gate, 10/10 evidence and switch flip after proof remain."
     },
     {
       "row": "ROADMAP",
@@ -25655,9 +25665,12 @@
       "dependsOn": [],
       "owns": [
         "client/src/components/install/installBar.test.tsx",
+        "scripts/e2e-server.mjs",
+        "scripts/e2eServerBase.test.ts",
+        "scripts/migrationGateCleanup.test.ts",
         "docs/plans/FIX-red-main-install-bar-shown.md"
       ],
-      "note": "Main CI run 50284683329 (95bc74cf1) failed unit shard 2/3 at installBar.test.tsx:270: trackClarityEvent('install_bar_shown') was asserted right after findByRole found the bar, before the passive useEffect; the test passes locally 17/17 including eight parallel runs. Previous green main run 50281549350 was on 163136fd4 and the only commits between are docs-only PR #3254. Fix on the picker red-main lock branch, PR #3261: the assertion waits for the passive effect with waitFor; test-only, no product code. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-0162-deploy-owned was; no owner-direct label or bypass.",
+      "note": "Main CI run 50284683329 (95bc74cf1) failed unit shard 2/3 at installBar.test.tsx:270: trackClarityEvent('install_bar_shown') was asserted right after findByRole found the bar, before the passive useEffect; the test passes locally 17/17 including eight parallel runs. Previous green main run 50281549350 was on 163136fd4 and the only commits between are docs-only PR #3254. Fix on the picker red-main lock branch, PR #3261: the assertion waits for the passive effect with waitFor; test-only, no product code. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-0162-deploy-owned was; no owner-direct label or bypass. After merging moved main 8bd500659, 0173's strict gate failed e2e (ERROR 3141 at line 171) because the PR merge-base schema now carries the four vouch tables; the same PR adds them to DEPLOY_OWNED_TABLES (BUG-2366, as 0162 was) with the e2eServerBase and migrationGateCleanup pins, and accepts the backticked table names that pin's reader now parses.",
       "epic": "ROADMAP"
     }
   ]

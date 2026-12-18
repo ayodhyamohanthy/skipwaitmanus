@@ -23,9 +23,23 @@ assertion, as the same test already flaked locally under load.
 No product code changes; no assertion is removed or weakened. Focused test 17/17 and `pnpm check` pass on the lock branch;
 the fix and its full required CI live in PR #3261.
 
+## After merging the moved main (8bd500659)
+
+Main moved to `8bd500659` (PR #3242, vouch-storage). Its `drizzle/schema.ts` now carries the
+`seekerVerifiedEmployers`, `seekerEmployerVerificationCodes`, `askPastEmployers` and `askEvidenceBriefs` models, so a pull
+request whose merge base is `8bd500659` builds the e2e base schema with those four tables and 0173's strict gate fails
+(`ERROR 3141`, line 171: the parent-shape refusal selects `JSON_EXTRACT` of invalid text). This is the BUG-2366 rule already
+applied to 0162: the four tables join `DEPLOY_OWNED_TABLES` in `scripts/e2e-server.mjs` for 0173 to create them itself, with
+the existing `scripts/e2eServerBase.test.ts` pin (its table-name reader now accepts the backticked names 0173 uses) and the
+exact drop-order pin in `scripts/migrationGateCleanup.test.ts`. Main's own push stayed green only because its base was the
+pre-vouch parent; no product code changes.
+
+The next main moves (`88f9105ac`, PR #3229 alert channels, and `cbd26f1ad`) add 0172's `alertChannelDestinations` and `alertChannelDeliveries` models to the schema as well, so the same PR also lists those two in `DEPLOY_OWNED_TABLES` (deliveries before destinations, BUG-2366), adds `0172_alert_channels.sql` to the e2e base pin and adds the two tables to the exact drop-order pin. No product code changes.
+
 ## Owns
 
 `client/src/components/install/installBar.test.tsx`,
+`scripts/e2e-server.mjs`, `scripts/e2eServerBase.test.ts`, `scripts/migrationGateCleanup.test.ts`,
 `docs/plans/FIX-red-main-install-bar-shown.md`
 
 ## Tell the owner
