@@ -94,4 +94,23 @@ describe("ask send body", () => {
       expectedCoverage: "waiting_for_company_coverage",
     });
   });
+
+  it("carries a post's rules answers and version only when the post has rules", () => {
+    const answers = [{ kind: "check", met: true }, { kind: "ask", answer: "Payments team" }];
+    const withRules = buildAskBody({
+      targetRoleUrl: "https://careers.acme.com/jobs/1", reasons: ["One"], resumeId: 44, companySlug: "acme",
+      fastTrack: {}, confirmedCompanyDomain: undefined, opportunityId: 88,
+      askRulesVersion: "0123456789abcdef", askRuleAnswers: answers,
+    });
+    expect(withRules).toHaveProperty("opportunityId", 88);
+    expect(withRules).toHaveProperty("askRulesVersion", "0123456789abcdef");
+    expect(withRules).toHaveProperty("askRuleAnswers", answers);
+    const plain = buildAskBody({
+      targetRoleUrl: "https://careers.acme.com/jobs/1", reasons: ["One"], resumeId: 44, companySlug: "acme",
+      fastTrack: {}, confirmedCompanyDomain: undefined, opportunityId: 88,
+      askRulesVersion: null, askRuleAnswers: null,
+    });
+    expect(plain).not.toHaveProperty("askRulesVersion");
+    expect(plain).not.toHaveProperty("askRuleAnswers");
+  });
 });

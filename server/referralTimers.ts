@@ -15,6 +15,7 @@
 // mark-referred, step-back, repeated sweep or another job step can never act twice. Anything left over
 // is picked up next window. A failing step is reported to Sentry and the other steps still run.
 import { notifications } from "../drizzle/schema";
+import { decisionReminderNotice } from "../shared/alertCopy";
 import { REFERRED_DEADLINE_ENABLED } from "../shared/referral";
 import { getDb, lapseAllocationTx, lapseClaimTx, lapseReferredTx, listReferralTimerCandidates } from "./db";
 import type { LedgerTx } from "./creditLedger";
@@ -44,19 +45,19 @@ type ReferralTimersDeps = {
   referredDeadlineEnabled: boolean;
 };
 
-const reminderBody = (companyDomain: string) => `You have an ask from a ${companyDomain} candidate. Accept or pass when you can. After 48 hours it goes back to your colleagues.`;
-
 async function remindClaim(tx: LedgerTx, candidate: TimerCandidate): Promise<void> {
   if (!candidate.claimEventId || !candidate.claimCreatedAt) return;
   const eventKey = `claim-reminder:${candidate.id}:${candidate.claimEventId}`.slice(0, 120);
-  await tx.insert(notifications).values({ userId: candidate.referrerId, category: "status", kind: "ask_update", refId: candidate.id, title: "An ask is waiting for your decision", body: reminderBody(candidate.companyDomain), eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
+  const notice = decisionReminderNotice(candidate.companyDomain);
+  await tx.insert(notifications).values({ userId: candidate.referrerId, category: "status", kind: "ask_update", refId: candidate.id, title: notice.title, body: notice.body, eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
 }
 
 async function remindAllocation(tx: LedgerTx, candidate: TimerCandidate): Promise<void> {
   // D-038-reconcile R-5: slot-scoped, so a re-allocated ask reminds its new holder too (the old
   // request-scoped key collided with the first holder's reminder and would stay silent).
   const eventKey = `allocation-reminder:${candidate.slotId ?? candidate.id}`.slice(0, 120);
-  await tx.insert(notifications).values({ userId: candidate.referrerId, category: "status", kind: "ask_update", refId: candidate.id, title: "An ask is waiting for your decision", body: reminderBody(candidate.companyDomain), eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
+  const notice = decisionReminderNotice(candidate.companyDomain);
+  await tx.insert(notifications).values({ userId: candidate.referrerId, category: "status", kind: "ask_update", refId: candidate.id, title: notice.title, body: notice.body, eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
 }
 
 async function remindReferred(tx: LedgerTx, candidate: TimerCandidate): Promise<void> {

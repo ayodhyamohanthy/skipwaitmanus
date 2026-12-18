@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { companySearchQuerySchema, companySearchResponseSchema, type DiscoveredCompany } from "@shared/companies";
-import { readApiJson } from "@/lib/apiResponse";
+import { searchRequest } from "@/lib/searchRequest";
 
 // D-174-seeker-journey-build.typeahead-flip: the switch is an env gate fed by the
 // resolver in vite.typeahead-flag.ts. Since the 2026-11-18 release flip, CI builds of
@@ -17,7 +17,6 @@ import { readApiJson } from "@/lib/apiResponse";
 export const COMPANY_TYPEAHEAD_ENABLED = import.meta.env.VITE_COMPANY_TYPEAHEAD === "true";
 export const COMPANY_SEARCH_DEBOUNCE_MS = 150;
 export const COMPANY_SEARCH_MAX = 10;
-const COMPANY_SEARCH_ERROR = "We could not search companies. Check your connection and try again.";
 
 /**
  * The route answers 400 when `q` breaks its own query contract
@@ -36,20 +35,10 @@ export type DiscoveredSuggestion = DiscoveredCompany;
 export type DiscoveryState = "ok" | "degraded";
 
 /** One `q`, trimmed; the response is parsed with the route's own strict schema (no availability key, at most 10). */
-export async function fetchCompanySearch(query: string): Promise<{ companies: CompanySuggestion[]; discovered: DiscoveredSuggestion[]; discoveryState?: DiscoveryState }> {
+export async function fetchCompanySearch(query: string, signal?: AbortSignal): Promise<{ companies: CompanySuggestion[]; discovered: DiscoveredSuggestion[]; discoveryState?: DiscoveryState }> {
   const q = query.trim();
-  let response: Response;
-  try {
-    response = await fetch(`/api/companies/search?${new URLSearchParams({ q }).toString()}`, { credentials: "same-origin" });
-  } catch {
-    throw new Error(COMPANY_SEARCH_ERROR);
-  }
-  if (response.status === 400) throw new CompanySearchInvalidError();
-  const payload = await readApiJson<Record<string, unknown>>(response, COMPANY_SEARCH_ERROR);
-  if (!response.ok) throw new Error(COMPANY_SEARCH_ERROR);
-  const parsed = companySearchResponseSchema.safeParse(payload);
-  if (!parsed.success) throw new Error(COMPANY_SEARCH_ERROR);
-  return { companies: parsed.data.companies, discovered: parsed.data.discovered ?? [], discoveryState: parsed.data.discoveryState };
+  const data = await searchRequest("/api/companies/search", new URLSearchParams({ q }), companySearchResponseSchema, { invalidError: () => new CompanySearchInvalidError(), signal });
+  return { companies: data.companies, discovered: data.discovered ?? [], discoveryState: data.discoveryState };
 }
 
 function useDebounced(value: string, ms: number): string {
@@ -83,6 +72,8 @@ export interface CompanySearchState {
   noMatch: boolean;
   /** Set only while status is "invalid". */
   invalidReason?: CompanySearchInvalidReason;
+  /** Truthful recovery copy, set only after a terminal request failure. */
+  errorMessage?: string;
   /** Re-runs the settled query (the error state's retry line). */
   retry(): void;
 }
@@ -93,10 +84,11 @@ export function useCompanySearch(input: string, enabled: boolean): CompanySearch
   const query = useDebounced(typed, COMPANY_SEARCH_DEBOUNCE_MS);
   const result = useQuery({
     queryKey: ["company-directory", "search", query] as const,
-    queryFn: () => fetchCompanySearch(query),
+    queryFn: ({ signal }) => fetchCompanySearch(query, signal),
     enabled: enabled && query.length >= 1 && acceptedByRoute(query),
     staleTime: 60_000,
     retry: false,
+    networkMode: "always",
   });
   const retry = () => { void result.refetch(); };
   const empty = { suggestions: [] as CompanySuggestion[], discovered: [] as DiscoveredSuggestion[], noMatch: false, retry };
@@ -104,7 +96,7 @@ export function useCompanySearch(input: string, enabled: boolean): CompanySearch
   if (query === typed && !acceptedByRoute(query)) return { status: "invalid", invalidReason: "too-long", query, ...empty };
   if (query !== typed || result.isFetching || result.isPending) return { status: "loading", query: typed, ...empty };
   if (result.isError && isCompanySearchInvalid(result.error)) return { status: "invalid", invalidReason: "refused", query, ...empty };
-  if (result.isError) return { status: "error", query, ...empty };
+  if (result.isError) return { status: "error", errorMessage: result.error.message, query, ...empty };
   // A degraded discovery answer is not a no-match: worldwide search was limited, so empty here says nothing.
   return { status: "ready", query, suggestions: result.data.companies, discovered: result.data.discovered, discoveryState: result.data.discoveryState, noMatch: result.data.companies.length === 0 && result.data.discovered.length === 0 && result.data.discoveryState !== "degraded", retry };
 }

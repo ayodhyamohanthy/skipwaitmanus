@@ -134,13 +134,14 @@ describe("EmailReviewAction decision step-up", () => {
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
       if (String(input) === LINK + "/decision") {
         posts.push(init ?? {});
-        return posts.length === 1 ? CODE_REQUIRED : { ok: true, status: 200, json: async () => ({ status: "approved" }) };
+        return posts.length === 1 ? CODE_REQUIRED : { ok: true, status: 200, json: async () => ({ status: "approved", vouchBasis: "known_work", replayed: false }) };
       }
       return fetchMock(input, init);
     });
     const { container } = renderPage();
     await screen.findByText(/Decide on this referral/);
     expect(() => assertGoalPage(container, GOAL_PAGE)).not.toThrow();
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
     fireEvent.click(screen.getByLabelText(/I’ll refer only through my company’s official process/));
     fireEvent.click(screen.getByRole("button", { name: "Accept & connect" }));
     await screen.findByLabelText("Work email");
@@ -148,8 +149,9 @@ describe("EmailReviewAction decision step-up", () => {
     expect(await screen.findByText("Request accepted.")).toBeTruthy();
     expect(posts).toHaveLength(2);
     expect(posts.map(post => JSON.parse(String(post.body)))).toEqual([
-      { decision: "approved", ethicsConfirmed: true },
-      { decision: "approved", ethicsConfirmed: true },
+      // REFER-honest-vouch: the explicit answer survives the work-email step-up resume unchanged.
+      { decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" },
+      { decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" },
     ]);
   });
 

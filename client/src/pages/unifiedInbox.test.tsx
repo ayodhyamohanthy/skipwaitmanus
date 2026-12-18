@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import UnifiedInbox from "./UnifiedInbox";
+// Resolve the route's dependencies before testing inbox behavior through its lazy wrapper.
+import "./goal/inbox/GoalInbox";
 
 const { authState, userState } = vi.hoisted(() => ({
   authState: { isLoaded: true, isSignedIn: true, getToken: vi.fn().mockResolvedValue("test-token"), openSignIn: vi.fn() },
@@ -33,9 +35,18 @@ const UNVERIFIED_ACCESS = { body: { verifiedCompanyAccess: false, workEmailDomai
 
 type Reply = { status?: number; body: unknown } | "network";
 let replies: { access: Reply; mine: Reply; fresh: Reply; done: Reply };
+// BUG-2077: the referring side's one call (/api/referrer/home-bundle?parts=inbox), answered from the same replies: the
+// verdict, and both lists only for a verified account (an errored list is missing, so the page reads it separately).
+function bundleReply(): Reply {
+  const { access, fresh, done } = replies;
+  if (access === "network" || (access.status ?? 200) >= 400) return access;
+  const verified = (access.body as { verifiedCompanyAccess?: boolean }).verifiedCompanyAccess === true;
+  const list = (reply: Reply) => (verified && reply !== "network" && (reply.status ?? 200) < 400 ? reply.body : null);
+  return { body: { access: access.body, inboxNew: list(fresh), inboxCompleted: list(done), failed: [] } };
+}
 const fetchMock = vi.fn(async (url: string) => {
-  const key = String(url).endsWith("/access") ? "access" : String(url).endsWith("/mine") ? "mine" : String(url).includes("scope=new") ? "fresh" : String(url).includes("scope=completed") ? "done" : null;
-  const reply: Reply = key ? replies[key] : { body: {} };
+  const key = String(url).endsWith("/access") ? "access" : String(url).endsWith("/mine") ? "mine" : String(url).includes("home-bundle") ? "bundle" : String(url).includes("scope=new") ? "fresh" : String(url).includes("scope=completed") ? "done" : null;
+  const reply: Reply = key === "bundle" ? bundleReply() : key ? replies[key] : { body: {} };
   if (reply === "network") throw new TypeError("Failed to fetch");
   const status = reply.status ?? 200;
   return { ok: status < 400, status, url: String(url), json: async () => reply.body };
@@ -64,7 +75,8 @@ describe("UnifiedInbox", () => {
   it("lists asking threads with unread state linking to the thread", async () => {
     stubAll(ASKING, [], []);
     renderInbox();
-    const row = await screen.findByLabelText(/Your referrer · Wipro, Product Designer, Accepted, 2 unread/);
+    const row = await screen.findByRole("link", { name: /^Your referrer · Wipro\s*Accepted\s*Product Designer.*, 2 unread$/ });
+    expect(row.hasAttribute("aria-label")).toBe(false);
     expect(row.getAttribute("href")).toBe("/conversation/11");
     expect(row.textContent).toContain("2 new messages");
   });
@@ -72,7 +84,7 @@ describe("UnifiedInbox", () => {
   it("shows referring threads with hidden seeker identity, never names", async () => {
     stubAll([], REFERRING_NEW, []);
     renderInbox();
-    const row = await screen.findByRole("link", { name: /^Seeker · identity hidden, .*New referral request/ });
+    const row = await screen.findByRole("link", { name: /^Seeker · identity hidden.*New referral request/ });
     expect(within(row).getByText("Seeker · identity hidden")).toBeTruthy();
     expect(within(row).getByText("New referral request")).toBeTruthy();
     expect(within(row).getByText(/New referral request to review/)).toBeTruthy();
@@ -90,10 +102,10 @@ describe("UnifiedInbox", () => {
   it("filters by side and searches without inventing results", async () => {
     stubAll(ASKING, REFERRING_NEW, []);
     renderInbox();
-    await screen.findByRole("link", { name: /^Your referrer · Wipro,/ });
+    await screen.findByRole("link", { name: /^Your referrer · Wipro/ });
     fireEvent.click(await screen.findByRole("button", { name: /^Referring/ }));
-    expect(screen.queryByRole("link", { name: /^Your referrer · Wipro,/ })).toBeNull();
-    expect(await screen.findByRole("link", { name: /^Seeker · identity hidden,/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /^Your referrer · Wipro/ })).toBeNull();
+    expect(await screen.findByRole("link", { name: /^Seeker · identity hidden/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^All/ }));
     fireEvent.change(screen.getByPlaceholderText("Search"), { target: { value: "tcs" } });
     expect(screen.getByText("No matching conversations.")).toBeTruthy();
@@ -111,7 +123,7 @@ describe("UnifiedInbox", () => {
   it("opens a verified referrer's new request from its row and next step, without a separate queue", async () => {
     stubAll([], REFERRING_NEW, REFERRING_DONE);
     renderInbox();
-    const row = await screen.findByRole("link", { name: /^Seeker · identity hidden,/ });
+    const row = await screen.findByRole("link", { name: /^Seeker · identity hidden/ });
     expect(row.getAttribute("href")).toBe("/conversation/21?from=inbox");
     expect(screen.getByRole("link", { name: "Review the request" }).getAttribute("href")).toBe(row.getAttribute("href"));
     expect(screen.queryByRole("link", { name: /review queue/i })).toBeNull();
@@ -122,11 +134,29 @@ describe("UnifiedInbox", () => {
     stubAll(ASKING, REFERRING_NEW, []);
     replies.access = UNVERIFIED_ACCESS;
     renderInbox();
-    await screen.findByRole("link", { name: /^Your referrer · Wipro,/ });
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/access", expect.anything()));
+    await screen.findByRole("link", { name: /^Your referrer · Wipro/ });
+    await waitFor(() => expect(screen.queryByText("Still checking for replies and new referral requests.")).toBeNull());
     expect(fetchMock.mock.calls.map(([url]) => String(url)).sort()).toEqual(["/api/company-referrals/access", "/api/company-referrals/mine"]);
     expect(screen.queryByText(/Review queue/)).toBeNull();
     expect(screen.queryByText("Seeker · identity hidden")).toBeNull();
+  });
+
+  it("waits for verified access before loading the protected referring side", async () => {
+    userState.user = PERSONAL_USER;
+    stubAll(ASKING, REFERRING_NEW, []);
+    const { promise: verdictHeld, resolve: release } = Promise.withResolvers<void>();
+    const plain = fetchMock.getMockImplementation();
+    if (!plain) throw new Error("fetch mock has no implementation");
+    fetchMock.mockImplementation(async (url: string) => { if (String(url).endsWith("/access")) await verdictHeld; return plain(url); });
+    try {
+      renderInbox();
+      await screen.findByRole("link", { name: /^Your referrer · Wipro/ });
+      expect(fetchMock.mock.calls.map(([url]) => String(url)).sort()).toEqual(["/api/company-referrals/access", "/api/company-referrals/mine"]);
+      expect(screen.queryByRole("link", { name: /^Seeker · identity hidden/ })).toBeNull();
+      release();
+      expect(await screen.findByRole("link", { name: /^Seeker · identity hidden/ })).toBeTruthy();
+      expect(fetchMock.mock.calls.map(([url]) => String(url)).sort()).toEqual(["/api/company-referrals/access", "/api/company-referrals/mine", "/api/referrer/home-bundle?parts=inbox"]);
+    } finally { release(); fetchMock.mockImplementation(plain); }
   });
 
   it("does not trust a company address on the sign-in account when the server says not verified", async () => {
@@ -134,7 +164,7 @@ describe("UnifiedInbox", () => {
     stubAll(ASKING, REFERRING_NEW, []);
     replies.access = UNVERIFIED_ACCESS;
     renderInbox();
-    await screen.findByRole("link", { name: /^Your referrer · Wipro,/ });
+    await screen.findByRole("link", { name: /^Your referrer · Wipro/ });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/access", expect.anything()));
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/inbox?scope="))).toBe(false);
     expect(screen.queryByText("Seeker · identity hidden")).toBeNull();
@@ -144,8 +174,8 @@ describe("UnifiedInbox", () => {
     userState.user = PERSONAL_USER;
     stubAll(ASKING, REFERRING_NEW, []);
     renderInbox();
-    expect(await screen.findByRole("link", { name: /^Seeker · identity hidden,/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /^Your referrer · Wipro,/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Seeker · identity hidden/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Your referrer · Wipro/ })).toBeTruthy();
   });
 
   it("shows a failed verification check as a load error, never as a seeker-only inbox, then recovers on retry", async () => {
@@ -157,7 +187,7 @@ describe("UnifiedInbox", () => {
     expect(screen.queryByText("No conversations yet.")).toBeNull();
     replies.access = VERIFIED_ACCESS;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("link", { name: /^Seeker · identity hidden,/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Seeker · identity hidden/ })).toBeTruthy();
     expect(screen.queryByText("We couldn't load your inbox.")).toBeNull();
   });
 
@@ -170,15 +200,31 @@ describe("UnifiedInbox", () => {
     expect(screen.queryByText("No conversations yet.")).toBeNull();
     replies.mine = { body: { requests: ASKING } };
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("link", { name: /^Your referrer · Wipro,/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Your referrer · Wipro/ })).toBeTruthy();
     expect(screen.queryByText("We couldn't load your inbox.")).toBeNull();
+  });
+
+  it.each([
+    ["unverified", UNVERIFIED_ACCESS],
+    ["code-required", { body: { ...VERIFIED_ACCESS.body, codeRequired: true } }],
+    ["failed access", { status: 503, body: { error: "Access check unavailable" } }],
+  ])("does not request protected data when retrying own rows with %s access", async (_state, access) => {
+    stubAll([], REFERRING_NEW, []);
+    replies.access = access;
+    replies.mine = { status: 503, body: { error: "Requests unavailable" } };
+    renderInbox();
+    await screen.findByText("We couldn't load your inbox.", undefined, { timeout: 4000 });
+    replies.mine = { body: { requests: ASKING } };
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: /^Your referrer · Wipro/ })).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url]) => /home-bundle|inbox\?scope=/.test(String(url)))).toBe(false);
   });
 
   it("keeps loaded rows visible when only one source fails", async () => {
     stubAll(ASKING, [], []);
     replies.fresh = "network";
     renderInbox();
-    expect(await screen.findByRole("link", { name: /^Your referrer · Wipro,/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /^Your referrer · Wipro/ })).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Some conversations could not load."));
   });
 

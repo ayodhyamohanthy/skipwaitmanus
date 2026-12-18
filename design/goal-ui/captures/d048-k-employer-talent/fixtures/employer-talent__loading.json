@@ -1,0 +1,69 @@
+{
+  "signedIn": {
+    "id": 41,
+    "name": "Synthetic Employer",
+    "email": "employer@example.com",
+    "role": "user"
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/employer/talent",
+      "status": 200,
+      "body": {
+        "talent": [
+          {
+            "displayRef": "tal_nfAQM_mhMoW-xVAnLby9eKLM",
+            "headline": "Backend engineer",
+            "location": "Pune",
+            "skills": [
+              "Go",
+              "Postgres"
+            ],
+            "isUnlocked": false
+          },
+          {
+            "displayRef": "tal_sj50_1A9Gy4ztL3B_o7TbNls",
+            "headline": "Product designer",
+            "location": "Remote",
+            "skills": [
+              "Figma"
+            ],
+            "isUnlocked": true
+          },
+          {
+            "displayRef": "tal_Qw3rTy-uI0pAsDfGhJkLzXcV",
+            "headline": "Platform engineer",
+            "location": null,
+            "skills": [
+              "TypeScript",
+              "Kubernetes"
+            ],
+            "isUnlocked": false
+          }
+        ]
+      },
+      "delayMs": 60000
+    },
+    {
+      "method": "GET",
+      "path": "/api/employer/account",
+      "status": 200,
+      "body": {
+        "account": {
+          "id": 7,
+          "companyName": "Northwind Robotics",
+          "billingEmail": "hire@northwind.example",
+          "credits": 20,
+          "budgetMonthlyUsdCents": 5000,
+          "approvalStatus": "approved"
+        }
+      }
+    }
+  ],
+  "actions": [
+    {
+      "waitFor": "text=Meet opt-in talent."
+    }
+  ]
+}

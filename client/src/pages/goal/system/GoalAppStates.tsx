@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { AlertTriangle, ArrowRight, CreditCard, RefreshCw, SearchX, Signal, WifiOff, Download, Share, X, Bell } from "lucide-react";
 import { GoalButton, GoalNextStep } from "@/components/goal";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "See how skipwait.me behaves when things go wrong." } as const;
 
@@ -9,6 +10,7 @@ const APP_STATES = ["Install (Android)", "Install (iPhone)", "Push permission", 
 type AppState = (typeof APP_STATES)[number];
 
 export default function GoalAppStates() {
+  useGoalPageTitle("appStates");
   const [view, setView] = useState<{ state: AppState; run: number }>({ state: "Install (Android)", run: 0 });
   const show = (state: AppState) => setView(current => ({ state, run: current.run + 1 }));
   return (
@@ -134,19 +136,16 @@ function InstallIphone() {
 
 function PushPermission() {
   const [status, setStatus] = useState("");
-  const request = async () => {
-    if (typeof Notification === "undefined" || typeof Notification.requestPermission !== "function") {setStatus("This browser doesn't support notifications.");return;}
-    try {const result = await Notification.requestPermission();setStatus(result === "granted" ? "Notifications are allowed in this browser." : result === "denied" ? "Notifications are blocked. Allow them in your browser settings to change that." : "Notifications stay off until you allow them.");}
-    catch {setStatus("The browser didn't show the permission prompt. Try again from your browser settings.");}
-  };
+  // PUSH-web (D-427/D-489): this public reference screen never enrolls or asks
+  // the browser for permission; turning updates on happens in authenticated Settings.
   return (
     <>
       <div className="space-y-3 opacity-40"><div className="h-6 w-32 rounded-[0.25rem] bg-g-hairline" /><div className="h-24 rounded-g-tile bg-g-surface" /></div>
       <div className="absolute inset-x-3 bottom-3 rounded-g-tile border border-g-hairline bg-g-canvas p-5 shadow-lg">
-        <div className="flex items-center gap-3"><Bell className="size-6 text-g-ink-3" /><strong className="text-g-ink">Allow notifications?</strong></div>
-        <p className="mt-2 text-g-body text-g-ink-2">skipwait.me sends no device push today. This screen only sets the browser permission.</p>
-        <button type="button" onClick={() => {void request();}} className="mt-4 min-h-11 w-full rounded-g-tile bg-g-primary px-4 py-2 text-g-label font-semibold text-g-on-primary">Allow</button>
-        <button type="button" onClick={() => setStatus("Notifications stay off until you allow them.")} className="mt-2 min-h-11 w-full text-g-meta text-g-ink-3">Maybe later</button>
+        <div className="flex items-center gap-3"><Bell className="size-6 text-g-ink-3" /><strong className="text-g-ink">Updates on this device</strong></div>
+        <p className="mt-2 text-g-body text-g-ink-2">Get a ping when a referrer answers. At most one a day, quiet at night. This screen only shows the state; turning notifications on happens in Settings while you are signed in, and your browser asks only after you tap Turn on.</p>
+        <Link href="/settings?section=notifications" className="mt-4 flex min-h-11 w-full items-center justify-center rounded-g-tile bg-g-primary px-4 py-2 text-g-label font-semibold text-g-on-primary">Open notification settings</Link>
+        <button type="button" onClick={() => setStatus("Notifications stay off until you turn them on in Settings.")} className="mt-2 min-h-11 w-full text-g-meta text-g-ink-3">Not now</button>
         {status ? <p role="status" className="mt-2 text-center text-g-meta text-g-ink-3">{status}</p> : null}
       </div>
     </>

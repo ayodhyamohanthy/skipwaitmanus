@@ -23,6 +23,8 @@ export type PasswordWorkosClient = {
   /** SkipWait emails a link to its own /reset-password built from the token (D-078 ruling 6). */
   createPasswordReset(input: { readonly email: string }): Promise<{ readonly passwordResetToken: string; readonly passwordResetUrl: string }>;
   resetPassword(input: { readonly token: string; readonly newPassword: string }): Promise<{ readonly user: PasswordUser }>;
+  /** D-494 referrer password: sets (or changes) the WorkOS password from a session that proved the work email. */
+  updateUser?(input: { readonly userId: string; readonly password: string; readonly emailVerified?: boolean }): Promise<PasswordUser>;
 };
 
 /** No automatic retries and a 10 s ceiling: a slow or failing WorkOS answers "try again" quickly instead. */

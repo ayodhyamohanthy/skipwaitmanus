@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { LANDING_REFERRAL_COST } from "./moneyCopy";
+import {
+  GOAL_FOOTER_COLS,
+  GOAL_LANDING_BAND_H2,
+  GOAL_LANDING_BAND_LEAD,
+  GOAL_LANDING_COMPARE_COLUMN,
+  GOAL_LANDING_COMPARE_H2,
+  GOAL_LANDING_COMPARE_ROWS,
+  GOAL_LANDING_EMPLOYEE_H2,
+  GOAL_LANDING_EMPLOYEE_LEAD,
+  GOAL_LANDING_EXPLORE_NOTE,
+  GOAL_LANDING_FAIR_EMPLOYER_PROCESS,
+  GOAL_LANDING_FAIR_H2,
+  GOAL_LANDING_FAIR_NO_SALE,
+  GOAL_LANDING_FIGURES_HREF,
+  GOAL_LANDING_FIGURES_TEXT,
+  GOAL_LANDING_FOOTER_BLURB,
+  GOAL_LANDING_H1,
+  GOAL_LANDING_QUOTE,
+  GOAL_LANDING_QUOTE_LEAD,
+  GOAL_LANDING_QUOTE_REST,
+  GOAL_LANDING_STEPS_H2,
+  GOAL_LANDING_TRUST_H2,
+  GOAL_LANDING_TRUST_H2_PARTS,
+  GLOBAL_LANDING,
+  LANDING_COMMITMENTS,
+  LANDING_EMPLOYEE_STEPS,
+  LANDING_EMPLOYER_LINK,
+  LANDING_EN,
+  LANDING_EXPLORE,
+  LANDING_FAQ,
+  LANDING_FAQ_HEADING,
+  LANDING_GUIDES,
+  LANDING_H1,
+  LANDING_H1_LINES,
+  LANDING_HERO_LEAD,
+  LANDING_HERO_LEAD_PARTS,
+  LANDING_SEEKER_STEPS,
+  LANDING_SUMMARY,
+  LANDING_TITLE,
+  goalLandingFairRules,
+  goalLandingSteps,
+  goalLandingTrust,
+} from "./landingContent";
+
+// I18N-es-pt-landing (wave A): the singleton is the named exports, so the
+// English landing cannot drift while locale twins land in waves B and C.
+describe("LANDING_EN (I18N-es-pt-landing wave A)", () => {
+  it("carries the exact named-export values", () => {
+    expect(LANDING_EN.title).toBe(LANDING_TITLE);
+    expect(LANDING_EN.summary).toBe(LANDING_SUMMARY);
+    expect(LANDING_EN.h1Lines).toBe(LANDING_H1_LINES);
+    expect(LANDING_EN.h1).toBe(LANDING_H1);
+    expect(LANDING_EN.heroLeadParts).toBe(LANDING_HERO_LEAD_PARTS);
+    expect(LANDING_EN.heroLead).toBe(LANDING_HERO_LEAD);
+    expect(LANDING_EN.seekerSteps).toBe(LANDING_SEEKER_STEPS);
+    expect(LANDING_EN.employeeSteps).toBe(LANDING_EMPLOYEE_STEPS);
+    expect(LANDING_EN.commitments).toBe(LANDING_COMMITMENTS);
+    expect(LANDING_EN.explore).toBe(LANDING_EXPLORE);
+    expect(LANDING_EN.employerLink).toBe(LANDING_EMPLOYER_LINK);
+    expect(LANDING_EN.guides).toBe(LANDING_GUIDES);
+    expect(LANDING_EN.faqHeading).toBe(LANDING_FAQ_HEADING);
+    expect(LANDING_EN.faqKicker).toBe("Questions");
+    expect(LANDING_EN.faq).toBe(LANDING_FAQ);
+    expect(LANDING_EN.homeFaq).toEqual(LANDING_FAQ.filter(item => item.question !== "What does it cost?"));
+    expect(LANDING_EN.quoteLead).toBe(GOAL_LANDING_QUOTE_LEAD);
+    expect(LANDING_EN.quoteRest).toBe(GOAL_LANDING_QUOTE_REST);
+    expect(LANDING_EN.quote).toBe(GOAL_LANDING_QUOTE);
+    expect(LANDING_EN.employeeH2).toBe(GOAL_LANDING_EMPLOYEE_H2);
+    expect(LANDING_EN.employeeLead).toBe(GOAL_LANDING_EMPLOYEE_LEAD);
+    expect(LANDING_EN.exploreNote).toBe(GOAL_LANDING_EXPLORE_NOTE);
+    expect(LANDING_EN.bandH2).toBe(GOAL_LANDING_BAND_H2);
+    expect(LANDING_EN.bandLead).toBe(GOAL_LANDING_BAND_LEAD);
+    expect(LANDING_EN.compareH2).toBe(GOAL_LANDING_COMPARE_H2);
+    expect(LANDING_EN.compareRows).toBe(GOAL_LANDING_COMPARE_ROWS);
+    expect(LANDING_EN.compareColumn).toBe(GOAL_LANDING_COMPARE_COLUMN);
+    expect(LANDING_EN.figuresText).toBe(GOAL_LANDING_FIGURES_TEXT);
+    expect(LANDING_EN.figuresHref).toBe(GOAL_LANDING_FIGURES_HREF);
+    expect(LANDING_EN.stepsH2).toBe(GOAL_LANDING_STEPS_H2);
+    expect(LANDING_EN.trustH2Parts).toBe(GOAL_LANDING_TRUST_H2_PARTS);
+    expect(LANDING_EN.trustH2).toBe(GOAL_LANDING_TRUST_H2);
+    expect(LANDING_EN.fairH2).toBe(GOAL_LANDING_FAIR_H2);
+    expect(LANDING_EN.fairNoSale).toBe(GOAL_LANDING_FAIR_NO_SALE);
+    expect(LANDING_EN.fairEmployerProcess).toBe(GOAL_LANDING_FAIR_EMPLOYER_PROCESS);
+    expect(LANDING_EN.footerBlurb).toBe(GOAL_LANDING_FOOTER_BLURB);
+    expect(LANDING_EN.footerCols).toBe(GOAL_FOOTER_COLS);
+    expect(LANDING_EN.costCopy).toBe(LANDING_REFERRAL_COST);
+    expect(LANDING_EN.global).toBe(GLOBAL_LANDING);
+    expect(LANDING_EN.goalH1).toBe(GOAL_LANDING_H1);
+  });
+
+  it("delegates the cost-copy builders to the existing functions", () => {
+    expect(LANDING_EN.steps({ stepBody: "X" })).toEqual(goalLandingSteps({ stepBody: "X" }));
+    expect(LANDING_EN.trust({ waitBody: "Y" })).toEqual(goalLandingTrust({ waitBody: "Y" }));
+    expect(LANDING_EN.fairRules({ fairRule: "Z" })).toEqual(goalLandingFairRules({ fairRule: "Z" }));
+  });
+});

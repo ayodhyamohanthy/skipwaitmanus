@@ -25,7 +25,7 @@ import { claimReferralReviewDelivery, completeReferralReviewDelivery, getDb, pre
 import type { TransactionalEmailResult } from "./emailDelivery";
 import { sendAdminAlertEmail } from "./errorAlerting";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
-import { sendReferrerReviewEmail } from "./referrerReviewEmail";
+import { sendReferrerReviewEmail, type ReferrerReviewEmailInput } from "./referrerReviewEmail";
 import { deliverReviewOwnerAlerts } from "./reviewDeliveryAlerts";
 export { REVIEW_DELIVERY_ALERT_LEASE_MS } from "./reviewDeliveryAlerts";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
@@ -37,15 +37,15 @@ export const REVIEW_DELIVERY_MAX_ATTEMPTS = 5;
 export const REVIEW_DELIVERY_PENDING_GRACE_MS = 10 * 60_000;
 
 export type DueReviewDelivery = { id: number; requestId: number; referrerId: number; attemptCount: number };
-type ReviewLink = { referrerId: number; email: string; linkToken: string; companyDomain: string };
-type CompleteResult = { status: "sent" | "failed" | "unknown"; providerMessageId?: string; error?: string };
+type ReviewLink = { referrerId: number; email: string; linkToken: string; companyDomain: string; roleTitle?: string };
+type CompleteResult = { status: "sent" | "failed" | "unknown" | "suppressed"; providerMessageId?: string; error?: string };
 
 export type ReviewDeliveryRetryDeps = {
   listDue: (now: Date, limit: number) => Promise<DueReviewDelivery[]>;
   prepare: (requestId: number) => Promise<ReviewLink[]>;
   claim: (requestId: number, referrerId: number, channel: "email", leaseOwner: string) => Promise<{ id: number; attemptCount: number } | undefined>;
   complete: (id: number, leaseOwner: string, result: CompleteResult) => Promise<{ recorded: boolean }>;
-  send: (input: { to: string; companyDomain: string; reviewUrl: string }) => Promise<TransactionalEmailResult>;
+  send: (input: ReferrerReviewEmailInput) => Promise<TransactionalEmailResult>;
   alertOwner: (input: { subject: string; text: string }) => Promise<{ sent: boolean }>;
   origin: () => string | undefined;
   newLeaseOwner: () => string;
@@ -124,8 +124,8 @@ export function createReviewDeliveryRetry(overrides: Partial<ReviewDeliveryRetry
         if (!claim) continue; // another runner holds it, or it is no longer due
         let result: CompleteResult;
         try {
-          const sent = await deps.send({ to: link.email, companyDomain: link.companyDomain, reviewUrl: `${origin}/email-review/${encodeURIComponent(link.linkToken)}` });
-          result = sent.sent ? { status: "sent" } : { status: "failed", error: deliveryError(sent) };
+          const sent = await deps.send({ to: link.email, companyDomain: link.companyDomain, reviewUrl: `${origin}/email-review/${encodeURIComponent(link.linkToken)}`, ...(link.roleTitle === undefined ? {} : { roleTitle: link.roleTitle }) });
+          result = sent.sent ? { status: "sent" } : sent.reason === "suppressed" ? { status: "suppressed", error: "suppressed" } : { status: "failed", error: deliveryError(sent) };
         } catch (error) {
           result = { status: "unknown", error: error instanceof Error ? error.message : "delivery interrupted" };
         }
@@ -133,6 +133,7 @@ export function createReviewDeliveryRetry(overrides: Partial<ReviewDeliveryRetry
           const recorded = await deps.complete(claim.id, leaseOwner, result);
           if (!recorded.recorded) { fail(new Error("Review email retry could not record its delivery outcome")); continue; }
           if (result.status === "sent") { output.processed += 1; continue; }
+          if (result.status === "suppressed") continue; // terminal: an address that can never receive mail is not a failure to retry or alert on
           fail(new Error(`review email retry ${result.status}: ${result.error ?? "unknown"}`));
         } catch (error) { fail(error); }
       }

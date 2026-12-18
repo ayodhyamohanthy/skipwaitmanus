@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { Link } from "wouter";
-import { Button } from "@/components/kit/button";
+import { GoalButton } from "@/components/goal/GoalButton";
 import { apiFetch } from "@/lib/apiFetch";
 import { clearPendingCheckout, readPendingCheckout } from "./PlansKitSections";
 import { kitDate } from "./format";
@@ -71,19 +71,41 @@ export function PendingCheckoutReturn({ role, getToken }: { role: Role; getToken
   }, [isPass, pending?.hostedPageId, pending?.role, getToken]);
 
   if (state === "activated") {
-    return <section className="workspace-empty"><span className="empty-icon"><Check /></span><h2>Your pass is active.</h2>
-      <p>{endsAt ? `Ends ${endsAt} — your allowance stays until then.` : "Your allowance is ready to use."}</p>
-      <Button asChild className="brand-button"><Link href="/requests">View my requests<ArrowRight /></Link></Button></section>;
+    return (
+      <section aria-labelledby="pending-checkout-next-step" aria-live="polite" className="g-scope mx-auto w-full max-w-xl border border-g-hairline bg-g-surface p-4 gdesk:p-5">
+        <h2 id="pending-checkout-next-step" className="text-g-heading text-g-ink">Your next step</h2>
+        <h3 className="mt-4 flex items-center gap-2 text-g-body font-semibold text-g-ink"><Check aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />Your pass is active.</h3>
+        <p className="mt-2 text-g-body text-g-ink-2">{endsAt ? `Ends ${endsAt} — your allowance stays until then.` : "Your allowance is ready to use."}</p>
+        <GoalButton asChild variant="primary" className="mt-4 max-gdesk:w-full"><Link href="/requests">View my requests<ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.75} /></Link></GoalButton>
+      </section>
+    );
   }
   if (state === "review") {
-    return <section className="workspace-empty"><span className="empty-icon"><Check /></span><h2>We’re confirming your pass with the payment provider.</h2>
-      <p>Nothing more is charged. If it is not active within an hour, contact support@skipwait.me and we will sort it out.</p>
-      <Button asChild className="brand-button"><Link href="/requests">View my requests<ArrowRight /></Link></Button></section>;
+    return (
+      <section aria-labelledby="pending-checkout-next-step" aria-live="polite" className="g-scope mx-auto w-full max-w-xl border border-g-hairline bg-g-surface p-4 gdesk:p-5">
+        <h2 id="pending-checkout-next-step" className="text-g-heading text-g-ink">Your next step</h2>
+        <h3 className="mt-4 text-g-body font-semibold text-g-ink">We’re confirming your pass with the payment provider.</h3>
+        <p className="mt-2 text-g-body text-g-ink-2">Nothing more is charged. If it is not active within an hour, contact support@skipwait.me and we will sort it out.</p>
+        <GoalButton asChild variant="primary" className="mt-4 max-gdesk:w-full"><Link href="/requests">View my requests<ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.75} /></Link></GoalButton>
+      </section>
+    );
   }
   if (state === "cancelled") {
-    return <section className="workspace-empty"><span className="empty-icon"><Check /></span><h2>That checkout expired before payment.</h2>
-      <p>Nothing was charged. Start checkout again whenever you’re ready.</p>
-      <Button asChild className="brand-button"><Link href="/plans">Back to plans<ArrowRight /></Link></Button></section>;
+    return (
+      <section aria-labelledby="pending-checkout-next-step" aria-live="polite" className="g-scope mx-auto w-full max-w-xl border border-g-hairline bg-g-surface p-4 gdesk:p-5">
+        <h2 id="pending-checkout-next-step" className="text-g-heading text-g-ink">Your next step</h2>
+        <h3 className="mt-4 text-g-body font-semibold text-g-ink">That checkout expired before payment.</h3>
+        <p className="mt-2 text-g-body text-g-ink-2">Nothing was charged. Start checkout again whenever you’re ready.</p>
+        <GoalButton asChild variant="primary" className="mt-4 max-gdesk:w-full"><Link href="/plans">Back to plans<ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.75} /></Link></GoalButton>
+      </section>
+    );
   }
-  return <section className="workspace-empty"><span className="empty-icon"><Check /></span><h2>We’re confirming your payment.</h2><p>Access starts only after the verified payment event reaches our server.</p><Button asChild className="brand-button"><Link href="/requests">View my requests<ArrowRight /></Link></Button></section>;
+  return (
+    <section aria-labelledby="pending-checkout-next-step" aria-live="polite" className="g-scope mx-auto w-full max-w-xl border border-g-hairline bg-g-surface p-4 gdesk:p-5">
+      <h2 id="pending-checkout-next-step" className="text-g-heading text-g-ink">Your next step</h2>
+      <h3 className="mt-4 text-g-body font-semibold text-g-ink">We’re confirming your payment.</h3>
+      <p className="mt-2 text-g-body text-g-ink-2">Access starts only after the verified payment event reaches our server.</p>
+      <GoalButton asChild variant="primary" className="mt-4 max-gdesk:w-full"><Link href="/requests">View my requests<ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.75} /></Link></GoalButton>
+    </section>
+  );
 }

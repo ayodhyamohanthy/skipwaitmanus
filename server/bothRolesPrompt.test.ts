@@ -1,33 +1,48 @@
 // MOBILE-both-prompt (D-414 (2)): GET /api/account/both-roles-prompt. The decision runs on an in-memory store with
-// the drizzle store's meaning; the drizzle store's own SQL is pinned with drizzle.mock() (no database); the route test
-// pins the switch, sign-in, the query edge, the private no-store answer and that nothing is written.
+// the drizzle store's meaning; the drizzle store's own SQL is pinned with drizzle.mock() (no database); route tests pin
+// sign-in, trusted-origin checks, persisted dismissal and the private no-store answer.
 import { readFileSync } from "node:fs";
 import { drizzle } from "drizzle-orm/mysql2";
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { BOTH_ROLES_PROMPT_PATH } from "../shared/bothRolesPrompt";
+import { BOTH_ROLES_PROMPT_DISMISS_PATH, BOTH_ROLES_PROMPT_PATH } from "../shared/bothRolesPrompt";
 import { bothRolesPromptFor, bothRolesPromptQueries, registerBothRolesPromptRoutes, type BothRolesPromptStore } from "./bothRolesPrompt";
 
 type World = {
   users: { id: number; person: number | null }[];
   profiles: { userId: number; domain: string | null; verifiedAt: Date | null }[];
   requests: { id: number; seeker: number }[];
+  dismissals?: { userId: number; requestId: number }[];
 };
 
 /** The drizzle store's meaning over plain rows. */
 function memoryStore(world: World): BothRolesPromptStore {
+  async function personUserIds(userId: number): Promise<readonly number[]> {
+    const own = world.users.find(row => row.id === userId);
+    if (!own || own.person === null) return [userId];
+    return Array.from(new Set([userId, ...world.users.filter(row => row.person === own.person).map(row => row.id)]));
+  }
+
   return {
-    async personUserIds(userId) {
-      const own = world.users.find(row => row.id === userId);
-      if (!own || own.person === null) return [userId];
-      return Array.from(new Set([userId, ...world.users.filter(row => row.person === own.person).map(row => row.id)]));
-    },
+    personUserIds,
     async hasVerifiedWorkEmail(userIds) {
       return world.profiles.some(row => userIds.includes(row.userId) && row.verifiedAt !== null && Boolean(row.domain));
     },
     async firstRequestIds(userIds) {
       return world.requests.filter(row => userIds.includes(row.seeker)).map(row => row.id).sort((a, b) => a - b).slice(0, 2);
+    },
+    async dismissed(userIds, requestId) {
+      return (world.dismissals ?? []).some(item => userIds.includes(item.userId) && item.requestId === requestId);
+    },
+    async dismiss(input) {
+      const userIds = await personUserIds(input.userId);
+      if ((world.dismissals ?? []).some(item => userIds.includes(item.userId) && item.requestId === input.requestId)) return "replayed";
+      const requestIds = await this.firstRequestIds(userIds);
+      if (requestIds.length !== 1 || requestIds[0] !== input.requestId) return "not_eligible";
+      if (await this.hasVerifiedWorkEmail(userIds)) return "not_eligible";
+      (world.dismissals ??= []).push({ userId: input.userId, requestId: input.requestId });
+      return "recorded";
     },
   };
 }
@@ -37,6 +52,7 @@ const world = (overrides: Partial<World> = {}): World => ({
   users: [{ id: 1, person: 10 }, { id: 2, person: 10 }, { id: 3, person: 30 }, { id: 4, person: null }],
   profiles: [],
   requests: [{ id: 501, seeker: 1 }],
+  dismissals: [],
   ...overrides,
 });
 
@@ -85,17 +101,102 @@ describe("both-roles store SQL (drizzle store contract)", () => {
     });
   });
 
-  it("reuses the own-employer guard's canonical-person and verified-work-email reads, and writes nothing", () => {
+  it("reuses the own-employer guard's canonical-person and verified-work-email reads", () => {
     const source = readFileSync(new URL("./bothRolesPrompt.ts", import.meta.url), "utf8");
-    expect(source).toContain("drizzleOwnEmployerStore(db)");
-    expect(source).not.toMatch(/\.(insert|update|delete)\(|\.transaction\(|\.execute\(/);
+    expect(source).toContain("drizzleBothRolesPromptStore(db)");
+    expect(source).toContain("await store.dismissed(userIds, input.requestId)");
+    const adapter = readFileSync(new URL("./bothRolesPromptStore.ts", import.meta.url), "utf8");
+    expect(adapter).toContain("drizzleOwnEmployerStore(db)");
+    expect(adapter).toContain('if (requests.length !== 1) return "not_eligible";');
+    expect(adapter).not.toMatch(/\.update\(|\.delete\(/);
   });
 });
 
-function harness({ enabled = true, signedIn = true, store = memoryStore(world()) as BothRolesPromptStore | null } = {}) {
-  const resolveIdentity = vi.fn(async () => (signedIn ? { account: { id: 1 } } : undefined));
+describe(`POST ${BOTH_ROLES_PROMPT_DISMISS_PATH}`, () => {
+  it("is disabled before identity or store reads", async () => {
+    const h = harness({ enabled: false });
+    const response = await request(h.app).post(BOTH_ROLES_PROMPT_DISMISS_PATH).send({ requestId: 501 });
+    expect(response.status).toBe(404);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(h.resolveIdentity).not.toHaveBeenCalled();
+    expect(h.loadStore).not.toHaveBeenCalled();
+  });
+
+  it("accepts authenticated same-origin JSON and acknowledges receipt replays", async () => {
+    const store = memoryStore(world());
+    const settle = vi.spyOn(store, "dismiss");
+    const h = harness({ store });
+    const origin = { "Sec-Fetch-Site": "same-origin" };
+    const accepted = await request(h.app).post(BOTH_ROLES_PROMPT_DISMISS_PATH).set(origin).send({ requestId: 501 });
+    expect(accepted.status).toBe(200);
+    expect(accepted.body).toEqual({ dismissed: true });
+    expect(accepted.headers["cache-control"]).toBe("private, no-store");
+    expect(settle).toHaveBeenCalledWith({ userId: 1, requestId: 501 });
+
+    const replay = await request(h.app).post(BOTH_ROLES_PROMPT_DISMISS_PATH).set(origin).send({ requestId: 501 });
+    expect(replay.status).toBe(200);
+    expect(replay.body).toEqual({ dismissed: true });
+    expect(settle).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses a fresh dismissal unless the person has exactly one matching request", async () => {
+    const store = memoryStore(world({ requests: [{ id: 501, seeker: 1 }, { id: 502, seeker: 1 }] }));
+    const response = await request(harness({ store }).app)
+      .post(BOTH_ROLES_PROMPT_DISMISS_PATH).set({ "Sec-Fetch-Site": "same-origin" }).send({ requestId: 501 });
+    expect(response.status).toBe(404);
+    await expect(store.dismissed([1, 2], 501)).resolves.toBe(false);
+  });
+
+  it("refuses signed-out, foreign, unavailable, thrown, cross-origin, form, missing and invalid submissions", async () => {
+    const origin = { "Sec-Fetch-Site": "same-origin" };
+    const signedOut = await request(harness({ signedIn: false }).app)
+      .post(BOTH_ROLES_PROMPT_DISMISS_PATH).set(origin).send({ requestId: 501 });
+    expect(signedOut.status).toBe(401);
+
+    const foreign = await request(harness({ store: memoryStore(world({ requests: [{ id: 601, seeker: 3 }] })) }).app)
+      .post(BOTH_ROLES_PROMPT_DISMISS_PATH).set(origin).send({ requestId: 601 });
+    expect(foreign.status).toBe(404);
+
+    const noDatabase = await request(harness({ store: null }).app)
+      .post(BOTH_ROLES_PROMPT_DISMISS_PATH).set(origin).send({ requestId: 501 });
+    expect(noDatabase.status).toBe(503);
+
+    const failing: BothRolesPromptStore = {
+      ...memoryStore(world()),
+      dismiss: async () => { throw new Error("database unavailable"); },
+    };
+    const failed = await request(harness({ store: failing }).app)
+      .post(BOTH_ROLES_PROMPT_DISMISS_PATH).set(origin).send({ requestId: 501 });
+    expect(failed.status).toBe(500);
+    expect(failed.body).not.toHaveProperty("dismissed");
+
+    const h = harness();
+    expect((await request(h.app).post(BOTH_ROLES_PROMPT_DISMISS_PATH).set({ Origin: "https://attacker.example" }).send({ requestId: 501 })).status).toBe(403);
+    expect((await request(h.app).post(BOTH_ROLES_PROMPT_DISMISS_PATH).set(origin).type("form").send({ requestId: 501 })).status).toBe(403);
+    expect((await request(h.app).post(BOTH_ROLES_PROMPT_DISMISS_PATH).set(origin).type("json")).status).toBe(400);
+    expect((await request(h.app).post(BOTH_ROLES_PROMPT_DISMISS_PATH).set(origin).send({ requestId: 0 })).status).toBe(400);
+    expect((await request(h.app).post(BOTH_ROLES_PROMPT_DISMISS_PATH).set(origin).send({ requestId: 501, userId: 1 })).status).toBe(400);
+  });
+
+  it("keeps a persisted dismissal across the canonical person's linked login", async () => {
+    const store = memoryStore(world());
+    const origin = { "Sec-Fetch-Site": "same-origin" };
+    const accepted = await request(harness({ store }).app)
+      .post(BOTH_ROLES_PROMPT_DISMISS_PATH).set(origin).send({ requestId: 501 });
+    expect(accepted.status).toBe(200);
+
+    const linkedAccount = harness({ store, userId: 2 });
+    const afterDismissal = await request(linkedAccount.app).get(`${BOTH_ROLES_PROMPT_PATH}?requestId=501`);
+    expect(afterDismissal.status).toBe(200);
+    expect(afterDismissal.body).toEqual({ show: false });
+  });
+});
+
+function harness({ enabled = true, signedIn = true, userId = 1, store = memoryStore(world()) as BothRolesPromptStore | null } = {}) {
+  const resolveIdentity = vi.fn(async () => (signedIn ? { account: { id: userId } } : undefined));
   const loadStore = vi.fn(async () => store);
   const app = express();
+  app.use(express.json());
   registerBothRolesPromptRoutes(app, { enabled: () => enabled, resolveIdentity, store: loadStore });
   return { app, resolveIdentity, loadStore };
 }

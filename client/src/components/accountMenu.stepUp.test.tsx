@@ -19,6 +19,8 @@ vi.mock("@/_core/auth", () => ({
   useUser: () => ({ user: { fullName: "Ada Lovelace", primaryEmailAddress: { emailAddress: "ada@gmail.com" }, imageUrl: null } }),
 }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => accessState }));
+// SKIPPY-surface (D-540): the assistant availability read is a separate server gate, not part of this step-up suite.
+vi.mock("@/lib/skippyAccess", () => ({ useSkippyAvailable: () => false }));
 vi.mock("@/components/NotificationBell", () => ({ NotificationBell: () => <div data-testid="bell" /> }));
 vi.mock("wouter", () => ({
   useLocation: () => ["/requests", vi.fn()],

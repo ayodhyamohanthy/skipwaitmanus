@@ -1,0 +1,64 @@
+{
+  "signedIn": {
+    "id": 4101,
+    "name": "State Fixture",
+    "email": "seeker@example.test",
+    "role": "user"
+  },
+  "localStorage": {
+    "skipwait:cookie-consent": "essential",
+    "skipwait_passkey_offer_seen": "1",
+    "sw:language-consent": "1"
+  },
+  "routes": [
+    {
+      "path": "/api/notifications",
+      "body": {
+        "notifications": [],
+        "unreadCount": 0
+      }
+    },
+    {
+      "path": "/api/credits/summary",
+      "body": {
+        "summary": {
+          "totalAvailable": 3
+        }
+      }
+    },
+    {
+      "path": "/api/company-referrals/access",
+      "body": {
+        "verifiedCompanyAccess": false
+      }
+    },
+    {
+      "path": "/api/account/preferences",
+      "body": {
+        "preferences": {
+          "timeZone": "UTC",
+          "dateFormat": "dmy"
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/signup-language",
+      "body": {
+        "ok": true
+      }
+    },
+    {
+      "path": "/api/company-referrals/mine",
+      "status": 503,
+      "body": {
+        "error": "We could not load your referral requests"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "waitFor": "[data-skipwait-error=\"true\"]"
+    }
+  ]
+}

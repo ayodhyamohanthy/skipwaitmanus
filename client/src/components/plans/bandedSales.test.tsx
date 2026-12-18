@@ -53,7 +53,7 @@ function routes(table: Record<string, Handler>) {
 const posts = (fetchMock: ReturnType<typeof routes>, path: string) =>
   fetchMock.mock.calls.filter(([url, init]) => String(url) === path && init?.method === "POST").map(([, init]) => JSON.parse(String(init?.body)));
 const card = (label: string) => screen.getByRole("region", { name: label });
-const buyIn = (label: string) => within(card(label)).queryByRole("button", { name: /^Buy / });
+const buyIn = (label: string) => within(card(label)).queryByRole("button", { name: /^(?:Buy|Claim) / });
 
 beforeEach(() => {
   auth.isSignedIn = true;
@@ -68,7 +68,7 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
     show();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     await waitFor(() => expect(screen.getAllByText("Checkout not switched on yet").length).toBe(PLAN_FAMILY.length));
-    expect(screen.queryAllByRole("button", { name: /^Buy / })).toEqual([]);
+    expect(screen.queryAllByRole("button", { name: /^(?:Buy|Claim) / })).toEqual([]);
     expect(screen.queryByRole("link", { name: /Apply/ })).toBeNull();
     expect(fetchMock.mock.calls.every(([, init]) => (init?.method ?? "GET") === "GET")).toBe(true);
   });
@@ -94,7 +94,7 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
     show();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("We couldn’t check whether these plans are on sale.");
-    expect(screen.queryAllByRole("button", { name: /^Buy / })).toEqual([]);
+    expect(screen.queryAllByRole("button", { name: /^(?:Buy|Claim) / })).toEqual([]);
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(buyIn("Early to Mid")).toBeTruthy());
     expect(screen.queryByRole("alert")).toBeNull();

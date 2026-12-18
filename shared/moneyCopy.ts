@@ -163,25 +163,12 @@ export const creditUsedPhrase = (levelCost: boolean): string => (levelCost ? "it
 /** Administrator-only copy (approval queue/record), not a public surface: left as-is by D-180. */
 export const creditReservedPhrase = (levelCost: boolean): string => (levelCost ? "Credits reserved" : "1 credit reserved");
 
-/**
- * Landing copy for the ask cost (D-132 item 7). Flat 1 credit while the level model is off;
- * with it on, the cost is the job level in credits (1 to 10). One place, so no page says
- * "every ask costs the same" once levels are live.
- */
-export function askCostLanding(levelCost: boolean): { stepBody: string; waitBody: string; fairRule: string } {
-  if (levelCost) {
-    return {
-      stepBody: `You see the cost before you ask: ${ASK_COST_SENTENCE} An ask costs its job level in credits, from 1 to 10.`,
-      waitBody: "Credits are used only when a verified employee can see your ask - back if you withdraw first.",
-      fairRule: "An ask costs its job level in credits, from 1 to 10, shown before you send. Nothing is used while it waits.",
-    };
-  }
-  return {
-    stepBody: `You see the cost before you ask: ${ASK_COST_SENTENCE} Every ask costs the same.`,
-    waitBody: "1 is deducted from your balance only when a verified employee can see it. The charge is refunded if you withdraw before pickup, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.",
-    fairRule: "Every referral request uses the same amount: 1 from your balance when a verified employee can see it, nothing while it waits.",
-  };
-}
+/** Current request-level allowances (D-219/D-367), shared by mounted and prerendered landing pages. */
+export const LANDING_REFERRAL_COST = {
+  stepBody: "See the cost before you send. Your request uses a referral at the role's level: included in your plan first, then your monthly free allowance, then one you purchased.",
+  waitBody: "A referral is used only when a verified employee can see your request. The charge is refunded if you withdraw before pickup, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund.",
+  fairRule: "A referral is used only when a verified employee can see your request; nothing while it waits. Outside your plan's band, only your free allowance applies.",
+} as const;
 
 /**
  * Neutral /plans SEO + sitemap copy (designer Oct 21): paid plans are not
