@@ -98,4 +98,4 @@ do not land #2052.
 
 ## Status
 
-- JOBS-1930-location-labels: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 5153 — 2026-12-18 — branch agent/queue/jobs-1930-location-labels
+- JOBS-1930-location-labels: done — 2d29366ef — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 5153 — 2026-12-18 — branch agent/queue/jobs-1930-location-labels — parseGreenhouseLocation now drops an in/from qualifier after a removed remote/hybrid mode word and splits the places after it (Remote in the US, Canada → US, Canada); red-first 10 cases in greenhouse.test.ts include live Stripe strings; 178 affected job-source/facet/route tests pass; pnpm check, design-token audit, migration lint, deploy triggers and build pass; exact-head CI, landing and live Stripe facets readback remain pending.
