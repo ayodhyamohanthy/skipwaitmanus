@@ -2930,6 +2930,46 @@ export async function createCompanyReferralRequestInTx(tx: LedgerTx, userId: num
   return runCompanyReferralRequestTx(tx, userId, input, prepared);
 }
 
+/**
+ * GROUP-send (§4.3, §4.5): the public path split in two so a caller's own transaction never waits on the network.
+ * `prepareCompanyReferralRequestOutsideTx` runs the same job/company resolution and optional title enrichment as
+ * `createCompanyReferralRequest`, on the pool and before any lock; `createPreparedCompanyReferralRequestInTx` then
+ * runs the own-employer guard and the unchanged creator inside the caller's transaction, so the request, debit and
+ * the caller's linkage commit or roll back together. Only a handle this module prepared can be sent, and it always
+ * carries the candidate's accepted cost, so a stale quote refuses exactly as on the public path.
+ */
+export type PreparedCompanyReferralRequestHandle = { readonly userId: number; readonly input: Readonly<CreateCompanyReferralInput> };
+const preparedCompanyReferralRequests = new WeakMap<PreparedCompanyReferralRequestHandle, PreparedCompanyReferralRequest>();
+
+export async function prepareCompanyReferralRequestOutsideTx(userId: number, input: CreateCompanyReferralInput): Promise<PreparedCompanyReferralRequestHandle> {
+  if (!Number.isInteger(userId) || userId <= 0) throw new Error("Invalid requester");
+  if (input.expectedCost === undefined) throw new Error("Review the referral cost and try again");
+  acceptedAskCostSchema.parse(input.expectedCost);
+  // Server-only routing stays with its own seams (D-480 direct referrer, D-423 discovery admission).
+  if (input.directReferrerId !== undefined || input.openCompanyRequest) throw new Error("This routing is not available for this request");
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const context = await resolveAskJobContext(db, input);
+  const prepared = await prepareCompanyReferralRequest(db, userId, input, context);
+  const frozenInput: CreateCompanyReferralInput = Object.freeze({
+    ...input,
+    attachmentIds: Object.freeze([...input.attachmentIds]) as number[],
+    ...(input.selectedCompany ? { selectedCompany: Object.freeze({ name: input.selectedCompany.name, domains: Object.freeze([...input.selectedCompany.domains]) as string[] }) } : {}),
+  });
+  const handle: PreparedCompanyReferralRequestHandle = Object.freeze({ userId, input: frozenInput });
+  preparedCompanyReferralRequests.set(handle, prepared);
+  return handle;
+}
+
+export async function createPreparedCompanyReferralRequestInTx(tx: LedgerTx, handle: PreparedCompanyReferralRequestHandle) {
+  const prepared = preparedCompanyReferralRequests.get(handle);
+  if (!prepared) throw new Error("Prepare this request before sending it");
+  const { userId, input } = handle;
+  // PRIVACY-own-employer-guard (D-414 (3), D-415 (2)): checked on the caller's transaction before any wallet read, lock or write.
+  await assertNotOwnEmployer(drizzleOwnEmployerStore(tx), { userId, companyDomain: prepared.companyDomain, idempotencyKey: input.idempotencyKey, ...(input.selectedCompany ? { selectedCompany: input.selectedCompany } : {}) });
+  return runCompanyReferralRequestTx(tx, userId, input, prepared);
+}
+
 export async function createCompanyReferralRequest(userId: number, input: CreateCompanyReferralInput) {
   if (input.expectedCost !== undefined) acceptedAskCostSchema.parse(input.expectedCost);
   if (input.directReferrerId !== undefined && (!Number.isInteger(input.directReferrerId) || input.directReferrerId <= 0)) throw new Error("Invalid direct referrer");
