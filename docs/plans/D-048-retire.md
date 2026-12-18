@@ -432,6 +432,16 @@ This row authorizes the Goal list-row, empty-state and inline-form design call u
 - **The legacy `/plans` page and its parts.** Still served for hosted-checkout returns and the plan-family rollback; registered December 4 as `D-048-K-kit-plans-legacy` (§5a), a money-path design call this packet does not make (D-219, D-221).
 - **Prices, legal text, the login rule, what is on sale.** Untouched.
 
+### D-580 unblock ruling — re-carrier the remaining importers and widen owns (December 18, 2026)
+
+The blocked report on `D-048-K-kit` (`new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 3c1b`) asked for the order and an owns widening. D-579 cleared the report with no change; on main `d544c6438` the evidence still stands:
+
+- Seven non-test files import `client/src/components/kit`: `components/alerts/SavedAlerts.tsx` (`D-048-K-kit-saved-alerts`; PR #2223 merged only captures/docs/scripts), `pages/Plans.tsx` plus `components/plans/{PlanCards,PlansCredits,PlansKitSections,PlansReference}.tsx` (`D-048-K-kit-plans-legacy`; PR #2141 merged only `PendingCheckoutReturn`), and `components/referrer/ClaimedReview.tsx` (`D-048-K-kit-claimed-review`; PR #2125 was a claim-marker merge with no file changes). The picker counts a dependency done when its branch has a merged PR or its status is `done` (`scripts/nextTaskCore.mjs` `blockEvidenceFor`), so all three read as met despite the live imports.
+- `D-048-K-kit-request-states`, `-privacy-link` and `-company-claim-signin` carry no kit import in their owns on main; they do not block.
+- Deleting `goalSurfaces.ts`/`routeSurface.ts`, `kit.css` and the Kit v4 token block requires files outside `D-048-K-kit`'s current owns: `PwaStatus.tsx`, `ErrorBoundary.tsx`, `app-states/SystemStates.tsx` (+ test), `test/goalPageContract.ts` (+ test), `pages/ask.test.tsx`, `pages/explore.test.tsx`, `components/goal/wrapper/{appWrapperBoundary.test.ts,appWrapper.goal.test.tsx}`, `scripts/designTokenAudit.test.ts`, `scripts/release-captures.mjs`, `scripts/releaseCaptures.test.ts`, `scripts/kit-screens/capture.mjs`, `components/ui/**`, the seven goal tests mocking `@/lib/goalSurfaces`, and the remaining legacy-token consumers (`AIChatBox.tsx`, `PolicyPageShell.tsx`, `CoverageInviteBanner.tsx`, `SettingsNav.tsx`, `ComponentShowcase.tsx`, `Terms.tsx`, `TrustPrivacy.tsx`, `pwaStatus.test.tsx`, `systemStates.test.tsx`, `goalPagesBoundary.test.ts`).
+
+Ruling (D-580, amending D-579's no-change clause): the three remaining importer rows move to fresh carriers — `D-048-K-kit-saved-alerts` to `agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1` (PR #2462's proposed carrier), `D-048-K-kit-plans-legacy` to `agent/queue/d048-k-kit-plans-legacy-runtime-20261218`, and `D-048-K-kit-claimed-review` from `done` back to `todo` on `agent/queue/d048-k-kit-claimed-review-runtime-20261218` — and `D-048-K-kit` owns is widened with the measured files above. The row still lands only when every D-048-K row is done, no `client/src/components/kit` import remains and no `goalSurfaceOn` call sits outside the flag module. No runtime, dependency, switch, price, legal, login, identity, privacy, money or CI change; class changes only in `Terms.tsx`/`TrustPrivacy.tsx` keep legal text byte-identical.
+
 ## 5b. D-048-K-kit-request-states (December 5, 2026)
 
 Seeker moment: someone returning to thank their referrer needs to know whether
@@ -739,6 +749,7 @@ required CI and canonical acceptance remain unverified; sign-in code and flags s
 
 ## Status
 
+- D-048-K-kit: D-580 unblock ruling — three remaining importer rows are re-carriered (`D-048-K-kit-saved-alerts` → `agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1`; `D-048-K-kit-plans-legacy` → `agent/queue/d048-k-kit-plans-legacy-runtime-20261218`; `D-048-K-kit-claimed-review` → `todo` on `agent/queue/d048-k-kit-claimed-review-runtime-20261218`) and `D-048-K-kit` owns is widened for the flag/token/test/script files measured on main `d544c6438`; it still lands only after they finish and zero kit imports remain.
 - D-048-K-kit-company-claim-signin: make-green — primary GPT-6.1 Sol · 61de — 2026-12-12 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), takeover `3d1f59b63b`; brief and ordinary-database regressions reproduced red, repaired; four focused files / 144 tests pass (83.82s), brief 9,974 bytes; BUG-2366 exact-table drops and all migration guards retained; main integration, MySQL/E2E, candidate pixels, exact-head required CI and canonical acceptance remain unverified; registry `todo`, both company-claim switches stay off.
 
 - D-048-K-kit-company-claim-signin: make-green — GPT-6.1 Sol · effd — 2026-12-08 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), integrated/pushed `a533128fc7`; shared E2E prerequisite belongs to #2366, local browser/capture attempts timed out; candidate viewport, canonical dark-route and exact required-CI acceptance remain unverified; registry `todo`.
