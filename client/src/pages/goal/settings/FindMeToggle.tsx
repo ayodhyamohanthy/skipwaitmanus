@@ -1,6 +1,7 @@
 // RSEARCH-seeker-ui (D-460/D-475): the goal /settings Privacy section that lets a
 // seeker be found by verified employees. The whole feature is behind the shared
-// REFERRER_SEARCH_ENABLED source switch; while off, nothing renders and no request runs.
+// REFERRER_SEARCH_ENABLED source switch; setting it false rolls back to nothing
+// rendered and no request run.
 import { REFERRER_SEARCH_ENABLED } from "@shared/referrerSearch";
 import type { TokenSource } from "@/components/offers/referrerSearchApi";
 import { FindMeOptIn } from "@/components/offers/FindMeOptIn";
@@ -9,7 +10,7 @@ import { FindMeInterests } from "@/components/offers/FindMeInterests";
 export type FindMeToggleProps = {
   getToken: TokenSource;
   online: boolean;
-  /** Tests inject true; the app passes the shared switch default (off). */
+  /** Tests inject true; the app passes the shared released switch (false rolls back). */
   enabled?: boolean;
   navigate?: (path: string) => void;
 };
