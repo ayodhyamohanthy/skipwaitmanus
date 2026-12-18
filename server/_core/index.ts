@@ -67,6 +67,7 @@ import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } f
 import { registerSeekerRadarRoutes } from "../seekerRadarRoutes";
 import { requestShareActivityRow } from "../requestSharing";
 import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
+import { preAcceptQuestionFeatureGateMiddleware, registerPreAcceptQuestionRoutes } from "../preAcceptQuestionRoutes";
 import { registerPublicProofRoutes } from "../publicProofRoutes";
 import { referralDrivesFeatureGateMiddleware, registerReferralDrivesRoutes } from "../referralDrivesRoutes";
 import { referralCirclesFeatureGateMiddleware, registerReferralCirclesRoutes } from "../referralCirclesRoutes";
@@ -262,6 +263,8 @@ async function startServer() {
   app.use(requestShareFeatureGateMiddleware);
   // OUTCOME-api (D-426): outcomes off answers 404 before body parsers, session renewal or identity work.
   app.use(referralOutcomeFeatureGateMiddleware);
+  // CLARIFY-backend (D-475): pre-accept clarification off answers 404 before body parsers, session renewal or identity work.
+  app.use(preAcceptQuestionFeatureGateMiddleware);
   // DRIVE-backend (D-177/D-476): drives off answers 404 before body parsers, session renewal or identity work.
   app.use(referralDrivesFeatureGateMiddleware);
   // CIRCLE-backend (D-476): circles off answers 404 before body parsers, session renewal or identity work.
@@ -361,6 +364,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
   // released by OUTCOME-tracking; REFERRAL_OUTCOMES_ENABLED=false is the one-line rollback.
   registerReferralOutcomeRoutes(app, { resolveIdentity });
+  // CLARIFY-backend (D-475): anonymous pre-accept question/reply behind PRE_ACCEPT_QUESTION_ENABLED=false.
+  registerPreAcceptQuestionRoutes(app, { resolveIdentity });
   // PROOF-public (D-088, D-426 floors): one public, cached, aggregate-only GET with its source
   // and UTC date. PUBLIC_PROOF_ENABLED=false is the one-line rollback (404, UI renders nothing).
   registerPublicProofRoutes(app, {});
