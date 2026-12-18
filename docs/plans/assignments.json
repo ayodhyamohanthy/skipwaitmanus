@@ -4413,7 +4413,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/VOUCH-evidence.md",
       "syncedTo": "D-572",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-backend",
       "title": "VOUCH-evidence backend: employer verification routes, strict evidence send fields and snapshot, evidence read endpoint gated by existing loaders, opted-in AI resume-vs-job brief through the existing model router with caps, deadline and strict validation (D-572)",
@@ -4439,7 +4439,7 @@
         "docs/plans/VOUCH-evidence.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Session-gated employer email-code send/verify/list/remove (corporate domain, deliverable check, 10-minute TTL, 5 attempts, resend cooldown, hourly limits, raw email deleted on consume, only companyName/emailDomain/verifiedAt stored). Optional strict evidence field on POST /api/company-referrals: 400 evidence_unavailable while the switch is off, invalid/foreign/too-many ids refused before charge, snapshot inside the creation transaction, no price/lifecycle/idempotency change. GET /api/company-referrals/:requestId/evidence uses only getClaimedCompanyReferralDetail or getUnclaimedCompanyReferralPreview, private no-store, 404 while off. AI brief: seeker consent row, generated once per request lazily through routeChat with the seeker's canonical person id, 12 s timeoutMs option (default unchanged), 12,000-char truncated local resume text and public job text, untrusted-data prompt (D-140), strict validation, unavailable on every failure, no raw text stored or logged. No UI, migration, provider, env key or dependency change."
+      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Session-gated employer email-code send/verify/list/remove (corporate domain, deliverable check, 10-minute TTL, 5 attempts, resend cooldown, hourly limits, raw email deleted on consume, only companyName/emailDomain/verifiedAt stored). Optional strict evidence field on POST /api/company-referrals: 400 evidence_unavailable while the switch is off, invalid/foreign/too-many ids refused before charge, snapshot inside the creation transaction, no price/lifecycle/idempotency change. GET /api/company-referrals/:requestId/evidence uses only getClaimedCompanyReferralDetail or getUnclaimedCompanyReferralPreview, private no-store, 404 while off. AI brief: seeker consent row, generated once per request lazily through routeChat with the seeker's canonical person id, 12 s timeoutMs option (default unchanged), 12,000-char truncated local resume text and public job text, untrusted-data prompt (D-140), strict validation, unavailable on every failure, no raw text stored or logged. No UI, migration, provider, env key or dependency change. Done — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 65e8, 18 Dec 2026 (bc1a0c57d, PR #3235): employer routes, strict evidence send field and in-transaction snapshot, evidence read (existing loaders only), opted-in AI brief; focused 146 tests, full local vitest 23,650 passed with 3 unrelated macOS temp-path failures, pnpm check/build, token audit, migration lint, deploy triggers and scope-check green; exact-head CI and landing evidence follow."
     },
     {
       "row": "ROADMAP",
@@ -4512,7 +4512,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "ALERTS-channels",
       "title": "Alerts beyond email: Slack/Teams, WhatsApp (paid: owner approves spend)",
@@ -4547,7 +4547,7 @@
         "docs/plans/ALERTS-channels.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 1 backend build row: encrypted alertChannelDestinations/alertChannelDeliveries store (blind lookup for STOP and duplicate prevention), ownership-scoped /api/alert-channels routes behind ALERTS_CHANNELS_ENABLED, Slack and Microsoft Teams delivery in the existing seeker-alerts-digest sweep, WhatsApp Business Cloud API sender + E.164 code verification + signed STOP webhook + WHATSAPP_MONTHLY_MESSAGE_CAP hard stop and owner-gated provider keys (token, phone id, app secret, webhook verify token, alert/verify template names) behind WHATSAPP_ALERTS_ENABLED, privacy erasure, env/config contract and fake-transport tests; both switches stay false; no session spends. Existing email digest, referrer Slack and Web Push stay unchanged."
+      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 1 backend build row: encrypted alertChannelDestinations/alertChannelDeliveries store (blind lookup for STOP and duplicate prevention), ownership-scoped /api/alert-channels routes behind ALERTS_CHANNELS_ENABLED, Slack and Microsoft Teams delivery in the existing seeker-alerts-digest sweep, WhatsApp Business Cloud API sender + E.164 code verification + signed STOP webhook + WHATSAPP_MONTHLY_MESSAGE_CAP hard stop and owner-gated provider keys (token, phone id, app secret, webhook verify token, alert/verify template names) behind WHATSAPP_ALERTS_ENABLED, privacy erasure, env/config contract and fake-transport tests; both switches stay false; no session spends. Existing email digest, referrer Slack and Web Push stay unchanged. Built on agent/queue/alerts-channels (DeepSeek V4.1 · fc02): encrypted destination store, /api/alert-channels routes behind the dark switches, Slack/Teams/WhatsApp one-per-UTC-day delivery after the email step, WhatsApp verification + signed STOP webhook + monthly cap, erasure and schema/reconcile; 196 focused tests and pnpm check pass; switches stay false; UI and release rows remain."
     },
     {
       "row": "ROADMAP",
@@ -4641,9 +4641,14 @@
         "docs/plans/assignments.json",
         "AGENTS.md",
         "docs/PRD.md",
-        "docs/SYSTEM_MAP.md"
+        "docs/SYSTEM_MAP.md",
+        "server/alertChannels.test.ts",
+        "client/src/pages/goal/settings/alertChannels.test.tsx",
+        "e2e/alert-channels-release.e2e.ts",
+        "client/src/pages/settingsGoal.test.tsx",
+        "client/src/pages/goal/settings/alertChannels.tsx"
       ],
-      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 2 release: flip ALERTS_CHANNELS_ENABLED = true for free Slack/Teams only after composed real-server/MySQL proof with an injected fake transport (no live external chat message), migration apply-twice, 1280/390/320 captures of connected/pending/error/empty states with 0 overflow and 0 axe WCAG 2.2 AA findings, focused tests and exact-head required CI; false is the one-line rollback; WHATSAPP_ALERTS_ENABLED stays false; 24 h Sentry watch follows as monitoring only (D-497); no prices, plans, login, identity, legal or dependency change."
+      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 2 release: flip ALERTS_CHANNELS_ENABLED = true for free Slack/Teams only after composed real-server/MySQL proof with an injected fake transport (no live external chat message), migration apply-twice, 1280/390/320 captures of connected/pending/error/empty states with 0 overflow and 0 axe WCAG 2.2 AA findings, focused tests and exact-head required CI; false is the one-line rollback; WHATSAPP_ALERTS_ENABLED stays false; 24 h Sentry watch follows as monitoring only (D-497); no prices, plans, login, identity, legal or dependency change. Owns widened 18 Dec 2026 (D-200, DeepSeek V4.1 Flash 1214 · e3ce): the switch flip requires updating the off-pins in server/alertChannels.test.ts and client/src/pages/goal/settings/alertChannels.test.tsx (both owned by earlier rows), and the composed real-server/MySQL proof with a fake transport lives in e2e/alert-channels-release.e2e.ts."
     },
     {
       "row": "ROADMAP",
@@ -21387,8 +21392,8 @@
       "tier": 1,
       "lane": "clarify-release",
       "branch": "agent/queue/clarify-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-573",
       "dependsOn": [
         "CLARIFY-backend",
         "CLARIFY-ui"
@@ -21400,9 +21405,16 @@
         "design/goal-ui/captures/pre-accept-question/**",
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "server/preAcceptQuestion.test.ts",
+        "e2e/pre-accept-question.e2e.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "client/src/pages/myCompanyInbox.goalReview.test.tsx",
+        "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "client/src/pages/myCompanyInbox.postRules.test.tsx",
+        "client/src/pages/referralConversation.test.tsx"
       ],
-      "note": "D-475 (6)(a). Flips PRE_ACCEPT_QUESTION_ENABLED = true after composed privacy/anonymity proof, captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (6)(a). Flips PRE_ACCEPT_QUESTION_ENABLED = true after composed privacy/anonymity proof, captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. CLARIFY-release (new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · bc03): flipped PRE_ACCEPT_QUESTION_ENABLED = true (false is the rollback) after the composed real-server/MySQL journey e2e/pre-accept-question.e2e.ts and 18 captures at 1280/390/320 with 0 overflow and 0 axe WCAG 2.2 AA findings (design/goal-ui/captures/pre-accept-question/PROOF.md)."
     },
     {
       "id": "AUTOFILL-contracts-backend",
@@ -22111,7 +22123,7 @@
       "tier": 2,
       "lane": "prep-ui-release",
       "branch": "agent/queue/prep-ui-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-497",
       "dependsOn": [
         "PREP-contracts-backend"
@@ -22128,9 +22140,11 @@
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "client/src/components/goal/goalBoundary.test.ts"
       ],
-      "note": "D-476 (2)(f). Mounts InsiderPrepNoteCard after Mark as referred, proves 1280/390/320 layout, flips INSIDER_PREP_NOTE_ENABLED = true and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "Done — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 3c8e, 18 Dec 2026 (34dd8a085, PR #2894): INSIDER_PREP_NOTE_ENABLED = true in shared/insiderPrepNote.ts (rollback false); InsiderPrepNoteCard mounts in the accepted ReferrerConversation (GET|POST /api/company-referrals/:requestId/prep-note, three prompts, confidentiality reminder and confirmation, read-only once sent, no black commit) and SeekerConversation renders the prep note as its own private message card; goal boundary/coverage updated; focused 56 tests, full local suite 23,624 passed (3 known macOS /var script flakes), pnpm check, token audit, migration lint, deploy triggers and pnpm build green; synthetic 1280/390/320 captures in design/goal-ui/captures/insider-prep-note/. No money, login, legal, dependency or provider change."
     },
     {
       "id": "SHELL-sidebar-240",
@@ -23282,6 +23296,27 @@
         "docs/plans/QA-banded-handshake-host.md"
       ],
       "note": "Registered 18 Dec 2026 by OFFER-early-bird-release live verification (D-200). Live handshake run 50172950096 on release bb4cc39f6 clicked Claim Mid to Senior and opened billing.skipwait.me (the D-512 public Chargebee checkout host, server/chargebeeCheckoutHost.ts), then failed with \"Buy opened billing.skipwait.me, not a Chargebee hosted page\" because scripts/bandedTestCardQa.ts:663-664 still requires /\\\\.chargebee\\\\.com$/. The checkout was initiated and no payment was made. Accept chargebeePublicHost() (default billing.skipwait.me, override CHARGEBEE_PUBLIC_CHECKOUT_HOST) or a raw *.chargebee.com fallback, reject any other host naming the expected host, and cover billing.skipwait.me, raw chargebee and a foreign host in scripts/bandedTestCardQa.test.ts. Acceptance: focused tests green, exact-head required CI, and a dispatched handshake run on main succeeds on the live site without paying (paid:false). No runtime, provider, price, login or legal-text change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "QA-live-deploy-settle",
+      "title": "Live QA waits for active Deploy API / Deploy Web runs on main before capturing, so a Pages rollout never files false 404-chunk / missing-Account-menu bugs (D-240, D-409)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-live-deploy-settle.md",
+      "tier": 2,
+      "lane": "qa-live-deploy-settle",
+      "branch": "agent/queue/qa-live-deploy-settle",
+      "status": "todo",
+      "syncedTo": "D-577",
+      "dependsOn": [],
+      "owns": [
+        "scripts/liveQaWaitForDeploys.mjs",
+        "scripts/liveQaWaitForDeploys.test.ts",
+        ".github/workflows/live-qa.yml",
+        "docs/plans/QA-live-deploy-settle.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Registered 18 Dec 2026 by DeepSeek V4.1 Flash 1214 · e3ce (D-200) from issue #3278: the scheduled live QA run 50299764584 started at 12:56:12Z while the Deploy Web run 50299656517 for d544c6438 was still in progress (12:55:31-13:02:20Z), so the Pages rollout served mixed old/new hashed chunks (404 GoalNextStep/GoalInbox/useSlowLoad/index), the app shell never mounted and the Account menu was not visible on /thread and other routes; the issue closed itself when a later run passed (D-409). The release verifier already refuses to smoke a moving site (D-240); live QA had no such wait. Add scripts/liveQaWaitForDeploys.mjs (poll deploy-api.yml and deploy-pages.yml runs on main, wait while queued/in_progress/waiting/requested/pending, 10 s poll, 15 min bound, proceed on read failure or timeout) and a Wait for deploys to settle step before Sign in and capture and before the a11y scan, with actions: read on both jobs; focused tests. No product, route, copy, money, login, identity, privacy or legal change.",
       "epic": "ROADMAP"
     },
     {
@@ -25698,6 +25733,47 @@
       ],
       "note": "Main CI run 50284683329 (95bc74cf1) failed unit shard 2/3 at installBar.test.tsx:270: trackClarityEvent('install_bar_shown') was asserted right after findByRole found the bar, before the passive useEffect; the test passes locally 17/17 including eight parallel runs. Previous green main run 50281549350 was on 163136fd4 and the only commits between are docs-only PR #3254. Fix on the picker red-main lock branch, PR #3261: the assertion waits for the passive effect with waitFor; test-only, no product code. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-0162-deploy-owned was; no owner-direct label or bypass. After merging moved main 8bd500659, 0173's strict gate failed e2e (ERROR 3141 at line 171) because the PR merge-base schema now carries the four vouch tables; the same PR adds them to DEPLOY_OWNED_TABLES (BUG-2366, as 0162 was) with the e2eServerBase and migrationGateCleanup pins, and accepts the backticked table names that pin's reader now parses.",
       "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-company-fresh-reread.md",
+      "syncedTo": "D-581",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEO-company-fresh-reread",
+      "title": "Company SEO pages re-read one stale board on page open instead of answering 503 (issue #2912, D-452 (8))",
+      "lane": "seo-company-fresh-reread",
+      "branch": "agent/queue/seo-company-fresh-reread",
+      "owns": [
+        "server/companySeoSources.ts",
+        "server/companySeoSources.test.ts",
+        "docs/plans/SEO-company-fresh-reread.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-581 CEO review (issue #2912): 12 of 254 live company pages answer 503 unavailable because readDirectory fails closed stale_source past 5h55m and only Ashby re-reads on open. Apply D-452 (8) to every supported provider: one existing guarded catalog.readFresh(source) on page open when the stored copy is too old to publish, answer from the fresh normalized jobs, keep the fresh-copy fast path and the existing 503 when the read fails. Red-first tests in server/companySeoSources.test.ts; reuse PR #2915 diff, do not land #2915; live readback before issue closes; no schema, switch, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/COMPANY-reply-signal-sandbox-exclusion.md",
+      "syncedTo": "D-582",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "COMPANY-reply-signal-sandbox-exclusion",
+      "title": "P0: company reply signal counts sandbox/demo decisions — exclude sandbox, operator, admin and suspended accounts from the public reply signal (D-556, D-086, D-153)",
+      "lane": "company-reply-signal-sandbox-exclusion",
+      "branch": "agent/queue/company-reply-signal-sandbox-exclusion",
+      "owns": [
+        "server/companyReplySignal.ts",
+        "server/companyReplySignal.test.ts",
+        "client/public/llms.txt",
+        "docs/plans/COMPANY-reply-signal-sandbox-exclusion.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-582 CEO review: live /api/companies/wipro/reply-signal shows band 1, 65 decisions and /api/companies/stripe/reply-signal shows band 1, 5 decisions while /api/public-proof is insufficient for every block; Wipro is the live-QA sandbox company and the demo seeker/referrer accounts made those decisions. loadCompanyReplySignal filters only company domain and approve/pass, with no sandbox/operator/admin/suspended exclusion that companyOutcomeCounts.ts and publicProofRoutes.ts already apply. Exclude a decision when the request seeker or deciding actor is a sandbox account (isSandboxAccount), admin role, suspended, or an operator domain (skipwait.me, reviewer.skipwait.me, admin email domain), reusing the companyOutcomeCounts predicate; keep the response contract, 90-day window, earliest approve/pass per request and 3-decision floor; red-first tests in server/companyReplySignal.test.ts; add the exclusion to the reply-signal line in client/public/llms.txt; live readback of Wipro and Stripe before done. The switched-off siblings companyResponseSignal.ts and companyResponseTime.ts carry the same query shape and their release rows must apply the same exclusion before flipping; this row changes neither. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
