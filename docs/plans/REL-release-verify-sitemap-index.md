@@ -98,5 +98,12 @@ fetched on every verify run). No other file changes.
 
 ## Status
 
-- REL-release-verify-sitemap-index: registered — CEO review D-598, Kimi k3.1 pro · 6381, 2026-12-18 —
-  not yet claimed.
+- REL-release-verify-sitemap-index: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-18 — branch
+  agent/queue/rel-release-verify-sitemap-index.
+- Evidence: red-first `scripts/releaseSmoke.test.ts` failed on the new index pins (`no <urlset>` for a
+  valid index and for an empty index); `checkSitemap` now accepts a `<urlset>` 200 or a
+  `<sitemapindex>` 200 whose every `<loc>` is an absolute `http(s)` `.xml` URL on the expected host
+  (`SITEMAP_ORIGIN` = `https://skipwait.me`, optional second argument), failing `no child sitemap`,
+  `foreign sitemap child`, `invalid sitemap child` and `non-XML sitemap child`; focused
+  `scripts/releaseSmoke.test.ts` 58/58 pass, and the live index body formats as
+  `PASS  /sitemap.xml answers — status 200, sitemap index (2 children)`.

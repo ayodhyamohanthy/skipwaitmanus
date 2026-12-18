@@ -38,6 +38,10 @@ parentheses). But the stored catalog rows keep their old parsed `locations` when
   a not-modified sync re-parses a stored row whose `rawLocation` now yields different locations and writes
   it; an unchanged row is not written; a 304 with no stored rows writes nothing; the existing 304 behaviour
   (no close, count/etag/status unchanged) stays; a changed board still re-parses and writes as before.
+- **`e2e/catalog-sync-scale.e2e.ts`**: make the synthetic `job()` fixture parser-consistent (`rawLocation: "Pune"`,
+  `locations: ["Pune"]`, `workMode: "onsite"`, which is what `parseGreenhouseLocation("Pune")` yields) so the 270
+  not-modified boards in the scale run really are unchanged and the existing "270 boards cost no job write at
+  all" expectation holds under the new not-modified re-parse; the file's assertions are unchanged.
 - **This packet**: Status line and evidence.
 - **`docs/plans/assignments.json`**: row state only.
 
