@@ -25931,6 +25931,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-588 CEO review (D-173, D-180, D-153): live homepage footer links say \"Credit packs\" and \"Plans and credits\" with summaries \"Credit packs are paused while we update our plans.\" and \"The free monthly allowance, extra referral credits, and what a referral credit buys.\"; /plans title/og:title is \"Plans and credits\" (shared/publicRoutes.ts, client/src/pages/Plans.tsx); /about says \"one-off credit packs are currently paused\". Replace buyer-facing credits/credit packs with referral words (e.g. \"Extra referral requests\", \"Plans and pricing\", \"one-off extra referral requests are currently paused\"), keep the paused-pack truth and internal identifiers, update the pins in scripts/prerenderPublicPages.test.ts and client/src/pages/policyPages.test.tsx red-first, and leave the policy-page meta descriptions (/refunds, /cancellations, /shipping) unchanged. No price, money, legal-text, login, privacy, switch, dependency or route change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-greenhouse-metadata-values.md",
+      "syncedTo": "D-589",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "P0-greenhouse-metadata-values",
+      "title": "P0: Greenhouse array/object metadata values fail the board schema (invalid_payload), so 12 company pages stay 503 and catalog sync cannot refresh them (issue #2912)",
+      "lane": "p0-greenhouse-metadata-values",
+      "branch": "agent/queue/p0-greenhouse-metadata-values",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/P0-greenhouse-metadata-values.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Post-landing live readback of SEO-company-fresh-reread (PR #3312, API 443e9dbf5): all 12 issue #2912 slugs still 503 unavailable because catalog.readFresh returns null with invalid_payload. greenhouseBoardResponseSchema allows only string|number|null for metadata[].value; live Greenhouse boards return arrays (cloudflare, databricks) and currency/currency_range objects (deliveroo, datadog, godaddy, verkada). Widening metadata[].value parses all 12 by probe; parseGreenhouseJobs already reads only scalar employment-type metadata. Widen the schema, red-first tests in greenhouse.test.ts, live 200 readback before issue #2912 closes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
     }
   ]
 }
