@@ -377,6 +377,43 @@ candidate-facing job-board apply (it is the candidate's own application, not the
    send)?
 4. Any future verification/money coupling is out of scope and would need a new decision; D-179's label rules stay.
 
+## 12. Build notes for ATS-EMPLOYER-ui (build-ahead, 2026-12-18)
+
+Written while the row is ahead of its dependency (D-315). The components cannot compile until
+`ATS-EMPLOYER-contracts` (`shared/atsEmployerSubmit.ts`) and `ATS-EMPLOYER-submit` (the session-gated routes) land
+on main. This section fixes the component boundary and the states the UI must cover; it adds no code.
+
+### Components and mount points
+
+- **`client/src/components/referrer-review/AtsSubmitCard.tsx`** (referrer, after acceptance): reads
+  `GET /api/company-referrals/:requestId/ats-submit` and renders the truth label from `atsEmployerTruthLabels`
+  (`not_connected`, `unsupported_provider`, `referrer_not_matched`, `awaiting_seeker_consent`, `ready_to_send`,
+  `sending`, `sent_to_ats`, `failed`, `reconcile_pending`, `reported_by_referrer`). For `ready_to_send` it shows the
+  exact fields preview (full name, email, phone only if provided, resume file name, note) and the one action
+  **Send referral to <Provider>** (`POST .../ats-submit`); while sending the button is disabled with
+  "Sending to <Provider>…". The self-report fallback ("Mark as referred", labeled "Reported by you — not confirmed by
+  <Company>'s system") stays available in every failure state. Renders nothing and fetches nothing while
+  `ATS_EMPLOYER_SUBMIT_ENABLED` is false.
+- **`client/src/components/requests/AtsSubmitStatus.tsx`** (seeker, request status and conversation): reads
+  `GET /api/company-referrals/:requestId/ats-consent`; before sending shows the exact field list with **Allow sending
+  my application** (`POST .../ats-consent`) and **Not now**; after approval shows the sent-to-ATS status or the
+  withdraw action (`POST .../ats-consent/withdraw`); after a send shows "Your referrer sent your application to
+  <Company>'s <Provider> as their referral" with the job link and never the referrer's ATS account or email. Keeps
+  the reported-not-confirmed line distinct. Renders nothing and fetches nothing while the switch is false.
+- **Mount points:** `client/src/pages/conversation/ReferrerConversation.tsx` and
+  `client/src/pages/conversation/SeekerConversation.tsx`, beside the existing `AtsProofBadge` after acceptance.
+- **Coverage:** add one `docs/plans/GOAL_UI_COVERAGE.md` line per new component (goal tokens only, no primary commit
+  added to the page, no goal-primitive change).
+
+### States and copy rules
+
+- Loading skeleton, not-connected/unsupported/not-matched empty states, awaiting consent, ready, sending, sent,
+  failed with the closed error copy from `atsEmployerTruthLabels`, reconcile-pending, offline line and a retryable
+  error state; no dead ends (D-019, D-153).
+- Never "offer", never "the company accepted", never "ATS-confirmed completion"; "Sent to <Company>'s <Provider> as
+  your referral" appears only after the provider acknowledged the attributed referral (D-179, D-323).
+- 1280 and 390 captures of every state under `design/goal-ui/captures/ats-employer-submit/` once the dependency lands.
+
 ## 10. Sources (read 2026-12-18)
 
 - Greenhouse Harvest v3: <https://harvestdocs.greenhouse.io/> (index <https://harvestdocs.greenhouse.io/llms.txt>),
