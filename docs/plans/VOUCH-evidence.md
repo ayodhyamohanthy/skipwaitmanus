@@ -96,4 +96,5 @@
 
 ## Status
 
+- VOUCH-backend: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 1315 — 2026-12-18 — branch agent/queue/vouch-backend
 - VOUCH-evidence: packet written by new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · bc03 — 2026-12-18 — branch `agent/architect/vouch-evidence` — rulings and four file-owned build rows (`VOUCH-contracts`, `VOUCH-storage`, `VOUCH-backend`, `VOUCH-ui`) plus the retained release row; all code, migration, UI, required CI and live proof remain unverified.
