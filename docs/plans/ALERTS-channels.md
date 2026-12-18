@@ -112,3 +112,4 @@ Stop and `--report blocked "<row>: ..."` if any Privacy/legal wording must chang
 ## Status
 
 - Packet written for `ALERTS-channels` (architect, 2026-12-18, branch `agent/architect/alerts-channels`, D-571): converts `ALERTS-channels` into the Tier 1 backend build row and registers `ALERTS-channels-contracts`, `ALERTS-channels-migration`, `ALERTS-channels-ui`, `ALERTS-channels-release` and owner-gated `ALERTS-whatsapp-release`. No runtime code, switch, dependency, price, money, login or legal text changed.
+- ALERTS-channels-release: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · d436 — 2026-12-18 — branch agent/queue/alerts-channels-release — build-ahead (D-315); ALERTS-channels and ALERTS-channels-ui are todo and contracts/migration/backend are unlanded, so the switch flip, composed proof, 1280/390/320 captures, docs sync and live readback remain unverified until they land.
