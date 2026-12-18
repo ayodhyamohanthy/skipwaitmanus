@@ -377,6 +377,38 @@ candidate-facing job-board apply (it is the candidate's own application, not the
    send)?
 4. Any future verification/money coupling is out of scope and would need a new decision; D-179's label rules stay.
 
+## 13. Build notes for ATS-EMPLOYER-release (build-ahead, 2026-12-18)
+
+Written while the row is ahead of its dependency (D-315). Nothing here can run until `ATS-EMPLOYER-contracts`,
+`-store`, `-greenhouse`, `-ashby`, `-submit` and `-ui` land on main and the owner-reserved employer agreements and
+sandbox access exist (D-434 (3)). This section is the release checklist; it adds no code and flips no switch.
+
+### Prerequisites (all must be true before the flip)
+
+1. `shared/atsEmployerSubmit.ts` and its test are on main with `ATS_EMPLOYER_SUBMIT_ENABLED = false`; the store,
+   adapters, submit routes and UI rows are done and green on main.
+2. An employer-consented **Greenhouse** sandbox connection and an employer-consented **Ashby** sandbox connection
+   exist for the proof (owner agreement; no live employer call, outreach, credential or spend happens in a session).
+3. The composed sandbox proof passes for both providers: connect → seeker consent → referrer send → truthful
+   `sent_to_ats` receipt with the provider reference → read-back reconcile; failure paths (auth_expired,
+   scope_missing, job_closed, referrer_not_matched, seeker_consent_missing, rate_limited, provider_unavailable,
+   duplicate_application) show the closed copy and keep the self-report fallback.
+4. 1280 and 390 captures of every state exist under `design/goal-ui/captures/ats-employer-release/` (referrer card,
+   seeker consent/status, employer connection states, failure and reconcile states).
+5. Exact-head required CI is green on the flip commit and the live release is healthy.
+
+### Flip and rollback
+
+- Flip `ATS_EMPLOYER_SUBMIT_ENABLED = true` in `shared/atsEmployerSubmit.ts` and pin it in
+  `shared/atsEmployerSubmit.test.ts`; no other runtime change in the release PR.
+- Rollback is the one-line switch back to `false`: the routes answer 404 and both UI components render nothing;
+  existing provider records stay with the employer, and SkipWait's receipts remain readable only through the
+  ordinary request pages.
+- After the flip: live readback on the canonical origin (switch on, routes answer, signed-out 401, dark states gone),
+  then the 24 h Sentry watch as monitoring only (D-497); it keeps nothing open.
+- No money, credit, reward, login or legal change; employer agreements and any provider/partnership fees stay with
+  the owner (D-434 (3)).
+
 ## 10. Sources (read 2026-12-18)
 
 - Greenhouse Harvest v3: <https://harvestdocs.greenhouse.io/> (index <https://harvestdocs.greenhouse.io/llms.txt>),
