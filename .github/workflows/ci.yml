@@ -8,9 +8,11 @@ on:
   merge_group:
     types: [checks_requested]
 
+# Issue #2804: on a pull-request ref a newer push cancels the older run. On main every commit keeps its own group and
+# runs to the end, so a busy main still produces a green commit for scripts/require-green-release.mjs to deploy.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # CI-architect-real-checks (#748/#752). These three jobs are the required checks
 # on main (ruleset 25433342). They used to skip every `agent/reports/`,
@@ -33,6 +35,14 @@ concurrency:
 # pushed. Every unreadable, shallow, truncated or contradictory read runs the
 # full steps.
 #
+# CI-docs-light (D-542 (8), docs/plans/CI-speed-dec17.md): the same classifier,
+# after every guarantee above holds for a non-empty diff, prints
+# `docs_only=true` only when every changed path is on its documentation
+# allow-list. Then the build job and shards 2 and 3 skip their heavy steps, and
+# shard 1 runs the script tests plus every test that reads a doc. Typecheck
+# always runs in full. The jobs still start and classify; any other answer,
+# including an unreadable one, leaves `docs_only` unset or false and runs all.
+#
 # Only one job uses `needs:`: the required `unit + component + route tests`
 # aggregate over the three unit-test shards (GATE-unit-shards, D-351). A job that
 # needs a failed or skipped job is itself skipped, and a skipped required job
@@ -42,6 +52,36 @@ concurrency:
 # `needs:` is the non-required release-capture job waiting on its planner
 # (GATE-release-captures, at the end of this file); no required job reads either.
 jobs:
+  # PROCESS-queue-gate-named (D-166): the queue gate gets its own check name. It used to fail
+  # inside the required `typecheck` job, so a branch named outside the accepted patterns read as
+  # a code failure and cost a full CI cycle to diagnose. `check` needs this job, so a naming
+  # failure shows here and skips typecheck instead of failing it.
+  queue-gate:
+    name: queue gate (branch naming, D-166)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Queue gate (branch naming, D-166)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Accepted branch shapes:"
+          echo "  agent/queue/<row>          a row in docs/plans/assignments.json whose branch is this exact name"
+          echo "  agent/bug/<issue>-<slug>   an open issue labelled bug + automated (or ux-gap), slug from its title,"
+          echo "                             and the pull request body carrying Refs #<issue> with no closing keyword"
+          echo "  docs-only branches         every changed path under docs/ or a top-level .md"
+          echo "  dependabot/*               or a pull request carrying the owner-direct label (the owner applies it)"
+          node scripts/queue-gate.mjs
+
   check:
     name: typecheck
     runs-on: ubuntu-latest
@@ -185,10 +225,10 @@ jobs:
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
       - name: Install dependencies
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && (steps.classify.outputs.docs_only != 'true' || matrix.shard == 1) }}
         run: pnpm install --frozen-lockfile
       - name: Careers-site audit harness
-        if: ${{ steps.classify.outputs.marker_only != 'true' && matrix.shard == 1 }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' && matrix.shard == 1 }}
         run: pnpm tsx --test design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts
       - name: Vitest
         # The full suite runs across the three shards with no exclusions: each
@@ -197,8 +237,20 @@ jobs:
         # tRPC mock harness now pass (settings.workEmail, settings.slackTriage)
         # or never needed excluding (policyPages). Re-adding an --exclude here
         # hides a red main.
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm vitest run --shard=${{ matrix.shard }}/3
+      # CI-docs-light: a verified docs-only pull request runs, in shard 1 only,
+      # every script test (the decision register, the queue, these workflow
+      # pins) and every test outside scripts/ that reads a doc. The list comes
+      # from the classifier; a failed or empty list fails this step red.
+      - name: Script tests and the tests that read docs (docs-only change)
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only == 'true' && matrix.shard == 1 }}
+        run: |
+          set -euo pipefail
+          list=$(node scripts/classifyCiChange.mjs --docs-light-tests)
+          mapfile -t filters <<< "$list"
+          test "${filters[0]}" = "scripts/"
+          pnpm vitest run "${filters[@]}"
 
   # The required check (ruleset 25433342). It always starts, waits for the
   # shards, and passes only when all three succeeded; anything else fails it.
@@ -255,13 +307,13 @@ jobs:
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
       - name: Install dependencies
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm install --frozen-lockfile
       - name: Build
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm build
       - name: Build with all goal surfaces on
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm build
         env:
           VITE_GOAL_SURFACES: all
@@ -302,6 +354,10 @@ jobs:
     env:
       E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
       VITE_GOOGLE_ONE_TAP_CLIENT_ID: e2e-one-tap-client-id.apps.googleusercontent.com
+      # Issue #2823: vite.typeahead-flag.ts turns the company typeahead (and its place field) on only when
+      # GITHUB_REF_NAME is main, and deploy-pages.yml ships it on. Without this a pull request journeyed a
+      # different /explore than main and production, so a phone layout that fails on main passed every PR.
+      VITE_COMPANY_TYPEAHEAD: "true"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -401,6 +457,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-journeys-${{ github.run_id }}-${{ github.run_attempt }}
+          include-hidden-files: true
           path: |
             e2e/.results
             e2e/.report

@@ -1,0 +1,60 @@
+name: Release verify catch-up
+
+# REL-release-verify-settle (D-551): release-verify.yml supersedes an automatic verification whenever a deploy
+# run is active (D-240: never smoke a moving site), and a busy main left every automatic verification from
+# 15:04 to 16:50 UTC on Dec 17 2026 superseded with no later trigger. After every Deploy API, Deploy Web or CI
+# run on main completes, this decides whether the settled live release still lacks a green release/verified
+# status on its web or API SHA (scripts/releaseVerifyCatchUp.mjs) and, if so, dispatches release-verify.yml on
+# main with that SHA. It never smokes, marks or closes itself: the dispatched run applies the same planner
+# (which supersedes while a deploy run is active), the same read-only smoke checks, the release/verified
+# status on the exact live SHA and the incident close on a pass. One verification at a time: script skips
+# while a Release verify run is queued or running, and the release-verify concurrency group serializes runs.
+on:
+  workflow_run:
+    workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)", "CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: write
+  statuses: read
+
+# The newest completion supersedes an older pending decision.
+concurrency:
+  group: release-verify-catch-up
+  cancel-in-progress: true
+
+jobs:
+  catch-up:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Decide whether the live release is owed a verification
+        id: owed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/releaseVerifyCatchUp.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Report the decision
+        env:
+          VERIFY: ${{ steps.owed.outputs.verify }}
+          NOTICE: ${{ steps.owed.outputs.notice }}
+          REASON: ${{ steps.owed.outputs.reason }}
+        run: |
+          kind=notice
+          if [ "$NOTICE" = true ]; then kind=warning; fi
+          if [ "$VERIFY" = true ]; then verb=dispatching; else verb=skipped; fi
+          echo "::${kind}::Release verify catch-up ${verb}: ${REASON}"
+
+      - name: Dispatch Release verify on main
+        if: steps.owed.outputs.verify == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ steps.owed.outputs.sha }}
+        run: gh workflow run release-verify.yml --ref main -f sha="$SHA"

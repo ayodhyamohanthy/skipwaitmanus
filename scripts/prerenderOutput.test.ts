@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main } from "./prerender-public-pages";
-import { SIGNED_IN_ROUTE_MODULES } from "./routePreload";
-import { breadcrumbsFor, PUBLIC_ROUTES } from "../shared/publicRoutes";
+import { ROUTE_SHELL_MODULES } from "./routePreload";
+import { breadcrumbsFor, ENTRY_ROUTES, PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { HI_TWINS } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
 import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
@@ -45,12 +45,12 @@ const APP_SHELL_FILE = "app-shell.html";
 /** Cloudflare Pages serves `/` from index.html and `/about` from about.html. */
 const fileFor = (routePath: string): string => (routePath === "/" ? "index.html" : `${routePath.slice(1)}.html`);
 
-/** Refs #2178: the signed-in routes Pages serves from their own bare shell instead of the landing's index.html. */
-const SIGNED_IN_FILES = Object.keys(SIGNED_IN_ROUTE_MODULES).map(fileFor);
-const isShellFile = (name: string): boolean => name === APP_SHELL_FILE || SIGNED_IN_FILES.includes(name);
+/** Refs #2178, #2664: the routes Pages serves from their own bare shell instead of the landing's index.html. */
+const ROUTE_SHELL_FILES = Object.keys(ROUTE_SHELL_MODULES).map(fileFor);
+const isShellFile = (name: string): boolean => name === APP_SHELL_FILE || ROUTE_SHELL_FILES.includes(name);
 
-/** The lazy page chunks of /inbox (two levels) and /referrer-home, for manifest fixtures. */
-const SIGNED_IN_MANIFEST = {
+/** The lazy page chunks of /inbox (two levels), /referrer-home, /sign-in and /requests, for manifest fixtures. */
+const ROUTE_SHELL_MANIFEST = {
   "src/pages/UnifiedInbox.tsx": {
     file: "assets/UnifiedInbox-123.js", src: "src/pages/UnifiedInbox.tsx", isDynamicEntry: true,
     imports: ["index.html"], dynamicImports: ["src/pages/goal/inbox/GoalInbox.tsx"],
@@ -65,6 +65,27 @@ const SIGNED_IN_MANIFEST = {
     imports: ["index.html", "_inbox-data.js", "_referrer-home-data.js"],
   },
   "_referrer-home-data.js": { file: "assets/referrer-home-data-123.js" },
+  "src/pages/SignIn.tsx": {
+    file: "assets/SignIn-123.js", src: "src/pages/SignIn.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_signin-data.js"], css: ["assets/signin-123.css"],
+  },
+  "_signin-data.js": { file: "assets/signin-data-123.js" },
+  "src/pages/MyRequests.tsx": {
+    file: "assets/MyRequests-123.js", src: "src/pages/MyRequests.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_requests-data.js"], css: ["assets/requests-123.css"],
+    dynamicImports: ["src/pages/Conversation.tsx"],
+  },
+  "_requests-data.js": { file: "assets/requests-data-123.js" },
+  "src/pages/ReferrerImpact.tsx": {
+    file: "assets/ReferrerImpact-123.js", src: "src/pages/ReferrerImpact.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/referrer/GoalReferrerImpact.tsx"],
+  },
+  "src/pages/goal/referrer/GoalReferrerImpact.tsx": {
+    file: "assets/GoalReferrerImpact-123.js", src: "src/pages/goal/referrer/GoalReferrerImpact.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_impact-data.js"], css: ["assets/referrer-impact-123.css"],
+    dynamicImports: ["src/pages/Admin.tsx"],
+  },
+  "_impact-data.js": { file: "assets/impact-data-123.js" },
 };
 
 let dist: string;
@@ -98,7 +119,9 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       ...readdirSync(dist).filter(name => name.endsWith(".html") && !isShellFile(name)),
       ...["hi", "es", "pt-br"].flatMap(dir => (existsSync(path.join(dist, dir)) ? readdirSync(path.join(dist, dir)).map(name => `${dir}/${name}`) : [])),
     ].sort();
-    expect(written).toEqual(PUBLIC_ROUTES.map(route => fileFor(route.route)).sort());
+    // QUALITY-public-agent-read: the six private entry pages also get their own HTML; /sign-in.html
+    // is the one of them that is already a shell file (its bare shell is replaced by its entry page).
+    expect(written).toEqual([...PUBLIC_ROUTES, ...ENTRY_ROUTES].map(route => fileFor(route.route)).filter(file => !isShellFile(file)).sort());
   });
 
   it("writes hreflang pairs and html lang for the Hindi guides and their English twins", () => {
@@ -120,13 +143,23 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     expect(readFileSync(path.join(dist, APP_SHELL_FILE), "utf8")).toBe(SHELL);
   });
 
-  // Refs #2178: with no file of their own, Pages served these signed-in routes the landing's index.html.
-  it("writes a bare shell for each signed-in route, with no landing snapshot and no public route of the same name", () => {
-    expect(SIGNED_IN_FILES).toEqual(["inbox.html", "referrer-home.html"]);
-    for (const file of SIGNED_IN_FILES) {
+  // Refs #2178, #2664: with no file of their own, Pages served these routes the landing's index.html.
+  it("writes a bare shell for each shell route, with no landing snapshot and no public route of the same name", () => {
+    expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "referrer/impact.html"]);
+    for (const file of ROUTE_SHELL_FILES.filter(name => name !== "sign-in.html")) {
       expect(readFileSync(path.join(dist, file), "utf8"), file).toBe(SHELL);
+    }
+    for (const file of ROUTE_SHELL_FILES) {
       expect(PUBLIC_ROUTES.map(route => fileFor(route.route)), file).not.toContain(file);
     }
+    // QUALITY-public-agent-read: /sign-in.html replaces its bare shell with its own entry page,
+    // noindex and with no landing snapshot, while /sign-in is still not an indexable public route.
+    const signIn = readFileSync(path.join(dist, "sign-in.html"), "utf8");
+    expect(signIn).not.toContain('data-skipwait-snapshot="landing"');
+    expect(signIn).toContain('data-skipwait-snapshot="sign-in"');
+    expect(signIn).toContain("<title>Sign in — skipwait.me</title>");
+    expect(signIn).toContain('<meta name="robots" content="noindex, follow" />');
+    expect(signIn).toContain('<link rel="canonical" href="https://skipwait.me/sign-in" />');
   });
 
   it("leaves the landing's headline font out of app-shell only, even without a build manifest (Refs #2344)", async () => {
@@ -148,10 +181,12 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       mkdirSync(path.join(scratch, ".vite"));
       writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
         "src/pages/Explore.tsx": { file: "assets/Explore-123.js", src: "src/pages/Explore.tsx", isDynamicEntry: true },
+        "src/pages/JobExplorer.tsx": { file: "assets/JobExplorer-123.js", src: "src/pages/JobExplorer.tsx", isDynamicEntry: true },
+        "src/pages/jobs/JobsResultsPage.tsx": { file: "assets/JobsResultsPage-123.js", src: "src/pages/jobs/JobsResultsPage.tsx", isDynamicEntry: true },
         "src/pages/ExploreCompany.tsx": { file: "assets/ExploreCompany-123.js", imports: ["shared"], dynamicImports: ["admin"] },
         shared: { file: "assets/shared-123.js" },
         admin: { file: "assets/Admin-123.js" },
-        ...SIGNED_IN_MANIFEST,
+        ...ROUTE_SHELL_MANIFEST,
         "index.html": { file: "assets/index-123.js", src: "index.html", isEntry: true },
       }));
       await main(scratch);
@@ -159,7 +194,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       expect(companyShell).toContain('rel="modulepreload" crossorigin href="/assets/ExploreCompany-123.js"');
       expect(companyShell).toContain('rel="modulepreload" crossorigin href="/assets/shared-123.js"');
       expect(companyShell).not.toContain("Admin-123.js");
-      for (const file of [...PUBLIC_ROUTES.map(route => fileFor(route.route)), ...SIGNED_IN_FILES]) {
+      for (const file of [...PUBLIC_ROUTES.map(route => fileFor(route.route)), ...ROUTE_SHELL_FILES]) {
         const html = readFileSync(path.join(scratch, file), "utf8");
         expect(html, file).not.toContain("ExploreCompany-123.js");
         expect(html, file).not.toContain("/assets/shared-123.js");
@@ -206,9 +241,17 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           file: "assets/Admin-123.js", src: "src/pages/Admin.tsx", isDynamicEntry: true, css: ["assets/admin-123.css"],
         },
         "src/pages/JobExplorer.tsx": {
-          file: "assets/JobExplorer-123.js", src: "src/pages/JobExplorer.tsx", isDynamicEntry: true, css: ["assets/jobs-123.css"],
+          file: "assets/JobExplorer-123.js", src: "src/pages/JobExplorer.tsx", isDynamicEntry: true,
+          imports: ["index.html"], css: ["assets/jobs-123.css"],
+          dynamicImports: ["src/pages/jobs/JobsResultsPage.tsx", "src/pages/Admin.tsx"],
         },
-        ...SIGNED_IN_MANIFEST,
+        "src/pages/jobs/JobsResultsPage.tsx": {
+          file: "assets/JobsResultsPage-123.js", src: "src/pages/jobs/JobsResultsPage.tsx", isDynamicEntry: true,
+          imports: ["index.html", "_jobs-data.js"], css: ["assets/jobs-results-123.css"],
+          dynamicImports: ["src/pages/Admin.tsx"],
+        },
+        "_jobs-data.js": { file: "assets/jobs-data-123.js" },
+        ...ROUTE_SHELL_MANIFEST,
       }));
       await main(scratch);
       const expectedGraphs = [
@@ -216,6 +259,12 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           file: "explore.html",
           modules: ["/assets/Explore-123.js", "/assets/explore-search-123.js", "/assets/directory-shared-123.js"],
           styles: ["/assets/explore-123.css", "/assets/explore-search-123.css", "/assets/directory-shared-123.css"],
+        },
+        // Refs #2880: /jobs starts both lazy page levels with the snapshot HTML; later dynamic pages do not.
+        {
+          file: "jobs.html",
+          modules: ["/assets/JobExplorer-123.js", "/assets/JobsResultsPage-123.js", "/assets/jobs-data-123.js"],
+          styles: ["/assets/jobs-123.css", "/assets/jobs-results-123.css"],
         },
         {
           file: APP_SHELL_FILE,
@@ -233,7 +282,25 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           modules: ["/assets/ReferrerHome-123.js", "/assets/inbox-data-123.js", "/assets/referrer-home-data-123.js"],
           styles: [],
         },
-        ...PUBLIC_ROUTES.filter(route => route.route !== "/explore").map(route => ({
+        // Refs #2664: the SignIn page graph starts with the HTML instead of after the app entry finishes.
+        {
+          file: "sign-in.html",
+          modules: ["/assets/SignIn-123.js", "/assets/signin-data-123.js"],
+          styles: ["/assets/signin-123.css"],
+        },
+        // Refs #2665: the MyRequests page graph starts with the HTML; a conversation opened later does not.
+        {
+          file: "requests.html",
+          modules: ["/assets/MyRequests-123.js", "/assets/requests-data-123.js"],
+          styles: ["/assets/requests-123.css"],
+        },
+        // PERF-referrer-routes-lcp: /referrer/impact starts both lazy levels with its shell; the admin page later does not.
+        {
+          file: "referrer/impact.html",
+          modules: ["/assets/ReferrerImpact-123.js", "/assets/GoalReferrerImpact-123.js", "/assets/impact-data-123.js"],
+          styles: ["/assets/referrer-impact-123.css"],
+        },
+        ...PUBLIC_ROUTES.filter(route => !["/explore", "/jobs"].includes(route.route)).map(route => ({
           file: fileFor(route.route), modules: [], styles: [],
         })),
       ];
@@ -251,9 +318,9 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
             "/assets/index-123.css", ...expected.styles,
           ].sort());
           expect(scripts, `${expected.file} retains the shell entry exactly once`).toEqual(["/assets/index-123.js"]);
-          // Refs #2344: only the company shell leaves out the landing's headline font; every other page keeps it.
+          // Refs #2344, #2880: the company shell and the /jobs snapshot never use the landing's headline font.
           const html = readFileSync(path.join(scratch, expected.file), "utf8");
-          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE);
+          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== "jobs.html");
         } finally { dom.window.close(); }
       }
     } finally { rmSync(scratch, { recursive: true, force: true }); }
@@ -399,6 +466,17 @@ describe("the guides are pages, not link stubs", () => {
       expect(words, `${guide.route} is only ${words} words`).toBeGreaterThan(500);
       expect(html.match(/<h1/g)?.length, `${guide.route} needs exactly one H1`).toBe(1);
       expect(guide.sections.length, `${guide.route} needs real sections`).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("prerenders every guide prose link as a real anchor and keeps FAQ JSON-LD plain (GUIDES-inline-page-links)", () => {
+    for (const guide of GUIDES) {
+      const html = readFileSync(path.join(dist, fileFor(guide.route)), "utf8");
+      const prose = [guide.intro, ...guide.sections.flatMap(section => [...section.paragraphs, ...(section.points ?? [])]), ...guide.faq.map(entry => entry.answer)].join("\n");
+      const hrefs = [...prose.matchAll(/\[[^\]\n]+\]\((\/[a-z0-9-]+(?:\/[a-z0-9-]+)*)\)/g)].map(match => match[1]);
+      for (const href of hrefs) expect(html, `${guide.route} has no anchor for ${href}`).toContain(`<a href="${href}"`);
+      expect(html, `${guide.route} still prints a bare path`).not.toMatch(/>[^<]*\s\/[a-z0-9-]+\s[^<]*</);
+      expect(html, `${guide.route} FAQ JSON-LD carries markdown`).not.toMatch(/\]\(\/[a-z0-9-]+/);
     }
   });
 

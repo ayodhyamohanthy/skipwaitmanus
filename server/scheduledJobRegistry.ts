@@ -3,6 +3,8 @@ import { createJobCatalogSync } from "./jobSources/sync";
 import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
 import { createPushNotificationSweep } from "./pushNotificationSweep";
+import { createOpenReferralsSweep } from "./openToReferralsSweep";
+import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
 // Each window runs at most once (server/scheduledJobRunner.ts); a job's window
 // is a whole number of cron periods so every period lands in exactly one.
@@ -22,15 +24,32 @@ import { createWorkEmailOtpPurgeJob } from "./workEmailOtpPurge";
 import { createAuthActivityRetention } from "./authActivityRetention";
 import { createReviewDeliveryRetry } from "./reviewDeliveryRetry";
 import { createAgentAutoSendDigest } from "./agentAutoSendDigest";
+import { createDmNotificationDigest } from "./dmNotificationDigest";
 import { createPoolReviewEmail } from "./poolReviewEmail";
 import { createCareersSiteRefresh } from "./careersSite";
 import { createReachRetention } from "./reachRetention";
 import { createDefaultCompanySeoRefresh } from "./companySeoRefresh";
+import { createSeekerAlertsDigestSweep } from "./seekerJobAlertsSweep";
 import { createPrivacyErasureRecoveryTick } from "./privacyErasureRecoveryTick";
 import { createReferrerSearchExpiryJob, createReferrerSearchWeeklyNoteJob } from "./referrerSearchRoutes";
-import type { ScheduledJobDefinition } from "./scheduledJobRunner";
+import type { JobRunContext, JobRunOutput, ScheduledJobDefinition } from "./scheduledJobRunner";
 
 const MINUTE = 60_000;
+
+/** OUTCOME-referrer-notify-wire (D-556): bounded reconcile batch for missed outcome referrer notices. */
+export const OUTCOME_REFERRER_NOTIFY_RECONCILE_LIMIT = 100;
+
+export function createOutcomeReferrerNotifyReconcileJob(
+  reconcile: typeof reconcileOutcomeReferrerNotifications = reconcileOutcomeReferrerNotifications,
+): (context: JobRunContext) => Promise<JobRunOutput> {
+  return async () => {
+    const result = await reconcile({ limit: OUTCOME_REFERRER_NOTIFY_RECONCILE_LIMIT });
+    if (!result.ok) {
+      return { processed: 0, failed: 1, firstError: new Error(`outcome referrer notify reconcile ${result.error}`) };
+    }
+    return { processed: result.processed, failed: result.failed };
+  };
+}
 
 export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   {
@@ -158,6 +177,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createAgentAutoSendDigest(),
   },
   {
+    // FIRSTVISIT-seeker-email-steps (§2.4, D-060): daily digest of unread direct messages from the outbox.
+    // Inert while FIRSTVISIT_EMAIL_STEPS_ENABLED is false.
+    name: "dm-notification-digest",
+    description: "Emails each member at most one daily digest of unread direct messages from the outbox; inert while FIRSTVISIT_EMAIL_STEPS_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createDmNotificationDigest(),
+  },
+  {
     // D-174-pool-nudges part 2 (D-384): the review email for a request delivered from the waiting pool, through
     // the existing claim, at most one per referrer per UTC day (D-060). Does nothing while POOL_NUDGES_ENABLED is false.
     name: "pool-review-email",
@@ -218,6 +246,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createReferrerSearchExpiryJob(),
   },
   {
+    // ALERTS-backend (D-060, D-455, D-475): one combined digest per canonical person per UTC day;
+    // sits before the two top-tier search sweeps so those remain last. Inert while ALERTS_DIGEST_ENABLED is false.
+    name: "seeker-alerts-digest",
+    description: "Emails seekers at most one daily digest of newly reachable insiders at watched companies and up to 10 new jobs matching their saved searches; inert while ALERTS_DIGEST_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createSeekerAlertsDigestSweep(),
+  },
+  {
     // PUSH-backend (D-427/D-435): hourly push recovery, expiry and bounded retention; dispatch runs only while enabled.
     // Sits before the two top-tier search sweeps so those remain last.
     name: "push-notification-sweep",
@@ -234,6 +271,24 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createPrivacyErasureRecoveryTick(),
+  },
+  {
+    // OUTCOME-referrer-notify-wire (D-556): hourly reconcile of missed outcome referrer notifications.
+    // Sits before the two top-tier search sweeps so those remain last.
+    name: "outcome-referrer-notify-reconcile",
+    description: "Reconciles missed outcome referrer notifications: re-runs the consent-gated, once-per-event notice for recent shared interview, offer and hire reports, bounded to 100 a run",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createOutcomeReferrerNotifyReconcileJob(),
+  },
+  {
+    // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and
+    // emails at most one interest notice per seeker per UTC day. Nothing while OPEN_TO_REFERRALS_ENABLED is false.
+    name: "open-referrals-sweep",
+    description: "Closes open referral interests after 14 days and emails each seeker at most one interest notice per UTC day; nothing while the OPEN switch is off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createOpenReferralsSweep(),
   },
   {
     // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within

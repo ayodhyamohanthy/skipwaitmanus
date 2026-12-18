@@ -18,6 +18,8 @@ import {
 } from "@/components/goal";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
+import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
+import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 import { hapticTick } from "@/lib/deviceNative";
 import type { PublicCompany } from "@shared/companies";
 import type { CatalogJob } from "@shared/jobCatalog";
@@ -26,12 +28,16 @@ import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, MONEY_SENTENCE, type AskCostLine }
 import { WHY_ME_MAX } from "@shared/whyMe";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
+import { PitchBuilder } from "@/components/ask/PitchBuilder";
+import { AskContactFields, type AskContactState } from "@/components/ask/AskContactFields";
+import { PitchCardPanel } from "@/components/pitch-card/PitchCardPanel";
 import type { LinkHint } from "./findModel";
 import type { OpportunityAskRules } from "@shared/opportunityAskRules";
 import { PostRulesGate, type PostRuleAnswerDraft, type PostRuleAnswersDraft } from "@/components/opportunities/PostRulesGate";
 import { JobLinkFromPosting } from "./JobLinkFromPosting";
 import { ReasonsCoach } from "./ReasonsCoach";
 import { SentInviteOffer } from "./SentInviteOffer";
+import { WarmFirstSection } from "@/components/warm-first/WarmFirstSection";
 
 export type AskResume = { name: string } | null;
 export type AskSentView = {
@@ -79,6 +85,8 @@ export type AskDrawerProps = {
   reasons: readonly [string, string, string];
   onReasonChange(index: number, value: string): void;
   reasonsError: string;
+  /** FIRSTVISIT-packet-contact (§2.8): non-null only while REFERRAL_PACKET_ENABLED is on. */
+  contact?: AskContactState | null;
   /** Task 13: the pieces this ask carries; the parent owns the state. */
   work: PinnedWorkState;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
@@ -131,6 +139,9 @@ const jobLevelLabel = (level: number): string | null =>
 export function AskDrawer(props: AskDrawerProps) {
   const { company, sent } = props;
   const isPostSelected = Boolean(props.isPostSelected || props.postSelection?.opportunityId);
+  // FIRSTVISIT-drafts-keep (§2.26): the phone sheet gives the form room by collapsing the long refund
+  // paragraph into one line and a link to the refund policy; desktop keeps the full paragraph.
+  const isRefundDetail = props.cost.detail.startsWith("The charge is refunded");
   const linkId = useId();
   const resumeId = useId();
   const reasonsRef = useRef<HTMLFieldSetElement>(null);
@@ -163,7 +174,15 @@ export function AskDrawer(props: AskDrawerProps) {
     <>
       {/* Polite live line: a screen reader hears the price arrive, or that it could not be priced (BUG-2030). */}
       <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{props.cost.line}</p>
-      <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>
+      {isRefundDetail ? (
+        <>
+          <p className="hidden text-pretty text-g-meta text-g-ink-2 gdesk:block">{props.cost.detail}</p>
+          <p data-testid="goal-refund-collapsed" className="flex min-w-0 items-center gap-1.5 text-g-meta text-g-ink-2 gdesk:hidden">
+            <span className="min-w-0 truncate">Refunded if you withdraw before pickup; after pickup it stays charged.</span>
+            <Link href="/refunds" className="shrink-0 whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Refund policy</Link>
+          </p>
+        </>
+      ) : <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>}
       <AskCostRetryButton retry={props.costRetry} className="mt-1" />
       {/* D-438 (switch off): optional answer-time context after the cost; it never gates Send. */}
       <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={company?.name ?? null} />
@@ -206,15 +225,19 @@ export function AskDrawer(props: AskDrawerProps) {
           <p className="text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
           {sent.slots ? <p className="text-g-meta text-g-ink-2">{sent.slots}</p> : null}
           <SentInviteOffer sent={sent} />
+          {REQUEST_SHARING_ENABLED ? <RequestShareSheet requestId={sent.requestId} companyName={sent.company} /> : null}
           {props.bothRolesPrompt}
         </div>
       ) : (
         <div className="contents" onKeyDown={onKeyDown}>
           <div className="grid gap-2">
             {company ? <GoalVerifiedMark>{`Only verified ${company.name} employees can see it`}</GoalVerifiedMark> : null}
-            <p className="text-pretty text-g-meta text-g-ink-2">Referrers see your job link and reasons. Your name and resume are shared only if one accepts.</p>
+            <p className="text-pretty text-g-meta text-g-ink-2">{props.contact ? "Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts."}</p>
             {!props.signedIn ? <p className="text-pretty text-g-meta text-g-ink">You’ll sign in before it’s sent. We keep your link and reasons.</p> : null}
           </div>
+
+          {/* WARM-first-routing (D-553): people you already know at this company come before strangers. */}
+          {company ? <WarmFirstSection company={{ slug: company.slug, name: company.name, domains: company.domains }} variant="composer" roleTitle={props.jobSelection?.title ?? null} /> : null}
 
           {/* RULES-ask (D-517): a post's rules are the first step of the request, before any field or spend. */}
           {props.postRules && props.postRules.length > 0 ? (
@@ -346,7 +369,12 @@ export function AskDrawer(props: AskDrawerProps) {
             {/* A screen names no status hue (R3): the crimson error line comes from the GoalField primitive. */}
             {props.reasonsError ? <GoalFieldError role="alert">{props.reasonsError}</GoalFieldError> : null}
             <ReasonsCoach reasons={props.reasons} signedIn={props.signedIn} companyName={props.company?.name} />
+            <PitchBuilder reasons={props.reasons} onReasonChange={props.onReasonChange}
+              companyName={props.company?.name} roleTitle={props.jobSelection?.title} />
+            <PitchCardPanel roleTitle={props.jobSelection?.title} signedIn={props.signedIn} onReasonChange={props.onReasonChange} />
           </fieldset>
+
+          {props.contact ? <AskContactFields contact={props.contact} /> : null}
 
           <PinnedWorkPicker work={props.work} />
         </div>

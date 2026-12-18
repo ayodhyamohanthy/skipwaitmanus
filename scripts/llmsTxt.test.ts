@@ -53,6 +53,16 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the live OAuth/MCP acting surface truthfully under the person's approval (D-178, D-444)", () => {
+    expect(text).not.toContain("A public agent API for acting is not open yet");
+    const line = text.split("\n").find(entry => entry.includes("POST https://skipwait.me/api/mcp") && entry.includes("propose_ask"));
+    expect(line).toBeDefined();
+    expect(line).toContain("nothing is sent or spent until the person approves it");
+    expect(line).toContain("auto-send within that grant's limits");
+    expect(line).toContain("never acts as a referrer");
+    expect(text).toContain("only inside that person's own signed-in account");
+  });
+
   it("documents bounded public location suggestions and explicit failure responses", () => {
     const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
     expect(locationRead).toBeDefined();
@@ -62,6 +72,33 @@ describe("llms.txt (D-443)", () => {
     expect(locationRead).toContain("No coordinates or private records");
     expect(locationRead).toContain("429 with `Retry-After`");
     expect(locationRead).toContain("503 rather than an empty success");
+  });
+
+  it("documents the public company outcomes read and its truthful limits (D-426, OUTCOME-tracking)", () => {
+    const line = text.split("\n").find(entry => entry.startsWith("- Referral outcomes") && entry.includes("GET /api/companies/<slug>/outcomes"));
+    expect(line).toBeDefined();
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("no-store");
+    expect(line).toContain("at least three distinct people and three accepted referrers");
+    expect(line).toContain("no_news");
+    expect(line).toContain("not employer-verified");
+    expect(line).toContain("404 `not_available`");
+    expect(line).toContain("429 with `Retry-After`");
+    expect(line).toContain("503 `temporarily_unavailable`");
+    expect(line).toContain("60 calls per client per minute");
+    expect(crawlerMayRead("/api/companies/example-works/outcomes")).toBe(true);
+  });
+
+  it("documents the public similar-companies read and its truthful limits (D-456, D-538)", () => {
+    const line = text.split("\n").find(entry => entry.includes("GET /api/companies/<slug>/similar"));
+    expect(line).toBeDefined();
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("no-store");
+    expect(line).toContain("at most three");
+    expect(line).toContain("No employee records");
+    expect(line).toContain("429 with `Retry-After`");
+    expect(line).toContain("60 calls per client per minute");
+    expect(crawlerMayRead("/api/companies/example-works/similar?q=Engineer")).toBe(true);
   });
 
   it("allows location reads with query strings while keeping nearby and private API paths blocked", () => {

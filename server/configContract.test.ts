@@ -63,6 +63,22 @@ it("company claim release turns both production switches on and keeps the local 
   expect(workerPassthroughKeys()).not.toContain("VITE_COMPANY_CLAIM");
 });
 
+// AGENT-release (D-444, D-534, D-544): production opens seeker agents and opt-in auto-send through the reviewed
+// release-time path, wrangler.jsonc `vars`, with the exact "all" allow-all value (D-444 convention). .env.example
+// keeps the switches and allow-list blank so a fresh clone is off; setting the switches back is the rollback.
+it("agent release opens the agent portal and auto-send with the exact allow-all value", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^SKIPPIE_AGENT_ENABLED=$/m);
+  expect(example).toMatch(/^SKIPPIE_AGENT_USER_IDS=$/m);
+  expect(example).toMatch(/^SKIPPIE_AGENT_AUTOSEND_ENABLED=$/m);
+  const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+  const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+  expect(vars).toMatch(/"SKIPPIE_AGENT_ENABLED"\s*:\s*"true"/);
+  expect(vars).toMatch(/"SKIPPIE_AGENT_USER_IDS"\s*:\s*"all"/);
+  expect(vars).toMatch(/"SKIPPIE_AGENT_AUTOSEND_ENABLED"\s*:\s*"true"/);
+  for (const key of ["SKIPPIE_AGENT_ENABLED", "SKIPPIE_AGENT_USER_IDS", "SKIPPIE_AGENT_AUTOSEND_ENABLED"]) expect(workerPassthroughKeys()).toContain(key);
+});
+
 // SKIPPY-surface (D-540, D-481): production opens the seeker assistant to every signed-in account through
 // the reviewed release-time path, wrangler.jsonc `vars` (the switch plus the exact "all" allow-all value,
 // D-444 convention). .env.example stays blank so a fresh clone is off; setting the switch back is the rollback.
@@ -77,6 +93,29 @@ it("seeker Skippy release opens the assistant to every signed-in account and kee
   expect(vars).not.toMatch(/"SKIPPIE_PURCHASE_ENABLED"/);
   expect(workerPassthroughKeys()).toContain("SKIPPIE_SEEKER_ENABLED");
   expect(workerPassthroughKeys()).toContain("SKIPPIE_SEEKER_USER_IDS");
+});
+
+// QA-admin-demo-access (D-542, owner Dec 17 2026): production ships REVIEWER_ALLOW_ADMIN=true for the fixed
+// admin@reviewer.skipwait.me demo through wrangler.jsonc `vars`. The hash is derived only by the protected
+// reset from the owner's REVIEWER_ADMIN_PASSWORD secret, so without that secret the demo refuses; the local
+// example stays blank and the plaintext never reaches the Worker or the container.
+it("admin demo release ships the switch in production and keeps the plaintext workflow-only", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^REVIEWER_ALLOW_ADMIN=$/m);
+  expect(example).toMatch(/^REVIEWER_ADMIN_PASSWORD=$/m);
+  expect(example).toMatch(/^REVIEWER_ADMIN_PASSWORD_HASH=$/m);
+  const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+  const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+  expect(vars).toMatch(/"REVIEWER_ALLOW_ADMIN"\s*:\s*"true"/);
+  expect(vars).not.toMatch(/"REVIEWER_ADMIN_PASSWORD/);
+  const forwarded = workerPassthroughKeys();
+  expect(forwarded).toContain("REVIEWER_ALLOW_ADMIN");
+  expect(forwarded).toContain("REVIEWER_ADMIN_PASSWORD_HASH");
+  expect(forwarded).not.toContain("REVIEWER_ADMIN_PASSWORD");
+  const reset = readFileSync(join(ROOT, ".github/workflows/reviewer-qa-passwords.yml"), "utf8");
+  expect(reset).toContain("REVIEWER_ADMIN_PASSWORD");
+  const deploy = readFileSync(join(ROOT, ".github/workflows/deploy-api.yml"), "utf8");
+  expect(deploy).toContain("REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}");
 });
 
 // D-099-bonus-release (D-099, D-374, D-538): production turns the sourced referral-programme fact on
@@ -154,6 +193,14 @@ describe("One Tap config contract", () => {
     const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
     const values = [...build.matchAll(/^\s+VITE_GOOGLE_ONE_TAP_CLIENT_ID:\s*(.+)$/gm)].map(match => match[1].trim());
     expect(values).toEqual(["${{ vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID }}"]);
+  });
+
+  it("gives the API container the public One Tap audience through wrangler vars (D-538 release)", () => {
+    const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+    const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    const values = [...vars.matchAll(/"VITE_GOOGLE_ONE_TAP_CLIENT_ID"\s*:\s*"([^"]*)"/g)].map(match => match[1]);
+    expect(values).toHaveLength(1);
+    expect(values[0]).toMatch(/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/);
   });
 
   it("keeps server aliases and prompt activation out of environment config", () => {
@@ -420,5 +467,18 @@ describe("reasons coach provider config contract", () => {
         expect(readFileSync(join(ROOT, file), "utf8")).not.toContain(key);
       }
     }
+  });
+});
+
+// FIRSTVISIT-seeker-email-steps (packet §2.4): the one email-steps switch starts off in the local example and
+// production manifest; it is forwarded to the API container so its release row can flip one reviewed value.
+describe("first-visit email steps switch stays off by default and reaches the container", () => {
+  it("declares the switch false locally and in production and forwards it to the container", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^FIRSTVISIT_EMAIL_STEPS_ENABLED=false$/m);
+    const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+    const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    expect(vars).toMatch(/"FIRSTVISIT_EMAIL_STEPS_ENABLED"\s*:\s*"false"/);
+    expect(workerPassthroughKeys()).toContain("FIRSTVISIT_EMAIL_STEPS_ENABLED");
   });
 });

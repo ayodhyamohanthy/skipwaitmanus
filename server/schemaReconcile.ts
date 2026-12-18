@@ -275,6 +275,41 @@ const boardDiscoverySchema = [boardDiscoveryCandidates, boardDiscoveryMonths, bo
 
 // Required schema metadata only. Versioned deploy migrations own every DDL write.
 export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
+  // TRUST-scoring-backend (0146, D-478 v1.1): declaration metadata only; the deploy SQL owns the DDL.
+  { table: "trustScoreSnapshots", createSql: `CREATE TABLE IF NOT EXISTS trustScoreSnapshots (
+  id INT NOT NULL AUTO_INCREMENT,
+  personId INT NOT NULL,
+  role ENUM('referrer','seeker') NOT NULL,
+  scoringVersion INT NOT NULL,
+  revision INT NOT NULL,
+  confirmedReferrals INT NOT NULL,
+  corroboratedInterviews INT NOT NULL,
+  offersOrHires INT NULL,
+  acceptedClaims INT NULL,
+  completedClaims INT NULL,
+  lapsedClaims INT NULL,
+  reviewedTotal INT NULL,
+  repliedWithin3Days INT NULL,
+  decidedRequests INT NULL,
+  waitingRequests INT NULL,
+  pitchReadinessScore TINYINT NULL,
+  interviewYieldPct TINYINT NULL,
+  perInterviewRatio DECIMAL(8,1) NULL,
+  completionRatePct TINYINT NULL,
+  timelyResponsePct TINYINT NULL,
+  referralAcceptancePct TINYINT NULL,
+  score TINYINT NULL,
+  band ENUM('building_record','needs_check','establishing','strong_signal','standout') NOT NULL,
+  checkLowInterviewYield TINYINT(1) NOT NULL DEFAULT 0,
+  checkHighClaimLapse TINYINT(1) NOT NULL DEFAULT 0,
+  checkLowTimelyReply TINYINT(1) NOT NULL DEFAULT 0,
+  checkWeakPitchReadiness TINYINT(1) NOT NULL DEFAULT 0,
+  computedAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY trust_snapshot_person_role_uq (personId, role),
+  CONSTRAINT trust_snapshot_person_fk FOREIGN KEY (personId)
+    REFERENCES canonicalPeople (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci` },
   // SHARE-storage (0134, 0160): declaration metadata only; runtime never executes these CREATEs.
   { table: "requestShareQuotas", createSql: `CREATE TABLE IF NOT EXISTS requestShareQuotas (
   canonicalPersonId INT NOT NULL,
@@ -327,6 +362,180 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   CONSTRAINT requestSharePublications_ids_ck CHECK (companyId > 0),
   CONSTRAINT requestSharePublications_digest_ck CHECK (CHAR_LENGTH(publicationDigest) = 64)
 ) ENGINE=InnoDB` },
+  // DRIVE-backend (0139, D-177 / D-476): shareable team referral drives.
+  { table: "referralDrives", createSql: `CREATE TABLE IF NOT EXISTS referralDrives (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  slug VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  canonicalPersonId INT NOT NULL,
+  operationId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  companyDomain VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  title VARCHAR(180) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  teamSummary VARCHAR(2000) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  state ENUM('active','closed','expired') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  publishAttestation TINYINT UNSIGNED NOT NULL,
+  createdAt DATETIME(3) NOT NULL,
+  publishedAt DATETIME(3) NOT NULL,
+  expiresAt DATETIME(3) NOT NULL,
+  closedAt DATETIME(3) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY referralDrives_slug_uq (slug),
+  UNIQUE KEY referralDrives_operation_uq (canonicalPersonId, operationId),
+  KEY referralDrives_domain_state_idx (companyDomain, state, expiresAt, id),
+  KEY referralDrives_person_idx (canonicalPersonId, createdAt, id),
+  CONSTRAINT referralDrives_person_fk FOREIGN KEY (canonicalPersonId)
+    REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT referralDrives_person_ck CHECK (canonicalPersonId > 0),
+  CONSTRAINT referralDrives_attestation_ck CHECK (publishAttestation = 1),
+  CONSTRAINT referralDrives_ttl_ck CHECK (publishedAt >= createdAt AND expiresAt = DATE_ADD(publishedAt, INTERVAL 30 DAY)),
+  CONSTRAINT referralDrives_state_ck CHECK (
+    (state = 'active' AND closedAt IS NULL)
+    OR (state IN ('closed', 'expired') AND (closedAt IS NULL OR closedAt >= publishedAt))
+  )
+) ENGINE=InnoDB` },
+  { table: "referralDriveRoles", createSql: `CREATE TABLE IF NOT EXISTS referralDriveRoles (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  driveId INT UNSIGNED NOT NULL,
+  position TINYINT UNSIGNED NOT NULL,
+  title VARCHAR(180) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  provenance ENUM('career_portal_confirmed','employee_shared') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  roleUrl VARCHAR(2048) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY referralDriveRoles_drive_pos_uq (driveId, position),
+  CONSTRAINT referralDriveRoles_drive_fk FOREIGN KEY (driveId)
+    REFERENCES referralDrives (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT referralDriveRoles_pos_ck CHECK (position >= 1 AND position <= 10),
+  CONSTRAINT referralDriveRoles_url_ck CHECK (
+    (provenance = 'career_portal_confirmed' AND roleUrl IS NOT NULL AND roleUrl LIKE 'https://%')
+    OR (provenance = 'employee_shared' AND (roleUrl IS NULL OR roleUrl LIKE 'https://%'))
+  )
+) ENGINE=InnoDB` },
+  { table: "referralDriveCoHosts", createSql: `CREATE TABLE IF NOT EXISTS referralDriveCoHosts (
+  driveId INT UNSIGNED NOT NULL,
+  canonicalPersonId INT NOT NULL,
+  verifiedDomain VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  joinedAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (driveId, canonicalPersonId),
+  KEY referralDriveCoHosts_person_idx (canonicalPersonId, joinedAt, driveId),
+  CONSTRAINT referralDriveCoHosts_drive_fk FOREIGN KEY (driveId)
+    REFERENCES referralDrives (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT referralDriveCoHosts_person_fk FOREIGN KEY (canonicalPersonId)
+    REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT referralDriveCoHosts_person_ck CHECK (canonicalPersonId > 0)
+) ENGINE=InnoDB` },
+  // CIRCLE-backend (0165, D-476): Trusted Referral Circles storage.
+  { table: "referralCircles", createSql: `CREATE TABLE IF NOT EXISTS referralCircles (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  kind ENUM('friends','alumni','cohort','community','layoff_pod') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  ownerCanonicalPersonId INT NOT NULL,
+  operationId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  inviteCodeHash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  inviteRevokedAt DATETIME(3) NULL,
+  inviteOperationId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  createdAt DATETIME(3) NOT NULL,
+  updatedAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY referralCircles_operation_uq (ownerCanonicalPersonId, operationId),
+  UNIQUE KEY referralCircles_invite_uq (inviteCodeHash),
+  KEY referralCircles_owner_idx (ownerCanonicalPersonId, createdAt, id),
+  CONSTRAINT referralCircles_person_fk FOREIGN KEY (ownerCanonicalPersonId)
+    REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT referralCircles_person_ck CHECK (ownerCanonicalPersonId > 0),
+  CONSTRAINT referralCircles_name_ck CHECK (CHAR_LENGTH(name) >= 1),
+  CONSTRAINT referralCircles_invite_hash_ck CHECK (
+    inviteCodeHash IS NULL OR REGEXP_LIKE(inviteCodeHash, _utf8mb4'^[0-9a-f]{64}$', _utf8mb4'c')
+  ),
+  CONSTRAINT referralCircles_invite_ck CHECK (
+    (inviteCodeHash IS NOT NULL AND inviteRevokedAt IS NULL)
+    OR (inviteCodeHash IS NULL AND inviteRevokedAt IS NOT NULL AND inviteOperationId IS NOT NULL)
+  ),
+  CONSTRAINT referralCircles_time_ck CHECK (
+    updatedAt >= createdAt AND (inviteRevokedAt IS NULL OR inviteRevokedAt >= createdAt)
+  )
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin` },
+  { table: "referralCircleMembers", createSql: `CREATE TABLE IF NOT EXISTS referralCircleMembers (
+  circleId INT UNSIGNED NOT NULL,
+  canonicalPersonId INT NOT NULL,
+  role ENUM('owner','member') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  joinOperationId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  leaveOperationId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  joinedAt DATETIME(3) NOT NULL,
+  leftAt DATETIME(3) NULL,
+  PRIMARY KEY (circleId, canonicalPersonId),
+  UNIQUE KEY referralCircleMembers_join_uq (canonicalPersonId, joinOperationId),
+  UNIQUE KEY referralCircleMembers_leave_uq (canonicalPersonId, leaveOperationId),
+  KEY referralCircleMembers_circle_idx (circleId, leftAt, joinedAt, canonicalPersonId),
+  KEY referralCircleMembers_person_idx (canonicalPersonId, leftAt, circleId),
+  CONSTRAINT referralCircleMembers_circle_fk FOREIGN KEY (circleId)
+    REFERENCES referralCircles (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT referralCircleMembers_person_fk FOREIGN KEY (canonicalPersonId)
+    REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT referralCircleMembers_ids_ck CHECK (circleId > 0 AND canonicalPersonId > 0),
+  CONSTRAINT referralCircleMembers_ops_ck CHECK (
+    CHAR_LENGTH(joinOperationId) = 36 AND (leaveOperationId IS NULL OR CHAR_LENGTH(leaveOperationId) = 36)
+  ),
+  CONSTRAINT referralCircleMembers_lifecycle_ck CHECK (
+    leftAt IS NULL OR (leftAt >= joinedAt AND leaveOperationId IS NOT NULL)
+  )
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin` },
+  // REFERRAL-proof-link (0170, D-556/D-558/D-569): hash-only two-sided proof links.
+  { table: "referralProofLinks", createSql: `CREATE TABLE IF NOT EXISTS referralProofLinks (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  requestId INT NOT NULL,
+  companyId INT NOT NULL,
+  companyName VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  roleTitle VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  referralStage ENUM('accepted','referred') CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  referralAt DATETIME(3) NOT NULL,
+  seekerCanonicalPersonId INT NOT NULL,
+  referrerCanonicalPersonId INT NOT NULL,
+  createdByCanonicalPersonId INT NOT NULL,
+  operationId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  tokenHash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  liveRequestKey VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  state ENUM('awaiting_consent','active','revoked','expired') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  seekerConsentAt DATETIME(3) NULL,
+  referrerConsentAt DATETIME(3) NULL,
+  createdAt DATETIME(3) NOT NULL,
+  expiresAt DATETIME(3) NOT NULL,
+  revokedAt DATETIME(3) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY referralProofLinks_tokenHash_uq (tokenHash),
+  UNIQUE KEY referralProofLinks_liveRequest_uq (liveRequestKey),
+  UNIQUE KEY referralProofLinks_operation_uq (createdByCanonicalPersonId, operationId),
+  KEY referralProofLinks_request_idx (requestId, id),
+  KEY referralProofLinks_seeker_idx (seekerCanonicalPersonId, createdAt, id),
+  KEY referralProofLinks_referrer_idx (referrerCanonicalPersonId, createdAt, id),
+  KEY referralProofLinks_expiry_idx (state, expiresAt, id),
+  CONSTRAINT referralProofLinks_request_fk FOREIGN KEY (requestId)
+    REFERENCES referralRequests (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT referralProofLinks_company_fk FOREIGN KEY (companyId)
+    REFERENCES companies (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT referralProofLinks_seeker_fk FOREIGN KEY (seekerCanonicalPersonId)
+    REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT referralProofLinks_referrer_fk FOREIGN KEY (referrerCanonicalPersonId)
+    REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT referralProofLinks_creator_fk FOREIGN KEY (createdByCanonicalPersonId)
+    REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT referralProofLinks_ids_ck CHECK (requestId > 0 AND companyId > 0 AND seekerCanonicalPersonId > 0 AND referrerCanonicalPersonId > 0 AND createdByCanonicalPersonId > 0),
+  CONSTRAINT referralProofLinks_parties_ck CHECK (seekerCanonicalPersonId <> referrerCanonicalPersonId AND (createdByCanonicalPersonId = seekerCanonicalPersonId OR createdByCanonicalPersonId = referrerCanonicalPersonId)),
+  CONSTRAINT referralProofLinks_hash_ck CHECK (CHAR_LENGTH(tokenHash) = 64 AND CHAR_LENGTH(operationId) = 36),
+  CONSTRAINT referralProofLinks_text_ck CHECK (CHAR_LENGTH(companyName) >= 1 AND CHAR_LENGTH(roleTitle) >= 1),
+  CONSTRAINT referralProofLinks_expiry_ck CHECK (expiresAt = DATE_ADD(createdAt, INTERVAL 90 DAY)),
+  CONSTRAINT referralProofLinks_lifecycle_ck CHECK (
+    (state = 'awaiting_consent' AND liveRequestKey = CONCAT('proof:', requestId) AND revokedAt IS NULL
+      AND ((seekerConsentAt IS NOT NULL AND referrerConsentAt IS NULL) OR (seekerConsentAt IS NULL AND referrerConsentAt IS NOT NULL)))
+    OR (state = 'active' AND liveRequestKey = CONCAT('proof:', requestId) AND revokedAt IS NULL
+      AND seekerConsentAt IS NOT NULL AND referrerConsentAt IS NOT NULL)
+    OR (state = 'revoked' AND liveRequestKey IS NULL AND revokedAt IS NOT NULL AND revokedAt >= createdAt)
+    OR (state = 'expired' AND liveRequestKey IS NULL AND revokedAt IS NULL)
+  ),
+  CONSTRAINT referralProofLinks_time_ck CHECK (
+    referralAt <= createdAt
+    AND (seekerConsentAt IS NULL OR seekerConsentAt >= createdAt)
+    AND (referrerConsentAt IS NULL OR referrerConsentAt >= createdAt)
+  )
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin` },
   ...GROUP_PLAN_TABLES,
   ...boardDiscoverySchema.map(table => ({ table: table.table, createSql: table.createSql })),
   // OPEN-schema (0131): declaration metadata only, never executed by reconciliation.
@@ -445,6 +654,8 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   { table: "reachResolutionReceipts", createSql: `CREATE TABLE IF NOT EXISTS \`reachResolutionReceipts\` ( \`actionId\` CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`dayUtc\` DATE NOT NULL, \`companyKey\` VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`evidence\` ENUM('reachable', 'present_unavailable', 'none', 'unknown') NOT NULL, \`expiresAt\` DATETIME(3) NOT NULL, CONSTRAINT \`reach_resolution_receipts_pk\` PRIMARY KEY (\`actionId\`), KEY \`reach_resolution_receipts_expiry_action_idx\` (\`expiresAt\`, \`actionId\`) ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
   { table: "reachDailySearchers", createSql: `CREATE TABLE IF NOT EXISTS \`reachDailySearchers\` ( \`dayUtc\` DATE NOT NULL, \`companyKey\` VARCHAR(266) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`searcherHash\` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`hashKeyEpoch\` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, CONSTRAINT \`reach_daily_searchers_pk\` PRIMARY KEY (\`dayUtc\`, \`companyKey\`, \`searcherHash\`), KEY \`reach_daily_searchers_day_hash_idx\` (\`dayUtc\`, \`searcherHash\`) ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
   { table: "reachCollectionDays", createSql: `CREATE TABLE IF NOT EXISTS \`reachCollectionDays\` ( \`dayUtc\` DATE NOT NULL, \`hashKeyEpoch\` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL, \`distinctState\` ENUM('ok', 'unavailable') NOT NULL, \`startedAt\` DATETIME(3) NOT NULL, CONSTRAINT \`reach_collection_days_pk\` PRIMARY KEY (\`dayUtc\`) ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  { table: "reachInviteArrivals", createSql: `CREATE TABLE IF NOT EXISTS \`reachInviteArrivals\` (\`canonicalPersonId\` INT NOT NULL, \`channel\` VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`role\` VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`roleEvidence\` VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`arrivedAt\` DATETIME(3) NOT NULL, CONSTRAINT \`reach_invite_arrivals_pk\` PRIMARY KEY (\`canonicalPersonId\`), KEY \`reach_invite_arrivals_channel_arrived_idx\` (\`channel\`, \`arrivedAt\`), KEY \`reach_invite_arrivals_arrived_person_idx\` (\`arrivedAt\`, \`canonicalPersonId\`), CONSTRAINT \`reach_invite_arrivals_person_fk\` FOREIGN KEY (\`canonicalPersonId\`) REFERENCES \`canonicalPeople\` (\`id\`) ON DELETE CASCADE ON UPDATE RESTRICT, CONSTRAINT \`reach_invite_arrivals_person_ck\` CHECK (\`canonicalPersonId\` > 0), CONSTRAINT \`reach_invite_arrivals_channel_ck\` CHECK (\`channel\` IN ('company_coverage_invite', 'personal_referral_invite')), CONSTRAINT \`reach_invite_arrivals_identity_ck\` CHECK ((\`channel\` = 'company_coverage_invite' AND \`role\` = 'referrer' AND \`roleEvidence\` = 'verified_work_email') OR (\`channel\` = 'personal_referral_invite' AND \`role\` = 'seeker' AND \`roleEvidence\` = 'verified_primary_email'))) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin` },
+  { table: "reachInviteChannelCoverage", createSql: `CREATE TABLE IF NOT EXISTS \`reachInviteChannelCoverage\` (\`channel\` VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`coveredFrom\` DATETIME(3) NULL, CONSTRAINT \`reach_invite_channel_coverage_pk\` PRIMARY KEY (\`channel\`), CONSTRAINT \`reach_invite_channel_coverage_channel_ck\` CHECK (\`channel\` IN ('company_coverage_invite', 'personal_referral_invite'))) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin` },
   // D-057 (0129): declaration metadata only. reconcileSchema executes SELECTs, never these CREATEs.
   { table: "identityEmailOwners", createSql: `CREATE TABLE IF NOT EXISTS identityEmailOwners (
     normalizedVerifiedEmail varchar(320) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
@@ -860,9 +1071,86 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   CONSTRAINT \`agent_referral_spends_units_ck\` CHECK (\`units\` IN (0, 1)),
   CONSTRAINT \`agent_referral_spends_json_ck\` CHECK (JSON_TYPE(\`acceptedCost\`) = 'OBJECT')
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  // ALERTS-migration (0147, D-455, D-475): saved job searches and the per-person, per-UTC-day digest receipts.
+  { table: "seekerJobAlerts", createSql: `CREATE TABLE IF NOT EXISTS seekerJobAlerts (
+  id INT NOT NULL AUTO_INCREMENT,
+  canonicalPersonId INT NOT NULL,
+  userId INT NOT NULL,
+  query VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  location VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  workMode ENUM('remote','hybrid','onsite') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  companySlug VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  paused BOOLEAN NOT NULL DEFAULT FALSE,
+  lastMatchedJobId INT NOT NULL DEFAULT 0,
+  lastDigestAt DATETIME(3) NULL,
+  createdAt DATETIME(3) NOT NULL,
+  updatedAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  KEY seekerJobAlerts_person_paused_idx (canonicalPersonId, paused),
+  KEY seekerJobAlerts_user_idx (userId),
+  CONSTRAINT seekerJobAlerts_person_fk FOREIGN KEY (canonicalPersonId) REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT seekerJobAlerts_user_fk FOREIGN KEY (userId) REFERENCES users (id) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin` },
+  { table: "seekerAlertDigestReceipts", createSql: `CREATE TABLE IF NOT EXISTS seekerAlertDigestReceipts (
+  id INT NOT NULL AUTO_INCREMENT,
+  canonicalPersonId INT NOT NULL,
+  utcDay CHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  itemCount INT NOT NULL,
+  status ENUM('leased','sent','failed') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  leaseOwner CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  leaseExpiresAt DATETIME(3) NULL,
+  createdAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY seekerAlertDigestReceipts_person_day_uq (canonicalPersonId, utcDay)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin` },
+  // ATS-CONFIRM-backend-ui (0163, D-179/D-475): one verified proof per accepted referral request, globally
+  // unique Message-ID replay digest, no raw message or parsed identity.
+  { table: "atsReferralProofs", createSql: `CREATE TABLE IF NOT EXISTS \`atsReferralProofs\` (
+  \`id\` INT NOT NULL AUTO_INCREMENT,
+  \`referralRequestId\` INT NOT NULL,
+  \`verified\` BOOLEAN NOT NULL DEFAULT true,
+  \`provider\` ENUM('greenhouse','lever','ashby','workday','smartrecruiters') NOT NULL,
+  \`headerTimestamp\` DATETIME(3) NOT NULL,
+  \`messageIdDigest\` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  \`createdAt\` DATETIME(3) NOT NULL,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY \`ats_referral_proofs_request_unique\` (\`referralRequestId\`),
+  UNIQUE KEY \`ats_referral_proofs_digest_unique\` (\`messageIdDigest\`),
+  CONSTRAINT \`ats_referral_proofs_request_fk\` FOREIGN KEY (\`referralRequestId\`) REFERENCES \`referralRequests\` (\`id\`) ON DELETE CASCADE,
+  CONSTRAINT \`ats_referral_proofs_digest_ck\` CHECK (CHAR_LENGTH(\`messageIdDigest\`) = 64)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
+  // TRUST-scoring-backend (0146, D-478 v1.1): private snapshot inputs and results, nullable fail-closed ratios.
+  { table: "trustScoreSnapshots", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "trustScoreSnapshots", column: "personId", definition: "INT NOT NULL" },
+  { table: "trustScoreSnapshots", column: "role", definition: "ENUM('referrer','seeker') NOT NULL" },
+  { table: "trustScoreSnapshots", column: "scoringVersion", definition: "INT NOT NULL" },
+  { table: "trustScoreSnapshots", column: "revision", definition: "INT NOT NULL" },
+  { table: "trustScoreSnapshots", column: "confirmedReferrals", definition: "INT NOT NULL" },
+  { table: "trustScoreSnapshots", column: "corroboratedInterviews", definition: "INT NOT NULL" },
+  { table: "trustScoreSnapshots", column: "offersOrHires", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "acceptedClaims", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "completedClaims", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "lapsedClaims", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "reviewedTotal", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "repliedWithin3Days", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "decidedRequests", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "waitingRequests", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "pitchReadinessScore", definition: "TINYINT NULL" },
+  { table: "trustScoreSnapshots", column: "interviewYieldPct", definition: "TINYINT NULL" },
+  { table: "trustScoreSnapshots", column: "perInterviewRatio", definition: "DECIMAL(8,1) NULL" },
+  { table: "trustScoreSnapshots", column: "completionRatePct", definition: "TINYINT NULL" },
+  { table: "trustScoreSnapshots", column: "timelyResponsePct", definition: "TINYINT NULL" },
+  { table: "trustScoreSnapshots", column: "referralAcceptancePct", definition: "TINYINT NULL" },
+  { table: "trustScoreSnapshots", column: "score", definition: "TINYINT NULL" },
+  { table: "trustScoreSnapshots", column: "band", definition: "ENUM('building_record','needs_check','establishing','strong_signal','standout') NOT NULL" },
+  { table: "trustScoreSnapshots", column: "checkLowInterviewYield", definition: "TINYINT(1) NOT NULL" },
+  { table: "trustScoreSnapshots", column: "checkHighClaimLapse", definition: "TINYINT(1) NOT NULL" },
+  { table: "trustScoreSnapshots", column: "checkLowTimelyReply", definition: "TINYINT(1) NOT NULL" },
+  { table: "trustScoreSnapshots", column: "checkWeakPitchReadiness", definition: "TINYINT(1) NOT NULL" },
+  { table: "trustScoreSnapshots", column: "computedAt", definition: "DATETIME(3) NOT NULL" },
   // SHARE-storage (0134, 0160): signed existing parents, binary ASCII keys, explicit UTC milliseconds.
   { table: "requestShareQuotas", column: "canonicalPersonId", definition: "INT NOT NULL" },
   { table: "requestShareQuotas", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
@@ -880,6 +1168,68 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "requestSharePublications", column: "companyId", definition: "INT NOT NULL" },
   { table: "requestSharePublications", column: "publicationDigest", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
   { table: "requestSharePublications", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
+  // DRIVE-backend (0139, D-177 / D-476): exact migrated columns.
+  { table: "referralDrives", column: "id", definition: "INT UNSIGNED NOT NULL AUTO_INCREMENT" },
+  { table: "referralDrives", column: "slug", definition: "VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralDrives", column: "canonicalPersonId", definition: "INT NOT NULL" },
+  { table: "referralDrives", column: "operationId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralDrives", column: "companyDomain", definition: "VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralDrives", column: "title", definition: "VARCHAR(180) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "referralDrives", column: "teamSummary", definition: "VARCHAR(2000) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "referralDrives", column: "state", definition: "ENUM('active','closed','expired') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "referralDrives", column: "publishAttestation", definition: "TINYINT UNSIGNED NOT NULL" },
+  { table: "referralDrives", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "referralDrives", column: "publishedAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "referralDrives", column: "expiresAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "referralDrives", column: "closedAt", definition: "DATETIME(3) NULL" },
+  { table: "referralDriveRoles", column: "id", definition: "INT UNSIGNED NOT NULL AUTO_INCREMENT" },
+  { table: "referralDriveRoles", column: "driveId", definition: "INT UNSIGNED NOT NULL" },
+  { table: "referralDriveRoles", column: "position", definition: "TINYINT UNSIGNED NOT NULL" },
+  { table: "referralDriveRoles", column: "title", definition: "VARCHAR(180) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "referralDriveRoles", column: "provenance", definition: "ENUM('career_portal_confirmed','employee_shared') CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralDriveRoles", column: "roleUrl", definition: "VARCHAR(2048) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "referralDriveCoHosts", column: "driveId", definition: "INT UNSIGNED NOT NULL" },
+  { table: "referralDriveCoHosts", column: "canonicalPersonId", definition: "INT NOT NULL" },
+  { table: "referralDriveCoHosts", column: "verifiedDomain", definition: "VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralDriveCoHosts", column: "joinedAt", definition: "DATETIME(3) NOT NULL" },
+  // CIRCLE-backend (0165, D-476): exact migrated columns.
+  { table: "referralCircles", column: "id", definition: "INT UNSIGNED NOT NULL AUTO_INCREMENT" },
+  { table: "referralCircles", column: "name", definition: "VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "referralCircles", column: "kind", definition: "ENUM('friends','alumni','cohort','community','layoff_pod') CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralCircles", column: "ownerCanonicalPersonId", definition: "INT NOT NULL" },
+  { table: "referralCircles", column: "operationId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralCircles", column: "inviteCodeHash", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "referralCircles", column: "inviteRevokedAt", definition: "DATETIME(3) NULL" },
+  { table: "referralCircles", column: "inviteOperationId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "referralCircles", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "referralCircles", column: "updatedAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "referralCircleMembers", column: "circleId", definition: "INT UNSIGNED NOT NULL" },
+  { table: "referralCircleMembers", column: "canonicalPersonId", definition: "INT NOT NULL" },
+  { table: "referralCircleMembers", column: "role", definition: "ENUM('owner','member') CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralCircleMembers", column: "joinOperationId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralCircleMembers", column: "leaveOperationId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "referralCircleMembers", column: "joinedAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "referralCircleMembers", column: "leftAt", definition: "DATETIME(3) NULL" },
+  // REFERRAL-proof-link (0170, D-556/D-558/D-569): exact migrated columns.
+  { table: "referralProofLinks", column: "id", definition: "INT UNSIGNED NOT NULL AUTO_INCREMENT" },
+  { table: "referralProofLinks", column: "requestId", definition: "INT NOT NULL" },
+  { table: "referralProofLinks", column: "companyId", definition: "INT NOT NULL" },
+  { table: "referralProofLinks", column: "companyName", definition: "VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "referralProofLinks", column: "roleTitle", definition: "VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "referralProofLinks", column: "referralStage", definition: "ENUM('accepted','referred') CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralProofLinks", column: "referralAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "referralProofLinks", column: "seekerCanonicalPersonId", definition: "INT NOT NULL" },
+  { table: "referralProofLinks", column: "referrerCanonicalPersonId", definition: "INT NOT NULL" },
+  { table: "referralProofLinks", column: "createdByCanonicalPersonId", definition: "INT NOT NULL" },
+  { table: "referralProofLinks", column: "operationId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralProofLinks", column: "tokenHash", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralProofLinks", column: "liveRequestKey", definition: "VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "referralProofLinks", column: "state", definition: "ENUM('awaiting_consent','active','revoked','expired') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "referralProofLinks", column: "seekerConsentAt", definition: "DATETIME(3) NULL" },
+  { table: "referralProofLinks", column: "referrerConsentAt", definition: "DATETIME(3) NULL" },
+  { table: "referralProofLinks", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "referralProofLinks", column: "expiresAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "referralProofLinks", column: "revokedAt", definition: "DATETIME(3) NULL" },
   ...GROUP_PLAN_COLUMNS,
   ...boardDiscoverySchema.flatMap(table => table.columns),
   // 0136: declaration/readiness only; reconciliation never executes DDL.
@@ -962,6 +1312,13 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "reachCollectionDays", column: "hashKeyEpoch", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL" },
   { table: "reachCollectionDays", column: "distinctState", definition: "ENUM('ok', 'unavailable') NOT NULL" },
   { table: "reachCollectionDays", column: "startedAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "reachInviteArrivals", column: "canonicalPersonId", definition: "INT NOT NULL" },
+  { table: "reachInviteArrivals", column: "channel", definition: "VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachInviteArrivals", column: "role", definition: "VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachInviteArrivals", column: "roleEvidence", definition: "VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachInviteArrivals", column: "arrivedAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "reachInviteChannelCoverage", column: "channel", definition: "VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "reachInviteChannelCoverage", column: "coveredFrom", definition: "DATETIME(3) NULL" },
   // SEO-company-migration (0133): SELECT-only readiness requires the complete storage tuple.
   { table: "companySeoSnapshots", column: "domain", definition: "varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
   { table: "companySeoSnapshots", column: "companyId", definition: "int NULL" },
@@ -1088,6 +1445,10 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "resumeUploadSessions", column: "permanentStorageKey", definition: "VARCHAR(1024) NULL" },
   { table: "referralAttachments", column: "uploadSessionId", definition: "VARCHAR(64) NULL" },
   { table: "referralRequests", column: "idempotencyKey", definition: "VARCHAR(64) NULL" },
+  // 0167 (FIRSTVISIT-packet-contact): accepted-view-only seeker contact fields, nullable.
+  { table: "referralRequests", column: "contactEmail", definition: "VARCHAR(320) NULL" },
+  { table: "referralRequests", column: "contactPhone", definition: "VARCHAR(40) NULL" },
+  { table: "referralRequests", column: "contactLinkedIn", definition: "VARCHAR(500) NULL" },
   { table: "referralRequests", column: "requestFingerprint", definition: "VARCHAR(64) NULL" },
   { table: "referralRequests", column: "debitTransactionId", definition: "INT NULL" },
   { table: "tokenTransactions", column: "source", definition: "VARCHAR(40) NULL" },
@@ -1160,6 +1521,11 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   // subtag. Both nullable; null means behaviour exactly as before.
   { table: "accountPreferences", column: "language", definition: "VARCHAR(16) NULL" },
   { table: "accountPreferences", column: "signupLanguage", definition: "VARCHAR(16) NULL" },
+  // GIVING-card (0169, D-557): opt-in public giving record, off by default; flags retained on rollback.
+  { table: "accountPreferences", column: "givingCardEnabled", definition: "TINYINT(1) NOT NULL DEFAULT 0" },
+  { table: "accountPreferences", column: "givingCardShowOnLink", definition: "TINYINT(1) NOT NULL DEFAULT 1" },
+  { table: "accountPreferences", column: "givingCardShowOnLinkedIn", definition: "TINYINT(1) NOT NULL DEFAULT 1" },
+  { table: "accountPreferences", column: "givingCardShowBesideName", definition: "TINYINT(1) NOT NULL DEFAULT 1" },
   { table: "bandedReferralBalances", column: "userId", definition: "INT NOT NULL" },
   { table: "bandedReferralBalances", column: "level", definition: "ENUM('early','mid','senior','executive') NOT NULL" },
   { table: "bandedReferralBalances", column: "includedRemaining", definition: "INT UNSIGNED NOT NULL DEFAULT 0" },
@@ -1295,11 +1661,43 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "agentReferralSpends", column: "failureReason", definition: "VARCHAR(255) NULL" },
   { table: "agentReferralSpends", column: "createdAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
   { table: "agentReferralSpends", column: "updatedAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
+  // ALERTS-migration (0147, D-455, D-475): two additive tables with binary UTF-8 text and caller-supplied UTC ms.
+  { table: "seekerJobAlerts", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "seekerJobAlerts", column: "canonicalPersonId", definition: "INT NOT NULL" },
+  { table: "seekerJobAlerts", column: "userId", definition: "INT NOT NULL" },
+  { table: "seekerJobAlerts", column: "query", definition: "VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "seekerJobAlerts", column: "location", definition: "VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "seekerJobAlerts", column: "workMode", definition: "ENUM('remote','hybrid','onsite') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "seekerJobAlerts", column: "companySlug", definition: "VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "seekerJobAlerts", column: "paused", definition: "TINYINT(1) NOT NULL DEFAULT 0" },
+  { table: "seekerJobAlerts", column: "lastMatchedJobId", definition: "INT NOT NULL DEFAULT 0" },
+  { table: "seekerJobAlerts", column: "lastDigestAt", definition: "DATETIME(3) NULL" },
+  { table: "seekerJobAlerts", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "seekerJobAlerts", column: "updatedAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "seekerAlertDigestReceipts", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "seekerAlertDigestReceipts", column: "canonicalPersonId", definition: "INT NOT NULL" },
+  { table: "seekerAlertDigestReceipts", column: "utcDay", definition: "CHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "seekerAlertDigestReceipts", column: "itemCount", definition: "INT NOT NULL" },
+  { table: "seekerAlertDigestReceipts", column: "status", definition: "ENUM('leased','sent','failed') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "seekerAlertDigestReceipts", column: "leaseOwner", definition: "CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "seekerAlertDigestReceipts", column: "leaseExpiresAt", definition: "DATETIME(3) NULL" },
+  { table: "seekerAlertDigestReceipts", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
+  // ATS-CONFIRM-backend-ui (0163, D-179/D-475).
+  { table: "atsReferralProofs", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "atsReferralProofs", column: "referralRequestId", definition: "INT NOT NULL" },
+  { table: "atsReferralProofs", column: "verified", definition: "BOOLEAN NOT NULL DEFAULT true" },
+  { table: "atsReferralProofs", column: "provider", definition: "ENUM('greenhouse','lever','ashby','workday','smartrecruiters') NOT NULL" },
+  { table: "atsReferralProofs", column: "headerTimestamp", definition: "DATETIME(3) NOT NULL" },
+  { table: "atsReferralProofs", column: "messageIdDigest", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "atsReferralProofs", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
 ];
 
 // Required index metadata for OTP and replay contracts; validation never writes.
 // Keep in sync with drizzle/schema.ts and immutable deploy migrations.
 export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: string; nonUnique?: boolean; type?: "BTREE" | "FULLTEXT" }> = [
+  // TRUST-scoring-backend (0146, D-478 v1.1): one snapshot per person and role.
+  { table: "trustScoreSnapshots", name: "PRIMARY", columns: "`id`" },
+  { table: "trustScoreSnapshots", name: "trust_snapshot_person_role_uq", columns: "`personId`,`role`" },
   // SHARE-storage (0134, 0160): independent hash/active/replay keys and rolling-generation scan.
   { table: "requestShareQuotas", name: "PRIMARY", columns: "`canonicalPersonId`" },
   { table: "requestShareLinks", name: "PRIMARY", columns: "`id`" },
@@ -1310,6 +1708,35 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "requestShareLinks", name: "requestShareLinks_request_idx", columns: "`requestId`,`id`", nonUnique: true },
   { table: "requestShareLinks", name: "requestShareLinks_expiry_idx", columns: "`state`,`expiresAt`,`id`", nonUnique: true },
   { table: "requestSharePublications", name: "PRIMARY", columns: "`linkId`" },
+  // DRIVE-backend (0139, D-177 / D-476): exact migrated keys.
+  { table: "referralDrives", name: "PRIMARY", columns: "`id`" },
+  { table: "referralDrives", name: "referralDrives_slug_uq", columns: "`slug`" },
+  { table: "referralDrives", name: "referralDrives_operation_uq", columns: "`canonicalPersonId`,`operationId`" },
+  { table: "referralDrives", name: "referralDrives_domain_state_idx", columns: "`companyDomain`,`state`,`expiresAt`,`id`", nonUnique: true },
+  { table: "referralDrives", name: "referralDrives_person_idx", columns: "`canonicalPersonId`,`createdAt`,`id`", nonUnique: true },
+  { table: "referralDriveRoles", name: "PRIMARY", columns: "`id`" },
+  { table: "referralDriveRoles", name: "referralDriveRoles_drive_pos_uq", columns: "`driveId`,`position`" },
+  { table: "referralDriveCoHosts", name: "PRIMARY", columns: "`driveId`,`canonicalPersonId`" },
+  { table: "referralDriveCoHosts", name: "referralDriveCoHosts_person_idx", columns: "`canonicalPersonId`,`joinedAt`,`driveId`", nonUnique: true },
+  // CIRCLE-backend (0165, D-476): exact migrated keys.
+  { table: "referralCircles", name: "PRIMARY", columns: "`id`" },
+  { table: "referralCircles", name: "referralCircles_operation_uq", columns: "`ownerCanonicalPersonId`,`operationId`" },
+  { table: "referralCircles", name: "referralCircles_invite_uq", columns: "`inviteCodeHash`" },
+  { table: "referralCircles", name: "referralCircles_owner_idx", columns: "`ownerCanonicalPersonId`,`createdAt`,`id`", nonUnique: true },
+  { table: "referralCircleMembers", name: "PRIMARY", columns: "`circleId`,`canonicalPersonId`" },
+  { table: "referralCircleMembers", name: "referralCircleMembers_join_uq", columns: "`canonicalPersonId`,`joinOperationId`" },
+  { table: "referralCircleMembers", name: "referralCircleMembers_leave_uq", columns: "`canonicalPersonId`,`leaveOperationId`" },
+  { table: "referralCircleMembers", name: "referralCircleMembers_circle_idx", columns: "`circleId`,`leftAt`,`joinedAt`,`canonicalPersonId`", nonUnique: true },
+  { table: "referralCircleMembers", name: "referralCircleMembers_person_idx", columns: "`canonicalPersonId`,`leftAt`,`circleId`", nonUnique: true },
+  // REFERRAL-proof-link (0170, D-556/D-558/D-569): exact migrated keys.
+  { table: "referralProofLinks", name: "PRIMARY", columns: "`id`" },
+  { table: "referralProofLinks", name: "referralProofLinks_tokenHash_uq", columns: "`tokenHash`" },
+  { table: "referralProofLinks", name: "referralProofLinks_liveRequest_uq", columns: "`liveRequestKey`" },
+  { table: "referralProofLinks", name: "referralProofLinks_operation_uq", columns: "`createdByCanonicalPersonId`,`operationId`" },
+  { table: "referralProofLinks", name: "referralProofLinks_request_idx", columns: "`requestId`,`id`", nonUnique: true },
+  { table: "referralProofLinks", name: "referralProofLinks_seeker_idx", columns: "`seekerCanonicalPersonId`,`createdAt`,`id`", nonUnique: true },
+  { table: "referralProofLinks", name: "referralProofLinks_referrer_idx", columns: "`referrerCanonicalPersonId`,`createdAt`,`id`", nonUnique: true },
+  { table: "referralProofLinks", name: "referralProofLinks_expiry_idx", columns: "`state`,`expiresAt`,`id`", nonUnique: true },
   ...GROUP_PLAN_INDEXES,
   ...boardDiscoverySchema.flatMap(table => table.indexes),
   // JOBS-search-scale-migration (0155): the title FULLTEXT index keeps its explicit type; the dedupe lookup is ordinary.
@@ -1353,6 +1780,10 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "reachDailySearchers", name: "PRIMARY", columns: "`dayUtc`,`companyKey`,`searcherHash`" },
   { table: "reachDailySearchers", name: "reach_daily_searchers_day_hash_idx", columns: "`dayUtc`,`searcherHash`", nonUnique: true },
   { table: "reachCollectionDays", name: "PRIMARY", columns: "`dayUtc`" },
+  { table: "reachInviteArrivals", name: "PRIMARY", columns: "`canonicalPersonId`" },
+  { table: "reachInviteArrivals", name: "reach_invite_arrivals_channel_arrived_idx", columns: "`channel`,`arrivedAt`", nonUnique: true },
+  { table: "reachInviteArrivals", name: "reach_invite_arrivals_arrived_person_idx", columns: "`arrivedAt`,`canonicalPersonId`", nonUnique: true },
+  { table: "reachInviteChannelCoverage", name: "PRIMARY", columns: "`channel`" },
   // D-057 (0129): primary/unique ownership and operation keys plus scoped readers.
   { table: "identityEmailOwners", name: "PRIMARY", columns: "`normalizedVerifiedEmail`" },
   { table: "identityEmailOwners", name: "identity_email_owners_person_idx", columns: "`canonicalPersonId`", nonUnique: true },
@@ -1459,6 +1890,10 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "referrerStepUps", name: "referrer_step_ups_proof_idx", columns: "`userId`,`sessionKeyHash`,`purpose`,`verifiedAt`", nonUnique: true },
   // D-047 (0095): the coverage-delivery sweep scans held asks by this clock.
   { table: "referralRequests", name: "referral_requests_coverage_held_idx", columns: "`coverageHeldAt`", nonUnique: true },
+  // SEEKER-wait-index-migration (0166, D-438 §10.1): additive reporting indexes; the visibility-leading
+  // request index and the action/time-leading event index.
+  { table: "referralRequests", name: "referral_requests_coverage_visible_idx", columns: "`coverageVisibleAt`,`id`", nonUnique: true },
+  { table: "referralTransitionEvents", name: "referral_transition_action_created_idx", columns: "`action`,`createdAt`,`referralRequestId`", nonUnique: true },
   // Task 13 (0105): the pieces pinned to one ask, read in the order the seeker chose.
   { table: "askCosts", name: "ask_costs_request_unique", columns: "`referralRequestId`" },
   { table: "seekerLevels", name: "seeker_levels_user_unique", columns: "`userId`" },
@@ -1521,6 +1956,16 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "agentReferralSpends", name: "agent_referral_spends_grant_idx", columns: "`grantId`,`createdAt`", nonUnique: true },
   { table: "agentReferralSpends", name: "agent_referral_spends_user_idx", columns: "`userId`,`createdAt`", nonUnique: true },
   { table: "agentReferralSpends", name: "agent_referral_spends_approval_idx", columns: "`approvalId`", nonUnique: true },
+  // ALERTS-migration (0147, D-455, D-475).
+  { table: "seekerJobAlerts", name: "PRIMARY", columns: "`id`" },
+  { table: "seekerJobAlerts", name: "seekerJobAlerts_person_paused_idx", columns: "`canonicalPersonId`,`paused`", nonUnique: true },
+  { table: "seekerJobAlerts", name: "seekerJobAlerts_user_idx", columns: "`userId`", nonUnique: true },
+  { table: "seekerAlertDigestReceipts", name: "PRIMARY", columns: "`id`" },
+  { table: "seekerAlertDigestReceipts", name: "seekerAlertDigestReceipts_person_day_uq", columns: "`canonicalPersonId`,`utcDay`" },
+  // ATS-CONFIRM-backend-ui (0163, D-179/D-475).
+  { table: "atsReferralProofs", name: "PRIMARY", columns: "`id`" },
+  { table: "atsReferralProofs", name: "ats_referral_proofs_request_unique", columns: "`referralRequestId`" },
+  { table: "atsReferralProofs", name: "ats_referral_proofs_digest_unique", columns: "`messageIdDigest`" },
 ];
 
 // Foreign keys the running code relies on. Unlike tables and columns, a FK is
@@ -1535,11 +1980,28 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
 // pass and would sit at /api/health/ready 503 forever. Nothing reads the column.
 // The live table it implies is undocumented source/prod drift, not a requirement.
 export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; referencedTable: string; referencedColumn: string }> = [
+  // TRUST-scoring-backend (0146, D-478 v1.1): erasing a canonical person cascades their private snapshots.
+  { table: "trustScoreSnapshots", column: "personId", referencedTable: "canonicalPeople", referencedColumn: "id" },
   // SHARE-storage (0134, 0160): RESTRICT preserves canonical ownership and operation receipts.
   { table: "requestShareQuotas", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
   { table: "requestShareLinks", column: "requestId", referencedTable: "referralRequests", referencedColumn: "id" },
   { table: "requestShareLinks", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
   { table: "requestSharePublications", column: "linkId", referencedTable: "requestShareLinks", referencedColumn: "id" },
+  // DRIVE-backend (0139, D-177 / D-476): RESTRICT preserves canonical authorship and co-host identity.
+  { table: "referralDrives", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "referralDriveRoles", column: "driveId", referencedTable: "referralDrives", referencedColumn: "id" },
+  { table: "referralDriveCoHosts", column: "driveId", referencedTable: "referralDrives", referencedColumn: "id" },
+  { table: "referralDriveCoHosts", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  // CIRCLE-backend (0165, D-476): RESTRICT preserves canonical ownership and membership.
+  { table: "referralCircles", column: "ownerCanonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "referralCircleMembers", column: "circleId", referencedTable: "referralCircles", referencedColumn: "id" },
+  { table: "referralCircleMembers", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  // REFERRAL-proof-link (0170, D-556/D-558/D-569): RESTRICT preserves request, company and consent ownership.
+  { table: "referralProofLinks", column: "requestId", referencedTable: "referralRequests", referencedColumn: "id" },
+  { table: "referralProofLinks", column: "companyId", referencedTable: "companies", referencedColumn: "id" },
+  { table: "referralProofLinks", column: "seekerCanonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "referralProofLinks", column: "referrerCanonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "referralProofLinks", column: "createdByCanonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
   ...GROUP_PLAN_FOREIGN_KEYS,
   ...boardDiscoverySchema.flatMap(table => table.foreignKeys),
   // OPEN-schema (0131): signed existing parent keys, no cascades.
@@ -1654,6 +2116,11 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   { table: "agentReferralSpends", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "agentReferralSpends", column: "grantId", referencedTable: "seekerAgentGrants", referencedColumn: "id" },
   { table: "agentReferralSpends", column: "approvalId", referencedTable: "assistantApprovals", referencedColumn: "id" },
+  // ALERTS-migration (0147, D-455, D-475): the person owns saved searches; deleting an account removes its rows.
+  { table: "seekerJobAlerts", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "seekerJobAlerts", column: "userId", referencedTable: "users", referencedColumn: "id" },
+  // ATS-CONFIRM-backend-ui (0163, D-179/D-475).
+  { table: "atsReferralProofs", column: "referralRequestId", referencedTable: "referralRequests", referencedColumn: "id" },
 ];
 
 // The admin trigger chooses when SELECT-only schema validation runs.

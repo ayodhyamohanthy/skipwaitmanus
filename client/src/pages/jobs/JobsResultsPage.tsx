@@ -12,15 +12,28 @@ import { fetchJobById, fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, prepareJob
 import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { applySeo } from "@/lib/seo";
 import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
+import BestBets from "@/components/home/BestBets";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
+import { useWallJobMarkers } from "@/lib/wallJobMarkers";
+import { wallJobAskHref } from "@shared/wallJobMarker";
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
 
 /** ALERTS-ui: the /jobs filters an alert keeps (title, location, work mode) and the ones it names as not kept. */
 export function jobsAlertFilters(filters: Filters) {
-  const omitted = [filters.level ? "level" : null, filters.function ? "function" : null, filters.posted ? "date posted" : null]
+  const omitted = [
+    filters.company?.length ? "company" : null,
+    filters.level ? "level" : null,
+    filters.function ? "function" : null,
+    filters.posted ? "date posted" : null,
+    filters.employmentType ? "employment type" : null,
+    filters.industry ? "industry" : null,
+    filters.postedSalary ? "posted salary" : null,
+    filters.referrer ? "verified referrer" : null,
+    filters.sort && filters.sort !== "newest" ? "sort" : null,
+  ]
     .filter((name): name is string => name !== null);
   return { query: filters.q, location: filters.location ?? null, workMode: filters.workMode ?? null, omitted };
 }
@@ -63,6 +76,8 @@ export default function JobsResultsPage() {
   });
   const first = results.data?.pages[0];
   const jobs = Array.from(new Map(results.data?.pages.flatMap(page => page.jobs).map(job => [job.id, job]) ?? []).values());
+  // WALL-job-marker (D-568): live verified-employee posts for the listed posting links, matched by link.
+  const jobMarkers = useWallJobMarkers(jobs.map(job => job.applyUrl));
   // A link to one role carries an id the loaded page may not hold: ask for that role directly rather than telling a
   // visitor (or a crawler) the job is not here. 404 keeps the existing "not in these results" message.
   const listedJob = nav.selectedId === null ? undefined : jobs.find(job => job.id === nav.selectedId);
@@ -90,11 +105,14 @@ export default function JobsResultsPage() {
   };
   const request = (job: JobsResultsJob) => {
     if (nav.filters.q.trim()) recordReach({ kind: "directory", slug: job.companySlug });
+    // A job with a live post asks through that post (its first look, or the poster alone with rules).
+    const opportunityId = jobMarkers.get(job.applyUrl);
+    if (opportunityId !== undefined) { go(wallJobAskHref(opportunityId, job.applyUrl)); return; }
     try { prepareJobsResultsReferral(job.applyUrl); go("/start"); }
     catch (error) { setNotice(error instanceof Error ? error.message : "We could not prepare this referral request. Please try again."); }
   };
   const retry = () => { if (online) void (results.isFetchNextPageError ? results.fetchNextPage() : results.refetch()); };
-  const reset = () => changeFilters({ q: "", location: undefined });
+  const reset = () => changeFilters({ q: "", location: undefined, industry: undefined });
   const paused = !online || results.fetchStatus === "paused";
   const account = isSignedIn ? <a href={GOAL_NAV.asks.href} className="text-g-ink hover:underline">{GOAL_NAV.asks.label}</a> : <GoalButton size="sm" variant="ghost" onClick={() => openSignIn()}>Sign in</GoalButton>;
 
@@ -104,6 +122,7 @@ export default function JobsResultsPage() {
         <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">Compare jobs and referral options.</p>
       </header>
+      <BestBets />
       <JobsResultsFilters filters={nav.filters} facets={first?.facets} desktop={desktop} onChange={changeFilters} onPaste={paste} />
       {defaulted && nav.filters.location === defaulted ? <p data-testid="jobs-location-default" className="mt-3 text-g-meta text-g-ink-2">
         Showing jobs in {defaulted}, {preferredSource === "network" ? "from your internet connection's country" : "your saved location"}.{" "}

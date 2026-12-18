@@ -75,3 +75,49 @@ Receiver implementation uses the existing Goal screens and preview service. Exte
 - EXTENSION-handoff: in progress — Codex GPT-6 · fc68 — takeover 2026-12-06 — branch `agent/queue/extension-handoff`, HEAD `1432ad5b5` (`main` `5b99fa4c7` integrated); inherited outcome is documentation-only scope for direct `/ask?jobUrl=`, with no runtime implementation delivered. This step updates the packet and this task's decision-sync stamp only; implementation, tests and live acceptance remain unverified.
 - EXTENSION-handoff: in progress — GPT-6.1 Sol · dbca — 2026-12-06 — takeover preserves the documentation-only carrier; main `92e826703` integrated at `7c5d62989`; sanitized URL admission and existing-flow prefill implemented, focused/browser/required-CI/live evidence pending.
 - EXTENSION-handoff: in progress — GPT-6.1 Sol · 7881 — 2026-12-07 — [PR #2264](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2264) retains its source and integrates main `cef38ab7a`; 200 focused/caller/doc tests pass, including eight-second timeout and keyboard retry focus. Seven local Chromium cases pass at 1280/390/320 using a real public preview, with no ready-state page error or overflow; token audit/detector pass. Scope-check could not execute (`git ENOBUFS`); exact required CI and canonical acceptance remain unverified. Packaging/store acceptance stays separate.
+- EXTENSION rows: todo — Claude Code (cloud session) — 2026-12-17 — D-542 amends D-487: EXTENSION-handoff, EXTENSION-mv3-package and EXTENSION-refer-me build now (D-428: build first, pay at push); EXTENSION-store-publish stays owner for the $5 Chrome Web Store fee and the submission.
+- EXTENSION-refer-me: done — Claude Sonnet 4.5 · b607 — 2026-12-17 — branch agent/queue/extension-refer-me; real unpacked Chromium run, popup job/fallback captures, live `/start` receiver and store kit (§4).
+- EXTENSION-refer-me: historical carrier — DeepSeek v4.1 Flash · 6f7a — 2026-12-17 — branch agent/queue/extension-refer-me at main `ad6ad79c0`; read `docs/BRIEF.md`, `docs/PSYCHOLOGY.md`, decisions through D-545, this packet, and the dependency runtime already on main (`extension/`, `scripts/build-extension.mjs`, `shared/extensionHandoff.ts`, `client/src/lib/askPrefill.ts`; the two child rows are still `todo`). Plan: build the package, load it unpacked in Chromium, exercise a real public job posting → popup → live `/start?jobUrl=…&src=ext` resolution, capture popup and receiver screenshots at 1280/390 into `design/goal-ui/captures/extension-refer-me/`, and write the exact store listing plus the one-step founder upload checklist. No runtime, switch, price or legal change.
+
+
+## 4. QA execution record and store kit (Claude Sonnet 4.5 · b607, December 17, 2026)
+
+**Read receipt:** main `184c3f453`; `docs/BRIEF.md`, `docs/PSYCHOLOGY.md`, instructions and decisions through D-545, this packet and the dependency runtime on main (`extension/`, `scripts/build-extension.mjs`, `shared/extensionHandoff.ts`, `client/src/lib/askPrefill.ts`). The picker took over the quiet half-built carrier; the earlier session's untracked screenshots stayed in its own worktree and were not used. No runtime, switch, price or legal change.
+
+**Package:** `node scripts/build-extension.mjs` rebuilt `dist/extension/` and `dist/skipwait-refer-me-mv3.zip` (109,235 bytes; SHA-256 `672c7d897e1a09d3f806de0f6a00682af963dccfd47764be4df62d5db8c2fde5`). The ZIP holds only `manifest.json` (814 B), `popup.html` (2,365 B), `popup.css` (4,023 B), `popup.js` (406,995 B) and the four icons. The manifest asks only `permissions: ["activeTab"]` with no `host_permissions`, content scripts or background worker.
+
+**Unpacked Chromium run:** Playwright 1.62.1, Chromium 151.0.7922.34 (`channel: "chromium"`, new headless). The exact built package loaded via `--load-extension` (extension ID derived from its folder) and opened a real public job posting on a permitted provider: `https://job-boards.greenhouse.io/anthropic/jobs/5456619008` — "Job Application for 3P Revenue Accounting & Reporting at Anthropic". With the job tab active in its window, the real action popup opened through `chrome.action.openPopup({ windowId })`. Chromium does not grant `activeTab` to a programmatically opened popup (Chromium issue 399391539; w3c/webextensions#1149), and Playwright cannot click the browser toolbar, so the real popup showed its honest fallback: "No job link on this tab." The toolbar-click grant itself is **not verified** here.
+
+**Popup job state:** the built `popup.html`, `popup.css` and `popup.js` rendered at 384×620 in Chromium with a test-only harness copy that supplies the active tab's URL through `window.browser.tabs.query` (the shipped ZIP is untouched). It shows "This posting is ready for SkipWait.", `JOB POSTING ON THIS TAB`, `job-boards.greenhouse.io/anthropic/jobs/5456619008`, "Review it on SkipWait before anything is sent.", the black "Request a referral on SkipWait" commit, the Alt+Shift+R hint and the privacy line ("Reads only this tab's URL when you click. Nothing is stored or tracked."). Viewport, client and scroll widths are equal (overflow 0). Clicking the commit called `chrome.tabs.create` with exactly `https://skipwait.me/start?jobUrl=https%3A%2F%2Fjob-boards.greenhouse.io%2Fanthropic%2Fjobs%2F5456619008&src=ext`. The fallback state ("No job link on this tab.", "Search companies on SkipWait") renders at the same size with overflow 0.
+
+**Live receiver:** that exact URL opened in a clean Chromium profile on the live site at 1280×800 and 390×844. The Target Role URL field holds `https://job-boards.greenhouse.io/anthropic/jobs/5456619008` and the page resolves "Company identified: Anthropic · 3P Revenue Accounting & Reporting" with no page errors. This is a signed-out public receiver check, not a signed-in request or referral outcome.
+
+**Captures:** [popup-384.png](../../design/goal-ui/captures/extension-refer-me/popup-384.png) (built popup, job state) · [popup-fallback-384.png](../../design/goal-ui/captures/extension-refer-me/popup-fallback-384.png) · [receiver-1280.png](../../design/goal-ui/captures/extension-refer-me/receiver-1280.png) · [receiver-390.png](../../design/goal-ui/captures/extension-refer-me/receiver-390.png) · [promo-1280x800.png](../../design/goal-ui/captures/extension-refer-me/promo-1280x800.png) (composed 1280×800 store promo from the real popup capture and the extension's own copy; not a raw browser screenshot).
+
+**Chrome Web Store listing (paste verbatim):**
+
+- **Name:** Refer me on SkipWait
+- **Short description (132 characters max, 116 used):** Open any job posting in SkipWait with the link already filled in. Reads only this tab's URL when you click.
+- **Category:** Productivity
+- **Single purpose:** Open SkipWait's referral request page with the job link from the tab you clicked Refer me on already filled in.
+- **Detailed description:**
+
+  > Open a job posting on a company careers site or job board, click the SkipWait Refer me toolbar button, and SkipWait starts your referral request with that exact link already filled in.
+  >
+  > - Reads only this tab's URL when you click. Nothing runs in the background.
+  > - No host permissions and no content scripts.
+  > - Nothing is stored or tracked.
+  > - Keyboard shortcut: Alt+Shift+R (Option+Shift+R on Mac).
+  > - On other tabs it points you to Search companies on SkipWait.
+  >
+  > SkipWait matches your link privately to the company and role so you can review it before anything is sent. A match is not a referral: employees choose whether to help.
+- **Permission justification — `activeTab`:** Temporary access to the active tab's URL only when the person clicks Refer me, so the popup can show the host and path and open SkipWait with that job link prefilled. Access ends when they navigate away or close the tab.
+- **Remote code:** No.
+- **Data usage:** The extension does not collect or transmit user data. The popup reads only the active tab's URL when clicked and opens skipwait.me in a new tab.
+- **Assets to upload:** `promo-1280x800.png` (1280×800 promo) and `popup-384.png` (screenshot).
+
+**Single-step founder upload checklist (`EXTENSION-store-publish`, `owner`):**
+
+1. Sign in at https://chrome.google.com/webstore/devconsole with the company Google account, pay the one-time $5 USD developer registration fee (https://developer.chrome.com/docs/webstore/register), create the item "Refer me on SkipWait", upload `dist/skipwait-refer-me-mv3.zip` (SHA-256 `672c7d897e1a09d3f806de0f6a00682af963dccfd47764be4df62d5db8c2fde5`), paste the listing above, upload the promo and screenshot, set visibility Public and submit for review.
+
+**Not verified here:** a real toolbar click granting `activeTab`, the Firefox target build and store review acceptance; the upload/fee stays with the founder. Required CI on this exact head and the red-main landing hold remain.
