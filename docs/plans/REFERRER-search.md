@@ -229,6 +229,8 @@ required CI and production application/checksum/schema/readiness remain unverifi
 
 ## Status
 
+RSEARCH-seeker-ui: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 5dca — 2026-12-18 — branch agent/queue/rsearch-seeker-ui
+
 RSEARCH-api: done — 5111bcf9f — DeepSeek V4.1 Flash · e03e — 2026-12-17 — branch agent/queue/rsearch-api: salvaged ZCode · 674a's uncommitted service/routes/tests/models; wired `registerReferrerSearchRoutes` in server entry (work-email session + D-141/D-443 agent bearer under the agent portal gate), registered `referrer-search-weekly-note` and `referrer-search-expiry` in the scheduled registry, five Drizzle tables added; focused suites 129/129 + build/typecheck/static gates pass; full local suite green except three macOS-only process tests (branchHygiene/syncClone/syncTidy). Landing held while live release is red (D-212); REFERRER_SEARCH_ENABLED stays false.
 
 PRIVACY-azure-processor: Claude Code (cloud session) — 2026-12-16 — D-527: the owner approved the processor clause from the review above; it is added after the Cloudflare clause in `/privacy` §05, `updated` 16 Dec 2026, pinned in `trustPrivacy.test.tsx`. Live text follows the web deploy.
