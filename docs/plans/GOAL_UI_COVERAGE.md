@@ -269,6 +269,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `components/referrer/ClaimedReview.tsx` (row `FIT-packet`, D-553; goal-native review facts): `referrer-review/FitPacket.tsx`
 - `components/referrer/ReferralPacket.tsx` (row `REFER-portal-kit`, D-556; goal-native, inside the accepted packet): `referrer-review/PortalKit.tsx`
 - `pages/Ask.tsx` and `pages/explore/AskDrawer.tsx` (row `PITCH-card`, D-556; goal-native device-local pitch card beside the Why me reasons): `pitch-card/PitchCardPanel.tsx`, `pitch-card/PitchCardFields.tsx`
+- `pages/goal/settings/AccountSection.tsx`, `pages/goal/referrer/GoalReferrerImpact.tsx` and `pages/goal/sign-in/GoalResetPassword.tsx` (row `D-057-referrer-continuity.ui`, D-057; goal-native private record, personal-login and employment/gap sheets and purpose-bound password setter behind the two off switches): `continuity/PrivateReferrerHistory.tsx`, `continuity/PersonalLoginSheet.tsx`, `continuity/EmploymentSheet.tsx`, `continuity/ReferrerContinuityPanel.tsx`, `continuity/LinkPersonalPassword.tsx`
 - `pages/Settings.tsx`: `settings/AccountPanels.tsx`, `settings/AppPanel.tsx`, `settings/BlockedPeople.tsx`, `settings/NewAskEmailRow.tsx`, `settings/NotificationPanels.tsx`, `settings/PrivacyPanels.tsx`, `settings/RegionPanel.tsx`, `settings/SettingsNav.tsx`, `settings/SlackReviewAlerts.tsx`, `settings/TalentConsentPanel.tsx`, `settings/settingsUi.tsx`
 - `pages/UnifiedInbox.tsx`: `inbox/InboxThreadList.tsx`
 - `pages/Verify.tsx`: `verify/VerifyPanels.tsx`
