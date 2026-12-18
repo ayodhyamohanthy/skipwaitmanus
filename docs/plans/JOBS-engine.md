@@ -121,6 +121,21 @@ Proof: unit and store tests; `e2e/jobs-results.e2e.ts` on local MySQL; captures 
 
 **Never.** Widen or migrate a column for this, drop a whole board, or hide the cut text from the posting's own page (the full description comes from the provider, D-465).
 
+### 3.6 `JOBS-index-seed-boards` (Tier 2; D-570)
+
+**Owns:**
+- `server/jobsIndexSeed.ts`, `server/jobsIndexSeed.test.ts`
+- new `server/jobsIndexSeedBoards.ts` and `server/jobsIndexSeedBoards.test.ts`
+- `server/jobsIndex.ts` and `server/jobsIndex.test.ts` (trying a recorded board first)
+- this packet
+
+Steps:
+- A seed entry may carry the board found on the company's own site: `board: { provider, token }` for Greenhouse, Ashby or Lever. `createBoardProof` tries that board first, then its usual guesses; `boardProof` (D-424 (3)) still decides, unchanged.
+- Add the D-570 companies whose board proved itself with open jobs, most open jobs first, after the current 411. Public facts only: name, official domain, ISO country, board. No company whose board did not prove itself, no empty board, no unread system.
+- Before landing, re-run the proof over every new entry with the sweep's own polite reader (robots.txt, our crawler name, per-host pacing) and record the totals here.
+
+Proof: the re-run's totals (entries, proven boards by provider, open jobs, countries); unit tests pin unique domains, valid boards and that a recorded board which fails `boardProof` is never admitted.
+
 ## Status
 
 - `JOBS-catalog-sync-scale`: make-green — Claude Code · db76 — 2026-12-10 — takeover `d22ddcc52` after ZCode GPT-6.1 Sol · ac51 went quiet (last push 14:05 UTC), integrating main `996dec6a3`. Two required checks were red on [PR #2435](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2435) head `b376e4945`: the unit contract caps a scheduled job description at 200 characters (the new `job-catalog-sync` text was 279), and `catalog-sync-scale.e2e.ts` counted statements in `performance_schema.events_statements_summary_by_digest`, which is full (10,000 digests) late in the shared CI database, so new digests went uncounted (Expected 5, Received 0). Fix: the description now reads 198 characters, and the test truncates the digest table in `reset()` and asserts `Performance_schema_digest_lost` did not grow during each measurement, so a full table fails loudly instead of counting zero. Local MySQL 8.0.46 with the digest table filled first: red 2 failed (Expected 5/3, Received 0), green 3/3 (300 boards: first run 1,347 ms, hourly run 472 ms); 20 focused unit files, 411 tests pass. Earlier build (Claude Code · vibecode): `planCatalogPublication` and bulk writes (`server/jobSources/catalogSyncStore.ts`), provider lanes, pipelined publications and the failed-read rule (`server/jobSources/sync.ts`), Greenhouse `first_published` dates. Measured on local MySQL 8.0.44 against the 12 real seeded boards that hold the live 3,156 jobs: first fill 3,264 statements on main, 132 here; a full re-read of unchanged boards 3,248 statements on main, 92 here with no job row written; the stored rows are identical in every field except the posted date (1,617 Greenhouse rows now carry `first_published`; jobs "posted in the last 7 days" fall from 890 to 328). `e2e/catalog-sync-scale.e2e.ts` and `e2e/job-catalog-sync.e2e.ts` pass on the same database (15 journeys). One change beyond the packet's steps: a read that fails for a passing reason (network, 5xx, damaged body) keeps the board's last good list for a day before the source is marked failing, because search hides a failing source's jobs for 20 hours. Unverified: production timing (measure the first hourly run after the deploy).
