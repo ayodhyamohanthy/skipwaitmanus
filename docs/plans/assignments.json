@@ -24352,7 +24352,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-556",
+      "syncedTo": "D-569",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -24372,7 +24372,37 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Built, blocked on owns for the mount — DeepSeek V4.1 Flash · 03e5, 18 Dec 2026: shared/referHandoff.ts + server/referHandoffRoutes.ts + client/src/components/referrer-review/Handoff.tsx with 15 shared, 27 server (cross-user, privacy, sandbox, blocks, employment, money-unchanged, rollback, replay) and 8 component tests; pnpm check and design-token audit pass. Ask: mounting the panel needs ClaimedReview.tsx and registering the route needs server/_core/index.ts + REFERRER_ACTION_ROUTES, outside owns, and the required ten-gate refuses a client surface scored honestly below 8/8 while unmounted — THE D-569 owns ruling is requested (or move the mount to REFER-handoff-wire). Captures and the live check pending."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEATURE-map-gaps.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "REFER-handoff"
+      ],
+      "id": "REFER-handoff-wire",
+      "title": "Wire the referral hand-off live: register the route, gate it, mount the panel in the referrer review surface, turn the switch on after 1280/390 and live proof (D-556)",
+      "lane": "refer-handoff-wire",
+      "branch": "agent/queue/refer-handoff-wire",
+      "owns": [
+        "server/_core/index.ts",
+        "server/referrerSessionGate.ts",
+        "server/referrerSessionGate.test.ts",
+        "shared/referHandoff.ts",
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "client/src/components/referrer/claimedReview.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "docs/plans/FEATURE-map-gaps.md",
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/SYSTEM_MAP.md",
+        "design/goal-ui/captures/refer-handoff/**"
+      ],
+      "note": "Queued by REFER-handoff while its owns ruling is pending (D-556, 18 Dec 2026). If the D-569-style ruling widens REFER-handoff owns, this row is closed as carried there; otherwise it owns the mount: register registerReferHandoffRoutes in server/_core/index.ts and POST /api/referrer/handoff in REFERRER_ACTION_ROUTES (+ pin), mount Handoff requestId inside the held-request review surface client/src/components/referrer/ClaimedReview.tsx, move client/src/components/referrer-review/Handoff.tsx and its test here if needed, set REFER_HANDOFF_ENABLED = true only after 1280/390 captures and a sandbox live journey (sender hands off, colleague sees the note and decides, no money changes), and record the live evidence."
     },
     {
       "row": "ROADMAP",
