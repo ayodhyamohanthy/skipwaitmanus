@@ -6572,6 +6572,24 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FIX-red-main-open-referrals-epoch",
+      "title": "Red main f48dc54d: the open-referrals release journey seeds linked canonical people with a past session epoch so a fresh dev session stays valid",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-open-referrals-epoch.md",
+      "tier": 2,
+      "lane": "fix-red-main-open-referrals-epoch",
+      "branch": "agent/queue/fix-main-f48dc54d",
+      "status": "todo",
+      "syncedTo": "D-570",
+      "dependsOn": [],
+      "owns": [
+        "e2e/open-referrals-release.e2e.ts",
+        "docs/plans/FIX-red-main-open-referrals-epoch.md"
+      ],
+      "note": "Main CI run 50236480273 (f48dc54d5) failed e2e journeys in e2e/open-referrals-release.e2e.ts grantViaApi: preview answered 401 after a 200 dev-auth login that set a fresh app_session_id. The test raw-inserts canonicalPeople after login; its sessionsValidAfter CURRENT_TIMESTAMP default landed in the next second (06:04:10Z vs iat 06:04:09Z), so verifySession rejected the fresh session as revoked. Fix on the picker red-main lock branch, PR #3185: the three raw canonicalPeople inserts use an explicit past sessionsValidAfter, as the other e2e suites do; red-first reproduction 3/12 invalid before, 0/30 after. Test-only; registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-install-bar-escape was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "P0-2835-fedcm-console",
       "title": "Incident #2835: the release smoke reads Chrome's FedCM 'Provider's accounts list is empty.' line (a visitor with no Google account) as a page error",
       "row": "ROADMAP",
