@@ -182,6 +182,28 @@ When the CDX index server fails, times out or throttles for a scope, read that s
 
 Discovery candidates whose board already passed the proof in the discovery step are checked in the D-607 lane (against the ceiling, re-proven at check time); unproven discovery candidates keep the ladder. The ladder counts only non-lane admissions, so seekers' searched companies keep their whole step. Proof: unit tests for both kinds of discovery candidate and for the ladder count, then the first live runs after the deploy.
 
+### 3.14 `JOBS-sources-fallback` (Tier 2; D-609, P0)
+
+**Owns:** `server/jobSources/**`, `server/discoveredJobBoards.ts`, `server/companyDiscovery.ts`, their tests, this packet.
+
+Write down, per read, the first and second route, and make the second automatic on a failure or throttle of the first: Greenhouse (`boards-api` feed, then the public board page's `JobPosting` data), Ashby (posting API, then the public board page data), Lever (postings API, then the public board page), Workable, Recruitee, Personio, Teamtailor (their documented feed, then the public careers page), company discovery (Wikidata, then Wikipedia). Each second route passes the same D-452 (4) check and the same per-host pacing and back-off; the job list it reads must be complete or the read counts as failed (no partial list replaces a good one). Proof: per-provider unit tests where the first route fails and the second answers, and where both fail and the last good list stays.
+
+### 3.15 `JOBS-sources-open-lists` (Tier 2; D-609, P1)
+
+Each month, read the StoreSignal ATS job boards directory (`boards.csv`, CC BY 4.0) and any other openly licensed board list, feed the boards on permitted systems into the D-570 proof (`scripts/jobs-discovery/verify_exa.mts`-style: tied to the domain the board's own evidence names), and record the proven ones; credit "StoreSignal ATS job boards directory" with a link wherever the list is used, as the licence asks.
+
+### 3.16 `JOBS-sources-new-providers` (Tier 2; D-609, P1)
+
+Breezy and Pinpoint: run the D-452 (4) review (robots.txt of the feed hosts, published terms) first and record it; only on a yes, add readers with the D-424 (3) employer proof, complete pagination and hourly viability, as JOBS-sources-readers did.
+
+### 3.17 `JOBS-sources-official-feeds` (Tier 2; D-609, P2)
+
+Official public-sector job feeds: USAJOBS (the owner registers the free key), Sweden's JobTech (CC0), and India's National Career Service and EU EURES if a permitted feed exists. Jobs are listed under the employing agency as a company; no referral request is offered where no referrer can exist.
+
+### 3.18 `JOBS-company-registries` (Tier 2; D-609, P2)
+
+GLEIF LEI (CC0), SEC EDGAR and UK Companies House (free key, the owner's action) as sources of legal names, countries and official domains for directory companies and discovery candidates; never a source of jobs.
+
 ## Status
 
 - `JOBS-catalog-sync-scale`: make-green — Claude Code · db76 — 2026-12-10 — takeover `d22ddcc52` after ZCode GPT-6.1 Sol · ac51 went quiet (last push 14:05 UTC), integrating main `996dec6a3`. Two required checks were red on [PR #2435](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2435) head `b376e4945`: the unit contract caps a scheduled job description at 200 characters (the new `job-catalog-sync` text was 279), and `catalog-sync-scale.e2e.ts` counted statements in `performance_schema.events_statements_summary_by_digest`, which is full (10,000 digests) late in the shared CI database, so new digests went uncounted (Expected 5, Received 0). Fix: the description now reads 198 characters, and the test truncates the digest table in `reset()` and asserts `Performance_schema_digest_lost` did not grow during each measurement, so a full table fails loudly instead of counting zero. Local MySQL 8.0.46 with the digest table filled first: red 2 failed (Expected 5/3, Received 0), green 3/3 (300 boards: first run 1,347 ms, hourly run 472 ms); 20 focused unit files, 411 tests pass. Earlier build (Claude Code · vibecode): `planCatalogPublication` and bulk writes (`server/jobSources/catalogSyncStore.ts`), provider lanes, pipelined publications and the failed-read rule (`server/jobSources/sync.ts`), Greenhouse `first_published` dates. Measured on local MySQL 8.0.44 against the 12 real seeded boards that hold the live 3,156 jobs: first fill 3,264 statements on main, 132 here; a full re-read of unchanged boards 3,248 statements on main, 92 here with no job row written; the stored rows are identical in every field except the posted date (1,617 Greenhouse rows now carry `first_published`; jobs "posted in the last 7 days" fall from 890 to 328). `e2e/catalog-sync-scale.e2e.ts` and `e2e/job-catalog-sync.e2e.ts` pass on the same database (15 journeys). One change beyond the packet's steps: a read that fails for a passing reason (network, 5xx, damaged body) keeps the board's last good list for a day before the source is marked failing, because search hides a failing source's jobs for 20 hours. Unverified: production timing (measure the first hourly run after the deploy).
