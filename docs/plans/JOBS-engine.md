@@ -140,6 +140,48 @@ Proof: the re-run's totals (entries, proven boards by provider, open jobs, count
 
 The second batch of D-570 boards, from the rest of the owner's Firecrawl credits (both accounts used up on Dec 18 2026). Same owns, rules and proof as §3.6: append the newly proven employers with open jobs to `server/jobsIndexSeedBoards.ts`, most open jobs first, after the first batch; public facts only; re-run the proof with the sweep's polite reader before landing and record the totals here. Board links found only by web search count only after they pass `boardProof` like every other entry.
 
+### 3.8 `JOBS-index-seed-boards-3` (Tier 2; D-570 (5))
+
+The third batch of D-570 boards: the context.dev and Exa discovery of December 18 2026 (company-index searches for larger employers, then searches restricted to the public Greenhouse, Ashby, Lever and Workable board hosts). Same owns, rules and proof as §3.6, with these additions:
+- A board found without a company (Exa's board-host searches) is tied to the official domain its own evidence names (its website or a non-board job host), and proves itself only by that domain (`boardProof` "domain", untrusted name). A board naming no such domain is left out.
+- The headquarters country is recorded only where a source states it; `server/jobsIndexSeedBoards.ts` entries may leave it out. The sweep never reads it.
+- Left out on top of §3.6: job aggregators and job sites (D-501), staffing and recruiting firms, test boards, shared hosts (Notion, GitHub Pages, Webflow, Wix and similar), and any board over 1,500 open jobs until a person has looked at it.
+- Re-run the proof with the sweep's polite reader over every recorded board before landing and record the totals here.
+
+### 3.9 `JOBS-index-seed-boards-4` (Tier 2; D-606, P0): the December 2026 Common Crawl boards
+
+1. `mkdir -p .discovery && python3 -I scripts/jobs-discovery/cc_fetch.py` (free; one request at a time; the index is often slow or answers 502, the script retries). Output: `.discovery/cc-boards.jsonl`.
+2. Turn the tokens into the input `scripts/jobs-discovery/verify_exa.mts` reads and run it: each board is tied to the official domain its own evidence names and proved by that domain only.
+3. `gen3.py` (point it at the new proof output), append to `server/jobsIndexSeedBoards.ts`, run `polite.mts` over every recorded board, drop failures, record totals here and land after `JOBS-index-seed-boards-3`.
+
+### 3.10 `JOBS-index-seed-boards-5` (Tier 2; D-606, P0): the remaining Firecrawl discovery
+
+1. Rebuild the company list (`collect.py`, `build.py`; Y Combinator's open company list and larger employers may be added in front) and run `pipeline.py`, `pass2.py` and `pass3.py` on the owner's Firecrawl account at its full limits (2 browsers, crawl starts 3 a minute) until its credits reach 0 or the list ends.
+2. Prove the finds with `verify.mts` (keep only tokens matching the company's name or domain label, or linked from its own site), then `gen3.py`, `polite.mts`, and land after `JOBS-index-seed-boards-4`. Referral-program text the extraction found is not published unless a person checks each page and records the source link and date (D-099).
+
+### 3.11 `JOBS-index-recorded-lane` (Tier 2; D-607, P0)
+
+**Owns:** `server/jobsIndexSweep.ts`, `server/jobsIndexSweep.test.ts`, `shared/jobsIndex.ts`, this packet.
+
+Steps:
+- `JOBS_INDEX_RECORDED_LANE_LIMIT = 100` in `shared/jobsIndex.ts`.
+- In `createJobsIndexSweep`, after the usual picks, add up to that many seed candidates whose domain has a recorded board (`JOBS_INDEX_SEED_BOARD_BY_DOMAIN`) and that are neither covered nor recently checked; check them with `dailyLimit: JOBS_INDEX_CAP_CEILING`. Every other candidate keeps the ladder cap, and the lane's admissions do not stop the ladder's picks.
+- Unchanged: robots.txt, host pacing, the 429/403 back-off (a throttled run starts nothing new), the run budget, `recordCheck` caching and the run record.
+
+Proof: unit tests that a recorded seed candidate is checked with the ceiling, that an unrecorded one keeps the ladder cap, that the lane stops at its limit and after a throttle; then the sweep's first live runs after the deploy (admissions per run in the run records).
+
+### 3.12 `JOBS-cc-raw-fallback` (Tier 2; D-608, P0)
+
+**Owns:** `server/boardDiscovery.ts`, `server/boardDiscovery.test.ts`, `server/boardDiscoveryIntegration.ts`, `server/boardDiscoveryIntegration.test.ts`, this packet.
+
+When the CDX index server fails, times out or throttles for a scope, read that scope from the collection's raw index instead: fetch `cluster.idx` for the collection once a month (cached), find the blocks whose SURT range covers the scope's host (for example `com,ashbyhq,jobs)/`), and range-read only those gzip blocks from `https://data.commoncrawl.org/cc-index/collections/<id>/indexes/<shard>`. Same output (board URLs) into the same cursor and discovery queue; same monthly request budget, one request at a time and the same back-off. Reference implementation: `scripts/jobs-discovery/cc_raw.py`. Proof: unit tests with recorded `cluster.idx` and block fixtures (prefix boundaries, a scope spanning several blocks, a failed range read), and a sandbox run against `CC-MAIN-2026-51` recorded here.
+
+### 3.13 `JOBS-discovery-fast-lane` (Tier 2; D-608, P0; after `JOBS-index-recorded-lane`)
+
+**Owns:** `server/jobsIndexSweep.ts`, `server/jobsIndexSweep.test.ts`, `server/boardDiscoveryIntegration.ts`, `shared/jobsIndex.ts`, this packet.
+
+Discovery candidates whose board already passed the proof in the discovery step are checked in the D-607 lane (against the ceiling, re-proven at check time); unproven discovery candidates keep the ladder. The ladder counts only non-lane admissions, so seekers' searched companies keep their whole step. Proof: unit tests for both kinds of discovery candidate and for the ladder count, then the first live runs after the deploy.
+
 ## Status
 
 - `JOBS-catalog-sync-scale`: make-green — Claude Code · db76 — 2026-12-10 — takeover `d22ddcc52` after ZCode GPT-6.1 Sol · ac51 went quiet (last push 14:05 UTC), integrating main `996dec6a3`. Two required checks were red on [PR #2435](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2435) head `b376e4945`: the unit contract caps a scheduled job description at 200 characters (the new `job-catalog-sync` text was 279), and `catalog-sync-scale.e2e.ts` counted statements in `performance_schema.events_statements_summary_by_digest`, which is full (10,000 digests) late in the shared CI database, so new digests went uncounted (Expected 5, Received 0). Fix: the description now reads 198 characters, and the test truncates the digest table in `reset()` and asserts `Performance_schema_digest_lost` did not grow during each measurement, so a full table fails loudly instead of counting zero. Local MySQL 8.0.46 with the digest table filled first: red 2 failed (Expected 5/3, Received 0), green 3/3 (300 boards: first run 1,347 ms, hourly run 472 ms); 20 focused unit files, 411 tests pass. Earlier build (Claude Code · vibecode): `planCatalogPublication` and bulk writes (`server/jobSources/catalogSyncStore.ts`), provider lanes, pipelined publications and the failed-read rule (`server/jobSources/sync.ts`), Greenhouse `first_published` dates. Measured on local MySQL 8.0.44 against the 12 real seeded boards that hold the live 3,156 jobs: first fill 3,264 statements on main, 132 here; a full re-read of unchanged boards 3,248 statements on main, 92 here with no job row written; the stored rows are identical in every field except the posted date (1,617 Greenhouse rows now carry `first_published`; jobs "posted in the last 7 days" fall from 890 to 328). `e2e/catalog-sync-scale.e2e.ts` and `e2e/job-catalog-sync.e2e.ts` pass on the same database (15 journeys). One change beyond the packet's steps: a read that fails for a passing reason (network, 5xx, damaged body) keeps the board's last good list for a day before the source is marked failing, because search hides a failing source's jobs for 20 hours. Unverified: production timing (measure the first hourly run after the deploy).

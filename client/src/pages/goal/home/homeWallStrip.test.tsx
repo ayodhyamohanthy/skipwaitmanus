@@ -76,10 +76,11 @@ describe("homepage referrals offered strip", () => {
     onLine.mockRestore();
   });
 
-  it("mounts on the landing without fetching before first paint and appears only with real posts", async () => {
+  it("mounts on the landing without fetching the wall before first paint and appears only with real posts", async () => {
     const fetchMock = stubFetch([post(1)]);
     const { container } = render(<GoalLandingV9 />);
-    expect(fetchMock).not.toHaveBeenCalled();
+    // The landing's own wordmark-presence read is allowed; the wall strip waits until after first paint.
+    expect(fetchMock.mock.calls.filter(([input]) => String(input) === "/api/opportunities")).toHaveLength(0);
     expect(container.querySelector('[data-testid="home-wall-strip"]')).toBeNull();
     expect(await screen.findByTestId("home-wall-strip")).toBeTruthy();
     expect(within(container).getByRole("link", { name: "See all referrals offered" }).getAttribute("href")).toBe("/wall");

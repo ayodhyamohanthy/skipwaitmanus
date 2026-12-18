@@ -29,10 +29,11 @@ import {
 } from "@/components/goal";
 import { LocationPicker } from "@/components/location/LocationPicker";
 import BestBets from "@/components/home/BestBets";
-import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
+import { readPreferredLocation, savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
 import { NearMeButton } from "@/components/location/NearMeButton";
 import { locationSourceHelp } from "@shared/locationDefault";
+import { preferredLocationSchema } from "@shared/jobLocation";
 import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingContent";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
@@ -42,7 +43,7 @@ import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
 import type { ExploreAskControls } from "./explore/ExploreAskDrawer";
-import { directorySummary, filterCompanies, FILTER_FUNCTIONS } from "./explore/findModel";
+import { DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
@@ -58,10 +59,14 @@ import CookieConsent from "@/components/CookieConsent";
 // PERF-explore-lcp (#2566, D-521): the Ask drawer and its composer code load on first interaction.
 const ExploreAskDrawer = lazy(() => import("./explore/ExploreAskDrawer"));
 
-/** Keep other params and the hash; carry the typed words exactly as `q` so the search URL is shareable and reloads (#2908). */
-export function exploreSearchHref(currentHref: string, query: string): string {
+/** Keep other params and the hash; carry the typed words as `q` and the chosen place as `location` so the search URL is shareable and reloads (#2908, D-602). */
+export function exploreSearchHref(currentHref: string, query: string, location?: string): string {
   const url = new URL(currentHref);
   if (query) url.searchParams.set("q", query); else url.searchParams.delete("q");
+  if (location !== undefined) {
+    const place = location.trim();
+    if (place) url.searchParams.set("location", place); else url.searchParams.delete("location");
+  }
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
@@ -88,15 +93,8 @@ export default function Explore() {
   const formCompany = useRef<string | null>(selectedSlug);
   // Pre-filter from the landing search bar (QA fix, #407, kept in this wave): /explore?q=...
   const [query, setQuery] = useState(() => new URLSearchParams(search).get("q") ?? "");
-  // The box owns the exact words; keep /explore?q= in step with them so a reload or shared
-  // link reopens the same title-plus-city search without rewriting it (#2908).
-  const updateQuery = (next: string) => {
-    setQuery(next);
-    if (typeof window === "undefined" || window.location.pathname !== "/explore") return;
-    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    const href = exploreSearchHref(window.location.href, next);
-    if (href !== current) window.history.replaceState(window.history.state, "", href);
-  };
+  // EXPLORE-directory-chunk (D-590): the directory shows 24 rows at a time; a query or function change resets the chunk.
+  const [visibleCount, setVisibleCount] = useState(DIRECTORY_CHUNK_SIZE);
   const [fn, setFn] = useState<(typeof FILTER_FUNCTIONS)[number] | null>(null);
 
   const company = selectedSlug ? companies?.find(item => item.slug === selectedSlug) ?? null : null;
@@ -105,16 +103,26 @@ export default function Explore() {
   const [askPendingUrl, setAskPendingUrl] = useState<string | null>(null);
   const shown = useMemo(() => filterCompanies(companies ?? [], { query, fn }), [companies, query, fn]);
   const summary = directorySummary(shown);
+  const visibleCompanies = visibleDirectoryChunk(shown, visibleCount);
+  const hasMoreCompanies = visibleCount < shown.length;
   // D-394: the one box answers a company name, a company website, a job link
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
+  // D-602: a shared /explore link carries the chosen place as `location`; it wins over the saved
+  // preference and is saved before the default lookup runs so the recipient opens the same city.
+  const [urlLocation] = useState(() => {
+    const parsed = preferredLocationSchema.safeParse(new URLSearchParams(search).get("location") ?? "");
+    if (!parsed.success) return "";
+    if (readPreferredLocation() !== parsed.data) savePreferredLocation(parsed.data);
+    return parsed.data;
+  });
   // D-441: the seeker's location ranks search jobs there first; company pages read the same choice.
   // D-514: with nothing ever chosen, it starts as the visitor's country (named under the box).
   const preferredLocation = useDefaultedPreferredLocation();
   // SEARCH-dual-bar-chips (D-477): the place field sits inside the one bar. Typing saves after a short
   // pause (D-441, so no search runs on every letter); a Try: preset or "Use my location" saves at once.
   const locationSource = usePreferredLocationSource();
-  const [location, setLocation] = useState(preferredLocation);
+  const [location, setLocation] = useState(urlLocation || preferredLocation);
   const locationHelpId = useId();
   useEffect(() => { setLocation(current => (current.trim() === preferredLocation ? current : preferredLocation)); }, [preferredLocation]);
   useEffect(() => {
@@ -125,6 +133,20 @@ export default function Explore() {
     }, 400);
     return () => window.clearTimeout(timer);
   }, [location, preferredLocation]);
+  // The box owns the exact words and the place; keep /explore?q= and ?location= in step with them so a
+  // reload or shared link reopens the same title-plus-city search without rewriting it (#2908, D-602).
+  const syncUrl = (nextQuery: string, nextLocation: string) => {
+    if (typeof window === "undefined" || window.location.pathname !== "/explore") return;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const href = exploreSearchHref(window.location.href, nextQuery, nextLocation);
+    if (href !== current) window.history.replaceState(window.history.state, "", href);
+  };
+  const updateQuery = (next: string) => {
+    setQuery(next);
+    setVisibleCount(DIRECTORY_CHUNK_SIZE);
+    syncUrl(next, location);
+  };
+  useEffect(() => { syncUrl(query, location); }, [query, location]);
   // SEARCH-company-typos (D-498): the query the seeker chose to search exactly ("Search instead for …").
   const [exactFor, setExactFor] = useState<string | null>(null);
   const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor });
@@ -276,7 +298,7 @@ export default function Explore() {
           <GoalNum className="text-g-ink-2">{summary.total}</GoalNum> {summary.total === 1 ? "company" : "companies"}
         </p>
         <ul ref={listRef} tabIndex={-1} aria-label="Companies" className="-mx-2 mt-2 grid max-gdesk:mx-0 focus:outline-none">
-          {shown.map(item => (
+          {visibleCompanies.map(item => (
             <GoalCompanyRow
               key={item.slug}
               testId={`goal-company-${item.slug}`}
@@ -289,6 +311,15 @@ export default function Explore() {
             />
           ))}
         </ul>
+        {hasMoreCompanies ? (
+          <GoalButton
+            variant="outline"
+            className="mt-3"
+            onClick={() => setVisibleCount(visibleCount + DIRECTORY_CHUNK_SIZE)}
+          >
+            Show more companies
+          </GoalButton>
+        ) : null}
         <p className="mt-4 text-g-meta text-g-ink-3">No referral is guaranteed.</p>
       </>
     );
@@ -401,9 +432,9 @@ export default function Explore() {
         {phone ? <CookieConsent variant="inline" /> : null}
         <p className="mt-3 text-g-meta text-g-ink-3">{FREE_ASKS_CHIP}.</p>
         <div role="group" aria-label="Filter companies" className="mt-4 flex flex-wrap gap-2 max-gdesk:gap-y-3">
-          <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); }} />
+          <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); setVisibleCount(DIRECTORY_CHUNK_SIZE); }} />
           {FILTER_FUNCTIONS.map(item => (
-            <GoalFilterChip key={item} label={item} pressed={fn === item} onPressedChange={pressed => setFn(pressed ? item : null)} />
+            <GoalFilterChip key={item} label={item} pressed={fn === item} onPressedChange={pressed => { setFn(pressed ? item : null); setVisibleCount(DIRECTORY_CHUNK_SIZE); }} />
           ))}
         </div>
         {directoryBody}

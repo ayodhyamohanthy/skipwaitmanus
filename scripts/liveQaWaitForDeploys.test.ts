@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { activeDeployRuns, settleDecision, settleOutput, waitForDeploys, WAIT_MAX_MS } from "./liveQaWaitForDeploys.mjs";
+import { activeDeployRuns, PROPAGATION_GRACE_MS, settleDecision, settleOutput, waitForDeploys, WAIT_MAX_MS } from "./liveQaWaitForDeploys.mjs";
 
 const root = path.resolve(__dirname, "..");
 const WORKFLOW = readFileSync(path.join(root, ".github/workflows/live-qa.yml"), "utf8");
@@ -44,6 +44,54 @@ describe("live QA deploy settle", () => {
     ]).map(item => item.id)).toEqual([1, 2]);
     expect(settleDecision([run({ status: "completed" }), run({ name: "CI", status: "in_progress" })])).toEqual({ wait: false, reason: "no active deploy run on main" });
     expect(settleDecision([run({ id: 9, status: "queued" })])).toMatchObject({ wait: true });
+  });
+
+  it("waits for a just-finished deploy's hashed assets to propagate before it proceeds (issue #3366)", () => {
+    const finishedAt = Date.parse("2026-12-18T18:41:05Z");
+    const finished = run({ id: 8, status: "completed", conclusion: "success", updated_at: new Date(finishedAt).toISOString() });
+    const ready = settleDecision([finished], finishedAt + 40_000);
+    expect(ready).toMatchObject({ wait: true });
+    expect(ready.reason).toMatch(/Deploy Web \(Cloudflare Pages\) completed 40s ago.*propagat/i);
+    expect(settleDecision([finished], finishedAt + PROPAGATION_GRACE_MS)).toEqual({ wait: false, reason: "no active deploy run on main" });
+    // Only Deploy API / Deploy Web on main count; a finished CI run or another branch's deploy never delays capture.
+    const now = finishedAt + 40_000;
+    expect(settleDecision([run({ id: 9, name: "CI", status: "completed", updated_at: new Date(now).toISOString() })], now)).toEqual({ wait: false, reason: "no active deploy run on main" });
+    expect(settleDecision([run({ id: 10, status: "completed", head_branch: "agent/bug/x", updated_at: new Date(now).toISOString() })], now)).toEqual({ wait: false, reason: "no active deploy run on main" });
+  });
+
+  it("keeps polling through the propagation grace after a deploy finishes", async () => {
+    const finishedAt = Date.parse("2026-12-18T18:41:05Z");
+    const finished = run({ id: 11, status: "completed", conclusion: "success", updated_at: new Date(finishedAt).toISOString() });
+    const fetchImpl = vi.fn(async (url: string) => {
+      const body = url.includes("deploy-api.yml") ? { workflow_runs: [] } : { workflow_runs: [finished] };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    let clock = finishedAt;
+    const sleep = vi.fn(async (ms: number) => { clock += ms; });
+    const logs: string[] = [];
+    const result = await waitForDeploys({ GITHUB_REPOSITORY: "owner/repo", GH_TOKEN: "t" }, {
+      fetchImpl: fetchImpl as unknown as typeof fetch, sleep, now: () => clock, pollMs: 10_000, maxMs: 300_000,
+      log: line => logs.push(String(line)),
+    });
+    expect(result).toEqual({ waited: true, reason: "no active deploy run on main" });
+    expect(sleep).toHaveBeenCalledTimes(PROPAGATION_GRACE_MS / 10_000);
+    expect(logs.some(line => line.includes("propagat"))).toBe(true);
+  });
+
+  it("skips capture at the bound when the propagation grace never elapses", async () => {
+    const finishedAt = Date.parse("2026-12-18T18:41:05Z");
+    const finished = run({ id: 12, status: "completed", conclusion: "success", updated_at: new Date(finishedAt).toISOString() });
+    const fetchImpl = vi.fn(async (url: string) => {
+      const body = url.includes("deploy-api.yml") ? { workflow_runs: [] } : { workflow_runs: [finished] };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
+    let clock = finishedAt;
+    const sleep = vi.fn(async (ms: number) => { clock += ms; });
+    const bounded = await waitForDeploys({ GITHUB_REPOSITORY: "owner/repo", GH_TOKEN: "t" }, {
+      fetchImpl: fetchImpl as unknown as typeof fetch, sleep, now: () => clock, pollMs: 10_000, maxMs: 60_000, log: () => undefined,
+    });
+    expect(bounded).toEqual({ waited: true, reason: "timeout" });
+    expect(settleOutput(bounded)).toBe("settled=false\n");
   });
 
   it("waits until the active deploy finishes, then proceeds", async () => {
