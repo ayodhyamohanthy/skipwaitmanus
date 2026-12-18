@@ -74,5 +74,4 @@ ranking change; no new dependency, switch or environment key.
 
 ## Status
 
-- ASK-role-title-uuid: registered — CEO review D-600, DeepSeek V4.1 Flash 1214 · e3ce, 2026-12-19 —
-  not yet claimed.
+- ASK-role-title-uuid: in progress — ZCode · 7a9f — 2026-12-19 — branch agent/queue/ask-role-title-uuid
