@@ -1,0 +1,1274 @@
+{
+  "route": "/employer",
+  "source": {
+    "head": "0c2242ee32d33d1e2632f68dc7e6cf5b6dc63ca8",
+    "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "manifestHash": "6bb878dd6c50805392c206d64506f9711724dbbdbc1b9c375587387366c50101",
+  "shellSource": "synthesized-over-route-entry",
+  "synthetic": true,
+  "budgets": {
+    "lcpMs": 4000,
+    "commitMs": 5000
+  },
+  "summary": {
+    "390": {
+      "landing": {
+        "samples": 1,
+        "green": 1,
+        "lcpMs": [
+          1172
+        ],
+        "meanLcpMs": 1172,
+        "headingMs": [
+          4834
+        ],
+        "meanHeadingMs": 4834
+      },
+      "shell": {
+        "samples": 1,
+        "green": 1,
+        "lcpMs": [
+          1296
+        ],
+        "meanLcpMs": 1296,
+        "headingMs": [
+          4963
+        ],
+        "meanHeadingMs": 4963
+      }
+    },
+    "1280": {
+      "landing": {
+        "samples": 1,
+        "green": 1,
+        "lcpMs": [
+          1152
+        ],
+        "meanLcpMs": 1152,
+        "headingMs": [
+          4822
+        ],
+        "meanHeadingMs": 4822
+      },
+      "shell": {
+        "samples": 1,
+        "green": 1,
+        "lcpMs": [
+          1256
+        ],
+        "meanLcpMs": 1256,
+        "headingMs": [
+          4830
+        ],
+        "meanHeadingMs": 4830
+      }
+    }
+  },
+  "results": [
+    {
+      "route": "/employer",
+      "sample": 1,
+      "phase": "landing",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "0c2242ee32d33d1e2632f68dc7e6cf5b6dc63ca8",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "6bb878dd6c50805392c206d64506f9711724dbbdbc1b9c375587387366c50101",
+      "shellSource": "synthesized-over-route-entry",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/spend-history",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 1172,
+      "headingMs": 4834,
+      "heading": "Hire without the noise.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-employer/landing-390-1/employer-landing-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 204,
+          "endMs": 705,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 204,
+          "endMs": 712,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-DkiRY_iE.js",
+          "initiatorType": "script",
+          "startMs": 215,
+          "endMs": 2312,
+          "transferBytes": 260821
+        },
+        {
+          "path": "/assets/index-CMzq_1Sa.css",
+          "initiatorType": "link",
+          "startMs": 216,
+          "endMs": 1103,
+          "transferBytes": 54790
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1121,
+          "endMs": 1546,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1154,
+          "endMs": 1574,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2522,
+          "endMs": 2872,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 2523,
+          "endMs": 2881,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/EmployerDashboard-B8nfg2ye.js",
+          "initiatorType": "script",
+          "startMs": 2581,
+          "endMs": 2752,
+          "transferBytes": 706
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2625,
+          "endMs": 3328,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalEmployer-DOByaD1K.js",
+          "initiatorType": "script",
+          "startMs": 2757,
+          "endMs": 2946,
+          "transferBytes": 3476
+        },
+        {
+          "path": "/assets/GoalIconButton-DhHNyN7N.js",
+          "initiatorType": "script",
+          "startMs": 2758,
+          "endMs": 2924,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalField-Den0qf6N.js",
+          "initiatorType": "script",
+          "startMs": 2758,
+          "endMs": 2931,
+          "transferBytes": 933
+        },
+        {
+          "path": "/assets/check-Doq9m3lR.js",
+          "initiatorType": "script",
+          "startMs": 2758,
+          "endMs": 3029,
+          "transferBytes": 412
+        },
+        {
+          "path": "/assets/GoalStates-3HGjUem3.js",
+          "initiatorType": "script",
+          "startMs": 2758,
+          "endMs": 3037,
+          "transferBytes": 814
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-B89Sd33y.js",
+          "initiatorType": "script",
+          "startMs": 2758,
+          "endMs": 3126,
+          "transferBytes": 7326
+        },
+        {
+          "path": "/assets/GoalNextStep-DJDPGZ_I.js",
+          "initiatorType": "script",
+          "startMs": 2758,
+          "endMs": 3089,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/employerData-Dgpi26Zf.js",
+          "initiatorType": "script",
+          "startMs": 2759,
+          "endMs": 3111,
+          "transferBytes": 1361
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-CfiAgL0c.js",
+          "initiatorType": "script",
+          "startMs": 2759,
+          "endMs": 3194,
+          "transferBytes": 927
+        },
+        {
+          "path": "/assets/users-round-DWVgaCu1.js",
+          "initiatorType": "script",
+          "startMs": 2759,
+          "endMs": 3201,
+          "transferBytes": 493
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "img",
+          "startMs": 3224,
+          "endMs": 3389,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 3353,
+          "endMs": 4071,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3360,
+          "endMs": 4080,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3361,
+          "endMs": 4088,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3361,
+          "endMs": 4094,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 4081,
+          "endMs": 4792,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/employer/spend-history",
+          "initiatorType": "fetch",
+          "startMs": 4082,
+          "endMs": 4801,
+          "transferBytes": 312
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 4814,
+          "endMs": 5099,
+          "transferBytes": 22132
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797582031675,
+          "finishedAt": 1797582032375,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797582032412,
+          "finishedAt": 1797582033112,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797582032412,
+          "finishedAt": 1797582033112,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797582032413,
+          "finishedAt": 1797582033113,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797582032413,
+          "finishedAt": 1797582033113,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797582033132,
+          "finishedAt": 1797582033833,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/spend-history",
+          "method": "GET",
+          "startedAt": 1797582033133,
+          "finishedAt": 1797582033833,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer",
+      "sample": 1,
+      "phase": "shell",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "0c2242ee32d33d1e2632f68dc7e6cf5b6dc63ca8",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "6bb878dd6c50805392c206d64506f9711724dbbdbc1b9c375587387366c50101",
+      "shellSource": "synthesized-over-route-entry",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/spend-history",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 1296,
+      "headingMs": 4963,
+      "heading": "Hire without the noise.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-employer/shell-390-1/employer-shell-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 199,
+          "endMs": 754,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 199,
+          "endMs": 761,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-DkiRY_iE.js",
+          "initiatorType": "script",
+          "startMs": 211,
+          "endMs": 2440,
+          "transferBytes": 260821
+        },
+        {
+          "path": "/assets/index-CMzq_1Sa.css",
+          "initiatorType": "link",
+          "startMs": 212,
+          "endMs": 1233,
+          "transferBytes": 54790
+        },
+        {
+          "path": "/assets/EmployerDashboard-B8nfg2ye.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 408,
+          "transferBytes": 706
+        },
+        {
+          "path": "/assets/GoalEmployer-DOByaD1K.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 490,
+          "transferBytes": 3476
+        },
+        {
+          "path": "/assets/GoalIconButton-DhHNyN7N.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 595,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalField-Den0qf6N.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 679,
+          "transferBytes": 933
+        },
+        {
+          "path": "/assets/check-Doq9m3lR.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 775,
+          "transferBytes": 412
+        },
+        {
+          "path": "/assets/GoalStates-3HGjUem3.js",
+          "initiatorType": "script",
+          "startMs": 212,
+          "endMs": 850,
+          "transferBytes": 814
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-B89Sd33y.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 1037,
+          "transferBytes": 7326
+        },
+        {
+          "path": "/assets/GoalNextStep-DJDPGZ_I.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 941,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/employerData-Dgpi26Zf.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 964,
+          "transferBytes": 1361
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-CfiAgL0c.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 1024,
+          "transferBytes": 927
+        },
+        {
+          "path": "/assets/users-round-DWVgaCu1.js",
+          "initiatorType": "script",
+          "startMs": 213,
+          "endMs": 1112,
+          "transferBytes": 493
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1252,
+          "endMs": 1674,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1279,
+          "endMs": 1706,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2643,
+          "endMs": 2994,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 2643,
+          "endMs": 3003,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2746,
+          "endMs": 3452,
+          "transferBytes": 481
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "img",
+          "startMs": 2781,
+          "endMs": 2972,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 3475,
+          "endMs": 4187,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3481,
+          "endMs": 4195,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3481,
+          "endMs": 4205,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3482,
+          "endMs": 4209,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 4197,
+          "endMs": 4908,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/employer/spend-history",
+          "initiatorType": "fetch",
+          "startMs": 4198,
+          "endMs": 4915,
+          "transferBytes": 312
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 4927,
+          "endMs": 5215,
+          "transferBytes": 22132
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797582039524,
+          "finishedAt": 1797582040224,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797582040262,
+          "finishedAt": 1797582040963,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797582040262,
+          "finishedAt": 1797582040963,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797582040263,
+          "finishedAt": 1797582040965,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797582040263,
+          "finishedAt": 1797582040965,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797582040977,
+          "finishedAt": 1797582041678,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/spend-history",
+          "method": "GET",
+          "startedAt": 1797582040978,
+          "finishedAt": 1797582041678,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer",
+      "sample": 1,
+      "phase": "landing",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "0c2242ee32d33d1e2632f68dc7e6cf5b6dc63ca8",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "6bb878dd6c50805392c206d64506f9711724dbbdbc1b9c375587387366c50101",
+      "shellSource": "synthesized-over-route-entry",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/spend-history",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 1152,
+      "headingMs": 4822,
+      "heading": "Hire without the noise.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-emp-employer/landing-1280-1/employer-landing-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 177,
+          "endMs": 684,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 178,
+          "endMs": 694,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-DkiRY_iE.js",
+          "initiatorType": "script",
+          "startMs": 189,
+          "endMs": 2289,
+          "transferBytes": 260821
+        },
+        {
+          "path": "/assets/index-CMzq_1Sa.css",
+          "initiatorType": "link",
+          "startMs": 189,
+          "endMs": 1082,
+          "transferBytes": 54790
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1103,
+          "endMs": 1526,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1130,
+          "endMs": 1554,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2498,
+          "endMs": 2838,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 2498,
+          "endMs": 2843,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/EmployerDashboard-B8nfg2ye.js",
+          "initiatorType": "script",
+          "startMs": 2556,
+          "endMs": 2724,
+          "transferBytes": 706
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2602,
+          "endMs": 3310,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalEmployer-DOByaD1K.js",
+          "initiatorType": "script",
+          "startMs": 2730,
+          "endMs": 2919,
+          "transferBytes": 3476
+        },
+        {
+          "path": "/assets/GoalIconButton-DhHNyN7N.js",
+          "initiatorType": "script",
+          "startMs": 2730,
+          "endMs": 2896,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalField-Den0qf6N.js",
+          "initiatorType": "script",
+          "startMs": 2730,
+          "endMs": 2905,
+          "transferBytes": 933
+        },
+        {
+          "path": "/assets/check-Doq9m3lR.js",
+          "initiatorType": "script",
+          "startMs": 2730,
+          "endMs": 3002,
+          "transferBytes": 412
+        },
+        {
+          "path": "/assets/GoalStates-3HGjUem3.js",
+          "initiatorType": "script",
+          "startMs": 2731,
+          "endMs": 3011,
+          "transferBytes": 814
+        },
+        {
+          "path": "/assets/GoalNextStep-DJDPGZ_I.js",
+          "initiatorType": "script",
+          "startMs": 2731,
+          "endMs": 3061,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-B89Sd33y.js",
+          "initiatorType": "script",
+          "startMs": 2731,
+          "endMs": 3100,
+          "transferBytes": 7326
+        },
+        {
+          "path": "/assets/employerData-Dgpi26Zf.js",
+          "initiatorType": "script",
+          "startMs": 2731,
+          "endMs": 3076,
+          "transferBytes": 1361
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-CfiAgL0c.js",
+          "initiatorType": "script",
+          "startMs": 2732,
+          "endMs": 3159,
+          "transferBytes": 927
+        },
+        {
+          "path": "/assets/users-round-DWVgaCu1.js",
+          "initiatorType": "script",
+          "startMs": 2732,
+          "endMs": 3166,
+          "transferBytes": 493
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "img",
+          "startMs": 3188,
+          "endMs": 3354,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 3335,
+          "endMs": 4052,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3339,
+          "endMs": 4060,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3339,
+          "endMs": 4069,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3339,
+          "endMs": 4076,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 4060,
+          "endMs": 4764,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/employer/spend-history",
+          "initiatorType": "fetch",
+          "startMs": 4061,
+          "endMs": 4771,
+          "transferBytes": 312
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 4781,
+          "endMs": 5066,
+          "transferBytes": 22132
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797582047245,
+          "finishedAt": 1797582047945,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797582047982,
+          "finishedAt": 1797582048684,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797582047982,
+          "finishedAt": 1797582048685,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797582047982,
+          "finishedAt": 1797582048685,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797582047982,
+          "finishedAt": 1797582048685,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797582048703,
+          "finishedAt": 1797582049403,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/spend-history",
+          "method": "GET",
+          "startedAt": 1797582048704,
+          "finishedAt": 1797582049404,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer",
+      "sample": 1,
+      "phase": "shell",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "0c2242ee32d33d1e2632f68dc7e6cf5b6dc63ca8",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "6bb878dd6c50805392c206d64506f9711724dbbdbc1b9c375587387366c50101",
+      "shellSource": "synthesized-over-route-entry",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/account",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        },
+        {
+          "path": "/api/employer/spend-history",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 1256,
+      "headingMs": 4830,
+      "heading": "Hire without the noise.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-emp-employer/shell-1280-1/employer-shell-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 182,
+          "endMs": 724,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 183,
+          "endMs": 731,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-DkiRY_iE.js",
+          "initiatorType": "script",
+          "startMs": 185,
+          "endMs": 2412,
+          "transferBytes": 260821
+        },
+        {
+          "path": "/assets/index-CMzq_1Sa.css",
+          "initiatorType": "link",
+          "startMs": 186,
+          "endMs": 1203,
+          "transferBytes": 54790
+        },
+        {
+          "path": "/assets/EmployerDashboard-B8nfg2ye.js",
+          "initiatorType": "script",
+          "startMs": 186,
+          "endMs": 380,
+          "transferBytes": 706
+        },
+        {
+          "path": "/assets/GoalEmployer-DOByaD1K.js",
+          "initiatorType": "script",
+          "startMs": 186,
+          "endMs": 461,
+          "transferBytes": 3476
+        },
+        {
+          "path": "/assets/GoalIconButton-DhHNyN7N.js",
+          "initiatorType": "script",
+          "startMs": 186,
+          "endMs": 566,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalField-Den0qf6N.js",
+          "initiatorType": "script",
+          "startMs": 186,
+          "endMs": 651,
+          "transferBytes": 933
+        },
+        {
+          "path": "/assets/check-Doq9m3lR.js",
+          "initiatorType": "script",
+          "startMs": 186,
+          "endMs": 754,
+          "transferBytes": 412
+        },
+        {
+          "path": "/assets/GoalStates-3HGjUem3.js",
+          "initiatorType": "script",
+          "startMs": 186,
+          "endMs": 822,
+          "transferBytes": 814
+        },
+        {
+          "path": "/assets/GoalNextStep-DJDPGZ_I.js",
+          "initiatorType": "script",
+          "startMs": 186,
+          "endMs": 912,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-B89Sd33y.js",
+          "initiatorType": "script",
+          "startMs": 186,
+          "endMs": 1008,
+          "transferBytes": 7326
+        },
+        {
+          "path": "/assets/employerData-Dgpi26Zf.js",
+          "initiatorType": "script",
+          "startMs": 187,
+          "endMs": 941,
+          "transferBytes": 1361
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-CfiAgL0c.js",
+          "initiatorType": "script",
+          "startMs": 187,
+          "endMs": 1002,
+          "transferBytes": 927
+        },
+        {
+          "path": "/assets/users-round-DWVgaCu1.js",
+          "initiatorType": "script",
+          "startMs": 187,
+          "endMs": 1084,
+          "transferBytes": 493
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1217,
+          "endMs": 1631,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1241,
+          "endMs": 1661,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2556,
+          "endMs": 2906,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 2557,
+          "endMs": 2914,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2627,
+          "endMs": 3334,
+          "transferBytes": 481
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "img",
+          "startMs": 2653,
+          "endMs": 2846,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/api/employer/account",
+          "initiatorType": "fetch",
+          "startMs": 3351,
+          "endMs": 4061,
+          "transferBytes": 464
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3353,
+          "endMs": 4069,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3354,
+          "endMs": 4076,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3354,
+          "endMs": 4083,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 4067,
+          "endMs": 4774,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/employer/spend-history",
+          "initiatorType": "fetch",
+          "startMs": 4068,
+          "endMs": 4780,
+          "transferBytes": 312
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 4789,
+          "endMs": 5074,
+          "transferBytes": 22132
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797582054989,
+          "finishedAt": 1797582055691,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/account",
+          "method": "GET",
+          "startedAt": 1797582055718,
+          "finishedAt": 1797582056419,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797582055718,
+          "finishedAt": 1797582056419,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797582055718,
+          "finishedAt": 1797582056419,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797582055718,
+          "finishedAt": 1797582056419,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797582056430,
+          "finishedAt": 1797582057131,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/spend-history",
+          "method": "GET",
+          "startedAt": 1797582056431,
+          "finishedAt": 1797582057131,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    }
+  ]
+}
