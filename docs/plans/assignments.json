@@ -25624,6 +25624,24 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-573. Recurring signed-in live QA console error on seeker /explore at 1280: [API Query Error] TimeoutError: signal timed out (#3227 run 50263601313, earlier #2555 and #2551; each auto-closed on a later passing run). useDefaultedPreferredLocation bounds /api/locations/default with AbortSignal.timeout(2500); a timeout, non-ok response or malformed body must settle as { place: null }, never a cached query error logged by main.tsx. Red-first tests in useLocationDefault.test.tsx; no UI, timeout, API, dependency or schema change. Never a closing keyword for any issue."
+    },
+    {
+      "id": "FIX-red-main-install-bar-shown",
+      "title": "Red main 95bc74cf: the install bar test asserts its shown event before the passive effect can run",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-install-bar-shown.md",
+      "tier": 2,
+      "lane": "fix-red-main-install-bar-shown",
+      "branch": "agent/queue/fix-main-95bc74cf",
+      "status": "todo",
+      "syncedTo": "D-575",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/install/installBar.test.tsx",
+        "docs/plans/FIX-red-main-install-bar-shown.md"
+      ],
+      "note": "Main CI run 50284683329 (95bc74cf1) failed unit shard 2/3 at installBar.test.tsx:270: trackClarityEvent('install_bar_shown') was asserted right after findByRole found the bar, before the passive useEffect; the test passes locally 17/17 including eight parallel runs. Previous green main run 50281549350 was on 163136fd4 and the only commits between are docs-only PR #3254. Fix on the picker red-main lock branch, PR #3261: the assertion waits for the passive effect with waitFor; test-only, no product code. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-0162-deploy-owned was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
     }
   ]
 }
