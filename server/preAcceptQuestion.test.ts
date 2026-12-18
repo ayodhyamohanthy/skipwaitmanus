@@ -105,8 +105,8 @@ describe("0162 schema, readiness metadata and contracts (D-475)", () => {
     ]);
   });
 
-  it("keeps the switch off and exposes every closed error code with its fixed message", () => {
-    expect(PRE_ACCEPT_QUESTION_ENABLED).toBe(false);
+  it("is released, exposing every closed error code with its fixed message", () => {
+    expect(PRE_ACCEPT_QUESTION_ENABLED).toBe(true);
     for (const code of PRE_ACCEPT_QUESTION_ERROR_CODES) {
       expect(preAcceptQuestionErrorSchema.safeParse({ error: code, message: `wrong ${code}` }).success).toBe(false);
     }

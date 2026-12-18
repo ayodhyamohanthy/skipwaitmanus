@@ -28,6 +28,7 @@ import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, MONEY_SENTENCE, type AskCostLine }
 import { WHY_ME_MAX } from "@shared/whyMe";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
+import { EvidenceChoices, type EvidenceChoicesState } from "@/components/ask/EvidenceChoices";
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import { AskContactFields, type AskContactState } from "@/components/ask/AskContactFields";
 import { PitchCardPanel } from "@/components/pitch-card/PitchCardPanel";
@@ -89,6 +90,8 @@ export type AskDrawerProps = {
   contact?: AskContactState | null;
   /** Task 13: the pieces this ask carries; the parent owns the state. */
   work: PinnedWorkState;
+  /** VOUCH-ui (D-572): verified past employers and AI summary consent; the parent composer owns the state. */
+  evidence?: EvidenceChoicesState;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
   cost: AskCostLine;
   /** BUG-2030: set while the price check has failed; renders "Try again" beside the cost line. */
@@ -377,6 +380,7 @@ export function AskDrawer(props: AskDrawerProps) {
           {props.contact ? <AskContactFields contact={props.contact} /> : null}
 
           <PinnedWorkPicker work={props.work} />
+          <EvidenceChoices choices={props.evidence} />
         </div>
       )}
     </GoalDrawer>
