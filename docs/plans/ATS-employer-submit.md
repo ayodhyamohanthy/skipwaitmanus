@@ -402,3 +402,7 @@ candidate-facing job-board apply (it is the candidate's own application, not the
 - Repo context: `docs/plans/D-179-ats-referral-validation.md`, `shared/atsReferralProof.ts`,
   `server/careersSiteDetect.ts` and `server/boardDiscovery.ts` (existing Greenhouse/Lever/Ashby/Workable job-board
   detection, read-only job feeds), `docs/plans/DESK-strategy.md`.
+
+## Status
+
+- ATS-EMPLOYER-ashby: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · e37e — 2026-12-18 — branch agent/queue/ats-employer-ashby
