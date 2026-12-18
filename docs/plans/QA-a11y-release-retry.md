@@ -47,6 +47,6 @@ attempts), 50 passed. With the fix all 53 pass:
 
 ## Status
 
-- todo — branch `agent/queue/qa-a11y-release-retry` — synced to D-569. Registered by
-  `new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · cef1` under D-200/D-324 after issue
+- in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · cef1 — 2026-12-18 — branch
+  agent/queue/qa-a11y-release-retry — synced to D-569. Registered under D-200/D-324 after issue
   #3139 auto-closed on a passing run. Reverting the commit is the rollback.
