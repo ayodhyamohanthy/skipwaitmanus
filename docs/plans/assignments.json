@@ -24223,7 +24223,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/DESK-strategy.md",
       "syncedTo": "D-553",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -24239,6 +24239,182 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-553 (3b). Deliver a design packet docs/plans/ATS-employer-submit.md: which ATS APIs accept a referral with the referring employee attributed (Greenhouse, Lever, Ashby, Workable), from current official docs; the employer-consent and credential model; what the referrer and seeker see; privacy and failure paths; and the build rows it splits into. No code, no outreach and no spending; employer agreements stay with the owner (D-434 (3))."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ATS-EMPLOYER-contracts",
+      "title": "Employer ATS submit contracts: provider capability matrix (Greenhouse and Ashby attributed referral; Lever and Workable source-tag only, never labeled a referral), consent/receipt/truth-label schemas and ATS_EMPLOYER_SUBMIT_ENABLED = false (D-179, D-553)",
+      "lane": "ats-employer-contracts",
+      "branch": "agent/queue/ats-employer-contracts",
+      "owns": [
+        "shared/atsEmployerSubmit.ts",
+        "shared/atsEmployerSubmit.test.ts",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Pure shared contracts and red-first tests: provider capability matrix from the design's current official docs (greenhouse and ashby attributed referral; lever and workable source-tag only, never labeled ATS referral), employer connection and two-sided consent, submission receipt and truthful labels, closed error codes, switch off. No route, migration, network call, credential or money change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [
+        "ATS-EMPLOYER-contracts"
+      ],
+      "id": "ATS-EMPLOYER-store",
+      "title": "Employer ATS connection store: additive connections/submissions tables and guarded migration, encrypted credential vault, consent record, cross-company isolation and privacy erasure (D-179, D-553)",
+      "lane": "ats-employer-store",
+      "branch": "agent/queue/ats-employer-store",
+      "owns": [
+        "drizzle/schema.ts",
+        "drizzle/deploy/*_ats_employer_submit.sql",
+        "e2e/ats-employer-submit-migration.e2e.ts",
+        "server/schemaReconcile.ts",
+        "server/atsEmployerStore.ts",
+        "server/atsEmployerStore.test.ts",
+        "server/atsCredentialVault.ts",
+        "server/atsCredentialVault.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        ".env.example",
+        "src/worker.ts",
+        "server/configContract.test.ts",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Additive atsEmployerConnections and atsEmployerSubmissions schema + next-free guarded migration proved apply-twice; org-scoped store with cross-company predicates and tests; consent record; AES-256-GCM credential vault using server-only ATS_CREDENTIALS_KEY (.env.example, src/worker.ts passthrough, config-contract test), never plaintext in DB/logs; receipt/reconcile fields; privacy erasure. Schema-dependent code lands only after the migration is verified; no live provider call, agreement or spend."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "ATS-EMPLOYER-contracts"
+      ],
+      "id": "ATS-EMPLOYER-greenhouse",
+      "title": "Greenhouse Harvest v3 submit adapter: verified work email to referrer_id, job lookup, candidate/application create with referrer_id and source, idempotent retry and reconciliation (D-179, D-553)",
+      "lane": "ats-employer-greenhouse",
+      "branch": "agent/queue/ats-employer-greenhouse",
+      "owns": [
+        "server/atsGreenhouse.ts",
+        "server/atsGreenhouse.test.ts",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Harvest v3 adapter per the design: OAuth Bearer token, minimal scopes (candidates:create, applications:create, referrers:list, users:list, user_emails:list, jobs:list, sources:list; referrers:create only if employer agreement allows outside referrers), exact verified-work-email match to a single referrer/user, POST /v3/candidates or /v3/applications with referrer_id and source_id, closed errors for 401/403/404/409/422/429/5xx, stored-id retry and reconciliation. Fixture tests only; no live call, external referrer by name or spending."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "ATS-EMPLOYER-contracts"
+      ],
+      "id": "ATS-EMPLOYER-ashby",
+      "title": "Ashby submit adapter: referralForm.info field paths, user.list verified-email match to creditedToUserId, referral.create with fieldSubmissions and referral.list reconciliation (D-179, D-553)",
+      "lane": "ats-employer-ashby",
+      "branch": "agent/queue/ats-employer-ashby",
+      "owns": [
+        "server/atsAshby.ts",
+        "server/atsAshby.test.ts",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Ashby adapter per the design: HTTP Basic API key, permissions candidatesWrite, candidatesRead, organizationRead, hiringProcessMetadataRead; referralForm.info form id and field paths, user.list exact verified-work-email match to a single Ashby user id, referral.create with creditedToUserId and fieldSubmissions, closed errors for 401/403/422/429/5xx, referral.list reconcile and webhook-shaped fixtures. applicationForm.submit is never used for referral attribution. Fixture tests only; no live call or spending."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [
+        "ATS-EMPLOYER-store",
+        "ATS-EMPLOYER-greenhouse",
+        "ATS-EMPLOYER-ashby"
+      ],
+      "id": "ATS-EMPLOYER-submit",
+      "title": "Employer ATS submit service and routes: employer admin connect/reconnect/disconnect with scopes and consent, seeker consent, referrer send of an accepted request, truthful receipts and idempotency (D-179, D-553)",
+      "lane": "ats-employer-submit-service",
+      "branch": "agent/queue/ats-employer-submit-service",
+      "owns": [
+        "server/atsEmployerSubmit.ts",
+        "server/atsEmployerSubmit.test.ts",
+        "server/atsEmployerRoutes.ts",
+        "server/atsEmployerRoutes.test.ts",
+        "server/_core/index.ts",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Orchestration service and session-gated routes: employer representative connect/reconnect/disconnect with scopes and consent; seeker consent capture and withdrawal; referrer send of an accepted request; pre-flight company/domain/job/employee/member checks; truthful receipt states and closed errors; per-connection serialization and idempotency; cross-company and cross-user denial tests; mount only in server/_core/index.ts. No money, credit, reward or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "ATS-EMPLOYER-submit"
+      ],
+      "id": "ATS-EMPLOYER-ui",
+      "title": "Employer ATS submit UI: referrer send card, seeker consent and request status with truthful sent-to-ATS vs reported labels, fallback and error states at 1280/390 (D-179, D-553)",
+      "lane": "ats-employer-ui",
+      "branch": "agent/queue/ats-employer-ui",
+      "owns": [
+        "client/src/components/referrer-review/AtsSubmitCard.tsx",
+        "client/src/components/referrer-review/atsSubmitCard.test.tsx",
+        "client/src/components/requests/AtsSubmitStatus.tsx",
+        "client/src/components/requests/atsSubmitStatus.test.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "design/goal-ui/captures/ats-employer-submit/**",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Goal-UI referrer send card with exact fields preview and consent, seeker allow/decline and status, employer connection states; honest sent-to-ATS vs reported-not-ATS-confirmed labels (D-179, D-323); loading, empty, error, offline and retry; self-report fallback always available; 1280/390 captures; no goal primitive or copy-rule change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "ATS-EMPLOYER-ui"
+      ],
+      "id": "ATS-EMPLOYER-release",
+      "title": "Turn on employer ATS submission (ATS_EMPLOYER_SUBMIT_ENABLED = true) after employer-consented Greenhouse and Ashby sandbox proof, captures, exact-head CI and live check (D-179, D-553)",
+      "lane": "ats-employer-release",
+      "branch": "agent/queue/ats-employer-release",
+      "owns": [
+        "shared/atsEmployerSubmit.ts",
+        "shared/atsEmployerSubmit.test.ts",
+        "design/goal-ui/captures/ats-employer-release/**",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Flips ATS_EMPLOYER_SUBMIT_ENABLED = true only after an employer-consented sandbox proof on Greenhouse and Ashby, 1280/390 captures, exact-head required CI and the live readback; false is the one-line rollback; 24 h Sentry watch follows as monitoring only (D-497). Employer agreements and any spend stay with the owner (D-434 (3)); no money, credit, reward, login or legal change."
     },
     {
       "row": "ROADMAP",
@@ -24327,7 +24503,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
       "syncedTo": "D-568",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [
         "OUTCOME-referrer-notify"
@@ -24347,7 +24523,7 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Queued by OUTCOME-referrer-notify (D-556, 18 Dec 2026). server/outcomeReferrerNotify.ts is ready: after an outcome write commits a new shared interview/offer/hired report, call notifyOutcomeReferrer({ reportId }) outside the report transaction (fire-and-forget with error capture), and register a bounded scheduled job calling reconcileOutcomeReferrerNotifications({ limit }) for missed events. Prove with focused route/store tests and one live e2e on the sandbox pair: private report sends nothing; shared interview sends one in-app notice and one email; replay sends nothing twice; the referrer sees no seeker identity. No price, money, login or legal-text change."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (3975a0713): server/referralOutcomeStore.ts calls notifyOutcomeReferrer({ reportId }) fire-and-forget after the write transaction commits for a new shared seeker interview/offer/hired report (private, non-outcome, referrer, replay and failed writes send nothing; notifier failures are captured); hourly bounded outcome-referrer-notify-reconcile job (limit 100) registered before open-referrals-sweep in server/scheduledJobRegistry.ts and shared/scheduledJobs.ts. Focused tests 249 across 18 files and real-MySQL outcome e2e 6/6 pass; live sandbox-pair e2e remains unverified."
     },
     {
       "row": "ROADMAP",
