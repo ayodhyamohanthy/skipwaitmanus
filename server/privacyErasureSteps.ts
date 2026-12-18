@@ -445,6 +445,10 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           await tx.update(messages).set({ body: ERASED_MESSAGE }).where(and(inArray(messages.senderId, owned), ne(messages.body, ERASED_MESSAGE))),
           await tx.update(referralRequests).set({ personalPitch: "" }).where(and(inArray(referralRequests.jobSeekerId, owned), ne(referralRequests.personalPitch, ""))),
           await tx.update(referralRequests).set({ referrerMessage: null }).where(and(inArray(referralRequests.referrerId, owned), isNotNull(referralRequests.referrerMessage))),
+          // FIRSTVISIT-packet-contact (§2.8): erasure removes every seeker-shared contact field.
+          await tx.update(referralRequests).set({ contactEmail: null }).where(and(inArray(referralRequests.jobSeekerId, owned), isNotNull(referralRequests.contactEmail))),
+          await tx.update(referralRequests).set({ contactPhone: null }).where(and(inArray(referralRequests.jobSeekerId, owned), isNotNull(referralRequests.contactPhone))),
+          await tx.update(referralRequests).set({ contactLinkedIn: null }).where(and(inArray(referralRequests.jobSeekerId, owned), isNotNull(referralRequests.contactLinkedIn))),
         ];
         return results.reduce((sum, result) => sum + affected(result), 0);
       });

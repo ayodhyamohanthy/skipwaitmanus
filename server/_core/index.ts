@@ -77,8 +77,10 @@ import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
 import { registerBestBetsRoutes } from "../bestBetsRoutes";
 import { registerAtsReferralProofRoutes } from "../atsReferralProof";
 import { registerOpenToReferralsReferrerRoutes } from "../openToReferralsReferrerRoutes";
+import { registerWallCareersPicksRoutes } from "../wallCareersPicksRoutes";
 import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
+import { registerWallJobMarkerRoutes } from "../wallJobMarker";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
 import { registerLocationRoutes } from "../locationRoutes";
@@ -311,6 +313,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerAtsReferralProofRoutes(app, { resolveIdentity });
   // OPEN-referrer-cards (D-425/D-471): 404 while OPEN_TO_REFERRALS_ENABLED is off, before identity or data reads.
   registerOpenToReferralsReferrerRoutes(app, { resolveIdentity });
+  // WALL-refer-from-careers (D-568): a verified referrer ticks open jobs from their own verified employer's catalog.
+  registerWallCareersPicksRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerInsiderPrepNoteRoutes(app, { resolveIdentity });
 
   // Dev session routes read JSON bodies, so they register after the parsers.
@@ -373,6 +377,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // REACH-backend (D-429): one witness issuer for both search answers; it signs nothing while REACH_TELEMETRY_ENABLED is false.
   const reachWitness = defaultReachWitnessIssuer();
   registerCompanyDirectoryRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, reachWitness });
+  // WALL-job-marker (D-568): public batch read of which job posting links have a live verified-employee post.
+  registerWallJobMarkerRoutes(app);
   registerSimilarCompaniesRoutes(app);
   // D-099 slice A (D-374): referral-bonus data, admin entry and reports; 404 while BONUS_PAGES_ENABLED is off.
   registerReferralBonusRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });

@@ -250,6 +250,22 @@ export type GroupProviderLinkedRefund = Readonly<{
   txnStatus: "in_progress" | "success" | "voided" | "failure" | "timeout" | "needs_attention" | "late_failure" | null;
   txnDate: Date | null; txnAmount: number | null; refundReasonCode: string | null;
 }>;
+export type GroupProviderPaymentSourceCard = Readonly<{
+  last4: string | null; iin: string | null; brand: string | null;
+  fundingType: "credit" | "debit" | "prepaid" | "not_known" | "not_applicable" | null;
+  expiryMonth: number | null; expiryYear: number | null;
+}>;
+export type GroupProviderPaymentSourceMandate = Readonly<{
+  mandateId: string; subscriptionId: string; createdAt: Date;
+}>;
+export type GroupProviderPaymentSource = Readonly<{
+  paymentSourceId: string; customerId: string; type: string;
+  status: "valid" | "expiring" | "expired" | "invalid" | "pending_verification";
+  gateway: string; gatewayAccountId: string | null;
+  createdAt: Date; updatedAt: Date | null; resourceVersion: number | null;
+  card: GroupProviderPaymentSourceCard | null;
+  mandates: readonly GroupProviderPaymentSourceMandate[];
+}>;
 export type GroupProviderCreditNote = Readonly<{
   creditNoteId: string; customerId: string; referenceInvoiceId: string | null;
   type: "adjustment" | "refundable" | "store";
@@ -338,6 +354,31 @@ const creditNoteResponseSchema = z.object({
     amount_available: groupPlanMinorSchema, refunded_at: providerDate.nullish(),
     voided_at: providerDate.nullish(), resource_version: providerResourceVersion,
     linked_refunds: z.array(linkedRefundSchema).max(100).nullish(),
+  }),
+});
+// Sources: https://apidocs.chargebee.com/docs/api/payment_sources/payment-source-object.md
+// https://apidocs.chargebee.com/docs/api/payment_sources/retrieve-a-payment-source.md
+// https://github.com/chargebee/openapi (spec/chargebee_api_v2_pc_v2_spec.json: PaymentSource, card, mandates) (checked 2026-12-17)
+const paymentSourceCardSchema = z.object({
+  iin: z.string().regex(/^\d{6}$/).nullish(),
+  last4: z.string().regex(/^\d{4}$/).nullish(),
+  brand: providerValue(50).nullish(),
+  expiry_month: z.number().int().min(1).max(12).nullish(),
+  expiry_year: z.number().int().min(1).max(9999).nullish(),
+  funding_type: z.enum(["credit", "debit", "prepaid", "not_known", "not_applicable"]).nullish(),
+});
+const paymentSourceMandateSchema = z.object({
+  id: providerValue(250), subscription_id: providerValue(50), created_at: providerDate,
+});
+const paymentSourceResponseSchema = z.object({
+  payment_source: z.object({
+    id: providerValue(40), customer_id: providerValue(50), type: providerValue(50),
+    status: z.enum(["valid", "expiring", "expired", "invalid", "pending_verification"]),
+    gateway: providerValue(50), gateway_account_id: providerValue(50).nullish(),
+    deleted: z.boolean(), created_at: providerDate, updated_at: providerDate.nullish(),
+    resource_version: providerResourceVersion,
+    card: paymentSourceCardSchema.nullish(),
+    mandates: z.array(paymentSourceMandateSchema).max(100).nullish(),
   }),
 });
 
@@ -433,6 +474,44 @@ export async function retrieveGroupCreditNote(
       txnId: refund.txn_id, appliedAmount: refund.applied_amount, appliedAt: refund.applied_at,
       txnStatus: refund.txn_status ?? null, txnDate: refund.txn_date ?? null,
       txnAmount: refund.txn_amount ?? null, refundReasonCode: refund.refund_reason_code ?? null,
+    })),
+  };
+}
+
+/**
+ * Read-only recurring consent and mandate evidence for a stored payment
+ * source: projects the documented status, a card summary without cardholder
+ * details and the subscription mandates bound to that source. It charges
+ * nothing, creates no mandate and proves no allocation, grant or consent by
+ * itself; the caller must match the source and each mandate subscription to
+ * its stored buyer/order/component.
+ */
+export async function retrieveGroupPaymentSource(
+  credentials: ChargebeeSite, paymentSourceId: string,
+): Promise<GroupProviderPaymentSource> {
+  validatedReadCredentials(credentials);
+  const id = providerValue(40).safeParse(paymentSourceId);
+  if (!id.success) throw new GroupProviderRefusal("invalid_input", "Invalid Group provider payment source reference.");
+  const body = await readProvider(credentials, `/payment_sources/${idPath(id.data)}`, paymentSourceResponseSchema);
+  const source = body.payment_source;
+  if (source.id !== id.data) {
+    throw new GroupProviderRefusal("invalid_response", "Provider payment source did not match the requested payment source.", 502);
+  }
+  if (source.deleted) {
+    throw new GroupProviderRefusal("not_found", "Group provider payment source was not found.", 404);
+  }
+  return {
+    paymentSourceId: source.id, customerId: source.customer_id, type: source.type, status: source.status,
+    gateway: source.gateway, gatewayAccountId: source.gateway_account_id ?? null,
+    createdAt: source.created_at, updatedAt: source.updated_at ?? null,
+    resourceVersion: source.resource_version ?? null,
+    card: source.card ? {
+      last4: source.card.last4 ?? null, iin: source.card.iin ?? null, brand: source.card.brand ?? null,
+      fundingType: source.card.funding_type ?? null, expiryMonth: source.card.expiry_month ?? null,
+      expiryYear: source.card.expiry_year ?? null,
+    } : null,
+    mandates: (source.mandates ?? []).map(mandate => ({
+      mandateId: mandate.id, subscriptionId: mandate.subscription_id, createdAt: mandate.created_at,
     })),
   };
 }

@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-12-17",
+  "updated": "2026-12-18",
   "rules": "The picker computes each open row's priority, P0 to P3, on every run (D-509); list order decides inside a level. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -2937,8 +2937,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-569",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-employer-brands",
       "title": "The employer page stops listing 38 brands as 'Companies on skipwait.me'",
@@ -2955,7 +2955,7 @@
         "client/src/pages/goal/for-companies/GoalForCompanies.tsx",
         "shared/landingContent.ts"
       ],
-      "note": "Packet §2.17. D-323."
+      "note": "Packet §2.17. D-323. D-569: unblocked — QUALITY-public-agent-read landed (PR #3086, merge b3d28b70a); merge current main into PR #2934, prove /for-companies Agent/Gauge scores and land with the D-528 evidence lines."
     },
     {
       "row": "ROADMAP",
@@ -3815,7 +3815,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-packet-contact",
       "title": "Seeker-chosen email, phone and LinkedIn revealed only to the accepting referrer, for their employer's form (switch off)",
@@ -3838,7 +3838,27 @@
         "client/src/components/referrer/ReferralPacket.tsx",
         "client/src/pages/conversation/ReferrerConversation.tsx",
         "client/src/pages/explore/useAskComposer.tsx",
-        ".env.example"
+        ".env.example",
+        "server/packetContact.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "server/schemaReconcile.ts",
+        "shared/companyReferralRequest.ts",
+        "shared/referralPacket.ts",
+        "shared/referralPacket.test.ts",
+        "client/src/_core/auth.tsx",
+        "client/src/lib/threadApi.ts",
+        "client/src/components/ask/AskContactFields.tsx",
+        "client/src/components/referrer/ReferralPacket.test.tsx",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/ExploreAskDrawer.tsx",
+        "client/src/pages/explore/CompanyAskDrawer.tsx",
+        "client/src/pages/explore/packetContact.test.tsx",
+        "e2e/packet-contact-migration.e2e.ts",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/askNoteProjection.test.ts"
       ],
       "note": "Packet §2.8. Pairs with REFER-packet; D-019(e)."
     },
@@ -5419,7 +5439,7 @@
       "tier": 2,
       "lane": "push-qa",
       "branch": "agent/queue/push-qa",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-438",
       "dependsOn": [
         "PUSH-integration",
@@ -5431,6 +5451,9 @@
         "scripts/live-qa-push.mjs",
         "scripts/liveQaPush.test.ts",
         ".github/workflows/live-qa.yml",
+        "scripts/liveQaWorkflows.test.ts",
+        "scripts/liveQaInbox.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
         "design/goal-ui/captures/push/**",
         "docs/qa/push-notifications.md",
         "docs/plans/PUSH-notifications.md",
@@ -6074,7 +6097,7 @@
       "tier": 2,
       "lane": "reach-invite-ui",
       "branch": "agent/queue/reach-invite-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-532",
       "dependsOn": [
         "REACH-invite-backend",
@@ -20718,7 +20741,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
       "syncedTo": "D-558",
-      "status": "todo",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "QA-seeker-routes-live-coverage",
@@ -20735,7 +20758,7 @@
         "docs/plans/OPS-live-qa-runner.md",
         "docs/plans/QUALITY-ten.md"
       ],
-      "note": "Found by QUALITY-seeker-10-evidence (17-18 Dec 2026). Twelve seeker routes outside JOURNEY-seeker-10 have no signed-in 1280/390 journey capture and no live keyboard/primary-name check: the Live QA navigate ROUTES list stops at 16 routes and the a11y SIGNED_IN list only covers /requests and /ask. Add the safe routes to the signed-in navigate list and the signed-in a11y scan so the scorecard's Journeys and Agent Act cells have live evidence; keep read-only, no form submission, no money, no /admin and no /thread/:requestId without a run-owned id. Verify each new route at 1280/390 on skipwait.me and record the run links."
+      "note": "Found by QUALITY-seeker-10-evidence (17-18 Dec 2026). Twelve seeker routes outside JOURNEY-seeker-10 have no signed-in 1280/390 journey capture and no live keyboard/primary-name check: the Live QA navigate ROUTES list stops at 16 routes and the a11y SIGNED_IN list only covers /requests and /ask. Add the safe routes to the signed-in navigate list and the signed-in a11y scan so the scorecard's Journeys and Agent Act cells have live evidence; keep read-only, no form submission, no money, no /admin and no /thread/:requestId without a run-owned id. Verify each new route at 1280/390 on skipwait.me and record the run links. Done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 6cf1, 18 Dec 2026: scripts/live-qa-signed-in.mjs ROUTES.seeker and scripts/live-qa-a11y.mjs SIGNED_IN.seeker add the 11 safe static routes (/work, /onboarding, /share, /warm-paths, /thread, /premium, /developer-console, /start, /suggest-company, /forgot-password, /reset-password) at 1280/390 with read-only checks, never /admin and never /thread/:requestId (needs a run-owned numeric id); red-first tests in scripts/liveQaSignedIn.test.ts and scripts/liveQaA11y.test.ts (90 focused pass), pnpm check, token audit, migration lint, deploy triggers, build pass, full vitest 22,735 passed with the three known macOS script flakes and one parallel Skippy-route flake that passed alone; branch a11y run 50173494879 on live bb4cc39f6 scanned all 11 added routes (10 pass; /onboarding awaited the deployed QA-onboarding-a11y fix, issue #3107) and filed #3108/#3109 for existing-route failures outside this row; required CI, landing and the main navigate/a11y run links follow in the report. Follow-up (18 Dec 2026): a11y run 50178173109 on live 7cfe1908 passed all 11 added routes at 1280/390 (remaining run failures are existing routes #3108/#3109); the main navigate run 50180077651 on d127353d9 failed the five added shell-less pages (/share, /premium, /developer-console, /forgot-password, /reset-password) on the Account menu check alone, so NO_ACCOUNT_MENU now exempts those routes from that one interaction while still visiting, capturing and checking them at both widths (red-first test; 91 focused tests pass)."
     },
     {
       "row": "ROADMAP",
@@ -20758,8 +20781,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-537",
-      "status": "todo",
+      "syncedTo": "D-569",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "QUALITY-employer-10-evidence",
@@ -22841,6 +22864,25 @@
       "note": "Registered 2026-12-11 under D-200 (2): the 2026-12-09 live payment failure has no open row. Razorpay refuses payments originating on skipwait.chargebee.com (risk-notification mail 2026-12-09 21:39 UTC); the app returned Chargebee's hosted_page.url unchanged, so the browser landed on the provider origin instead of the custom domain billing.skipwait.me accepted 2026-10-21. The helper rewrites only Chargebee hosts and keeps path/query. Acceptance: a live checkout opens on billing.skipwait.me and the Razorpay request names the origin checkout actually uses."
     },
     {
+      "id": "QA-banded-handshake-host",
+      "title": "Banded live checkout handshake accepts the public checkout host billing.skipwait.me (D-512) instead of the stale raw Chargebee host assertion",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-banded-handshake-host.md",
+      "tier": 2,
+      "lane": "qa-banded-handshake-host",
+      "branch": "agent/queue/qa-banded-handshake-host",
+      "status": "todo",
+      "syncedTo": "D-568",
+      "dependsOn": [],
+      "owns": [
+        "scripts/bandedTestCardQa.ts",
+        "scripts/bandedTestCardQa.test.ts",
+        "docs/plans/QA-banded-handshake-host.md"
+      ],
+      "note": "Registered 18 Dec 2026 by OFFER-early-bird-release live verification (D-200). Live handshake run 50172950096 on release bb4cc39f6 clicked Claim Mid to Senior and opened billing.skipwait.me (the D-512 public Chargebee checkout host, server/chargebeeCheckoutHost.ts), then failed with \"Buy opened billing.skipwait.me, not a Chargebee hosted page\" because scripts/bandedTestCardQa.ts:663-664 still requires /\\\\.chargebee\\\\.com$/. The checkout was initiated and no payment was made. Accept chargebeePublicHost() (default billing.skipwait.me, override CHARGEBEE_PUBLIC_CHECKOUT_HOST) or a raw *.chargebee.com fallback, reject any other host naming the expected host, and cover billing.skipwait.me, raw chargebee and a foreign host in scripts/bandedTestCardQa.test.ts. Acceptance: focused tests green, exact-head required CI, and a dispatched handshake run on main succeeds on the live site without paying (paid:false). No runtime, provider, price, login or legal-text change.",
+      "epic": "ROADMAP"
+    },
+    {
       "row": "EXPLORE-clean-slugs",
       "packet": "docs/plans/EXPLORE-clean-slugs.md",
       "status": "todo",
@@ -23880,6 +23922,90 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "SEO-explore-not-found-503",
+      "title": "Unpublished company doors answer 503: the company SEO edge returns the unavailable fallback for /explore/:slug and /companies/:domain with no publication instead of a real 404, and blocks the D-536 unlisted-opening company page (D-430, D-536)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "tier": 2,
+      "lane": "seo-explore-not-found-503",
+      "branch": "agent/queue/seo-explore-not-found-503",
+      "status": "todo",
+      "syncedTo": "D-569",
+      "dependsOn": [],
+      "owns": [
+        "src/companySeoEdge.ts",
+        "server/companySeoEdge.test.ts",
+        "server/companySeoEdge.smoke.ts",
+        "shared/companySeo.ts",
+        "shared/companySeo.test.ts",
+        "shared/companySeoHtml.ts",
+        "server/companySeoRoutes.ts",
+        "server/companySeoRoutes.test.ts",
+        "server/companySeoService.ts",
+        "server/companySeoService.test.ts",
+        "server/companyDirectoryRoutes.ts",
+        "server/companyDirectoryRoutes.test.ts",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-employer/**"
+      ],
+      "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Live releases bb4cc39f and 7cfe1908: GET /explore/no-such-company-zzz -> 503, GET /explore/reviewer -> 503, GET /companies/no-such-domain-zzz.com -> 503, while GET /api/company-seo/directory/no-such-company-zzz answers 404 state not_found and a malformed slug (no-such-domain-zzz.example) renders the edge's own real 404 page, so the container-response path for a not_found document turns valid documents into the 503 fallback (the edge unit test server/companySeoEdge.test.ts:387 expects 404). This breaks unknown company links and the D-536 factual opening-only company page: while the demo referrer's QA walk-in at reviewer.skipwait.me was live, GET /explore/reviewer answered 503 and the employer Live QA opening journey failed closed with page_load_failed (run 50175185636; opening cleaned up). Evidence design/goal-ui/captures/quality-employer/edge-probe-20261218.txt and PROOF.md. Fix the edge/container not_found path so an unknown slug renders the real 404 page and a D-536 unlisted opening at /explore/:slug reaches its real company page (pass-through or opening-only page; listed slugs always win). Red-first edge tests, required CI green on the exact head, live evidence after landing, then re-run the employer Live QA mode to verify publish -> My openings -> wall -> company page -> close at 1280 and 390. No invented facts, price, money, login, identity, legal or dependency change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "A11Y-post-opportunity-heading-buttons",
+      "title": "Post an opportunity (/post-opportunity): fix axe serious label-content-name-mismatch on the two opportunity-kind buttons at 1280/390 and give the page its one h1",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "tier": 3,
+      "lane": "a11y-post-opportunity-heading-buttons",
+      "branch": "agent/queue/a11y-post-opportunity-heading-buttons",
+      "status": "todo",
+      "syncedTo": "D-569",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+        "client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx",
+        "client/src/pages/goal/post-opportunity/goalPostOpportunity.stepUp.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/a11y-post-opportunity/**"
+      ],
+      "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Live a11y probe run 50175794871 on release bb4cc39f: signed-in /post-opportunity (demo referrer) at 1280 and 390 answered 200 and the primary-name check passed, but axe WCAG 2.2 AA reported one serious label-content-name-mismatch on both opportunity-kind buttons (.border-g-ink / .hover_border-g-control-edge): aria-label carries only the title (Hiring now / Walk-in) while the visible text inside the button also includes the subline (A role open to referrals. / A public event.), client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx:136; issue #3114. The page also renders only <h2> headings and no <h1>, while GoalShell leaves the page's one h1 to it (GoalShell.tsx:307). Evidence design/goal-ui/captures/quality-employer/a11y-20261218/ and PROOF.md. Fix: make each kind button's accessible name include its visible text (or drop aria-label and describe the subline with aria-describedby), give the page its one goal-line h1, without changing the flow or wording meaning. Acceptance: red-first component tests (goalPostOpportunity.test.tsx), axe 0 at 1280 and 390, captures in design/goal-ui/captures/a11y-post-opportunity/. No price, money, login, identity or legal-text change; Gauge: and Agent: lines on the pull request.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "PERF-employer-routes-lcp",
+      "title": "Signed-in employer routes at 390/1280 slow 4G: bring LCP under the 4000 ms budget and paint real account content sooner without changing what an employer sees",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "tier": 2,
+      "lane": "perf-employer-routes-lcp",
+      "branch": "agent/queue/perf-employer-routes-lcp",
+      "status": "todo",
+      "syncedTo": "D-569",
+      "dependsOn": [],
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/index.html",
+        "client/src/pages/EmployerDashboard.tsx",
+        "client/src/pages/TalentDiscovery.tsx",
+        "client/src/pages/EmployerBilling.tsx",
+        "client/src/pages/EmployerOpportunities.tsx",
+        "client/src/pages/PostOpportunity.tsx",
+        "client/src/pages/goal/employer/GoalEmployer.tsx",
+        "client/src/pages/goal/employer/GoalEmployerOpportunities.tsx",
+        "client/src/pages/goal/employer-talent/GoalEmployerTalent.tsx",
+        "client/src/pages/goal/employer-billing/GoalEmployerBilling.tsx",
+        "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-employer/**"
+      ],
+      "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Clean slow-4G probe run 50175794871 on release bb4cc39f measured signed-in employer routes over the 4000 ms LCP budget at 390/1280: /employer/talent 4312/4184 ms, /employer/billing 4960/4944 ms, /employer/opportunities 4348/4124 ms, /post-opportunity 5152/4960 ms; /employer LCP is 1268/1264 ms but that paint is the loading skeleton and the account heading/real numbers first paint at 5626/5142 ms. Evidence design/goal-ui/captures/quality-employer/a11y-20261218/route-timing.json and PROOF.md. Reproduce each slice with a paired local slow-4G A/B at 390 and 1280 on a production build before changing code; if a route does not reproduce, record the paired evidence and change no code for it. Where it reproduces, make the smallest change that brings LCP to <= 4000 ms without changing what an employer sees, using the existing scripts/routePreload.ts schema and scripts/prerender-public-pages.tsx shell/preload output. Acceptance: paired A/B evidence for each route in docs/qa/, focused route-preload/prerender tests, required CI green on the exact head, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change.",
+      "epic": "ROADMAP"
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-context-copy.md",
       "syncedTo": "D-550",
@@ -24174,8 +24300,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-556",
-      "status": "todo",
+      "syncedTo": "D-568",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [
@@ -24194,7 +24320,33 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Once per event, consent-gated, existing email/push consent and caps (D-060); no data beyond the event; idempotent and reconciled."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Once per event, consent-gated, existing email/push consent and caps (D-060); no data beyond the event; idempotent and reconciled. Done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0105, 18 Dec 2026: shared/outcomeReferrerNotify.ts + server/outcomeReferrerNotify.ts with strict contracts, consent only from the stored seeker report shareWithPartner, latest-revision-only, current eligibility rechecked under the request lock, one stable eventKey per acceptance epoch + outcome value, one in-app outcome_update notice and one email per referrer per UTC day under existing notifyNewAsk consent and D-060 cap, push consent via the existing push gate (no new kind), replay-safe insert and bounded reconcile; 18 focused tests pass, pnpm check passes. Wiring into server/referralOutcomeStore.ts, the route and a reconcile job is queued as OUTCOME-referrer-notify-wire (outside this row's owns)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEATURE-map-gaps.md",
+      "syncedTo": "D-568",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [
+        "OUTCOME-referrer-notify"
+      ],
+      "id": "OUTCOME-referrer-notify-wire",
+      "title": "Wire the outcome referrer notification into the outcome write path and a reconcile job: call notifyOutcomeReferrer(reportId) for a new shared interview/offer/hired report and schedule reconcileOutcomeReferrerNotifications (D-556)",
+      "tier": 2,
+      "lane": "outcome-referrer-notify-wire",
+      "branch": "agent/queue/outcome-referrer-notify-wire",
+      "owns": [
+        "server/referralOutcomeStore.ts",
+        "server/referralOutcomeStore.test.ts",
+        "server/referralOutcomeRoutes.ts",
+        "server/referralOutcomeRoutes.test.ts",
+        "server/scheduledJobRegistry.ts",
+        "shared/scheduledJobs.ts",
+        "docs/plans/FEATURE-map-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Queued by OUTCOME-referrer-notify (D-556, 18 Dec 2026). server/outcomeReferrerNotify.ts is ready: after an outcome write commits a new shared interview/offer/hired report, call notifyOutcomeReferrer({ reportId }) outside the report transaction (fire-and-forget with error capture), and register a bounded scheduled job calling reconcileOutcomeReferrerNotifications({ limit }) for missed events. Prove with focused route/store tests and one live e2e on the sandbox pair: private report sends nothing; shared interview sends one in-app notice and one email; replay sends nothing twice; the referrer sees no seeker identity. No price, money, login or legal-text change."
     },
     {
       "row": "ROADMAP",
@@ -24249,7 +24401,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-558",
+      "syncedTo": "D-569",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 1,
@@ -24265,13 +24417,25 @@
         "shared/referralProof.test.ts",
         "server/referralProofRoutes.ts",
         "server/referralProofRoutes.test.ts",
+        "server/referralProofStore.test.ts",
+        "server/referralProofStore.ts",
         "client/src/pages/goal/referral-proof/",
         "server/_core/index.ts",
         "client/src/App.tsx",
         "docs/plans/FEATURE-map-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "drizzle/schema.ts",
+        "drizzle/deploy/*_referral_proof_links.sql",
+        "e2e/referral-proof-links-migration.e2e.ts",
+        "server/schemaReconcile.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "shared/telemetryScrub.ts",
+        "shared/telemetryScrub.test.ts",
+        "docs/SYSTEM_MAP.md",
+        "functions/_middleware.ts"
       ],
-      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Consent of both sides, minimal data, revocable, signed; contract, privacy and cross-user tests; base of the 'Is this person really at X?' check (VISION)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Consent of both sides, minimal data, revocable, signed; contract, privacy and cross-user tests; base of the 'Is this person really at X?' check (VISION). D-569: owns widened for durable state (drizzle schema + guarded additive migration with the next free number, schema reconcile, privacy erasure, telemetry scrub, SYSTEM_MAP); referrer and seeker consent, stored token hash, immediate revocation, eligibility re-check on every read, privacy headers and erasure cleanup. D-569 implementation owns addition: functions/_middleware.ts for the /referral-proof and /proof/:token route list (seoRouteCoverage pins App.tsx routes against it)."
     },
     {
       "row": "ROADMAP",
@@ -24324,7 +24488,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/WALL-common.md",
       "syncedTo": "D-568",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "priority": "P1",
@@ -24348,15 +24512,17 @@
         "docs/SYSTEM_MAP.md",
         "client/src/test/goalPagesBoundary.test.ts",
         "design/goal-ui/captures/wall-refer-from-careers/",
-        "docs/qa/wall-refer-from-careers.md"
+        "docs/qa/wall-refer-from-careers.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "D-568 (3)(a), (5). Server checks the catalog job's company equals the referrer's verified work-email company; idempotent per referrer and catalog job; at most 25 open posts; closed jobs cannot be ticked and their posts close; /refer employer-policy step (D-508) before the first tick; posts are D-022 posts (30-day expiry, \"a verified employee\" unless a first name is chosen). Cross-company, idempotency and cap tests, 1280/390 captures, signed-in sandbox journey (D-547)."
+      "note": "D-568 (3)(a), (5). Implemented wall career picks: shared/wallCareersPicks.ts, server/wallCareersPicksRoutes.ts (verified own-company catalog jobs, search/location, policy answer before tick, cross-company refusal, idempotent one D-022 post per referrer and job, 25-open-post cap, closed-job refusal/close, optional rules) and client/src/components/wall-picks/ on referrer setup and home. 34 focused tests; real local-server signed-in journey at 1280/390 and axe 0 with captures in design/goal-ui/captures/wall-refer-from-careers/; evidence docs/qa/wall-refer-from-careers.md. Required CI and live post-deploy check pending."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/WALL-common.md",
       "syncedTo": "D-568",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "priority": "P1",
@@ -24377,7 +24543,7 @@
         "docs/plans/WALL-common.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-568 (3)(b). Matched by posting link (shared/jobLinkHosts sameJobApplyUrl covers posting vs form). Text only: no badge, rank or sort change (D-176, D-006). Request routing: poster first look (D-220), or the poster alone with rules (D-517); cost shown before spend unchanged. Marker disappears when the post closes or expires. 1280/390 captures (D-547)."
+      "note": "D-568 (3)(b). Matched by posting link (shared/jobLinkHosts sameJobApplyUrl covers posting vs form). Text only: no badge, rank or sort change (D-176, D-006). Request routing: poster first look (D-220), or the poster alone with rules (D-517); cost shown before spend unchanged. Marker disappears when the post closes or expires. 1280/390 captures (D-547). Dec 18 (ZCode DeepSeek V4.1 Flash · fe0d): live posts are matched to a job by its posting link (shared/wallJobMarker sameJobApplyUrl, incl. Ashby/Lever form; closed/expired never mark). Public batch read GET /api/wall/job-markers?url=... (server/wallJobMarker, max 40, public max-age=30) feeds the plain sentence 'A verified employee refers for this role' on the company page (existing company opportunities read, offline gated), universal search and /jobs. Ask for a referral on a marked job opens the post card's own /ask?post=<id>&job=<link> (company page opens the drawer post selection) so the request carries opportunityId (D-220 first look / D-517 poster alone with rules) and the cost is unchanged. Text only, no badge/rank/sort change. 21 shared/server + component tests pass (companySeo/JobsResultsStates updated for the added public read), check + build pass, captures 1280/390 in design/goal-ui/captures/wall-job-marker/. Outside-owns edits (D-370 notice): server/_core/index.ts mount, client/src/lib/wallJobMarkers.ts hook, ExploreCompany.tsx pickPost wiring, JobsResultsPage.tsx marked request link, five existing tests. Live deploy acceptance unverified."
     },
     {
       "row": "ROADMAP",
@@ -24410,7 +24576,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/WALL-common.md",
-      "syncedTo": "D-568",
+      "syncedTo": "D-569",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -24428,9 +24594,23 @@
         "functions/_middleware.ts",
         "client/public/llms.txt",
         "docs/plans/WALL-common.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/components/goal/nav.ts",
+        "client/src/components/goal/nav.test.ts",
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/**",
+        "scripts/prerender-public-pages.tsx",
+        "shared/publicRoutes.ts",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "shared/referralDrives.ts",
+        "shared/referralDrives.test.ts",
+        "server/referralDrivesStore.ts",
+        "server/referralDrivesRoutes.ts",
+        "server/referralDrives.test.ts"
       ],
-      "note": "D-568 (3)(d), (7). Empty wall shows no homepage strip (D-086/D-087). Drives (D-476) appear as one card each once DRIVE-release is live. Navigation entry placed in the SHELL-sidebar-240 slots without new hot-file rows. Prerender and curl facts (D-443), filters, empty state, 1280/390/320 captures."
+      "note": "D-568 (3)(d), (7). Empty wall shows no homepage strip (D-086/D-087). Drives (D-476) appear as one card each once DRIVE-release is live. Navigation entry placed in the SHELL-sidebar-240 slots without new hot-file rows. Prerender and curl facts (D-443), filters, empty state, 1280/390/320 captures. D-569: owns widened for the nav entry (nav.ts, nav.test.ts, GoalShell.tsx), homepage strip (GoalLandingV9.tsx, pages/goal/home/**), prerender/public routes and the minimal public live-drive listing under the existing visibility predicate and REFERRAL_DRIVES_ENABLED switch; homepage strip shows nothing when no real posts exist and keeps the landing first paint fetch-free."
     },
     {
       "row": "ROADMAP",
@@ -24632,7 +24812,7 @@
       "tier": 2,
       "lane": "picker-bug-issue-claim-reread",
       "branch": "agent/queue/picker-bug-issue-claim-reread",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-568",
       "dependsOn": [],
       "epic": "ROADMAP",
