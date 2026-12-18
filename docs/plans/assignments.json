@@ -25233,7 +25233,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
       "syncedTo": "D-569",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "ADMIN-skippie-goal",
@@ -25251,7 +25251,7 @@
         "docs/plans/QUALITY-ten.md",
         "design/goal-ui/captures/quality-admin/**"
       ],
-      "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/PROOF.md and captures-20261218/results.json): /admin/skippie at 1280 and 390 renders the legacy client/src/pages/AdminSkippie.tsx (AdminNav, kit styling) mounted directly by client/src/App.tsx:353; data-goal-page is null, document.title stays the landing default 'Get referred by a verified employee — skipwait.me' (WCAG 2.4.2), primaryCount 0 and nextStepCount 0; axe 0, overflow 0, controls named and description truthful. docs/plans/GOAL_UI_COVERAGE.md:162 still says to be added by its lane packet and client/src/pages/goal/pageTitle.ts has no adminSkippie key. Fix: build GoalAdminSkippie under AdminGoalFrame/AdminGoalHeading, add adminSkippie to pageTitle.ts, add one Your next step block with one black commit that focuses/starts the question, preserve /api/admin/skippie/ask, approval-card decision calls, the no-self-change wording and every loading/error/denied/approval state; retire AdminNav from this route (AdminSkippie.tsx becomes the thin wrapper) and update GOAL_UI_COVERAGE.md. Acceptance: red-first client/src/pages/goal/admin-ops/adminSkippie.goal.test.tsx with assertGoalPage, own title and one primary; adminOpsSwitch.goal.test.tsx route check; axe 0 at 1280 and 390; captures in design/goal-ui/captures/quality-admin/; Gauge: and Agent: lines on the pull request. No AI provider change, admin authority, approval rule, money, login or legal-text change."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (f86d2212a): GoalAdminSkippie under AdminGoalFrame/AdminGoalHeading with goal line 'Ask Skippy about the platform.', adminSkippie title key, one Your next step block with the one black Ask commit and focused question input, /api/admin/skippie/ask and approval-card decision calls, no-self-change wording, noindex robots meta and every loading/error/denied/approval state preserved; AdminSkippie.tsx is the thin lazy wrapper with no AdminNav; GOAL_UI_COVERAGE.md updated. Focused admin-ops + ratchet + pageIdentity 183 tests pass; local signed-in capture at 1280/390: 200, own title, one h1, one primary, one next step, overflow 0, axe 0, primary-name 0, 0 page errors (design/goal-ui/captures/quality-admin/admin-skippie-20261218/). Required CI, landing and live check follow."
     },
     {
       "id": "P0-deploy-smoke-secret-hygiene",
