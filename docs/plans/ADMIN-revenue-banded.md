@@ -96,4 +96,4 @@ payment or provider call.
 
 ## Status
 
-- ADMIN-revenue-banded: registered — DeepSeek V4.1 Flash 1214 — 2026-12-19 — CEO review (D-601); build, tests and live admin readback pending.
+- ADMIN-revenue-banded: registered — DeepSeek V4.1 Flash 1214 — 2026-12-19 — CEO review (D-602); build, tests and live admin readback pending.
