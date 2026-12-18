@@ -5763,12 +5763,13 @@
       "lane": "push-notifications",
       "branch": "agent/queue/push-notifications",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-575",
       "dependsOn": [
         "PUSH-backend",
         "PUSH-integration",
         "PUSH-web",
-        "PUSH-qa"
+        "PUSH-qa",
+        "PUSH-composed-proof"
       ],
       "owns": [
         "shared/pushNotifications.ts (switch only)",
@@ -5781,8 +5782,29 @@
         "docs/plans/PUSH-notifications.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-575 unblock: block cleared; §7 sandbox exclusion stands, the composed source-to-worker proof is isolated row PUSH-composed-proof (new dependency); WEB_PUSH_ENABLED stays false until it and the retained key/Privacy/device proof pass.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "PUSH-composed-proof",
+      "title": "Push composed proof: isolated local non-sandbox journey from real source notification through outbox, worker, preview/click, off and revoke",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PUSH-notifications.md",
+      "tier": 2,
+      "lane": "push-composed-proof",
+      "branch": "agent/queue/push-composed-proof",
+      "status": "todo",
+      "dependsOn": [],
+      "epic": "PUSH-notifications",
+      "owns": [
+        "e2e/push-composed.e2e.ts",
+        "e2e/push-composed.fixture.ts",
+        "docs/qa/push-composed.md",
+        "docs/plans/PUSH-notifications.md",
+        "docs/plans/assignments.json"
+      ],
+      "syncedTo": "D-575",
+      "note": "Registered by D-575 (unblock of PUSH-notifications, D-200). §7 keeps sandbox accounts excluded from push (server/db.ts:3148 unchanged) and the live manual mode=push checks release identity, /api/push/state and Settings consent only. This row proves the composed journey on an isolated local stack (real Express producers/routes/store/worker, real MySQL 8 with 0143, seeded non-sandbox fixture accounts, synthetic VAPID transport): covered request creation/first visibility/release enqueues exactly one outbox event atomically; worker handoff; shipped sw.js preview/click opens only fixed same-origin /queue or /alerts; seeker status return; blocked/cross-company denial and quiet/offline behaviour; one-tap off/revoke; 1280/390/320 captures and sanitized receipt in docs/qa/push-composed.md. No production code, switch, schema, env key, real provider call or sandbox push obligation; WEB_PUSH_ENABLED stays false."
     },
     {
       "row": "ROADMAP",
