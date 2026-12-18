@@ -1564,6 +1564,32 @@
       "priorityBy": "D-611"
     },
     {
+      "id": "JOBS-numbered-pages",
+      "title": "P0: the jobs list pages like LinkedIn: numbered pages 1, 2, 3 … last with Previous and Next, the page in the address",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-numbered-pages",
+      "branch": "agent/queue/jobs-numbered-pages",
+      "status": "todo",
+      "syncedTo": "D-612",
+      "dependsOn": [
+        "JOBS-newest-first"
+      ],
+      "owns": [
+        "client/src/pages/jobs/",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "client/public/llms.txt",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.21 (D-612). User surface: Gauge 8/8, Agent 4/4, captures at 1280 and 390. Lands after JOBS-newest-first (same files).",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-612"
+    },
+    {
       "id": "JOBS-filters-company-sort",
       "title": "/jobs has no company filter and no sort; add a multi-select company filter with live counts and a most-relevant or newest sort, both in the URL",
       "row": "ROADMAP",

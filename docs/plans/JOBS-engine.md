@@ -218,6 +218,12 @@ An hourly scheduled job: read the newest `catalogJobs` posting time and each sou
 
 Default `sort` is `newest`; "Most relevant" stays an option and stays in the URL. Every job card shows its posting age from the board's own date ("Posted today", "Posted 2 days ago", "Posted 3 weeks ago"), in the visitor's language; a job with no board date shows none. A search that names a company keeps that company's own jobs first (D-500 follow-up). User surface: Gauge 8/8 and Agent 4/4 with captures at 1280 and 390 (D-528), and the public MCP and `/api/jobs/results` default documented in `client/public/llms.txt`.
 
+### 3.21 `JOBS-numbered-pages` (Tier 2; D-612, P0; after `JOBS-newest-first`)
+
+**Owns:** `client/src/pages/jobs/`, `shared/jobsResults.ts`, `shared/jobsResults.test.ts`, `server/jobExplorerRoutes.ts`, `client/public/llms.txt`, this packet.
+
+Replace the infinite "Load more roles" query with numbered pages: `page=<n>` in the URL (1-based; offset = (n-1) × 50), page links for the first page, the two either side of the current one, an ellipsis and the last page, and Previous/Next, all real links with accessible names ("Page 3", "Next page"), keyboard reachable, at least 44 px on phones; a filter or sort change resets to page 1; a page past the end shows the last page; the count line states the total. The server-rendered `/jobs` HTML carries the same page links for agents (D-443). Proof: tests for the page window (1, middle, last, small totals), URL round trip and reset; captures at 1280 and 390; Gauge 8/8 and Agent 4/4 (D-528).
+
 ## Status
 
 - `JOBS-index-recorded-lane`: pr — Claude Code · serene — 2026-12-18 — branch `agent/queue/jobs-index-recorded-lane` (D-607). After the usual picks, each sweep run checks up to `JOBS_INDEX_RECORDED_LANE_LIMIT` (100) seed companies with a recorded board, against `JOBS_INDEX_CAP_CEILING`, with its own run budget and the same robots/pacing/back-off; recorded seed companies leave the ladder's seed pick. The ladder now counts only non-seed admissions (`countDailySeedAdditions`, the admission log's `origin`), so seekers' searched companies keep their whole step; a full ladder reads no ladder source. Tests: three new lane cases in `server/jobsIndexSweep.test.ts` fail on the old code and pass; the existing cap test keeps its guarantee with an empty lane; sweep, index and scheduler suites pass; `tsc` clean. Unverified until the deploy: admissions per run in the run records.
