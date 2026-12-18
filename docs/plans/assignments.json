@@ -21028,8 +21028,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-537",
-      "status": "todo",
+      "syncedTo": "D-572",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "QUALITY-public-10-evidence",
