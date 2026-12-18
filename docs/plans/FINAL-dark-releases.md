@@ -51,3 +51,7 @@ Status: registered by the D-619 CEO review (focus: the D-481 final-version list)
   - Low-risk card decisions are one-use, expire, refuse a non-admin and write an audit row; there is no money card or purchase (`SKIPPIE_PURCHASE_ENABLED` stays off).
   - 1280/390 captures and required CI on the exact head.
 - **Flip:** set `SKIPPIE_ADMIN_ENABLED: "true"` in `wrangler.jsonc` vars (worker forward unchanged; `.env.example` stays blank); verify live and record the 24 h Sentry watch. Rollback: false or removed.
+
+## Status
+
+- `ADMIN-skippy-release`: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 3c8e — 2026-12-19 — branch `agent/queue/admin-skippy-release`.
