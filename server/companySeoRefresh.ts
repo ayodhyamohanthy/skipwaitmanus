@@ -4,7 +4,7 @@
 // skipped identity keeps its earlier successful evidence and moves behind older work (its reservation is the
 // attempt record); there is no cursor, no endless crawl and no claim that every company in the world is covered.
 // Off (COMPANY_SEO_ENABLED false): nothing is read or written.
-import { COMPANY_SEO_ENABLED, resolveCompanySeoIdentity, type CompanySeoLookup } from "../shared/companySeo";
+import { COMPANY_SEO_ENABLED, createCompanySeoResolver, type CompanySeoLookup } from "../shared/companySeo";
 import { resolveCompanySource } from "./companyDirectorySource";
 import { createMysqlUninventoriedDirectoryDomains, loadCompanySeoDirectory, type CompanySeoDirectoryView } from "./companySeoDirectory";
 import { defaultCompanySeoService } from "./companySeoRoutes";
@@ -46,6 +46,7 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     const domains = Array.from(new Set([...due, ...missing])).slice(0, COMPANY_SEO_REFRESH_BATCH);
     if (domains.length === 0) return { processed: 0, failed: 0 };
     const view = await deps.loadDirectory();
+    const resolve = createCompanySeoResolver(view.records);
     const service = deps.service();
     let processed = 0;
     let itemFailures = 0;
@@ -53,7 +54,7 @@ export function createCompanySeoRefresh(deps: CompanySeoRefreshDeps): (context: 
     const queue = [...domains];
     const one = async (domain: string): Promise<void> => {
       const lookup: CompanySeoLookup = { version: 1, kind: "worldwide", domain };
-      const resolution = resolveCompanySeoIdentity(lookup, view.records);
+      const resolution = resolve(lookup);
       const target = targetOf(resolution, view);
       // A hidden, ambiguous or alias-only row is never refreshed or published; its reservation moves it back.
       if (!target || target.identity.domain !== domain) {

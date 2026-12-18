@@ -74,6 +74,21 @@ describe("llms.txt (D-443)", () => {
     expect(locationRead).toContain("503 rather than an empty success");
   });
 
+  it("documents the public company outcomes read and its truthful limits (D-426, OUTCOME-tracking)", () => {
+    const line = text.split("\n").find(entry => entry.startsWith("- Referral outcomes") && entry.includes("GET /api/companies/<slug>/outcomes"));
+    expect(line).toBeDefined();
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("no-store");
+    expect(line).toContain("at least three distinct people and three accepted referrers");
+    expect(line).toContain("no_news");
+    expect(line).toContain("not employer-verified");
+    expect(line).toContain("404 `not_available`");
+    expect(line).toContain("429 with `Retry-After`");
+    expect(line).toContain("503 `temporarily_unavailable`");
+    expect(line).toContain("60 calls per client per minute");
+    expect(crawlerMayRead("/api/companies/example-works/outcomes")).toBe(true);
+  });
+
   it("documents the public similar-companies read and its truthful limits (D-456, D-538)", () => {
     const line = text.split("\n").find(entry => entry.includes("GET /api/companies/<slug>/similar"));
     expect(line).toBeDefined();
@@ -86,6 +101,15 @@ describe("llms.txt (D-443)", () => {
     expect(crawlerMayRead("/api/companies/example-works/similar?q=Engineer")).toBe(true);
   });
 
+  it("documents the company reply signal read and its truthful limits (D-556)", () => {
+    const line = text.split("\n").find(entry => entry.includes("GET /api/companies/<slug>/reply-signal"));
+    expect(line).toBeDefined();
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("at least three decisions");
+    expect(line).toContain("no referrer, name, rank or exact duration");
+    expect(crawlerMayRead("/api/companies/example-works/reply-signal")).toBe(true);
+  });
+
   it("allows location reads with query strings while keeping nearby and private API paths blocked", () => {
     for (const target of ["/api/locations", "/api/locations?q=Cambridge", "/api/locations?q=%E6%9D%B1%E4%BA%AC"]) {
       expect(crawlerMayRead(target), target).toBe(true);
@@ -93,5 +117,18 @@ describe("llms.txt (D-443)", () => {
     for (const target of ["/api/locations/near", "/api/locations/near?q=Cambridge", "/api/locations-private", "/api/admin/people", "/api/auth/workos/sign-in", "/api/company-referrals", "/api/credits/summary", "/api/agent/v1", "/api/documents/42"]) {
       expect(crawlerMayRead(target), target).toBe(false);
     }
+  });
+
+  // WALL-front (D-568 (3)(d)): the public wall page and its read-only JSON are documented for agents.
+  it("documents the public wall page and its read-only JSON", () => {
+    expect(links).toContain("/wall");
+    const line = text.split("\n").find(entry => entry.includes("Public wall") && entry.includes("GET /api/opportunities"));
+    expect(line).toBeDefined();
+    expect(line).toContain("GET /api/drives");
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("no-store");
+    expect(line).toContain("404 `not_available`");
+    expect(line).toContain("Neither answers a person");
+    expect(text).toContain("Referrals offered");
   });
 });

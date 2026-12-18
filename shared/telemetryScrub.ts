@@ -34,12 +34,21 @@ const RULES: Rule[] = [
   // API routes (server/privateReferralRoutes.ts, server/_core/storageProxy.ts)
   ruleKeepingOne("/api/referrer-fast-track/vanity"),
   rule("/api/referrer-fast-track", 1, true),
+  // GIVING-card (D-557): the giving card is read by the same private link code and vanity alias.
+  ruleKeepingOne("/api/giving-card/vanity"),
+  rule("/api/giving-card/link", 1, true),
   rule("/api/referral-share-cards/public", 1, true),
   rule("/api/referrer-review-links", 1, true),
   // D-090-BYOR: the one-time bring-your-own-referrer link, raw token and claim suffix.
   rule("/api/ask-invites", 1, true),
   // SHARE-api (D-507): the public request-share landing token and its resolve action.
   rule("/api/request-shares", 1, true),
+  // REFERRAL-proof-link (D-556, D-569): the public proof token read.
+  rule("/api/referral-proofs", 1, true),
+  // WALL-referrer-link (D-568): the public read of a referrer's revocable wall link token.
+  rule("/api/wall/referrer-link/public", 1, true),
+  // VERIFIED-history (D-553): the public read of a verified-work-history share token.
+  rule("/api/verified-history/public", 1, true),
   // A storage key can hold slashes and a person's file name: drop everything after the prefix.
   rule("/api/documents/by-key", 1, false),
   // Browser link routes (client/src/App.tsx; /share-card is also served by the server)
@@ -50,8 +59,14 @@ const RULES: Rule[] = [
   rule("/r", 1, true),
   // SHARE-api (D-507): the browser landing route for a shared request token.
   rule("/request-share", 1, true),
+  // REFERRAL-proof-link (D-556, D-569): the browser proof-link route.
+  rule("/proof", 1, true),
   // AUDIT-appeal-path (D-490 B9): the single-use notice token is a credential; scrub it everywhere.
   rule("/appeal", 1, true),
+  // WALL-referrer-link (D-568): the browser route for a referrer's public wall link.
+  rule("/w", 1, true),
+  // VERIFIED-history (D-553): the browser route for a verified-work-history share token.
+  rule("/history", 1, true),
 ];
 
 /** A path (or path with query/hash) with every token segment replaced by `:token`, query and hash dropped. */

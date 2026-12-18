@@ -80,6 +80,60 @@ describe("referral packet controls", () => {
     expect(container.innerHTML).toBe("");
   });
 
+  it("offers the drafted endorsement note for the referrer to edit and copy (REFER-endorsement-draft)", async () => {
+    render(<ReferralPacket packet={packet} />);
+    const note = screen.getByRole("textbox", { name: "Your endorsement note" }) as HTMLTextAreaElement;
+    expect(note.value).toContain("I’m referring Avery Lee for the role they shared (https://careers.example.com/jobs/1).");
+    expect(note.value).toContain("In their words:\nI build reliable systems.");
+    expect(note.value).toContain("Their résumé: Avery_CV.pdf.");
+    fireEvent.change(note, { target: { value: "My own note about Avery." } });
+    expect(note.value).toBe("My own note about Avery.");
+    fireEvent.click(screen.getByRole("button", { name: "Copy endorsement note" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("My own note about Avery."));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Endorsement note copied."));
+    expect(track).toHaveBeenCalledWith("journey_endorsement_draft_copied");
+  });
+
+  it("recovers from an endorsement-note clipboard refusal without a success event", async () => {
+    writeText.mockRejectedValueOnce(new Error("private clipboard payload"));
+    render(<ReferralPacket packet={packet} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy endorsement note" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Select the text and copy it manually"));
+    expect(screen.getByRole("textbox", { name: "Your endorsement note" })).toBeTruthy();
+    expect(screen.queryByText(/private clipboard payload/)).toBeNull();
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("does not offer an endorsement note when the packet has neither reasons nor a résumé", () => {
+    const bare = buildReferralPacket({
+      id: 601, status: "approved", referrerId: 77, candidateName: "Avery Lee", targetRoleUrl: null, pitch: null,
+      attachments: [{ id: 9, fileName: "notes.txt", url: "/api/documents/9" }],
+    }, 77);
+    render(<ReferralPacket packet={bare} />);
+    expect(screen.getByRole("heading", { name: "Referral packet" })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Your endorsement note" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy endorsement note" })).toBeNull();
+  });
+
+  it("copies every field as one block through the one status region (REFER-portal-kit, D-556)", async () => {
+    render(<ReferralPacket packet={packet} canMessage />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy all details" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("Full name: Avery Lee\nJob link: https://careers.example.com/jobs/1\nSeeker’s reasons: I build reliable systems."));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("All details copied."));
+    expect(track.mock.calls).toEqual([["journey_portal_kit_copied"]]);
+    expect(screen.getByText(/ask them for it in the messages below/)).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("recovers from a refused copy-all with no success event", async () => {
+    writeText.mockRejectedValueOnce(new Error("private clipboard payload"));
+    render(<ReferralPacket packet={packet} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy all details" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Select the text and copy it manually"));
+    expect(screen.queryByText(/messages below/)).toBeNull();
+    expect(track).not.toHaveBeenCalled();
+  });
+
   it("keeps a pending clipboard completion from bringing back a hidden packet", async () => {
     let finish: () => void = () => {};
     writeText.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));

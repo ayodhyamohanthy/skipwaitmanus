@@ -28,6 +28,7 @@ import { readApiJson } from "@/lib/apiResponse";
 import { applySeo } from "@/lib/seo";
 import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance } from "@/lib/vouchAcceptance";
 import type { VouchBasis } from "@shared/referralVouch";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { GoalOtpSignIn } from "./GoalOtpSignIn";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 
@@ -435,9 +436,9 @@ export default function GoalReferrer() {
     <main data-skipwait-screen={isSignedIn ? `referrer-${view}` : "referrer-sign-in"} className="page-content bg-g-canvas font-g-sans text-g-ink">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Kicker>REFERRER WORKSPACE</Kicker>
-          <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">Open doors. On your terms.</h1>
-          <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">Choose the requests you believe in. Keep your identity private until you accept.</p>
+          <Kicker>REFERRAL DESK</Kicker>
+          <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">{REFERRAL_DESK_PITCH}</h1>
+          <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">Open doors, on your terms: choose the requests you believe in and keep your identity private until you accept.</p>
         </div>
         <GoalButton variant="outline" onClick={() => { if (isSignedIn) setSetupStep(0); else setSignInOpen(true); }}>Set up as a referrer<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton>
       </div>

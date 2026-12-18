@@ -7,6 +7,7 @@ import {
   CATALOG_KEYS,
   DEPLOY_API_WORKFLOW,
   DEPLOY_WEB_WORKFLOW,
+  activeDeployRun,
   checkAdminGate,
   checkCatalog,
   checkHealth,
@@ -84,6 +85,31 @@ describe("HTTP checks", () => {
     expect(checkSitemap(html(500, "")).ok).toBe(false);
   });
 
+  // D-545 split /sitemap.xml into an index naming /sitemap-pages.xml and /sitemap-jobs.xml;
+  // release verify must accept that valid index (D-598, #3348) and still fail a missing or foreign child.
+  it("sitemap passes on a sitemapindex naming same-origin child sitemaps", () => {
+    const index = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      "  <sitemap><loc>https://skipwait.me/sitemap-pages.xml</loc></sitemap>",
+      "  <sitemap><loc>https://skipwait.me/sitemap-jobs.xml</loc></sitemap>",
+      "</sitemapindex>",
+    ].join("\n");
+    expect(checkSitemap(html(200, index))).toMatchObject({ ok: true, name: "/sitemap.xml answers" });
+  });
+
+  it("sitemap fails a sitemapindex with no child loc, a foreign-origin child or a non-XML child", () => {
+    const empty = '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></sitemapindex>';
+    expect(checkSitemap(html(200, empty))).toMatchObject({ ok: false, detail: "no child sitemap" });
+    const foreign = '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://evil.example/sitemap.xml</loc></sitemap></sitemapindex>';
+    expect(checkSitemap(html(200, foreign))).toMatchObject({ ok: false, detail: "foreign sitemap child" });
+    const mixed = '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://skipwait.me/sitemap-pages.xml</loc></sitemap><sitemap><loc>https://evil.example/sitemap-jobs.xml</loc></sitemap></sitemapindex>';
+    expect(checkSitemap(html(200, mixed))).toMatchObject({ ok: false, detail: "foreign sitemap child" });
+    const nonXml = '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://skipwait.me/about</loc></sitemap></sitemapindex>';
+    expect(checkSitemap(html(200, nonXml)).ok).toBe(false);
+    expect(checkSitemap({ error: "timeout" })).toMatchObject({ ok: false, name: "/sitemap.xml answers" });
+  });
+
   it("the signed-out private API must answer 401 JSON: 200 leaks, 5xx is down", () => {
     expect(checkSignedOut(json(401, { error: "Sign in" })).ok).toBe(true);
     expect(checkSignedOut(json(200, { notifications: [] })).ok).toBe(false);
@@ -138,6 +164,37 @@ describe("browser pass", () => {
       expect(evaluatePage({ route: "/plans", consoleErrors: [line] }).ok).toBe(false);
     }
     expect(evaluatePage({ route: "/plans", consoleErrors: ["Provider's accounts list is empty.", "TypeError: x is undefined"] }).ok).toBe(false);
+  });
+
+  // #2835 follow-up (#2892, #2896): Google's library logs the same FedCM rejection right after Chrome's line.
+  const GSI_NO_ACCOUNT = "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.";
+
+  it("passes Google's log of the FedCM rejection on a page that also logged the no-account line", () => {
+    expect(evaluatePage({ route: "/share", consoleErrors: ["Provider's accounts list is empty.", GSI_NO_ACCOUNT] }).ok).toBe(true);
+    expect(evaluatePage({ route: "/share", consoleErrors: [GSI_NO_ACCOUNT, "Provider's accounts list is empty."] }).ok).toBe(true);
+  });
+
+  it("fails Google's rejection log without the browser's no-account line, so a real outage still shows", () => {
+    const check = evaluatePage({ route: "/share", consoleErrors: [GSI_NO_ACCOUNT] });
+    expect(check.ok).toBe(false);
+    expect(check.detail).toContain("[GSI_LOGGER]");
+  });
+
+  it("still fails other Google log lines and lookalikes beside the no-account line", () => {
+    for (const line of [
+      "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token. ",
+      "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token",
+      "Warning [GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.",
+      "[GSI_LOGGER]: FedCM get() rejects with AbortError: Error retrieving a token.",
+      "[GSI_LOGGER]: FedCM get() rejects with NetworkError: A network error occurred.",
+      "[GSI_LOGGER]: The given origin is not allowed for the given client ID.",
+    ]) {
+      expect(evaluatePage({ route: "/share", consoleErrors: ["Provider's accounts list is empty.", line] }).ok).toBe(false);
+    }
+    expect(
+      evaluatePage({ route: "/share", consoleErrors: ["Provider's accounts list is empty.", GSI_NO_ACCOUNT, "TypeError: x is undefined"] }).ok,
+    ).toBe(false);
+    expect(evaluatePage({ route: "/share", consoleErrors: ["Provider's accounts list is empty. ", GSI_NO_ACCOUNT] }).ok).toBe(false);
   });
 
   it("fails on a 5xx response on a public page, naming only the path", () => {
@@ -303,9 +360,48 @@ describe("planVerification", () => {
     expect(planVerification({ event: "workflow_dispatch", dispatchSha: OLD, runs: [webTrigger], apiTagOutput: tag })).toMatchObject({ action: "verify", statusSha: OLD });
   });
 
+  // D-551: the catch-up dispatches Release verify after a completion; if another deploy starts before the
+  // dispatched plan step runs, it must not smoke the moving site (no status, no issue, visible supersession).
+  it.each([
+    ["queued", DEPLOY_WEB_WORKFLOW],
+    ["in_progress", DEPLOY_WEB_WORKFLOW],
+    ["waiting", DEPLOY_API_WORKFLOW],
+    ["pending", DEPLOY_API_WORKFLOW],
+  ])("a dispatch is superseded without a status or incident while a deploy run is %s instead of smoking a moving site", (status, name) => {
+    const active = run({ id: 50, name, head_sha: WEB, status, conclusion: null, run_started_at: "2026-12-17T07:00:00Z" });
+    const plan = planVerification({ event: "workflow_dispatch", dispatchSha: OLD, runs: [webTrigger, active], apiTagOutput: tag });
+    expect(plan).toMatchObject({ action: "superseded" });
+    expect(plan).not.toHaveProperty("statusSha");
+    expect(plan.reason).toContain(String(active.id));
+    expect(incidentShaFor(plan)).toBeNull();
+  });
+
+  it("a dispatch verifies again once no deploy run is queued or running", () => {
+    const done = run({ id: 51, name: DEPLOY_API_WORKFLOW, head_sha: WEB, status: "completed", conclusion: "success", run_started_at: "2026-12-17T07:00:00Z" });
+    expect(planVerification({ event: "workflow_dispatch", dispatchSha: OLD, runs: [webTrigger, done], apiTagOutput: tag })).toMatchObject({ action: "verify", statusSha: OLD });
+  });
+
   it("fails loudly when an expected SHA cannot be found", () => {
     expect(planVerification({ event: "workflow_dispatch", dispatchSha: OLD, runs: [], apiTagOutput: tag }).action).toBe("fail");
     expect(planVerification({ event: "workflow_dispatch", dispatchSha: OLD, runs: [webTrigger], apiTagOutput: "" }).action).toBe("fail");
+  });
+});
+
+describe("activeDeployRun", () => {
+  it("finds any queued, waiting, pending, requested or running deploy run on main", () => {
+    for (const status of ["queued", "waiting", "pending", "requested", "in_progress"]) {
+      const active = run({ id: 60, name: DEPLOY_WEB_WORKFLOW, status, conclusion: null });
+      expect(activeDeployRun([run({ id: 61 }), active])).toMatchObject({ id: 60, status });
+    }
+    expect(activeDeployRun([run({ id: 62, name: DEPLOY_API_WORKFLOW, status: "in_progress", conclusion: null })])).toMatchObject({ id: 62 });
+  });
+
+  it("ignores completed deploys, other branches, other workflows and nothing", () => {
+    expect(activeDeployRun([run({ id: 63, status: "completed", conclusion: "success" })])).toBeNull();
+    expect(activeDeployRun([run({ id: 64, status: "in_progress", conclusion: null, head_branch: "agent/x" })])).toBeNull();
+    expect(activeDeployRun([run({ id: 65, name: "Some other workflow", status: "in_progress", conclusion: null })])).toBeNull();
+    expect(activeDeployRun([])).toBeNull();
+    expect(activeDeployRun(undefined)).toBeNull();
   });
 });
 

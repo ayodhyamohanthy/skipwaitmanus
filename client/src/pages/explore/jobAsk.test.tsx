@@ -88,6 +88,7 @@ function stub(options: { quote?: QuoteMode; opportunities?: PublicOpportunityPos
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 3 } });
     if (path === "/api/profile/setup") return json(200, setup);
     if (path === "/api/work-items") return json(200, { items: [] });
+    if (path === "/api/seeker/verified-employers") return json(200, { employers: [] });
     if (path === "/api/ask-drafts" && method === "GET") return json(200, { draft: null });
     if (path === "/api/ask-drafts" && method === "PUT") return json(200, { draft: { ...JSON.parse(String(init?.body)), updatedAt: "2026-11-24T00:00:00.000Z" } });
     if (path === "/api/ask-drafts" && method === "DELETE") return json(200, { ok: true });

@@ -7,11 +7,13 @@ import { GoalButton, GoalNextStep, useOnlineStatus } from "@/components/goal";
 import { SETTINGS_SECTIONS, parseSettingsSection, type SettingsSection } from "@/components/settings/settingsSections";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { Link, useLocation, useSearch } from "wouter";
+import { captureSettingsContinuityFragment } from "@/lib/referrerContinuityApi";
 import AccountSection from "./AccountSection";
 import AppSection from "./AppSection";
 import NotificationsSection from "./NotificationsSection";
 import PrivacySection from "./PrivacySection";
 import RegionSection from "./RegionSection";
+import VerifiedEmployersSection from "./VerifiedEmployersSection";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Control your account." } as const;
@@ -59,7 +61,12 @@ export default function GoalSettings() {
   const online = useOnlineStatus();
   const [path, navigate] = useLocation();
   const search = useSearch();
-  const section = parseSettingsSection(search);
+  // D-057: a linking return lands on /settings#purpose=continuity-link… and opens the Account section
+  // (captured before render by AccountSection; an explicit ?section= still wins).
+  const continuityReturn = captureSettingsContinuityFragment();
+  const returningFromContinuity = continuityReturn?.kind === "google" || continuityReturn?.kind === "invalid";
+  const explicitSection = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).has("section");
+  const section = returningFromContinuity && !explicitSection ? "account" : parseSettingsSection(search);
   // wouter's useSearch() has no leading "?" in some versions; keep the return target exact either way.
   const returnTo = `${path}${search && !search.startsWith("?") ? `?${search}` : search}`;
   const select = (next: SettingsSection) => navigate(`${path}?section=${next}`, { replace: true });
@@ -72,7 +79,7 @@ export default function GoalSettings() {
       case "app": return <AppSection />;
       case "notifications": return <NotificationsSection getToken={fetchToken} online={online} />;
       case "privacy": return <PrivacySection getToken={fetchToken} online={online} />;
-      case "account": return <AccountSection getToken={fetchToken} online={online} />;
+      case "account": return <><AccountSection getToken={fetchToken} online={online} /><VerifiedEmployersSection getToken={fetchToken} online={online} /></>;
     }
   };
 
