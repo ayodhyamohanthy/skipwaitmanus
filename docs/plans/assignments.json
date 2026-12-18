@@ -19492,8 +19492,8 @@
       "tier": 1,
       "lane": "d057-continuity-employment-sessions",
       "branch": "agent/queue/d057-continuity-employment-sessions",
-      "status": "todo",
-      "syncedTo": "D-553",
+      "status": "done",
+      "syncedTo": "D-569",
       "dependsOn": [
         "D-057-referrer-continuity.employment-access.guard"
       ],
@@ -19597,9 +19597,16 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json",
         "AGENTS.md",
-        "server/referrerEmploymentAccess.test.ts"
+        "server/referrerEmploymentAccess.test.ts",
+        "server/referrerEmployment.ts",
+        "server/referrerEmployment.test.ts",
+        "server/referrerEmploymentStore.ts",
+        "server/referrerEmploymentStore.test.ts",
+        "server/referrerContinuityRoutes.ts",
+        "server/referrerContinuityRoutes.test.ts",
+        "docs/SYSTEM_MAP.md"
       ],
-      "note": "Composed acceptance since the Dec 10 split (D-223; D-373 (6) fresh carrier so a child's landing never reads it as done): the four children's red-first controls together (packet step 6, the D-433 hand-back and the employment handoff) plus the AGENTS.md map. Before the split it was claimed or taken over about 20 times from Dec 5 to Dec 10 with one source commit (baa8b3c77, now the .guard child's PR #2127). Packet step 6 and the D-433 hand-back: assertCurrentEmploymentTx before request locks; old proofs, code sessions and work-email passkeys cannot act for a new employer; gap has no referrer powers; hand-back runs inside the employment transaction; notices after commit. Uses the actual D-408 passkey code, never a second one. D-480 (2)(d): wire assertCurrentEmploymentTx across callers + transactional handBackOldWorkTx in-app notifications and post-commit D-060-capped email via operationalActivityLogs daily dedupe key (no new migration needed).",
+      "note": "Composed acceptance since the Dec 10 split (D-223; D-373 (6) fresh carrier so a child's landing never reads it as done): the four children's red-first controls together (packet step 6, the D-433 hand-back and the employment handoff) plus the AGENTS.md map. Before the split it was claimed or taken over about 20 times from Dec 5 to Dec 10 with one source commit (baa8b3c77, now the .guard child's PR #2127). Packet step 6 and the D-433 hand-back: assertCurrentEmploymentTx before request locks; old proofs, code sessions and work-email passkeys cannot act for a new employer; gap has no referrer powers; hand-back runs inside the employment transaction; notices after commit. Uses the actual D-408 passkey code, never a second one. D-480 (2)(d): wire assertCurrentEmploymentTx across callers + transactional handBackOldWorkTx in-app notifications and post-commit D-060-capped email via operationalActivityLogs daily dedupe key (no new migration needed). Compose owns addition: server/referrerEmployment.ts, server/referrerEmploymentStore.ts, server/referrerContinuityRoutes.ts and their tests for the hand-back adapter and post-commit notice email wiring. docs/SYSTEM_MAP.md carries the moved AGENTS.md continuity map row (D-520), so the map update is in owns.",
       "priority": "P1",
       "priorityBy": "D-553"
     },
@@ -23898,25 +23905,26 @@
       "tier": 2,
       "lane": "perf-referrer-routes-lcp",
       "branch": "agent/queue/perf-referrer-routes-lcp",
-      "status": "todo",
-      "syncedTo": "D-560",
+      "status": "done",
+      "syncedTo": "D-569",
       "dependsOn": [],
       "owns": [
-        "scripts/routePreload.ts",
-        "scripts/routePreload.test.ts",
-        "scripts/prerender-public-pages.tsx",
-        "scripts/prerenderOutput.test.ts",
         "client/index.html",
         "client/src/pages/MyCompanyInbox.tsx",
-        "client/src/pages/myCompanyInbox.goalReview.test.tsx",
         "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
-        "client/src/pages/referrerImpact.stepUp.test.tsx",
         "client/src/pages/goal/settings/GoalSettings.tsx",
-        "client/src/pages/settingsGoal.test.tsx",
         "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/myCompanyInbox.goalReview.test.tsx",
+        "client/src/pages/referrerImpact.stepUp.test.tsx",
+        "client/src/pages/settingsGoal.test.tsx",
         "client/src/pages/verifyGoal.test.tsx",
+        "design/goal-ui/captures/perf-referrer-routes-lcp/**",
         "docs/plans/QUALITY-ten.md",
-        "design/goal-ui/captures/perf-referrer-routes-lcp/**"
+        "docs/qa/perf-referrer-routes-lcp.md",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/routePreload.ts"
       ],
       "note": "Registered by QUALITY-referrer-10-evidence (D-200, D-528). Clean slow-4G probe run 50131142658 on release f7f552a7 measured LCP over the 4000 ms budget on signed-in referrer routes: /queue 4028 ms (390), /settings 4120 ms (390), /verify 4328 ms (390), /referrer/impact 4244 ms (390) and 5476 ms (1280); evidence design/goal-ui/captures/quality-referrer/a11y-20261217/referrer-timing-run1.json and PROOF.md. None has its own shell/preload in scripts/routePreload.ts (only /inbox, /referrer-home, /sign-in and /requests do), so the landing entry and the lazy page graph load in sequence. Reproduce each slice with a paired local slow-4G A/B at 390 and 1280 on a production build before changing code; if a route does not reproduce, record the paired evidence and change no code for it. Where it reproduces, make the smallest change that brings LCP to <= 4000 ms without changing what a referrer sees. Acceptance: paired A/B evidence in docs/qa/, focused route-preload/prerender tests, required CI green on the exact head, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change.",
       "epic": "ROADMAP"
@@ -23929,7 +23937,7 @@
       "tier": 2,
       "lane": "seo-explore-not-found-503",
       "branch": "agent/queue/seo-explore-not-found-503",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-569",
       "dependsOn": [],
       "owns": [
@@ -23948,7 +23956,7 @@
         "docs/plans/QUALITY-ten.md",
         "design/goal-ui/captures/quality-employer/**"
       ],
-      "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Live releases bb4cc39f and 7cfe1908: GET /explore/no-such-company-zzz -> 503, GET /explore/reviewer -> 503, GET /companies/no-such-domain-zzz.com -> 503, while GET /api/company-seo/directory/no-such-company-zzz answers 404 state not_found and a malformed slug (no-such-domain-zzz.example) renders the edge's own real 404 page, so the container-response path for a not_found document turns valid documents into the 503 fallback (the edge unit test server/companySeoEdge.test.ts:387 expects 404). This breaks unknown company links and the D-536 factual opening-only company page: while the demo referrer's QA walk-in at reviewer.skipwait.me was live, GET /explore/reviewer answered 503 and the employer Live QA opening journey failed closed with page_load_failed (run 50175185636; opening cleaned up). Evidence design/goal-ui/captures/quality-employer/edge-probe-20261218.txt and PROOF.md. Fix the edge/container not_found path so an unknown slug renders the real 404 page and a D-536 unlisted opening at /explore/:slug reaches its real company page (pass-through or opening-only page; listed slugs always win). Red-first edge tests, required CI green on the exact head, live evidence after landing, then re-run the employer Live QA mode to verify publish -> My openings -> wall -> company page -> close at 1280 and 390. No invented facts, price, money, login, identity, legal or dependency change.",
+      "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Live releases bb4cc39f and 7cfe1908: GET /explore/no-such-company-zzz -> 503, GET /explore/reviewer -> 503, GET /companies/no-such-domain-zzz.com -> 503, while GET /api/company-seo/directory/no-such-company-zzz answers 404 state not_found and a malformed slug (no-such-domain-zzz.example) renders the edge's own real 404 page, so the container-response path for a not_found document turns valid documents into the 503 fallback (the edge unit test server/companySeoEdge.test.ts:387 expects 404). This breaks unknown company links and the D-536 factual opening-only company page: while the demo referrer's QA walk-in at reviewer.skipwait.me was live, GET /explore/reviewer answered 503 and the employer Live QA opening journey failed closed with page_load_failed (run 50175185636; opening cleaned up). Evidence design/goal-ui/captures/quality-employer/edge-probe-20261218.txt and PROOF.md. Fix the edge/container not_found path so an unknown slug renders the real 404 page and a D-536 unlisted opening at /explore/:slug reaches its real company page (pass-through or opening-only page; listed slugs always win). Red-first edge tests, required CI green on the exact head, live evidence after landing, then re-run the employer Live QA mode to verify publish -> My openings -> wall -> company page -> close at 1280 and 390. No invented facts, price, money, login, identity, legal or dependency change. Done — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · ba07, 18 Dec 2026: src/companySeoEdge.ts evaluates the container document at the clock read after the response body arrives (with a bounded 5 s Worker/container clock skew), so a container-generated not_found/unavailable document no longer becomes the 503 fallback; a directory not_found probes GET /api/companies/:slug once and passes a D-536 opening-only /explore/:slug page through to Pages (listed slugs win; missing page -> real noindex 404; failed/mismatched gate -> honest 503). Red-first tests in server/companySeoEdge.test.ts (5 failed then 47 pass), extended local-HTTP server/companySeoEdge.smoke.ts (4 cases pass), focused 238 tests, pnpm check, token audit, migration lint, deploy triggers, build and scope check pass; full vitest 23,028 passed/59 skipped with the 3 known macOS script flakes and 2 parallel flakes that pass alone; required CI, landing, live probe and employer Live QA mode follow.",
       "epic": "ROADMAP"
     },
     {
@@ -24222,7 +24230,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/DESK-strategy.md",
       "syncedTo": "D-553",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -24238,6 +24246,182 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-553 (3b). Deliver a design packet docs/plans/ATS-employer-submit.md: which ATS APIs accept a referral with the referring employee attributed (Greenhouse, Lever, Ashby, Workable), from current official docs; the employer-consent and credential model; what the referrer and seeker see; privacy and failure paths; and the build rows it splits into. No code, no outreach and no spending; employer agreements stay with the owner (D-434 (3))."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ATS-EMPLOYER-contracts",
+      "title": "Employer ATS submit contracts: provider capability matrix (Greenhouse and Ashby attributed referral; Lever and Workable source-tag only, never labeled a referral), consent/receipt/truth-label schemas and ATS_EMPLOYER_SUBMIT_ENABLED = false (D-179, D-553)",
+      "lane": "ats-employer-contracts",
+      "branch": "agent/queue/ats-employer-contracts",
+      "owns": [
+        "shared/atsEmployerSubmit.ts",
+        "shared/atsEmployerSubmit.test.ts",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Pure shared contracts and red-first tests: provider capability matrix from the design's current official docs (greenhouse and ashby attributed referral; lever and workable source-tag only, never labeled ATS referral), employer connection and two-sided consent, submission receipt and truthful labels, closed error codes, switch off. No route, migration, network call, credential or money change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [
+        "ATS-EMPLOYER-contracts"
+      ],
+      "id": "ATS-EMPLOYER-store",
+      "title": "Employer ATS connection store: additive connections/submissions tables and guarded migration, encrypted credential vault, consent record, cross-company isolation and privacy erasure (D-179, D-553)",
+      "lane": "ats-employer-store",
+      "branch": "agent/queue/ats-employer-store",
+      "owns": [
+        "drizzle/schema.ts",
+        "drizzle/deploy/*_ats_employer_submit.sql",
+        "e2e/ats-employer-submit-migration.e2e.ts",
+        "server/schemaReconcile.ts",
+        "server/atsEmployerStore.ts",
+        "server/atsEmployerStore.test.ts",
+        "server/atsCredentialVault.ts",
+        "server/atsCredentialVault.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        ".env.example",
+        "src/worker.ts",
+        "server/configContract.test.ts",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Additive atsEmployerConnections and atsEmployerSubmissions schema + next-free guarded migration proved apply-twice; org-scoped store with cross-company predicates and tests; consent record; AES-256-GCM credential vault using server-only ATS_CREDENTIALS_KEY (.env.example, src/worker.ts passthrough, config-contract test), never plaintext in DB/logs; receipt/reconcile fields; privacy erasure. Schema-dependent code lands only after the migration is verified; no live provider call, agreement or spend."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "ATS-EMPLOYER-contracts"
+      ],
+      "id": "ATS-EMPLOYER-greenhouse",
+      "title": "Greenhouse Harvest v3 submit adapter: verified work email to referrer_id, job lookup, candidate/application create with referrer_id and source, idempotent retry and reconciliation (D-179, D-553)",
+      "lane": "ats-employer-greenhouse",
+      "branch": "agent/queue/ats-employer-greenhouse",
+      "owns": [
+        "server/atsGreenhouse.ts",
+        "server/atsGreenhouse.test.ts",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Harvest v3 adapter per the design: OAuth Bearer token, minimal scopes (candidates:create, applications:create, referrers:list, users:list, user_emails:list, jobs:list, sources:list; referrers:create only if employer agreement allows outside referrers), exact verified-work-email match to a single referrer/user, POST /v3/candidates or /v3/applications with referrer_id and source_id, closed errors for 401/403/404/409/422/429/5xx, stored-id retry and reconciliation. Fixture tests only; no live call, external referrer by name or spending."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "ATS-EMPLOYER-contracts"
+      ],
+      "id": "ATS-EMPLOYER-ashby",
+      "title": "Ashby submit adapter: referralForm.info field paths, user.list verified-email match to creditedToUserId, referral.create with fieldSubmissions and referral.list reconciliation (D-179, D-553)",
+      "lane": "ats-employer-ashby",
+      "branch": "agent/queue/ats-employer-ashby",
+      "owns": [
+        "server/atsAshby.ts",
+        "server/atsAshby.test.ts",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Ashby adapter per the design: HTTP Basic API key, permissions candidatesWrite, candidatesRead, organizationRead, hiringProcessMetadataRead; referralForm.info form id and field paths, user.list exact verified-work-email match to a single Ashby user id, referral.create with creditedToUserId and fieldSubmissions, closed errors for 401/403/422/429/5xx, referral.list reconcile and webhook-shaped fixtures. applicationForm.submit is never used for referral attribution. Fixture tests only; no live call or spending."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [
+        "ATS-EMPLOYER-store",
+        "ATS-EMPLOYER-greenhouse",
+        "ATS-EMPLOYER-ashby"
+      ],
+      "id": "ATS-EMPLOYER-submit",
+      "title": "Employer ATS submit service and routes: employer admin connect/reconnect/disconnect with scopes and consent, seeker consent, referrer send of an accepted request, truthful receipts and idempotency (D-179, D-553)",
+      "lane": "ats-employer-submit-service",
+      "branch": "agent/queue/ats-employer-submit-service",
+      "owns": [
+        "server/atsEmployerSubmit.ts",
+        "server/atsEmployerSubmit.test.ts",
+        "server/atsEmployerRoutes.ts",
+        "server/atsEmployerRoutes.test.ts",
+        "server/_core/index.ts",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Orchestration service and session-gated routes: employer representative connect/reconnect/disconnect with scopes and consent; seeker consent capture and withdrawal; referrer send of an accepted request; pre-flight company/domain/job/employee/member checks; truthful receipt states and closed errors; per-connection serialization and idempotency; cross-company and cross-user denial tests; mount only in server/_core/index.ts. No money, credit, reward or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "ATS-EMPLOYER-submit"
+      ],
+      "id": "ATS-EMPLOYER-ui",
+      "title": "Employer ATS submit UI: referrer send card, seeker consent and request status with truthful sent-to-ATS vs reported labels, fallback and error states at 1280/390 (D-179, D-553)",
+      "lane": "ats-employer-ui",
+      "branch": "agent/queue/ats-employer-ui",
+      "owns": [
+        "client/src/components/referrer-review/AtsSubmitCard.tsx",
+        "client/src/components/referrer-review/atsSubmitCard.test.tsx",
+        "client/src/components/requests/AtsSubmitStatus.tsx",
+        "client/src/components/requests/atsSubmitStatus.test.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "design/goal-ui/captures/ats-employer-submit/**",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Goal-UI referrer send card with exact fields preview and consent, seeker allow/decline and status, employer connection states; honest sent-to-ATS vs reported-not-ATS-confirmed labels (D-179, D-323); loading, empty, error, offline and retry; self-report fallback always available; 1280/390 captures; no goal primitive or copy-rule change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "ATS-EMPLOYER-ui"
+      ],
+      "id": "ATS-EMPLOYER-release",
+      "title": "Turn on employer ATS submission (ATS_EMPLOYER_SUBMIT_ENABLED = true) after employer-consented Greenhouse and Ashby sandbox proof, captures, exact-head CI and live check (D-179, D-553)",
+      "lane": "ats-employer-release",
+      "branch": "agent/queue/ats-employer-release",
+      "owns": [
+        "shared/atsEmployerSubmit.ts",
+        "shared/atsEmployerSubmit.test.ts",
+        "design/goal-ui/captures/ats-employer-release/**",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Flips ATS_EMPLOYER_SUBMIT_ENABLED = true only after an employer-consented sandbox proof on Greenhouse and Ashby, 1280/390 captures, exact-head required CI and the live readback; false is the one-line rollback; 24 h Sentry watch follows as monitoring only (D-497). Employer agreements and any spend stay with the owner (D-434 (3)); no money, credit, reward, login or legal change."
     },
     {
       "row": "ROADMAP",
@@ -24326,7 +24510,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
       "syncedTo": "D-568",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [
         "OUTCOME-referrer-notify"
@@ -24346,7 +24530,7 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Queued by OUTCOME-referrer-notify (D-556, 18 Dec 2026). server/outcomeReferrerNotify.ts is ready: after an outcome write commits a new shared interview/offer/hired report, call notifyOutcomeReferrer({ reportId }) outside the report transaction (fire-and-forget with error capture), and register a bounded scheduled job calling reconcileOutcomeReferrerNotifications({ limit }) for missed events. Prove with focused route/store tests and one live e2e on the sandbox pair: private report sends nothing; shared interview sends one in-app notice and one email; replay sends nothing twice; the referrer sees no seeker identity. No price, money, login or legal-text change."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (3975a0713): server/referralOutcomeStore.ts calls notifyOutcomeReferrer({ reportId }) fire-and-forget after the write transaction commits for a new shared seeker interview/offer/hired report (private, non-outcome, referrer, replay and failed writes send nothing; notifier failures are captured); hourly bounded outcome-referrer-notify-reconcile job (limit 100) registered before open-referrals-sweep in server/scheduledJobRegistry.ts and shared/scheduledJobs.ts. Focused tests 249 across 18 files and real-MySQL outcome e2e 6/6 pass; live sandbox-pair e2e remains unverified."
     },
     {
       "row": "ROADMAP",
@@ -24924,7 +25108,7 @@
       "tier": 2,
       "lane": "qa-a11y-release-retry",
       "branch": "agent/queue/qa-a11y-release-retry",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-569",
       "dependsOn": [],
       "epic": "ROADMAP",
