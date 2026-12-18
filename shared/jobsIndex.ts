@@ -96,7 +96,13 @@ export type JobsIndexCandidate = z.infer<typeof jobsIndexCandidateSchema>;
 
 /** Where a candidate came from, in priority order (D-432 (3), ruling Dec 3). */
 export const JOBS_INDEX_ORIGINS = ["reach", "suggestion", "directory", "seed", "discovery"] as const;
-export const jobsIndexOriginSchema = z.enum(JOBS_INDEX_ORIGINS);
+/**
+ * D-608: a discovery candidate whose board already passed the D-424 (3) proof in the discovery step is admitted
+ * in the D-607 lane against JOBS_INDEX_CAP_CEILING. Its admission row carries this origin, so the ladder counts
+ * only the admissions that are not the lane's (countDailySeedAdditions and countDailyDiscoveryLaneAdditions).
+ */
+export const JOBS_INDEX_DISCOVERY_LANE_ORIGIN = "discovery_lane" as const;
+export const jobsIndexOriginSchema = z.enum([...JOBS_INDEX_ORIGINS, JOBS_INDEX_DISCOVERY_LANE_ORIGIN]);
 export type JobsIndexOrigin = z.infer<typeof jobsIndexOriginSchema>;
 
 /** The board page URL a proven board is known by, with the machine marker as its fragment. */
