@@ -6,7 +6,7 @@
 | Lane / branch | `rel-release-verify-sitemap-index` / `agent/queue/rel-release-verify-sitemap-index` |
 | Depends on | none |
 | Tracked issue | [#3348](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/3348) |
-| Checked | origin/main `e13ee6dff`, live API `ccdd7b18f`, live web `b575df0a3`, D-597 |
+| Checked | origin/main `e13ee6dff`, live API `ccdd7b18f`, live web `b575df0a3`, D-598 |
 
 ## Why
 
@@ -98,5 +98,5 @@ fetched on every verify run). No other file changes.
 
 ## Status
 
-- REL-release-verify-sitemap-index: registered — CEO review D-597, Kimi k3.1 pro · 6381, 2026-12-18 —
+- REL-release-verify-sitemap-index: registered — CEO review D-598, Kimi k3.1 pro · 6381, 2026-12-18 —
   not yet claimed.
