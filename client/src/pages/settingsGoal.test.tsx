@@ -58,6 +58,7 @@ const DEFAULTS: Record<string, Reply> = {
   "GET /api/referrer/slack-webhook": ok({ connected: false, active: false }),
   "PUT /api/referrer/slack-webhook": ok({ connected: true, active: true }),
   "DELETE /api/referrer/slack-webhook": ok({ connected: false, active: false }),
+  "GET /api/alert-channels": ok({ destination: null }),
   "PUT /api/account/preferences": ok({ preferences: { notifyNewAsk: true } }),
   "GET /api/account/sessions": SESSIONS([]),
   "DELETE /api/account/sessions/:id": ok({}),
