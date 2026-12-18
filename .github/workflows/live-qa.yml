@@ -793,9 +793,11 @@ jobs:
           path: live-qa/ai/
           retention-days: 14
 
-  # SHARE-qa (D-507, packet §6): manual dispatch only, reads only. The dark pre-release probe proves all six
-  # sharing routes answer the early 404 gate with safe token headers and the public token shell leaks no facts.
-  # Once sharing is enabled it exits red and hands off to the D-393 demo-only enabled journey in release acceptance.
+  # SHARE-qa (D-507, packet §6) and SHARE-waiting-request release acceptance (D-427, D-497): manual dispatch only.
+  # While sharing is off, the dark pre-release probe proves all six sharing routes answer the early 404 gate with
+  # safe token headers and the public token shell leaks no facts (reads only). Once sharing is enabled, the same
+  # mode runs the D-393 demo-only enabled journey with the demo accounts: share -> public landing -> work-email-code
+  # resolve -> accept -> owner revoke -> cleanup. No external post, real employee contact or real-money QA.
   request-sharing:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'request-sharing'
     runs-on: ubuntu-latest
@@ -813,10 +815,20 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Probe request sharing dark gate
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: |
+          for value in "$SEEKER" "$REFERRER"; do
+            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+          done
+      - name: Probe request sharing dark gate or run the enabled demo journey
         id: request-sharing
         env:
           LIVE_QA_TRIGGER: ${{ github.event_name }}
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
         run: node scripts/live-qa-request-sharing.mjs
       - name: Upload request sharing probe summary
         if: ${{ always() && hashFiles('live-qa/request-sharing/summary.json') != '' }}
