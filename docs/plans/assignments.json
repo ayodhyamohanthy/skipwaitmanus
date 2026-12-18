@@ -24935,6 +24935,93 @@
         "docs/plans/QA-a11y-release-retry.md"
       ],
       "note": "Packet docs/plans/QA-a11y-release-retry.md. Live QA a11y run 50186969514 started on API 2820a20b / web 89b988a4 and catch-up deploys for b938ec94c landed at 23:54-23:55Z mid-scan, so the run recorded only a /release failure and filed #3139 (also #2152, #3028). Mirrors landed BUG-2882 and BUG-2888: retry the whole scan up to 3 attempts on one stable release, never when demo-request cleanup was unproved; unknown release or a still-moving last attempt records the same /release failure. Original issue-branch PR #3156 closed after #3139 auto-closed. No product, client, server, schema, env, price, login or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "A11Y-admin-ops-scroll-region",
+      "title": "Admin ops table scroll region at 390 is not keyboard focusable: fix the axe serious scrollable-region-focusable on /admin/flow-health and audit other admin table scroll wrappers",
+      "tier": 3,
+      "lane": "a11y-admin-ops-scroll-region",
+      "branch": "agent/queue/a11y-admin-ops-scroll-region",
+      "owns": [
+        "client/src/pages/goal/admin-ops/goalOpsParts.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "client/src/pages/goal/admin-ops/ActivityTable.tsx",
+        "client/src/pages/goal/admin-ops/PersonRequestHistory.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/a11y-admin-ops-scroll/**"
+      ],
+      "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/captures-20261218/results.json and PROOF.md): /admin/flow-health at 390 answers 200 but axe WCAG 2.2 AA reports serious scrollable-region-focusable on the .overflow-x-auto wrapper [data-testid=ops-table-scroll] (client/src/pages/goal/admin-ops/goalOpsParts.tsx:63) around the 520 px Verified coverage by company table; the wrapper has tabIndex -1, no role and no accessible name and the table has no focusable child. At 1280 the table fits and axe is 0. ActivityTable.tsx:40 and PersonRequestHistory.tsx:23 also have .overflow-x-auto wrappers. Fix: make every OpsTable scroll wrapper keyboard-reachable and named (tabIndex=0, role=region, an accessible label tied to the table, passed from callers as needed) and audit the other admin table scroll wrappers. Acceptance: red-first component test, axe 0 at 1280 and 390 on /admin/flow-health and affected pages, focused tests pass, captures in design/goal-ui/captures/a11y-admin-ops-scroll/, Gauge: and Agent: lines on the pull request. No admin authority, data, money, login or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "ADMIN-schema-results-overflow",
+      "title": "/admin/schema results list overflows 359 px at 390 and renders 1,874 check results in a 156k-px page: make it usable and constrain wrapping",
+      "tier": 3,
+      "lane": "admin-schema-results-overflow",
+      "branch": "agent/queue/admin-schema-results-overflow",
+      "owns": [
+        "client/src/pages/goal/admin-ops/GoalAdminSchema.tsx",
+        "client/src/pages/goal/admin-ops/schema.goal.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-admin/**"
+      ],
+      "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/PROOF.md and captures-20261218/results.json): /admin/schema at 390 has scrollWidth 749 against 390 (359 px horizontal overflow) and a 156,401 px tall document (1280: 156,213 px). GET /api/admin/schema/reconcile returns 1,874 per-statement check results with reconciled true, and client/src/pages/goal/admin-ops/GoalAdminSchema.tsx:84-95 renders every one in ul.mt-4.grid.gap-2; the grid min-content expands to ~732 px (li 716 px inside a 324 px panel), so long check keys push the layout past the phone width. Fix: constrain the result list (min-w-0, overflow-wrap/break-all where needed) and make the list usable (failures and summary first; collapse or paginate passed checks while keeping every result reachable), without changing server/schemaReconcile.ts allowlist, API shape or SQL behavior. Acceptance: red-first component test covering the overflow and condensed list, pnpm check, 0 horizontal overflow at 390, axe 0, captures at 1280 and 390 in design/goal-ui/captures/quality-admin/, Gauge: and Agent: lines on the pull request. No SQL, admin authority, money, login or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "ADMIN-bonuses-next-step",
+      "title": "/admin/bonuses: add the missing 'Your next step' block and one black commit to the goal page (D-150)",
+      "tier": 3,
+      "lane": "admin-bonuses-next-step",
+      "branch": "agent/queue/admin-bonuses-next-step",
+      "owns": [
+        "client/src/pages/goal/admin/GoalAdminBonuses.tsx",
+        "client/src/pages/goal/admin/adminBonuses.goal.test.tsx",
+        "client/src/pages/goal/admin/adminSwitch.goal.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-admin/**"
+      ],
+      "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/PROOF.md and captures-20261218/results.json): /admin/bonuses at 1280 and 390 has the goal line, AdminGoalFrame, 42 company rows with Edit controls, axe 0, overflow 0 and 8 passing adminBonuses tests, but primaryCount 0 and nextStepCount 0 (no GoalNextStep and no [data-g-primary] on client/src/pages/goal/admin/GoalAdminBonuses.tsx). D-150 requires one Your next step block with exactly one black commit. Fix: add that block with one black commit that opens the first concrete action (for example edit the first listed company or focus its Edit form), preserving bonus source/withdraw/report behavior, the no-payout copy and every existing state. Acceptance: red-first client/src/pages/goal/admin/adminBonuses.goal.test.tsx using assertGoalPage with one next-step block and one data-g-primary commit; existing client/src/pages/adminBonuses.test.tsx stays green; captures at 1280 and 390 in design/goal-ui/captures/quality-admin/; Gauge: and Agent: lines on the pull request. No price, money, bonus-rule, login, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "ADMIN-skippie-goal",
+      "title": "Move /admin/skippie onto the goal page frame: own page title, goal-line h1, one 'Your next step' commit and no legacy AdminNav",
+      "tier": 3,
+      "lane": "admin-skippie-goal",
+      "branch": "agent/queue/admin-skippie-goal",
+      "owns": [
+        "client/src/pages/AdminSkippie.tsx",
+        "client/src/pages/goal/admin-ops/GoalAdminSkippie.tsx",
+        "client/src/pages/goal/admin-ops/adminSkippie.goal.test.tsx",
+        "client/src/pages/goal/admin-ops/adminOpsSwitch.goal.test.tsx",
+        "client/src/pages/goal/pageTitle.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-admin/**"
+      ],
+      "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/PROOF.md and captures-20261218/results.json): /admin/skippie at 1280 and 390 renders the legacy client/src/pages/AdminSkippie.tsx (AdminNav, kit styling) mounted directly by client/src/App.tsx:353; data-goal-page is null, document.title stays the landing default 'Get referred by a verified employee — skipwait.me' (WCAG 2.4.2), primaryCount 0 and nextStepCount 0; axe 0, overflow 0, controls named and description truthful. docs/plans/GOAL_UI_COVERAGE.md:162 still says to be added by its lane packet and client/src/pages/goal/pageTitle.ts has no adminSkippie key. Fix: build GoalAdminSkippie under AdminGoalFrame/AdminGoalHeading, add adminSkippie to pageTitle.ts, add one Your next step block with one black commit that focuses/starts the question, preserve /api/admin/skippie/ask, approval-card decision calls, the no-self-change wording and every loading/error/denied/approval state; retire AdminNav from this route (AdminSkippie.tsx becomes the thin wrapper) and update GOAL_UI_COVERAGE.md. Acceptance: red-first client/src/pages/goal/admin-ops/adminSkippie.goal.test.tsx with assertGoalPage, own title and one primary; adminOpsSwitch.goal.test.tsx route check; axe 0 at 1280 and 390; captures in design/goal-ui/captures/quality-admin/; Gauge: and Agent: lines on the pull request. No AI provider change, admin authority, approval rule, money, login or legal-text change."
     }
   ]
 }
