@@ -26048,7 +26048,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-fragments.md",
       "syncedTo": "D-594",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
