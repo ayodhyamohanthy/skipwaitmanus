@@ -166,6 +166,15 @@ export function groupPlanProposalKey(buyerPersonId: number, delegationId: string
   return digest(PROPOSAL_KEY_VERSION, buyerPersonId, delegationId, clientKey);
 }
 
+/**
+ * The creator's own idempotency key for one proposal: server-derived and stable, so every retry, second
+ * approval or lost response replays the same request. Short enough for the creator's ledger keys, which append
+ * a suffix to it in a 64-character column (a 64-character key would overflow and refuse the covered send).
+ */
+export function groupPlanSendRequestKey(approvalId: string): string {
+  return `group-send:${groupPlanIdSchema.parse(approvalId)}`;
+}
+
 /** Binds a quoted cost to one proposal's job, company and permission revision. */
 export function groupPlanSendQuoteFingerprint(input: {
   approvalId: string; delegationRevision: number; jobUrl: string; companySlug: string; acceptedCost: AcceptedAskCost;
@@ -319,7 +328,7 @@ export async function decideGroupPlanSend<Prepared>(input: {
     if (!note.ok) return refuse("invalid_input", { approvalId });
     const preparedResult = await store.prepareRequest(caller.userId, {
       targetRoleUrl: head.jobUrl, companySlug: head.companySlug, personalPitch: note.personalPitch,
-      attachmentIds: decision.documentIds, idempotencyKey: head.idempotencyKey, expectedCost: decision.acceptedCost,
+      attachmentIds: decision.documentIds, idempotencyKey: groupPlanSendRequestKey(head.id), expectedCost: decision.acceptedCost,
     });
     if (!preparedResult.ok) return refuse(preparedResult.code, { approvalId });
     prepared = preparedResult.prepared;

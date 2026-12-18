@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { AcceptedAskCost } from "../shared/acceptedAskCost";
 import type { GroupPlanSendDecisionInput } from "../shared/groupPlan";
 import {
-  decideGroupPlanSend, groupPlanBuyerProposal, groupPlanProposalKey, groupPlanSendQuoteFingerprint,
+  decideGroupPlanSend, groupPlanBuyerProposal, groupPlanProposalKey, groupPlanSendQuoteFingerprint, groupPlanSendRequestKey,
   GROUP_PLAN_MAX_OPEN_PROPOSALS, GROUP_PLAN_PROPOSAL_TTL_MS, listGroupPlanProposals, proposeGroupPlanSend,
   readGroupPlanProposal,
 } from "./groupPlanSend";
@@ -163,7 +163,7 @@ describe("the candidate approves", () => {
     const result = await decide(world, approval());
     expect(result).toEqual({ ok: true, state: "sent", requestId: 901, companyDomain: "example.com", coverageStatus: "covered", replayed: false });
     expect(world.rows().requests).toEqual([{
-      id: 901, userId: CANDIDATE.userId, idempotencyKey: groupPlanProposalKey(BUYER.canonicalPersonId, DELEGATION_ID, CLIENT_KEY),
+      id: 901, userId: CANDIDATE.userId, idempotencyKey: groupPlanSendRequestKey(APPROVAL_ID),
       attachmentIds: [301], pitch: "My own final note", units: 1,
     }]);
     expect(world.rows().balance).toBe(0);
@@ -172,6 +172,15 @@ describe("the candidate approves", () => {
     });
     const sent = world.events.find(event => "action" in event && event.action === "group.send.sent");
     expect(sent).toMatchObject({ actorUserId: CANDIDATE.userId, actorRole: "candidate", preparerPersonId: BUYER.canonicalPersonId, candidatePersonId: CANDIDATE.canonicalPersonId, requestId: 901 });
+  });
+
+  it("gives the creator a key its ledger rows can extend within their 64-character column", () => {
+    // The creator writes `${key}#1` into tokenTransactions.idempotencyKey (varchar 64); the real-MySQL proof
+    // caught the proposal's 64-character key overflowing it on a covered send.
+    const key = groupPlanSendRequestKey(APPROVAL_ID);
+    expect(key).toBe(`group-send:${APPROVAL_ID}`);
+    expect(`${key}#1`.length).toBeLessThanOrEqual(64);
+    expect(() => groupPlanSendRequestKey("not-a-uuid")).toThrow();
   });
 
   it("sends a free waiting request when the candidate accepted the waiting quote", async () => {
