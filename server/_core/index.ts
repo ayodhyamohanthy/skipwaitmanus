@@ -65,6 +65,7 @@ import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from ".
 import { registerReferralProofRoutes } from "../referralProofRoutes";
 import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } from "../seekerJobAlertsRoutes";
 import { alertChannelsFeatureGateMiddleware, registerAlertChannelsRoutes } from "../alertChannelsRoutes";
+import { companyResponseTimeFeatureGateMiddleware, registerCompanyResponseTimeRoutes } from "../companyResponseTimeRoutes";
 import { registerWhatsAppWebhookRoutes } from "../whatsappAlertWebhook";
 import { registerSeekerRadarRoutes } from "../seekerRadarRoutes";
 import { requestShareActivityRow } from "../requestSharing";
@@ -164,6 +165,7 @@ import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
 import { registerReferrerRecordRoutes } from "../referrerRecordRoutes";
 import { registerGivingCardRoutes } from "../givingCardRoutes";
 import { registerFitPacketRoutes } from "../fitPacket";
+import { registerReferHandoffRoutes } from "../referHandoffRoutes";
 import { registerVouchEvidenceRoutes } from "../vouchEvidenceRoutes";
 import { registerPitchCardRoutes } from "../pitchCardRoutes";
 import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
@@ -284,6 +286,9 @@ async function startServer() {
   // ALERTS-channels (D-571) off answers 404 before body parsers, session renewal or identity work;
   // both ALERTS_CHANNELS_ENABLED and WHATSAPP_ALERTS_ENABLED must be true for the WhatsApp endpoints.
   app.use(alertChannelsFeatureGateMiddleware);
+  // SEEKER-wait-backend (D-438) off answers 404 before body parsers, session renewal or identity work,
+  // and every answer is private, no-store.
+  app.use(companyResponseTimeFeatureGateMiddleware);
     // Public control-plane bodies stay small. The two deprecated JSON document
   // routes opt into their own authenticated, bounded parser at registration.
   const smallJson = express.json({ limit: "256kb" });
@@ -351,6 +356,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerGivingCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match.
   registerFitPacketRoutes(app, { resolveIdentity });
+  // REFER-handoff (D-556, D-577): a claim holder hands one pending request to a verified colleague with one line.
+  registerReferHandoffRoutes(app, { resolveIdentity });
   // VOUCH-backend (D-572): verified past-employer routes and the one referrer evidence read (404 while off).
   registerVouchEvidenceRoutes(app, { resolveIdentity, storageGetBytes });
   // PITCH-card (D-556): the signed-in seeker's real profile facts for prefilling their pitch card.
@@ -374,6 +381,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerSeekerJobAlertsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // ALERTS-channels (D-571): one encrypted alert destination per person behind the dark switches.
   registerAlertChannelsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // SEEKER-wait-backend (D-438): private first-visibility answer cohorts; COMPANY_RESPONSE_TIME_ENABLED=false
+  // is the one-line rollback (404 before identity or storage work, UI renders nothing).
+  registerCompanyResponseTimeRoutes(app, { resolveIdentity });
   registerSeekerRadarRoutes(app, { resolveIdentity });
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
   // released by OUTCOME-tracking; REFERRAL_OUTCOMES_ENABLED=false is the one-line rollback.
@@ -466,10 +476,10 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     },
     recordActivity: db.recordOperationalActivity,
   });
-  // skipwait.me/sitemap.xml routes to the Worker (wrangler routes), which
-  // forwards it here: the sitemap's live reads come straight from the DB.
-  // SEARCH-job-pages: the sitemap lists only real pages. Job URLs return once a job has its own path and its own
-  // server-rendered content, in a sitemap of their own.
+  // skipwait.me/sitemap.xml, /sitemap-pages.xml and /sitemap-jobs.xml route to the Worker (wrangler routes),
+  // which forwards them here: the sitemap index and its live child sitemaps read straight from the DB.
+  // SEARCH-job-pages-pages (D-545): each open role has its own server-rendered /jobs/<id>-<slug> page, listed
+  // in its own child sitemap; the index keeps page and job URLs independently managed.
   registerSitemapRoutes(app, { listCompanySlugs: async () => (await listCompanyDirectory()).companies });
   registerScheduledJobsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, skippie: { enabled: () => process.env.SKIPPIE_ADMIN_ENABLED === "true", deps: () => createSkippieAdminDeps() } }); // Worker cron tick + admin job status
   // Seeker Skippy (D-136..D-142, step 2): ask-only chat. Off unless SKIPPIE_SEEKER_ENABLED=true,

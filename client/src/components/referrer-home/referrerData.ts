@@ -61,7 +61,8 @@ const preferencesPayloadSchema = z.object({ preferences: referrerPreferencesSche
 /** Verified work-email access (shared/referrerAccess.ts); companyName/companyInitials come from the server company directory. */
 /** `codeRequired`: verified, but this session needs the in-session work-email step-up before referrer actions (D-057). */
 /** `openReferralsAvailable`: the server says this referrer's company is admitted to Open to referrals (BUG-3154). */
-export type CompanyAccess = { verified: boolean; domain: string; companyName: string | null; companyInitials: string | null; codeRequired?: boolean; openReferralsAvailable?: boolean };
+/** `referrerSearchAvailable`: the server says this referrer can use candidate search (BUG-3347). */
+export type CompanyAccess = { verified: boolean; domain: string; companyName: string | null; companyInitials: string | null; codeRequired?: boolean; openReferralsAvailable?: boolean; referrerSearchAvailable?: boolean };
 export type ReferrerPreferences = z.infer<typeof referrerPreferencesSchema>;
 /** Saved job areas establish completed setup; capacity and other defaults do not. */
 export function hasReferrerPreferences(preferences: ReferrerPreferences | null | undefined): boolean {
@@ -141,8 +142,12 @@ export async function sendJson<T>(path: string, method: "PUT" | "POST", body: un
 }
 
 /** The server's verified-referrer verdict, judged by the one shared predicate. A failed or malformed check throws; it never reads as "not verified". */
-export async function fetchCompanyAccess(getToken: TokenSource, options?: { openReferrals?: boolean }): Promise<CompanyAccess> {
-  const path = options?.openReferrals ? `${REFERRER_ACCESS_PATH}?openReferrals=1` : REFERRER_ACCESS_PATH;
+export async function fetchCompanyAccess(getToken: TokenSource, options?: { openReferrals?: boolean; referrerSearch?: boolean }): Promise<CompanyAccess> {
+  const params = new URLSearchParams();
+  if (options?.openReferrals) params.set("openReferrals", "1");
+  if (options?.referrerSearch) params.set("referrerSearch", "1");
+  const query = params.toString();
+  const path = query ? `${REFERRER_ACCESS_PATH}?${query}` : REFERRER_ACCESS_PATH;
   return toCompanyAccess(await getJson(path, getToken, referrerAccessResponseSchema, "We could not check your work-email verification."));
 }
 
@@ -152,6 +157,7 @@ export function toCompanyAccess(access: ReferrerAccessResponse): CompanyAccess {
     verified: isVerifiedReferrer(access), domain: access.workEmailDomain ?? "", companyName: access.companyName, companyInitials: access.companyInitials,
     ...(access.codeRequired ? { codeRequired: true } : {}),
     ...(access.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: access.openReferralsAvailable }),
+    ...(access.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: access.referrerSearchAvailable }),
   };
 }
 
@@ -233,6 +239,7 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
       return {
         verified: isVerifiedReferrer(a), domain: a.workEmailDomain ?? "", companyName: a.companyName, companyInitials: a.companyInitials,
         ...(a.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: a.openReferralsAvailable }),
+        ...(a.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: a.referrerSearchAvailable }),
       };
     })();
     if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
@@ -258,7 +265,7 @@ export async function fetchReferrerHome(getToken: TokenSource): Promise<Referrer
 }
 
 async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<ReferrerHomeData> {
-  const access = await fetchCompanyAccess(getToken, { openReferrals: true });
+  const access = await fetchCompanyAccess(getToken, { openReferrals: true, referrerSearch: true });
   if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
   const [preferences, fresh, completed, profile, impact, thankYous, monthly] = await Promise.all([
     fetchReferrerPreferences(getToken),

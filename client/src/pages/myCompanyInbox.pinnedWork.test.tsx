@@ -34,7 +34,9 @@ const WORK_ITEMS = [
 ];
 
 function stubFetch(previewRequest: Record<string, unknown>, row: Record<string, unknown> = inboxItem) {
+  const pinnedWork = Array.isArray(previewRequest.workItems) ? previewRequest.workItems : [];
   const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes("/evidence")) return { ok: true, json: async () => ({ requestId: Number(previewRequest.id ?? row.id ?? 7), pinnedWork, pastEmployers: [], aiBrief: { state: "not_requested" } }) };
     if (url.includes("/preview")) return { ok: true, json: async () => ({ request: previewRequest }) };
     if (url.includes("/inbox?scope=new")) return { ok: true, json: async () => ({ requests: [row] }) };
     if (url.includes("/inbox")) return { ok: true, json: async () => ({ requests: [] }) };

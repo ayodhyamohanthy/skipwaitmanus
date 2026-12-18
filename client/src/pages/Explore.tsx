@@ -42,7 +42,7 @@ import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
 import type { ExploreAskControls } from "./explore/ExploreAskDrawer";
-import { directorySummary, filterCompanies, FILTER_FUNCTIONS } from "./explore/findModel";
+import { DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
@@ -88,10 +88,13 @@ export default function Explore() {
   const formCompany = useRef<string | null>(selectedSlug);
   // Pre-filter from the landing search bar (QA fix, #407, kept in this wave): /explore?q=...
   const [query, setQuery] = useState(() => new URLSearchParams(search).get("q") ?? "");
+  // EXPLORE-directory-chunk (D-590): the directory shows 24 rows at a time; a query or function change resets the chunk.
+  const [visibleCount, setVisibleCount] = useState(DIRECTORY_CHUNK_SIZE);
   // The box owns the exact words; keep /explore?q= in step with them so a reload or shared
   // link reopens the same title-plus-city search without rewriting it (#2908).
   const updateQuery = (next: string) => {
     setQuery(next);
+    setVisibleCount(DIRECTORY_CHUNK_SIZE);
     if (typeof window === "undefined" || window.location.pathname !== "/explore") return;
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     const href = exploreSearchHref(window.location.href, next);
@@ -105,6 +108,8 @@ export default function Explore() {
   const [askPendingUrl, setAskPendingUrl] = useState<string | null>(null);
   const shown = useMemo(() => filterCompanies(companies ?? [], { query, fn }), [companies, query, fn]);
   const summary = directorySummary(shown);
+  const visibleCompanies = visibleDirectoryChunk(shown, visibleCount);
+  const hasMoreCompanies = visibleCount < shown.length;
   // D-394: the one box answers a company name, a company website, a job link
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
@@ -276,7 +281,7 @@ export default function Explore() {
           <GoalNum className="text-g-ink-2">{summary.total}</GoalNum> {summary.total === 1 ? "company" : "companies"}
         </p>
         <ul ref={listRef} tabIndex={-1} aria-label="Companies" className="-mx-2 mt-2 grid max-gdesk:mx-0 focus:outline-none">
-          {shown.map(item => (
+          {visibleCompanies.map(item => (
             <GoalCompanyRow
               key={item.slug}
               testId={`goal-company-${item.slug}`}
@@ -289,6 +294,15 @@ export default function Explore() {
             />
           ))}
         </ul>
+        {hasMoreCompanies ? (
+          <GoalButton
+            variant="outline"
+            className="mt-3"
+            onClick={() => setVisibleCount(visibleCount + DIRECTORY_CHUNK_SIZE)}
+          >
+            Show more companies
+          </GoalButton>
+        ) : null}
         <p className="mt-4 text-g-meta text-g-ink-3">No referral is guaranteed.</p>
       </>
     );
@@ -401,9 +415,9 @@ export default function Explore() {
         {phone ? <CookieConsent variant="inline" /> : null}
         <p className="mt-3 text-g-meta text-g-ink-3">{FREE_ASKS_CHIP}.</p>
         <div role="group" aria-label="Filter companies" className="mt-4 flex flex-wrap gap-2 max-gdesk:gap-y-3">
-          <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); }} />
+          <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); setVisibleCount(DIRECTORY_CHUNK_SIZE); }} />
           {FILTER_FUNCTIONS.map(item => (
-            <GoalFilterChip key={item} label={item} pressed={fn === item} onPressedChange={pressed => setFn(pressed ? item : null)} />
+            <GoalFilterChip key={item} label={item} pressed={fn === item} onPressedChange={pressed => { setFn(pressed ? item : null); setVisibleCount(DIRECTORY_CHUNK_SIZE); }} />
           ))}
         </div>
         {directoryBody}

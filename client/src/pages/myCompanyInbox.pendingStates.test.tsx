@@ -37,6 +37,9 @@ function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     // CLARIFY-release: the pre-accept panel is on; this fixture has no clarification.
     if (url.includes("/pre-accept-question")) return { ok: true, json: async () => ({ state: "unavailable" }) };
+    // VOUCH-evidence (D-572) shared evidence read: this fixture has no evidence.
+    const evidenceId = url.match(/\/api\/company-referrals\/(\d+)\/evidence$/)?.[1];
+    if (evidenceId) return { ok: true, json: async () => ({ requestId: Number(evidenceId), pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } }) };
     const body = handler(url, init) as { __status?: number } | undefined;
     if (body && typeof body === "object" && "__status" in body) return { ok: false, status: body.__status, json: async () => ({ error: (body as { error?: string }).error }) };
     return { ok: true, json: async () => body ?? {} };

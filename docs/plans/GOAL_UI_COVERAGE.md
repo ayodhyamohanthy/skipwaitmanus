@@ -54,6 +54,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/work` | `pages/Work` | `D-048-p3-profile` | D-048-p3-profile: to be added by its lane packet |
 | `/p/:handle` | `pages/PublicProfile` | `D-048-p3-public-profile` | D-048-p3-public-profile: to be added by its lane packet |
 | `/referrer-home` | `pages/ReferrerHome` | `D-048-p3-referrer-home` | D-048-p3-referrer-home: todo |
+| `/referrer/find-candidates` | `pages/goal/referrer/FindCandidates` | `RSEARCH-referrer-ui` | RSEARCH-referrer-ui: goal-native candidate search, verified at 1280/390/320; `RSEARCH-release` turns it on and mounts the referrer-home/verify entry |
 | `/invite` | `pages/Invite` | `D-048-p3-invite` | D-048-p3-invite: todo |
 | `/referrer-setup` | `pages/ReferrerSetup` | `D-048-p3-referrer-home` | D-048-p3-referrer-home: todo |
 | `/safety` | `pages/Safety` | `D-048-p3-support` | D-048-p3-support: to be added by its lane packet |
@@ -142,6 +143,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/verified-history` | `pages/goal/verified-history/GoalVerifiedHistory` | `VERIFIED-history` | VERIFIED-history: goal-native from the start (D-553; `assertGoalPage` in `verifiedHistory.test.tsx`); private history, revocable expiring share link, loading/empty/error/offline states |
 | `/history/:token` | `pages/goal/verified-history/GoalVerifiedHistoryPublic` | `VERIFIED-history` | VERIFIED-history: public page showing only employer names and verified date ranges (D-553) |
 | `/jobs` | `pages/JobExplorer` | `D-048-p3-discovery` | D-048-p3-discovery: to be added by its lane packet |
+| `/jobs/:jobPath` | — | `SEARCH-job-pages-pages` | SEARCH-job-pages-pages: redirect to `/jobs?job=<id>` for the server-rendered role page (D-545); no UI of its own |
 | `/employer` | `pages/EmployerDashboard` | `D-048-p3-employer` | D-048-p3-employer: to be added by its lane packet |
 | `/employer/talent` | `pages/TalentDiscovery` | `D-048-p3-employer-talent` | D-048-p3-employer-talent: to be added by its lane packet |
 | `/employer/billing` | `pages/EmployerBilling` | `D-048-p3-employer-billing` | D-048-p3-employer-billing: to be added by its lane packet |
@@ -270,7 +272,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/conversation/SeekerConversation.tsx` and `pages/conversation/ReferrerConversation.tsx` (row `OUTCOME-capture`, D-558; goal-native one-tap any-news prompt over the existing outcome API, sharing off): `outcome-capture/OutcomeCapturePrompt.tsx`
 - `pages/goal/links/GoalPrivateLinkLanding.tsx`, `pages/conversation/SeekerConversation.tsx`, `pages/goal/public-profile/GoalPublicProfile.tsx` and `pages/goal/referrer/GoalReferrerImpact.tsx` (row `GIVING-card`, D-557; goal-native opt-in public giving record, never ranked, each count labelled verified or reported): `giving-card/GivingCard.tsx`, `giving-card/GivingCardSettings.tsx`, `giving-card/GivingCardPublic.tsx`, `giving-card/GivingCardShareLine.tsx`
 - `pages/explore/CompanyJobs.tsx` and `pages/explore/AskDrawer.tsx` (row `WARM-first-routing`, D-553; goal-native warm-first block mounted above the verified-insider request): `warm-first/WarmFirstSection.tsx`, `warm-first/WarmConnectionsCheck.tsx`, `warm-first/CircleCoverage.tsx`, `warm-first/WarmMessageDraft.tsx`, `warm-first/WarmButton.tsx`
-- `components/referrer/ClaimedReview.tsx` (row `FIT-packet`, D-553; goal-native review facts): `referrer-review/FitPacket.tsx`
+- `components/referrer/ClaimedReview.tsx` (row `FIT-packet`, D-553; goal-native review facts): `referrer-review/FitPacket.tsx`, and (row `REFER-handoff`, D-556; goal-native one-line hand-off to a verified colleague) `referrer-review/Handoff.tsx`
 - `components/referrer/ReferralPacket.tsx` (row `REFER-portal-kit`, D-556; goal-native, inside the accepted packet): `referrer-review/PortalKit.tsx`
 - `pages/Ask.tsx` and `pages/explore/AskDrawer.tsx` (row `PITCH-card`, D-556; goal-native device-local pitch card beside the Why me reasons): `pitch-card/PitchCardPanel.tsx`, `pitch-card/PitchCardFields.tsx`
 - `pages/goal/settings/AccountSection.tsx`, `pages/goal/referrer/GoalReferrerImpact.tsx` and `pages/goal/sign-in/GoalResetPassword.tsx` (row `D-057-referrer-continuity.ui`, D-057; goal-native private record, personal-login and employment/gap sheets and purpose-bound password setter behind the two off switches): `continuity/PrivateReferrerHistory.tsx`, `continuity/PersonalLoginSheet.tsx`, `continuity/EmploymentSheet.tsx`, `continuity/ReferrerContinuityPanel.tsx`, `continuity/LinkPersonalPassword.tsx`

@@ -313,6 +313,16 @@ describe("paused credit packs copy guard (D-044, D-153, D-219, PR666 F2)", () =>
     expect(metaDesc).not.toMatch(/Extra credits are sold in packs/i);
     cleanup();
   });
+
+  // D-588 / D-173 / D-180: the buyer-facing unit is a referral request, so the
+  // About page's paused-pack sentence never says "credit"/"credits".
+  it("About states the paused packs as extra referral requests and never says credit", () => {
+    const { container: about } = render(<About />);
+    const text = about.textContent ?? "";
+    expect(text).toContain("one-off extra referral requests are currently paused");
+    expect(text).not.toMatch(/\bcredits?\b/i);
+    cleanup();
+  });
 });
 
 describe("/pricing free allowance copy (D-219, D-173, D-180, PR666 F3)", () => {

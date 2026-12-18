@@ -15,11 +15,13 @@ import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
 import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 import { REFERRAL_DRIVES_ENABLED } from "@shared/referralDrives";
+import { REFERRER_SEARCH_ENABLED } from "@shared/referrerSearch";
 import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
 import { AppShell } from "./components/AppShell";
 import { CompanySeoRouteLoading } from "./pages/explore/CompanySeoLoading";
+import { parseJobPathSegment } from "@shared/jobPath";
 const Home = lazy(() => import("./pages/Home"));
 const LocalizedLanding = lazy(() => import("./pages/LocalizedLanding"));
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
@@ -53,6 +55,8 @@ const Developers = lazy(() => import("./pages/Developers"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Referrer = lazy(() => import("./pages/Referrer"));
 const ReferrerImpact = lazy(() => import("./pages/ReferrerImpact"));
+// RSEARCH-release (D-460/D-526): candidate search for verified referrers; 404 while the source switch is off.
+const FindCandidates = lazy(() => import("./pages/goal/referrer/FindCandidates"));
 const WallLink = lazy(() => import("./pages/goal/wall-link/GoalWallLink"));
 const WallReferrerLinkPublic = lazy(() => import("./pages/goal/wall-link/GoalWallReferrerLinkPublic"));
 const ReferDoor = lazy(() => import("./pages/ReferDoor"));
@@ -159,6 +163,18 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
   }
 }
 
+/** SEARCH-job-pages-pages (D-545): `/jobs/<id>-<slug>` selects that role on the existing explorer. */
+function JobPathRedirect() {
+  if (typeof window === "undefined") return null;
+  const segment = window.location.pathname.replace(/^\/jobs\//, "").replace(/\/+$/, "");
+  const parsed = parseJobPathSegment(segment);
+  if (!parsed) return <Redirect to="/jobs" replace />;
+  const params = new URLSearchParams(window.location.search);
+  params.delete("job");
+  params.set("job", String(parsed.id));
+  return <Redirect to={`/jobs?${params.toString()}`} replace />;
+}
+
 function Router() {
   return (
     <RouteErrorBoundary>
@@ -204,6 +220,9 @@ function Router() {
           <Route path="/p/:handle" component={PublicProfile} />
           <Route path="/referrer-home">
             <AppShell><ReferrerHome /></AppShell>
+          </Route>
+          <Route path="/referrer/find-candidates">
+            {REFERRER_SEARCH_ENABLED ? <AppShell><FindCandidates /></AppShell> : <NotFound />}
           </Route>
           <Route path="/invite">
             <AppShell><Invite /></AppShell>
@@ -343,6 +362,7 @@ function Router() {
           <Route path="/wall" component={OpportunityWall} />
           <Route path="/w/:token" component={WallReferrerLinkPublic} />
           <Route path="/jobs" component={JobExplorer} />
+          <Route path="/jobs/:jobPath" component={JobPathRedirect} />
           <Route path="/employer" component={EmployerDashboard} />
           <Route path="/employer/talent" component={TalentDiscovery} />
           <Route path="/employer/billing" component={EmployerBilling} />

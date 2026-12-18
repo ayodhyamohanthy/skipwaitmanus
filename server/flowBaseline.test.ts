@@ -185,10 +185,47 @@ describe("D-018 baseline aggregation", () => {
     expect(Object.keys(baseline.coverage[0])).not.toContain("userId");
   });
 
-  it("derives operator domains from skipwait.me's own page plus the admin mailbox", () => {
-    expect(operatorDomains(undefined)).toContain("skipwait.me");
-    expect(operatorDomains("ops@example-team.com")).toEqual(expect.arrayContaining(["skipwait.me", "example-team.com"]));
-    expect(operatorDomains("ops@skipwait.me")).toEqual(["skipwait.me"]);
+  it("derives operator domains from skipwait.me's own page, the sandbox demo domain and the admin mailbox", () => {
+    expect(operatorDomains(undefined)).toEqual(expect.arrayContaining(["skipwait.me", "reviewer.skipwait.me"]));
+    expect(operatorDomains("ops@example-team.com")).toEqual(expect.arrayContaining(["skipwait.me", "reviewer.skipwait.me", "example-team.com"]));
+    expect(operatorDomains("ops@skipwait.me")).toEqual(["skipwait.me", "reviewer.skipwait.me"]);
+  });
+
+  it("excludes the sandbox demo referrer and operator domains from coverage and active external supply (D-393)", async () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const baseline = await buildFlowBaseline(fixture({
+      loadTransitionsSince: async () => [
+        { requestId: 1, actorUserId: 99, action: "claim", createdAt: new Date(NOW - 2 * HOUR) },
+        { requestId: 2, actorUserId: 99, action: "approve", createdAt: new Date(NOW - HOUR) },
+        { requestId: 3, actorUserId: 99, action: "pass", createdAt: new Date(NOW - HOUR) },
+        { requestId: 4, actorUserId: 99, action: "step_back", createdAt: new Date(NOW - HOUR) },
+        { requestId: 5, actorUserId: 98, action: "review", createdAt: new Date(NOW - HOUR) },
+      ],
+      loadReferrerProfiles: async () => [referrer(99, "reviewer.skipwait.me"), referrer(98, "skipwait.me")],
+    }), { nowMs: NOW, operatorDomains: operator });
+
+    // No demo/operator "Verified coverage by company" row: with only sandbox supply the coverage table is empty.
+    expect(baseline.coverage).toEqual([]);
+    expect(baseline.externalReferrers).toEqual({
+      activeLast7Days: 0,
+      activeInWindow: 0,
+      excludedOperatorDomains: ["skipwait.me", "reviewer.skipwait.me"],
+    });
+  });
+
+  it("still counts real external referrers and their coverage beside the sandbox demo account", async () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const baseline = await buildFlowBaseline(fixture({
+      loadTransitionsSince: async () => [
+        { requestId: 1, actorUserId: 20, action: "approve", createdAt: new Date(NOW - HOUR) },
+        { requestId: 2, actorUserId: 99, action: "pass", createdAt: new Date(NOW - HOUR) },
+      ],
+      loadReferrerProfiles: async () => [referrer(20, "acme.com"), referrer(99, "reviewer.skipwait.me")],
+    }), { nowMs: NOW, operatorDomains: operator });
+
+    expect(baseline.coverage.map(row => row.companyDomain)).toEqual(["acme.com"]);
+    expect(baseline.externalReferrers.activeLast7Days).toBe(1);
+    expect(baseline.externalReferrers.activeInWindow).toBe(1);
   });
 });
 
