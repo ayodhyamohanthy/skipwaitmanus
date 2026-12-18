@@ -564,9 +564,15 @@ html[lang="hi"] {
 }
 @media (prefers-reduced-motion: reduce) { :root { --g-dur-hover: 0ms; --g-dur-menu: 0ms; --g-dur-drawer-in: 0ms; --g-dur-drawer-out: 0ms; } }
 
-/* Phone goal shell: focus and scrollIntoView stop above the sticky bottom bar (issue 642). */
+/* Phone goal shell: focus and scrollIntoView stop above the sticky bottom bar (issue 642).
+   D-599 / P0-seeker-optin-sticky-header: top-bar clearance follows keyboard focus (:focus-visible), so a
+   focused control scrolls 56px (phone balance-error 88px) below the sticky header without changing the
+   pointer-click scrollIntoViewIfNeeded centring that keeps open-referrals-release's 390 scan clean. */
+html:has([data-goal-topbar]):has(:focus-visible) { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top, 0px)); }
 @media (width < 40.0625rem) {
   html:has([data-goal-bottom-bar]) { scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }
+  /* D-599: the phone balance-error top bar is 88px tall. */
+  html:has([data-goal-topbar-tall]):has(:focus-visible) { scroll-padding-top: calc(5.5rem + env(safe-area-inset-top, 0px)); }
 }
 
 /* MOBILE-app-shell (D-435 (1)), behind MOBILE_APP_SHELL: phone screens fill the dynamic viewport, the bottom bar
