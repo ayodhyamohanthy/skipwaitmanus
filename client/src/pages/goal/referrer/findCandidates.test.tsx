@@ -5,7 +5,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ReferrerSearchContract from "@shared/referrerSearch";
-import { FindCandidates } from "./FindCandidates";
+import { FindCandidates, FindCandidatesEntry } from "./FindCandidates";
 
 const { auth, state } = vi.hoisted(() => ({
   auth: { isLoaded: true, isSignedIn: true, getToken: async () => "test-token" },
@@ -34,6 +34,7 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   const route = routes[path];
   return route ? route(init) : new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
 });
+const defaultFetch = fetchMock.getMockImplementation()!;
 const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 beforeEach(() => {
@@ -43,7 +44,8 @@ beforeEach(() => {
     "/api/referrer-search/candidates": json({ cards: [CARD], nextCursor: null, aggregate: AGGREGATE }),
     "/api/referrer-search/interests": json({ interests: [] }),
   };
-  fetchMock.mockClear();
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(defaultFetch);
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -123,5 +125,25 @@ describe("FindCandidates", () => {
     fetchMock.mockImplementation(async () => { throw new TypeError("offline"); });
     render(<FindCandidates />);
     expect(await screen.findByText("You're offline. Connect to find candidates.")).toBeTruthy();
+  });
+
+  it("shows the company count and a working Find candidates link on the referrer-home/verify entry", async () => {
+    render(<FindCandidatesEntry getToken={async () => "test-token"} />);
+    await waitFor(() => expect(screen.getByTestId("find-candidates-entry").textContent).toContain("4 people want to work at your company"));
+    expect(screen.getByRole("heading", { name: "Find people who want a referral at your company." })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Find candidates" }).getAttribute("href")).toBe("/referrer/find-candidates");
+  });
+
+  it("hides the entry and makes no request while the switch is off", () => {
+    state.searchOn = false;
+    const { container } = render(<FindCandidatesEntry getToken={async () => "test-token"} />);
+    expect(container.textContent).toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("hides the entry and makes no request when the server says the viewer cannot search (BUG-3347)", () => {
+    const { container } = render(<FindCandidatesEntry getToken={async () => "test-token"} available={false} />);
+    expect(container.textContent).toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

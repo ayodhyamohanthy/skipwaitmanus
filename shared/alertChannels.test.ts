@@ -86,9 +86,9 @@ const PRIVATE_VALUES = [
   "PRIVATE_REVIEWER_NOTE", "777001", "777002", "9001", "9002",
 ];
 
-describe("ALERTS-channels contracts: dark switches and constants", () => {
-  it("pins both channel switches off and the one-message-per-person-per-UTC-day cap", () => {
-    expect(ALERTS_CHANNELS_ENABLED).toBe(false);
+describe("ALERTS-channels contracts: released switches and constants", () => {
+  it("pins free Slack/Teams on, WhatsApp off and the one-message-per-person-per-UTC-day cap", () => {
+    expect(ALERTS_CHANNELS_ENABLED).toBe(true);
     expect(WHATSAPP_ALERTS_ENABLED).toBe(false);
     expect(ALERT_CHANNELS_PATH).toBe("/api/alert-channels");
     expect(WHATSAPP_WEBHOOK_PATH).toBe("/api/webhooks/whatsapp");

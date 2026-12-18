@@ -15,7 +15,7 @@
 import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2 } from "./landingContent";
 import { LANDING_ES } from "./landingContentEs";
 import { LANDING_PT_BR } from "./landingContentPtBr";
-import { PAID_PLANS_SENTENCE } from "./moneyCopy";
+import { PAID_PLANS_SENTENCE, PREMIUM_PAGE_DESCRIPTION, PRICING_PAGE_DESCRIPTION } from "./moneyCopy";
 
 export type ChangeFreq = "hourly" | "daily" | "weekly" | "monthly";
 
@@ -45,9 +45,9 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/wall", title: "Referrals offered by verified employees", description: "Roles and referral drives verified employees offer to refer for. Filter by company, role or location, see the poster's rules, and request a referral.", changefreq: "hourly", priority: "0.9" },
   { route: "/referrer", title: "Verify a work email to review private referrals", description: "Employees verify a company email once, then review private referral requests for their own company and choose whether to help.", changefreq: "weekly", priority: "0.6" },
   { route: "/refer", title: "Give a referral", seoTitle: "Give a referral: does your company allow it? | skipwait.me", description: "Before any work email: what reaches a referrer, and whether your employer lets you refer someone you haven't worked with. Referrers are never paid.", changefreq: "monthly", priority: "0.6" },
-  { route: "/premium", title: "Get more referral requests", description: "Extra referral requests are paused. Existing balances still work. Get help with a recent payment.", changefreq: "weekly", priority: "0.7" },
-  { route: "/plans", title: "Plans and credits", description: PAID_PLANS_SENTENCE, changefreq: "weekly", priority: "0.6" },
-  { route: "/pricing", title: "Pricing", description: "skipwait.me pricing: 3 free referrals a month, extra referral requests priced in INR for India and USD elsewhere, cost shown before checkout.", changefreq: "weekly", priority: "0.6" },
+  { route: "/premium", title: "Get more referral requests", description: PREMIUM_PAGE_DESCRIPTION, changefreq: "weekly", priority: "0.7" },
+  { route: "/plans", title: "Plans and pricing", description: PAID_PLANS_SENTENCE, changefreq: "weekly", priority: "0.6" },
+  { route: "/pricing", title: "Pricing", description: PRICING_PAGE_DESCRIPTION, changefreq: "weekly", priority: "0.6" },
   { route: "/employer", title: "Hire: sponsor roles and find opt-in talent", description: "Sponsor roles to opt-in job seekers, unlock anonymized opt-in talent, and manage a self-serve promotion budget.", changefreq: "monthly", priority: "0.4" },
   { route: "/what-is-skipwait", title: "What is skipwait.me", seoTitle: "What is skipwait.me? A verified job referral website", description: "skipwait.me is a job referral platform where verified employees refer candidates. They decide on a private request. Nobody is paid. 3 free a month.", changefreq: "monthly", priority: "0.8" },
   { route: "/for-employees", title: "Refer people at your company", seoTitle: "Refer people at your company (free, verified) | skipwait.me", description: "Verify your work email, review private referral requests for your company, and refer through its official process. Free; referrers are never paid.", changefreq: "monthly", priority: "0.6" },

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { plainTextSnippet } from "./plainText";
 import { fetchGuardedJobBoardJson, type GuardedFetchFailure } from "./fetch";
 import { isSourceAdmitted } from "./sourceAdmission";
+import { secondRouteBoardIo } from "./secondRoute";
 import type { fetch as undiciFetch } from "undici";
 
 export const GREENHOUSE_API_HOST = "boards-api.greenhouse.io";
@@ -25,7 +26,9 @@ const greenhouseBoardResponseSchema = z.object({
       offices: z.array(z.object({ name: z.string() })).optional(),
       metadata: z.array(z.object({
         name: z.string().nullable().optional(),
-        value: z.union([z.string(), z.number(), z.null()]).optional(),
+        // P0-greenhouse-metadata-values (issue #2912): live boards carry array and object values
+        // (currency { unit, amount }, currency_range, location lists); only scalar values are read.
+        value: z.json().optional(),
       })).nullable().optional(),
     })
   ),
@@ -140,7 +143,14 @@ export async function fetchGreenhouseJobBoard(
   if (!res.ok && res.reason === "over_cap") {
     res = await fetchGuardedJobBoardJson(`${board}?content=false`, { allowedHost: GREENHOUSE_API_HOST, etag: null, fetchImpl: opts.fetchImpl });
   }
-  if (!res.ok || res.notModified) return res;
+  if (!res.ok) {
+    const { isThrottleOrRefusal, readGreenhousePageBoard, toFetchFailure } = await import("./providerPageFallback");
+    const page = await readGreenhousePageBoard(secondRouteBoardIo(opts.fetchImpl), source.boardToken);
+    if (page.ok) return { ok: true, notModified: false, jobs: page.jobs, bytes: page.bytes, etag: null };
+    if (isThrottleOrRefusal(page)) return toFetchFailure(page);
+    return res;
+  }
+  if (res.notModified) return res;
   const parsed = greenhouseBoardResponseSchema.safeParse(res.payload);
   if (!parsed.success) return { ok: false, reason: "invalid_payload" };
   return { ok: true, notModified: false, jobs: parseGreenhouseJobs(parsed.data), bytes: res.bytes, etag: res.etag };
@@ -219,6 +229,73 @@ const LOCATION_PLACEHOLDERS: Record<string, true> = {
   tbd: true,
 };
 
+const MODE_FRIENDLY_PHRASE = /\b(?:remote|hybrid)\s*-\s*friendly\b(?:\s*\([^)]*\))?/gi;
+const MODE_WORKER_PHRASE = /\b(?:remote|hybrid)\s+worker\b/gi;
+const REGION_CODE_LIST_PART = /^[A-Za-z]{2,3}(?:\s+Only)?$/i;
+
+function isRegionCodeList(contents: string): boolean {
+  const parts = contents.split(/\s*[,|]\s*/).map(part => part.trim()).filter(Boolean);
+  return parts.length >= 2 && parts.every(part => REGION_CODE_LIST_PART.test(part));
+}
+
+function dropParenthesizedRegionLists(text: string): string {
+  return text.replace(/(\s*[-–—]\s*)?\(([^()]*)\)/g, (match: string, _dash: string | undefined, contents: string, offset: number, whole: string) => {
+    if (!isRegionCodeList(contents)) return match;
+    return whole.slice(0, offset).trim() ? "" : match;
+  }).trim();
+}
+
+function stripOuterParentheses(text: string): string {
+  let value = text.trim();
+  while (value.startsWith("(") && value.endsWith(")")) {
+    let depth = 0;
+    let wrapsWhole = true;
+    for (let i = 0; i < value.length; i += 1) {
+      const char = value[i];
+      if (char === "(") depth += 1;
+      else if (char === ")") {
+        depth -= 1;
+        if (depth === 0 && i < value.length - 1) { wrapsWhole = false; break; }
+      }
+    }
+    if (!wrapsWhole || depth !== 0) break;
+    value = value.slice(1, -1).trim();
+  }
+  return value;
+}
+
+function splitTopLevel(text: string, kind: "list" | "comma"): string[] {
+  const parts: string[] = [];
+  let current = "";
+  let depth = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i] ?? "";
+    if (char === "(") { depth += 1; current += char; continue; }
+    if (char === ")") { depth = Math.max(0, depth - 1); current += char; continue; }
+    if (depth === 0) {
+      if (kind === "comma" && char === ",") { parts.push(current); current = ""; continue; }
+      if (kind === "list") {
+        if (char === ";" || char === "|") { parts.push(current); current = ""; continue; }
+        if (char === "/" && i > 0 && /\s/.test(text[i - 1] ?? "") && i + 1 < text.length && /\s/.test(text[i + 1] ?? "")) {
+          parts.push(current); current = ""; continue;
+        }
+        if ((char === "o" || char === "O") && i > 0 && /\s/.test(text[i - 1] ?? "")) {
+          const match = /^or\s+/i.exec(text.slice(i));
+          if (match) {
+            parts.push(current);
+            i += match[0].length - 1;
+            current = "";
+            continue;
+          }
+        }
+      }
+    }
+    current += char;
+  }
+  parts.push(current);
+  return parts.map(part => part.trim()).filter(Boolean);
+}
+
 export function parseGreenhouseLocation(raw: string | null | undefined): {
   locations: string[];
   workMode: "onsite" | "hybrid" | "remote" | "unknown";
@@ -236,6 +313,8 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
   // the separator between the two cities. Retain commas for list detection.
   text = text
     .replace(/\(\s*(?:remote|hybrid)\s*\)/gi, " ")
+    .replace(MODE_FRIENDLY_PHRASE, " ")
+    .replace(MODE_WORKER_PHRASE, " ")
     .replace(/\b(?:remote|hybrid)\s+(?:or|and)\s+/gi, "")
     .replace(/\s+(?:or|and)\s+\b(?:remote|hybrid)\b/gi, "")
     .replace(/\b(?:remote|hybrid)\b/gi, " ")
@@ -243,16 +322,31 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     .replace(/\(\s+/g, "(").replace(/\s+\)/g, ")")
     .trim();
   if (!text) return { locations: hasRemote ? ["Remote"] : [], workMode };
-  if (hasRemote) {
-    text = text.replace(/^from\s+/i, "").replace(/^the\s+(?=(?:US|USA|United States)\b)/i, "");
+  let qualifierRemoved = false;
+  if (hasRemote || hasHybrid) {
+    const withoutQualifier = text.replace(/(^|[;,]\s*)(?:in|from)\s+/gi, "$1");
+    if (withoutQualifier !== text) {
+      qualifierRemoved = true;
+      text = withoutQualifier;
+    }
+    text = text.replace(/(^|[;,]\s*)the\s+(?=(?:United States|United Kingdom|USA|US|UK)\b)/gi, "$1");
   }
+  text = stripOuterParentheses(dropParenthesizedRegionLists(text));
+  const hasPipe = text.includes("|");
   // Split city lists, retaining adjacent state/country suffixes. Two unknown
   // comma parts may be a city and its region, so do not guess that boundary.
+  // After an in/from qualifier ("Remote in the US, Canada"), the remaining
+  // comma parts are separate places, not a city-region label.
   const rawParts: string[] = [];
-  for (const segment of text.split(/\s*;\s*|\s+\/\s+|\s+or\s+/i)) {
-    const commaParts = segment.split(/\s*,\s*/).map(part => part.trim()).filter(Boolean);
+  for (const segment of splitTopLevel(text, "list")) {
+    const commaParts = splitTopLevel(segment, "comma");
+    if (qualifierRemoved) {
+      rawParts.push(...commaParts);
+      continue;
+    }
     if (commaParts.length === 2 && commaParts.some(part => !LOCATION_ALIASES.has(canonicalOfficeLocation(part).toLowerCase()))) {
-      rawParts.push(segment);
+      if (hasPipe && canonicalOfficeLocation(segment) === segment) rawParts.push(...commaParts);
+      else rawParts.push(segment);
       continue;
     }
     let group = "";

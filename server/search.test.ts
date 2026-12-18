@@ -138,6 +138,122 @@ describe("rankJobTitle and searchCatalogJobs", () => {
   });
 });
 
+describe("issue #3397: a short role word ranks its role above words it only starts", () => {
+  // Newest first, so the unrelated titles below are the newest matches and only the ranking can keep them out.
+  const catalogFor = (titles: readonly string[]): CatalogJobRow[] =>
+    titles.map((title, index) => job({ id: index + 1, title, publishedAt: new Date(Date.UTC(2026, 11, 18 - index)).toISOString() }));
+  const topTitles = (query: string, titles: readonly string[]) => searchCatalogJobs(catalogFor(titles), query, 10).map(row => row.title);
+
+  it("dev ranks Developer, Software Engineer and DevOps Engineer first; Development and Device roles are gone", () => {
+    const titles = [
+      "Sales Development Representative",
+      "Business Development Representative",
+      "Device Safety & Risk Operations Fraud Specialist - Toronto",
+      "Developer Advocate",
+      "DevOps Engineer",
+      "Software Engineer",
+      "Engineering Manager",
+      "Developer Experience Engineer",
+      "Software Development Engineer",
+      "DevSecOps Engineer",
+      "Senior Backend Engineer",
+      "Frontend Developer",
+      "Staff Software Engineer",
+    ];
+    const top = topTitles("dev", titles);
+    expect(top).toHaveLength(10);
+    expect(top).toContain("Software Engineer");
+    expect(top).toContain("DevOps Engineer");
+    expect(top).toContain("Developer Advocate");
+    for (const unrelated of ["Sales Development Representative", "Business Development Representative", "Device Safety & Risk Operations Fraud Specialist - Toronto"]) {
+      expect(top).not.toContain(unrelated);
+    }
+    expect(rankJobTitle("Sales Development Representative", [], "dev")).toBeUndefined();
+    expect(rankJobTitle("Software Engineer", [], "dev")).toBe(3);
+  });
+
+  it("developer and engineer keep sales development and device roles out; the reviewed synonyms stay equivalent", () => {
+    const titles = [
+      "Sales Development Representative",
+      "Business Development Representative",
+      "Device Safety & Risk Operations Fraud Specialist - Toronto",
+      "Developer Advocate",
+      "Developer Support Engineer",
+      "Software Engineer",
+      "Developer Relations Engineer",
+      "Engineering Manager",
+      "Senior Developer",
+      "Backend Developer",
+      "Staff Software Engineer",
+      "Security Engineer",
+      "Platform Engineer",
+    ];
+    for (const query of ["developer", "engineer"]) {
+      const top = topTitles(query, titles);
+      expect(top, query).toHaveLength(10);
+      for (const unrelated of ["Sales Development Representative", "Business Development Representative", "Device Safety & Risk Operations Fraud Specialist - Toronto"]) {
+        expect(top, query).not.toContain(unrelated);
+      }
+    }
+    expect(rankJobTitle("Sales Development Representative", [], "developer")).toBeUndefined();
+    expect(rankJobTitle("Software Engineer", [], "developer")).toBe(3);
+    expect(rankJobTitle("Software Engineer", [], "engineer")).toBe(2);
+  });
+
+  it("design ranks Design Engineer and Designer first; Designated support roles are gone", () => {
+    const titles = [
+      "Senior Designated Support Engineer",
+      "Designated Driver",
+      "Design Engineer",
+      "Designer",
+      "Product Designer",
+      "Brand Designer",
+      "Design Manager",
+      "UX Designer",
+      "Graphic Designer",
+      "Design Ops",
+      "Design Systems Designer",
+      "Senior Product Designer",
+      "Design Director",
+    ];
+    const top = topTitles("design", titles);
+    expect(top).toHaveLength(10);
+    expect(top).toContain("Design Engineer");
+    expect(top).toContain("Designer");
+    expect(top).toContain("Product Designer");
+    expect(top).not.toContain("Senior Designated Support Engineer");
+    expect(top).not.toContain("Designated Driver");
+    expect(rankJobTitle("Senior Designated Support Engineer", [], "design")).toBeUndefined();
+  });
+
+  it("product design keeps Product Designer and Product Design Manager first; unrelated titles stay out", () => {
+    const titles = [
+      "Product Manager, Design Systems",
+      "Production Designer",
+      "Technical Program Manager, AI for Chip Design",
+      "Product Designer",
+      "Product Design Manager",
+      "Product Design Lead",
+      "Product Design Intern",
+      "Staff Product Designer",
+      "Senior Product Designer",
+      "Product Designer, Core Product",
+      "Product Design Director",
+      "Product Designer, Growth",
+      "Product Designer, Supply Chain",
+    ];
+    const top = topTitles("product design", titles);
+    expect(top).toHaveLength(10);
+    expect(top).toContain("Product Designer");
+    expect(top).toContain("Product Design Manager");
+    expect(top).not.toContain("Product Manager, Design Systems");
+    expect(top).not.toContain("Production Designer");
+    expect(top).not.toContain("Technical Program Manager, AI for Chip Design");
+    expect(rankJobTitle("Product Designer", [], "product design")).toBe(1);
+    expect(rankJobTitle("Product Design Manager", [], "product design")).toBe(1);
+  });
+});
+
 describe("runUniversalSearch", () => {
   it("resolves a job link to its directory company and role", async () => {
     const result = await runUniversalSearch("https://boards.greenhouse.io/acme/jobs/123", deps());
@@ -937,6 +1053,16 @@ describe("company-name typos in the universal search (SEARCH-company-typos, D-49
     expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
     expect(result.jobs.map(hit => hit.id)).toEqual([41]);
     expect(discover).toHaveBeenLastCalledWith("Stripe", "client");
+  });
+
+  it("never corrects a real company's own name into a different listed company (#3328)", async () => {
+    const zscaler = { name: "Zscaler", domain: "zscaler.com", source: "wikidata" as const };
+    const discover = vi.fn(async (query: string) => ({ companies: query.toLowerCase() === "zscaler" ? [zscaler] : [], degraded: false }));
+    const result = await runUniversalSearch("zscaler", deps({ discover, loadDirectory: async () => ({ companies: [company({ id: 9, slug: "scaler", name: "Scaler", domains: ["scaler.com"] })], presentIds: new Set<number>() }) }), "client", undefined, false, true);
+    expect(result.correctedQuery).toBeUndefined();
+    expect(result.companies).toEqual([]);
+    expect(result.discovered.map(hit => hit.name)).toEqual(["Zscaler"]);
+    expect(discover).toHaveBeenCalledTimes(1);
   });
 
   it.each(["initial", "corrected", "local"])("P0-search-500: the %s typo catalog failure degrades once without a repeated failed read", async phase => {

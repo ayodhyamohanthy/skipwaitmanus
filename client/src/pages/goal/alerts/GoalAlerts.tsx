@@ -44,6 +44,7 @@ export default function GoalAlerts() {
   const [filter, setFilter] = useState<"All" | "Unread">("All");
   const [openingId, setOpeningId] = useState<number | null>(null);
   const [actionNotice, setActionNotice] = useState("");
+  const [withdrawnNotice, setWithdrawnNotice] = useState<NotificationItem | null>(null);
   const queryKey = ["alerts", "notifications", userId ?? "session"] as const;
 
   const notifications = useQuery({
@@ -87,8 +88,11 @@ export default function GoalAlerts() {
   const openNotification = async (item: NotificationItem) => {
     if (openingId !== null) return;
     setOpeningId(item.id);
+    setWithdrawnNotice(null);
     try {
       if (!item.readAt && await postRead(item)) stampRead([item.id]);
+      // FIRSTVISIT-inbox-alerts: a stale alert for a withdrawn request opens a plain state, never an empty page.
+      if (item.requestWithdrawn === true) { setWithdrawnNotice(item); return; }
       go(destinationFor(item));
     } finally { setOpeningId(null); }
   };
@@ -155,6 +159,11 @@ export default function GoalAlerts() {
       {ALERTS_DIGEST_ENABLED ? <h2 className="px-3 pt-6 text-g-meta text-g-ink-3">Watched companies</h2> : null}
       <SavedAlerts userId={userId} getToken={fetchToken} />
     </div> : <>
+      {withdrawnNotice ? <section role="status" aria-label="This request was withdrawn" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
+        <h2 className="text-g-heading text-g-ink">This request was withdrawn</h2>
+        <p className="mt-2 text-g-meta text-g-ink-2">The seeker withdrew this referral request, so there is nothing left to review. It no longer appears in your inbox.</p>
+        <button type="button" className="mt-3 text-g-label text-g-ink underline underline-offset-[3px]" onClick={() => setWithdrawnNotice(null)}>Back to alerts</button>
+      </section> : null}
       {next ? <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
         <h2 className="text-g-heading text-g-ink">Your next step</h2>
         <p className="mt-2 text-g-label text-g-ink">{next.title}</p>
@@ -173,7 +182,7 @@ export default function GoalAlerts() {
         <GoalFilterChip label="Unread" pressed={filter === "Unread"} onPressedChange={() => setFilter("Unread")} count={unreadItems.length || undefined} />
       </div>
 
-      {notifications.data && !next ? <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
+      {notifications.data && !next && !withdrawnNotice ? <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
         <h2 className="text-g-heading text-g-ink">{ordered.length > 0 ? "You are all caught up." : "No notifications yet."}</h2>
         <p className="mt-2 text-g-meta text-g-ink-2">When a referrer replies or a new one opens at your alert companies, it lands here.</p>
         <div className="mt-4"><GoalButton variant="primary" asChild><Link href="/explore">Explore companies</Link></GoalButton></div>

@@ -2,8 +2,8 @@ import { expect, test } from "playwright/test";
 import { REFERRER_SEARCH_ENABLED, referrerSearchProfileSchema } from "../shared/referrerSearch";
 import { at, card, expires, insertInterest, isolatedDatabase, migration, operation, profile, seed, snapshot, tables } from "./referrer-search-migration.fixture";
 
-test("migration leaves discovery off and applies twice without changing identities or populated receipts", async () => {
-  expect(REFERRER_SEARCH_ENABLED).toBe(false);
+test("migration keeps the released switch on and applies twice without changing identities or populated receipts", async () => {
+  expect(REFERRER_SEARCH_ENABLED).toBe(true);
   expect(referrerSearchProfileSchema.parse(profile)).toEqual(profile);
   await isolatedDatabase(async db => {
     const before = await snapshot(db);
