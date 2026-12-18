@@ -2821,9 +2821,12 @@
         "AGENTS.md",
         "server/db.ts",
         "server/creditLedger.ts",
-        "server/db.creditRefundRules.test.ts"
+        "server/db.creditRefundRules.test.ts",
+        "server/db.referralPassReopen.test.ts",
+        "server/db.personalLinkAsk.test.ts",
+        "server/heldAsk.test.ts"
       ],
-      "note": "Packet §2.21. Round 3: completed referral returned balance to 3 of 3."
+      "note": "Packet §2.21. Round 3: completed referral returned balance to 3 of 3; the D-147 decline-keeps-spent rule now also blocks the pre-D-147 unclaimed-pass refund in withdraw and expiry, so the three pre-D-147 tests (referralPassReopen, personalLinkAsk, heldAsk) join owns with the new server/db.creditRefundRules.test.ts."
     },
     {
       "row": "ROADMAP",
