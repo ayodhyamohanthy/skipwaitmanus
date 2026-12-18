@@ -9,6 +9,7 @@ import { fetchReferrerPreferences, saveReferrerPreferences } from "@/components/
 import { hasVerifiedWorkEmail, type TokenSource } from "@/components/settings/settingsApi";
 import { useCompanyAccess } from "@/components/settings/settingsQueries";
 import { Link } from "wouter";
+import AlertChannelsSettings from "./alertChannels";
 import { InlineError, Row, Section, Switch } from "./settingsParts";
 import SlackAlerts from "./slackAlerts";
 
@@ -52,6 +53,8 @@ export default function NotificationsSection({ getToken, online }: { getToken: T
       </Section>
 
       <WebPushSettings getToken={getToken} online={online} />
+
+      <AlertChannelsSettings getToken={getToken} online={online} />
 
       {access.isError ? (
         <Section title="Referrer alerts">

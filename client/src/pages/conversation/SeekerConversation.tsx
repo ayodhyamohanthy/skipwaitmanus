@@ -24,6 +24,8 @@ import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageInd
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import type { ThreadMessage, ThreadRequest } from "@/lib/threadApi";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
+import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
+import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
 
 const HONESTY = "A referral is an introduction. It never promises an interview or a job. Companies decide hiring.";
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
@@ -229,21 +231,24 @@ export function SeekerConversation(props: Props) {
             })}
           </ul>
           {props.canMessage ? (
-            <form className="mt-4" onSubmit={event => { event.preventDefault(); props.onSend(); }}>
-              <div className="flex items-center gap-2 rounded-g-control border border-g-control-edge px-3 py-2 max-gdesk:flex-wrap">
-                <input
-                  value={props.draft}
-                  onChange={event => props.setDraft(event.target.value)}
-                  placeholder="Write a reply…"
-                  aria-label="Message"
-                  maxLength={3000}
-                  className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
-                />
-                <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…">Send</GoalButton>
-              </div>
-              {props.messageError ? <p role="alert" className="mt-2 text-g-meta text-g-ink font-semibold">{props.messageError}</p> : null}
-              <ChatMoneyReminder draft={props.draft} />
-            </form>
+            <>
+              {VOUCH_EVIDENCE_ENABLED && isAccepted(request) ? <IntroCallDraftButton className="mb-3" onFill={draft => props.setDraft(draft.message)} /> : null}
+              <form className="mt-4" onSubmit={event => { event.preventDefault(); props.onSend(); }}>
+                <div className="flex items-center gap-2 rounded-g-control border border-g-control-edge px-3 py-2 max-gdesk:flex-wrap">
+                  <input
+                    value={props.draft}
+                    onChange={event => props.setDraft(event.target.value)}
+                    placeholder="Write a reply…"
+                    aria-label="Message"
+                    maxLength={3000}
+                    className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
+                  />
+                  <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…">Send</GoalButton>
+                </div>
+                {props.messageError ? <p role="alert" className="mt-2 text-g-meta text-g-ink font-semibold">{props.messageError}</p> : null}
+                <ChatMoneyReminder draft={props.draft} />
+              </form>
+            </>
           ) : null}
         </div>
 
