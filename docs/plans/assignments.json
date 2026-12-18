@@ -2821,9 +2821,12 @@
         "AGENTS.md",
         "server/db.ts",
         "server/creditLedger.ts",
-        "server/db.creditRefundRules.test.ts"
+        "server/db.creditRefundRules.test.ts",
+        "server/db.referralPassReopen.test.ts",
+        "server/db.personalLinkAsk.test.ts",
+        "server/heldAsk.test.ts"
       ],
-      "note": "Packet §2.21. Round 3: completed referral returned balance to 3 of 3."
+      "note": "Packet §2.21. Round 3: completed referral returned balance to 3 of 3; the D-147 decline-keeps-spent rule now also blocks the pre-D-147 unclaimed-pass refund in withdraw and expiry, so the three pre-D-147 tests (referralPassReopen, personalLinkAsk, heldAsk) join owns with the new server/db.creditRefundRules.test.ts."
     },
     {
       "row": "ROADMAP",
@@ -4503,8 +4506,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/VOUCH-evidence.md",
-      "syncedTo": "D-572",
-      "status": "todo",
+      "syncedTo": "D-582",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-evidence",
       "title": "Evidence for vouching for a stranger: verified past employers, work samples, an AI résumé-vs-job brief, an optional intro call",
@@ -4527,7 +4530,7 @@
         "docs/plans/VOUCH-evidence.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained release after VOUCH-contracts, VOUCH-storage, VOUCH-backend and VOUCH-ui (D-572, packet docs/plans/VOUCH-evidence.md). Flip VOUCH_EVIDENCE_ENABLED = true only after the composed seeker-referrer journey on the real server path, 1280/390/320 captures with 0 overflow, 0 console errors and 0 axe WCAG 2.2 AA findings, focused tests and exact-head required CI, then live readback; false is the one-line rollback and the 24 h Sentry watch is monitoring only (D-497). No money, login, legal, pricing, dependency, env key or provider change."
+      "note": "Done — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 0ebf (takeover from new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · d436), 2026-12-18 (PR #3240): released VOUCH_EVIDENCE_ENABLED = true in shared/vouchEvidence.ts (false is the one-line rollback) after the composed seeker→referrer journey on the real server/built client/MySQL at 1280/390/320 — 24 captures in design/goal-ui/captures/vouch-evidence/ with 0 overflow, 0 axe WCAG 2.2 AA findings, 0 page errors/5xx and one AI provider call per request; fixed two client/server schema mismatches the proof caught (VerifiedEmployersSection code-send reply parser; EvidenceChoices employer-list createdAt) with regressions; docs synced. Proof: design/goal-ui/captures/vouch-evidence/PROOF.md and results.json; exact-head CI, landing and live readback follow."
     },
     {
       "row": "ROADMAP",
@@ -5788,9 +5791,9 @@
       "packet": "docs/plans/PUSH-notifications.md",
       "tier": 1,
       "lane": "push-notifications",
-      "branch": "agent/queue/push-notifications",
-      "status": "todo",
-      "syncedTo": "D-575",
+      "branch": "agent/queue/push-notifications-release-20261218",
+      "status": "owner",
+      "syncedTo": "D-587",
       "dependsOn": [
         "PUSH-backend",
         "PUSH-integration",
@@ -5809,7 +5812,7 @@
         "docs/plans/PUSH-notifications.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-575 unblock: block cleared; §7 sandbox exclusion stands, the composed source-to-worker proof is isolated row PUSH-composed-proof (new dependency); WEB_PUSH_ENABLED stays false until it and the retained key/Privacy/device proof pass.",
+      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-575 unblock: block cleared; §7 sandbox exclusion stands, the composed source-to-worker proof is isolated row PUSH-composed-proof (new dependency); WEB_PUSH_ENABLED stays false until it and the retained key/Privacy/device proof pass. D-587 CEO review (18 Dec): PR #3297 from the old branch was docs-only yet made the picker count this release row done while WEB_PUSH_ENABLED=false; re-carriered for D-373 (6) to agent/queue/push-notifications-release-20261218 and parked at owner. Release condition: founder attests the three protected keys (names only), decides the §6 Privacy wording and completes real-device proof on a supported desktop browser, Android Chrome and installed iOS PWA; then the row returns to todo to run canonical mode=push, flip only WEB_PUSH_ENABLED=true after proof/CI/seven lights and run the 24 h Sentry watch. Exact questions in packet Status.",
       "epic": "ROADMAP"
     },
     {
@@ -15981,8 +15984,8 @@
       "tier": 1,
       "lane": "d048-kit-plans-legacy",
       "branch": "agent/queue/d048-k-kit-plans-legacy-runtime-20261218",
-      "status": "todo",
-      "syncedTo": "D-580",
+      "status": "done",
+      "syncedTo": "D-583",
       "dependsOn": [],
       "owns": [
         "client/src/pages/Plans.tsx",
@@ -16004,7 +16007,7 @@
         "client/src/components/goal/goalBoundary.test.ts",
         "design/goal-ui/captures/d048-k-kit-plans-legacy/"
       ],
-      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live paths: (1) PlansV2Connected renders the kit Plans page for every `/plans?payment=pending` hosted-checkout return (PendingCheckoutReturn), and (2) App.tsx renders the whole kit Plans page when VITE_PLAN_FAMILY_V2=false (the plan-family rollback). Money path, Tier 1: the pending-return recovery (readPendingCheckout/clearPendingCheckout, also used by bandedSales.ts) must keep working byte-for-byte in behaviour. Design and money calls: a goal pending-checkout return screen, and whether the VITE_PLAN_FAMILY_V2=false rollback keeps a kit body or is retired. No price, catalog, checkout or refund change; no real payment in QA. D-580 (Dec 18): re-carriered to agent/queue/d048-k-kit-plans-legacy-runtime-20261218 because PR #2141 merged only PendingCheckoutReturn; Plans.tsx and components/plans/{PlanCards,PlansCredits,PlansKitSections,PlansReference}.tsx still import kit Button; retire them before D-048-K-kit lands. D-200 widening (new-provider-13 · bc03, Dec 18): owns also names client/src/components/plans/UpgradeMoments.tsx (its kit classes move to goal tokens with the rest of the page), client/src/components/goal/goalBoundary.test.ts (register the migrated files) and design/goal-ui/captures/d048-k-kit-plans-legacy/ (committed after captures and receipt).",
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live paths: (1) PlansV2Connected renders the kit Plans page for every `/plans?payment=pending` hosted-checkout return (PendingCheckoutReturn), and (2) App.tsx renders the whole kit Plans page when VITE_PLAN_FAMILY_V2=false (the plan-family rollback). Money path, Tier 1: the pending-return recovery (readPendingCheckout/clearPendingCheckout, also used by bandedSales.ts) must keep working byte-for-byte in behaviour. Design and money calls: a goal pending-checkout return screen, and whether the VITE_PLAN_FAMILY_V2=false rollback keeps a kit body or is retired. No price, catalog, checkout or refund change; no real payment in QA. D-580 (Dec 18): re-carriered to agent/queue/d048-k-kit-plans-legacy-runtime-20261218 because PR #2141 merged only PendingCheckoutReturn; Plans.tsx and components/plans/{PlanCards,PlansCredits,PlansKitSections,PlansReference}.tsx still import kit Button; retire them before D-048-K-kit lands. D-200 widening (new-provider-13 · bc03, Dec 18): owns also names client/src/components/plans/UpgradeMoments.tsx (its kit classes move to goal tokens with the rest of the page), client/src/components/goal/goalBoundary.test.ts (register the migrated files) and design/goal-ui/captures/d048-k-kit-plans-legacy/ (committed after captures and receipt). D-580 carrier landed: legacy /plans body and UpgradeMoments rebuilt on Goal primitives and tokens; kit imports gone, ratchet entries pruned, boundary registered; 10 focused suites / 72 tests, 57/57 capture runs at 1280/390/320 (0 overflow, 0 axe findings), full local Vitest 23,806 passed with the 3 known macOS script flakes and one parallel chargebeeRoutes flake passing alone (29/29), check/token audit/migration lint/deploy triggers/build pass. Completed c9aec6ae8.",
       "epic": "D-048-p3"
     },
     {
@@ -24508,8 +24511,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-context-copy.md",
-      "syncedTo": "D-550",
-      "status": "todo",
+      "syncedTo": "D-584",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "REFER-context-copy",
@@ -24525,7 +24528,7 @@
         "client/src/components/referrerPrivacyCopy.test.tsx",
         "docs/plans/REFER-context-copy.md"
       ],
-      "note": "D-550 (D-085, D-153, D-475). Live web 68417eebc at 1280 renders \"Decline or ask for context.\" on /sign-in?intent=referrer and in /referrer How it works (also 390); the action does not exist while PRE_ACCEPT_QUESTION_ENABLED=false (panel returns null; CLARIFY-backend PR #2838 open; CLARIFY-release not started) and the pending review screen offers only Accept & connect / Pass privately. Replace the sentence in the four copies (GoalReferrerCodeForm, GoalOtpSignIn, ReferrerOtpSignIn, WorkEmailSignIn) with a true decline/pass-with-reason promise, keep hidden-until-acceptance, conditional document access and no-send; update referrerPrivacyCopy.test.tsx expectPreservedPromises red-first so context is required only when the switch is true. No switch, login, money, privacy rule, dependency or legal-text change. Live check: 1280 /sign-in?intent=referrer and /referrer How it works at 1280/390 show no ask-for-context."
+      "note": "D-550 (D-085, D-153, D-475). Live web 68417eebc at 1280 renders \"Decline or ask for context.\" on /sign-in?intent=referrer and in /referrer How it works (also 390); the action does not exist while PRE_ACCEPT_QUESTION_ENABLED=false (panel returns null; CLARIFY-backend PR #2838 open; CLARIFY-release not started) and the pending review screen offers only Accept & connect / Pass privately. Replace the sentence in the four copies (GoalReferrerCodeForm, GoalOtpSignIn, ReferrerOtpSignIn, WorkEmailSignIn) with a true decline/pass-with-reason promise, keep hidden-until-acceptance, conditional document access and no-send; update referrerPrivacyCopy.test.tsx expectPreservedPromises red-first so context is required only when the switch is true. No switch, login, money, privacy rule, dependency or legal-text change. Live check: 1280 /sign-in?intent=referrer and /referrer How it works at 1280/390 show no ask-for-context. D-584 (Dec 18, CEO review): retired as obsolete — CLARIFY-release turned PRE_ACCEPT_QUESTION_ENABLED = true (shared/preAcceptQuestion.ts; live GET /api/company-referrals/1/pre-accept-question answers 401, not the off-switch 404), so the main copy \"Decline or ask for context.\" is true today and the main test requires it; open PR #2988 (which would remove the promise) is closed without merging. If the switch is ever rolled back to false, the same rollback pull request must update the four copies and the test together."
     },
     {
       "id": "REL-release-verify-settle",
@@ -25038,7 +25041,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
       "syncedTo": "D-577",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -25067,7 +25070,7 @@
         "docs/SYSTEM_MAP.md",
         "design/goal-ui/captures/refer-handoff/**"
       ],
-      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547). D-577 unblock: owns widened for the mount/wiring slice (server/_core/index.ts, server/referrerSessionGate.ts + test, client/src/components/referrer/ClaimedReview.tsx + test, goalBoundary.test.ts, handoff.test.tsx, GOAL_UI_COVERAGE.md, SYSTEM_MAP.md, design/goal-ui/captures/refer-handoff/**); branch-only REFER-handoff-wire is closed as carried here; mount, gate, 10/10 evidence and switch flip after proof remain."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547). D-577 unblock: owns widened for the mount/wiring slice (server/_core/index.ts, server/referrerSessionGate.ts + test, client/src/components/referrer/ClaimedReview.tsx + test, goalBoundary.test.ts, handoff.test.tsx, GOAL_UI_COVERAGE.md, SYSTEM_MAP.md, design/goal-ui/captures/refer-handoff/**); branch-only REFER-handoff-wire is closed as carried here; mount, gate, 10/10 evidence and switch flip after proof remain. Done on agent/queue/refer-handoff (DeepSeek V4.1 · fc02, 418391ff0): mount, route registration and session gate, switch true with false rollback, 1280/390 captures in design/goal-ui/captures/refer-handoff/ with 0 overflow and 0 errors, 144 focused tests; live sandbox journey and exact-release check follow deploy."
     },
     {
       "row": "ROADMAP",
@@ -25861,6 +25864,51 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-583 CEO review (issue #1930): live GET /api/companies/stripe/jobs returns facets.locations with \"in the US\": 12 and \"in the US, Canada\": 2 because parseGreenhouseLocation removes the mode word but only strips a leading from/the, leaving in the US and joining in the US, Canada. Fix parseGreenhouseLocation so Remote in the US/Canada yields whole places (US, Canada) and keeps every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts; PR #2052 is not a landable carrier (D-166; conflicting, typecheck red, branch ccr-*) so reuse its greenhouse diff only and do not land it; live readback of Stripe facets before issue closes (D-547, Refs #1930 never a closing keyword). No schema, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-review-phone-decision.md",
+      "syncedTo": "D-585",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REFER-review-phone-decision",
+      "title": "Claimed review on a phone: put the vouch choice and approve/decline decision within the first screen (D-414, D-585)",
+      "lane": "refer-review-phone-decision",
+      "branch": "agent/queue/refer-review-phone-decision",
+      "owns": [
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "client/src/components/referrer/claimedReview.test.tsx",
+        "design/goal-ui/captures/refer-review-phone/**",
+        "docs/plans/REFER-review-phone-decision.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-585 CEO review (referrer journey, sign-in/review/accept): after D-048-K-kit-claimed-review (ed92ea1b2) the claimed review at /referrer?request=:id on a 390x844 phone is 1,914 CSS px tall with Approve referral at y=1716.6-1760.6 (2.03 viewport heights down) and Decline respectfully at 1772.6, while 1280x900 keeps approve inside the first screen (788-828 of 900). Put the unchanged decision block (cost line, optional note, VouchChoice, GoalButton primary Approve referral and outline Decline respectfully) in a GoalNextStep block directly under the page title on phones, evidence card below; keep the two-column desktop layout; keep every export, prop, copy line, route, API call and the D-019(e) locked-file gate unchanged. Red-first claimedReview.test.tsx checks; 1280/390/320 captures and first-screen measurement in design/goal-ui/captures/refer-review-phone/; PR body with Gauge 8/8, Agent 4/4 and Human; live signed-in check after deploy. Shares ClaimedReview.tsx with open REFER-handoff PR #3267."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/COPY-credit-words-public.md",
+      "syncedTo": "D-588",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 3,
+      "dependsOn": [],
+      "id": "COPY-credit-words-public",
+      "title": "Public buyer-facing copy says \"credits\" and \"credit packs\" on the footer, /plans title and /about: replace with referral words (D-173, D-180, D-153)",
+      "lane": "copy-credit-words-public",
+      "branch": "agent/queue/copy-credit-words-public",
+      "owns": [
+        "shared/landingContent.ts",
+        "shared/publicRoutes.ts",
+        "client/src/pages/Plans.tsx",
+        "client/src/pages/About.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "client/src/pages/policyPages.test.tsx",
+        "docs/plans/COPY-credit-words-public.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-588 CEO review (D-173, D-180, D-153): live homepage footer links say \"Credit packs\" and \"Plans and credits\" with summaries \"Credit packs are paused while we update our plans.\" and \"The free monthly allowance, extra referral credits, and what a referral credit buys.\"; /plans title/og:title is \"Plans and credits\" (shared/publicRoutes.ts, client/src/pages/Plans.tsx); /about says \"one-off credit packs are currently paused\". Replace buyer-facing credits/credit packs with referral words (e.g. \"Extra referral requests\", \"Plans and pricing\", \"one-off extra referral requests are currently paused\"), keep the paused-pack truth and internal identifiers, update the pins in scripts/prerenderPublicPages.test.ts and client/src/pages/policyPages.test.tsx red-first, and leave the policy-page meta descriptions (/refunds, /cancellations, /shipping) unchanged. No price, money, legal-text, login, privacy, switch, dependency or route change."
     }
   ]
 }
