@@ -19492,8 +19492,8 @@
       "tier": 1,
       "lane": "d057-continuity-employment-sessions",
       "branch": "agent/queue/d057-continuity-employment-sessions",
-      "status": "todo",
-      "syncedTo": "D-553",
+      "status": "done",
+      "syncedTo": "D-569",
       "dependsOn": [
         "D-057-referrer-continuity.employment-access.guard"
       ],
