@@ -1262,6 +1262,27 @@
       "priorityBy": "D-570"
     },
     {
+      "id": "JOBS-index-seed-boards-3",
+      "title": "Add the third batch of D-570 proven employer boards (context.dev and Exa discovery) to the jobs index seed, country only where known, aggregators, staffing firms and test boards left out",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-seed-boards-3",
+      "branch": "agent/queue/jobs-index-seed-boards-3",
+      "status": "todo",
+      "syncedTo": "D-570",
+      "dependsOn": [],
+      "owns": [
+        "server/jobsIndexSeedBoards.ts",
+        "server/jobsIndexSeedBoards.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.8 (D-570 (5)). Same rules as JOBS-index-seed-boards plus the §3.8 additions; polite proof over every recorded board before landing.",
+      "epic": "JOBS-engine",
+      "priority": "P1",
+      "priorityBy": "D-570"
+    },
+    {
       "id": "JOBS-filters-company-sort",
       "title": "/jobs has no company filter and no sort; add a multi-select company filter with live counts and a most-relevant or newest sort, both in the URL",
       "row": "ROADMAP",
