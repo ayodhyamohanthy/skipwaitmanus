@@ -78,4 +78,4 @@ login, identity, privacy, legal, matching, ranking, filter or API-shape change.
 
 ## Status
 
-- JOBS-1930-location-reparse: registered — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-18 — row registered by D-595 (CEO review); live Stripe facets still show `in the US` after the 17:00:26Z sync because a 304 skips re-parsing; re-parse on not-modified, tests and live readback pending.
+- JOBS-1930-location-reparse: in progress — DeepSeek V4.1 Flash · 8698 — 2026-12-18 — branch agent/queue/jobs-1930-location-reparse
