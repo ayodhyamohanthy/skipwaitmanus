@@ -58,10 +58,13 @@ export function OpsNote({ children, className }: { children: ReactNode; classNam
   return <p className={cn("mt-4 border border-dashed border-g-control-edge p-4 text-g-meta text-g-ink-2", className)}>{children}</p>;
 }
 
-export function OpsTable({ head, rows, className }: { head: string[]; rows: Array<Array<string | number>>; className?: string }) {
+export function OpsTable({ head, rows, className, label }: { head: string[]; rows: Array<Array<string | number>>; className?: string; label?: string }) {
+  const name = label ?? `Table: ${head.join(", ")}`;
   return (
-    <div data-testid="ops-table-scroll" className={cn("mt-4 overflow-x-auto", className)}>
-      <table className="w-full min-w-[520px] text-left">
+    // A11Y-admin-ops-scroll-region: a sideways-scrolling wrapper with no focusable child
+    // fails axe scrollable-region-focusable, so it is a named, keyboard-reachable region.
+    <div data-testid="ops-table-scroll" role="region" aria-label={name} tabIndex={0} className={cn("mt-4 overflow-x-auto focus-visible:shadow-g-focus focus-visible:outline-none", className)}>
+      <table aria-label={name} className="w-full min-w-[520px] text-left">
         <thead>
           <tr className="border-b border-g-hairline text-g-label text-g-ink-3">
             {head.map(label => <th key={label} scope="col" className="py-2 pr-4 font-medium last:pr-0">{label}</th>)}

@@ -92,6 +92,37 @@ const ROUTE_SHELL_MANIFEST = {
     dynamicImports: ["src/pages/Admin.tsx"],
   },
   "_impact-data.js": { file: "assets/impact-data-123.js" },
+  // PERF-employer-routes-lcp: the three reproduced signed-in employer routes (two lazy levels each).
+  "src/pages/TalentDiscovery.tsx": {
+    file: "assets/TalentDiscovery-123.js", src: "src/pages/TalentDiscovery.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/employer-talent/GoalEmployerTalent.tsx"],
+  },
+  "src/pages/goal/employer-talent/GoalEmployerTalent.tsx": {
+    file: "assets/GoalEmployerTalent-123.js", src: "src/pages/goal/employer-talent/GoalEmployerTalent.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_employer-talent-data.js"], css: ["assets/employer-talent-123.css"],
+    dynamicImports: ["src/pages/Admin.tsx"],
+  },
+  "_employer-talent-data.js": { file: "assets/employer-talent-data-123.js" },
+  "src/pages/EmployerBilling.tsx": {
+    file: "assets/EmployerBilling-123.js", src: "src/pages/EmployerBilling.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/employer-billing/GoalEmployerBilling.tsx"],
+  },
+  "src/pages/goal/employer-billing/GoalEmployerBilling.tsx": {
+    file: "assets/GoalEmployerBilling-123.js", src: "src/pages/goal/employer-billing/GoalEmployerBilling.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_employer-billing-data.js"], css: ["assets/employer-billing-123.css"],
+    dynamicImports: ["src/pages/Admin.tsx"],
+  },
+  "_employer-billing-data.js": { file: "assets/employer-billing-data-123.js" },
+  "src/pages/PostOpportunity.tsx": {
+    file: "assets/PostOpportunity-123.js", src: "src/pages/PostOpportunity.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/post-opportunity/GoalPostOpportunity.tsx"],
+  },
+  "src/pages/goal/post-opportunity/GoalPostOpportunity.tsx": {
+    file: "assets/GoalPostOpportunity-123.js", src: "src/pages/goal/post-opportunity/GoalPostOpportunity.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_post-opportunity-data.js"], css: ["assets/post-opportunity-123.css"],
+    dynamicImports: ["src/pages/Admin.tsx"],
+  },
+  "_post-opportunity-data.js": { file: "assets/post-opportunity-data-123.js" },
   // PERF-tokenised-entry: three parameterised entry routes served by their own preloaded shell.
   "src/pages/FastTrackLink.tsx": {
     file: "assets/FastTrackLink-123.js", src: "src/pages/FastTrackLink.tsx", isDynamicEntry: true,
@@ -173,7 +204,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
 
   // Refs #2178, #2664: with no file of their own, Pages served these routes the landing's index.html.
   it("writes a bare shell for each shell route, with no landing snapshot and no public route of the same name", () => {
-    expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "referrer/impact.html"]);
+    expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "referrer/impact.html", "employer/talent.html", "employer/billing.html", "post-opportunity.html"]);
     for (const file of ROUTE_SHELL_FILES.filter(name => name !== "sign-in.html")) {
       expect(readFileSync(path.join(dist, file), "utf8"), file).toBe(SHELL);
     }
@@ -355,6 +386,22 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           file: "referrer/impact.html",
           modules: ["/assets/ReferrerImpact-123.js", "/assets/GoalReferrerImpact-123.js", "/assets/impact-data-123.js"],
           styles: ["/assets/referrer-impact-123.css"],
+        },
+        // PERF-employer-routes-lcp: the three reproduced employer routes start both lazy levels with their shells.
+        {
+          file: "employer/talent.html",
+          modules: ["/assets/TalentDiscovery-123.js", "/assets/GoalEmployerTalent-123.js", "/assets/employer-talent-data-123.js"],
+          styles: ["/assets/employer-talent-123.css"],
+        },
+        {
+          file: "employer/billing.html",
+          modules: ["/assets/EmployerBilling-123.js", "/assets/GoalEmployerBilling-123.js", "/assets/employer-billing-data-123.js"],
+          styles: ["/assets/employer-billing-123.css"],
+        },
+        {
+          file: "post-opportunity.html",
+          modules: ["/assets/PostOpportunity-123.js", "/assets/GoalPostOpportunity-123.js", "/assets/post-opportunity-data-123.js"],
+          styles: ["/assets/post-opportunity-123.css"],
         },
         // PERF-tokenised-entry: the three confirmed tokenised routes start both lazy levels with their bare shells.
         {
