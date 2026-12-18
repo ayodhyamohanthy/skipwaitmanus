@@ -139,6 +139,10 @@ MOVED_SURFACES.add("components/pitch-card/PitchCardFields.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallCareersPicksPanel.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallPolicyGate.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallCareerJobRow.tsx");
+// RSEARCH-seeker-ui (D-460/D-475): new goal-native find-me opt-in and interests list, mounted only by
+// FindMeToggle in the moved goal settings PrivacySection.
+MOVED_SURFACES.add("components/offers/FindMeOptIn.tsx");
+MOVED_SURFACES.add("components/offers/FindMeInterests.tsx");
 // WALL-front (D-568 (3)(d), D-569): the public wall's filters and live referral drive cards,
 // new and goal-native, mounted only by the moved goal /wall.
 MOVED_SURFACES.add("components/wall-front/WallFilterBar.tsx");
