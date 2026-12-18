@@ -157,4 +157,4 @@ route and its rules are unchanged.
 
 ## Status
 
-- AGENT-ACT-withdraw: registered — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 05a4 — 2026-12-19 — CEO review; row registered from live evidence; build, tests and live readback pending.
+- AGENT-ACT-withdraw: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · f247 — 2026-12-19 — branch agent/queue/agent-act-withdraw
