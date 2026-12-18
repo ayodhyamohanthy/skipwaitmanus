@@ -141,7 +141,7 @@ describe("live QA deploy settle", () => {
   it("never files bug issues from a cancelled live QA or accessibility job", () => {
     for (const [job, step] of [["live-qa", "File bugs for failures"], ["a11y", "File accessibility bugs"]]) {
       const block = stepBlock(job, step);
-      expect(block, `${job}/${step}`).toMatch(/if: \$\{\{ always\(\) && job\.status != 'cancelled' && /);
+      expect(block, `${job}/${step}`).toMatch(/if: \$\{\{ always\(\) && job\.status != 'cancelled'(?: && | \}\})/);
       expect(block).toContain("scripts/qa-file-bugs.mjs");
     }
   });
