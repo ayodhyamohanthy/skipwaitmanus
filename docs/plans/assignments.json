@@ -4365,7 +4365,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/VOUCH-evidence.md",
       "syncedTo": "D-572",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-contracts",
       "title": "VOUCH-evidence contracts: default-off switch, bounds, honest copy constants, strict verified-employer, AI brief and evidence-view schemas, intro-call slot helper (D-572)",
@@ -4379,7 +4379,7 @@
         "docs/plans/VOUCH-evidence.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Pure shared contracts and red-first tests: VOUCH_EVIDENCE_ENABLED = false, limits, closed copy constants (no score, rank or employment claim), route path helpers, strict vouchAiBriefSchema, verified-employer and evidence-response schemas, employer validators and the pure intro-call slot/draft helper. No route, table or component."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (fa5c14703): shared/vouchEvidence.ts pins VOUCH_EVIDENCE_ENABLED = false, the packet limits, the exact honest copy (past-employer note, AI consent label/note, AI brief title/note/unavailable, intro-call label/note), route path helpers (vouchEvidencePath, employer paths), strict employer name/domain/work-email validators, vouchPastEmployerSchema, strict vouchAiBriefSchema (matched max 3, gaps max 4, at least one item), the four-state vouchAiBriefViewSchema, strict vouchEvidenceResponseSchema and the pure introCallSlots/suggestIntroCallDraft helper for the next two business days in the sender's time zone; 12 red-first tests pass, pnpm check and token audit pass. No route, table, component, switch flip or dependency change."
     },
     {
       "row": "ROADMAP",
@@ -25465,7 +25465,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
       "syncedTo": "D-569",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "A11Y-admin-ops-scroll-region",
