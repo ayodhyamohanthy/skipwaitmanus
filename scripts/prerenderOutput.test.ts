@@ -76,6 +76,16 @@ const ROUTE_SHELL_MANIFEST = {
     dynamicImports: ["src/pages/Conversation.tsx"],
   },
   "_requests-data.js": { file: "assets/requests-data-123.js" },
+  "src/pages/ReferrerImpact.tsx": {
+    file: "assets/ReferrerImpact-123.js", src: "src/pages/ReferrerImpact.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/referrer/GoalReferrerImpact.tsx"],
+  },
+  "src/pages/goal/referrer/GoalReferrerImpact.tsx": {
+    file: "assets/GoalReferrerImpact-123.js", src: "src/pages/goal/referrer/GoalReferrerImpact.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_impact-data.js"], css: ["assets/referrer-impact-123.css"],
+    dynamicImports: ["src/pages/Admin.tsx"],
+  },
+  "_impact-data.js": { file: "assets/impact-data-123.js" },
 };
 
 let dist: string;
@@ -135,7 +145,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
 
   // Refs #2178, #2664: with no file of their own, Pages served these routes the landing's index.html.
   it("writes a bare shell for each shell route, with no landing snapshot and no public route of the same name", () => {
-    expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html"]);
+    expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "referrer/impact.html"]);
     for (const file of ROUTE_SHELL_FILES.filter(name => name !== "sign-in.html")) {
       expect(readFileSync(path.join(dist, file), "utf8"), file).toBe(SHELL);
     }
@@ -283,6 +293,12 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           file: "requests.html",
           modules: ["/assets/MyRequests-123.js", "/assets/requests-data-123.js"],
           styles: ["/assets/requests-123.css"],
+        },
+        // PERF-referrer-routes-lcp: /referrer/impact starts both lazy levels with its shell; the admin page later does not.
+        {
+          file: "referrer/impact.html",
+          modules: ["/assets/ReferrerImpact-123.js", "/assets/GoalReferrerImpact-123.js", "/assets/impact-data-123.js"],
+          styles: ["/assets/referrer-impact-123.css"],
         },
         ...PUBLIC_ROUTES.filter(route => !["/explore", "/jobs"].includes(route.route)).map(route => ({
           file: fileFor(route.route), modules: [], styles: [],
