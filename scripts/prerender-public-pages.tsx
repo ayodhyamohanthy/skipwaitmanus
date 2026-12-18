@@ -44,7 +44,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, shellAssetFiles, VITE_MANIFEST_PATH, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
 
 // AGENT-public-email-readable (D-443, D-528): Cloudflare's Email Address Obfuscation rewrites
 // every address in an HTML response into __cf_email__ markup unless it sits between these
@@ -315,8 +315,10 @@ export function publicSnapshots(): PublicSnapshot[] {
       // h1 ("Get help.") and answers, with its support button and policy links.
       // Its first answer is the page's largest paint, so the snapshot carries it too
       // (shared text, no drift) and the page does not record a later LCP on mount.
+      // HELP-plan-carryover-truth: every other answer follows in a closed <details>, as
+      // the page's accordion shows it, so an agent reads them all without JavaScript.
       route: "/help",
-      markup: `<main data-skipwait-snapshot="help"><h1>Get help.</h1><p>Find the answer, or contact support. Search the answers about referral requests, work-email verification, plans, payments and privacy.</p><h2>${escapeHtml(HELP_ANSWERS[0].question)}</h2><p>${escapeHtml(HELP_ANSWERS[0].answer)}</p><p>Still stuck after the answers? <a href="/support">Contact support</a>.</p><p><a href="/guidelines">Community guidelines</a> · <a href="/terms">Terms of service</a> · <a href="/privacy">Privacy policy</a> · <a href="/safety">Safety</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="help"><h1>Get help.</h1><p>Find the answer, or contact support. Search the answers about referral requests, work-email verification, plans, payments and privacy.</p><h2>${escapeHtml(HELP_ANSWERS[0].question)}</h2><p>${escapeHtml(HELP_ANSWERS[0].answer)}</p>${HELP_ANSWERS.slice(1).map(({ question, answer }) => `<details><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`).join("")}<p>Still stuck after the answers? <a href="/support">Contact support</a>.</p><p><a href="/guidelines">Community guidelines</a> · <a href="/terms">Terms of service</a> · <a href="/privacy">Privacy policy</a> · <a href="/safety">Safety</a></p></main>`,
     },
     {
       // The goal /guidelines page renders through GoalPolicyPage, whose h1 is
@@ -454,9 +456,19 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
     shellTemplates.set(routePath, html);
     return { file: outputFileFor(dist, routePath), html };
   });
+  // PERF-tokenised-entry: bare shells for the parameterised token routes whose Pages handlers serve them
+  // instead of the landing fallback. Token pages never use the landing's headline fonts, so those preloads
+  // are stripped too; no link token, address or private fact is written into a shell.
+  const tokenTemplate = withoutLandingFontPreloads(template);
+  const tokenTemplateAssets = shellAssetFiles(tokenTemplate);
+  const tokenShells = Object.entries(TOKEN_ROUTE_SHELLS).map(([, spec]) => ({
+    file: path.join(dist, spec.file),
+    html: manifest ? withPagePreloads(tokenTemplate, routePreloadFiles(manifest, spec.modules, tokenTemplateAssets)) : tokenTemplate,
+  }));
   writeFileSync(path.join(dist, "app-shell.html"), companyTemplate.replace("</head>", () => `${preloads}</head>`));
   // A nested shell route (e.g. /referrer/impact → referrer/impact.html) needs its directory first.
   for (const shell of routeShells) { mkdirSync(path.dirname(shell.file), { recursive: true }); writeFileSync(shell.file, shell.html); }
+  for (const shell of tokenShells) writeFileSync(shell.file, shell.html);
 
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.

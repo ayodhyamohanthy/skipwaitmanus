@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main, protectEmailAddresses, withOrganizationContactPoint } from "./prerender-public-pages";
-import { ROUTE_SHELL_MODULES } from "./routePreload";
+import { ROUTE_SHELL_MODULES, TOKEN_ROUTE_SHELLS } from "./routePreload";
 import { BUSINESS } from "../client/src/lib/business";
 import { breadcrumbsFor, ENTRY_ROUTES, PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { HI_TWINS } from "../shared/hreflang";
@@ -52,7 +52,8 @@ const fileFor = (routePath: string): string => (routePath === "/" ? "index.html"
 
 /** Refs #2178, #2664: the routes Pages serves from their own bare shell instead of the landing's index.html. */
 const ROUTE_SHELL_FILES = Object.keys(ROUTE_SHELL_MODULES).map(fileFor);
-const isShellFile = (name: string): boolean => name === APP_SHELL_FILE || ROUTE_SHELL_FILES.includes(name);
+const TOKEN_SHELL_FILES = Object.values(TOKEN_ROUTE_SHELLS).map(spec => spec.file);
+const isShellFile = (name: string): boolean => name === APP_SHELL_FILE || ROUTE_SHELL_FILES.includes(name) || TOKEN_SHELL_FILES.includes(name);
 
 /** The lazy page chunks of /inbox (two levels), /referrer-home, /sign-in and /requests, for manifest fixtures. */
 const ROUTE_SHELL_MANIFEST = {
@@ -91,6 +92,28 @@ const ROUTE_SHELL_MANIFEST = {
     dynamicImports: ["src/pages/Admin.tsx"],
   },
   "_impact-data.js": { file: "assets/impact-data-123.js" },
+  // PERF-tokenised-entry: three parameterised entry routes served by their own preloaded shell.
+  "src/pages/FastTrackLink.tsx": {
+    file: "assets/FastTrackLink-123.js", src: "src/pages/FastTrackLink.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/links/GoalPrivateLinkLanding.tsx"],
+  },
+  "src/pages/goal/links/GoalPrivateLinkLanding.tsx": {
+    file: "assets/GoalPrivateLinkLanding-123.js", src: "src/pages/goal/links/GoalPrivateLinkLanding.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_private-link-data.js"], css: ["assets/private-link-123.css"],
+  },
+  "_private-link-data.js": { file: "assets/private-link-data-123.js" },
+  "src/pages/VanityFastTrackLink.tsx": {
+    file: "assets/VanityFastTrackLink-123.js", src: "src/pages/VanityFastTrackLink.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/links/GoalPrivateLinkLanding.tsx"],
+  },
+  "src/pages/ShareCard.tsx": {
+    file: "assets/ShareCard-123.js", src: "src/pages/ShareCard.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/links/GoalShareCard.tsx"],
+  },
+  "src/pages/goal/links/GoalShareCard.tsx": {
+    file: "assets/GoalShareCard-123.js", src: "src/pages/goal/links/GoalShareCard.tsx", isDynamicEntry: true,
+    imports: ["index.html"], css: ["assets/share-card-123.css"],
+  },
 };
 
 let dist: string;
@@ -305,6 +328,22 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           modules: ["/assets/ReferrerImpact-123.js", "/assets/GoalReferrerImpact-123.js", "/assets/impact-data-123.js"],
           styles: ["/assets/referrer-impact-123.css"],
         },
+        // PERF-tokenised-entry: the three confirmed tokenised routes start both lazy levels with their bare shells.
+        {
+          file: "token-fast.html",
+          modules: ["/assets/FastTrackLink-123.js", "/assets/GoalPrivateLinkLanding-123.js", "/assets/private-link-data-123.js"],
+          styles: ["/assets/private-link-123.css"],
+        },
+        {
+          file: "token-refer.html",
+          modules: ["/assets/VanityFastTrackLink-123.js", "/assets/GoalPrivateLinkLanding-123.js", "/assets/private-link-data-123.js"],
+          styles: ["/assets/private-link-123.css"],
+        },
+        {
+          file: "token-share-card.html",
+          modules: ["/assets/ShareCard-123.js", "/assets/GoalShareCard-123.js"],
+          styles: ["/assets/share-card-123.css"],
+        },
         ...PUBLIC_ROUTES.filter(route => !["/explore", "/jobs"].includes(route.route)).map(route => ({
           file: fileFor(route.route), modules: [], styles: [],
         })),
@@ -325,7 +364,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           expect(scripts, `${expected.file} retains the shell entry exactly once`).toEqual(["/assets/index-123.js"]);
           // Refs #2344, #2880: the company shell and the /jobs snapshot never use the landing's headline font.
           const html = readFileSync(path.join(scratch, expected.file), "utf8");
-          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== "jobs.html");
+          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== "jobs.html" && !TOKEN_SHELL_FILES.includes(expected.file));
         } finally { dom.window.close(); }
       }
     } finally { rmSync(scratch, { recursive: true, force: true }); }

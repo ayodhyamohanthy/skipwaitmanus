@@ -24003,7 +24003,9 @@
         "server/companyDirectoryRoutes.ts",
         "server/companyDirectoryRoutes.test.ts",
         "docs/plans/QUALITY-ten.md",
-        "design/goal-ui/captures/quality-employer/**"
+        "design/goal-ui/captures/quality-employer/**",
+        "client/src/pages/explore/CompanySeoDirectory.tsx",
+        "client/src/pages/companySeo.test.tsx"
       ],
       "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Live releases bb4cc39f and 7cfe1908: GET /explore/no-such-company-zzz -> 503, GET /explore/reviewer -> 503, GET /companies/no-such-domain-zzz.com -> 503, while GET /api/company-seo/directory/no-such-company-zzz answers 404 state not_found and a malformed slug (no-such-domain-zzz.example) renders the edge's own real 404 page, so the container-response path for a not_found document turns valid documents into the 503 fallback (the edge unit test server/companySeoEdge.test.ts:387 expects 404). This breaks unknown company links and the D-536 factual opening-only company page: while the demo referrer's QA walk-in at reviewer.skipwait.me was live, GET /explore/reviewer answered 503 and the employer Live QA opening journey failed closed with page_load_failed (run 50175185636; opening cleaned up). Evidence design/goal-ui/captures/quality-employer/edge-probe-20261218.txt and PROOF.md. Fix the edge/container not_found path so an unknown slug renders the real 404 page and a D-536 unlisted opening at /explore/:slug reaches its real company page (pass-through or opening-only page; listed slugs always win). Red-first edge tests, required CI green on the exact head, live evidence after landing, then re-run the employer Live QA mode to verify publish -> My openings -> wall -> company page -> close at 1280 and 390. No invented facts, price, money, login, identity, legal or dependency change. Done — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · ba07, 18 Dec 2026: src/companySeoEdge.ts evaluates the container document at the clock read after the response body arrives (with a bounded 5 s Worker/container clock skew), so a container-generated not_found/unavailable document no longer becomes the 503 fallback; a directory not_found probes GET /api/companies/:slug once and passes a D-536 opening-only /explore/:slug page through to Pages (listed slugs win; missing page -> real noindex 404; failed/mismatched gate -> honest 503). Red-first tests in server/companySeoEdge.test.ts (5 failed then 47 pass), extended local-HTTP server/companySeoEdge.smoke.ts (4 cases pass), focused 238 tests, pnpm check, token audit, migration lint, deploy triggers, build and scope check pass; full vitest 23,028 passed/59 skipped with the 3 known macOS script flakes and 2 parallel flakes that pass alone; required CI, landing, live probe and employer Live QA mode follow.",
       "epic": "ROADMAP"
@@ -25021,7 +25023,7 @@
       "title": "/help says plan referrals roll over and /support says 'Buy credits'; the monthly plans on sale carry nothing forward and that page is called 'Get more referral requests'",
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-566",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -25239,7 +25241,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
       "syncedTo": "D-569",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "ADMIN-skippie-goal",
@@ -25257,7 +25259,7 @@
         "docs/plans/QUALITY-ten.md",
         "design/goal-ui/captures/quality-admin/**"
       ],
-      "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/PROOF.md and captures-20261218/results.json): /admin/skippie at 1280 and 390 renders the legacy client/src/pages/AdminSkippie.tsx (AdminNav, kit styling) mounted directly by client/src/App.tsx:353; data-goal-page is null, document.title stays the landing default 'Get referred by a verified employee — skipwait.me' (WCAG 2.4.2), primaryCount 0 and nextStepCount 0; axe 0, overflow 0, controls named and description truthful. docs/plans/GOAL_UI_COVERAGE.md:162 still says to be added by its lane packet and client/src/pages/goal/pageTitle.ts has no adminSkippie key. Fix: build GoalAdminSkippie under AdminGoalFrame/AdminGoalHeading, add adminSkippie to pageTitle.ts, add one Your next step block with one black commit that focuses/starts the question, preserve /api/admin/skippie/ask, approval-card decision calls, the no-self-change wording and every loading/error/denied/approval state; retire AdminNav from this route (AdminSkippie.tsx becomes the thin wrapper) and update GOAL_UI_COVERAGE.md. Acceptance: red-first client/src/pages/goal/admin-ops/adminSkippie.goal.test.tsx with assertGoalPage, own title and one primary; adminOpsSwitch.goal.test.tsx route check; axe 0 at 1280 and 390; captures in design/goal-ui/captures/quality-admin/; Gauge: and Agent: lines on the pull request. No AI provider change, admin authority, approval rule, money, login or legal-text change."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (f86d2212a): GoalAdminSkippie under AdminGoalFrame/AdminGoalHeading with goal line 'Ask Skippy about the platform.', adminSkippie title key, one Your next step block with the one black Ask commit and focused question input, /api/admin/skippie/ask and approval-card decision calls, no-self-change wording, noindex robots meta and every loading/error/denied/approval state preserved; AdminSkippie.tsx is the thin lazy wrapper with no AdminNav; GOAL_UI_COVERAGE.md updated. Focused admin-ops + ratchet + pageIdentity 183 tests pass; local signed-in capture at 1280/390: 200, own title, one h1, one primary, one next step, overflow 0, axe 0, primary-name 0, 0 page errors (design/goal-ui/captures/quality-admin/admin-skippie-20261218/). Required CI, landing and live check follow."
     },
     {
       "id": "P0-deploy-smoke-secret-hygiene",
