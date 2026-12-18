@@ -1,7 +1,7 @@
 # JOBS-numbered-pages — numbered /jobs pages (D-612)
 
 Local pixel proof over the built production bundle (`pnpm build`), fictional fixtures only, no account, provider or
-production write. Source commit `9645a0bc4e` (branch merged with main). Chromium `151.0.7922.34`.
+production write. Source commit `49de53b2c0` (branch merged with main, including `JOBS-newest-first` / D-611 posting ages). Chromium `151.0.7922.34`.
 
 Reproduce: `pnpm build && node design/goal-ui/captures/jobs-numbered-pages/capture.mjs`
 
