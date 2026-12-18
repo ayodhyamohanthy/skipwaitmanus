@@ -182,6 +182,30 @@ When the CDX index server fails, times out or throttles for a scope, read that s
 
 Discovery candidates whose board already passed the proof in the discovery step are checked in the D-607 lane (against the ceiling, re-proven at check time); unproven discovery candidates keep the ladder. The ladder counts only non-lane admissions, so seekers' searched companies keep their whole step. Proof: unit tests for both kinds of discovery candidate and for the ladder count, then the first live runs after the deploy.
 
+### 3.14 `JOBS-sources-fallback` (Tier 2; D-609, P0)
+
+**Owns:** `server/jobSources/**`, `server/discoveredJobBoards.ts`, `server/companyDiscovery.ts`, their tests, this packet.
+
+Write down, per read, the first and second route, and make the second automatic on a failure or throttle of the first: Greenhouse (`boards-api` feed, then the public board page's `JobPosting` data), Ashby (posting API, then the public board page data), Lever (postings API, then the public board page), Workable, Recruitee, Personio, Teamtailor (their documented feed, then the public careers page), company discovery (Wikidata, then Wikipedia). Each second route passes the same D-452 (4) check and the same per-host pacing and back-off; the job list it reads must be complete or the read counts as failed (no partial list replaces a good one). Proof: per-provider unit tests where the first route fails and the second answers, and where both fail and the last good list stays.
+
+### 3.15 `JOBS-sources-open-lists` (Tier 2; D-609, P1)
+
+Each month, read the StoreSignal ATS job boards directory (`boards.csv`, CC BY 4.0) and any other openly licensed board list, feed the boards on permitted systems into the D-570 proof (`scripts/jobs-discovery/verify_exa.mts`-style: tied to the domain the board's own evidence names), and record the proven ones; credit "StoreSignal ATS job boards directory" with a link wherever the list is used, as the licence asks.
+
+### 3.16 `JOBS-sources-new-providers` (Tier 2; D-609, P1)
+
+Breezy and Pinpoint: run the D-452 (4) review (robots.txt of the feed hosts, published terms) first and record it; only on a yes, add readers with the D-424 (3) employer proof, complete pagination and hourly viability, as JOBS-sources-readers did.
+
+### 3.17 `JOBS-sources-official-feeds` (Tier 2; D-609, P2)
+
+Official public-sector job feeds: USAJOBS (the owner registers the free key), Sweden's JobTech (CC0), and India's National Career Service and EU EURES if a permitted feed exists. Jobs are listed under the employing agency as a company; no referral request is offered where no referrer can exist.
+
+USAJOBS notes (read Dec 18 2026, https://developer.usajobs.gov/tutorials/code-list): the code lists are at `https://data.usajobs.gov/api/codelist/<name>`, among them `agencysubelements` (agencies and organization codes, the search's `Organization` filter), `occupationalseries` (job categories, the `JobCategoryCode` filter), `payplans` and `postalcodes`; the tutorial calls them with no key. A request from the sandbox was refused by the site's network filter (Access Denied), so check them from the production server and never work around a refusal. The job search API needs the free key the owner registers at developer.usajobs.gov, sent with the registered email as the API asks; read its Rate Limiting and Terms of Service pages before the first call.
+
+### 3.18 `JOBS-company-registries` (Tier 2; D-609, P2)
+
+GLEIF LEI (CC0), SEC EDGAR and UK Companies House (free key, the owner's action) as sources of legal names, countries and official domains for directory companies and discovery candidates; never a source of jobs.
+
 ## Status
 
 - `JOBS-index-recorded-lane`: pr — Claude Code · serene — 2026-12-18 — branch `agent/queue/jobs-index-recorded-lane` (D-607). After the usual picks, each sweep run checks up to `JOBS_INDEX_RECORDED_LANE_LIMIT` (100) seed companies with a recorded board, against `JOBS_INDEX_CAP_CEILING`, with its own run budget and the same robots/pacing/back-off; recorded seed companies leave the ladder's seed pick. The ladder now counts only non-seed admissions (`countDailySeedAdditions`, the admission log's `origin`), so seekers' searched companies keep their whole step; a full ladder reads no ladder source. Tests: three new lane cases in `server/jobsIndexSweep.test.ts` fail on the old code and pass; the existing cap test keeps its guarantee with an empty lane; sweep, index and scheduler suites pass; `tsc` clean. Unverified until the deploy: admissions per run in the run records.
