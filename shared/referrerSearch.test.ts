@@ -35,9 +35,9 @@ const proof: ReferrerSearchVisibilityProof = {
 const protectedFields = ["name", "photo", "email", "phone", "userId", "canonicalPersonId", "referrerId", "employer", "currentEmployer", "resume", "resumeUrl", "age", "gender", "ethnicity", "disability", "religion", "salary", "paidRank", "score"];
 
 describe("referrer candidate search privacy contracts (D-460/D-475)", () => {
-  it("documents a source-only default-off switch, without adding a Worker setting", () => {
-    expect(REFERRER_SEARCH_ENABLED).toBe(false);
-    expect(readFileSync(new URL("../.env.example", import.meta.url), "utf8")).toMatch(/^REFERRER_SEARCH_ENABLED=false$/m);
+  it("ships released with the source-only switch on and no Worker setting", () => {
+    expect(REFERRER_SEARCH_ENABLED).toBe(true);
+    expect(readFileSync(new URL("../.env.example", import.meta.url), "utf8")).toMatch(/^REFERRER_SEARCH_ENABLED=true$/m);
     expect(readFileSync(new URL("../src/worker.ts", import.meta.url), "utf8")).not.toContain('"REFERRER_SEARCH_ENABLED"');
   });
 
@@ -147,6 +147,7 @@ describe("referrer candidate search privacy contracts (D-460/D-475)", () => {
 
   it("links accepted state to a real request id and exact seven-day lifetime", () => {
     expect(referrerSearchInterestSchema.parse(JSON.parse(JSON.stringify(interest)))).toEqual(interest);
+    expect(referrerSearchInterestSchema.parse({ ...interest, companyName: "3M 1234567" }).companyName).toBe("3M 1234567");
     for (const state of REFERRER_SEARCH_INTEREST_STATES) {
       expect(referrerSearchInterestSchema.safeParse({ ...interest, state, referralRequestId: state === "accepted" ? 22 : null }).success).toBe(true);
       expect(referrerSearchInterestSchema.safeParse({ ...interest, state, referralRequestId: state === "accepted" ? null : 22 }).success).toBe(false);

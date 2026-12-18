@@ -122,12 +122,15 @@ describe("GET /api/company-referrals/:requestId/evidence", () => {
 });
 
 describe("verified employer routes (D-572 §3.2)", () => {
-  it("lists only the signed-in user's verified employers with private, no-store caching", async () => {
+  it("lists only the signed-in user's verified employers with private, no-store caching and the exact UI-contract shape", async () => {
     const { app, store } = setup();
     const response = await request(app).get(VOUCH_EMPLOYERS_PATH);
     expect(response.status).toBe(200);
     expect(response.headers["cache-control"]).toBe("private, no-store");
-    expect(response.body).toEqual({ employers: [EMPLOYER] });
+    expect(response.body).toEqual({
+      employers: [{ id: 5, companyName: "Acme Corp", emailDomain: "acme.example", verifiedAt: "2026-12-01T10:00:00.000Z" }],
+    });
+    expect(Object.keys(response.body.employers[0]).sort()).toEqual(["companyName", "emailDomain", "id", "verifiedAt"]);
     expect(store.listVerifiedEmployers).toHaveBeenCalledWith({ userId: 7 });
   });
 
@@ -136,7 +139,8 @@ describe("verified employer routes (D-572 §3.2)", () => {
     const response = await request(app).post(VOUCH_EMPLOYER_CODE_PATH).send({ companyName: " Acme Corp ", email: " Jordan@Acme.Example " });
     expect(response.status).toBe(200);
     expect(response.headers["cache-control"]).toBe("private, no-store");
-    expect(response.body).toEqual({ sent: true, verificationId: VERIFICATION_ID, emailDomain: "acme.example", expiresAt: "2026-12-18T10:10:00.000Z" });
+    expect(response.body).toEqual({ verificationId: VERIFICATION_ID });
+    expect(Object.keys(response.body)).toEqual(["verificationId"]);
     expect(isDeliverableDomain).toHaveBeenCalledWith("acme.example");
     expect(consumeRateLimits).toHaveBeenCalledTimes(1);
     const limits = (consumeRateLimits.mock.calls[0] as unknown[])[0] as Array<{ key: string; windowMs: number; limit: number }>;

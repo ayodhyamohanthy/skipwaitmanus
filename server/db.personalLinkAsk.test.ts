@@ -112,11 +112,12 @@ describe("withdrawing a personal-link ask its employee has not acted on", () => 
     expect(walletOf()?.monthlyCreditsRemaining).toBe(2);
   });
 
-  it("after a pass the ask is an ordinary open ask: an unclaimed pass refunds once, a claim then pass refunds nothing", async () => {
+  it("after a pass the ask reopens and the decline keeps the charge spent on withdrawal (D-147), claimed or not", async () => {
     await reviewReferralRequest(LINK_OWNER, { requestId: REQUEST_ID, decision: "declined" });
     expect(askById()).toMatchObject({ status: "pending", referrerId: null });
-    expect(await withdraw()).toMatchObject({ withdrawn: true, creditRefunded: true });
-    expect(reversalsOf()).toHaveLength(1);
+    expect(await withdraw()).toMatchObject({ withdrawn: true, creditRefunded: false });
+    expect(reversalsOf()).toEqual([]);
+    expect(walletOf()?.monthlyCreditsRemaining).toBe(2);
 
     seedHeldAsks();
     await claim();
@@ -160,10 +161,10 @@ describe("withdrawing a personal-link ask its employee has not acted on", () => 
 
   // The in-memory store has no isolation, so true parallelism is not meaningful here: both serial orders are.
   describe.each([
-    { action: "claim", act: claim, keepsCredit: true },
-    { action: "approve", act: approve, keepsCredit: true },
-    { action: "pass", act: pass, keepsCredit: false },
-  ])("a withdraw racing the link owner's $action resolves to exactly one outcome", ({ action, act, keepsCredit }) => {
+    { action: "claim", act: claim, after: "refused" as const },
+    { action: "approve", act: approve, after: "refused" as const },
+    { action: "pass", act: pass, after: "no refund" as const },
+  ])("a withdraw racing the link owner's $action resolves to exactly one outcome", ({ action, act, after }) => {
     it(`withdraw first: the ${action} is refused and the ask stays withdrawn with one refund`, async () => {
       expect(await withdraw()).toMatchObject({ withdrawn: true, creditRefunded: true });
       const refusal = await rejectionOf(act());
@@ -176,16 +177,17 @@ describe("withdrawing a personal-link ask its employee has not acted on", () => 
 
     it(`${action} first: the withdrawal follows the employee's action`, async () => {
       await act();
-      if (keepsCredit) {
+      if (after === "refused") {
         await expect(withdraw()).rejects.toThrow(/can no longer be withdrawn/);
         expect(reversalsOf()).toEqual([]);
         expect(walletOf()?.monthlyCreditsRemaining).toBe(2);
         return;
       }
-      // A pass reopens the ask to the company (D-021): never claimed, so its credit comes back.
-      expect(await withdraw()).toMatchObject({ withdrawn: true, creditRefunded: true });
+      // A pass reopens the ask to the company (D-021), and D-147 keeps its charge spent on the later withdrawal.
+      expect(await withdraw()).toMatchObject({ withdrawn: true, creditRefunded: false });
       expect(eventActions()).toEqual(["pass", "withdraw"]);
-      expect(reversalsOf()).toHaveLength(1);
+      expect(reversalsOf()).toEqual([]);
+      expect(walletOf()?.monthlyCreditsRemaining).toBe(2);
     });
   });
 

@@ -164,6 +164,7 @@ import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
 import { registerReferrerRecordRoutes } from "../referrerRecordRoutes";
 import { registerGivingCardRoutes } from "../givingCardRoutes";
 import { registerFitPacketRoutes } from "../fitPacket";
+import { registerReferHandoffRoutes } from "../referHandoffRoutes";
 import { registerVouchEvidenceRoutes } from "../vouchEvidenceRoutes";
 import { registerPitchCardRoutes } from "../pitchCardRoutes";
 import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
@@ -351,6 +352,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerGivingCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match.
   registerFitPacketRoutes(app, { resolveIdentity });
+  // REFER-handoff (D-556, D-577): a claim holder hands one pending request to a verified colleague with one line.
+  registerReferHandoffRoutes(app, { resolveIdentity });
   // VOUCH-backend (D-572): verified past-employer routes and the one referrer evidence read (404 while off).
   registerVouchEvidenceRoutes(app, { resolveIdentity, storageGetBytes });
   // PITCH-card (D-556): the signed-in seeker's real profile facts for prefilling their pitch card.

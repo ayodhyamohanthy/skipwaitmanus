@@ -3706,6 +3706,24 @@ async function heldForReferrerTx(tx: LedgerTx, row: { id: number; status: string
 
 const WITHDRAW_REFUSED = "This request was already claimed by a verified employee and can no longer be withdrawn";
 
+/** D-147: a declined ask ends on withdrawal/expiry with its slot free and its charge kept. */
+function declinedEndingNotice(kind: "withdrawn" | "expired", chargeStays: boolean) {
+  if (kind === "withdrawn") {
+    return {
+      title: "Your referral request was withdrawn",
+      body: chargeStays
+        ? "Your referral request was withdrawn and its open slot is free again. A verified employee declined it, so it stays charged."
+        : "Your referral request was withdrawn and its open slot is free again.",
+    };
+  }
+  return {
+    title: "Your referral request expired",
+    body: chargeStays
+      ? "Your referral request expired. A verified employee declined it, so it stays charged; its open slot is free again."
+      : "Your referral request expired and its open slot is free again.",
+  };
+}
+
 /** Close every open link or live reservation only after its ask row is locked; preserve a delivery to its claimer. */
 async function closeAskInviteForTerminalStateTx(tx: LedgerTx, requestId: number, actorUserId: number, outcome: "ask_withdrawn" | "ask_expired", closedAt: Date, ask: { waitingForCoverage: boolean; referrerId: number | null }): Promise<void> {
   // A stale claimed reservation and a fresh active link can coexist, so close all of them:
@@ -3741,11 +3759,12 @@ export async function withdrawCompanyReferralRequest(userId: number, requestId: 
     const authorize:ReferralTransitionInput["authorize"]=row=>{if(row.jobSeekerId!==userId||row.referrerId!==heldReferrerId)throw new Error(WITHDRAW_REFUSED);};
     const release=heldFor===null?undefined:{referrerId:null};
     const released=async<T extends {creditRefunded:boolean}>(result:T):Promise<T>=>{if(heldFor!==null)await recordHeldAskReleaseTx(tx,{requestId,referrerId:heldFor.referrerId,kind:heldFor.kind,reason:"withdrawn",creditReturned:result.creditRefunded});return result;};
-    if(heldFor===null&&await referralWasClaimedTx(tx,requestId)){
+    const declinedEnding=heldFor===null&&await referralWasDeclinedTx(tx,requestId);
+    if(heldFor===null&&(declinedEnding||await referralWasClaimedTx(tx,requestId))){
       const transition=await transitionReferralRequestTx(tx,{
         requestId,actorUserId:userId,action:"withdraw",operationKey:`withdraw:${userId}`,
         toStatus:"withdrawn",allowedFrom:["pending"],
-        notification:{userId,...withdrawnReferralNotice(current.debitTransactionId!==null)},
+        notification:{userId,...(declinedEnding?declinedEndingNotice("withdrawn",current.debitTransactionId!==null):withdrawnReferralNotice(current.debitTransactionId!==null))},
         authorize,
       });
       const wallet=(await tx.select().from(tokenBalances).where(and(eq(tokenBalances.userId,userId),eq(tokenBalances.role,"job_seeker"))).limit(1))[0];
@@ -3896,12 +3915,13 @@ export async function expireStalePendingReferralRequest(userId: number, requestI
     const release = heldFor === null ? undefined : { referrerId: null };
     const lead = current.waitingForCoverage ? `No verified employee at ${current.companyDomain} became available within ${COVERAGE_WAIT_DAYS} days.` : heldFor?.kind === "personal_link" ? "The employee whose link you used didn't respond within 7 days." : "No verified employee claimed it within 7 days.";
     const released = async <T,>(result: T, creditReturned: boolean): Promise<T> => { if (heldFor !== null) await recordHeldAskReleaseTx(tx, { requestId, referrerId: heldFor.referrerId, kind: heldFor.kind, reason: "expired", creditReturned }); return result; };
-    if (heldFor === null && await referralWasClaimedTx(tx, requestId)) {
+    const declinedEnding = heldFor === null && await referralWasDeclinedTx(tx, requestId);
+    if (heldFor === null && (declinedEnding || await referralWasClaimedTx(tx, requestId))) {
       const transition = await transitionReferralRequestTx(tx, {
         requestId, actorUserId: userId, action: "expire", operationKey: `expire:${requestId}`,
         toStatus: "closed", allowedFrom: ["pending"],
         authorize,
-        notification: { userId, ...expiryAfterClaimNotice(current.debitTransactionId !== null) },
+        notification: { userId, ...(declinedEnding ? declinedEndingNotice("expired", current.debitTransactionId !== null) : expiryAfterClaimNotice(current.debitTransactionId !== null)) },
       });
       return { expired: true as const, requestId, status: transition.status, revision: transition.revision };
     }
@@ -4677,6 +4697,17 @@ export async function referralWasClaimedTx(tx: LedgerTx, requestId: number): Pro
     .where(and(eq(referralTransitionEvents.referralRequestId, requestId), inArray(referralTransitionEvents.action, [...PICKUP_OR_RELEASE_ACTIONS])))
     .for("update");
   return latestByEventId(events)?.action === "claim";
+}
+
+/** D-147: any verified employee's decline (a pass, or a rules decline) keeps the ask's credit spent, so a later
+ * withdraw or expiry frees the slot without returning the credit. Release actions (claim/referred lapse, step
+ * back, employment change) are separate transition events and keep their D-038/D-066 refund. Read under the
+ * caller's ask row lock, as the refund decision that uses it. */
+export async function referralWasDeclinedTx(tx: LedgerTx, requestId: number): Promise<boolean> {
+  const events = await tx.select({ id: referralTransitionEvents.id }).from(referralTransitionEvents)
+    .where(and(eq(referralTransitionEvents.referralRequestId, requestId), inArray(referralTransitionEvents.action, ["pass", "decline"])))
+    .for("update");
+  return events.length > 0;
 }
 
 /** D-038-A: a claim that nobody accepts or passes within 48 h returns the ask to colleagues.

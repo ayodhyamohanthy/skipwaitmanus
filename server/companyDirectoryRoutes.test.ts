@@ -419,6 +419,22 @@ describe("GET /api/companies/search company-name typos (SEARCH-company-typos, D-
     expect(discoverCompanies).toHaveBeenLastCalledWith("wiprp", expect.any(String));
     expect((await request(app).get("/api/companies/search?q=wiprp&exact=yes")).status).toBe(400);
   });
+  it("never corrects a real company's own name into a different listed company (#3328)", async () => {
+    const scaler = { ...wipro, slug: "scaler", name: "Scaler", domains: ["scaler.com"] };
+    const zscaler = { name: "Zscaler", domain: "zscaler.com", source: "wikidata" as const };
+    const discoverCompanies = vi.fn(async (query: string) => ({ companies: query.toLowerCase() === "zscaler" ? [zscaler] : [], degraded: false }));
+    const { app } = appWith({ listCompanyDirectory: async () => ({ companies: [scaler], openCount: 1 }), discoverCompanies });
+    const r = await request(app).get("/api/companies/search?q=zscaler");
+    expect(r.status).toBe(200);
+    expect(r.body.correctedQuery).toBeUndefined();
+    expect(r.body.companies).toEqual([]);
+    expect(r.body.discovered.map((c: { name: string }) => c.name)).toEqual(["Zscaler"]);
+    // The typed-name answer is reused, never read twice.
+    expect(discoverCompanies).toHaveBeenCalledTimes(1);
+    // A typo with no real company of that name is still corrected.
+    const typo = await request(app).get("/api/companies/search?q=scalr");
+    expect(typo.body.correctedQuery).toBe("Scaler");
+  });
   it("adds nothing to an answer that matched", async () => {
     const { app } = appWith({ listCompanyDirectory: list, discoverCompanies: async () => ({ companies: [], degraded: false }) });
     const r = await request(app).get("/api/companies/search?q=wipro");

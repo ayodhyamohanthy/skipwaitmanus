@@ -145,6 +145,35 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     });
   });
 
+  it.each([
+    ["Remote in the US", ["US"], "remote"],
+    ["Remote in Canada", ["Canada"], "remote"],
+    ["Remote in the US, Canada", ["US", "Canada"], "remote"],
+    ["San Francisco, New York, Seattle, Chicago, Atlanta, Remote in the US", ["San Francisco", "New York", "Seattle", "Chicago", "Atlanta", "US"], "remote"],
+    ["Seattle, San Francisco, New York, Chicago, Atlanta, Remote in the US, Canada", ["Seattle", "San Francisco", "New York", "Chicago", "Atlanta", "US", "Canada"], "remote"],
+    ["Hybrid in the US, Canada", ["US", "Canada"], "hybrid"],
+    ["Remote from the UK", ["UK"], "remote"],
+    ["Remote in the United Kingdom", ["United Kingdom"], "remote"],
+    ["Remote in the USA", ["USA"], "remote"],
+  ] as const)("drops the qualifier after a work-mode word: %s", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
+  });
+
+  it("never leaves a qualifier or stray separator on a live remote label", () => {
+    const live = [
+      "Remote in the US",
+      "Remote in the US, Canada",
+      "Seattle, San Francisco, New York, Chicago, Atlanta, Remote in the US, Canada",
+      "Remote from the UK",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/^(?:in|from|the)\s/i);
+        expect(label, raw).not.toMatch(/^[,;/–-]+|[,;/–-]+$/);
+      }
+    }
+  });
+
   it("aliases known names", () => {
     expect(parseGreenhouseLocation("Bangalore")).toEqual({ locations: ["Bengaluru"], workMode: "onsite" });
     expect(parseGreenhouseLocation("NYC")).toEqual({ locations: ["New York"], workMode: "onsite" });
