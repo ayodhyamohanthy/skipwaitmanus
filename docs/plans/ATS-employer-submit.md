@@ -402,3 +402,7 @@ candidate-facing job-board apply (it is the candidate's own application, not the
 - Repo context: `docs/plans/D-179-ats-referral-validation.md`, `shared/atsReferralProof.ts`,
   `server/careersSiteDetect.ts` and `server/boardDiscovery.ts` (existing Greenhouse/Lever/Ashby/Workable job-board
   detection, read-only job feeds), `docs/plans/DESK-strategy.md`.
+
+## Status
+
+- ATS-EMPLOYER-release: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-18 — branch `agent/queue/ats-employer-release` — build-ahead (D-315): dependency `ATS-EMPLOYER-ui` is not done and `ATS-EMPLOYER-contracts`/`-store`/`-greenhouse`/`-ashby`/`-submit` are not on main, so the switch flip, sandbox proof, captures and live readback cannot run yet; draft only, never landed or marked done until the dependencies land and the owner-reserved employer agreements/sandbox access exist.
