@@ -26147,6 +26147,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-599 CEO review (D-324/D-019/D-437/D-547): main CI run 50355643099 (ca8785c1c) failed e2e journeys on one test, e2e/referrer-search-release.e2e.ts:185 at :357, seeker-optin 390 axe target-size (serious) on button[aria-label=\"Let verified employees find me\"]; PR #3350 (P0-greenhouse-metadata-values, 88dd54751) fails the same one test and is blocked on it. Blocked report names the obscuring nodes as .h-9[data-testid=goal-credits-pill] and a[href] in the sticky header; scripts/liveQaA11y.mjs remeasureBottomBarTargets only clears the bottom bar, so scrollClearOfBar returns barOnly:false and keeps the finding. GoalShell.tsx:299 renders the header sticky top-0 h-14 (88px on phone while balanceError) with no marker and index.css:569 has scroll-padding-bottom only, no scroll-padding-top for the shell. Mark the top bar, expose its real height (56px; 88px while balanceError) and add scroll-padding-top scoped to html:has([data-goal-topbar]) so scrollIntoView and keyboard focus stop below the header; keep the bottom-bar rule. Do not relax axe tags, target-size, the e2e file or liveQaA11y.mjs. Red-first goalShell.focusClearance.test.tsx pins; focused tests, pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; required CI green with e2e journeys passing at 390, main CI green, then re-run PR #3350 e2e so P0-greenhouse-metadata-values lands. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking, copy or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-north-star-pct.md",
+      "syncedTo": "D-600",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-north-star-pct",
+      "title": "Admin D-018 baseline \"Referred within 7 days\" divides only by referred asks and includes asks outside the 28-day window: report the true share of window asks (D-038-B north star)",
+      "lane": "admin-north-star-pct",
+      "branch": "agent/queue/admin-north-star-pct",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-north-star-pct.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-600 CEO review (money and funnel numbers; D-018, D-038-B, D-153): GET /api/admin/flow-health baseline.referredWithin7DaysPct (server/flowBaseline.ts:136-149) divides referredWithin7DaysTotal by referredWithin7DaysCount, the count of requests with a Referred mark, not all asks, and increments the numerator before the week lookup so asks created outside the 28-day window count while the weekly table does not. The panel copy says Share of asks first marked Referred within 7 days of first visibility (GoalFlowBaselinePanel.tsx:48) and the client fixture shows 6 of 40 asks = 15 (flowHealth.goal.test.tsx:55,62). Fixture run on main 57d81b78b: 10 window asks with 2 referred within 7 days, 1 after 7 days and 7 never referred reports 67% vs true 20%; adding one 60-day-old ask visible in-window and marked 3 days later reports 75% vs 20%, weekly row 2/10. Compute numerator and denominator from window asks only (sum of weekly referredWithin7Days / sum of weekly asks), 0 when no asks; keep the weekly column, field type, schema, UI copy and every other metric unchanged; red-first server/flowBaseline.test.ts cases; admin readback after deploy; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
     }
   ]
 }
