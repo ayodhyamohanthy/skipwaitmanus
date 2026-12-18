@@ -56,6 +56,13 @@
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (a) { return a && a.verifiedCompanyAccess === true && a.workEmailDomain && a.codeRequired !== true ? fetch(inboxBundle, { credentials: "include" }) : null; })
             .catch(function () { return null; }) };
+        } else if (location.pathname === "/employer/billing" && localStorage.getItem("sw-signed-in") === "1") {
+          // PERF-employer-routes-lcp: /employer/billing's LCP is the spend record painted after these two reads;
+          // starting them here overlaps the 700 ms read with the app and sign-in loading. The server enforces
+          // the session; the page takes these answers once (fetchBillingState) and otherwise asks again.
+          window.__swEmployerBilling = { at: Date.now(),
+            account: fetch("/api/employer/account", { credentials: "include" }),
+            spend: fetch("/api/employer/spend-history", { credentials: "include" }) };
         }
       } catch (e) {}
     </script>

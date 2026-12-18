@@ -62,6 +62,17 @@ Red-first on the pre-fix `client/index.html`: the two font-wait tests failed (no
 
 A re-smoke of the guarded build at 390 and 1280 on `/how-to-ask-for-a-referral`, `/cancellations`, `/contact` and `/pt-br/como-escolher-plataforma-de-indicacoes` kept a single LCP entry per B sample (1712–1848 ms). Live font timing measured at 390/1280 ended the three used weights at 2.30–2.63 s and the unused 700 weight at 3.93–4.07 s; the guard keeps the 2.5 s timer from painting fallback text while that wait finishes, and the 1.8 s cap bounds a hanging font.
 
+## Post-deploy check and follow-up: brand fonts preloaded with the HTML
+
+`PR #3195` merged as `bb2f708ec`; main CI passed and Deploy Web (Cloudflare Pages) completed success. Two read-only live probes on `https://skipwait.me` at 390×844 and 1280×900 (all 9 routes, `scripts/liveQaNetwork.mjs` slow-4G):
+
+- On release `bb2f708ec`: 17/18 GREEN, every sample a single LCP entry. The one outlier was `/pt-br/como-escolher-plataforma-de-indicacoes` at 1280: first paint 4224 ms (slow font tail), still one LCP entry.
+- On the next main release `14c09a99`: 15/18 GREEN; three 1280 samples (`/how-to-ask-for-a-referral`, `/contact`, `/hi/job-referral-kaise-maange`) painted fallback text at 2780–3660 ms and then the rebuilt paragraph at 4940–5680 ms. Cause: the 1.8 s cap starts when the boot script runs, and when the font files take longer than that the cap reveals fallback text before they arrive, so the remount is larger again.
+
+Follow-up under the same row: `scripts/routePreload.ts` adds `brandFontPreloadLinks` and `withBrandFontPreloads`, which read the four Instrument Sans latin woff2 files from the Vite manifest's `index.html` assets and put `<link rel="preload" as="font" type="font/woff2" crossorigin>` in the `<head>` of every prerendered public/entry page (guides, policies, snapshots, entry pages; the landing pages keep their own SW font preloads and are unchanged). `scripts/prerender-public-pages.tsx` applies them to the public page, public snapshot and entry snapshot templates; `scripts/routePreload.test.ts` and `scripts/prerenderOutput.test.ts` pin the four links in weight order, no `.woff`/ext/other-family files, no duplicate links, and that the landing file is unchanged. The font files start downloading with the HTML instead of after the render-blocking CSS; the live head resources previously started them at 1.6–2.1 s.
+
+Focused tests `scripts/routePreload.test.ts` + `scripts/prerenderOutput.test.ts`: 82 pass; `pnpm check` passes; production build emits the four preload links on `how-to-ask-for-a-referral.html` and none on `index.html`. Local smoke at 390 and 1280 on `/how-to-ask-for-a-referral`, `/contact` and `/pt-br/como-escolher-plataforma-de-indicacoes`: fixed build single LCP entry 1508–1632 ms (was 1740–1848 ms before the preloads).
+
 ## Still unverified here
 
-Exact-head required CI, merge, deploy and the post-deploy live probe of the listed pages at 1280 and 390. No login, money, price, legal-text, service, secret, dependency, migration or API change.
+Exact-head required CI, merge and deploy for the preload follow-up, and a post-deploy live probe of the listed pages at 1280 and 390. No login, money, price, legal-text, service, secret, dependency, migration or API change.

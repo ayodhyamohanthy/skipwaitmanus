@@ -51,4 +51,4 @@ Commit/push `feat(account): add private referrer continuity controls`, update th
 
 ## Status
 
-D-057-referrer-continuity.ui: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — account/history/reset UI unbuilt; browser, provider and live acceptance remain unverified.
+D-057-referrer-continuity.ui: done — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 8b6b — 2026-12-18 — branch `agent/queue/d057-continuity-ui`; private aggregate history, purpose-bound password setter (`/reset-password` linking dispatch), Google return recovery/confirmation, personal-login and employment/gap sheets mounted behind `REFERRER_CONTINUITY_ENABLED`/`REFERRER_EMPLOYMENT_CHANGE_ENABLED` (both false), with AccountSection chosen-next-step selection (one black primary), GoalSettings linking-return section dispatch and GoalReferrerImpact gap/pre-step-up record; 34 continuity tests + settings/sign-in/boundary regressions pass, `pnpm check`/token audit/build clean, 21 local browser captures at 1280/390/320 in `design/goal-ui/captures/d057-continuity/account/`; real WorkOS/Google/inbox/MySQL acceptance and activation remain with QA/release.
