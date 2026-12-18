@@ -23898,8 +23898,8 @@
       "tier": 2,
       "lane": "perf-referrer-routes-lcp",
       "branch": "agent/queue/perf-referrer-routes-lcp",
-      "status": "todo",
-      "syncedTo": "D-560",
+      "status": "done",
+      "syncedTo": "D-569",
       "dependsOn": [],
       "owns": [
         "client/index.html",
