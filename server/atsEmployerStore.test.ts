@@ -8,6 +8,9 @@ import {
 } from "../drizzle/schema";
 import { createAtsCredentialVault, type AtsCredentialVault } from "./atsCredentialVault";
 import {
+  atsEmployerConnectionSchema, atsEmployerSubmissionConsentSchema, atsEmployerSubmissionReceiptSchema,
+} from "../shared/atsEmployerSubmit";
+import {
   ATS_SUBMISSION_LEASE_MS, AtsEmployerStoreError, atsSubmissionIdempotencyKeyHash,
   createAtsEmployerStore, type AtsEmployerProvider, type AtsEmployerStoreDb,
 } from "./atsEmployerStore";
@@ -107,6 +110,26 @@ describe("ATS-EMPLOYER-store schema declarations", () => {
       expect.objectContaining({ table: "atsEmployerSubmissions", column: "connectionId", referencedTable: "atsEmployerConnections", referencedColumn: "id" }),
       expect.objectContaining({ table: "atsEmployerSubmissions", column: "referralRequestId", referencedTable: "referralRequests", referencedColumn: "id" }),
     ]));
+  });
+
+  it("keeps store outputs compatible with the shared employer ATS contracts", async () => {
+    const f = fixture();
+    const connection = await withConnection(f);
+    expect(atsEmployerConnectionSchema.safeParse({
+      provider: connection.provider, workspaceId: connection.workspaceId, companyDomain: connection.companyDomain,
+      scopes: connection.scopes, consent: connection.consent, status: connection.status,
+      lastVerifiedAt: connection.lastVerifiedAt, credentialRef: connection.credentialRef,
+    }).success).toBe(true);
+    const submission = await f.store.createSubmission(submissionInput(connection.id));
+    expect(atsEmployerSubmissionConsentSchema.safeParse(submission.consent).success).toBe(true);
+    expect(atsEmployerSubmissionReceiptSchema.safeParse({
+      requestId: submission.requestId, connectionId: submission.connectionId, provider: submission.provider,
+      atsJobId: submission.atsJobId, atsCandidateId: submission.atsCandidateId,
+      atsApplicationId: submission.atsApplicationId, atsReferralId: submission.atsReferralId,
+      idempotencyKeyHash: submission.idempotencyKeyHash, fieldsDigest: submission.fieldsDigest,
+      state: submission.state, errorCode: submission.errorCode, attemptCount: submission.attemptCount,
+      createdAt: submission.createdAt, updatedAt: submission.updatedAt, sentAt: submission.sentAt,
+    }).success).toBe(true);
   });
 });
 

@@ -4385,7 +4385,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/VOUCH-evidence.md",
       "syncedTo": "D-572",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-storage",
       "title": "VOUCH-evidence storage: additive guarded migration for seekerVerifiedEmployers, seekerEmployerVerificationCodes, askPastEmployers and askEvidenceBriefs with Drizzle models, reconciliation, erasure and owner-scoped store (D-572)",
@@ -4407,7 +4407,7 @@
         "docs/plans/VOUCH-evidence.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Allocate the next free migration number against main and open branches (0171 expected on 18 Dec 2026); guarded additive four-table migration proven apply-twice with drift refusal and populated-legacy preservation, real-MySQL e2e, Drizzle models, SELECT-only schemaReconcile declarations and privacy-erasure removal. Owner-scoped store: atomic one-use verification code consume, attempt limit, app-clock expiry, max 5 employers per account and one per domain, request snapshot insert, brief row create/claim/read with bounded attempts. No HTTP route, UI, sign-in or money change."
+      "note": "Done — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 3c8e, 18 Dec 2026 (3a2f9c534, PR #3242): 0173_vouch_evidence.sql guarded additive four-table migration (seekerVerifiedEmployers, seekerEmployerVerificationCodes, askPastEmployers, askEvidenceBriefs; exact-shape/drift refusal, partial resume, apply-twice), Drizzle models and SELECT-only schemaReconcile declarations, owner-scoped server/vouchEvidenceStore.ts (keyed-hash one-use verification code with 5-attempt lock and app-clock 10-minute expiry, employer cap 5 and one row per domain, ordered send snapshots, brief create/claim/read/update with 3-attempt bound), privacy erasure of all four tables. Real-MySQL migration e2e 5/5 on MySQL 8.0.46, focused suites 211, pnpm check, token audit, migration lint, deploy-trigger check and migration-gate prepare (run 1 101 applied, run 2 0 applied, database ready) green; merged latest main 0162 e2e fix. No HTTP route, UI, money, sign-in, legal, env or dependency change; VOUCH_EVIDENCE_ENABLED stays false."
     },
     {
       "row": "ROADMAP",
@@ -4574,7 +4574,7 @@
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
       "epic": "FIRSTVISIT-fixes",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "ALERTS-channels-contracts"
       ],
@@ -4590,7 +4590,7 @@
         "docs/plans/ALERTS-channels.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-571, packet docs/plans/ALERTS-channels.md §3.6. Tier 1: allocate the next free drizzle/deploy number against main and open reservations at build time; add alertChannelDestinations (one per canonicalPersonId; encrypted destinationCiphertext, destinationLookup (HMAC lookup), destinationHint, channel enum slack/teams/whatsapp, isActive, verifiedAt, verificationCodeHash/expires/attempts/sentAt, timestamps; person RESTRICT/user CASCADE FKs; unique person, unique channel+lookup, index user) and alertChannelDeliveries (person, destination FK CASCADE, channel, utcDay CHAR(10), status leased/sent/failed/unknown, lease owner/expiry, attemptCount, sentAt, timestamps; unique person+utcDay, indexes destination and channel+sentAt). InnoDB/utf8mb4/utf8mb4_bin, caller-supplied timestamps, no CHECK, bind ENUMs, read-only parent/drift preflight, apply twice fresh/populated and rollback retains; no runtime or switch change."
+      "note": "D-571, packet docs/plans/ALERTS-channels.md §3.6. Tier 1: allocate the next free drizzle/deploy number against main and open reservations at build time; add alertChannelDestinations (one per canonicalPersonId; encrypted destinationCiphertext, destinationLookup (HMAC lookup), destinationHint, channel enum slack/teams/whatsapp, isActive, verifiedAt, verificationCodeHash/expires/attempts/sentAt, timestamps; person RESTRICT/user CASCADE FKs; unique person, unique channel+lookup, index user) and alertChannelDeliveries (person, destination FK CASCADE, channel, utcDay CHAR(10), status leased/sent/failed/unknown, lease owner/expiry, attemptCount, sentAt, timestamps; unique person+utcDay, indexes destination and channel+sentAt). InnoDB/utf8mb4/utf8mb4_bin, caller-supplied timestamps, no CHECK, bind ENUMs, read-only parent/drift preflight, apply twice fresh/populated and rollback retains; no runtime or switch change. Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (dd825d9f9): 0172_alert_channels.sql adds alertChannelDestinations and alertChannelDeliveries with read-only parent/drift preflight; e2e/alert-channels-migration.e2e.ts 6/6 on local MySQL 8 (fresh and populated apply-twice, exact columns/indexes/FKs/enums/defaults, cascade/restrict, parent/drift refusals); migration lint, deploy triggers, pnpm check, token audit, queue canonical, scope-check and build pass; merged main df9e7a2b5 (46ba278fe). Required CI and landing follow."
     },
     {
       "row": "ROADMAP",
@@ -6437,8 +6437,8 @@
       "tier": 2,
       "lane": "reach-dashboard",
       "branch": "agent/queue/reach-dashboard-acceptance",
-      "status": "todo",
-      "syncedTo": "D-533",
+      "status": "owner",
+      "syncedTo": "D-578",
       "dependsOn": [
         "REACH-backend",
         "REACH-ui",
@@ -6458,7 +6458,7 @@
         "docs/DECISIONS.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion. December 7 carrier recovery (D-200/D-373 (6), checked through D-478): agent/queue/reach-dashboard carries composed proof and this queue correction only; merging its PR is not feature completion. Remaining release work stays todo on agent/queue/reach-dashboard-release, pending REACH-ui completion and every existing release gate; collection remains off. D-450 (5) invite-count acceptance: D-532 (Dec 16) registers REACH-invite-contracts, REACH-invite-migration, REACH-invite-backend and REACH-invite-ui before this row and adds REACH-invite-ui to its dependencies; those children establish authoritative arrival times, canonical-person deduplication, channel coverage and both private weekly arrival counts before release/completion. Current strict search report/proof does not implement these counts; incomplete attribution is unavailable, never zero. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-533 (Dec 16): the D-532 decomposition PR #2704 merged from agent/queue/reach-dashboard-release, so this unfinished release row moves to absent fresh carrier agent/queue/reach-dashboard-acceptance under D-373 (6); all release acceptance (composed real-MySQL/browser proof, the invite children and REACH-ui, switch flip, canonical admin 1280/390 receipt and 24h scoped Sentry) remains todo there; collection remains off.",
+      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion. December 7 carrier recovery (D-200/D-373 (6), checked through D-478): agent/queue/reach-dashboard carries composed proof and this queue correction only; merging its PR is not feature completion. Remaining release work stays todo on agent/queue/reach-dashboard-release, pending REACH-ui completion and every existing release gate; collection remains off. D-450 (5) invite-count acceptance: D-532 (Dec 16) registers REACH-invite-contracts, REACH-invite-migration, REACH-invite-backend and REACH-invite-ui before this row and adds REACH-invite-ui to its dependencies; those children establish authoritative arrival times, canonical-person deduplication, channel coverage and both private weekly arrival counts before release/completion. Current strict search report/proof does not implement these counts; incomplete attribution is unavailable, never zero. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-533 (Dec 16): the D-532 decomposition PR #2704 merged from agent/queue/reach-dashboard-release, so this unfinished release row moves to absent fresh carrier agent/queue/reach-dashboard-acceptance under D-373 (6); all release acceptance (composed real-MySQL/browser proof, the invite children and REACH-ui, switch flip, canonical admin 1280/390 receipt and 24h scoped Sentry) remains todo there; collection remains off. D-578 (Dec 18, CEO review): the release proof is done (PR #3151 draft, green CI) and the row is parked at owner for the one owner-reserved Privacy sentence in packet §6a (count a company pick, the 8-day daily signed-in searcher code, the 90-day invitation-arrival note); on the owner's yes the sentence goes into client/src/pages/TrustPrivacy.tsx §05 in PR #3151 and the row lands on green required CI; a no or edit changes only the wording; rollback stays REACH_TELEMETRY_ENABLED = false.",
       "epic": "ROADMAP"
     },
     {
@@ -15964,7 +15964,7 @@
       "lane": "design-core",
       "branch": "agent/queue/d048-k-kit-layer",
       "status": "todo",
-      "syncedTo": "D-466",
+      "syncedTo": "D-579",
       "dependsOn": [
         "D-048-K-home",
         "D-048-K-sign-in",
@@ -16049,7 +16049,7 @@
         "client/src/pages/sessionsPanel.test.tsx",
         "server/talentConsent.test.ts"
       ],
-      "note": "Last retirement row (D-332; the split's D-048-K-kit, registered at last). Lands only when every D-048-K row is done and a repository search shows no import of client/src/components/kit and no goalSurfaceOn call outside the flag module. Then the kit folder, kit.css, the Kit v4 token block above the phase-2 marker in index.css and the flag module go, and the token audit's legacy rules with them. Shell parts (AccountMenu, NotificationBell, BetaNotice, CookieConsent) belong to D-048-F-shell-parts, which waits for the owner; this row cannot finish before that row does if those parts still import the kit. The flags-on CI build step keeps working with the module gone (an unused env value); removing that step is a workflow edit this row does not make. D-346 (2) (Nov 16): this row depends on the employer retirement rows, so it follows them after the launch set. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition. Dec 4 2026 (Claude Code · 1239): the importer inventory in the packet (section 'D-048-K-kit: importer inventory') deleted the dead importers and unreachable kit bodies, and registered one follow-up row per remaining live importer (D-048-K-kit-saved-alerts, -request-states, -claimed-review, -privacy-link, -plans-legacy, -company-claim-signin), now dependencies of this row; decisions D-417 to D-466 were checked and none changes this row's scope. The layer deletion itself still owes: index.css's kit.css import and Kit v4 token block (consumed by components/ui and the legacy wrapper variants), client/src/test/goalPageContract.ts's kit.css class check, kitCssOverrides.test.ts, and the flag module with routeSurface.ts (ErrorBoundary/PwaStatus pick their legacy variant on routes whose surface is not in RELEASED, including the in-place queue/ask/company routes). Fresh branch (Dec 4 2026, D-189 and D-373 (6) precedent): partial PR #1656 merged from agent/queue/d048-k-kit, so the picker read this todo row as landed and its dependents (D-048-dark-mode) as unblocked. The layer deletion continues on agent/queue/d048-k-kit-layer; the scope, dependencies, tier and queue position are unchanged, and the old branch is history.",
+      "note": "Last retirement row (D-332; the split's D-048-K-kit, registered at last). Lands only when every D-048-K row is done and a repository search shows no import of client/src/components/kit and no goalSurfaceOn call outside the flag module. Then the kit folder, kit.css, the Kit v4 token block above the phase-2 marker in index.css and the flag module go, and the token audit's legacy rules with them. Shell parts (AccountMenu, NotificationBell, BetaNotice, CookieConsent) belong to D-048-F-shell-parts, which waits for the owner; this row cannot finish before that row does if those parts still import the kit. The flags-on CI build step keeps working with the module gone (an unused env value); removing that step is a workflow edit this row does not make. D-346 (2) (Nov 16): this row depends on the employer retirement rows, so it follows them after the launch set. D-349 (launch mode, Nov 16): no 7-day soak. This row may land as soon as its release row is done. The soak returns when the owner announces launch or the first real user signs up. D-370 (4) launch hold satisfied: BANDED-release PR #1664 merged as b54c03eb5 on Nov 27; restored to todo on Nov 30 (the Nov 28 receipt reopened only D-388's eight rows), preserving queue order, branch, claims, dependencies and every release/parity condition. Dec 4 2026 (Claude Code · 1239): the importer inventory in the packet (section 'D-048-K-kit: importer inventory') deleted the dead importers and unreachable kit bodies, and registered one follow-up row per remaining live importer (D-048-K-kit-saved-alerts, -request-states, -claimed-review, -privacy-link, -plans-legacy, -company-claim-signin), now dependencies of this row; decisions D-417 to D-466 were checked and none changes this row's scope. The layer deletion itself still owes: index.css's kit.css import and Kit v4 token block (consumed by components/ui and the legacy wrapper variants), client/src/test/goalPageContract.ts's kit.css class check, kitCssOverrides.test.ts, and the flag module with routeSurface.ts (ErrorBoundary/PwaStatus pick their legacy variant on routes whose surface is not in RELEASED, including the in-place queue/ask/company routes). Fresh branch (Dec 4 2026, D-189 and D-373 (6) precedent): partial PR #1656 merged from agent/queue/d048-k-kit, so the picker read this todo row as landed and its dependents (D-048-dark-mode) as unblocked. The layer deletion continues on agent/queue/d048-k-kit-layer; the scope, dependencies, tier and queue position are unchanged, and the old branch is history. D-579 (Dec 18, CEO review): the blocked report is cleared; the row stays todo at P3 with its existing dependsOn (the five unfinished kit retirement rows D-048-K-kit-saved-alerts, -request-states, -privacy-link, -plans-legacy and -company-claim-signin plus the other D-048-K rows); the picker hands it out only as build-ahead when nothing else is free (D-315), never for review or landing before every dependency is done (D-134).",
       "epic": "D-048-p3"
     },
     {
@@ -20094,8 +20094,8 @@
       "tier": 1,
       "lane": "d057-continuity-ui",
       "branch": "agent/queue/d057-continuity-ui",
-      "status": "todo",
-      "syncedTo": "D-553",
+      "status": "done",
+      "syncedTo": "D-570",
       "dependsOn": [
         "D-057-referrer-continuity.integration"
       ],
@@ -20121,7 +20121,11 @@
         "client/src/pages/goal/sign-in/GoalResetPassword.tsx",
         "design/goal-ui/captures/d057-continuity/account/**",
         "docs/plans/D-057-referrer-continuity-ui.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/pages/goal/settings/GoalSettings.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "Parent section 4, ui packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change.",
       "priority": "P1",
@@ -24348,7 +24352,7 @@
       "tier": 2,
       "lane": "perf-employer-routes-lcp",
       "branch": "agent/queue/perf-employer-routes-lcp",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-569",
       "dependsOn": [],
       "owns": [
@@ -24366,8 +24370,11 @@
         "client/src/pages/goal/employer/GoalEmployerOpportunities.tsx",
         "client/src/pages/goal/employer-talent/GoalEmployerTalent.tsx",
         "client/src/pages/goal/employer-billing/GoalEmployerBilling.tsx",
+        "client/src/pages/goal/employer-billing/employerBillingData.ts",
+        "client/src/pages/goal/employer-billing/employerBillingPrefetch.test.ts",
         "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
         "docs/plans/QUALITY-ten.md",
+        "docs/qa/perf-employer-routes-lcp.md",
         "design/goal-ui/captures/quality-employer/**"
       ],
       "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Clean slow-4G probe run 50175794871 on release bb4cc39f measured signed-in employer routes over the 4000 ms LCP budget at 390/1280: /employer/talent 4312/4184 ms, /employer/billing 4960/4944 ms, /employer/opportunities 4348/4124 ms, /post-opportunity 5152/4960 ms; /employer LCP is 1268/1264 ms but that paint is the loading skeleton and the account heading/real numbers first paint at 5626/5142 ms. Evidence design/goal-ui/captures/quality-employer/a11y-20261218/route-timing.json and PROOF.md. Reproduce each slice with a paired local slow-4G A/B at 390 and 1280 on a production build before changing code; if a route does not reproduce, record the paired evidence and change no code for it. Where it reproduces, make the smallest change that brings LCP to <= 4000 ms without changing what an employer sees, using the existing scripts/routePreload.ts schema and scripts/prerender-public-pages.tsx shell/preload output. Acceptance: paired A/B evidence for each route in docs/qa/, focused route-preload/prerender tests, required CI green on the exact head, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change.",
@@ -24895,7 +24902,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-556",
+      "syncedTo": "D-577",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -24913,9 +24920,19 @@
         "server/referHandoffRoutes.test.ts",
         "client/src/components/referrer-review/Handoff.tsx",
         "docs/plans/FEATURE-map-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/_core/index.ts",
+        "server/referrerSessionGate.ts",
+        "server/referrerSessionGate.test.ts",
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "client/src/components/referrer/claimedReview.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/components/referrer-review/handoff.test.tsx",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/SYSTEM_MAP.md",
+        "design/goal-ui/captures/refer-handoff/**"
       ],
-      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547). D-577 unblock: owns widened for the mount/wiring slice (server/_core/index.ts, server/referrerSessionGate.ts + test, client/src/components/referrer/ClaimedReview.tsx + test, goalBoundary.test.ts, handoff.test.tsx, GOAL_UI_COVERAGE.md, SYSTEM_MAP.md, design/goal-ui/captures/refer-handoff/**); branch-only REFER-handoff-wire is closed as carried here; mount, gate, 10/10 evidence and switch flip after proof remain."
     },
     {
       "row": "ROADMAP",
@@ -25424,7 +25441,7 @@
       "tier": 3,
       "lane": "invite-entry-clarity",
       "branch": "agent/queue/invite-entry-clarity",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-569",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -25460,7 +25477,10 @@
         "client/src/components/assistants/format.test.ts",
         "client/src/components/developers/mcpTools.ts",
         "client/src/components/developers/mcpTools.test.ts",
-        "docs/plans/COPY-referral-words.md"
+        "docs/plans/COPY-referral-words.md",
+        "client/src/pages/explore/ask.pinnedWork.test.tsx",
+        "client/src/pages/plans.goLive.test.tsx",
+        "design/goal-ui/captures/copy-referral-words/**"
       ],
       "note": "D-554 (D-173, D-180, D-153; synced to D-569). Live phone 393x852 on 17 Dec 2026: /explore 'You see their answer in My asks.' against its 'My referrals' nav; /ask 'this ask'/'travel with this ask'/'your next ask' before pay; /skippy 'Use it for this ask' and 'Track it under My asks'; plans coverage block 'see this ask'; assistant/MCP 'Drafted an ask'/'attach to an ask'. Replace the noun ask with referral request and My asks with My referrals; keep asking verbs (D-562 makes 'Ask for a referral' the one job-row action), internal identifiers and the Ask.tsx sent copy (owned by FIRSTVISIT-polish, shared file D-309/D-314). Update copy pins red-first; no money/price/legal/login/privacy/identity/route/switch/dependency change and no referral promise (D-323). Live proof after deploy."
     },
@@ -25610,7 +25630,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-location-default-timeout.md",
       "syncedTo": "D-573",
-      "status": "todo",
+      "status": "done",
       "tier": 2,
       "id": "EXPLORE-location-default-timeout",
       "title": "`/explore` signed-in QA console error: the optional country-default lookup settles a timeout or failed response as no default, never a React Query error (D-514, D-409)",
@@ -25624,6 +25644,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-573. Recurring signed-in live QA console error on seeker /explore at 1280: [API Query Error] TimeoutError: signal timed out (#3227 run 50263601313, earlier #2555 and #2551; each auto-closed on a later passing run). useDefaultedPreferredLocation bounds /api/locations/default with AbortSignal.timeout(2500); a timeout, non-ok response or malformed body must settle as { place: null }, never a cached query error logged by main.tsx. Red-first tests in useLocationDefault.test.tsx; no UI, timeout, API, dependency or schema change. Never a closing keyword for any issue."
+    },
+    {
+      "id": "FIX-red-main-install-bar-shown",
+      "title": "Red main 95bc74cf: the install bar test asserts its shown event before the passive effect can run",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-install-bar-shown.md",
+      "tier": 2,
+      "lane": "fix-red-main-install-bar-shown",
+      "branch": "agent/queue/fix-main-95bc74cf",
+      "status": "todo",
+      "syncedTo": "D-575",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/install/installBar.test.tsx",
+        "scripts/e2e-server.mjs",
+        "scripts/e2eServerBase.test.ts",
+        "scripts/migrationGateCleanup.test.ts",
+        "docs/plans/FIX-red-main-install-bar-shown.md"
+      ],
+      "note": "Main CI run 50284683329 (95bc74cf1) failed unit shard 2/3 at installBar.test.tsx:270: trackClarityEvent('install_bar_shown') was asserted right after findByRole found the bar, before the passive useEffect; the test passes locally 17/17 including eight parallel runs. Previous green main run 50281549350 was on 163136fd4 and the only commits between are docs-only PR #3254. Fix on the picker red-main lock branch, PR #3261: the assertion waits for the passive effect with waitFor; test-only, no product code. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-0162-deploy-owned was; no owner-direct label or bypass. After merging moved main 8bd500659, 0173's strict gate failed e2e (ERROR 3141 at line 171) because the PR merge-base schema now carries the four vouch tables; the same PR adds them to DEPLOY_OWNED_TABLES (BUG-2366, as 0162 was) with the e2eServerBase and migrationGateCleanup pins, and accepts the backticked table names that pin's reader now parses.",
+      "epic": "ROADMAP"
     }
   ]
 }

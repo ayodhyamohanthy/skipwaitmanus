@@ -10,9 +10,9 @@ import { DeleteObjectCommand, HeadObjectCommand, S3Client } from "@aws-sdk/clien
 import { WorkOS } from "@workos-inc/node";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
-  accountPreferences, askDrafts, assistantConnections, assistantTokens, atsEmployerConnections, atsEmployerSubmissions, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
+  accountPreferences, askDrafts, askEvidenceBriefs, askPastEmployers, assistantConnections, assistantTokens, atsEmployerConnections, atsEmployerSubmissions, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
   feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
-  preAcceptQuestionOutbox, preAcceptQuestions, referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts, referralProofLinks, wallReferrerLinks,
+  preAcceptQuestionOutbox, preAcceptQuestions, referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerEmployerVerificationCodes, seekerJobAlerts, seekerVerifiedEmployers, referralProofLinks, wallReferrerLinks,
   userFeedback, userFollows, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
   webPushSubscriptions, workEmailOtpReceipts,
 } from "../drizzle/schema";
@@ -384,6 +384,10 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
             )),
           ] : []),
           await tx.delete(workEmailOtpReceipts).where(inArray(workEmailOtpReceipts.userId, owned)),
+          // VOUCH-storage (D-572): verified past employers and pending verification codes (including
+          // every raw email address) go with the account. Request-scoped snapshots and briefs follow below.
+          await tx.delete(seekerVerifiedEmployers).where(inArray(seekerVerifiedEmployers.userId, owned)),
+          await tx.delete(seekerEmployerVerificationCodes).where(inArray(seekerEmployerVerificationCodes.userId, owned)),
           // D-473: supply reward grants link the inviter and the invited employee; an erased person's
           // grant rows go on either side. Ledger audit rows stay untouched.
           await tx.delete(supplyRewardGrants).where(or(
@@ -405,6 +409,7 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           })() : []),
           // D-179/D-475: proof receipts are bound to the erased person's referral requests; remove them
           // with the profile data. No ledger, transition or request row is touched.
+          // VOUCH-storage (D-572): past-employer snapshots and AI-brief rows follow their request too.
           // ATS-EMPLOYER-store (D-179/D-553): submission receipts and their consent records follow the request.
           ...(await (async () => {
             const ownedRequests = await tx.select({ id: referralRequests.id }).from(referralRequests)
@@ -414,6 +419,8 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
             return [
               await tx.delete(atsReferralProofs).where(inArray(atsReferralProofs.referralRequestId, requestIds)),
               await tx.delete(atsEmployerSubmissions).where(inArray(atsEmployerSubmissions.referralRequestId, requestIds)),
+              await tx.delete(askPastEmployers).where(inArray(askPastEmployers.referralRequestId, requestIds)),
+              await tx.delete(askEvidenceBriefs).where(inArray(askEvidenceBriefs.referralRequestId, requestIds)),
             ];
           })()),
           // ATS-EMPLOYER-store (D-179/D-553): a connection the erased person created carries their
