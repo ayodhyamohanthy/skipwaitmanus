@@ -49,6 +49,19 @@ const HEALTH = {
   coverageGaps: [{ companyDomain: "acme.example", waitingRequests: 11, verifiedCoverage: 1 }, { companyDomain: "wipro.example", waitingRequests: 6, verifiedCoverage: 0 }],
   instrumentation: { uploadedDocuments: 340, recordedFailures: 9 },
 };
+const ACTIVATION = {
+  windowDays: 30,
+  generatedAt: "2026-09-02T06:15:00.000Z",
+  steps: [
+    { key: "visit", label: "Visited the site", measured: false, count: null, conversionPct: null },
+    { key: "sign_in", label: "Signed in", measured: true, count: 5, conversionPct: null },
+    { key: "ask_drafted", label: "Drafted a request", measured: false, count: null, conversionPct: null },
+    { key: "request_sent", label: "Request sent", measured: true, count: 4, conversionPct: 80 },
+    { key: "seen_by_referrer", label: "Seen by a verified referrer", measured: true, count: 3, conversionPct: 75 },
+    { key: "accepted", label: "Accepted", measured: true, count: 2, conversionPct: 67 },
+    { key: "referred", label: "Referred", measured: true, count: 1, conversionPct: 50 },
+  ],
+};
 const BASELINE = {
   windowDays: 28,
   generatedAt: "2026-09-02T06:15:00.000Z",
@@ -315,6 +328,42 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     fireEvent.click(signIn);
     expect(authState.openSignIn).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows the activation funnel counts, conversion shares and the honest not-measured steps", async () => {
+    stub({ health: reply({ health: { ...HEALTH, activationFunnel: ACTIVATION }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
+    const section = within(heading.closest("section") as HTMLElement);
+    expect(section.getByText(/Last 30 days, counted from existing server rows and auth events/)).toBeTruthy();
+    const table = within(section.getByRole("region", { name: "Activation funnel" }));
+    expect(table.getByText("Signed in")).toBeTruthy();
+    expect(table.getByText("Request sent")).toBeTruthy();
+    expect(table.getByText("Seen by a verified referrer")).toBeTruthy();
+    expect(table.getByText("Accepted")).toBeTruthy();
+    expect(table.getByText("Referred")).toBeTruthy();
+    expect(table.getAllByText("Not measured")).toHaveLength(2);
+    expect(table.getAllByText("Not measured server-side")).toHaveLength(2);
+    expect(table.getByText("80%")).toBeTruthy();
+    expect(table.getByText("75%")).toBeTruthy();
+    expect(table.getByText("67%")).toBeTruthy();
+    expect(table.getByText("50%")).toBeTruthy();
+    expect(section.getByText(/Conversion is the share of the previous measured step/)).toBeTruthy();
+  });
+
+  it("shows the honest empty activation funnel and hides the panel when the server did not measure it", async () => {
+    const empty = {
+      ...ACTIVATION,
+      steps: ACTIVATION.steps.map(step => step.measured ? { ...step, count: 0, conversionPct: null } : step),
+    };
+    stub({ health: reply({ health: { ...HEALTH, activationFunnel: empty }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/No sign-in or request was recorded in this window yet/)).toBeTruthy();
+    cleanup();
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.queryByRole("heading", { name: "Activation funnel" })).toBeNull();
   });
 
   it("shows the sign-in code step counts when the server measured them, and hides the panel when absent", async () => {
