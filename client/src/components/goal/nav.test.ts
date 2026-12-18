@@ -3,15 +3,24 @@ import { describe, expect, it } from "vitest";
 import { GOAL_NAV, goalNavFor } from "./nav";
 
 describe("goal nav", () => {
-  it("names exactly find, asks, queue and inbox", () => {
-    expect(Object.keys(GOAL_NAV).sort()).toEqual(["asks", "find", "inbox", "queue"]);
+  it("names exactly find, wall, asks, queue and inbox", () => {
+    expect(Object.keys(GOAL_NAV).sort()).toEqual(["asks", "find", "inbox", "queue", "wall"]);
   });
 
-  it("points at the four existing routes", () => {
+  it("points at the five existing routes", () => {
     expect(GOAL_NAV.find.href).toBe("/explore");
     expect(GOAL_NAV.asks.href).toBe("/requests");
     expect(GOAL_NAV.queue.href).toBe("/queue");
     expect(GOAL_NAV.inbox.href).toBe("/inbox");
+    expect(GOAL_NAV.wall.href).toBe("/wall");
+  });
+
+  // WALL-front (D-568 (3)(d), D-569): /wall is "Referrals offered" in the main navigation.
+  it("names the wall destination Referrals offered for every signed-in person", () => {
+    expect(GOAL_NAV.wall.label).toBe("Referrals offered");
+    expect(GOAL_NAV.wall.railLabel).toBe("Referrals offered");
+    expect(goalNavFor(false).map(item => item.id)).toContain("wall");
+    expect(goalNavFor(true).map(item => item.id)).toContain("wall");
   });
 
   it("keeps Impact out of the nav (comp placement, D-071)", () => {
@@ -26,7 +35,7 @@ describe("goal nav", () => {
   });
 
   it("adds the referral queue only for a verified referrer", () => {
-    expect(goalNavFor(false).map(item => item.id)).toEqual(["find", "asks", "inbox"]);
-    expect(goalNavFor(true).map(item => item.id)).toEqual(["find", "asks", "queue", "inbox"]);
+    expect(goalNavFor(false).map(item => item.id)).toEqual(["find", "wall", "asks", "inbox"]);
+    expect(goalNavFor(true).map(item => item.id)).toEqual(["find", "wall", "asks", "queue", "inbox"]);
   });
 });

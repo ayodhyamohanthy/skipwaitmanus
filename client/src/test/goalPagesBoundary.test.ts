@@ -132,6 +132,10 @@ const AUDITED: AuditEntry[] = [
   { file: "components/offers/referrerSearchModel.ts", kind: "behavior-only", reason: "RSEARCH-seeker-ui pure profile draft and snapshot model, no JSX or className" },
   { file: "components/offers/FindMeOptIn.tsx", kind: "goal-styled", reason: "RSEARCH-seeker-ui seeker opt-in, approved snapshot and exclusions: Goal primitives and goal tokens only, no kit/ui imports; mounted by FindMeToggle in goal settings" },
   { file: "components/offers/FindMeInterests.tsx", kind: "goal-styled", reason: "RSEARCH-seeker-ui anonymous interests list with quote and resume choice: Goal primitives and goal tokens only, no kit/ui imports; mounted by FindMeToggle in goal settings" },
+  // WALL-front (D-568 (3)(d), D-569): the public wall's filters and live referral drives.
+  { file: "components/wall-front/wallFront.ts", kind: "behavior-only", reason: "WALL-front (D-568) public wall contracts, filters, JSON-LD and read helpers, no JSX or className" },
+  { file: "components/wall-front/WallFilterBar.tsx", kind: "goal-styled", reason: "WALL-front (D-568) company, role and location filters; GoalField, GoalTextInput and GoalButton with goal tokens only, no kit/ui imports; mounted only by the moved goal /wall" },
+  { file: "components/wall-front/WallDrivesSection.tsx", kind: "goal-styled", reason: "WALL-front (D-568/D-569) live referral drive cards linking to /drive/:driveSlug; GoalButton, GoalVerifiedMark and goal tokens only, no kit/ui imports; mounted only by the moved goal /wall" },
 ];
 
 type Read = (file: string) => string | null;
