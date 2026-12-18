@@ -128,6 +128,7 @@ export const LANDING_ES: LandingContent = {
     h1Sr: "la empresa donde quieres entrar. Los logotipos de empresas de abajo son ilustrativos.",
     wordmarks: ["stripe", "openai", "coinbase", "pinterest"],
     slotUnknownCompany: "esa empresa",
+    slotNeutralCompany: "la empresa donde quieres entrar",
     barModeLabel: "Lo que tienes",
     barLinkTab: "Enlace del empleo",
     barSearchTab: "Buscar",

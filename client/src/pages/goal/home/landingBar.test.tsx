@@ -280,12 +280,13 @@ describe("a pasted link's company in the heading (D-508 (2))", () => {
     expect(container.querySelector('[data-testid="landing-bar-link-ready"]')?.textContent).toBe("Link ready");
   });
 
-  it("gives the slot back to the rotating wordmarks when the bar is emptied", () => {
+  it("gives the slot back to its neutral default when the bar is emptied", () => {
     const { container, type } = mount();
     type(GREENHOUSE);
     type("");
     expect(heading(container)).toBe(GLOBAL_LANDING.h1Sr);
-    expect(slot(container)?.querySelector(".sw-company-wordmark.sw-active")?.getAttribute("data-company")).toBe(GLOBAL_LANDING.wordmarks[0]);
+    expect(slot(container)?.querySelector(".sw-company-wordmark.sw-active")).toBeNull();
+    expect(slot(container)?.querySelector('[data-testid="hero-company-name"]')?.textContent).toBe(GLOBAL_LANDING.slotNeutralCompany);
     expect(container.querySelector('[data-testid="landing-globe-pick"]')).toBeNull();
   });
 
