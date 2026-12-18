@@ -43,7 +43,7 @@ function setOffline() {
   window.dispatchEvent(new Event("offline"));
 }
 
-type HomeStub = { verified?: boolean; paused?: boolean; reverifyDays?: number; fresh?: unknown[]; neverReviewed?: boolean | null; areas?: string[]; capacity?: number; notifyNewAsk?: boolean; atCapacity?: boolean; allocated?: number; domain?: string; companyName?: string | null; openReferralsAvailable?: boolean };
+type HomeStub = { verified?: boolean; paused?: boolean; reverifyDays?: number; fresh?: unknown[]; neverReviewed?: boolean | null; areas?: string[]; capacity?: number; notifyNewAsk?: boolean; atCapacity?: boolean; allocated?: number; domain?: string; companyName?: string | null; openReferralsAvailable?: boolean; referrerSearchAvailable?: boolean };
 function stubHome(options: HomeStub = {}) {
   const now = Date.now();
   const preferences = { referralCapacity: options.capacity ?? 3, preferAreas: options.areas ?? ["Design"], preferLevels: [], referrerVisibility: "anon", notifyNewAsk: options.notifyNewAsk ?? true, paused: options.paused ?? false };
@@ -53,7 +53,8 @@ function stubHome(options: HomeStub = {}) {
       const domain = options.domain ?? "wipro.com";
       const companyName = options.companyName === undefined ? "Wipro" : options.companyName;
       const openReferrals = options.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: options.openReferralsAvailable };
-      return ok(options.verified === false ? { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } : { verifiedCompanyAccess: true, workEmailDomain: domain, companyName, companyInitials: companyName ? "W" : null, ...openReferrals });
+      const referrerSearch = options.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: options.referrerSearchAvailable };
+      return ok(options.verified === false ? { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } : { verifiedCompanyAccess: true, workEmailDomain: domain, companyName, companyInitials: companyName ? "W" : null, ...openReferrals, ...referrerSearch });
     }
     if (path.includes("/api/open-referrals/referrer/cards")) return ok({ companySlug: "wipro", companyName: "Wipro", cards: [], nextCursor: null });
     if (path.endsWith("/referrer/thank-yous")) return ok({ thankYous: [], total: 0 });
@@ -219,6 +220,33 @@ describe("Goal /referrer-home", () => {
     renderWithQuery(<ReferrerHome />);
     expect(await screen.findByTestId("open-candidates")).toBeTruthy();
     await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => String(path).includes("/api/open-referrals/referrer/cards"))).toBe(true));
+  });
+
+  // BUG-3347 (live QA): the demo/sandbox referrer is verified but the candidate-search routes answer 403 by design.
+  // The home must mount no entry and make no aggregate request unless the server grants availability.
+  it("does not request candidate search for a verified demo referrer the server says cannot use it (BUG-3347)", async () => {
+    const fetchMock = stubHome({ verified: true, domain: "reviewer.skipwait.me", companyName: null, referrerSearchAvailable: false });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Referral requests waiting for your review")).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => String(path).includes("/company-referrals/access"))).toBe(true));
+    expect(fetchMock.mock.calls.some(([path]) => String(path).includes("/referrer-search/aggregate"))).toBe(false);
+    expect(screen.queryByTestId("find-candidates-entry")).toBeNull();
+  });
+
+  it("does not request candidate search when the server has not granted availability", async () => {
+    const fetchMock = stubHome({ verified: true });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Referral requests waiting for your review")).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => String(path).includes("/company-referrals/access"))).toBe(true));
+    expect(fetchMock.mock.calls.some(([path]) => String(path).includes("/referrer-search/aggregate"))).toBe(false);
+    expect(screen.queryByTestId("find-candidates-entry")).toBeNull();
+  });
+
+  it("requests candidate search once the server grants availability", async () => {
+    const fetchMock = stubHome({ verified: true, referrerSearchAvailable: true });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByTestId("find-candidates-entry")).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => String(path).includes("/referrer-search/aggregate"))).toBe(true));
   });
 
   it("keeps requests behind work-email sign-in via the referrer OTP href; only the public passkey availability probe runs", () => {
