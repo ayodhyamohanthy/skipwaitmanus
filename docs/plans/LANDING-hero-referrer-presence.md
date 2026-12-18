@@ -83,4 +83,4 @@ switch, schema, migration or legal-text change; the owner-approved hero wording 
 
 ## Status
 
-- LANDING-hero-referrer-presence: registered — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-18 — row registered by D-592 (CEO review); live hero names stripe/openai/coinbase/pinterest while all four answer `referrerPresence: none`; presence-gated wordmarks, neutral slot text and live readback pending.
+- LANDING-hero-referrer-presence: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-18 — branch agent/queue/hero-referrer-presence
