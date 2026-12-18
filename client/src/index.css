@@ -598,6 +598,10 @@ html.sw-static-shell-visible #sw-static-shell { display: block; min-height: 100d
 .g-scope { color-scheme: light; font-family: var(--g-font-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 .g-scope :is(h1, h2, h3, h4, p) { font-family: revert-layer; font-weight: revert-layer; letter-spacing: revert-layer; }
 .g-scope :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible { outline: none; box-shadow: var(--g-focus-ring); }
+/* Toast focus rings appear at once: Sonner transitions box-shadow over 200 ms, so a keyboard focus measured on its first frame showed a transparent ring (BUG-3109). */
+.g-scope [data-sonner-toast]:focus-visible,
+.g-scope [data-sonner-toast][data-styled='true'] [data-button]:focus-visible,
+.g-scope [data-sonner-toast][data-styled='true'] [data-close-button]:focus-visible { box-shadow: var(--g-focus-ring); transition: none; }
 .g-scope .g-focus-inner:focus-visible { box-shadow: none; }          /* only for a field drawn inside a card that rings via :focus-within (find-a-referral.css:91,94). Same specificity (0,3,0) as the rule above, so it MUST stay after it. */
 .g-scope :is(input, textarea) { caret-color: var(--g-ink); }
 .g-scope :is(a, button) { transition-timing-function: revert-layer; }

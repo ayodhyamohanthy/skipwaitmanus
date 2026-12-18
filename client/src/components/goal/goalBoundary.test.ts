@@ -121,10 +121,18 @@ MOVED_SURFACES.add("components/referrer-record/ReferrerRecordSections.tsx");
 // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match, new and goal-native,
 // mounted only by the claimed review card.
 MOVED_SURFACES.add("components/referrer-review/FitPacket.tsx");
+// REFER-portal-kit (D-556): the accepted packet's copy-all block and honest email line, new and goal-native,
+// mounted only by the referral packet in the moved referrer conversation.
+MOVED_SURFACES.add("components/referrer-review/PortalKit.tsx");
 // PITCH-card (D-556): the seeker's referral-ready pitch card editor and its fields, new and goal-native,
 // mounted only by the moved Ask page and AskDrawer beside the pitch builder.
 MOVED_SURFACES.add("components/pitch-card/PitchCardPanel.tsx");
 MOVED_SURFACES.add("components/pitch-card/PitchCardFields.tsx");
+// WALL-refer-from-careers (D-568): new goal-native "Roles you refer for" panel, mounted only by the moved
+// GoalReferrerHome and GoalReferrerSetup pages.
+MOVED_SURFACES.add("components/wall-picks/WallCareersPicksPanel.tsx");
+MOVED_SURFACES.add("components/wall-picks/WallPolicyGate.tsx");
+MOVED_SURFACES.add("components/wall-picks/WallCareerJobRow.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

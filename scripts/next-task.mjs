@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, eligibleBugIssue, emptyLandingOf, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
   landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
@@ -1703,6 +1703,23 @@ async function runCommand(args) {
       if (!role) fail("external provenance is unsupported for this picked stage");
       const route = routeIdentity(provenance.registry, args.provenance, who, pick.task.id, role);
       if (!route.ok) fail(route.reason);
+    }
+    // PICKER-bug-issue-claim-reread (D-324, D-409): the live QA closer closes issues after this run's
+    // open-issue snapshot was read, and a closed issue gets no dispatch. Re-read the live issue now;
+    // if it is no longer open eligible work, re-pick inside this bounded loop and push no claim for it.
+    // An unreadable re-read fails closed: no claim marker is written.
+    if (CLAIMABLE.includes(pick.kind) && pick.task?.bugIssue === true && Number.isSafeInteger(pick.task.issueNumber)) {
+      let liveIssue;
+      try {
+        liveIssue = await github(doc.repo, `/issues/${pick.task.issueNumber}`);
+      } catch (error) {
+        if (error instanceof GithubRateLimitError) throw error;
+        fail(`STOP: could not re-read issue #${pick.task.issueNumber} before claiming it (${error?.message ?? String(error)}); nothing was claimed; run again when GitHub answers`, 2);
+      }
+      if (!eligibleBugIssue(liveIssue)) {
+        console.error(`next-task: issue #${pick.task.issueNumber} is no longer open ${pick.task.issueKind ?? "bug"} work (attempt ${attempt}); picking again`);
+        continue;
+      }
     }
     // D-324 / PICKER-claim-race-reread: a rival's claim on the picked task is a lost race, not a
     // snapshot dead end. Re-pick inside this bounded loop; churn on any other scoped ref keeps the
