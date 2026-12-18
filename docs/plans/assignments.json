@@ -24887,6 +24887,34 @@
         "design/goal-ui/captures/invite-entry-clarity/**"
       ],
       "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §INVITE-entry-clarity. On /r the offline banner is present but the inline message says 'Try again in a moment.' Give reconnect-specific guidance without treating permanent states as retryable. Show 'Remote' instead of 'Remote · Remote' and preserve distinct location and work mode. Red-first component tests and 1280/390 captures; no sign-in, privacy, money or API change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/COPY-referral-words.md",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "syncedTo": "D-569",
+      "status": "todo",
+      "dependsOn": [],
+      "id": "COPY-referral-words",
+      "title": "Referral-only words on the live seeker request screens: replace the noun 'ask' and 'My asks' with 'referral request' and 'My referrals' (D-173, D-180, D-153)",
+      "lane": "copy-referral-words",
+      "branch": "agent/queue/copy-referral-words",
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/components/ask/PinnedWorkPicker.tsx",
+        "client/src/pages/goal/skippy/GoalSkippy.tsx",
+        "client/src/pages/Skippy.test.tsx",
+        "client/src/components/plans/PlansKitSections.tsx",
+        "client/src/components/plans/coverageBlock.test.tsx",
+        "client/src/components/assistants/format.ts",
+        "client/src/components/assistants/format.test.ts",
+        "client/src/components/developers/mcpTools.ts",
+        "client/src/components/developers/mcpTools.test.ts",
+        "docs/plans/COPY-referral-words.md"
+      ],
+      "note": "D-554 (D-173, D-180, D-153; synced to D-569). Live phone 393x852 on 17 Dec 2026: /explore 'You see their answer in My asks.' against its 'My referrals' nav; /ask 'this ask'/'travel with this ask'/'your next ask' before pay; /skippy 'Use it for this ask' and 'Track it under My asks'; plans coverage block 'see this ask'; assistant/MCP 'Drafted an ask'/'attach to an ask'. Replace the noun ask with referral request and My asks with My referrals; keep asking verbs (D-562 makes 'Ask for a referral' the one job-row action), internal identifiers and the Ask.tsx sent copy (owned by FIRSTVISIT-polish, shared file D-309/D-314). Update copy pins red-first; no money/price/legal/login/privacy/identity/route/switch/dependency change and no referral promise (D-323). Live proof after deploy."
     }
   ]
 }
