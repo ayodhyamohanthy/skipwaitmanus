@@ -169,8 +169,8 @@ describe("ALERTS channels storage declarations match migration 0172", () => {
     }
   });
 
-  it("keeps both switches dark and never lets a stored ciphertext equal the destination", () => {
-    expect(ALERTS_CHANNELS_ENABLED).toBe(false);
+  it("keeps free Slack/Teams released, WhatsApp dark and never lets a stored ciphertext equal the destination", () => {
+    expect(ALERTS_CHANNELS_ENABLED).toBe(true);
     expect(WHATSAPP_ALERTS_ENABLED).toBe(false);
     const encrypted = encryptAlertChannelDestination(SLACK_URL, SECRET);
     expect(encrypted).not.toContain("hooks.slack.com");
@@ -506,17 +506,16 @@ function routeFixture() {
 }
 
 describe("alert channels routes and feature gate", () => {
-  it("answers 404 before identity or storage while either switch is off", async () => {
+  it("answers 404 before identity or storage while the channels switch is off, and keeps WhatsApp 404 while its switch is off", async () => {
     const gateOff = createAlertChannelsFeatureGate(() => false, () => true);
     const channelsOnWhatsAppOff = createAlertChannelsFeatureGate(() => true, () => false);
     const shipped = createAlertChannelsFeatureGate();
-    expect(ALERTS_CHANNELS_ENABLED).toBe(false);
+    expect(ALERTS_CHANNELS_ENABLED).toBe(true);
     expect(WHATSAPP_ALERTS_ENABLED).toBe(false);
     expect(ALERT_CHANNELS_WRITE_RATE_LIMIT_PER_MINUTE).toBe(60);
-    for (const path of [
-      ALERT_CHANNELS_PATH, `${ALERT_CHANNELS_PATH}/slack`, `${ALERT_CHANNELS_PATH}/teams`,
-      `${ALERT_CHANNELS_PATH}/whatsapp/start`, `${ALERT_CHANNELS_PATH}/whatsapp/verify`, WHATSAPP_WEBHOOK_PATH,
-    ]) {
+    const freePaths = [ALERT_CHANNELS_PATH, `${ALERT_CHANNELS_PATH}/slack`, `${ALERT_CHANNELS_PATH}/teams`];
+    const whatsappPaths = [`${ALERT_CHANNELS_PATH}/whatsapp/start`, `${ALERT_CHANNELS_PATH}/whatsapp/verify`, WHATSAPP_WEBHOOK_PATH];
+    for (const path of [...freePaths, ...whatsappPaths]) {
       expect(isAlertChannelsPath(path)).toBe(true);
       const res = fakeResponse();
       let next = false;
@@ -525,12 +524,6 @@ describe("alert channels routes and feature gate", () => {
       expect(res.statusCode).toBe(404);
       expect(res.headers["cache-control"]).toBe("private, no-store");
       expect(res.body).toEqual({ error: "Alert channels are not available." });
-
-      const shippedRes = fakeResponse();
-      let shippedNext = false;
-      await shipped({ path } as Request, shippedRes as never, () => { shippedNext = true; });
-      expect(shippedNext).toBe(false);
-      expect(shippedRes.statusCode).toBe(404);
     }
     expect(isAlertChannelsPath("/api/seeker-job-alerts")).toBe(false);
     const passThrough = fakeResponse();
@@ -538,18 +531,20 @@ describe("alert channels routes and feature gate", () => {
     await gateOff({ path: "/api/seeker-job-alerts" } as Request, passThrough as never, () => { passNext = true; });
     expect(passNext).toBe(true);
 
-    for (const path of [`${ALERT_CHANNELS_PATH}/whatsapp/start`, `${ALERT_CHANNELS_PATH}/whatsapp/verify`, WHATSAPP_WEBHOOK_PATH]) {
-      const res = fakeResponse();
-      let next = false;
-      await channelsOnWhatsAppOff({ path } as Request, res as never, () => { next = true; });
-      expect(next).toBe(false);
-      expect(res.statusCode).toBe(404);
-    }
-    for (const path of [ALERT_CHANNELS_PATH, `${ALERT_CHANNELS_PATH}/slack`, `${ALERT_CHANNELS_PATH}/teams`]) {
-      const res = fakeResponse();
-      let next = false;
-      await channelsOnWhatsAppOff({ path } as Request, res as never, () => { next = true; });
-      expect(next).toBe(true);
+    for (const gate of [channelsOnWhatsAppOff, shipped]) {
+      for (const path of whatsappPaths) {
+        const res = fakeResponse();
+        let next = false;
+        await gate({ path } as Request, res as never, () => { next = true; });
+        expect(next).toBe(false);
+        expect(res.statusCode).toBe(404);
+      }
+      for (const path of freePaths) {
+        const res = fakeResponse();
+        let next = false;
+        await gate({ path } as Request, res as never, () => { next = true; });
+        expect(next).toBe(true);
+      }
     }
   });
 

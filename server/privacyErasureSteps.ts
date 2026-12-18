@@ -12,8 +12,8 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
   accountPreferences, alertChannelDeliveries, alertChannelDestinations, askDrafts, askEvidenceBriefs, askPastEmployers, assistantConnections, assistantTokens, atsEmployerConnections, atsEmployerSubmissions, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
   feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
-  preAcceptQuestionOutbox, preAcceptQuestions, referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerEmployerVerificationCodes, seekerJobAlerts, seekerVerifiedEmployers, referralProofLinks, wallReferrerLinks,
-  userFeedback, userFollows, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
+  preAcceptQuestionOutbox, preAcceptQuestions, referralProofLinks, referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerEmployerVerificationCodes, seekerJobAlerts, seekerVerifiedEmployers, wallReferrerLinks,
+  userFeedback, userFollows, users, verifiedHistoryLinks, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
   webPushSubscriptions, workEmailOtpReceipts,
 } from "../drizzle/schema";
 import { ALERT_CHANNEL_ACTIVITY_ACTIONS } from "./alertChannelsStore";
@@ -362,6 +362,8 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           await tx.update(referrerFastTrackLinks).set({ isActive: false, vanityAlias: null, deactivatedAt: now }).where(and(inArray(referrerFastTrackLinks.referrerId, owned), or(eq(referrerFastTrackLinks.isActive, true), isNotNull(referrerFastTrackLinks.vanityAlias)))),
           // WALL-referrer-link (D-568): erasure removes the public wall link row outright.
           await tx.delete(wallReferrerLinks).where(inArray(wallReferrerLinks.referrerId, owned)),
+          // VERIFIED-history (D-553): erasure removes the verified-work-history share link row outright.
+          await tx.delete(verifiedHistoryLinks).where(inArray(verifiedHistoryLinks.userId, owned)),
           await tx.update(referralShareCards).set({ isActive: false, revokedAt: now }).where(and(inArray(referralShareCards.createdByUserId, owned), eq(referralShareCards.isActive, true))),
           await tx.update(companyOpportunities).set({ isActive: false }).where(and(inArray(companyOpportunities.ownerId, owned), eq(companyOpportunities.isActive, true))),
           // DRIVE-backend (D-177/D-476): the person's drives close at once and their co-host

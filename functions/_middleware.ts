@@ -19,6 +19,7 @@
  */
 
 import { COMPANY_SEO_ENABLED, companySeoLookupSchema } from "../shared/companySeo";
+import { jobPath, jobPathResponseSchema, parseJobQueryId } from "../shared/jobPath";
 import { isProductHost, rewriteOriginForHost } from "../shared/publicOrigin";
 
 /** `:name` matches exactly one path segment; a trailing `/*` matches the rest. */
@@ -76,6 +77,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/invite",
   "/job-referral-platforms",
   "/jobs",
+  "/jobs/:jobPath",
   "/landed",
   "/messages",
   "/notifications",
@@ -126,6 +128,8 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/wall",
   "/w/:token",
   "/referrer/wall-link",
+  "/verified-history",
+  "/history/:token",
   "/for-employees",
   "/how-to-apply-for-jobs",
   "/job-applying-platforms",
@@ -255,7 +259,32 @@ export function legacyRedirectTarget(pathname: string): string | null {
   return LEGACY_PAGE_REDIRECTS[trimmed.toLowerCase()] ?? null;
 }
 
-export const onRequest: PagesFunction = async context => {
+type MiddlewareEnv = {
+  API?: { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
+  API_ORIGIN?: string;
+};
+const JOB_REDIRECT_API_ORIGIN = "https://skipwait.me";
+const JOB_REDIRECT_TIMEOUT_MS = 2500;
+
+/** SEARCH-job-pages-pages: an old `/jobs?job=<id>` link answers 301 to the job's own path when the role is open. */
+async function jobQueryRedirectTarget(env: MiddlewareEnv, id: number): Promise<string | null> {
+  const apiOrigin = env.API ? JOB_REDIRECT_API_ORIGIN : env.API_ORIGIN || JOB_REDIRECT_API_ORIGIN;
+  const url = `${apiOrigin}/api/jobs/${id}`;
+  const init: RequestInit = {
+    headers: { accept: "application/json", "user-agent": "skipwait-job-redirect/1.0 (+https://skipwait.me/llms.txt)" },
+    signal: AbortSignal.timeout(JOB_REDIRECT_TIMEOUT_MS),
+  };
+  try {
+    const response = env.API ? await env.API.fetch(url, init) : await fetch(url, init);
+    if (!response.ok) return null;
+    const parsed = jobPathResponseSchema.safeParse(await response.json());
+    return parsed.success && parsed.data.job.id === id ? jobPath(parsed.data.job) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   const url = new URL(context.request.url);
 
   // One host, permanently, so ranking signals and share links agree.
@@ -274,6 +303,23 @@ export const onRequest: PagesFunction = async context => {
       status: 301,
       headers: { location: `${legacyTarget}${url.search}`, "cache-control": "public, max-age=3600" },
     });
+  }
+
+  // SEARCH-job-pages-pages: an old `/jobs?job=<id>` link canonicalises to the role's own path.
+  if ((url.pathname === "/jobs" || url.pathname === "/jobs/") && url.searchParams.getAll("job").length === 1) {
+    const jobId = parseJobQueryId(url.searchParams.get("job"));
+    if (jobId !== null) {
+      const target = await jobQueryRedirectTarget(context.env, jobId);
+      if (target !== null) {
+        const params = new URLSearchParams(url.searchParams);
+        params.delete("job");
+        const query = params.toString();
+        return new Response(null, {
+          status: 301,
+          headers: { location: `${target}${query ? `?${query}` : ""}`, "cache-control": "public, max-age=300" },
+        });
+      }
+    }
   }
 
   const response = await context.next();
