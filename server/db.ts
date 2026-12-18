@@ -3149,13 +3149,22 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
       remaining=await creditSummaryTx(tx,{wallet:reconciled.wallet,grants:reconciled.grants,promo:promoState,now:summaryNow});
     }else{
       // D-393/D-458: replenish only the sandbox seeker's free bucket. Record the exact addition separately
-      // from the cycle-opening grant and request debit so the unchanged money audit can reconcile it.
+      // from the cycle-opening grant and request debit so the unchanged money audit can reconcile it. A pending
+      // sandbox request still holds a withdrawable cycle credit, and the free bucket can't take more than its
+      // allowance back on withdraw, so top up only to the room those pending asks leave: refilling to the full
+      // allowance regardless made a concurrent withdraw's refund cap at 0 (live QA a11y #2886).
       let spendWallet=reconciled.wallet;
       const askCost=sandbox?1:bandedSalesEnabled()?1:askCreditCost({title:jobRow.title,description:jobRow.description,url:jobRow.targetRoleUrl});
-      if(sandbox&&(spendWallet.monthlyCreditsRemaining??0)<FREE_MONTHLY_ALLOWANCE){
-        await writeLedgerRow(tx,{userId,role:"job_seeker",tokenCount:FREE_MONTHLY_ALLOWANCE-spendWallet.monthlyCreditsRemaining,kind:"admin_adjustment",source:BUCKET_SOURCES.cycle,sourceCycleKey:spendWallet.monthlyCycleKey,referenceType:"sandbox_topup",referenceId:String(requestId),idempotencyKey:`sandbox-topup:${requestId}`,balanceAfter:spendWallet.balance,monthlyCreditsAfter:FREE_MONTHLY_ALLOWANCE,createdAt:summaryNow});
-        await tx.update(tokenBalances).set({monthlyCreditsRemaining:FREE_MONTHLY_ALLOWANCE}).where(and(eq(tokenBalances.userId,userId),eq(tokenBalances.role,"job_seeker")));
-        spendWallet={...spendWallet,monthlyCreditsRemaining:FREE_MONTHLY_ALLOWANCE};
+      if(sandbox){
+        const openDebits=(await tx.select({id:referralRequests.debitTransactionId}).from(referralRequests).where(and(eq(referralRequests.jobSeekerId,userId),eq(referralRequests.status,"pending"),isNotNull(referralRequests.debitTransactionId)))).map(row=>row.id).filter((id): id is number => typeof id==="number");
+        const held=openDebits.length===0?0:(await tx.select({id:tokenTransactions.id}).from(tokenTransactions).where(and(eq(tokenTransactions.userId,userId),eq(tokenTransactions.role,"job_seeker"),inArray(tokenTransactions.id,openDebits),eq(tokenTransactions.kind,"credit_spend"),eq(tokenTransactions.source,BUCKET_SOURCES.cycle),eq(tokenTransactions.sourceCycleKey,spendWallet.monthlyCycleKey)))).length;
+        const topUp=Math.max(0,Math.max(1,FREE_MONTHLY_ALLOWANCE-held)-(spendWallet.monthlyCreditsRemaining??0));
+        if(topUp>0){
+          const credited=(spendWallet.monthlyCreditsRemaining??0)+topUp;
+          await writeLedgerRow(tx,{userId,role:"job_seeker",tokenCount:topUp,kind:"admin_adjustment",source:BUCKET_SOURCES.cycle,sourceCycleKey:spendWallet.monthlyCycleKey,referenceType:"sandbox_topup",referenceId:String(requestId),idempotencyKey:`sandbox-topup:${requestId}`,balanceAfter:spendWallet.balance,monthlyCreditsAfter:credited,createdAt:summaryNow});
+          await tx.update(tokenBalances).set({monthlyCreditsRemaining:credited}).where(and(eq(tokenBalances.userId,userId),eq(tokenBalances.role,"job_seeker")));
+          spendWallet={...spendWallet,monthlyCreditsRemaining:credited};
+        }
       }
       const meta={idempotencyKey:input.idempotencyKey,referenceType:"referral_request",referenceId:String(requestId)};
       const banded=!sandbox&&bandedSalesEnabled()?await spendBandedReferralTx(tx,{wallet:spendWallet,level,now:summaryNow,meta,expectedCost:input.expectedCost}):null;

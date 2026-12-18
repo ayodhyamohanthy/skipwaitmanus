@@ -455,6 +455,17 @@ deploy-trigger coverage and `bash -n scripts/db-copy.sh` passed. Build warnings:
 unconfigured local Vite substitutions, mixed JSON import attributes, third-party
 pure annotations and large chunks. No migration or production balance repair.
 
+**Revision (December 17, 2026, BUG-2886):** the top-up target no longer ignores credits held by open
+sandbox requests. Live QA a11y run 50062405100 filed #2886: requests 163 (a11y) and 164 (network)
+were open at once on the demo seeker; the second create refilled the free bucket to the full
+allowance while the first request's spend stayed refundable, so the first withdraw's refund row
+was `withdrawal_refund` with 0 credits instead of +1. The sandbox top-up now tops up only to
+`max(1, FREE_MONTHLY_ALLOWANCE - held)` where `held` is the seeker's pending requests whose debit
+is an unrefunded cycle `credit_spend` for the wallet's current cycle key, so each open sandbox
+request keeps room for its own withdraw refund and the bucket never exceeds its allowance at rest.
+The ledger row contract (`admin_adjustment`, `monthly_allowance`, `sandbox_topup:<requestId>`) is
+unchanged; `server/sandboxTopUp.test.ts` adds the two-open-request withdraw regression.
+
 
 
 **Still open for both release rows:** the 24-hour production Sentry release/route watch. No session here can read Sentry; the owner shares a Sentry Issues screenshot for these routes, or grants read access, and an agent records it and closes the rows.
