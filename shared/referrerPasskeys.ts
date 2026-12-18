@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-/** D-408: enabled only by the separate referrer passkey release. */
-export const REFERRER_PASSKEY_SIGNIN_ENABLED = false;
+/** D-408 (2): released on by DEVICE-SIGNIN-referrer-passkeys-release (D-555). Rollback: set false. */
+export const REFERRER_PASSKEY_SIGNIN_ENABLED = true;
 export const REFERRER_PASSKEY_WORK_EMAIL_MAX_AGE_MS = 30 * 86_400_000;
 export const REFERRER_PASSKEY_UNAVAILABLE_CODE = "referrer_passkey_unavailable";
 export const REFERRER_PASSKEY_UNAVAILABLE_MESSAGE = "Passkey sign-in for referrers is not available yet. Sign in with your work-email code.";

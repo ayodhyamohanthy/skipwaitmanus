@@ -447,12 +447,14 @@ describe("ReferralConversation thread", () => {
       return ok({ request: { ...referrerPreview, status: "intro_made", referrerId: 9, attachments: [{ id: 31, fileName: "Resume.pdf", url: "/api/documents/31" }] } });
     });
     renderPage();
-    expect(await screen.findByText("Asha R.")).toBeTruthy();
+    expect((await screen.findAllByText("Asha R.")).length).toBeGreaterThan(0);
     // Opened straight from the claimed detail, with no preview loaded first: the
     // ask's role title and note come from that response alone (D-019(d)).
-    expect(screen.getByText("Product Designer")).toBeTruthy();
-    expect(screen.getByText(/I have led two end-to-end redesigns/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Resume.pdf/ }).getAttribute("href")).toBe("/api/documents/31");
+    expect(screen.getAllByText("Product Designer").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/I have led two end-to-end redesigns/).length).toBeGreaterThan(0);
+    const resumeLinks = screen.getAllByRole("link", { name: /Resume\.pdf/ });
+    expect(resumeLinks.length).toBeGreaterThan(0);
+    expect(resumeLinks.every(link => link.getAttribute("href") === "/api/documents/31")).toBe(true);
     expect(screen.getByText("Rahul K.")).toBeTruthy();
     expect(screen.getByText("Referred", { exact: true })).toBeTruthy();
     expect(screen.getByLabelText("Message")).toBeTruthy();
@@ -495,7 +497,9 @@ describe("ReferralConversation thread", () => {
       return ok({ request: { id: 601, title: "Product Designer", targetRoleUrl: null, companyDomain: "acme.com", status: "approved", referrerId: 9, candidateName: "Asha R.", candidateMessage: "Note.", attachments: [{ id: 31, fileName: "Asha_R_Resume.pdf", mimeType: "application/pdf", fileSize: 10, url: "/api/documents/31" }] } });
     });
     renderPage();
-    expect((await screen.findByRole("link", { name: /Asha_R_Resume/ })).getAttribute("href")).toBe("/api/documents/31");
+    const resumeLinks = await screen.findAllByRole("link", { name: /Asha_R_Resume/ });
+    expect(resumeLinks.length).toBeGreaterThan(0);
+    expect(resumeLinks.every(link => link.getAttribute("href") === "/api/documents/31")).toBe(true);
     expect(screen.queryByText(/Resume access has ended/)).toBeNull();
   });
 
@@ -722,7 +726,9 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     renderPage();
     const page = await screen.findByTestId("goal-referrer-conversation");
     expect(within(page).getAllByText("Asha R.").length).toBeGreaterThan(0);
-    expect(within(page).getByRole("link", { name: /Asha_R_Resume\.pdf/ }).getAttribute("href")).toBe("/api/documents/31");
+    const resumeLinks = within(page).getAllByRole("link", { name: /Asha_R_Resume\.pdf/ });
+    expect(resumeLinks.length).toBeGreaterThan(0);
+    expect(resumeLinks.every(link => link.getAttribute("href") === "/api/documents/31")).toBe(true);
     expect(await within(page).findByText("Thanks for accepting.")).toBeTruthy();
     expect(within(page).getByLabelText("Message")).toBeTruthy();
     expect(page.querySelectorAll("[data-g-primary]")).toHaveLength(1);

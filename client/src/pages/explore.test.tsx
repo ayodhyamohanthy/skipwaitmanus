@@ -82,6 +82,7 @@ function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportuni
     const path = String(input);
     const method = init?.method ?? "GET";
     if (path === "/api/companies") return json(200, directory);
+    if (path === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: options.credits ?? 4 } });
     if (path === "/api/profile/setup") return json(200, setup(options.resume ?? null));
     if (path === "/api/ask-drafts") return json(200, { draft: { companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1", note: "Shipped a design system used by 40 teams.", updatedAt: "x" } });
@@ -236,9 +237,12 @@ describe("Find a referral directory", () => {
     let fail = true;
     let release: (() => void) | undefined;
     const gate = new Promise<void>(resolve => { release = resolve; });
-    vi.stubGlobal("fetch", vi.fn(async () => { await gate; if (fail) throw new TypeError("Failed to fetch"); return json(200, ALL_OPEN); }));
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      if (String(input) === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
+      await gate; if (fail) throw new TypeError("Failed to fetch"); return json(200, ALL_OPEN);
+    }));
     renderWithQuery(<Explore />);
-    expect(screen.getByTestId("goal-skeleton-rows").getAttribute("aria-busy")).toBe("true");
+    expect(screen.getAllByTestId("goal-skeleton-rows").some(node => node.getAttribute("aria-busy") === "true")).toBe(true);
     expect(screen.queryByTestId("goal-directory-summary")).toBeNull();
     release?.();
     const alert = await screen.findByRole("alert");
@@ -419,7 +423,7 @@ describe("Explore company door (goal, W2)", () => {
     // No kit chrome survives.
     expect(document.querySelector(".company-page, .company-hero, .privacy-preview")).toBeNull();
     // D-394 release: the door also reads the company's careers-site jobs (COMPANY_JOBS_ENABLED).
-    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
   });
 
   it("a company the directory marks closed gets the same door: no Not open yet, no Alert me, the same one primary commit (D-176, D-174 door-neutral)", async () => {
@@ -565,7 +569,7 @@ describe("D-536 opening-only company page for an unlisted verified domain", () =
     const fetchMock = stubDirectory();
     renderWithQuery(<ExploreCompany />);
     expect(await screen.findByRole("heading", { level: 1, name: "Get referred at Wipro." })).toBeTruthy();
-    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
   });
 });
 

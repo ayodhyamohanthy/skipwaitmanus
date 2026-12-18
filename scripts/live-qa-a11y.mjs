@@ -13,8 +13,8 @@ import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import { WCAG_TAGS, keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 
 const TIMEOUT = 30_000;
-const PUBLIC = ["/", "/explore", "/explore/wipro", "/jobs", "/sign-in", "/pricing", "/help"];
-const SIGNED_IN = { seeker: ["/requests", "/ask"], referrer: ["/referrer-home", "/inbox", "/queue"] };
+export const PUBLIC = ["/", "/explore", "/explore/wipro", "/jobs", "/sign-in", "/pricing", "/help"];
+export const SIGNED_IN = { seeker: ["/requests", "/ask", "/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"], referrer: ["/referrer-home", "/inbox", "/queue"] };
 const SEARCH = 'input[role="combobox"][aria-label="Search companies"]';
 const COMPOSER = '[role="dialog"]:has(input[type="url"])';
 

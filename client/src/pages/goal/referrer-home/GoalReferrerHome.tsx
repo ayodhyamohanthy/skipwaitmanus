@@ -12,6 +12,7 @@ import { ColleagueInviteCard } from "@/components/referrer-home/ColleagueInviteC
 import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { ReferrerDmKit } from "@/components/referrer-home/ReferrerDmKit";
 import { OpenCandidates } from "@/components/referrer-home/OpenCandidates";
+import { WallCareersPicksPanel } from "@/components/wall-picks/WallCareersPicksPanel";
 import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
@@ -21,9 +22,10 @@ import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
 import { displayJobFunction } from "@shared/jobFunctions";
 import { GoalImpactCard } from "./GoalImpactCard";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
-export const GOAL_PAGE = { goalLine: "Help people get referred at your company." } as const;
+export const GOAL_PAGE = { goalLine: REFERRAL_DESK_PITCH } as const;
 
 function GoalIntro({ companyName }: { companyName?: string | null }) {
   return (
@@ -92,18 +94,19 @@ function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
             const countdown = askCountdown(item, nowMs);
             const files = item.attachmentCount ?? 0;
             const companyName = company?.name ?? item.companyDomain;
-            const fit = item.askStrength === "strong" ? "Strong" : item.askStrength === "good" ? "Good" : item.askStrength === "basic" ? "Basic" : null;
+            const requestComplete = item.askStrength === "strong";
             return (
               <li key={item.id} className="min-w-0">
                 <Link href={`/queue?request=${item.id}`} className="flex min-h-14 items-center gap-3 rounded-g-tile border border-g-hairline p-4 transition-colors hover:border-g-control-edge">
                   <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-g-control border border-g-hairline text-g-meta text-g-ink">{company?.mark ?? (item.companyDomain.charAt(0) || "?").toUpperCase()}</span>
                   <span className="min-w-0 flex-1">
                     <RequestTitle item={item} />
-                    <span data-testid="goal-referrer-row-meta" className="block truncate text-g-meta text-g-ink-3">
+                    <span data-testid="goal-referrer-row-meta" className="block text-pretty text-g-meta text-g-ink-3">
                       <span data-testid="goal-referrer-row-ref">Ref-<GoalNum>{1000 + item.id}</GoalNum></span>{" · "}
                       {displayJobFunction(item.jobFunction) ?? companyName}
-                      {fit ? ` · referral fit: ${fit}` : ""}
-                      {files > 0 ? <> · <GoalNum>{files}</GoalNum> attached {files === 1 ? "file" : "files"}</> : null}
+                      {requestComplete ? <>{" "}<span className="whitespace-nowrap">· Request complete</span></> : null}
+                      {item.differentField === true ? <>{" "}<span className="whitespace-nowrap">· Different field</span></> : null}
+                      {files > 0 ? <>{" "}<span className="whitespace-nowrap">· <GoalNum>{files}</GoalNum> attached {files === 1 ? "file" : "files"}</span></> : null}
                     </span>
                   </span>
                   {countdown ? <Countdown label={countdown.label} urgent={countdown.urgent} /> : null}
@@ -294,6 +297,13 @@ export default function GoalReferrerHome() {
                 )}
               </section>
             </div>
+
+            {/* WALL-refer-from-careers (D-568): tick open jobs at the verified employer; each tick is a D-022 wall post. */}
+            {home.data?.access ? (
+              <div className="mt-6">
+                <WallCareersPicksPanel access={{ ...home.data.access, companyName: company?.name ?? home.data.access.companyName }} />
+              </div>
+            ) : null}
 
             {/* OPEN-referrer-cards (D-425/D-471): only mounts while OPEN_TO_REFERRALS_ENABLED is on; off means no UI or fetch. */}
             {OPEN_TO_REFERRALS_ENABLED ? (

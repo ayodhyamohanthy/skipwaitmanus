@@ -49,6 +49,8 @@ import { AskPriceChangedError, CompanyCapReachedError, CoverageOpenedUpError, Op
 import { InsufficientCreditsError } from "./creditLedger";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, type AcceptedAskCost, type BandedAskQuote } from "../shared/acceptedAskCost";
 import { companyReferralRequestBodySchema } from "../shared/companyReferralRequest";
+import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
+import { hasReferralContactInput, referralContactErrors } from "../shared/referrerAskView";
 import { DISCOVERED_REQUEST_ENABLED } from "../shared/companies";
 import { addDiscoveredCompany, DiscoveredCompanyAddError } from "./discoveredCompanyAdd";
 import { bandedSalesEnabled } from "./billingSettings";
@@ -247,8 +249,6 @@ export type PrivateReferralRouteDeps = {
   /** D-473 §8.4: private aggregate supply-reward summary; 404 while SUPPLY_REWARD_V2_ENABLED is false. */
   getSupplyRewardSummary?: (userId: number) => Promise<SupplyRewardSummary>;
   getOrCreatePersonalReferralInvite?: (userId: number) => Promise<{ inviteCode: string }>;
-  // D-155: locked until the account's first paid invoice; preferred over getOrCreatePersonalReferralInvite.
-  getPersonalReferralInviteState?: (userId: number) => Promise<{ status: "locked" } | { status: "unlocked"; inviteCode: string }>;
   claimPersonalReferralInvite?: (joinerUserId: number, input: { inviteCode: string; verifiedEmail: string }) => Promise<{ rewarded: boolean; tokenCount?: number; reason?: string }>;
   exportUserData?: (userId: number) => Promise<unknown>;
   requestDataExport?: (userId: number) => Promise<{ kind: "created" | "active" | "cooldown"; id: number; retryAfterSeconds?: number }>;
@@ -1006,6 +1006,12 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         return res.status(400).json({ error: "Invalid referral request" });
       }
       const body = parsedBody.data;
+      const contactInput = { contactEmail: body.contactEmail, contactPhone: body.contactPhone, contactLinkedIn: body.contactLinkedIn };
+      const contactProvided = hasReferralContactInput(contactInput);
+      if (contactProvided && !REFERRAL_PACKET_ENABLED) return res.status(400).json({ error: "Contact details are not available yet." });
+      const contactErrors = referralContactErrors(contactInput);
+      const contactError = contactErrors.email ?? contactErrors.phone ?? contactErrors.linkedin;
+      if (contactError) return res.status(400).json({ error: contactError });
       if (body.discoveredCompany) {
         if (!(deps.discoveredRequestEnabled ?? (() => DISCOVERED_REQUEST_ENABLED))()) return res.status(404).json({ error: "Not found" });
         if (body.companySlug || body.catalogJobId || body.opportunityId || body.fastTrackCode || body.fastTrackCompanySlug || body.fastTrackAlias || body.confirmedCompanyDomain) {
@@ -1071,6 +1077,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         // RULES (D-517 (3)): carry the seeker's answers and the exact rules version they read, on a rules post only.
         ...(body.askRulesVersion !== undefined && body.askRulesVersion !== null ? { askRulesVersion: body.askRulesVersion } : {}),
         ...(body.askRuleAnswers !== undefined && body.askRuleAnswers !== null ? { askRuleAnswers: body.askRuleAnswers } : {}),
+        ...(contactProvided ? { contact: contactInput } : {}),
       });
       // Referrer email + Slack delivery runs after the response (shared dispatcher, D-137):
       // the ask is already committed, each send has a durable claim/lease row, and every
@@ -1436,15 +1443,12 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     } catch { res.status(500).type("html").send("<!doctype html><title>Share card unavailable</title>"); }
   });
   app.get("/api/personal-invites/me", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
     try {
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in to create your personal invite link" });
-      // D-155: the link unlocks after the first paid invoice; locked accounts
-      // get no invite row and a 200 with locked: true, never an error.
-      if (deps.getPersonalReferralInviteState) {
-        const state = await deps.getPersonalReferralInviteState(identity.account.id);
-        return res.json({ invite: state.status === "unlocked" ? { inviteCode: state.inviteCode } : null, locked: state.status === "locked" });
-      }
+      // FIRSTVISIT-invite-links (D-561): every signed-in account gets its attributed personal link.
+      // The D-194 paid-invoice issuance lock is gone; claim and reward rules are unchanged.
       if (!deps.getOrCreatePersonalReferralInvite) return res.status(503).json({ error: "Personal invites are not available yet" });
       const invite = await deps.getOrCreatePersonalReferralInvite(identity.account.id);
       res.json({ invite, locked: false });

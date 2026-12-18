@@ -52,6 +52,7 @@ export const GOAL_PAGE_TITLES = {
   privateLink: "Private referral link",
   profile: "Profile",
   publicProfile: "Public profile",
+  radar: "My radar",
   referrerHome: "Referrer home",
   referrerImpact: "Your impact",
   referrerSetup: "Referrer setup",

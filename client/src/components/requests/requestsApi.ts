@@ -13,6 +13,28 @@ import { askInviteMineSchema } from "@shared/askInvites";
 import { readApiJson } from "@/lib/apiResponse";
 import { askReconfirmResponseSchema } from "@shared/askReconfirm";
 import { ASK_RECONFIRM_ERROR } from "@shared/moneyCopy";
+import { bandedAskQuoteSchema, type BandedAskQuote } from "@shared/acceptedAskCost";
+import {
+  OPEN_REFERRAL_SEEKER_INTERESTS_PATH, openReferralDecisionResultSchema,
+  openReferralSeekerInboxSchema, openReferralSeekerInterestDecisionPath,
+  type OpenReferralDecisionInput, type OpenReferralDecisionResult, type OpenReferralSeekerInbox,
+} from "@shared/openToReferrals";
+
+export const OPEN_INBOX_LOAD_ERROR = "We could not load who is interested in you";
+export const OPEN_INBOX_ACTION_ERROR = "We could not update that interest. Try again.";
+export const QUOTE_LOAD_ERROR = "We could not load the cost. Try again.";
+
+export class OpenReferralApiError extends Error {
+  constructor(readonly code: string | null, message: string) {
+    super(message);
+    this.name = "OpenReferralApiError";
+  }
+}
+
+/** Shared query key so the inbox tab and the page-level tab counts read one cache entry. */
+export function openReferralInboxQueryKey(userId: number | string | null | undefined) {
+  return ["open-referrals", "seeker-inbox", userId ?? "none"] as const;
+}
 
 export const LOAD_ERROR = "We could not load your referral requests";
 export const NETWORK_ERROR = "We couldn’t reach skipwait.me. Check your connection and try again.";
@@ -99,4 +121,44 @@ export async function reconfirmRequest(requestId: number, getToken: TokenSource)
   if (!response.ok) throw new Error(ASK_RECONFIRM_ERROR);
   const result = askReconfirmResponseSchema.safeParse(await readApiJson(response, ASK_RECONFIRM_ERROR));
   if (!result.success || result.data.requestId !== requestId) throw new Error(ASK_RECONFIRM_ERROR);
+}
+
+/** OPEN-interest-inbox: strict contract parsing; an error never reads as an empty list. */
+export async function fetchOpenReferralInbox(getToken: TokenSource): Promise<OpenReferralSeekerInbox> {
+  const response = await authedFetch(OPEN_REFERRAL_SEEKER_INTERESTS_PATH, getToken);
+  const payload = await readApiJson<Record<string, unknown>>(response, OPEN_INBOX_LOAD_ERROR);
+  if (!response.ok) throw new OpenReferralApiError(typeof payload.code === "string" ? payload.code : null, serverMessage(payload, OPEN_INBOX_LOAD_ERROR));
+  const parsed = openReferralSeekerInboxSchema.safeParse(payload);
+  if (!parsed.success) throw new OpenReferralApiError(null, OPEN_INBOX_LOAD_ERROR);
+  return parsed.data;
+}
+
+export async function decideOpenReferralInterest(
+  interestRef: string, input: OpenReferralDecisionInput, getToken: TokenSource,
+): Promise<OpenReferralDecisionResult> {
+  const token = await getToken();
+  let response: Response;
+  try {
+    response = await fetch(openReferralSeekerInterestDecisionPath(interestRef), {
+      method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(input),
+    });
+  } catch {
+    throw new OpenReferralApiError(null, NETWORK_ERROR);
+  }
+  const payload = await readApiJson<Record<string, unknown>>(response, OPEN_INBOX_ACTION_ERROR);
+  if (!response.ok) throw new OpenReferralApiError(typeof payload.code === "string" ? payload.code : null, serverMessage(payload, OPEN_INBOX_ACTION_ERROR));
+  const parsed = openReferralDecisionResultSchema.safeParse(payload);
+  if (!parsed.success) throw new OpenReferralApiError(null, OPEN_INBOX_ACTION_ERROR);
+  return parsed.data;
+}
+
+export async function fetchAskQuoteForRole(catalogJobId: number, getToken: TokenSource): Promise<BandedAskQuote> {
+  const response = await authedFetch(`/api/company-referrals/quote?catalogJobId=${encodeURIComponent(String(catalogJobId))}`, getToken);
+  const payload = await readApiJson<Record<string, unknown>>(response, QUOTE_LOAD_ERROR);
+  if (!response.ok) throw new OpenReferralApiError(typeof payload.code === "string" ? payload.code : null, serverMessage(payload, QUOTE_LOAD_ERROR));
+  const parsed = bandedAskQuoteSchema.safeParse(payload);
+  if (!parsed.success) throw new OpenReferralApiError(null, QUOTE_LOAD_ERROR);
+  return parsed.data;
 }

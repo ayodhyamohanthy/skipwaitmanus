@@ -112,6 +112,7 @@ Each leg asserts the correct plan, currency, and amount on the Chargebee page. E
 | 6.3 | Zero signed-out console/page/network errors | 6 h crawl audit, 36 pages. | GREEN |
 | 6.4 | Readiness + schema reconcile healthy | Deploy watch: `/api/health/ready` 200, `schemaReconcileState: ready` on every check. | GREEN |
 | 6.5 | Payment/auth source untouched by unrelated deploys | md5 diff of 17 payment/auth/schema files vs the previous SHA on every API deploy; any change is read in full before acceptance. | GREEN (every deploy) |
+| 6.6 | Private referral outcomes (D-426, OUTCOME-tracking) | Signed-out `GET /api/company-referrals/:id/outcomes` answers 401; `GET /api/companies/:slug/outcomes` answers 200 `no-store` with only thresholded self-reported buckets (or an empty list); signed-in accepted participants see `OutcomePanel` with the seeker-only company-count consent; below-threshold/error/off renders no company count line and leaves jobs/request actions working. Live QA mode `referral-outcomes` proves the live boundary; rollback is `REFERRAL_OUTCOMES_ENABLED=false`. | GREEN / live verified Dec 17 2026 on API/web `a35d33a3` (public 200 `no-store` shape-valid below-floor empty; signed-out private 401; manual Live QA run 50134516216 passed); local proof: composed MySQL e2e 3/3, 21 enabled captures at 1280/390/320 with 0 px overflow and 0 scoped axe findings, `docs/qa/referral-outcomes.md`; 24 h Sentry watch monitoring |
 
 ## 7. Known limitations
 

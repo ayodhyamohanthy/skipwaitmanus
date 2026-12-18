@@ -1367,6 +1367,10 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "resumeUploadSessions", column: "permanentStorageKey", definition: "VARCHAR(1024) NULL" },
   { table: "referralAttachments", column: "uploadSessionId", definition: "VARCHAR(64) NULL" },
   { table: "referralRequests", column: "idempotencyKey", definition: "VARCHAR(64) NULL" },
+  // 0167 (FIRSTVISIT-packet-contact): accepted-view-only seeker contact fields, nullable.
+  { table: "referralRequests", column: "contactEmail", definition: "VARCHAR(320) NULL" },
+  { table: "referralRequests", column: "contactPhone", definition: "VARCHAR(40) NULL" },
+  { table: "referralRequests", column: "contactLinkedIn", definition: "VARCHAR(500) NULL" },
   { table: "referralRequests", column: "requestFingerprint", definition: "VARCHAR(64) NULL" },
   { table: "referralRequests", column: "debitTransactionId", definition: "INT NULL" },
   { table: "tokenTransactions", column: "source", definition: "VARCHAR(40) NULL" },
@@ -1794,6 +1798,10 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "referrerStepUps", name: "referrer_step_ups_proof_idx", columns: "`userId`,`sessionKeyHash`,`purpose`,`verifiedAt`", nonUnique: true },
   // D-047 (0095): the coverage-delivery sweep scans held asks by this clock.
   { table: "referralRequests", name: "referral_requests_coverage_held_idx", columns: "`coverageHeldAt`", nonUnique: true },
+  // SEEKER-wait-index-migration (0166, D-438 §10.1): additive reporting indexes; the visibility-leading
+  // request index and the action/time-leading event index.
+  { table: "referralRequests", name: "referral_requests_coverage_visible_idx", columns: "`coverageVisibleAt`,`id`", nonUnique: true },
+  { table: "referralTransitionEvents", name: "referral_transition_action_created_idx", columns: "`action`,`createdAt`,`referralRequestId`", nonUnique: true },
   // Task 13 (0105): the pieces pinned to one ask, read in the order the seeker chose.
   { table: "askCosts", name: "ask_costs_request_unique", columns: "`referralRequestId`" },
   { table: "seekerLevels", name: "seeker_levels_user_unique", columns: "`userId`" },

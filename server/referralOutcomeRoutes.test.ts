@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import express, { type Request } from "express";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CompanyOutcomes } from "../shared/referralOutcomes";
+import { REFERRAL_OUTCOMES_ENABLED, type CompanyOutcomes } from "../shared/referralOutcomes";
 import { CompanyOutcomeUnavailableError } from "./companyOutcomeCounts";
 import {
   createReferralOutcomeFeatureGate, referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes,
@@ -117,14 +117,14 @@ describe("OUTCOME routes: dark switch and production wiring", () => {
     expect(gate).toBeLessThan(indexSource.indexOf("const smallJson"));
   });
 
-  it("answers 404 before body parsing, identity or store work while the production switch is off", async () => {
+  it("answers 404 before body parsing, identity or store work when the rollback switch is off", async () => {
     const app = express();
     const downstream = vi.fn();
     const resolveIdentity = vi.fn(async () => undefined);
     const read = vi.fn(async () => ({ ok: true as const, state: STATE }));
     const write = vi.fn(async () => ({ ok: true as const, result: WRITE_RESULT }));
     const loadCompany = vi.fn(async () => COUNTS);
-    app.use(referralOutcomeFeatureGateMiddleware);
+    app.use(createReferralOutcomeFeatureGate(() => false));
     app.use((_req: Request, _res, next) => { downstream(); next(); });
     app.use(express.json());
     registerReferralOutcomeRoutes(app, {
@@ -151,6 +151,32 @@ describe("OUTCOME routes: dark switch and production wiring", () => {
     expect(read).not.toHaveBeenCalled();
     expect(write).not.toHaveBeenCalled();
     expect(loadCompany).not.toHaveBeenCalled();
+  });
+
+  it("admits through the shipped production gate under the released switch", async () => {
+    expect(REFERRAL_OUTCOMES_ENABLED).toBe(true);
+    const app = express();
+    app.use(referralOutcomeFeatureGateMiddleware);
+    app.use(express.json());
+    const resolveIdentity = vi.fn(async () => DEFAULT_IDENTITY);
+    const read = vi.fn(async () => ({ ok: true as const, state: STATE }));
+    const write = vi.fn(async () => ({ ok: true as const, result: WRITE_RESULT }));
+    const loadCompany = vi.fn(async () => COUNTS);
+    registerReferralOutcomeRoutes(app, {
+      resolveIdentity,
+      store: { read, write } as unknown as ReferralOutcomeStore,
+      readCompanyOutcomes: slug => loadCompany(slug),
+    });
+    const privateRead = await request(app).get(PRIVATE_GET);
+    expect(privateRead.status).toBe(200);
+    expect(privateRead.headers["cache-control"]).toBe("private, no-store");
+    expect(privateRead.body).toEqual(STATE);
+    const companyRead = await request(app).get(COMPANY_GET);
+    expect(companyRead.status).toBe(200);
+    expect(companyRead.headers["cache-control"]).toBe("no-store");
+    expect(companyRead.body).toEqual(COUNTS);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(loadCompany).toHaveBeenCalledWith("acme");
   });
 
   it("keeps the switch off on a handler mounted without the early gate: zero identity or store calls", async () => {

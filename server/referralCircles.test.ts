@@ -15,7 +15,7 @@ import {
 } from "../shared/referralCircles";
 import { DESIRED_COLUMNS, DESIRED_FOREIGN_KEYS, DESIRED_INDEXES, DESIRED_TABLES } from "./schemaReconcile";
 import {
-  buildCircleCompanyEntries, buildCircleMemberEntries, buildCircleOpenRequestEntries,
+  buildCircleCompanyEntries, buildCircleMemberEntries, buildCircleOpenRequestEntries, circleDomainLookupKeys,
   createReferralCircleStore, deriveReferralCircleInviteCode, referralCircleInputMatches,
   referralCircleInviteHash, type ReferralCircleStore,
 } from "./referralCirclesStore";
@@ -128,8 +128,8 @@ describe("referral circles exact 0165 schema and readiness metadata", () => {
     ]);
   });
 
-  it("keeps the switch false and does not import environment reads in the route module", () => {
-    expect(REFERRAL_CIRCLES_ENABLED).toBe(false);
+  it("reads the released shared switch (CIRCLE-release) and no environment in the route module", () => {
+    expect(REFERRAL_CIRCLES_ENABLED).toBe(true);
     const routesSource = readFileSync(new URL("./referralCirclesRoutes.ts", import.meta.url), "utf8");
     expect(routesSource).not.toMatch(/process\.env|import\.meta\.env/);
     expect(typeof createReferralCircleStore).toBe("function");
@@ -183,6 +183,43 @@ describe("referral circle store pure rules", () => {
     });
     expect(entries.find(entry => entry.canonicalPersonId === 4)).toMatchObject({ userId: 12, userSuspended: true, personSuspended: true });
     expect(entries.find(entry => entry.canonicalPersonId === 5)).toMatchObject({ verifiedWorkEmails: [] });
+  });
+
+  it("leaves a person under identity review out of members and requests, like a suspended person", () => {
+    const people = [{ id: 3, suspended: false, reviewReason: "ambiguous_duplicate" }, { id: 4, suspended: false, reviewReason: null }];
+    const users = [{ id: 10, canonicalPersonId: 3, suspended: false }, { id: 11, canonicalPersonId: 4, suspended: false }];
+    const profiles = [{ userId: 10, workEmailDomain: "acme.com", workEmailVerifiedAt: NOW }];
+    const members = buildCircleMemberEntries({ memberPersonIds: [3, 4], people, users, profiles });
+    expect(members.find(entry => entry.canonicalPersonId === 3)).toMatchObject({ personSuspended: true });
+    expect(members.find(entry => entry.canonicalPersonId === 4)).toMatchObject({ personSuspended: false });
+    const requests = buildCircleOpenRequestEntries({
+      memberPersonIds: [3, 4], people, users, profiles,
+      requests: [{ companyDomain: "beta.io", seekerUserId: 10 }, { companyDomain: "beta.io", seekerUserId: 11 }],
+    });
+    expect(requests.find(entry => entry.seekerCanonicalPersonId === 3)).toMatchObject({ seekerPersonSuspended: true });
+    expect(requests.find(entry => entry.seekerCanonicalPersonId === 4)).toMatchObject({ seekerPersonSuspended: false });
+  });
+
+  it("maps a work-email subdomain to its company, never to a separate entry, and never surfaces a hidden company's subdomain", () => {
+    const entries = buildCircleCompanyEntries({
+      domains: ["eu.contoso-labs.test", "eu.hidden.io", "mail.quiet.test", "quiet.test"],
+      directory: [
+        { companyId: 1, slug: "contoso", name: "Contoso", status: "listed", domains: ["contoso-labs.test"] },
+        { companyId: 2, slug: "hidden", name: "Hidden Co", status: "hidden", domains: ["hidden.io"] },
+      ],
+    });
+    expect(entries).toEqual(expect.arrayContaining([{ slug: "contoso", name: "Contoso", domains: ["contoso-labs.test"] }]));
+    expect(entries.some(entry => entry.slug === "eu" || entry.domains.some(domain => domain.startsWith("eu.")))).toBe(false);
+    const underDomain = (domain: string, root: string) => domain === root || domain.endsWith(`.${root}`);
+    expect(entries.some(entry => entry.domains.some(domain => underDomain(domain, "hidden.io")))).toBe(false);
+    // An unlisted employer's subdomain folds into its own root, so it is one entry.
+    expect(entries.filter(entry => entry.domains.some(domain => underDomain(domain, "quiet.test")))).toEqual([{ slug: "quiet", name: "quiet.test", domains: ["mail.quiet.test", "quiet.test"] }]);
+  });
+
+  it("looks a work-email domain up together with its parent domains, so a subdomain finds its directory company", () => {
+    expect(circleDomainLookupKeys(["eu.contoso-labs.test", "acme.com", "Acme.com", "a.b.c.example.org"]).sort()).toEqual([
+      "acme.com", "b.c.example.org", "c.example.org", "contoso-labs.test", "eu.contoso-labs.test", "example.org", "a.b.c.example.org",
+    ].sort());
   });
 
   it("maps only listed or factual opening-only companies and never exposes a hidden company", () => {
