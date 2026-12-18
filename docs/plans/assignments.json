@@ -25015,7 +25015,7 @@
       "title": "/help says plan referrals roll over and /support says 'Buy credits'; the monthly plans on sale carry nothing forward and that page is called 'Get more referral requests'",
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-566",
       "dependsOn": [],
       "epic": "ROADMAP",
