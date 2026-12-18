@@ -38,6 +38,13 @@ export const ROUTE_SHELL_MODULES: Readonly<Record<string, readonly string[]>> = 
   // PERF-referrer-routes-lcp: slow-4G LCP 4440–4724 ms at 390 and 4452–4572 ms at 1280 on the landing
   // fallback; the shell starts both lazy levels with the HTML (A/B in docs/qa/perf-referrer-routes-lcp.md).
   "/referrer/impact": Object.freeze(["src/pages/ReferrerImpact.tsx", "src/pages/goal/referrer/GoalReferrerImpact.tsx"]),
+  // PERF-employer-routes-lcp: /employer/talent, /employer/billing and /post-opportunity were over the 4000 ms
+  // slow-4G LCP budget on the landing fallback; each shell starts both lazy levels with the HTML
+  // (A/B in docs/qa/perf-employer-routes-lcp.md). /employer/billing also starts its reads at page load
+  // in client/index.html, because its LCP is the spend record painted after those answers arrive.
+  "/employer/talent": Object.freeze(["src/pages/TalentDiscovery.tsx", "src/pages/goal/employer-talent/GoalEmployerTalent.tsx"]),
+  "/employer/billing": Object.freeze(["src/pages/EmployerBilling.tsx", "src/pages/goal/employer-billing/GoalEmployerBilling.tsx"]),
+  "/post-opportunity": Object.freeze(["src/pages/PostOpportunity.tsx", "src/pages/goal/post-opportunity/GoalPostOpportunity.tsx"]),
 });
 
 const assetFile = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/);

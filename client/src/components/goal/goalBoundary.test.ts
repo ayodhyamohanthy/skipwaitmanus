@@ -139,6 +139,14 @@ MOVED_SURFACES.add("components/pitch-card/PitchCardFields.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallCareersPicksPanel.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallPolicyGate.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallCareerJobRow.tsx");
+// D-057-referrer-continuity.ui: the private record, personal-login sheet, employment sheet, account panel
+// and purpose-bound password setter, new and goal-native (Goal primitives and goal tokens only), mounted
+// only by the moved AccountSection, GoalReferrerImpact and GoalResetPassword pages; both switches off.
+MOVED_SURFACES.add("components/continuity/PrivateReferrerHistory.tsx");
+MOVED_SURFACES.add("components/continuity/PersonalLoginSheet.tsx");
+MOVED_SURFACES.add("components/continuity/EmploymentSheet.tsx");
+MOVED_SURFACES.add("components/continuity/ReferrerContinuityPanel.tsx");
+MOVED_SURFACES.add("components/continuity/LinkPersonalPassword.tsx");
 // RSEARCH-seeker-ui (D-460/D-475): new goal-native find-me opt-in and interests list, mounted only by
 // FindMeToggle in the moved goal settings PrivacySection.
 MOVED_SURFACES.add("components/offers/FindMeOptIn.tsx");
