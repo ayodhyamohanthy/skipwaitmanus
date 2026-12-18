@@ -128,6 +128,32 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getAllByText("₹2290")).toHaveLength(2);
   });
 
+  // A11Y-admin-ops-scroll-region: at 390 the 520 px tables scroll sideways, so keyboard and
+  // screen-reader users need to reach each scroll wrapper and hear which table it is
+  // (axe scrollable-region-focusable).
+  it("makes every table scroll wrapper keyboard-reachable and named", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    const labels = [
+      "Baseline by UTC week",
+      "Verified coverage by company",
+      "Waiting demand by company",
+      "Credit-pack payments by provider",
+      "Company coverage gaps",
+    ];
+    for (const name of labels) {
+      const region = screen.getByRole("region", { name });
+      expect(region.tagName).toBe("DIV");
+      expect(region.getAttribute("tabindex")).toBe("0");
+      expect(region.getAttribute("data-testid")).toBe("ops-table-scroll");
+      expect(region.className).toContain("overflow-x-auto");
+      expect(region.className).toContain("focus-visible:shadow-g-focus");
+      const table = within(region).getByRole("table", { name });
+      expect(table.querySelector("caption")?.textContent).toBe(name);
+    }
+  });
+
   it("states coverage pressure as dot + text, and refunds the same way", async () => {
     stub();
     const { container } = renderPage(<GoalAdminFlowHealth />);
