@@ -141,7 +141,7 @@ export interface GroupPlanSendStore<Prepared> {
   blockedBetween(firstPersonId: number, secondPersonId: number): Promise<boolean>;
   /** Network-bound creator preparation, before any lock (§4.3). */
   prepareRequest(userId: number, input: GroupPlanSendCreatorInput): Promise<GroupPlanSendPrepareResult<Prepared>>;
-  /** Locks group, order, allocation, delegation and approval in that order; `run` shares the transaction. */
+  /** Locks approval (X), delegation (X), group (S) and allocation (S) in that order; `run` shares the transaction. */
   withLockedApproval<T>(approvalId: string, run: (tx: GroupPlanSendTransaction<Prepared>) => Promise<T>): Promise<T>;
   recordEvent(event: GroupPlanSendEvent): Promise<void>;
 }
