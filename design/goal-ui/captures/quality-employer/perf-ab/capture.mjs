@@ -52,7 +52,11 @@ if (forceLanding && route === "/employer/billing") assert.notEqual(beforeHtml, i
 // What Cloudflare Pages serves for this route today: its own HTML when one exists (e.g. /verify's entry
 // page), else the landing fallback (index.html).
 const existingRouteHtml = existsSync(routeHtmlPath) ? readFileSync(routeHtmlPath, "utf8") : null;
-const landingHtml = forceLanding ? beforeHtml : existingRouteHtml ?? indexHtml;
+// A prerendered public route (e.g. /employer's employer.html snapshot) is served as it is; FORCE_LANDING only
+// compares the bare shells this row added, whose pre-change HTML was the landing fallback.
+const existingIsSnapshot = existingRouteHtml !== null && existingRouteHtml.includes("data-skipwait-snapshot=");
+const forceThisRoute = forceLanding && !existingIsSnapshot;
+const landingHtml = forceThisRoute ? beforeHtml : existingRouteHtml ?? indexHtml;
 
 // Preload links exactly as scripts/routePreload.ts adds them, used only when the built route shell is absent.
 function routeShellHtml() {
@@ -82,8 +86,8 @@ function routeShellHtml() {
     + [...styles].map(file => `<link rel="stylesheet" href="/${file}" />`).join("");
   return landingHtml.replace("</head>", () => `${links}</head>`);
 }
-const shellHtml = forceLanding && existingRouteHtml ? existingRouteHtml : routeShellHtml();
-const shellSource = forceLanding && existingRouteHtml ? "built-route-shell" : existingRouteHtml ? "synthesized-over-route-entry" : "synthesized-over-landing";
+const shellHtml = forceThisRoute && existingRouteHtml ? existingRouteHtml : routeShellHtml();
+const shellSource = forceThisRoute && existingRouteHtml ? "built-route-shell" : existingRouteHtml ? "synthesized-over-route-entry" : "synthesized-over-landing";
 
 const person = { id: 77, name: "Synthetic Employer", email: "employer@example.net", role: "user", openId: "synthetic-perf-employer-routes", loginMethod: "test_seed" };
 const access = { verified: true, verifiedCompanyAccess: true, domain: "example.com", workEmailDomain: "example.com", companyName: "Example Works", companyInitials: "EW", codeRequired: false };
