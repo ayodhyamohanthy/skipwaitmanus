@@ -98,4 +98,4 @@ switch, environment key, dependency, price, money, login, identity, privacy or l
 
 ## Status
 
-- ADMIN-baseline-sandbox-exclusion: registered — CEO review D-593, `new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b`, 2026-12-18 — not yet claimed.
+- ADMIN-baseline-sandbox-exclusion: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 53fb — 2026-12-18 — branch agent/queue/admin-baseline-sandbox-exclusion
