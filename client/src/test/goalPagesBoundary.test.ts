@@ -126,12 +126,22 @@ const AUDITED: AuditEntry[] = [
   { file: "components/wall-picks/WallPolicyGate.tsx", kind: "goal-styled", reason: "WALL-refer-from-careers (D-568) /refer employer-policy step before the first tick; GoalFilterChip and goal tokens only, no kit/ui imports" },
   { file: "components/wall-picks/WallCareerJobRow.tsx", kind: "goal-styled", reason: "WALL-refer-from-careers (D-568) one catalog job row with its native tick checkbox; goal tokens only, no kit/ui imports" },
   { file: "components/wall-picks/wallPicksApi.ts", kind: "behavior-only", reason: "WALL-refer-from-careers (D-568) strict REST calls parsed with shared/wallCareersPicks, no JSX or className" },
+  // D-057-referrer-continuity.ui: private record and continuity controls behind the two off switches.
+  { file: "components/continuity/PrivateReferrerHistory.tsx", kind: "goal-styled", reason: "D-057 private aggregate history: GoalButton and goal tokens only, no kit/ui imports" },
+  { file: "components/continuity/PersonalLoginSheet.tsx", kind: "goal-styled", reason: "D-057 personal-login sheet: Goal primitives and goal tokens only, no kit/ui imports" },
+  { file: "components/continuity/EmploymentSheet.tsx", kind: "goal-styled", reason: "D-057 employment/gap sheet: Goal primitives and goal tokens only, no kit/ui imports" },
+  { file: "components/continuity/ReferrerContinuityPanel.tsx", kind: "goal-styled", reason: "D-057 settings continuity block: GoalButton and goal tokens only, no kit/ui imports" },
+  { file: "components/continuity/LinkPersonalPassword.tsx", kind: "goal-styled", reason: "D-057 purpose-bound password setter: Goal primitives and goal tokens only, no kit/ui imports" },
   // RSEARCH-seeker-ui (D-460/D-475): the seeker's find-me opt-in, exclusions and interests list,
   // new and goal-native, mounted only by the moved goal settings PrivacySection while the switch is off.
   { file: "components/offers/referrerSearchApi.ts", kind: "behavior-only", reason: "RSEARCH-seeker-ui strict REST calls parsed with shared/referrerSearch, no JSX or className" },
   { file: "components/offers/referrerSearchModel.ts", kind: "behavior-only", reason: "RSEARCH-seeker-ui pure profile draft and snapshot model, no JSX or className" },
   { file: "components/offers/FindMeOptIn.tsx", kind: "goal-styled", reason: "RSEARCH-seeker-ui seeker opt-in, approved snapshot and exclusions: Goal primitives and goal tokens only, no kit/ui imports; mounted by FindMeToggle in goal settings" },
   { file: "components/offers/FindMeInterests.tsx", kind: "goal-styled", reason: "RSEARCH-seeker-ui anonymous interests list with quote and resume choice: Goal primitives and goal tokens only, no kit/ui imports; mounted by FindMeToggle in goal settings" },
+  // WALL-front (D-568 (3)(d), D-569): the public wall's filters and live referral drives.
+  { file: "components/wall-front/wallFront.ts", kind: "behavior-only", reason: "WALL-front (D-568) public wall contracts, filters, JSON-LD and read helpers, no JSX or className" },
+  { file: "components/wall-front/WallFilterBar.tsx", kind: "goal-styled", reason: "WALL-front (D-568) company, role and location filters; GoalField, GoalTextInput and GoalButton with goal tokens only, no kit/ui imports; mounted only by the moved goal /wall" },
+  { file: "components/wall-front/WallDrivesSection.tsx", kind: "goal-styled", reason: "WALL-front (D-568/D-569) live referral drive cards linking to /drive/:driveSlug; GoalButton, GoalVerifiedMark and goal tokens only, no kit/ui imports; mounted only by the moved goal /wall" },
 ];
 
 type Read = (file: string) => string | null;

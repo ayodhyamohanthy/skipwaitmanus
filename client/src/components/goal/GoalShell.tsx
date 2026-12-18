@@ -183,7 +183,8 @@ export function GoalShell({
   const isRadarRoute = resolvedPath.startsWith("/radar");
   const isWarmRoute = resolvedPath.startsWith("/warm-paths");
   const isAgentsRoute = resolvedPath.startsWith("/agents");
-  const isFindCurrent = active === "find" && !isAskRoute && !isReferrerHome && !isRadarRoute && !isWarmRoute && !isAgentsRoute;
+  const isWallRoute = resolvedPath.startsWith("/wall");
+  const isFindCurrent = active === "find" && !isAskRoute && !isReferrerHome && !isRadarRoute && !isWarmRoute && !isAgentsRoute && !isWallRoute;
   // D-467: decide by the surface, never by whether this person can also refer.
   const onReferrerSurface = !referralCountLinked || active === "queue";
   const visibleCredits = !onReferrerSurface ? credits : null;
@@ -236,6 +237,10 @@ export function GoalShell({
           <a href={GOAL_NAV.find.href} aria-current={isFindCurrent ? "page" : undefined} className={sidebarLinkClass(isFindCurrent)}>
             <GOAL_NAV.find.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
             <span className="truncate">{GOAL_NAV.find.railLabel}</span>
+          </a>
+          <a href={GOAL_NAV.wall.href} aria-current={isWallRoute ? "page" : undefined} className={sidebarLinkClass(isWallRoute)}>
+            <GOAL_NAV.wall.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{GOAL_NAV.wall.label}</span>
           </a>
           <a href={GOAL_SIDEBAR_EXTRAS.ask.href} aria-current={isAskRoute ? "page" : undefined} className={sidebarLinkClass(isAskRoute)}>
             <AskIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
@@ -342,7 +347,7 @@ export function GoalShell({
               onClick={app.enabled ? event => app.onTabClick(event, item.href) : undefined}
               aria-current={item.id === active ? "page" : undefined}
               className={cn(
-                "flex flex-1 flex-col items-center justify-center gap-0.5 text-g-badge text-g-ink-3",
+                "flex flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-g-badge leading-[1.15] text-g-ink-3",
                 item.id === active && "font-semibold text-g-ink",
               )}
             >

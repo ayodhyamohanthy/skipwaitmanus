@@ -64,7 +64,9 @@ Skippy, the plans coverage block or the assistant/MCP strings. Copy only: no pro
 `client/src/pages/Skippy.test.tsx`, `client/src/components/plans/PlansKitSections.tsx`,
 `client/src/components/plans/coverageBlock.test.tsx`, `client/src/components/assistants/format.ts`,
 `client/src/components/assistants/format.test.ts`, `client/src/components/developers/mcpTools.ts`,
-`client/src/components/developers/mcpTools.test.ts`, `docs/plans/COPY-referral-words.md`
+`client/src/components/developers/mcpTools.test.ts`, `client/src/pages/explore/ask.pinnedWork.test.tsx`,
+`client/src/pages/plans.goLive.test.tsx`, `design/goal-ui/captures/copy-referral-words/**`,
+`docs/plans/COPY-referral-words.md`
 
 (`client/src/pages/Ask.tsx` stays in `FIRSTVISIT-polish`'s owns.)
 
@@ -75,3 +77,7 @@ Skippy, the plans coverage block or the assistant/MCP strings. Copy only: no pro
 - A 1280 and 390 capture of `/explore` and `/ask` shows "My referrals" and "referral request" and no noun "ask";
   `/skippy` and the plans coverage block are checked the same way; live check after deploy.
 - No change to money, login, privacy, identity, routes, prices or switches.
+
+## Status
+
+- COPY-referral-words: built — 2468a105b — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · ea00 — 2026-12-18 — [PR #3219](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3219), branch agent/queue/copy-referral-words — Explore, PinnedWorkPicker, Skippy, plans coverage and owned pack copy, assistant activity and MCP description now say referral request / My referrals; red-first pins (8 failing) then 92 focused tests pass; 1280/390 captures in `design/goal-ui/captures/copy-referral-words/` (0 page errors); check, token audit, migration lint, deploy triggers and build pass; full vitest 23,314 passed with 3 macOS-host + 2 load flakes (both pass in isolation); required CI, release recovery and landing remain pending.

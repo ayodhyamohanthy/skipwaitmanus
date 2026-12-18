@@ -4365,7 +4365,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/VOUCH-evidence.md",
       "syncedTo": "D-572",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-contracts",
       "title": "VOUCH-evidence contracts: default-off switch, bounds, honest copy constants, strict verified-employer, AI brief and evidence-view schemas, intro-call slot helper (D-572)",
@@ -4379,13 +4379,13 @@
         "docs/plans/VOUCH-evidence.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Pure shared contracts and red-first tests: VOUCH_EVIDENCE_ENABLED = false, limits, closed copy constants (no score, rank or employment claim), route path helpers, strict vouchAiBriefSchema, verified-employer and evidence-response schemas, employer validators and the pure intro-call slot/draft helper. No route, table or component."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (fa5c14703): shared/vouchEvidence.ts pins VOUCH_EVIDENCE_ENABLED = false, the packet limits, the exact honest copy (past-employer note, AI consent label/note, AI brief title/note/unavailable, intro-call label/note), route path helpers (vouchEvidencePath, employer paths), strict employer name/domain/work-email validators, vouchPastEmployerSchema, strict vouchAiBriefSchema (matched max 3, gaps max 4, at least one item), the four-state vouchAiBriefViewSchema, strict vouchEvidenceResponseSchema and the pure introCallSlots/suggestIntroCallDraft helper for the next two business days in the sender's time zone; 12 red-first tests pass, pnpm check and token audit pass. No route, table, component, switch flip or dependency change."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/VOUCH-evidence.md",
       "syncedTo": "D-572",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-storage",
       "title": "VOUCH-evidence storage: additive guarded migration for seekerVerifiedEmployers, seekerEmployerVerificationCodes, askPastEmployers and askEvidenceBriefs with Drizzle models, reconciliation, erasure and owner-scoped store (D-572)",
@@ -4407,7 +4407,7 @@
         "docs/plans/VOUCH-evidence.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Allocate the next free migration number against main and open branches (0171 expected on 18 Dec 2026); guarded additive four-table migration proven apply-twice with drift refusal and populated-legacy preservation, real-MySQL e2e, Drizzle models, SELECT-only schemaReconcile declarations and privacy-erasure removal. Owner-scoped store: atomic one-use verification code consume, attempt limit, app-clock expiry, max 5 employers per account and one per domain, request snapshot insert, brief row create/claim/read with bounded attempts. No HTTP route, UI, sign-in or money change."
+      "note": "Done — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 3c8e, 18 Dec 2026 (3a2f9c534, PR #3242): 0173_vouch_evidence.sql guarded additive four-table migration (seekerVerifiedEmployers, seekerEmployerVerificationCodes, askPastEmployers, askEvidenceBriefs; exact-shape/drift refusal, partial resume, apply-twice), Drizzle models and SELECT-only schemaReconcile declarations, owner-scoped server/vouchEvidenceStore.ts (keyed-hash one-use verification code with 5-attempt lock and app-clock 10-minute expiry, employer cap 5 and one row per domain, ordered send snapshots, brief create/claim/read/update with 3-attempt bound), privacy erasure of all four tables. Real-MySQL migration e2e 5/5 on MySQL 8.0.46, focused suites 211, pnpm check, token audit, migration lint, deploy-trigger check and migration-gate prepare (run 1 101 applied, run 2 0 applied, database ready) green; merged latest main 0162 e2e fix. No HTTP route, UI, money, sign-in, legal, env or dependency change; VOUCH_EVIDENCE_ENABLED stays false."
     },
     {
       "row": "ROADMAP",
@@ -4554,7 +4554,7 @@
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
       "epic": "FIRSTVISIT-fixes",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "id": "ALERTS-channels-contracts",
       "title": "Alert channels contracts: Slack/Teams webhook and WhatsApp E.164 validation, digest message builders, caps and dark switches",
@@ -4574,7 +4574,7 @@
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
       "epic": "FIRSTVISIT-fixes",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "ALERTS-channels-contracts"
       ],
@@ -4590,7 +4590,7 @@
         "docs/plans/ALERTS-channels.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-571, packet docs/plans/ALERTS-channels.md §3.6. Tier 1: allocate the next free drizzle/deploy number against main and open reservations at build time; add alertChannelDestinations (one per canonicalPersonId; encrypted destinationCiphertext, destinationLookup (HMAC lookup), destinationHint, channel enum slack/teams/whatsapp, isActive, verifiedAt, verificationCodeHash/expires/attempts/sentAt, timestamps; person RESTRICT/user CASCADE FKs; unique person, unique channel+lookup, index user) and alertChannelDeliveries (person, destination FK CASCADE, channel, utcDay CHAR(10), status leased/sent/failed/unknown, lease owner/expiry, attemptCount, sentAt, timestamps; unique person+utcDay, indexes destination and channel+sentAt). InnoDB/utf8mb4/utf8mb4_bin, caller-supplied timestamps, no CHECK, bind ENUMs, read-only parent/drift preflight, apply twice fresh/populated and rollback retains; no runtime or switch change."
+      "note": "D-571, packet docs/plans/ALERTS-channels.md §3.6. Tier 1: allocate the next free drizzle/deploy number against main and open reservations at build time; add alertChannelDestinations (one per canonicalPersonId; encrypted destinationCiphertext, destinationLookup (HMAC lookup), destinationHint, channel enum slack/teams/whatsapp, isActive, verifiedAt, verificationCodeHash/expires/attempts/sentAt, timestamps; person RESTRICT/user CASCADE FKs; unique person, unique channel+lookup, index user) and alertChannelDeliveries (person, destination FK CASCADE, channel, utcDay CHAR(10), status leased/sent/failed/unknown, lease owner/expiry, attemptCount, sentAt, timestamps; unique person+utcDay, indexes destination and channel+sentAt). InnoDB/utf8mb4/utf8mb4_bin, caller-supplied timestamps, no CHECK, bind ENUMs, read-only parent/drift preflight, apply twice fresh/populated and rollback retains; no runtime or switch change. Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (dd825d9f9): 0172_alert_channels.sql adds alertChannelDestinations and alertChannelDeliveries with read-only parent/drift preflight; e2e/alert-channels-migration.e2e.ts 6/6 on local MySQL 8 (fresh and populated apply-twice, exact columns/indexes/FKs/enums/defaults, cascade/restrict, parent/drift refusals); migration lint, deploy triggers, pnpm check, token audit, queue canonical, scope-check and build pass; merged main df9e7a2b5 (46ba278fe). Required CI and landing follow."
     },
     {
       "row": "ROADMAP",
@@ -5763,12 +5763,13 @@
       "lane": "push-notifications",
       "branch": "agent/queue/push-notifications",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-575",
       "dependsOn": [
         "PUSH-backend",
         "PUSH-integration",
         "PUSH-web",
-        "PUSH-qa"
+        "PUSH-qa",
+        "PUSH-composed-proof"
       ],
       "owns": [
         "shared/pushNotifications.ts (switch only)",
@@ -5781,8 +5782,29 @@
         "docs/plans/PUSH-notifications.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-575 unblock: block cleared; §7 sandbox exclusion stands, the composed source-to-worker proof is isolated row PUSH-composed-proof (new dependency); WEB_PUSH_ENABLED stays false until it and the retained key/Privacy/device proof pass.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "PUSH-composed-proof",
+      "title": "Push composed proof: isolated local non-sandbox journey from real source notification through outbox, worker, preview/click, off and revoke",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PUSH-notifications.md",
+      "tier": 2,
+      "lane": "push-composed-proof",
+      "branch": "agent/queue/push-composed-proof",
+      "status": "todo",
+      "dependsOn": [],
+      "epic": "PUSH-notifications",
+      "owns": [
+        "e2e/push-composed.e2e.ts",
+        "e2e/push-composed.fixture.ts",
+        "docs/qa/push-composed.md",
+        "docs/plans/PUSH-notifications.md",
+        "docs/plans/assignments.json"
+      ],
+      "syncedTo": "D-575",
+      "note": "Registered by D-575 (unblock of PUSH-notifications, D-200). §7 keeps sandbox accounts excluded from push (server/db.ts:3148 unchanged) and the live manual mode=push checks release identity, /api/push/state and Settings consent only. This row proves the composed journey on an isolated local stack (real Express producers/routes/store/worker, real MySQL 8 with 0143, seeded non-sandbox fixture accounts, synthetic VAPID transport): covered request creation/first visibility/release enqueues exactly one outbox event atomically; worker handoff; shipped sw.js preview/click opens only fixed same-origin /queue or /alerts; seeker status return; blocked/cross-company denial and quiet/offline behaviour; one-tap off/revoke; 1280/390/320 captures and sanitized receipt in docs/qa/push-composed.md. No production code, switch, schema, env key, real provider call or sandbox push obligation; WEB_PUSH_ENABLED stays false."
     },
     {
       "row": "ROADMAP",
@@ -6854,6 +6876,26 @@
         "docs/plans/FIX-red-main-open-referrals-epoch.md"
       ],
       "note": "Main CI run 50236480273 (f48dc54d5) failed e2e journeys in e2e/open-referrals-release.e2e.ts grantViaApi: preview answered 401 after a 200 dev-auth login that set a fresh app_session_id. The test raw-inserts canonicalPeople after login; its sessionsValidAfter CURRENT_TIMESTAMP default landed in the next second (06:04:10Z vs iat 06:04:09Z), so verifySession rejected the fresh session as revoked. Fix on the picker red-main lock branch, PR #3185: the three raw canonicalPeople inserts use an explicit past sessionsValidAfter, as the other e2e suites do; red-first reproduction 3/12 invalid before, 0/30 after. Test-only; registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-install-bar-escape was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FIX-red-main-0162-deploy-owned",
+      "title": "Red main 85c35c2d: drop the 0162 pre-accept tables from the e2e base so the migration creates them",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-0162-deploy-owned.md",
+      "tier": 2,
+      "lane": "fix-red-main-0162-deploy-owned",
+      "branch": "agent/queue/fix-main-85c35c2d",
+      "status": "todo",
+      "syncedTo": "D-572",
+      "dependsOn": [],
+      "owns": [
+        "scripts/e2e-server.mjs",
+        "scripts/e2eServerBase.test.ts",
+        "scripts/migrationGateCleanup.test.ts",
+        "docs/plans/FIX-red-main-0162-deploy-owned.md"
+      ],
+      "note": "Main CI runs 50265283889 (664e0aa38), 50265984587 (85c35c2d3) and 50270152583 (db1fd3b81) failed e2e journeys at the migration gate: 0162_pre_accept_questions.sql ERROR 3141 at line 319. After PR #2838 (a989429cb) added the preAcceptQuestions and preAcceptQuestionOutbox Drizzle models to drizzle/schema.ts, the next main push builds the e2e base schema from a revision that contains them, drizzle-kit push creates the two tables with the wrong shape, and 0162's strict preflight refuses. Fix on the picker red-main lock branch, PR #3239: both tables join DEPLOY_OWNED_TABLES (children before parents) so 0162 creates them itself (BUG-2366), with the completeness pin in scripts/e2eServerBase.test.ts and the 30-table drop order pin in scripts/migrationGateCleanup.test.ts. Local MySQL 8.0.46 prepare proof: 0162 applied in run 1, skipped in run 2, gate passed, database ready; both script suites 69/69. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-open-referrals-epoch was; no owner-direct label or bypass.",
       "epic": "ROADMAP"
     },
     {
@@ -20052,8 +20094,8 @@
       "tier": 1,
       "lane": "d057-continuity-ui",
       "branch": "agent/queue/d057-continuity-ui",
-      "status": "todo",
-      "syncedTo": "D-553",
+      "status": "done",
+      "syncedTo": "D-570",
       "dependsOn": [
         "D-057-referrer-continuity.integration"
       ],
@@ -20079,7 +20121,11 @@
         "client/src/pages/goal/sign-in/GoalResetPassword.tsx",
         "design/goal-ui/captures/d057-continuity/account/**",
         "docs/plans/D-057-referrer-continuity-ui.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/pages/goal/settings/GoalSettings.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "Parent section 4, ui packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change.",
       "priority": "P1",
@@ -21008,8 +21054,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-537",
-      "status": "todo",
+      "syncedTo": "D-572",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "QUALITY-public-10-evidence",
@@ -24306,7 +24352,7 @@
       "tier": 2,
       "lane": "perf-employer-routes-lcp",
       "branch": "agent/queue/perf-employer-routes-lcp",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-569",
       "dependsOn": [],
       "owns": [
@@ -24324,8 +24370,11 @@
         "client/src/pages/goal/employer/GoalEmployerOpportunities.tsx",
         "client/src/pages/goal/employer-talent/GoalEmployerTalent.tsx",
         "client/src/pages/goal/employer-billing/GoalEmployerBilling.tsx",
+        "client/src/pages/goal/employer-billing/employerBillingData.ts",
+        "client/src/pages/goal/employer-billing/employerBillingPrefetch.test.ts",
         "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
         "docs/plans/QUALITY-ten.md",
+        "docs/qa/perf-employer-routes-lcp.md",
         "design/goal-ui/captures/quality-employer/**"
       ],
       "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Clean slow-4G probe run 50175794871 on release bb4cc39f measured signed-in employer routes over the 4000 ms LCP budget at 390/1280: /employer/talent 4312/4184 ms, /employer/billing 4960/4944 ms, /employer/opportunities 4348/4124 ms, /post-opportunity 5152/4960 ms; /employer LCP is 1268/1264 ms but that paint is the loading skeleton and the account heading/real numbers first paint at 5626/5142 ms. Evidence design/goal-ui/captures/quality-employer/a11y-20261218/route-timing.json and PROOF.md. Reproduce each slice with a paired local slow-4G A/B at 390 and 1280 on a production build before changing code; if a route does not reproduce, record the paired evidence and change no code for it. Where it reproduces, make the smallest change that brings LCP to <= 4000 ms without changing what an employer sees, using the existing scripts/routePreload.ts schema and scripts/prerender-public-pages.tsx shell/preload output. Acceptance: paired A/B evidence for each route in docs/qa/, focused route-preload/prerender tests, required CI green on the exact head, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change.",
@@ -25080,7 +25129,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/WALL-common.md",
       "syncedTo": "D-569",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "priority": "P1",
@@ -25382,7 +25431,7 @@
       "tier": 3,
       "lane": "invite-entry-clarity",
       "branch": "agent/queue/invite-entry-clarity",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-569",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -25418,7 +25467,10 @@
         "client/src/components/assistants/format.test.ts",
         "client/src/components/developers/mcpTools.ts",
         "client/src/components/developers/mcpTools.test.ts",
-        "docs/plans/COPY-referral-words.md"
+        "docs/plans/COPY-referral-words.md",
+        "client/src/pages/explore/ask.pinnedWork.test.tsx",
+        "client/src/pages/plans.goLive.test.tsx",
+        "design/goal-ui/captures/copy-referral-words/**"
       ],
       "note": "D-554 (D-173, D-180, D-153; synced to D-569). Live phone 393x852 on 17 Dec 2026: /explore 'You see their answer in My asks.' against its 'My referrals' nav; /ask 'this ask'/'travel with this ask'/'your next ask' before pay; /skippy 'Use it for this ask' and 'Track it under My asks'; plans coverage block 'see this ask'; assistant/MCP 'Drafted an ask'/'attach to an ask'. Replace the noun ask with referral request and My asks with My referrals; keep asking verbs (D-562 makes 'Ask for a referral' the one job-row action), internal identifiers and the Ask.tsx sent copy (owned by FIRSTVISIT-polish, shared file D-309/D-314). Update copy pins red-first; no money/price/legal/login/privacy/identity/route/switch/dependency change and no referral promise (D-323). Live proof after deploy."
     },
@@ -25445,7 +25497,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
       "syncedTo": "D-569",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "A11Y-admin-ops-scroll-region",
@@ -25544,6 +25596,61 @@
         "docs/plans/QUALITY-ten.md"
       ],
       "note": "Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (f14d8460e): the repro comment in design/goal-ui/captures/quality-admin/capture.mjs now says to export ADMIN_SMOKE_SECRET and uses ADMIN_SMOKE_SECRET=$ADMIN_SMOKE_SECRET, so bash scripts/assert-smoke-secret-hygiene.sh passes on the branch; no product, price, money, login, identity, legal, schema, check-script or dependency change. Required CI, merge and the Deploy API run on main reaching its deploy step follow.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "P0-schema-overflow-smoke-secret",
+      "title": "P0: Deploy API fails the tracked-secret hygiene check on the schema-overflow capture comment, blocking every API deploy on main (D-019, D-570)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "tier": 2,
+      "lane": "p0-schema-overflow-smoke-secret",
+      "branch": "agent/queue/p0-schema-overflow-smoke-secret",
+      "status": "done",
+      "syncedTo": "D-570",
+      "dependsOn": [],
+      "owns": [
+        "design/goal-ui/captures/quality-admin/schema-overflow-20261218/capture.mjs",
+        "docs/plans/QUALITY-ten.md"
+      ],
+      "note": "Done — DeepSeek V4.1 Flash 1214 · e3ce, 18 Dec 2026: the repro comment in design/goal-ui/captures/quality-admin/schema-overflow-20261218/capture.mjs now says to export ADMIN_SMOKE_SECRET to a local e2e fixture value first and uses ADMIN_SMOKE_SECRET=$ADMIN_SMOKE_SECRET, so bash scripts/assert-smoke-secret-hygiene.sh passes on the branch; no product, price, money, login, identity, legal, schema, check-script or dependency change. Required CI, merge and the Deploy API run on main reaching its deploy step follow.",
+      "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-location-default-timeout.md",
+      "syncedTo": "D-573",
+      "status": "done",
+      "tier": 2,
+      "id": "EXPLORE-location-default-timeout",
+      "title": "`/explore` signed-in QA console error: the optional country-default lookup settles a timeout or failed response as no default, never a React Query error (D-514, D-409)",
+      "lane": "explore-location-default-timeout",
+      "branch": "agent/queue/explore-location-default-timeout",
+      "dependsOn": [],
+      "owns": [
+        "client/src/lib/useLocationDefault.ts",
+        "client/src/lib/useLocationDefault.test.tsx",
+        "docs/plans/EXPLORE-location-default-timeout.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-573. Recurring signed-in live QA console error on seeker /explore at 1280: [API Query Error] TimeoutError: signal timed out (#3227 run 50263601313, earlier #2555 and #2551; each auto-closed on a later passing run). useDefaultedPreferredLocation bounds /api/locations/default with AbortSignal.timeout(2500); a timeout, non-ok response or malformed body must settle as { place: null }, never a cached query error logged by main.tsx. Red-first tests in useLocationDefault.test.tsx; no UI, timeout, API, dependency or schema change. Never a closing keyword for any issue."
+    },
+    {
+      "id": "FIX-red-main-install-bar-shown",
+      "title": "Red main 95bc74cf: the install bar test asserts its shown event before the passive effect can run",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-install-bar-shown.md",
+      "tier": 2,
+      "lane": "fix-red-main-install-bar-shown",
+      "branch": "agent/queue/fix-main-95bc74cf",
+      "status": "todo",
+      "syncedTo": "D-575",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/install/installBar.test.tsx",
+        "docs/plans/FIX-red-main-install-bar-shown.md"
+      ],
+      "note": "Main CI run 50284683329 (95bc74cf1) failed unit shard 2/3 at installBar.test.tsx:270: trackClarityEvent('install_bar_shown') was asserted right after findByRole found the bar, before the passive useEffect; the test passes locally 17/17 including eight parallel runs. Previous green main run 50281549350 was on 163136fd4 and the only commits between are docs-only PR #3254. Fix on the picker red-main lock branch, PR #3261: the assertion waits for the passive effect with waitFor; test-only, no product code. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-0162-deploy-owned was; no owner-direct label or bypass.",
       "epic": "ROADMAP"
     }
   ]
