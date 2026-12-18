@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DIRECTORY_EXPANSION_SEED, DIRECTORY_EXPANSION_SEED_2 } from "./companyDirectoryExpansionSeed";
 import { GLOBAL_LANDING, LANDING_COMPANIES, LANDING_GLOBE_COMPANIES } from "./landingContent";
+import { LANDING_ES } from "./landingContentEs";
+import { LANDING_PT_BR } from "./landingContentPtBr";
 import { REFERRERS_NEVER_PAID, REFERRER_MONEY_SENTENCE } from "./moneyCopy";
 
 const text = JSON.stringify(GLOBAL_LANDING);
@@ -18,6 +20,14 @@ describe("global landing copy (LANDING-global-trust, owner concept Dec 7 2026; L
     expect(GLOBAL_LANDING.h1Sr).toBe("the company you want to join. Company logos below are illustrative.");
     expect(GLOBAL_LANDING.wordmarks).toEqual(["stripe", "openai", "coinbase", "pinterest"]);
     expect(GLOBAL_LANDING.qualifier).toEqual(["Illustrative company logos", "Referrer availability varies", "No employer endorsement."]);
+  });
+
+  it("holds the neutral hero slot text when no company has a verified referrer (LANDING-hero-referrer-presence, D-592)", () => {
+    expect(GLOBAL_LANDING.slotNeutralCompany).toBe("the company you want to join");
+    expect(LANDING_ES.global.slotNeutralCompany).toBe("la empresa donde quieres entrar");
+    expect(LANDING_PT_BR.global.slotNeutralCompany).toBe("empresa onde você quer entrar");
+    // The owner-approved heading wording is unchanged.
+    expect(GLOBAL_LANDING.h1Lines).toEqual(["Get referred by", "people who work at"]);
   });
 
   it("opens the bar on Job link and says Search is Beta, in the owner's words (D-508 (1))", () => {
