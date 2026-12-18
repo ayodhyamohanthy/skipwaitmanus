@@ -382,6 +382,20 @@ describe("database erasure port", () => {
     expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
   });
 
+  it("removes ATS employer submissions, their consent records and connections created by the person", async () => {
+    selects.referralRequests = [[{ id: 41 }, { id: 42 }]];
+    selects.atsEmployerConnections = [[{ id: 71 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const connectionDelete = writes().find(op => op.kind === "delete" && op.table === "atsEmployerConnections");
+    expect(connectionDelete?.params).toEqual([7, 8]);
+    expect(connectionDelete?.sql).toMatch(/connectedByUserId/);
+    const submissionDeletes = writes().filter(op => op.kind === "delete" && op.table === "atsEmployerSubmissions");
+    expect(submissionDeletes.map(op => op.params)).toEqual(expect.arrayContaining([[41, 42], [71]]));
+    expect(submissionDeletes.some(op => /connectionId/.test(op.sql))).toBe(true);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
   it("removes pre-accept question exchanges and their outbox rows when either canonical owner is erased", async () => {
     selects.preAcceptQuestions = [[{ questionId: "11111111-1111-4111-8111-111111111111" }]];
     const db = await port();
