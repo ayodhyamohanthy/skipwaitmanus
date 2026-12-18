@@ -111,4 +111,5 @@ Stop and `--report blocked "<row>: ..."` if any Privacy/legal wording must chang
 
 ## Status
 
+- ALERTS-channels-migration: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 5dca — 2026-12-18 — branch agent/queue/alerts-channels-migration
 - Packet written for `ALERTS-channels` (architect, 2026-12-18, branch `agent/architect/alerts-channels`, D-571): converts `ALERTS-channels` into the Tier 1 backend build row and registers `ALERTS-channels-contracts`, `ALERTS-channels-migration`, `ALERTS-channels-ui`, `ALERTS-channels-release` and owner-gated `ALERTS-whatsapp-release`. No runtime code, switch, dependency, price, money, login or legal text changed.
