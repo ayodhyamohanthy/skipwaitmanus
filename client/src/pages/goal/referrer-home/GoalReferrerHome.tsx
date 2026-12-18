@@ -306,9 +306,6 @@ export default function GoalReferrerHome() {
               </div>
             ) : null}
 
-            {/* RSEARCH-release (D-460/D-526): supply hook and entry to candidate search; hidden while the switch is off. */}
-            <FindCandidatesEntry className="mt-6" getToken={getToken} />
-
             <div className="mt-6 grid gap-6 gdesk:grid-cols-[minmax(0,1fr)_320px]">
               <Waiting view={view} nowMs={nowMs} />
               <aside className="grid content-start gap-4">
@@ -358,6 +355,9 @@ export default function GoalReferrerHome() {
                 <OpenCandidates companyDomain={home.data.access.domain} companyName={company?.name ?? home.data.access.companyName ?? ""} />
               </div>
             ) : null}
+            {/* RSEARCH-release (D-460/D-526): supply hook and entry to candidate search; hidden while the switch is off.
+                Kept below the request list and capacity anchors so the phone performance-budget readiness anchors stay unchanged. */}
+            <FindCandidatesEntry className="mt-6" getToken={getToken} />
           </>
         )}
       </div>
