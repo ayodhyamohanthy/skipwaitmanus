@@ -230,6 +230,34 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
 
+  it("starts the Instrument Sans latin files with every prerendered goal page, never the landing (PERF-prerender-remount-lcp)", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-brand-fonts-"));
+    try {
+      writeFileSync(path.join(scratch, "index.html"), SHELL);
+      mkdirSync(path.join(scratch, ".vite"));
+      const font = (weight: number) => `assets/instrument-sans-latin-${weight}-normal-test${weight}.woff2`;
+      writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
+        "src/pages/Explore.tsx": { file: "assets/Explore-123.js", src: "src/pages/Explore.tsx", isDynamicEntry: true },
+        "src/pages/JobExplorer.tsx": { file: "assets/JobExplorer-123.js", src: "src/pages/JobExplorer.tsx", isDynamicEntry: true },
+        "src/pages/jobs/JobsResultsPage.tsx": { file: "assets/JobsResultsPage-123.js", src: "src/pages/jobs/JobsResultsPage.tsx", isDynamicEntry: true },
+        "src/pages/ExploreCompany.tsx": { file: "assets/ExploreCompany-123.js" },
+        ...ROUTE_SHELL_MANIFEST,
+        "index.html": {
+          file: "assets/index-123.js", src: "index.html", isEntry: true,
+          assets: [font(700), font(400), font(500), font(600), "assets/instrument-sans-latin-400-normal-test400.woff", "assets/instrument-sans-latin-ext-400-normal-ext.woff2"],
+        },
+      }));
+      await main(scratch);
+      const guide = readFileSync(path.join(scratch, fileFor("/how-to-ask-for-a-referral")), "utf8");
+      for (const weight of [400, 500, 600, 700]) {
+        expect(guide).toContain(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font(weight)}" />`);
+      }
+      expect(guide).not.toContain("test400.woff\"");
+      expect(guide).not.toContain("instrument-sans-latin-ext-400-normal-ext.woff2");
+      expect(readFileSync(path.join(scratch, "index.html"), "utf8")).not.toContain(font(400));
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
   it("preloads Explore's static graph only on explore.html while keeping the company graph in app-shell", async () => {
     const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-explore-preloads-"));
     try {
