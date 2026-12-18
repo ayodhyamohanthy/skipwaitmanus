@@ -241,7 +241,7 @@ export function PasskeyAutofill({ returnTo, enabled = false }: { returnTo: strin
     })();
     return () => { cancelled = true; };
   }, [returnTo, enabled]);
-  // Issue #3148: the marker tells the app-wide device prompt that this form offers saved passkeys
+  // Issue 3148: the marker tells the app-wide device prompt that this form offers saved passkeys
   // itself, so it never starts a second passkey request (two sign-ins) or Google One Tap on top.
   return (
     <>
