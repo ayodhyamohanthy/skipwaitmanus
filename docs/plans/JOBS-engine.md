@@ -170,6 +170,18 @@ Steps:
 
 Proof: unit tests that a recorded seed candidate is checked with the ceiling, that an unrecorded one keeps the ladder cap, that the lane stops at its limit and after a throttle; then the sweep's first live runs after the deploy (admissions per run in the run records).
 
+### 3.12 `JOBS-cc-raw-fallback` (Tier 2; D-608, P0)
+
+**Owns:** `server/boardDiscovery.ts`, `server/boardDiscovery.test.ts`, `server/boardDiscoveryIntegration.ts`, `server/boardDiscoveryIntegration.test.ts`, this packet.
+
+When the CDX index server fails, times out or throttles for a scope, read that scope from the collection's raw index instead: fetch `cluster.idx` for the collection once a month (cached), find the blocks whose SURT range covers the scope's host (for example `com,ashbyhq,jobs)/`), and range-read only those gzip blocks from `https://data.commoncrawl.org/cc-index/collections/<id>/indexes/<shard>`. Same output (board URLs) into the same cursor and discovery queue; same monthly request budget, one request at a time and the same back-off. Reference implementation: `scripts/jobs-discovery/cc_raw.py`. Proof: unit tests with recorded `cluster.idx` and block fixtures (prefix boundaries, a scope spanning several blocks, a failed range read), and a sandbox run against `CC-MAIN-2026-51` recorded here.
+
+### 3.13 `JOBS-discovery-fast-lane` (Tier 2; D-608, P0; after `JOBS-index-recorded-lane`)
+
+**Owns:** `server/jobsIndexSweep.ts`, `server/jobsIndexSweep.test.ts`, `server/boardDiscoveryIntegration.ts`, `shared/jobsIndex.ts`, this packet.
+
+Discovery candidates whose board already passed the proof in the discovery step are checked in the D-607 lane (against the ceiling, re-proven at check time); unproven discovery candidates keep the ladder. The ladder counts only non-lane admissions, so seekers' searched companies keep their whole step. Proof: unit tests for both kinds of discovery candidate and for the ladder count, then the first live runs after the deploy.
+
 ## Status
 
 - `JOBS-index-seed-boards-4`: building — Claude Code · serene — 2026-12-18 — taken by the D-606 author with the Common Crawl data already fetched in its sandbox. `scripts/jobs-discovery/cc_raw.py` read the December 2026 crawl (`CC-MAIN-2026-51`) from its raw index files while the index server was overloaded: board tokens on jobs.ashbyhq.com 1,088, job-boards.greenhouse.io 4,286, boards.greenhouse.io 1,899, jobs.eu.lever.co 69, apply.workable.com 4,089; jobs.lever.co none (Lever's robots.txt keeps the crawler out). 3,963 Greenhouse and Ashby boards not checked before are going through the domain proof; Workable waits for a seed provider extension.

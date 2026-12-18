@@ -67,10 +67,10 @@ export const LANDING_EXPLORE: readonly LandingLink[] = [
   { href: "/wall", label: "Internal openings", summary: "Hiring signals shared privately by verified employees." },
   { href: "/referrer", label: "For employees", summary: "Verify your work email to review private requests at your company." },
   ...(CREDIT_PACKS_ON_SALE
-    ? [{ href: "/premium", label: "Buy credits", summary: "Extra referral credits are sold in one-time packs that never expire." }]
-    : [{ href: "/premium", label: "Credit packs", summary: "Credit packs are paused while we update our plans." }]),
-  { href: "/pricing", label: "Pricing", summary: "The free monthly allowance, extra referral credits, and what a referral credit buys." },
-  { href: "/plans", label: "Plans and credits", summary: PAID_PLANS_SENTENCE },
+    ? [{ href: "/premium", label: "Extra referral requests", summary: "Extra referral requests are sold in one-time packs that never expire." }]
+    : [{ href: "/premium", label: "Extra referral requests", summary: "Extra referral requests are paused while we update our plans." }]),
+  { href: "/pricing", label: "Pricing", summary: "The free monthly allowance, extra referral requests, and what a referral request costs." },
+  { href: "/plans", label: "Plans and pricing", summary: PAID_PLANS_SENTENCE },
   { href: "/about", label: "About us", summary: "Who runs skipwait.me and what it sells." },
   { href: "/contact", label: "Contact us", summary: "Reach the team about your account, a payment, or privacy." },
   { href: "/support", label: "Support", summary: "A person answers, usually within one business day." },
