@@ -86,6 +86,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/billing",
   "/post-opportunity",
   "/premium",
+  "/proof/:token",
   "/pricing",
   "/privacy",
   "/profile",
@@ -93,6 +94,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/appeal/:token",
   "/r/:token",
   "/radar",
+  "/referral-proof",
   "/refer",
   "/refer/:companySlug/:vanityAlias",
   "/referrer",
@@ -216,7 +218,7 @@ const CSP_POLICY = [
  * bar; send no Referer at all from it, so the requests made before the app runs never carry the token.
  */
 export function referrerPolicyFor(pathname: string): string {
-  return pathname === "/reset-password" || pathname === "/reset-password/" || pathname.startsWith("/request-share/") ? "no-referrer" : "strict-origin-when-cross-origin";
+  return pathname === "/reset-password" || pathname === "/reset-password/" || pathname.startsWith("/request-share/") || pathname.startsWith("/proof/") ? "no-referrer" : "strict-origin-when-cross-origin";
 }
 
 /**
@@ -289,6 +291,8 @@ export const onRequest: PagesFunction = async context => {
   if (isHtml) headers.delete("Access-Control-Allow-Origin");
   if (url.pathname.startsWith("/companies/") && !isKnownRoute(url.pathname)) headers.set("X-Robots-Tag", "noindex, follow");
   if (url.pathname.startsWith("/request-share/")) headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  // REFERRAL-proof-link (D-556, D-569): the public proof token page is never indexed or cached.
+  if (url.pathname.startsWith("/proof/")) { headers.set("X-Robots-Tag", "noindex, nofollow, noarchive"); headers.set("Cache-Control", "private, no-store"); }
 
   // Only a successful HTML page for an unrouted path becomes a 404. Anything
   // already non-200 keeps its own status so real failures stay visible.

@@ -22,7 +22,9 @@ const identityFns = vi.hoisted(() => ({
 vi.mock("./db", async importOriginal => ({ ...(await importOriginal<typeof import("./db")>()), ...identityFns, getDb: async () => undefined }));
 
 import { registerReferrerStepUpRoutes, reSignOwnCookie, type ReferrerStepUpRouteDeps } from "./referrerStepUpRoutes";
-import { createDrizzleStepUpStore, createMemoryStepUpStore, revokeReferrerStepUpsForSessionToken, sha256Hex, type StepUpProfile } from "./referrerStepUp";
+import { createDrizzleStepUpStore, createMemoryStepUpStore, isFreshStepUpProof, revokeReferrerStepUpsForSessionToken, sha256Hex, type StepUpProfile } from "./referrerStepUp";
+import type { CurrentReferrerEmploymentSnapshot } from "./referrerEmploymentAccess";
+import { workEmailStorageKeys } from "./workEmailKey";
 import type { ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 import { OTP_LOCK_AFTER_FAILURES } from "./otpPolicy";
@@ -550,6 +552,35 @@ describe("step-up code limits per real visitor (P0-email-code-server)", () => {
     w.advance(31_000);
     expect((await w.as("P-S1").post("/api/referrer/step-up/send", { email: "ref@acme.com" })).status).toBe(200);
     expect(refundLimits).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("D-057 step 6: step-up proofs belong to the current employment version", () => {
+  const proof = {
+    id: 1, challengeIdHash: sha256Hex("challenge"), userId: 1, sessionKeyHash: sha256Hex("workos:session_S1"),
+    purpose: "referrer_actions" as const, emailFingerprint: workEmailStorageKeys("ref@acme.com").write, workEmailDomain: "acme.com",
+    codeHash: "code", codeExpiresAt: new Date(T0), attempts: 0, verifiedAt: new Date(T0 + 60_000),
+    proofExpiresAt: new Date(T0 + 120_000), revokedAt: null, revokedReason: null, createdAt: new Date(T0),
+  };
+  const account = { id: 1, suspended: false, sessionsValidAfter: new Date(T0 - 1000) };
+  const profile: StepUpProfile = { accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date(T0) };
+  const context = { userId: 1, sessionKeyHash: sha256Hex("workos:session_S1"), account, profile, now: T0 + 90_000 };
+  const employment = (overrides: Partial<CurrentReferrerEmploymentSnapshot> = {}): CurrentReferrerEmploymentSnapshot => ({
+    canonicalUserId: 1, canonicalPersonId: 11, authority: "managed", employment: "verified", companyDomain: "acme.com",
+    employmentVersion: 1, verifiedAt: new Date(T0), workEmailFingerprint: workEmailStorageKeys("ref@acme.com").write, ...overrides,
+  });
+
+  it("keeps the legacy check when no employment guard is supplied", () => {
+    expect(isFreshStepUpProof(proof, context)).toBe(true);
+  });
+
+  it("accepts the current employer's proof and refuses an ended version, gap or unreadable snapshot", () => {
+    expect(isFreshStepUpProof(proof, { ...context, employment: employment() })).toBe(true);
+    expect(isFreshStepUpProof(proof, { ...context, employment: employment({ workEmailFingerprint: workEmailStorageKeys("new@acme.com").write }) })).toBe(false);
+    expect(isFreshStepUpProof(proof, { ...context, employment: employment({ companyDomain: "newco.com" }) })).toBe(false);
+    expect(isFreshStepUpProof(proof, { ...context, employment: employment({ employment: "gap", companyDomain: null, workEmailFingerprint: null }) })).toBe(false);
+    expect(isFreshStepUpProof(proof, { ...context, employment: employment({ verifiedAt: new Date(T0 + 70_000) }) })).toBe(false);
+    expect(isFreshStepUpProof(proof, { ...context, employment: null })).toBe(false);
   });
 });
 
