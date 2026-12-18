@@ -26,7 +26,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - [Company sign-in](plans/D-048-retire.md) §5d: Goal port retains exports/auth/copy. Both claim flags off; CI/live proof pending.
 - **Public repo (D-059).** No secrets in commits or `VITE_*` keys; no business numbers/personal data in docs, fixtures or commits.
 
-- Release flags: [banded](plans/PRICING-banded-checkout.md) `BANDED_SALES_ENABLED=true`; [no-expiry/reconfirm](plans/D-174-expiry-clock-removal.md) `ASK_NO_EXPIRY_ENABLED=true`, `ASK_RECONFIRM_ENABLED=true`; [Open to referrals](plans/OPEN-to-referrals.md) `OPEN_TO_REFERRALS_ENABLED=true` (released by `OPEN-release`, D-497: every listed company, `false` is the rollback). Legacy off: `CREDIT_PACKS_ON_SALE=false`, `PASS_SALES_ENABLED=false`.
+- Release flags: [banded](plans/PRICING-banded-checkout.md) `BANDED_SALES_ENABLED=true`; [no-expiry/reconfirm](plans/D-174-expiry-clock-removal.md) `ASK_NO_EXPIRY_ENABLED=true`, `ASK_RECONFIRM_ENABLED=true`. Legacy off: `CREDIT_PACKS_ON_SALE=false`, `PASS_SALES_ENABLED=false`.
 
 ## Working with the owner
 
