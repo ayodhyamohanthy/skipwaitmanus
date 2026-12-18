@@ -224,10 +224,10 @@
         "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
       ],
       "timing": {
-        "goalVisibleMs": 937,
-        "readyMs": 956,
-        "axeMs": 262,
-        "totalMs": 1320
+        "goalVisibleMs": 577,
+        "readyMs": 623,
+        "axeMs": 485,
+        "totalMs": 1399
       }
     },
     {
@@ -298,10 +298,10 @@
         "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
       ],
       "timing": {
-        "goalVisibleMs": 881,
-        "readyMs": 903,
-        "axeMs": 260,
-        "totalMs": 1254
+        "goalVisibleMs": 944,
+        "readyMs": 971,
+        "axeMs": 432,
+        "totalMs": 1601
       }
     }
   ]

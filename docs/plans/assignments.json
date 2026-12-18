@@ -24160,7 +24160,7 @@
       "lane": "a11y-post-opportunity-heading-buttons",
       "branch": "agent/queue/a11y-post-opportunity-heading-buttons",
       "status": "done",
-      "syncedTo": "D-569",
+      "syncedTo": "D-571",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
