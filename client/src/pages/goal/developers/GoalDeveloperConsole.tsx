@@ -11,6 +11,7 @@ import { ArrowLeft, CircleAlert, Copy } from "lucide-react";
 import type { AppKind, DeveloperApp, DeveloperAppStatus } from "@shared/assistant";
 import { DEVELOPER_APP_REVIEW_SCOPES } from "@shared/assistant";
 import { SignInButton, useAuth, useUser } from "@/_core/auth";
+import { AccountMenu } from "@/components/AccountMenu";
 import { GoalButton, GoalNextStep, useOnlineStatus } from "@/components/goal";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
@@ -283,7 +284,10 @@ export default function GoalDeveloperConsole() {
       <header className="border-b border-g-hairline bg-g-surface">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4 gdesk:px-5">
           <Link href="/developers" className="inline-flex items-center gap-2"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /><span className="font-g-mono text-g-meta text-g-ink-2">developers</span></Link>
-          {isSignedIn ? <Link href="/settings" className="min-w-0 truncate text-g-meta text-g-ink-2 hover:text-g-ink">{email ?? "Account"}</Link> : null}
+          <div className="flex min-w-0 items-center gap-2">
+            {isSignedIn ? <Link href="/settings" className="hidden min-w-0 truncate text-g-meta text-g-ink-2 hover:text-g-ink gdesk:inline">{email ?? "Account"}</Link> : null}
+            <AccountMenu />
+          </div>
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-3xl flex-col px-4 py-6 pb-20 gdesk:px-5 gdesk:py-7">{children}</main>

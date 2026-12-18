@@ -13,7 +13,7 @@ import { memoryLocation } from "wouter/memory-location";
 import { DOCUMENTED_MCP_TOOLS, MCP_ENDPOINT } from "@/components/developers/mcpTools";
 
 const { authState } = vi.hoisted(() => ({
-  authState: { isSignedIn: true, getToken: vi.fn().mockResolvedValue("test-token") },
+  authState: { isLoaded: true, isSignedIn: true, getToken: vi.fn().mockResolvedValue("test-token"), signOut: vi.fn().mockResolvedValue(undefined) },
 }));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => authState,
@@ -104,17 +104,23 @@ describe("goal /developer-console: list", () => {
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Register your app.");
     expect(screen.getByTestId("sign-in-button").textContent).toContain("Sign in");
     expect(primaries()).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Account menu" })).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it("shows loading while the apps are on their way", async () => {
     server.listReplies = [];
     let release: () => void = () => undefined;
-    vi.mocked(fetch).mockImplementationOnce(() => new Promise(resolve => { release = () => resolve(respond({ status: 200, body: { apps: [] } })); }));
+    const fetchMock = vi.mocked(fetch);
+    const original = fetchMock.getMockImplementation();
+    if (!original) throw new Error("expected the default fetch mock");
+    const pending = new Promise<Response>(resolve => { release = () => resolve(respond({ status: 200, body: { apps: [] } })); });
+    fetchMock.mockImplementation((url, init) => String(url) === "/api/developer-apps" ? pending : original(url, init));
     renderConsole();
     expect(await screen.findByRole("status", { name: "Loading your apps…" })).toBeTruthy();
     release();
     expect(await screen.findByText("No apps yet.")).toBeTruthy();
+    fetchMock.mockImplementation(original);
   });
 
   it("an empty console makes registering the one black commit", async () => {
@@ -248,6 +254,12 @@ describe("goal /developer-console: app", () => {
 });
 
 describe("developer console: retained consumer contracts", () => {
+  it("shows the sibling Account menu in the signed-in header (BUG-3121) while keeping the email settings link", async () => {
+    renderConsole();
+    expect(await screen.findByRole("button", { name: "Account menu" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "dev@example.test" }).getAttribute("href")).toBe("/settings");
+  });
+
   it("keeps app deep links and browser-back navigation without issuing credentials", async () => {
     const location = renderConsole();
     const list = await screen.findByRole("list", { name: "Your apps" });
