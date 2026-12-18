@@ -8,7 +8,7 @@ import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 
 
-import Explore from "./Explore";
+import Explore, { exploreSearchHref } from "./Explore";
 import ExploreCompany from "./ExploreCompany";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -985,5 +985,59 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     // The Try: presets still fill the words.
     fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Stripe" }));
     expect((screen.getByRole("searchbox", { name: "Search companies" }) as HTMLInputElement).value).toBe("Stripe");
+  });
+});
+
+// EXPLORE-location-url (D-602): a shared /explore search link carries the chosen place as `location`
+// so the recipient opens the same city, and the URL stays in step as the seeker changes or clears it.
+describe("location in the /explore URL (EXPLORE-location-url, D-602)", () => {
+  beforeEach(() => {
+    flags.typeahead = true;
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    window.history.replaceState(null, "", "/explore");
+  });
+  afterEach(() => {
+    flags.typeahead = false;
+    searchState.value = "";
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    window.history.replaceState(null, "", "/");
+  });
+  const place = () => screen.getByRole("combobox", { name: "Your location" }) as HTMLInputElement;
+
+  it("exploreSearchHref carries q and location and keeps other params and the hash", () => {
+    expect(exploreSearchHref("https://skipwait.me/explore?company=wipro#top", "Engineer", "Bengaluru")).toBe("/explore?company=wipro&q=Engineer&location=Bengaluru#top");
+    expect(exploreSearchHref("https://skipwait.me/explore?q=Engineer&location=Bengaluru", "Engineer", "")).toBe("/explore?q=Engineer");
+    expect(exploreSearchHref("https://skipwait.me/explore?q=Engineer", "", "Remote")).toBe("/explore?location=Remote");
+  });
+
+  it("a shared /explore?q=Engineer&location=Bengaluru link opens in Bengaluru and saves it", async () => {
+    window.localStorage.setItem("skipwait:preferred-location", "Mumbai");
+    window.localStorage.setItem("skipwait:preferred-location-source", "typed");
+    searchState.value = "?q=Engineer&location=Bengaluru";
+    window.history.replaceState(null, "", "/explore?q=Engineer&location=Bengaluru");
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    expect((screen.getByRole("combobox", { name: "Search companies" }) as HTMLInputElement).value).toBe("Engineer");
+    expect(place().value).toBe("Bengaluru");
+    expect(window.localStorage.getItem("skipwait:preferred-location")).toBe("Bengaluru");
+    expect(new URLSearchParams(window.location.search).get("location")).toBe("Bengaluru");
+  });
+
+  it("typing, picking a Try: chip and clearing the location keep the URL in step", async () => {
+    window.history.replaceState(null, "", "/explore?company=wipro");
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(place(), { target: { value: "Pune" } });
+    expect(new URLSearchParams(window.location.search).get("location")).toBe("Pune");
+    expect(new URLSearchParams(window.location.search).get("company")).toBe("wipro");
+    fireEvent.click(screen.getByRole("button", { name: "Clear your location" }));
+    expect(new URLSearchParams(window.location.search).get("location")).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Engineer in Bengaluru" }));
+    expect(new URLSearchParams(window.location.search).get("q")).toBe("Engineer");
+    expect(new URLSearchParams(window.location.search).get("location")).toBe("Bengaluru");
   });
 });
