@@ -7,7 +7,7 @@ import { useAuth } from "@/_core/auth";
 import { apiFetch } from "@/lib/apiFetch";
 import { Link } from "wouter";
 import { ArrowLeft, ArrowRight, CheckCircle2, Download, ExternalLink, FileText, Send, XCircle } from "lucide-react";
-import { GoalButton, GoalCompanyMark } from "@/components/goal";
+import { GoalButton, GoalCompanyMark, GoalNextStep } from "@/components/goal";
 import { ReferralCoverageInviteBanner } from "./CoverageInviteBanner";
 import { VouchChoice, VOUCH_CHOICE_REQUIRED } from "./VouchChoice";
 import { FitPacket } from "@/components/referrer-review/FitPacket";
@@ -75,7 +75,38 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
     <ReviewFrame screen="referrer-review" eyebrow="PRIVATE REVIEW" title={`${candidate} is requesting your referral`} backHref="/inbox">
       {error ? <p role="alert" className="mt-6 max-w-[680px] rounded-g-tile border border-g-hairline p-3 text-g-meta text-g-ink">{error}</p> : null}
       <section className="mt-7 grid items-start gap-6 gdesk:grid-cols-[minmax(0,1.3fr)_minmax(280px,0.7fr)]">
-        <article className="min-w-0 rounded-g-tile border border-g-hairline p-4 gdesk:p-6">
+        {/* D-414 / D-585 (REFER-review-phone-decision): the decision comes first in reading order, so a
+            phone shows the vouch choice and approve/decline before the evidence; desktop places the
+            evidence on the left and the decision on the right. */}
+        <div className="gdesk:col-start-2 gdesk:row-start-1">
+          <GoalNextStep>
+            <div className="mt-3">
+              <Kicker>YOUR DECISION</Kicker>
+              <h3 className="mt-2 text-g-heading text-g-ink">Reviewing costs you nothing.</h3>
+              <p className="mt-2 text-g-meta text-g-ink-2">Approve only if you can genuinely help. You can send a private note after approval.</p>
+              <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5" />
+              <GoalButton variant="primary" className="mt-5 w-full" busy={deciding} busyLabel="Recording decision…" disabledReason={approveBlocked} onClick={() => onDecide(true)}>
+                Approve referral <Send className="size-4" aria-hidden="true" strokeWidth={1.75} />
+              </GoalButton>
+              <GoalButton variant="outline" className="mt-3 w-full" disabledReason={deciding ? "Recording your decision…" : handedOff ? "This request was handed to a colleague." : undefined} onClick={() => onDecide(false)}>Decline respectfully</GoalButton>
+              {/* D-585: the optional note follows the two decision actions so the vouch choice and
+                  approve/decline controls stay within the first phone screen. */}
+              <label className="mt-4 grid gap-2 text-g-label text-g-ink">
+                <span>Note for the Job Seeker <span className="font-normal text-g-ink-3">(optional)</span></span>
+                <textarea value={message} onChange={event => setMessage(event.target.value.slice(0, 3000))} placeholder="A brief update, if helpful." className="min-h-24 w-full resize-none rounded-g-control border border-g-control-edge bg-g-surface p-3 text-g-body font-normal text-g-ink placeholder:text-g-ink-3" />
+              </label>
+              {handedOff ? <p role="status" className="mt-3 text-g-meta text-g-ink-2">Handed off to your colleague. They decide freely.</p> : null}
+              {handoffEnabled ? (
+                handoffOpen ? (
+                  <Handoff requestId={request.id} onCancel={() => setHandoffOpen(false)} onHandedOff={() => setHandedOff(true)} />
+                ) : !handedOff ? (
+                  <GoalButton variant="outline" className="mt-5 w-full" onClick={() => setHandoffOpen(true)}>Hand off to a colleague</GoalButton>
+                ) : null
+              ) : null}
+            </div>
+          </GoalNextStep>
+        </div>
+        <article className="min-w-0 rounded-g-tile border border-g-hairline p-4 gdesk:col-start-1 gdesk:row-start-1 gdesk:p-6">
           <header className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
             <GoalCompanyMark initials={companyInitial(request.companyDomain)} />
             <div className="min-w-0"><span className="block truncate text-g-meta text-g-ink-3">{request.companyDomain}</span><h2 className="mt-1 text-g-heading text-g-ink">Role and documents</h2></div>
@@ -89,28 +120,6 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
           <VouchEvidence requestId={request.id} />
           <DocumentReview key={request.id} attachments={attachments} active={activeDocument} setActive={setActiveDocument} />
         </article>
-        <aside className="h-fit rounded-g-tile border border-g-hairline p-4 gdesk:p-6">
-          <Kicker>YOUR DECISION</Kicker>
-          <h3 className="mt-3 text-g-heading text-g-ink">Reviewing costs you nothing.</h3>
-          <p className="mt-2 text-g-meta text-g-ink-2">Approve only if you can genuinely help. You can send a private note after approval.</p>
-          <label className="mt-4 grid gap-2 text-g-label text-g-ink">
-            <span>Note for the Job Seeker <span className="font-normal text-g-ink-3">(optional)</span></span>
-            <textarea value={message} onChange={event => setMessage(event.target.value.slice(0, 3000))} placeholder="A brief update, if helpful." className="min-h-24 w-full resize-none rounded-g-control border border-g-control-edge bg-g-surface p-3 text-g-body font-normal text-g-ink placeholder:text-g-ink-3" />
-          </label>
-          <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5" />
-          <GoalButton variant="primary" className="mt-5 w-full" busy={deciding} busyLabel="Recording decision…" disabledReason={approveBlocked} onClick={() => onDecide(true)}>
-            Approve referral <Send className="size-4" aria-hidden="true" strokeWidth={1.75} />
-          </GoalButton>
-          <GoalButton variant="outline" className="mt-3 w-full" disabledReason={deciding ? "Recording your decision…" : handedOff ? "This request was handed to a colleague." : undefined} onClick={() => onDecide(false)}>Decline respectfully</GoalButton>
-          {handedOff ? <p role="status" className="mt-3 text-g-meta text-g-ink-2">Handed off to your colleague. They decide freely.</p> : null}
-          {handoffEnabled ? (
-            handoffOpen ? (
-              <Handoff requestId={request.id} onCancel={() => setHandoffOpen(false)} onHandedOff={() => setHandedOff(true)} />
-            ) : !handedOff ? (
-              <GoalButton variant="outline" className="mt-5 w-full" onClick={() => setHandoffOpen(true)}>Hand off to a colleague</GoalButton>
-            ) : null
-          ) : null}
-        </aside>
       </section>
     </ReviewFrame>
   );
