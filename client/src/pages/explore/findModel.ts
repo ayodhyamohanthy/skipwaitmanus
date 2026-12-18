@@ -60,17 +60,21 @@ export function linkHint(url: string, company: Pick<PublicCompany, "name" | "dom
 }
 
 const GENERIC_SEGMENTS = new Set(["jobs", "job", "view", "careers", "career", "apply", "application", "positions", "position", "openings", "opening", "detail", "details", "en", "us", "in", "www"]);
+const UUID_SEGMENT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OPAQUE_HEX_SEGMENT = /^[0-9a-f]{16,}$/i;
+const isOpaqueJobId = (segment: string) => UUID_SEGMENT.test(segment) || OPAQUE_HEX_SEGMENT.test(segment);
 
 /**
  * A role title read from the job link the seeker pasted, for the drawer's
  * context line. It never invents one: a link with no readable slug (a numeric
- * job id) returns null, and the line shows the company alone.
+ * job id, a UUID from Ashby/Lever or an opaque long hex token) returns null,
+ * and the line shows the company alone.
  */
 export function roleTitleFromUrl(url: string): string | null {
   let segments: string[];
   try { segments = new URL(completeTargetRoleUrl(url).trim()).pathname.split("/").map(segment => decodeURIComponent(segment)).filter(Boolean); }
   catch { return null; }
-  const candidate = [...segments].reverse().find(segment => /[a-z]{2,}/i.test(segment) && !GENERIC_SEGMENTS.has(segment.toLowerCase()) && !/^\d+$/.test(segment));
+  const candidate = [...segments].reverse().find(segment => /[a-z]{2,}/i.test(segment) && !GENERIC_SEGMENTS.has(segment.toLowerCase()) && !/^\d+$/.test(segment) && !isOpaqueJobId(segment));
   if (!candidate) return null;
   const words = candidate
     .replace(/\.[a-z0-9]{1,5}$/i, "")

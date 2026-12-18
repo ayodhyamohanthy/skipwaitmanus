@@ -244,9 +244,37 @@ describe("D-067: no crawlable copy names a removed plan", () => {
   });
 
   it("titles /plans as the page does, and the /cancellations description keeps the page's paid-plan section", () => {
-    expect(route("/plans").title).toBe("Plans and credits");
-    expect(LANDING_EXPLORE.find(link => link.href === "/plans")?.label).toBe("Plans and credits");
+    expect(route("/plans").title).toBe("Plans and pricing");
+    expect(LANDING_EXPLORE.find(link => link.href === "/plans")?.label).toBe("Plans and pricing");
     expect(route("/cancellations").description).toBe("How to cancel a referral request, a paid plan, or a credit purchase, and when any money comes back.");
+  });
+});
+
+// D-588 / D-173 / D-180 / D-153: the buyer-facing unit is a referral request,
+// so the public footer links and the /plans title never say "credit"/"credits".
+describe("public footer and /plans title say referral, never credit (D-588)", () => {
+  const BUYER_CREDIT = /\bcredits?\b/i;
+  const buyerFacing = () => [
+    route("/plans").title,
+    ...LANDING_EXPLORE.filter(link => ["/premium", "/pricing", "/plans"].includes(link.href))
+      .flatMap(link => [link.label, link.summary]),
+  ];
+
+  it("keeps every href and the footer order while the labels change", () => {
+    expect(LANDING_EXPLORE.map(link => link.href)).toEqual([
+      "/explore", "/jobs", "/wall", "/referrer", "/premium", "/pricing", "/plans", "/about", "/contact", "/support",
+    ]);
+  });
+
+  it("states the footer's paused-pack and pricing lines in referral words", () => {
+    const premium = LANDING_EXPLORE.find(link => link.href === "/premium");
+    expect(premium?.summary).toBe("Extra referral requests are paused while we update our plans.");
+    const pricing = LANDING_EXPLORE.find(link => link.href === "/pricing");
+    expect(pricing?.summary).toBe("The free monthly allowance, extra referral requests, and what a referral request costs.");
+  });
+
+  it("never says credit or credits in the /premium, /pricing and /plans labels, their summaries or the /plans title", () => {
+    for (const line of buyerFacing()) expect(line).not.toMatch(BUYER_CREDIT);
   });
 });
 
