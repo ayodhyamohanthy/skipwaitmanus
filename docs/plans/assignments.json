@@ -4574,7 +4574,7 @@
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
       "epic": "FIRSTVISIT-fixes",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "ALERTS-channels-contracts"
       ],
@@ -4590,7 +4590,7 @@
         "docs/plans/ALERTS-channels.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-571, packet docs/plans/ALERTS-channels.md §3.6. Tier 1: allocate the next free drizzle/deploy number against main and open reservations at build time; add alertChannelDestinations (one per canonicalPersonId; encrypted destinationCiphertext, destinationLookup (HMAC lookup), destinationHint, channel enum slack/teams/whatsapp, isActive, verifiedAt, verificationCodeHash/expires/attempts/sentAt, timestamps; person RESTRICT/user CASCADE FKs; unique person, unique channel+lookup, index user) and alertChannelDeliveries (person, destination FK CASCADE, channel, utcDay CHAR(10), status leased/sent/failed/unknown, lease owner/expiry, attemptCount, sentAt, timestamps; unique person+utcDay, indexes destination and channel+sentAt). InnoDB/utf8mb4/utf8mb4_bin, caller-supplied timestamps, no CHECK, bind ENUMs, read-only parent/drift preflight, apply twice fresh/populated and rollback retains; no runtime or switch change."
+      "note": "D-571, packet docs/plans/ALERTS-channels.md §3.6. Tier 1: allocate the next free drizzle/deploy number against main and open reservations at build time; add alertChannelDestinations (one per canonicalPersonId; encrypted destinationCiphertext, destinationLookup (HMAC lookup), destinationHint, channel enum slack/teams/whatsapp, isActive, verifiedAt, verificationCodeHash/expires/attempts/sentAt, timestamps; person RESTRICT/user CASCADE FKs; unique person, unique channel+lookup, index user) and alertChannelDeliveries (person, destination FK CASCADE, channel, utcDay CHAR(10), status leased/sent/failed/unknown, lease owner/expiry, attemptCount, sentAt, timestamps; unique person+utcDay, indexes destination and channel+sentAt). InnoDB/utf8mb4/utf8mb4_bin, caller-supplied timestamps, no CHECK, bind ENUMs, read-only parent/drift preflight, apply twice fresh/populated and rollback retains; no runtime or switch change. Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (dd825d9f9): 0172_alert_channels.sql adds alertChannelDestinations and alertChannelDeliveries with read-only parent/drift preflight; e2e/alert-channels-migration.e2e.ts 6/6 on local MySQL 8 (fresh and populated apply-twice, exact columns/indexes/FKs/enums/defaults, cascade/restrict, parent/drift refusals); migration lint, deploy triggers, pnpm check, token audit, queue canonical, scope-check and build pass; merged main df9e7a2b5 (46ba278fe). Required CI and landing follow."
     },
     {
       "row": "ROADMAP",
