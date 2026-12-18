@@ -24,7 +24,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("PersonalLoginSheet", () => {
   it("sends a password link through the purpose-bound start route and keeps the email step pending", async () => {
-    const fetchMock = vi.fn(async () => reply({ response: { ...OPERATION, state: "pending" }, authorizationUrl: null }));
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => reply({ response: { ...OPERATION, state: "pending" }, authorizationUrl: null }));
     vi.stubGlobal("fetch", fetchMock);
     render(<PersonalLoginSheet open onOpenChange={() => {}} userId="u1" getToken={token} online onCommitted={() => {}} />);
     fireEvent.change(screen.getByLabelText(/Personal email/), { target: { value: "asha.personal@example.com" } });
@@ -40,7 +40,7 @@ describe("PersonalLoginSheet", () => {
   });
 
   it("starts Google, stores only the owner-bound operation and navigates to the provider chooser", async () => {
-    const fetchMock = vi.fn(async () => reply({ response: { ...OPERATION, state: "pending" }, authorizationUrl: "https://auth.example/google-start" }));
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => reply({ response: { ...OPERATION, state: "pending" }, authorizationUrl: "https://auth.example/google-start" }));
     vi.stubGlobal("fetch", fetchMock);
     const navigate = vi.fn();
     render(<PersonalLoginSheet open onOpenChange={() => {}} userId="u1" getToken={token} online onCommitted={() => {}} navigate={navigate} />);
@@ -56,7 +56,7 @@ describe("PersonalLoginSheet", () => {
 
   it("recovers a proven Google return and attaches only after the explicit confirmation", async () => {
     savePendingContinuityGoogle("u1", { operationId: OPERATION.operationId, intentId: OPERATION.intentId, expiresAt: OPERATION.expiresAt });
-    const fetchMock = vi.fn(async (url: string) => {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
       if (url.includes("/operations/")) return reply({ ...OPERATION, state: "proven" });
       if (url === REFERRER_CONTINUITY_PATHS.personalConfirm) return reply({ ...OPERATION, state: "committed", result: { version: 1, kind: "personal_linked", state: LINKED_STATE } });
       throw new Error(`unexpected ${url}`);
@@ -118,7 +118,7 @@ describe("PersonalLoginSheet", () => {
   });
 
   it("keeps the pending email when closing Done and disables starts while offline", async () => {
-    const fetchMock = vi.fn(async () => reply({ response: { ...OPERATION, state: "pending" }, authorizationUrl: null }));
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => reply({ response: { ...OPERATION, state: "pending" }, authorizationUrl: null }));
     vi.stubGlobal("fetch", fetchMock);
     const onOpenChange = vi.fn();
     const { rerender } = render(<PersonalLoginSheet open onOpenChange={onOpenChange} userId="u1" getToken={token} online onCommitted={() => {}} />);

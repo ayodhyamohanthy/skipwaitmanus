@@ -2,7 +2,7 @@
 // or Google (same provider chooser), then an explicit same-account confirmation. Nothing here signs
 // anyone in, merges accounts, or installs a session; closing leaves the account unchanged.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { GoalButton, GoalField, GoalSheet, GoalTextInput } from "@/components/goal";
+import { GoalButton, GoalField, GoalFieldError, GoalSheet, GoalTextInput } from "@/components/goal";
 import { continuityEmailSchema, type ContinuityResult } from "@shared/referrerContinuity";
 import {
   ContinuityApiError, attachPersonalLogin, cancelContinuityIntent, clearPendingContinuityGoogle,
@@ -169,7 +169,7 @@ export function PersonalLoginSheet({ open, onOpenChange, userId, getToken, onlin
   }
 
   const offlineLine = !online ? <p role="status" className="mt-3 text-g-meta text-g-ink-2">You're offline. Reconnect to add a personal login. Nothing was changed.</p> : null;
-  const errorLine = error ? <p role="alert" className="mt-3 rounded-[10px] border border-g-crimson/40 p-3 text-g-meta text-g-crimson">{error}</p> : null;
+  const errorLine = error ? <div className="mt-3 rounded-[10px] border border-g-hairline p-3"><GoalFieldError role="alert">{error}</GoalFieldError></div> : null;
   const spacing = { email: "mt-4" };
 
   return (

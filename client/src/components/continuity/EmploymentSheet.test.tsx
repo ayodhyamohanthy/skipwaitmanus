@@ -6,14 +6,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EmploymentSheet } from "./EmploymentSheet";
 import { continuityFailureCopy } from "@/lib/referrerContinuityApi";
-import { REFERRER_CONTINUITY_PATHS } from "@shared/referrerContinuity";
+import { REFERRER_CONTINUITY_PATHS, type ContinuityState } from "@shared/referrerContinuity";
 
-const VERIFIED = {
+const VERIFIED: ContinuityState = {
   version: 1, personalLogin: "linked", employment: "verified", companyDomain: "acme.com", companyName: "Acme",
   companyInitials: "AC", employmentVersion: 3, canChangeEmployment: true, history: { acceptedCount: 2, referredCount: 1 },
 };
-const MOVED_STATE = { ...VERIFIED, companyDomain: "newco.com", companyName: "NewCo", companyInitials: "NE", employmentVersion: 4 };
-const GAP_STATE = { ...VERIFIED, employment: "gap", companyDomain: null, companyName: null, companyInitials: null, employmentVersion: 4 };
+const MOVED_STATE: ContinuityState = { ...VERIFIED, companyDomain: "newco.com", companyName: "NewCo", companyInitials: "NE", employmentVersion: 4 };
+const GAP_STATE: ContinuityState = { ...VERIFIED, employment: "gap", companyDomain: null, companyName: null, companyInitials: null, employmentVersion: 4 };
 const OPERATION = { version: 1, operationId: "11111111-1111-4111-8111-111111111111", intentId: "22222222-2222-4222-8222-222222222222", expiresAt: "2099-01-01T00:10:00.000Z" };
 const reply = (body: unknown, status = 200) => ({ ok: status < 300, status, headers: new Headers(), json: async () => body }) as unknown as Response;
 const token = async () => "t";
@@ -90,7 +90,7 @@ describe("EmploymentSheet", () => {
 
   it("enters a gap idempotently after one explicit confirmation", async () => {
     let calls = 0;
-    const fetchMock = vi.fn(async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => {
       calls += 1;
       if (calls === 1) throw new TypeError("Failed to fetch");
       return reply({ ...OPERATION, state: "committed", result: { version: 1, kind: "employment_gap", state: GAP_STATE } });

@@ -2,7 +2,7 @@
 // is on. One confirm step, current company and consequences before any change, a gap only with a usable
 // personal login, an authenticated in-portal code (never standalone login), and no optimistic partial change.
 import { useCallback, useEffect, useId, useState } from "react";
-import { GoalButton, GoalField, GoalSheet, GoalTextInput, GoalVerifiedMark } from "@/components/goal";
+import { GoalButton, GoalField, GoalFieldError, GoalSheet, GoalTextInput, GoalVerifiedMark } from "@/components/goal";
 import { continuityEmailSchema, type ContinuityResult, type ContinuityState } from "@shared/referrerContinuity";
 import {
   ContinuityApiError, cancelContinuityIntent, confirmEmploymentChange, continuityFailureCopy,
@@ -149,7 +149,7 @@ export function EmploymentSheet({ open, onOpenChange, state, getToken, online, o
   }
 
   const offlineLine = !online ? <p role="status" className="mt-3 text-g-meta text-g-ink-2">You're offline. Reconnect to change your work email. Nothing was changed.</p> : null;
-  const errorLine = error ? <p role="alert" className="mt-3 rounded-[10px] border border-g-crimson/40 p-3 text-g-meta text-g-crimson">{error}</p> : null;
+  const errorLine = error ? <div className="mt-3 rounded-[10px] border border-g-hairline p-3"><GoalFieldError role="alert">{error}</GoalFieldError></div> : null;
   const canChange = state.canChangeEmployment && state.personalLogin === "linked";
   const lockedReason = canChange ? undefined : "Add a personal login first so your record stays with you.";
 

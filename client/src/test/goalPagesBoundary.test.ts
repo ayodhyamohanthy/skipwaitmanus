@@ -126,6 +126,12 @@ const AUDITED: AuditEntry[] = [
   { file: "components/wall-picks/WallPolicyGate.tsx", kind: "goal-styled", reason: "WALL-refer-from-careers (D-568) /refer employer-policy step before the first tick; GoalFilterChip and goal tokens only, no kit/ui imports" },
   { file: "components/wall-picks/WallCareerJobRow.tsx", kind: "goal-styled", reason: "WALL-refer-from-careers (D-568) one catalog job row with its native tick checkbox; goal tokens only, no kit/ui imports" },
   { file: "components/wall-picks/wallPicksApi.ts", kind: "behavior-only", reason: "WALL-refer-from-careers (D-568) strict REST calls parsed with shared/wallCareersPicks, no JSX or className" },
+  // D-057-referrer-continuity.ui: private record and continuity controls behind the two off switches.
+  { file: "components/continuity/PrivateReferrerHistory.tsx", kind: "goal-styled", reason: "D-057 private aggregate history: GoalButton and goal tokens only, no kit/ui imports" },
+  { file: "components/continuity/PersonalLoginSheet.tsx", kind: "goal-styled", reason: "D-057 personal-login sheet: Goal primitives and goal tokens only, no kit/ui imports" },
+  { file: "components/continuity/EmploymentSheet.tsx", kind: "goal-styled", reason: "D-057 employment/gap sheet: Goal primitives and goal tokens only, no kit/ui imports" },
+  { file: "components/continuity/ReferrerContinuityPanel.tsx", kind: "goal-styled", reason: "D-057 settings continuity block: GoalButton and goal tokens only, no kit/ui imports" },
+  { file: "components/continuity/LinkPersonalPassword.tsx", kind: "goal-styled", reason: "D-057 purpose-bound password setter: Goal primitives and goal tokens only, no kit/ui imports" },
 ];
 
 type Read = (file: string) => string | null;
