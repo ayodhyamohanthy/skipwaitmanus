@@ -24508,8 +24508,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-context-copy.md",
-      "syncedTo": "D-550",
-      "status": "todo",
+      "syncedTo": "D-584",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "REFER-context-copy",
@@ -24525,7 +24525,7 @@
         "client/src/components/referrerPrivacyCopy.test.tsx",
         "docs/plans/REFER-context-copy.md"
       ],
-      "note": "D-550 (D-085, D-153, D-475). Live web 68417eebc at 1280 renders \"Decline or ask for context.\" on /sign-in?intent=referrer and in /referrer How it works (also 390); the action does not exist while PRE_ACCEPT_QUESTION_ENABLED=false (panel returns null; CLARIFY-backend PR #2838 open; CLARIFY-release not started) and the pending review screen offers only Accept & connect / Pass privately. Replace the sentence in the four copies (GoalReferrerCodeForm, GoalOtpSignIn, ReferrerOtpSignIn, WorkEmailSignIn) with a true decline/pass-with-reason promise, keep hidden-until-acceptance, conditional document access and no-send; update referrerPrivacyCopy.test.tsx expectPreservedPromises red-first so context is required only when the switch is true. No switch, login, money, privacy rule, dependency or legal-text change. Live check: 1280 /sign-in?intent=referrer and /referrer How it works at 1280/390 show no ask-for-context."
+      "note": "D-550 (D-085, D-153, D-475). Live web 68417eebc at 1280 renders \"Decline or ask for context.\" on /sign-in?intent=referrer and in /referrer How it works (also 390); the action does not exist while PRE_ACCEPT_QUESTION_ENABLED=false (panel returns null; CLARIFY-backend PR #2838 open; CLARIFY-release not started) and the pending review screen offers only Accept & connect / Pass privately. Replace the sentence in the four copies (GoalReferrerCodeForm, GoalOtpSignIn, ReferrerOtpSignIn, WorkEmailSignIn) with a true decline/pass-with-reason promise, keep hidden-until-acceptance, conditional document access and no-send; update referrerPrivacyCopy.test.tsx expectPreservedPromises red-first so context is required only when the switch is true. No switch, login, money, privacy rule, dependency or legal-text change. Live check: 1280 /sign-in?intent=referrer and /referrer How it works at 1280/390 show no ask-for-context. D-584 (Dec 18, CEO review): retired as obsolete — CLARIFY-release turned PRE_ACCEPT_QUESTION_ENABLED = true (shared/preAcceptQuestion.ts; live GET /api/company-referrals/1/pre-accept-question answers 401, not the off-switch 404), so the main copy \"Decline or ask for context.\" is true today and the main test requires it; open PR #2988 (which would remove the promise) is closed without merging. If the switch is ever rolled back to false, the same rollback pull request must update the four copies and the test together."
     },
     {
       "id": "REL-release-verify-settle",
