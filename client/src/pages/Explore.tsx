@@ -415,7 +415,7 @@ export default function Explore() {
             {[
               ["Find your company", "Search companies where verified employees can review requests."],
               ["Paste the job link and say why you fit", "One link and three short reasons. Your name and resume stay private until an employee accepts."],
-              ["A verified employee accepts and refers", "You see their answer in My asks. No referral is guaranteed."],
+              ["A verified employee accepts and refers", "You see their answer in My referrals. No referral is guaranteed."],
             ].map(([title, body], index) => (
               <li key={title} className="flex gap-4 py-4">
                 <span aria-hidden="true" className="font-g-mono text-g-meta text-g-ink-3">{`0${index + 1}`}</span>
