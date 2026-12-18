@@ -2821,9 +2821,12 @@
         "AGENTS.md",
         "server/db.ts",
         "server/creditLedger.ts",
-        "server/db.creditRefundRules.test.ts"
+        "server/db.creditRefundRules.test.ts",
+        "server/db.referralPassReopen.test.ts",
+        "server/db.personalLinkAsk.test.ts",
+        "server/heldAsk.test.ts"
       ],
-      "note": "Packet §2.21. Round 3: completed referral returned balance to 3 of 3."
+      "note": "Packet §2.21. Round 3: completed referral returned balance to 3 of 3; the D-147 decline-keeps-spent rule now also blocks the pre-D-147 unclaimed-pass refund in withdraw and expiry, so the three pre-D-147 tests (referralPassReopen, personalLinkAsk, heldAsk) join owns with the new server/db.creditRefundRules.test.ts."
     },
     {
       "row": "ROADMAP",
@@ -5790,7 +5793,7 @@
       "lane": "push-notifications",
       "branch": "agent/queue/push-notifications-release-20261218",
       "status": "owner",
-      "syncedTo": "D-586",
+      "syncedTo": "D-587",
       "dependsOn": [
         "PUSH-backend",
         "PUSH-integration",
@@ -5809,7 +5812,7 @@
         "docs/plans/PUSH-notifications.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-575 unblock: block cleared; §7 sandbox exclusion stands, the composed source-to-worker proof is isolated row PUSH-composed-proof (new dependency); WEB_PUSH_ENABLED stays false until it and the retained key/Privacy/device proof pass. D-586 CEO review (18 Dec): PR #3297 from the old branch was docs-only yet made the picker count this release row done while WEB_PUSH_ENABLED=false; re-carriered for D-373 (6) to agent/queue/push-notifications-release-20261218 and parked at owner. Release condition: founder attests the three protected keys (names only), decides the §6 Privacy wording and completes real-device proof on a supported desktop browser, Android Chrome and installed iOS PWA; then the row returns to todo to run canonical mode=push, flip only WEB_PUSH_ENABLED=true after proof/CI/seven lights and run the 24 h Sentry watch. Exact questions in packet Status.",
+      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-575 unblock: block cleared; §7 sandbox exclusion stands, the composed source-to-worker proof is isolated row PUSH-composed-proof (new dependency); WEB_PUSH_ENABLED stays false until it and the retained key/Privacy/device proof pass. D-587 CEO review (18 Dec): PR #3297 from the old branch was docs-only yet made the picker count this release row done while WEB_PUSH_ENABLED=false; re-carriered for D-373 (6) to agent/queue/push-notifications-release-20261218 and parked at owner. Release condition: founder attests the three protected keys (names only), decides the §6 Privacy wording and completes real-device proof on a supported desktop browser, Android Chrome and installed iOS PWA; then the row returns to todo to run canonical mode=push, flip only WEB_PUSH_ENABLED=true after proof/CI/seven lights and run the 24 h Sentry watch. Exact questions in packet Status.",
       "epic": "ROADMAP"
     },
     {
@@ -15981,8 +15984,8 @@
       "tier": 1,
       "lane": "d048-kit-plans-legacy",
       "branch": "agent/queue/d048-k-kit-plans-legacy-runtime-20261218",
-      "status": "todo",
-      "syncedTo": "D-580",
+      "status": "done",
+      "syncedTo": "D-583",
       "dependsOn": [],
       "owns": [
         "client/src/pages/Plans.tsx",
@@ -16004,7 +16007,7 @@
         "client/src/components/goal/goalBoundary.test.ts",
         "design/goal-ui/captures/d048-k-kit-plans-legacy/"
       ],
-      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live paths: (1) PlansV2Connected renders the kit Plans page for every `/plans?payment=pending` hosted-checkout return (PendingCheckoutReturn), and (2) App.tsx renders the whole kit Plans page when VITE_PLAN_FAMILY_V2=false (the plan-family rollback). Money path, Tier 1: the pending-return recovery (readPendingCheckout/clearPendingCheckout, also used by bandedSales.ts) must keep working byte-for-byte in behaviour. Design and money calls: a goal pending-checkout return screen, and whether the VITE_PLAN_FAMILY_V2=false rollback keeps a kit body or is retired. No price, catalog, checkout or refund change; no real payment in QA. D-580 (Dec 18): re-carriered to agent/queue/d048-k-kit-plans-legacy-runtime-20261218 because PR #2141 merged only PendingCheckoutReturn; Plans.tsx and components/plans/{PlanCards,PlansCredits,PlansKitSections,PlansReference}.tsx still import kit Button; retire them before D-048-K-kit lands. D-200 widening (new-provider-13 · bc03, Dec 18): owns also names client/src/components/plans/UpgradeMoments.tsx (its kit classes move to goal tokens with the rest of the page), client/src/components/goal/goalBoundary.test.ts (register the migrated files) and design/goal-ui/captures/d048-k-kit-plans-legacy/ (committed after captures and receipt).",
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live paths: (1) PlansV2Connected renders the kit Plans page for every `/plans?payment=pending` hosted-checkout return (PendingCheckoutReturn), and (2) App.tsx renders the whole kit Plans page when VITE_PLAN_FAMILY_V2=false (the plan-family rollback). Money path, Tier 1: the pending-return recovery (readPendingCheckout/clearPendingCheckout, also used by bandedSales.ts) must keep working byte-for-byte in behaviour. Design and money calls: a goal pending-checkout return screen, and whether the VITE_PLAN_FAMILY_V2=false rollback keeps a kit body or is retired. No price, catalog, checkout or refund change; no real payment in QA. D-580 (Dec 18): re-carriered to agent/queue/d048-k-kit-plans-legacy-runtime-20261218 because PR #2141 merged only PendingCheckoutReturn; Plans.tsx and components/plans/{PlanCards,PlansCredits,PlansKitSections,PlansReference}.tsx still import kit Button; retire them before D-048-K-kit lands. D-200 widening (new-provider-13 · bc03, Dec 18): owns also names client/src/components/plans/UpgradeMoments.tsx (its kit classes move to goal tokens with the rest of the page), client/src/components/goal/goalBoundary.test.ts (register the migrated files) and design/goal-ui/captures/d048-k-kit-plans-legacy/ (committed after captures and receipt). D-580 carrier landed: legacy /plans body and UpgradeMoments rebuilt on Goal primitives and tokens; kit imports gone, ratchet entries pruned, boundary registered; 10 focused suites / 72 tests, 57/57 capture runs at 1280/390/320 (0 overflow, 0 axe findings), full local Vitest 23,806 passed with the 3 known macOS script flakes and one parallel chargebeeRoutes flake passing alone (29/29), check/token audit/migration lint/deploy triggers/build pass. Completed c9aec6ae8.",
       "epic": "D-048-p3"
     },
     {

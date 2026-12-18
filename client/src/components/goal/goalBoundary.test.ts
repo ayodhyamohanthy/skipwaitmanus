@@ -24,6 +24,12 @@ MOVED_SURFACES.add("components/requests/RequestStates.tsx");
 MOVED_SURFACES.add("pages/TrustPrivacy.tsx");
 // D-332: retained checkout recovery uses Goal primitives under D-048-K-kit-plans-legacy.
 MOVED_SURFACES.add("components/plans/PendingCheckoutReturn.tsx");
+// D-332/D-580: the retired legacy /plans body and its parts use Goal primitives under D-048-K-kit-plans-legacy.
+MOVED_SURFACES.add("pages/Plans.tsx");
+MOVED_SURFACES.add("components/plans/PlanCards.tsx");
+MOVED_SURFACES.add("components/plans/PlansCredits.tsx");
+MOVED_SURFACES.add("components/plans/PlansKitSections.tsx");
+MOVED_SURFACES.add("components/plans/PlansReference.tsx");
 MOVED_SURFACES.add("components/SeekerSignIn.tsx");
 MOVED_SURFACES.add("components/seeker-sign-in/PasswordForm.tsx");
 MOVED_SURFACES.add("components/seeker-sign-in/CheckEmailStep.tsx");
