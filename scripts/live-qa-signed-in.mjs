@@ -208,11 +208,15 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
     return { code: 1, summary: null };
   }
   const summary = { origin: ORIGIN, release: await releaseOf(fetchText), roles: [] };
+  // Issue #3322: write the summary as the run goes, with each role `complete: false` until all its routes are checked.
+  // A run cancelled or timed out mid-capture then still reports what it saw, files real failures, closes nothing for
+  // an unchecked role (qa-file-bugs.mjs) and never files the misleading "the run wrote no summary" bug.
+  const saveSummary = () => write(path.join(outDir, "summary.json"), redact(JSON.stringify(summary, null, 2)));
   say(`release: API ${short(summary.release.api)}, web ${short(summary.release.web)}`);
   const browser = await launch();
   try {
     for (const role of roles) {
-      const result = { role, signIn: null, routes: [] };
+      const result = { role, signIn: null, routes: [], complete: false };
       summary.roles.push(result);
       const context = await browser.newContext();
       try {
@@ -220,10 +224,13 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
         const status = response.status();
         if (status !== 200) {
           result.signIn = { ok: false, status, message: signInMessage(status) };
+          result.complete = true;
+          await saveSummary();
           say(`${role}: sign-in failed (${status}): ${result.signIn.message}`);
           continue;
         }
         result.signIn = { ok: true, status };
+        await saveSummary();
         say(`${role}: signed in`);
         await makeDir(path.join(outDir, role), { recursive: true });
         for (const viewport of VIEWPORTS) {
@@ -253,6 +260,7 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
             }
             Object.assign(current, judgeRoute(current));
             result.routes.push(current);
+            await saveSummary();
             say(`${role} ${route} @${viewport.width}: ${current.status ?? "-"} ${current.fails.length ? `FAIL ${current.fails.join("; ")}` : current.findings.join("; ") || "ok"}`);
           }
           await page.close();
@@ -260,11 +268,13 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
       } finally {
         await context.close();
       }
+      result.complete = true;
+      await saveSummary();
     }
   } finally {
     await browser.close();
   }
-  await write(path.join(outDir, "summary.json"), redact(JSON.stringify(summary, null, 2)));
+  await saveSummary();
   await appendSummary(redact(markdownOf(summary)));
   if (summary.release.web) await setOutput(`web_sha=${summary.release.web}`);
   return { code: exitCodeOf(summary), summary };

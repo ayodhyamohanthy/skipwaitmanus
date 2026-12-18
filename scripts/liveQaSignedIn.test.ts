@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { bugsFromSummary } from "./qa-file-bugs.mjs";
+import { bugsFromSummary, planIssueActions } from "./qa-file-bugs.mjs";
 import {
   ACCOUNTS, NO_ACCOUNT_MENU, ORIGIN, ROUTES, VIEWPORTS, captureName, exitCodeOf, judgeRoute, markdownOf, parseRoles, redactor, runLiveQa, signInMessage,
 } from "./live-qa-signed-in.mjs";
@@ -523,6 +523,24 @@ describe("runLiveQa", () => {
     expect(bugsFromSummary(saved).map(bug => bug.key)).toEqual(["seeker:/approve", "seeker:/agents"]);
     expect(h.summaries.join("")).toContain("| seeker | /approve | 1280 | 200 | Title /approve | FAIL: uncaught error: approval render failed |");
     expect(h.summaries.join("")).toContain("| seeker | /agents | 390 | 200 | Title /agents | scrolls sideways at 390 |");
+  });
+
+  it("keeps a partial summary with the cut-off role marked incomplete, so a cancelled run never files 'no summary' or closes an unchecked role", async () => {
+    const h = harness({ pages: { "seeker/plans": { pageError: "boom" } } });
+    const cutAt = "referrer /referrer-setup @1280";
+    await expect(run(h, { log: (line: string) => { if (line.startsWith(cutAt)) throw new Error("job cancelled"); } }))
+      .rejects.toThrow("job cancelled");
+    const partial = JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "null");
+    expect(partial.roles.map((r: { role: string; complete: boolean }) => [r.role, r.complete])).toEqual([["seeker", true], ["referrer", false]]);
+    expect(partial.roles[0].routes).toHaveLength(ROUTES.seeker.length * VIEWPORTS.length);
+    expect(partial.roles[1].routes.length).toBeGreaterThan(0);
+    expect(partial.roles[1].routes.length).toBeLessThan(ROUTES.referrer.length * VIEWPORTS.length);
+    const bugs = bugsFromSummary(partial);
+    expect(bugs.some((bug: { key: string }) => bug.key === "run:no-summary")).toBe(false);
+    expect(bugs.map((bug: { key: string }) => bug.key)).toContain("seeker:/plans");
+    const openIssue = { number: 5, title: "x", body: "body\n<!-- live-qa-key: referrer:/queue -->" };
+    expect(planIssueActions({ summary: partial, openIssues: [openIssue], runUrl: "https://example.test/run" }).some(action => action.kind === "close")).toBe(false);
+    expect(everything(h)).not.toContain(SEEKER_PW);
   });
 
   it("records every 4xx request with its method and path, never its query string, and does not fail the run for it", async () => {

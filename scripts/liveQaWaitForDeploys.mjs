@@ -9,7 +9,10 @@ export const DEPLOY_WORKFLOWS = ["Deploy API (Cloudflare Containers)", "Deploy W
 export const DEPLOY_WORKFLOW_FILES = ["deploy-api.yml", "deploy-pages.yml"];
 export const ACTIVE_STATUSES = new Set(["queued", "in_progress", "waiting", "requested", "pending"]);
 export const WAIT_POLL_MS = 10_000;
-export const WAIT_MAX_MS = 15 * 60_000;
+// Issue #3322: the 20-minute live-qa job spends ~1 min on setup and ~5-6 min capturing, so a 15-minute bound
+// guaranteed the job timeout cancelled the capture before it wrote summary.json (runs 50307988622, 50313529921,
+// 50331627626). Five minutes leaves at least 12 minutes for setup and the capture, and the a11y job (25 min) room too.
+export const WAIT_MAX_MS = 5 * 60_000;
 
 /** Active deploy runs on main from a list of workflow runs (any other run is ignored). */
 export function activeDeployRuns(runs) {

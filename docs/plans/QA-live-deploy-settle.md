@@ -10,7 +10,7 @@ Reproduced twice before editing: a page whose HTML references a hashed chunk tha
 
 ## Fix
 
-- `scripts/liveQaWaitForDeploys.mjs`: reads the `deploy-api.yml` and `deploy-pages.yml` runs on main and waits while any is queued/in_progress/waiting/requested/pending, polling every 10 s up to a 15-minute bound; a read failure or the bound logs and proceeds (never blocks the QA run). Pure `activeDeployRuns` / `settleDecision` helpers.
+- `scripts/liveQaWaitForDeploys.mjs`: reads the `deploy-api.yml` and `deploy-pages.yml` runs on main and waits while any is queued/in_progress/waiting/requested/pending, polling every 10 s up to a 5-minute bound; a read failure or the bound logs and proceeds (never blocks the QA run). Pure `activeDeployRuns` / `settleDecision` helpers. The bound was 15 minutes until BUG-3322: inside the 20-minute `live-qa` job (and the 25-minute `a11y` job) that bound left less time than the ~5-6 minute capture needs, so three runs were cancelled at the job timeout before writing their summary; 5 minutes leaves at least 12 minutes for setup and capture.
 - `.github/workflows/live-qa.yml`: a "Wait for deploys to settle" step before "Sign in and capture" (live-qa job) and before the accessibility scan (a11y job), with `actions: read` on both jobs so the job token can read the deploy runs.
 - `scripts/liveQaWaitForDeploys.test.ts`: pins the active-run filter (main deploy runs only), wait-then-proceed, the bounded timeout, the unreadable-API fallback and the workflow step order/permissions.
 
@@ -23,3 +23,4 @@ Focused tests green, exact-head required CI, and a later live QA run on main pas
 ## Status
 
 - QA-live-deploy-settle: todo — fix prepared on `agent/bug/3278-live-qa-seeker-thread-account-menu-button-account-menu-is-not-visible` (commit `1032d81dd`); re-registered here because the bug issue closed itself (D-409) and the D-418 bug-issue queue gate refuses closed-issue branches.
+- BUG3322 follow-up (2026-12-18): runs 50307988622, 50313529921 and 50331627626 each spent the full 15-minute bound here and were cancelled at the 20-minute job timeout before `live-qa/summary.json` was written, which filed "Live QA: the run wrote no summary" (#3304, #3322). The bound is now 5 minutes and `scripts/live-qa-signed-in.mjs` writes a redacted partial summary with `complete: false` after every route so a cancellation still reports observed failures and closes nothing for an unchecked role. See the BUG3322 status line in `QA-automated-testers.md`.
