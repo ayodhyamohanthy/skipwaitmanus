@@ -23,6 +23,11 @@ A change is 10/10 only when every item below holds and links to its evidence. A 
 - Acceptance: red-first tests for a missing line, a score below the bar, a line with no link and the P0 exception; the check runs in required CI.
 - Landed: `scripts/ten-gate.mjs` and `scripts/tenGate.test.ts` (18 tests), the `10/10 evidence gate` step in the required `typecheck` job of `.github/workflows/ci.yml` (pull requests only, skipped for a verified empty diff), and the `10/10 evidence` section in `.github/pull_request_template.md`. Editing the PR body does not re-trigger CI; push again (an empty commit is fine) so the gate reads the new body. The public-endpoint list lives in `PUBLIC_ENDPOINT_FILES` + `functions/` in the script; a test fails if any listed file stops existing.
 
+### `P0-deploy-smoke-secret-hygiene` (Tier 2, P0)
+Registered by new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · ba07 on 18 Dec 2026 under D-200 (D-570), from the failed Deploy API run [50243207499](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50243207499) at `892f991d5` (incident #3186). `scripts/assert-smoke-secret-hygiene.sh` fails on `design/goal-ui/captures/quality-admin/capture.mjs:9`: the repro comment carries the admin smoke secret name followed by an equals sign and an angle-bracket fixture placeholder, which the hygiene check reads as a literal secret assignment. Every Deploy API run on main fails at `Assert smoke secret hygiene` while that comment stays.
+- Change only the repro comment so the shell reads the value from the caller's environment (`ADMIN_SMOKE_SECRET=$ADMIN_SMOKE_SECRET`), never a literal placeholder; `bash scripts/assert-smoke-secret-hygiene.sh` must pass on the branch.
+- Acceptance: the hygiene script passes on the merged head, required CI green, and a Deploy API run on main reaches its deploy step; no product, price, money, login, identity, legal, schema, check-script or dependency change.
+
 ### `QUALITY-platform-audit` (Tier 3, P1)
 - Score every live surface and journey (seeker, referrer, employer, admin, agent) against items 2-5 with evidence, at 1280 and 390, using the signed-in Live QA runner (no passwords in sessions).
 - Publish the table below, one row per surface, with each score and its evidence link.
