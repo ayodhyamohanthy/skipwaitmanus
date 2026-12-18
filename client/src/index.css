@@ -11,27 +11,29 @@
 @custom-variant dark (&:is(.dark *));
 
 /* Base document styles on goal tokens only (D-332: the Kit v4 token block and
-   its legacy classes are removed; the old design cannot come back). */
+   its legacy classes are removed; the old design cannot come back). The
+   cascade order matches the Kit-era stylesheet: only the universal border
+   colour and the body paint sit in @layer base, the rest stay unlayered. */
 @layer base {
   * {
     border-color: var(--g-hairline);
   }
 
-  html { scroll-behavior: smooth; background: var(--g-canvas); }
   body {
-    margin: 0;
-    min-width: 320px;
-    background: var(--g-canvas);
+    background-color: var(--g-canvas);
     color: var(--g-ink);
-    font-family: var(--g-font-sans);
-    letter-spacing: 0;
-    overscroll-behavior-y: contain;
   }
-  h1, h2, h3, p { letter-spacing: 0; }
-  h1, h2 { font-family: var(--g-font-sans); font-weight: 600; }
-  ::selection { background: #fffc52; color: #000000; }
 }
 
+:root {
+  --font-ui: "Instrument Sans", sans-serif;
+  --font-label: "JetBrains Mono", monospace;
+}
+
+html { scroll-behavior: smooth; background: var(--g-canvas); }
+body { margin: 0; min-width: 320px; background: var(--g-canvas); color: var(--g-ink); font-family: var(--g-font-sans); letter-spacing: 0; overscroll-behavior-y: contain; }
+h1, h2, h3, p { letter-spacing: 0; }
+h1, h2 { font-family: var(--g-font-sans); font-weight: 600; }
 /* Tabular numerals for counts, meters, and proof strips. */
 .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
@@ -42,6 +44,7 @@ button:disabled { cursor: not-allowed; }
 /* Disabled language for legacy buttons: one solid grey state. */
 button:disabled { opacity: 1 !important; background-color: #e0e0e0 !important; color: #505050 !important; }
 button:disabled svg { color: #505050 !important; }
+::selection { background: #fffc52; color: #000000; }
 input, textarea { caret-color: var(--g-ink); }
 ::-webkit-scrollbar { width: 10px; }
 ::-webkit-scrollbar-track { background: var(--g-canvas); }
