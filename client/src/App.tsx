@@ -72,6 +72,9 @@ const ShareHub = lazy(() => import("./pages/ShareHub"));
 // WARM-ui (D-475): the in-browser LinkedIn matcher; the app's 404 until WARM_PATH_FINDER_ENABLED.
 const GoalWarmPaths = lazy(() => import("./pages/goal/warm-paths/GoalWarmPaths"));
 const GoalRadar = lazy(() => import("./pages/goal/radar/GoalRadar"));
+// REFERRAL-proof-link (D-556, D-558, D-569): participant proof-link management and the public token page.
+const GoalReferralProof = lazy(() => import("./pages/goal/referral-proof/GoalReferralProof"));
+const GoalReferralProofPublic = lazy(() => import("./pages/goal/referral-proof/GoalReferralProofPublic"));
 // CIRCLE-ui (D-476): Trusted Referral Circles; the app's 404 until REFERRAL_CIRCLES_ENABLED.
 const GoalCircles = lazy(() => import("./pages/goal/circles/GoalCircles"));
 // DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
@@ -258,6 +261,9 @@ function Router() {
           <Route path="/radar">
             <AppShell><GoalRadar /></AppShell>
           </Route>
+          <Route path="/referral-proof">
+            <AppShell><GoalReferralProof /></AppShell>
+          </Route>
           <Route path="/warm-paths">
             {WARM_PATH_FINDER_ENABLED ? <AppShell><GoalWarmPaths /></AppShell> : <NotFound />}
           </Route>
@@ -300,6 +306,7 @@ function Router() {
           <Route path="/cancellations" component={CancellationPolicy} />
           <Route path="/about" component={About} />
           <Route path="/how-it-works" component={GoalHowItWorks} />
+          <Route path="/proof/:token" component={GoalReferralProofPublic} />
           <Route path="/contact" component={Contact} />
           <Route path="/pricing" component={Pricing} />
           <Route path="/support" component={SupportRoute} />

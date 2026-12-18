@@ -37,7 +37,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 ## How to pick work
 - **`build`/`resume`/`continue`/`next` (D-225):** [Preflight](BUILD_CONTINUITY.md): fetch main, read instructions/decisions/prior outcome, check goal/ownership; run `node scripts/next-task.mjs --claim "<your model name>"`; follow only its task/session-tagged name. Newer decisions win: `--report blocked` with ID; named work waits for `re-sync (D-nnn)` (D-202). `docs/plans/assignments.json`: red main; P0-P3 (D-509): own (unowned pending above first); pending; new. Red/blocked holds lane/dependents; unmet dependencies hold landing only (D-315); red main holds landings (D-324). No push/`--heartbeat` for 2h frees a claim. `--report` stops/landings/PRs/blocks to CEO; `--status` board. `docs/DELEGATION.md` §4a.
 - [Search recovery](plans/P0-search-500.md) (D-499): graceful failure, truthful retry.
-- [Sharing](plans/SHARE-waiting-request.md): proven native company/role by consent; jobs private; off.
+- [Sharing](plans/SHARE-waiting-request.md): released; `REQUEST_SHARING_ENABLED=true`; false=rollback.
 - [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
 - [Board discovery](plans/SEARCH-board-discovery.md): released (`BOARD_DISCOVERY_ENABLED=true`; false=rollback).
 - [Descriptions](plans/SEARCH-every-company.md): off/unverified.
