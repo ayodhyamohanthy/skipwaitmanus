@@ -44,3 +44,4 @@ Scripts and docs only; no product, money, identity, privacy, sign-in, provider, 
 ## Status
 
 - Dec 17 2026: registered by CEO review, Claude Code · ec9f (D-548). Docs only.
+- PICKER-superseded-bug-pr: in progress — ZCode deepseek-v4.1-flash · dff7 — 2026-12-17 — branch agent/queue/picker-superseded-bug-pr
