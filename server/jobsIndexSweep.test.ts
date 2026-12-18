@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { companies, companyDomains, companyJobSources, companySuggestions, operationalActivityLogs } from "../drizzle/schema";
+import { boardDiscoveryCandidates, companies, companyDomains, companyJobSources, companySuggestions, operationalActivityLogs } from "../drizzle/schema";
 import {
   JOBS_INDEX_CAP_CEILING,
   JOBS_INDEX_CHECKED_ACTION,
@@ -13,6 +13,7 @@ import {
   type JobsIndexStatus,
 } from "../shared/jobsIndex";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
+import { createDiscoveryIndexSource } from "./boardDiscoveryIntegration";
 import type { BoardIo } from "./discoveredJobBoards";
 import { JOB_SOURCE_USER_AGENT, type GuardedFetchResult, type GuardedTextResult } from "./jobSources/fetch";
 import {
@@ -657,6 +658,105 @@ describe("discovery composition in the jobs-index sweep (D-465 §7)", () => {
     });
     expect(await sweep(run)).toMatchObject({ added: 1, failed: 0 });
     expect(index).not.toHaveBeenCalled();
+  });
+});
+
+describe("discovery fast lane (D-608)", () => {
+  const discoveryItem = (id: number, liveJobCount: number | null = null) => ({ candidateId: id, liveJobCount, firstSeen: "2026-12-01T00:00:00.000Z", id });
+  /** A discovery candidate whose board already passed the D-424 (3) proof in the discovery step. */
+  const proofedItem = (id: number, liveJobCount = 1) => ({ ...discoveryItem(id, liveJobCount), proofed: true });
+
+  it("checks a proofed discovery candidate in the recorded lane against the ceiling while the ladder step is full", async () => {
+    const listReachCandidates = vi.fn(async () => [as(acme, "reach")]);
+    const list = vi.fn(async () => [proofedItem(7), discoveryItem(8)]);
+    const calls: [number, number | undefined][] = [];
+    const sweep = sweepOf({
+      enabled: () => true, concurrency: 1, discoveryEnabled: () => true, seed: [],
+      store: store({ listReachCandidates, countDailyAdditions: async () => JOBS_INDEX_DAILY_ADDITION_LIMIT }),
+      discoverySource: {
+        list,
+        index: async (item, _now, context) => { calls.push([item.candidateId, context.dailyLimit]); return { status: "added" }; },
+      },
+    });
+    await expect(sweep(run)).resolves.toMatchObject({ processed: 1, added: 1, failed: 0 });
+    expect(listReachCandidates).not.toHaveBeenCalled();
+    // The proofed board is listed and read in the D-607 lane against the ceiling; the unproven one waits on the full ladder.
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual([[7, JOBS_INDEX_CAP_CEILING]]);
+  });
+
+  it("keeps an unproven discovery candidate on the ladder's own cap", async () => {
+    const calls: [number, number | undefined][] = [];
+    const sweep = sweepOf({
+      enabled: () => true, concurrency: 1, discoveryEnabled: () => true, seed: [],
+      store: store({ countDailyAdditions: async () => 100 }),
+      discoverySource: {
+        list: async () => [discoveryItem(8)],
+        index: async (item, _now, context) => { calls.push([item.candidateId, context.dailyLimit]); return { status: "not_proven" }; },
+      },
+    });
+    await expect(sweep(run)).resolves.toMatchObject({ processed: 1, added: 0, failed: 0 });
+    expect(calls).toEqual([[8, JOBS_INDEX_DAILY_ADDITION_LIMIT]]);
+  });
+
+  it("counts only non-lane admissions on the ladder, so seekers' searched companies keep their whole step", async () => {
+    const limits: [string, number | undefined][] = [];
+    const sweep = sweepOf({
+      enabled: () => true, concurrency: 1, discoveryEnabled: () => true, seed: [],
+      store: store({
+        listReachCandidates: async () => [as(acme, "reach")],
+        countDailyAdditions: async () => 300, countDailySeedAdditions: async () => 100, countDailyDiscoveryLaneAdditions: async () => 150,
+      }),
+      indexCandidate: async (candidate, _now, context) => { limits.push([candidate.domain, context.dailyLimit]); return { status: "not_proven" }; },
+      discoverySource: {
+        list: async () => [proofedItem(7)],
+        index: async (item, _now, context) => { limits.push([`discovery:${item.candidateId}`, context.dailyLimit]); return { status: "not_proven" }; },
+      },
+    });
+    await sweep(run);
+    // 50 non-lane additions of 200: the ladder keeps its whole step, handed over with today's 250 lane admissions;
+    // the proofed discovery candidate is checked against the ceiling.
+    expect(limits).toEqual([["acme.com", 450], ["discovery:7", JOBS_INDEX_CAP_CEILING]]);
+  });
+
+  it("checks proofed discovery candidates after the recorded seed boards, inside the same lane limit", async () => {
+    const calls: string[] = [];
+    const seed = [beta, gamma];
+    const sweep = sweepOf({
+      enabled: () => true, concurrency: 1, discoveryEnabled: () => true, seed,
+      recordedBoards: new Set([beta.domain, gamma.domain]), recordedLaneLimit: 2,
+      store: store({ countDailyAdditions: async () => JOBS_INDEX_DAILY_ADDITION_LIMIT }),
+      discoverySource: {
+        list: async () => [proofedItem(7)],
+        index: async item => { calls.push(`discovery:${item.candidateId}`); return { status: "added" }; },
+      },
+      indexCandidate: async candidate => { calls.push(candidate.domain); return { status: "added" }; },
+    });
+    await expect(sweep(run)).resolves.toMatchObject({ processed: 2, added: 2, failed: 0 });
+    expect(calls).toEqual(["beta.io", "gamma.dev"]);
+  });
+
+  it("marks a discovery candidate whose board already passed the proof in the discovery step", async () => {
+    const candidateRow = (id: number, over: Row = {}): Row => ({
+      id: BigInt(id), source: "common_crawl", provider: "personio", token: `board${id}`, boardUrl: `https://board${id}.jobs.personio.de`,
+      domain: null, name: null, entityId: null, employeeCount: null, conflictBoardUrl: null, conflictEntityId: null,
+      firstSeen: new Date(T0 - 86_400_000), lastSeen: new Date(T0 - 86_400_000), lastTriedMonth: null,
+      nextEligibleAt: new Date(T0 - 3_600_000), outcome: "pending", liveJobCount: null, liveJobObservedAt: null,
+      resolvedDomain: null, resolvedName: null, proofProvider: null, proofToken: null, proofBoardUrl: null,
+      leaseOwner: null, leaseUntil: null, fence: BigInt(0), lastError: null, ...over,
+    });
+    const fixture = createInMemoryDrizzle([[boardDiscoveryCandidates, [
+      candidateRow(1, {
+        outcome: "proving", lastTriedMonth: "2026-11", fence: BigInt(1), resolvedDomain: "acme.com", resolvedName: "Acme",
+        proofProvider: "personio", proofToken: "board1", proofBoardUrl: "https://board1.jobs.personio.de",
+      }),
+      candidateRow(2),
+      candidateRow(3),
+    ]]] as never);
+    const source = createDiscoveryIndexSource({
+      enabled: () => true, database: async () => fixture.db as never, clock: () => new Date(T0), owner: () => "0123456789abcdef0123456789abcdef",
+    });
+    expect((await source.list(T0, 10)).map(candidate => [candidate.candidateId, candidate.proofed])).toEqual([[1, true], [2, false], [3, false]]);
   });
 });
 

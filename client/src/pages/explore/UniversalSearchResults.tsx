@@ -7,7 +7,7 @@
 // An empty job list while no source is live says so instead of claiming no
 // such job (D-175).
 import { Link, useLocation } from "wouter";
-import type { SearchJobHit, SearchJobLink } from "@shared/search";
+import { SEARCH_JOB_LIMIT, type SearchJobHit, type SearchJobLink } from "@shared/search";
 import { GoalButton, GoalJobTitleLink } from "@/components/goal";
 import type { UniversalSearchState } from "./universalSearch";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
@@ -123,6 +123,10 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   // try next (paste the job link, request the company), so this section stays
   // silent instead of repeating it, apart from the alert offer.
   if (!jobLink && jobs.length === 0) return alert ? <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">{alert}</section> : null;
+  // #3396: the box shows the first SEARCH_JOB_LIMIT jobs; a full page means more may match, so the whole list (with
+  // paging, filters and sort) is one link away on /jobs, for the same words and place.
+  const seeAll = !jobLink && jobs.length >= SEARCH_JOB_LIMIT && state.query.trim()
+    ? `/jobs?${new URLSearchParams({ q: state.query.trim(), ...(location ? { location } : {}) }).toString()}` : null;
   const own = named?.slug ? jobs.filter(job => job.companySlug === named.slug) : [];
   const others = named ? jobs.filter(job => !own.includes(job)) : [];
   return (
@@ -135,6 +139,7 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
           {others.length > 0 ? <JobList jobs={others} label={`Other jobs that mention “${state.query.trim()}”`} heading markers={markers} onOpenJobLink={askFor} /> : null}
         </>
       ) : jobs.length > 0 ? (location ? <LocatedJobs jobs={jobs} label="Matching jobs" location={location} markers={markers} onOpenJobLink={askFor} /> : <JobList jobs={jobs} label="Jobs" heading={false} markers={markers} onOpenJobLink={askFor} />) : null}
+      {seeAll ? <p className="mt-4 text-g-body"><Link href={seeAll} className={TEXT_LINK}>See all jobs for “{state.query.trim()}”</Link></p> : null}
     </section>
   );
 }
