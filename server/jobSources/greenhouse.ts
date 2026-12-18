@@ -243,14 +243,26 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     .replace(/\(\s+/g, "(").replace(/\s+\)/g, ")")
     .trim();
   if (!text) return { locations: hasRemote ? ["Remote"] : [], workMode };
-  if (hasRemote) {
-    text = text.replace(/^from\s+/i, "").replace(/^the\s+(?=(?:US|USA|United States)\b)/i, "");
+  let qualifierRemoved = false;
+  if (hasRemote || hasHybrid) {
+    const withoutQualifier = text.replace(/(^|[;,]\s*)(?:in|from)\s+/gi, "$1");
+    if (withoutQualifier !== text) {
+      qualifierRemoved = true;
+      text = withoutQualifier;
+    }
+    text = text.replace(/(^|[;,]\s*)the\s+(?=(?:United States|United Kingdom|USA|US|UK)\b)/gi, "$1");
   }
   // Split city lists, retaining adjacent state/country suffixes. Two unknown
   // comma parts may be a city and its region, so do not guess that boundary.
+  // After an in/from qualifier ("Remote in the US, Canada"), the remaining
+  // comma parts are separate places, not a city-region label.
   const rawParts: string[] = [];
   for (const segment of text.split(/\s*;\s*|\s+\/\s+|\s+or\s+/i)) {
     const commaParts = segment.split(/\s*,\s*/).map(part => part.trim()).filter(Boolean);
+    if (qualifierRemoved) {
+      rawParts.push(...commaParts);
+      continue;
+    }
     if (commaParts.length === 2 && commaParts.some(part => !LOCATION_ALIASES.has(canonicalOfficeLocation(part).toLowerCase()))) {
       rawParts.push(segment);
       continue;

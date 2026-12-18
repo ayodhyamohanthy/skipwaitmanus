@@ -157,6 +157,8 @@ import { DM_FOLLOW_REQUIRED, DM_FOLLOW_REQUIRED_ERROR } from "../shared/directMe
 import { decideAdminReferralApproval } from "./adminReferralApproval";
 import { REFERRER_DOCUMENT_ACCESS_STATUSES, actorAcceptanceEventOn, grantFromJoin, isAcceptingReferrer, isReferrerDocumentAccessActive, isReferrerDocumentAccessStatus, openAcceptanceDocumentGrantTx } from "./referrerDocumentAccess";
 import { boardTokenMatches, directEmployerDomainFromTargetUrl, employerCandidatesFromJobPageHtml, hostedEmployerCandidatesFromTargetUrl, hostedJobBoardIdentityFromTargetUrl, isHostedJobPlatform, officialEmployerDomainsFromJobPageHtml, publicEmployerPageUrls, verifiedEmployerDomainFromCandidates, verifiedEmployerDomainFromProtectedHostedListing, verifiedRedirectEmployerDomain, type EmployerDomainResolution, type EmployerResolutionOptions } from "./employerRouting";
+// VOUCH-backend (D-572 §3.7): send-time evidence snapshot helpers run inside the creation transaction.
+import { createPendingBriefTx, snapshotPastEmployersTx } from "./vouchEvidenceStore";
 
 const REFERRER_EMPLOYMENT_REFUSED_MESSAGE = "Verify your work email to continue with this referral request";
 export class ReferrerEmploymentAuthorityError extends ContinuityRefusalError {
@@ -2568,7 +2570,7 @@ export async function createReferralRequest(userId: number, input: { jobId: numb
   return { id: requestId };
 }
 
-export type CreateCompanyReferralInput = { expectedCost?: AcceptedAskCost; selectedCompany?: { name: string; domains: string[] }; /** Server-only: a discovery-admitted company request, never a client-authorized routing override. */ openCompanyRequest?: boolean; /** Server-only (OPEN-interest-inbox, D-480): direct routing to the interested verified referrer; never accepted from an HTTP body. */ directReferrerId?: number; targetRoleUrl?: string; personalPitch: string; attachmentIds: number[]; idempotencyKey: string; confirmedCompanyDomain?: string; compensation?: string; fastTrackCode?: string; fastTrackCompanySlug?: string; fastTrackAlias?: string; jobFunction?: JobFunction; submittedTargetRoleUrl?: string; opportunityId?: number; catalogJobId?: number; workItemIds?: number[]; /** Set when the composer showed the free-waiting representation. */ expectedCoverage?: "waiting_for_company_coverage"; /** RULES-referrer-posts (D-517): the exact rules version the seeker read and one answer per rule, on a rules post only. */ askRulesVersion?: string | null; askRuleAnswers?: unknown; /** FIRSTVISIT-packet-contact (§2.8): seeker-chosen contact details, revealed only after acceptance. */ contact?: ReferralContactInput | null };
+export type CreateCompanyReferralInput = { expectedCost?: AcceptedAskCost; selectedCompany?: { name: string; domains: string[] }; /** Server-only: a discovery-admitted company request, never a client-authorized routing override. */ openCompanyRequest?: boolean; /** Server-only (OPEN-interest-inbox, D-480): direct routing to the interested verified referrer; never accepted from an HTTP body. */ directReferrerId?: number; targetRoleUrl?: string; personalPitch: string; attachmentIds: number[]; idempotencyKey: string; confirmedCompanyDomain?: string; compensation?: string; fastTrackCode?: string; fastTrackCompanySlug?: string; fastTrackAlias?: string; jobFunction?: JobFunction; submittedTargetRoleUrl?: string; opportunityId?: number; catalogJobId?: number; workItemIds?: number[]; /** Set when the composer showed the free-waiting representation. */ expectedCoverage?: "waiting_for_company_coverage"; /** RULES-referrer-posts (D-517): the exact rules version the seeker read and one answer per rule, on a rules post only. */ askRulesVersion?: string | null; askRuleAnswers?: unknown; /** FIRSTVISIT-packet-contact (§2.8): seeker-chosen contact details, revealed only after acceptance. */ contact?: ReferralContactInput | null; /** VOUCH-backend (D-572 (7)): optional ticked evidence snapshotted inside the creation transaction. */ evidence?: { pastEmployerIds: number[]; aiBriefConsent: boolean } };
 /**
  * The private `jobs` row behind a company ask. Its function is the seeker's
  * explicit choice ("seeker") or the shared classifier's guess from the job
@@ -2587,7 +2589,7 @@ export class ReferralIdempotencyConflictError extends Error { constructor() { su
 /** Idempotency fingerprint. An explicit job function is part of it only when sent, so retries from before 0077 still match. A post selection is part of it only when sent, so a retry that drops it can never silently become a different ask. Pinned work follows the same rule (0095), deduplicated so an order-only or repeated-id retry replays instead of conflicting. */
 export function companyReferralFingerprint(input: CreateCompanyReferralInput, companyDomain: string) {
   const contact = input.contact ? referralContactFromInput(input.contact) : null;
-  const canonical={targetRoleUrl:normalizeTargetRoleUrl(input.targetRoleUrl ?? ""),attachmentIds:Array.from(new Set(input.attachmentIds)).sort((a,b)=>a-b),pitchHash:createHash("sha256").update(input.personalPitch).digest("hex"),companyDomain,confirmedCompanyDomain:input.confirmedCompanyDomain?.trim().toLowerCase()||null,compensation:input.compensation?.trim().slice(0,80)||null,fastTrackCode:input.fastTrackCode||null,fastTrackCompanySlug:input.fastTrackCompanySlug||null,fastTrackAlias:input.fastTrackAlias||null,...(input.directReferrerId?{directReferrerId:input.directReferrerId}:{}),...(input.openCompanyRequest?{openCompanyRequest:true}:{}),...(input.jobFunction?{jobFunction:input.jobFunction}:{}),...(input.opportunityId?{opportunityId:input.opportunityId}:{}),...(input.catalogJobId?{catalogJobId:input.catalogJobId}:{}),...(input.workItemIds?.length?{workItemIds:dedupeAskWorkItemIds(input.workItemIds)}:{}),...(contact?{contact}:{})};
+  const canonical={targetRoleUrl:normalizeTargetRoleUrl(input.targetRoleUrl ?? ""),attachmentIds:Array.from(new Set(input.attachmentIds)).sort((a,b)=>a-b),pitchHash:createHash("sha256").update(input.personalPitch).digest("hex"),companyDomain,confirmedCompanyDomain:input.confirmedCompanyDomain?.trim().toLowerCase()||null,compensation:input.compensation?.trim().slice(0,80)||null,fastTrackCode:input.fastTrackCode||null,fastTrackCompanySlug:input.fastTrackCompanySlug||null,fastTrackAlias:input.fastTrackAlias||null,...(input.directReferrerId?{directReferrerId:input.directReferrerId}:{}),...(input.openCompanyRequest?{openCompanyRequest:true}:{}),...(input.jobFunction?{jobFunction:input.jobFunction}:{}),...(input.opportunityId?{opportunityId:input.opportunityId}:{}),...(input.catalogJobId?{catalogJobId:input.catalogJobId}:{}),...(input.workItemIds?.length?{workItemIds:dedupeAskWorkItemIds(input.workItemIds)}:{}),...(input.evidence?{evidence:{pastEmployerIds:[...input.evidence.pastEmployerIds],aiBriefConsent:input.evidence.aiBriefConsent}}:{}),...(contact?{contact}:{})};
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
 }
 
@@ -3167,6 +3169,13 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     // D-132 audit item 2 (0106): with ASK_LEVEL_COST on, the level and cost this ask was priced at are stored once, here. Flag off writes nothing.
     if(bandedSalesEnabled()||askLevelCostEnabled()){const price=bandedSalesEnabled()?{jobLevel:level,creditCost:1}:askPriceAtCreate({title:jobRow.title,description:jobRow.description,url:jobRow.targetRoleUrl});await tx.insert(askCosts).values({referralRequestId:requestId,jobLevel:price.jobLevel,creditCost:price.creditCost,source:"classified_at_create"});}
     for(let index=0;index<pinnedWork.length;index++){const item=pinnedWork[index];await tx.insert(askWorkItems).values({referralRequestId:requestId,workItemId:item.id,title:item.title,kind:item.kind,source:item.source,url:item.url,position:index});}
+    // VOUCH-backend (D-572 §3.7): ticked past employers and the consented AI brief are snapshotted in this same
+    // transaction; a foreign/duplicate id throws here and rolls the whole ask back before any charge or commit.
+    if(input.evidence){
+      const evidenceNow=new Date(nowMs);
+      if(input.evidence.pastEmployerIds.length>0)await snapshotPastEmployersTx(tx,{userId,referralRequestId:requestId,employerIds:input.evidence.pastEmployerIds,now:evidenceNow});
+      if(input.evidence.aiBriefConsent)await createPendingBriefTx(tx,{referralRequestId:requestId,now:evidenceNow});
+    }
     // Invite rewards never fund this request. They unlock only after its separately funded, durable creation is
     // complete inside this transaction; a waiting ask has not gone out yet, so its rewards unlock at delivery (see
     // deliverWaitingAskTx).
@@ -3697,6 +3706,24 @@ async function heldForReferrerTx(tx: LedgerTx, row: { id: number; status: string
 
 const WITHDRAW_REFUSED = "This request was already claimed by a verified employee and can no longer be withdrawn";
 
+/** D-147: a declined ask ends on withdrawal/expiry with its slot free and its charge kept. */
+function declinedEndingNotice(kind: "withdrawn" | "expired", chargeStays: boolean) {
+  if (kind === "withdrawn") {
+    return {
+      title: "Your referral request was withdrawn",
+      body: chargeStays
+        ? "Your referral request was withdrawn and its open slot is free again. A verified employee declined it, so it stays charged."
+        : "Your referral request was withdrawn and its open slot is free again.",
+    };
+  }
+  return {
+    title: "Your referral request expired",
+    body: chargeStays
+      ? "Your referral request expired. A verified employee declined it, so it stays charged; its open slot is free again."
+      : "Your referral request expired and its open slot is free again.",
+  };
+}
+
 /** Close every open link or live reservation only after its ask row is locked; preserve a delivery to its claimer. */
 async function closeAskInviteForTerminalStateTx(tx: LedgerTx, requestId: number, actorUserId: number, outcome: "ask_withdrawn" | "ask_expired", closedAt: Date, ask: { waitingForCoverage: boolean; referrerId: number | null }): Promise<void> {
   // A stale claimed reservation and a fresh active link can coexist, so close all of them:
@@ -3732,11 +3759,12 @@ export async function withdrawCompanyReferralRequest(userId: number, requestId: 
     const authorize:ReferralTransitionInput["authorize"]=row=>{if(row.jobSeekerId!==userId||row.referrerId!==heldReferrerId)throw new Error(WITHDRAW_REFUSED);};
     const release=heldFor===null?undefined:{referrerId:null};
     const released=async<T extends {creditRefunded:boolean}>(result:T):Promise<T>=>{if(heldFor!==null)await recordHeldAskReleaseTx(tx,{requestId,referrerId:heldFor.referrerId,kind:heldFor.kind,reason:"withdrawn",creditReturned:result.creditRefunded});return result;};
-    if(heldFor===null&&await referralWasClaimedTx(tx,requestId)){
+    const declinedEnding=heldFor===null&&await referralWasDeclinedTx(tx,requestId);
+    if(heldFor===null&&(declinedEnding||await referralWasClaimedTx(tx,requestId))){
       const transition=await transitionReferralRequestTx(tx,{
         requestId,actorUserId:userId,action:"withdraw",operationKey:`withdraw:${userId}`,
         toStatus:"withdrawn",allowedFrom:["pending"],
-        notification:{userId,...withdrawnReferralNotice(current.debitTransactionId!==null)},
+        notification:{userId,...(declinedEnding?declinedEndingNotice("withdrawn",current.debitTransactionId!==null):withdrawnReferralNotice(current.debitTransactionId!==null))},
         authorize,
       });
       const wallet=(await tx.select().from(tokenBalances).where(and(eq(tokenBalances.userId,userId),eq(tokenBalances.role,"job_seeker"))).limit(1))[0];
@@ -3887,12 +3915,13 @@ export async function expireStalePendingReferralRequest(userId: number, requestI
     const release = heldFor === null ? undefined : { referrerId: null };
     const lead = current.waitingForCoverage ? `No verified employee at ${current.companyDomain} became available within ${COVERAGE_WAIT_DAYS} days.` : heldFor?.kind === "personal_link" ? "The employee whose link you used didn't respond within 7 days." : "No verified employee claimed it within 7 days.";
     const released = async <T,>(result: T, creditReturned: boolean): Promise<T> => { if (heldFor !== null) await recordHeldAskReleaseTx(tx, { requestId, referrerId: heldFor.referrerId, kind: heldFor.kind, reason: "expired", creditReturned }); return result; };
-    if (heldFor === null && await referralWasClaimedTx(tx, requestId)) {
+    const declinedEnding = heldFor === null && await referralWasDeclinedTx(tx, requestId);
+    if (heldFor === null && (declinedEnding || await referralWasClaimedTx(tx, requestId))) {
       const transition = await transitionReferralRequestTx(tx, {
         requestId, actorUserId: userId, action: "expire", operationKey: `expire:${requestId}`,
         toStatus: "closed", allowedFrom: ["pending"],
         authorize,
-        notification: { userId, ...expiryAfterClaimNotice(current.debitTransactionId !== null) },
+        notification: { userId, ...(declinedEnding ? declinedEndingNotice("expired", current.debitTransactionId !== null) : expiryAfterClaimNotice(current.debitTransactionId !== null)) },
       });
       return { expired: true as const, requestId, status: transition.status, revision: transition.revision };
     }
@@ -4668,6 +4697,17 @@ export async function referralWasClaimedTx(tx: LedgerTx, requestId: number): Pro
     .where(and(eq(referralTransitionEvents.referralRequestId, requestId), inArray(referralTransitionEvents.action, [...PICKUP_OR_RELEASE_ACTIONS])))
     .for("update");
   return latestByEventId(events)?.action === "claim";
+}
+
+/** D-147: any verified employee's decline (a pass, or a rules decline) keeps the ask's credit spent, so a later
+ * withdraw or expiry frees the slot without returning the credit. Release actions (claim/referred lapse, step
+ * back, employment change) are separate transition events and keep their D-038/D-066 refund. Read under the
+ * caller's ask row lock, as the refund decision that uses it. */
+export async function referralWasDeclinedTx(tx: LedgerTx, requestId: number): Promise<boolean> {
+  const events = await tx.select({ id: referralTransitionEvents.id }).from(referralTransitionEvents)
+    .where(and(eq(referralTransitionEvents.referralRequestId, requestId), inArray(referralTransitionEvents.action, ["pass", "decline"])))
+    .for("update");
+  return events.length > 0;
 }
 
 /** D-038-A: a claim that nobody accepts or passes within 48 h returns the ask to colleagues.

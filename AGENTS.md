@@ -667,13 +667,15 @@ P0 refund repair authorization (parent, Oct 16): four behavioral regressions rep
 
 ## Pre-accept anonymous clarification (CLARIFY, D-475)
 
-`PRE_ACCEPT_QUESTION_ENABLED = false`: one anonymous question (max 280 chars) and one reply (max 500)
+`PRE_ACCEPT_QUESTION_ENABLED = true` (released by `CLARIFY-release`, D-475, D-497; setting it `false` is the one-line rollback: every route answers 404 before body parsing or identity work and both panels render nothing): one anonymous question (max 280 chars) and one reply (max 500)
 per claim before acceptance, behind `GET/POST /api/company-referrals/:requestId/pre-accept-question`
 and `POST .../reply`. The store (`server/preAcceptQuestionStore.ts`) locks the request then exchange,
 rechecks the current claim, both canonical participants, two-way blocks, own-employer exclusion and
 current work-email proof, moves no credits or documents and extends no claim deadline. One durable
 outbox row per operation delivers at most one D-060 email per person per UTC day and a transactional
-in-app notice; erasure removes every exchange where either owner is erased.
+in-app notice; erasure removes every exchange where either owner is erased. Proof: composed
+real-server/MySQL journey `e2e/pre-accept-question.e2e.ts` and 1280/390/320 captures in
+`design/goal-ui/captures/pre-accept-question/PROOF.md`.
 
 ## Skippy (in-product assistant)
 The build brief, rules, step-by-step tests and proof, name decision and pre-launch checklist live in `docs/SKIPPY.md` (decisions D-136 to D-143, D-201 and D-540 in `docs/DECISIONS.md`, product summary in `docs/PRD.md`). Read it before touching anything named Skippy or Skippie. Code name Skippie; user-facing name Skippy. **D-540 (Dec 17 2026, SKIPPY-surface):** the D-201 gates passed (`OPS-ai-model-on` set `AI_MODEL=gpt-5.4-mini`, `OPS-ai-durable-caps`, `SKIPPY-fix`, and the `skippy` goal surface is released), so seeker Skippy is open to every signed-in seeker: `SKIPPIE_SEEKER_ENABLED=true` and `SKIPPIE_SEEKER_USER_IDS=all` in `wrangler.jsonc` vars, with `.env.example` blank and setting the switch false or removing it as the rollback (the API answers 404 and every entry hides). Explore, Ask, My referrals and the account menu show a real `/skippy` link only when `GET /api/skippie/access` returns `{ "available": true }` (D-153 zero dead links). `SKIPPIE_PURCHASE_ENABLED` stays off; money, privacy, identity, the sign-in rule and D-201's red-team rules are unchanged. Skippy work comes only from the picker; packets `docs/plans/SKIPPY-fix.md`, `docs/plans/SKIPPY-next.md` and `docs/plans/FIRSTVISIT-fixes.md` §2.29.
@@ -686,6 +688,14 @@ Under D-332, the three existing company-claim seeker-auth components now use Goa
 ## Open to referrals (D-425, released by OPEN-release)
 
 Released Dec 18 2026 (D-497): `OPEN_TO_REFERRALS_ENABLED = true` in `shared/openToReferrals.ts`; setting it `false` is the one-line rollback. The pilot allowlist is retired: `OPEN_REFERRAL_PILOT_COMPANIES` stays empty and every consumer treats an empty list as every listed company. Seekers opt in from Settings or after a request, preview the ceiling card, and can revoke at once; verified referrers see only anonymous cards at their own company (k = 3) and send one role-tied interest for an open role (5 per ISO week); the seeker decides under **Interested in you**, and Accept creates the normal referral request at the normal price. The hourly `open-referrals-sweep` job closes interests after 14 days and sends at most one D-060 interest email per person per UTC day. Proof: `design/goal-ui/captures/open-to-referrals/PROOF.md`, `e2e/open-referrals-release.e2e.ts`, `e2e/open-referrals-sweep.e2e.ts`.
+
+## Referrer candidate search (D-460, D-475, D-526; released by RSEARCH-release)
+
+Released Dec 18 2026 (D-497): `REFERRER_SEARCH_ENABLED = true` in `shared/referrerSearch.ts`; setting it `false` is the one-line rollback (the D-526 Privacy sentence stays on `/privacy` if rolled back). A seeker opts in from Settings → Privacy ("Let verified employees find me"), previews the approved snapshot, excludes companies and is always hidden from their own employers; interests arrive under their Settings list with the normal quote and accept through the existing request creator. A verified referrer at a listed company finds opted-in people from `/referrer/find-candidates` (also linked from referrer home and the verify done state) using job-fact filters: anonymous cards only (no name, photo, email, current employer or resume), k = 3 aggregate counts, own-employer exclusion, 5 interests per UTC day, one live interest per pair, 7-day expiry and 90-day quiet after a decline; the seeker sees only the company and role. The D-526 Privacy sentence is live in `TrustPrivacy.tsx` §05, pinned in `trustPrivacy.test.tsx`. Proof: `design/goal-ui/captures/rsearch-release/PROOF.md`, `e2e/referrer-search-release.e2e.ts`; packet `docs/plans/REFERRER-search.md`.
+
+## Referrer evidence (D-572, released by VOUCH-evidence)
+
+`VOUCH_EVIDENCE_ENABLED = true` in `shared/vouchEvidence.ts`; setting it `false` is the one-line rollback (all evidence routes 404, the UI renders nothing, send refuses any `evidence` field with `400 evidence_unavailable`). A signed-in seeker verifies a past employer by 6-digit work-email code (max 5, corporate domain only; only `{companyName, emailDomain, verifiedAt}` is stored — the raw email is deleted with the code row) and can tick up to 3 for a request. Every verification note states exactly: "SkipWait confirmed control of an email address at this domain on this date. It does not confirm a job title, dates or current employment." The shared `VouchEvidence` section on the queue detail and claimed review card renders the send-time pinned work snapshot, snapshotted past-employer domains/dates and an opt-in AI summary written through the existing `modelRouter` under its durable caps, the 12 s deadline, 700 tokens and strict validation (`ready`/`pending`/`unavailable`/absent); it never shows the raw resume, work email or seeker name before acceptance (D-019(e)). Accepted conversations show **Suggest a 15-min call**, which only fills an editable message draft and never sends; no calendar/video service. Routes `GET/POST/DELETE /api/seeker/verified-employers...` and `GET /api/company-referrals/:requestId/evidence`; migration `0173_vouch_evidence.sql` (four tables); no new env key, provider, dependency, price, legal text, login or acceptance change. Proof: `design/goal-ui/captures/vouch-evidence/PROOF.md`.
 
 ## Company SEO doors (D-430, released by SEO-company-pages)
 
@@ -754,6 +764,10 @@ uncertain-send leases never resent the same day). Released by `ALERTS-referrer-j
 under which every route answers 404 and the sweep does nothing. Erasure removes both alert
 tables and their idempotency records; `server/emailDelivery.ts` accepts optional provider
 headers (`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
+
+## Alert channels (D-571, ALERTS-channels-release; released)
+
+`ALERTS_CHANNELS_ENABLED = true` in `shared/alertChannels.ts` (released by `ALERTS-channels-release`, D-571, D-497; setting it `false` is the one-line rollback: every `/api/alert-channels` route answers 404 before body parsing or identity work and `AlertChannelsSettings` renders nothing). A signed-in seeker connects one free destination — a Slack incoming webhook or a Microsoft Teams webhook — through `GET/PUT/DELETE /api/alert-channels`, `PUT /api/alert-channels/slack` and `PUT /api/alert-channels/teams`; destinations are stored encrypted (AES-256-GCM with a keyed lookup and masked hint, never returned raw), and the hourly `seeker-alerts-digest` sweep delivers at most one channel message per canonical person per UTC day after the authoritative email (best-effort, no same-day retry after failure or uncertainty, never blocks email or another person). `WHATSAPP_ALERTS_ENABLED` stays `false` (its routes answer 404 and the UI hides it) until the owner-gated `ALERTS-whatsapp-release`. Proof: `e2e/alert-channels-release.e2e.ts`, `docs/qa/alert-channels.md`, captures and `results.json` in `design/goal-ui/captures/alert-channels/` (12 captures at 1280/390/320, 0 overflow, 0 axe WCAG 2.2 AA).
 
 ## Trusted Referral Circles API (D-476, CIRCLE-backend; on since CIRCLE-release, D-565)
 
