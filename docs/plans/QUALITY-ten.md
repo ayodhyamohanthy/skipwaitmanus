@@ -28,6 +28,11 @@ Registered by new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · ba07 on 1
 - Change only the repro comment so the shell reads the value from the caller's environment (`ADMIN_SMOKE_SECRET=$ADMIN_SMOKE_SECRET`), never a literal placeholder; `bash scripts/assert-smoke-secret-hygiene.sh` must pass on the branch.
 - Acceptance: the hygiene script passes on the merged head, required CI green, and a Deploy API run on main reaches its deploy step; no product, price, money, login, identity, legal, schema, check-script or dependency change.
 
+### `P0-schema-overflow-smoke-secret` (Tier 2, P0)
+Registered by DeepSeek V4.1 Flash 1214 · e3ce on 18 Dec 2026 under D-200 (D-570), from the failed Deploy API run [50264428360](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50264428360) at `a989429cb` (the CLARIFY-backend landing). `scripts/assert-smoke-secret-hygiene.sh` fails on `design/goal-ui/captures/quality-admin/schema-overflow-20261218/capture.mjs:7`: the repro comment carries the admin smoke secret name followed by an equals sign and a literal fixture value, which the hygiene check reads as a literal secret assignment. Every Deploy API run on main fails at `Assert smoke secret hygiene` while that comment stays.
+- Change only the repro comment so the shell reads the value from the caller's environment (`ADMIN_SMOKE_SECRET=$ADMIN_SMOKE_SECRET`) and says to export it first; `bash scripts/assert-smoke-secret-hygiene.sh` must pass on the branch.
+- Acceptance: the hygiene script passes on the merged head, required CI green, and a Deploy API run on main reaches its deploy step; no product, price, money, login, identity, legal, schema, check-script or dependency change.
+
 ### `QUALITY-platform-audit` (Tier 3, P1)
 - Score every live surface and journey (seeker, referrer, employer, admin, agent) against items 2-5 with evidence, at 1280 and 390, using the signed-in Live QA runner (no passwords in sessions).
 - Publish the table below, one row per surface, with each score and its evidence link.
