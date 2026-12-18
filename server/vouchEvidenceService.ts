@@ -53,9 +53,9 @@ export async function getVouchEvidence(
   const getClaimedDetail = overrides.getClaimedDetail ?? getClaimedCompanyReferralDetail;
   const getUnclaimedPreview = overrides.getUnclaimedPreview ?? getUnclaimedCompanyReferralPreview;
   const claimed = await getClaimedDetail(userId, requestId);
-  if (claimed === undefined) {
+  if (claimed === undefined || claimed === null) {
     const preview = await getUnclaimedPreview(userId, requestId);
-    if (preview === undefined) return null;
+    if (preview === undefined || preview === null) return null;
   }
 
   let storePromise: Promise<VouchStore> | null = null;
