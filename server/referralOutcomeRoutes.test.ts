@@ -7,20 +7,29 @@ import { readFileSync } from "node:fs";
 import express, { type Request } from "express";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CompanyOutcomes } from "../shared/referralOutcomes";
+import { referralOutcomeReports, referralRequests } from "../drizzle/schema";
+import { REFERRAL_OUTCOMES_ENABLED, type CompanyOutcomes } from "../shared/referralOutcomes";
 import { CompanyOutcomeUnavailableError } from "./companyOutcomeCounts";
 import {
   createReferralOutcomeFeatureGate, referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes,
   type ReferralOutcomeRouteDeps,
 } from "./referralOutcomeRoutes";
 import {
-  type ReferralOutcomeReadStoreResult, type ReferralOutcomeStore, type ReferralOutcomeWriteStoreResult,
+  createReferralOutcomeStore, type ReferralOutcomeReadStoreResult, type ReferralOutcomeStore,
+  type ReferralOutcomeWriteStoreResult,
 } from "./referralOutcomeStore";
+import type { OutcomeEligibilityFacts } from "./referralOutcomeEligibility";
 import { createMemoryStepUpStore } from "./referrerStepUp";
 import type { GateIdentity, ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { captureServerError } from "./sentry";
 
 vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
+
+const eligibilityLoader = vi.fn();
+vi.mock("./referralOutcomeEligibility", async importOriginal => {
+  const actual = await importOriginal<typeof import("./referralOutcomeEligibility")>();
+  return { ...actual, loadReferralOutcomeEligibilityFacts: (...args: unknown[]) => eligibilityLoader(...args) };
+});
 
 const OPERATION_ID = "123e4567-e89b-42d3-a456-426614174000";
 const UPDATED_AT = "2026-12-17T10:00:00.000Z";
@@ -117,14 +126,14 @@ describe("OUTCOME routes: dark switch and production wiring", () => {
     expect(gate).toBeLessThan(indexSource.indexOf("const smallJson"));
   });
 
-  it("answers 404 before body parsing, identity or store work while the production switch is off", async () => {
+  it("answers 404 before body parsing, identity or store work when the rollback switch is off", async () => {
     const app = express();
     const downstream = vi.fn();
     const resolveIdentity = vi.fn(async () => undefined);
     const read = vi.fn(async () => ({ ok: true as const, state: STATE }));
     const write = vi.fn(async () => ({ ok: true as const, result: WRITE_RESULT }));
     const loadCompany = vi.fn(async () => COUNTS);
-    app.use(referralOutcomeFeatureGateMiddleware);
+    app.use(createReferralOutcomeFeatureGate(() => false));
     app.use((_req: Request, _res, next) => { downstream(); next(); });
     app.use(express.json());
     registerReferralOutcomeRoutes(app, {
@@ -151,6 +160,32 @@ describe("OUTCOME routes: dark switch and production wiring", () => {
     expect(read).not.toHaveBeenCalled();
     expect(write).not.toHaveBeenCalled();
     expect(loadCompany).not.toHaveBeenCalled();
+  });
+
+  it("admits through the shipped production gate under the released switch", async () => {
+    expect(REFERRAL_OUTCOMES_ENABLED).toBe(true);
+    const app = express();
+    app.use(referralOutcomeFeatureGateMiddleware);
+    app.use(express.json());
+    const resolveIdentity = vi.fn(async () => DEFAULT_IDENTITY);
+    const read = vi.fn(async () => ({ ok: true as const, state: STATE }));
+    const write = vi.fn(async () => ({ ok: true as const, result: WRITE_RESULT }));
+    const loadCompany = vi.fn(async () => COUNTS);
+    registerReferralOutcomeRoutes(app, {
+      resolveIdentity,
+      store: { read, write } as unknown as ReferralOutcomeStore,
+      readCompanyOutcomes: slug => loadCompany(slug),
+    });
+    const privateRead = await request(app).get(PRIVATE_GET);
+    expect(privateRead.status).toBe(200);
+    expect(privateRead.headers["cache-control"]).toBe("private, no-store");
+    expect(privateRead.body).toEqual(STATE);
+    const companyRead = await request(app).get(COMPANY_GET);
+    expect(companyRead.status).toBe(200);
+    expect(companyRead.headers["cache-control"]).toBe("no-store");
+    expect(companyRead.body).toEqual(COUNTS);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(loadCompany).toHaveBeenCalledWith("acme");
   });
 
   it("keeps the switch off on a handler mounted without the early gate: zero identity or store calls", async () => {
@@ -573,5 +608,120 @@ describe("OUTCOME routes: anonymous company counts", () => {
     expect(Number(limited.headers["retry-after"])).toBeGreaterThanOrEqual(1);
     expect(limited.body).toEqual({ error: "rate_limited" });
     expect(loadCompany).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("OUTCOME routes: referrer notification wiring", () => {
+  function routeWorld() {
+    const world = {
+      request: { id: 41, jobId: 5, jobSeekerId: 101, referrerId: 201, status: "approved" },
+      existingOperation: null as null | Record<string, unknown>,
+      latestRevision: 0,
+      insertId: 77,
+      inTransaction: false,
+      transactionCommitted: false,
+    };
+    const select = (projection?: unknown) => ({
+      from: (table: unknown) => {
+        const chain = {
+          where: () => chain,
+          orderBy: () => chain,
+          limit: () => chain,
+          for: () => chain,
+          then: (onFulfilled: (value: unknown) => unknown, onRejected?: (reason: unknown) => unknown) => {
+            let rows: unknown[] = [];
+            if (table === referralRequests) rows = [world.request];
+            else if (table === referralOutcomeReports) {
+              if (projection && typeof projection === "object" && "revision" in projection) rows = [{ revision: world.latestRevision }];
+              else rows = world.existingOperation ? [world.existingOperation] : [];
+            }
+            return Promise.resolve(rows).then(onFulfilled, onRejected);
+          },
+        };
+        return chain;
+      },
+    });
+    const insert = (table: unknown) => ({
+      values: (row: Record<string, unknown>) => {
+        if (table !== referralOutcomeReports) return Promise.resolve([{ insertId: 1 }]);
+        world.latestRevision += 1;
+        world.existingOperation = {
+          id: world.insertId, requestId: 41, acceptEventId: 29, reporterPersonId: 7, actorUserId: 101,
+          reporterRole: "seeker", operationId: row.operationId, bodyHash: row.bodyHash, revision: row.revision,
+          value: row.value, shareWithPartner: row.shareWithPartner, includeInCompanyCounts: row.includeInCompanyCounts,
+          createdAt: row.createdAt,
+        };
+        return Promise.resolve([{ insertId: world.insertId }]);
+      },
+    });
+    const db = {
+      select,
+      insert,
+      transaction: async <T>(run: (tx: unknown) => Promise<T>): Promise<T> => {
+        world.inTransaction = true;
+        try {
+          const result = await run(db);
+          world.transactionCommitted = true;
+          return result;
+        } finally {
+          world.inTransaction = false;
+        }
+      },
+    };
+    return { world, db };
+  }
+
+  function routeWithNotifier() {
+    const { world, db } = routeWorld();
+    const notify = vi.fn(async (input: { reportId: number }) => {
+      expect(world.inTransaction).toBe(false);
+      expect(world.transactionCommitted).toBe(true);
+      return { ok: true as const, notified: true as const, replayed: false as const, notificationId: 500, email: "sent" as const, pushEligible: false };
+    });
+    eligibilityLoader.mockReset();
+    eligibilityLoader.mockImplementation(async () => ({
+      request: { id: 41, jobId: 5, jobSeekerId: 101, referrerId: 201, status: "approved" },
+      actorUserId: 101,
+      actorAccount: { id: 101, canonicalPersonId: 7, suspended: false, email: "seeker@example.test", role: "user" },
+      actorPerson: { id: 7, suspended: false },
+      seekerAccount: { id: 101, canonicalPersonId: 7, suspended: false, email: "seeker@example.test", role: "user" },
+      seekerPerson: { id: 7, suspended: false },
+      acceptedReferrerAccount: { id: 201, canonicalPersonId: 8, suspended: false, email: "referrer@acme.test", role: "user" },
+      acceptedReferrerPerson: { id: 8, suspended: false },
+      epoch: { acceptEventId: 29, acceptedReferrerUserId: 201 },
+      referredProof: true,
+      blocked: false,
+    } satisfies OutcomeEligibilityFacts));
+    const store = createReferralOutcomeStore({ database: async () => db as never, notifyOutcomeReferrer: notify, captureError: vi.fn() });
+    const app = express();
+    app.use(createReferralOutcomeFeatureGate(() => true));
+    app.use(express.json());
+    registerReferralOutcomeRoutes(app, {
+      resolveIdentity: async () => DEFAULT_IDENTITY,
+      enabled: () => true,
+      store,
+      readCompanyOutcomes: async () => COUNTS,
+      gate: gateDeps(),
+    });
+    return { app, notify, world };
+  }
+
+  it("sends one referrer notice for a shared interview and nothing for a private report or replay", async () => {
+    const privateRoute = routeWithNotifier();
+    const privateWrite = await putOutcome(privateRoute.app, { ...WRITE_BODY, expectedRevision: 0, shareWithPartner: false });
+    expect(privateWrite.status).toBe(200);
+    expect(privateRoute.notify).not.toHaveBeenCalled();
+
+    const sharedRoute = routeWithNotifier();
+    const shared = await putOutcome(sharedRoute.app, { ...WRITE_BODY, expectedRevision: 0, shareWithPartner: true });
+    expect(shared.status).toBe(200);
+    expect(shared.body).toMatchObject({ revision: 1, replayed: false, report: { value: "interview", shareWithPartner: true } });
+    expect(sharedRoute.notify).toHaveBeenCalledTimes(1);
+    expect(sharedRoute.notify).toHaveBeenCalledWith({ reportId: 77 });
+
+    const replay = await putOutcome(sharedRoute.app, { ...WRITE_BODY, expectedRevision: 0, shareWithPartner: true });
+    expect(replay.status).toBe(200);
+    expect(replay.body).toMatchObject({ revision: 1, replayed: true });
+    expect(sharedRoute.notify).toHaveBeenCalledTimes(1);
   });
 });

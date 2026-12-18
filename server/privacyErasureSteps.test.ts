@@ -239,8 +239,11 @@ describe("database erasure port", () => {
 
   it("replaces written messages and the person's notes, and deletes profile data", async () => {
     const db = await port();
-    expect(await db.replaceWrittenText(subject)).toBe(3);
+    expect(await db.replaceWrittenText(subject)).toBe(6);
     expect(writes().find(op => op.table === "messages")?.set).toEqual({ body: "Deleted message" });
+    expect(writes().filter(op => op.table === "referralRequests").map(op => op.set)).toEqual(expect.arrayContaining([
+      { personalPitch: "" }, { referrerMessage: null }, { contactEmail: null }, { contactPhone: null }, { contactLinkedIn: null },
+    ]));
     expect(await db.removeProfileData(subject)).toBeGreaterThan(0);
     expect(writes().filter(op => op.kind === "delete").map(op => op.table)).toEqual(expect.arrayContaining(["profiles", "accountPreferences", "notifications", "seekerAlerts", "askDrafts", "savedRoles", "userFollows", "referrerSlackWebhooks", "workEmailOtpReceipts", "supplyRewardGrants", "webPushEvents", "webPushSubscriptions", "webPushRecipients"]));
     const supplyDeletes = writes().filter(op => op.kind === "delete" && op.table === "supplyRewardGrants");
@@ -312,6 +315,22 @@ describe("database erasure port", () => {
     expect(writes().some(op => op.table === "referralCircles" || op.table === "referralCircleMembers")).toBe(false);
   });
 
+  it("removes the person's referral proof links on every side with their profile data", async () => {
+    selects.users = [[{ canonicalPersonId: 3 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const proofDelete = writes().find(op => op.kind === "delete" && op.table === "referralProofLinks");
+    expect(proofDelete?.params).toEqual([3, 3, 3]);
+    expect(proofDelete?.sql).toMatch(/seekerCanonicalPersonId.*referrerCanonicalPersonId.*createdByCanonicalPersonId/);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
+  it("leaves referral proof links alone when the erased person has no canonical person", async () => {
+    const db = await port();
+    await db.removeProfileData({ ...subject, personId: null });
+    expect(writes().some(op => op.table === "referralProofLinks")).toBe(false);
+  });
+
   it("removes ATS receipt proof rows for the erased person's requests and keeps ledger rows untouched", async () => {
     selects.referralRequests = [[{ id: 41 }, { id: 42 }]];
     const db = await port();
@@ -320,6 +339,18 @@ describe("database erasure port", () => {
     expect(proofDeletes).toHaveLength(1);
     expect(proofDeletes[0]?.params).toEqual([41, 42]);
     expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
+  it("removes pre-accept question exchanges and their outbox rows when either canonical owner is erased", async () => {
+    selects.preAcceptQuestions = [[{ questionId: "11111111-1111-4111-8111-111111111111" }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const outboxDelete = writes().find(op => op.kind === "delete" && op.table === "preAcceptQuestionOutbox");
+    const exchangeDelete = writes().find(op => op.kind === "delete" && op.table === "preAcceptQuestions");
+    expect(outboxDelete?.params).toEqual(["11111111-1111-4111-8111-111111111111"]);
+    expect(exchangeDelete?.params).toEqual(["11111111-1111-4111-8111-111111111111"]);
+    expect(outboxDelete?.sql).toContain("questionId");
+    expect(exchangeDelete?.sql).toContain("questionId");
   });
 
   it("deletes database-stored files and confirms they are gone", async () => {

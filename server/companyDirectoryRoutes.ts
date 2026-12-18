@@ -24,10 +24,12 @@ import { CompanyConflictError, CompanyInputError, CompanyNotFoundError, createCo
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { listDiscoveredCompanies } from "./discoveredCompanyAdd";
 import { companyResponseSignalEnabled, loadCompanyResponseSignal } from "./companyResponseSignal";
+import { companyReplySignalEnabled, loadCompanyReplySignal } from "./companyReplySignal";
 import { registerCompanyDemandRoutes } from "./companyDemandRoutes";
 import { listCompanyOpportunityPosts, listCompanyOpportunityPostsForSlug } from "./db";
 import { retiredCompanySlugTarget } from "./companySlugAliases";
 import type { CompanyResponseSignal } from "../shared/companyResponseSignal";
+import type { CompanyReplySignal } from "../shared/companyReplySignal";
 import { withReachWitnesses, type ReachWitnessIssuer } from "./reachTelemetry";
 
 type Identity = { account: { id: number; role?: "user" | "admin" } };
@@ -56,6 +58,9 @@ export type CompanyDirectoryRouteDeps = {
   /** Flag company_response_signal (D-097): off until QA. */
   responseSignalEnabled?: () => boolean;
   loadResponseSignal?: (domains: readonly string[]) => Promise<CompanyResponseSignal>;
+  /** COMPANY-reply-signal (D-556): banded, dated reply signal; false answers 404. */
+  replySignalEnabled?: () => boolean;
+  loadReplySignal?: (domains: readonly string[]) => Promise<CompanyReplySignal>;
   /** Existing admin report switch: enabled only by UNMATCHED_DOMAINS_ENABLED=true. */
   unmatchedDomainsEnabled?: () => boolean;
   /** Legacy aggregate-only adapter; absent count remains unknown. */
@@ -237,6 +242,18 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
       if (!company) return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
       res.set("Cache-Control", PUBLIC_CACHE).json({ signal: await (deps.loadResponseSignal ?? loadCompanyResponseSignal)(company.domains) });
     } catch (error) { failure(res, error, "We could not load this company's signal"); }
+  });
+
+  // COMPANY-reply-signal (D-556): the company's banded, dated reply signal. 404 while the signal is off.
+  app.get("/api/companies/:slug/reply-signal", async (req, res) => {
+    if (!(deps.replySignalEnabled ?? companyReplySignalEnabled)()) return res.status(404).set("Cache-Control", "no-store").json({ error: "Not found" });
+    const slug = req.params.slug ?? "";
+    if (!COMPANY_SLUG_PATTERN.test(slug)) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid company link" });
+    try {
+      const company = await getOne(slug);
+      if (!company) return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
+      res.set("Cache-Control", PUBLIC_CACHE).json({ signal: await (deps.loadReplySignal ?? loadCompanyReplySignal)(company.domains) });
+    } catch (error) { failure(res, error, "We could not load this company's reply signal"); }
   });
 
   app.get("/api/admin/companies", async (req, res) => {

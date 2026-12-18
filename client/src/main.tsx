@@ -1,3 +1,5 @@
+// First: Zod parses jitless before any module can parse (BUG-3042, no eval CSP report per page).
+import "./lib/zodJitless";
 import { trpc } from "@/lib/trpc";
 import { COOKIE_NAME, UNAUTHED_ERR_MSG } from '@shared/const';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

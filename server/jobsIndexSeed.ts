@@ -8,6 +8,7 @@
 // itself in that check (another system, a board name the proof does not try, or no public board) or the proven board
 // listed no open jobs, so the sweep reaches them last. docs/plans/JOBS-engine.md §3.2 records the check's totals.
 import type { JobsIndexCandidate } from "../shared/jobsIndex";
+import { JOBS_INDEX_SEED_BOARD_ENTRIES } from "./jobsIndexSeedBoards";
 
 export type JobsIndexSeedEntry = { readonly name: string; readonly domain: string; readonly country: string };
 
@@ -430,5 +431,8 @@ export const JOBS_INDEX_SEED_ENTRIES: readonly JobsIndexSeedEntry[] = [
   { name: "Money Forward", domain: "moneyforward.com", country: "JP" },
 ];
 
-/** The sweep's view: name and official domain only, in the same order. */
-export const JOBS_INDEX_SEED: readonly JobsIndexCandidate[] = JOBS_INDEX_SEED_ENTRIES.map(({ name, domain }) => ({ name, domain }));
+/**
+ * The sweep's view: name and official domain only, in the same order, followed by the D-570 employers whose board
+ * their own site names (server/jobsIndexSeedBoards.ts). Their recorded board is read first by createBoardProof.
+ */
+export const JOBS_INDEX_SEED: readonly JobsIndexCandidate[] = [...JOBS_INDEX_SEED_ENTRIES, ...JOBS_INDEX_SEED_BOARD_ENTRIES].map(({ name, domain }) => ({ name, domain }));
