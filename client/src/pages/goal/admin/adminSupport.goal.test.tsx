@@ -87,7 +87,7 @@ describe("goal /admin/users/:id/support", () => {
       expect(region.className).toContain("overflow-x-auto");
       expect(region.className).toContain("focus-visible:shadow-g-focus");
       const table = within(region).getByRole("table", { name: tableName });
-      expect(table.querySelector("caption")?.textContent).toBe(tableName);
+      expect(table.getAttribute("aria-label")).toBe(tableName);
     }
   });
 

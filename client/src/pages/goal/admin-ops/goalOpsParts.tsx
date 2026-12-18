@@ -64,8 +64,7 @@ export function OpsTable({ head, rows, className, label }: { head: string[]; row
     // A11Y-admin-ops-scroll-region: a sideways-scrolling wrapper with no focusable child
     // fails axe scrollable-region-focusable, so it is a named, keyboard-reachable region.
     <div data-testid="ops-table-scroll" role="region" aria-label={name} tabIndex={0} className={cn("mt-4 overflow-x-auto focus-visible:shadow-g-focus focus-visible:outline-none", className)}>
-      <table className="w-full min-w-[520px] text-left">
-        <caption className="sr-only">{name}</caption>
+      <table aria-label={name} className="w-full min-w-[520px] text-left">
         <thead>
           <tr className="border-b border-g-hairline text-g-label text-g-ink-3">
             {head.map(label => <th key={label} scope="col" className="py-2 pr-4 font-medium last:pr-0">{label}</th>)}

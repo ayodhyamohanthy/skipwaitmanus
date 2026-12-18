@@ -200,13 +200,13 @@ describe("goal /admin/activity: following a person (ADMIN-activity-log)", () => 
     expect(activityRegion.getAttribute("tabindex")).toBe("0");
     expect(activityRegion.className).toContain("overflow-x-auto");
     expect(activityRegion.className).toContain("focus-visible:shadow-g-focus");
-    expect(within(activityRegion).getByRole("table", { name: "Operational activity" })).toBeTruthy();
+    expect(within(activityRegion).getByRole("table", { name: "Operational activity" }).getAttribute("aria-label")).toBe("Operational activity");
     fireEvent.click(await screen.findByRole("button", { name: "Follow this person" }));
     const historyRegion = await screen.findByRole("region", { name: "Referral request history table" });
     expect(historyRegion.getAttribute("tabindex")).toBe("0");
     expect(historyRegion.className).toContain("overflow-x-auto");
     expect(historyRegion.className).toContain("focus-visible:shadow-g-focus");
-    expect(within(historyRegion).getByRole("table", { name: "Referral request history" })).toBeTruthy();
+    expect(within(historyRegion).getByRole("table", { name: "Referral request history" }).getAttribute("aria-label")).toBe("Referral request history");
   });
 
   it("follows a person from a row and shows their referral request history", async () => {

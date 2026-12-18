@@ -219,7 +219,7 @@ try {
           return {
             name: element.getAttribute("aria-label"),
             table: wanted.table,
-            tableCaption: table?.querySelector("caption")?.textContent ?? null,
+            tableLabel: table?.getAttribute("aria-label") ?? null,
             tabIndex: element.getAttribute("tabindex"),
             role: element.getAttribute("role"),
             focusRingClass: /focus-visible:shadow-g-focus/.test(element.className),
@@ -329,7 +329,7 @@ for (const sample of evidence.routes) {
     if (region.role !== "region" || !region.name) problems.push(`${label}: unnamed scroll region (${region.table})`);
     if (region.tabIndex !== "0") problems.push(`${label}: ${region.name} is not tabbable (tabindex=${region.tabIndex})`);
     if (!region.focusRingClass) problems.push(`${label}: ${region.name} has no focus-ring class`);
-    if (region.tableCaption !== region.table) problems.push(`${label}: ${region.name} table caption is ${region.tableCaption}`);
+    if (region.tableLabel !== region.table) problems.push(`${label}: ${region.name} table aria-label is ${region.tableLabel}`);
     if (region.overflowX !== "auto") problems.push(`${label}: ${region.name} overflow-x is ${region.overflowX}`);
     const keys = sample.keyboard[region.name];
     if (!keys.focused) problems.push(`${label}: ${region.name} never reached by Tab`);

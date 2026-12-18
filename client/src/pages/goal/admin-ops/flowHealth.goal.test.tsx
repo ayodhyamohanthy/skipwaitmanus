@@ -150,7 +150,7 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
       expect(region.className).toContain("overflow-x-auto");
       expect(region.className).toContain("focus-visible:shadow-g-focus");
       const table = within(region).getByRole("table", { name });
-      expect(table.querySelector("caption")?.textContent).toBe(name);
+      expect(table.getAttribute("aria-label")).toBe(name);
     }
   });
 

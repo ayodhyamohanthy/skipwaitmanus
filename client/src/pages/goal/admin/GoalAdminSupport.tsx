@@ -94,8 +94,7 @@ function Wallet({ view }: { view: SupportView }) {
       {wallet.ledger.length ? (
         // A11Y-admin-ops-scroll-region: scroll the table inside a named, keyboard-reachable region.
         <div role="region" aria-label="Wallet and referral ledger table" tabIndex={0} className="overflow-x-auto border-t border-g-hairline focus-visible:shadow-g-focus focus-visible:outline-none">
-          <table className="w-full min-w-[520px] text-left">
-            <caption className="sr-only">Wallet and referral ledger</caption>
+          <table aria-label="Wallet and referral ledger" className="w-full min-w-[520px] text-left">
             <thead><tr className="border-b border-g-hairline text-g-label text-g-ink-3">
               <th scope="col" className="px-4 py-3 font-medium">When</th>
               <th scope="col" className="px-4 py-3 font-medium">Kind</th>
@@ -177,8 +176,7 @@ function Activity({ view }: { view: SupportView }) {
       {view.activity.length === 0 ? <GoalEmptyState title="No activity recorded yet." body="Sign-ins, sends and billing events appear here." /> : (
         // A11Y-admin-ops-scroll-region: scroll the table inside a named, keyboard-reachable region.
         <div role="region" aria-label="Recent activity table" tabIndex={0} className="overflow-x-auto focus-visible:shadow-g-focus focus-visible:outline-none">
-          <table className="w-full min-w-[560px] text-left">
-            <caption className="sr-only">Last 90 days activity</caption>
+          <table aria-label="Last 90 days activity" className="w-full min-w-[560px] text-left">
             <thead><tr className="border-b border-g-hairline text-g-label text-g-ink-3">
               <th scope="col" className="px-4 py-3 font-medium">When</th>
               <th scope="col" className="px-4 py-3 font-medium">Event</th>
