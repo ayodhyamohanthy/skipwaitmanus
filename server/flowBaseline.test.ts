@@ -227,6 +227,82 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.externalReferrers.activeLast7Days).toBe(1);
     expect(baseline.externalReferrers.activeInWindow).toBe(1);
   });
+
+  describe("referred within 7 days share (D-038-B north star)", () => {
+    const CREATED = NOW - 10 * DAY; // 2026-10-06 12:00 UTC, inside the window
+    const mkAsk = (id: number, createdAtMs: number = CREATED, coverageVisibleAtMs: number | null = null) => ({
+      id, companyDomain: "acme.com", status: "approved", referrerId: 11, createdAt: new Date(createdAtMs),
+      coverageVisibleAt: coverageVisibleAtMs === null ? null : new Date(coverageVisibleAtMs),
+    });
+    const mark = (requestId: number, atMs: number) => ({ requestId, actorUserId: 11, action: "progress", resultingStatus: "intro_made", createdAt: new Date(atMs) });
+
+    it("divides by every ask in the window, not only the asks that were referred", async () => {
+      // 10 window asks: 2 referred within 7 days, 1 after 9 days, 7 never referred.
+      const baseline = await buildFlowBaseline(fixture({
+        loadRequests: async () => Array.from({ length: 10 }, (_, index) => mkAsk(index + 1)),
+        loadTransitionsSince: async () => [
+          mark(1, CREATED + 5 * DAY),
+          mark(2, CREATED + 5 * DAY),
+          mark(3, CREATED + 9 * DAY),
+        ],
+      }), { nowMs: NOW, operatorDomains: [] });
+
+      expect(baseline.weeks.find(item => item.weekStart === "2026-10-05")).toMatchObject({ asks: 10, referredWithin7Days: 2 });
+      expect(baseline.referredWithin7DaysPct).toBe(20); // old formula: 2 / 3 referred asks = 67
+    });
+
+    it("reports the share of asks when most asks were never referred", async () => {
+      const baseline = await buildFlowBaseline(fixture({
+        loadRequests: async () => Array.from({ length: 10 }, (_, index) => mkAsk(index + 1)),
+        loadTransitionsSince: async () => [mark(1, CREATED + 5 * DAY), mark(2, CREATED + 5 * DAY)],
+      }), { nowMs: NOW, operatorDomains: [] });
+
+      expect(baseline.referredWithin7DaysPct).toBe(20); // old formula: 2 / 2 referred asks = 100
+    });
+
+    it("keeps asks created before the window out of both the numerator and the denominator", async () => {
+      const oldAsk = mkAsk(99, NOW - 60 * DAY, NOW - 8 * DAY); // became visible inside the window
+      const baseline = await buildFlowBaseline(fixture({
+        loadRequests: async () => [...Array.from({ length: 10 }, (_, index) => mkAsk(index + 1)), oldAsk],
+        loadTransitionsSince: async () => [
+          mark(1, CREATED + 5 * DAY),
+          mark(2, CREATED + 5 * DAY),
+          mark(99, NOW - 3 * DAY), // within 7 days of its in-window visibility, but the ask predates the window
+        ],
+      }), { nowMs: NOW, operatorDomains: [] });
+
+      expect(baseline.weeks.find(item => item.weekStart === "2026-10-05")).toMatchObject({ asks: 10, referredWithin7Days: 2 });
+      expect(baseline.referredWithin7DaysPct).toBe(20); // old formula: 3 / 4 referred asks = 75
+    });
+
+    it("counts 7 days from first visibility when the ask became visible after it was created", async () => {
+      const created = NOW - 15 * DAY;
+      const baseline = await buildFlowBaseline(fixture({
+        loadRequests: async () => [mkAsk(1, created, created + 10 * DAY), mkAsk(2, created, created + 10 * DAY)],
+        // 12 days after creation, 2 days after first visibility: within 7 days of visibility.
+        loadTransitionsSince: async () => [mark(1, created + 12 * DAY)],
+      }), { nowMs: NOW, operatorDomains: [] });
+
+      expect(baseline.referredWithin7DaysPct).toBe(50);
+    });
+
+    it("returns 100 when every window ask was referred within 7 days, 0 for only late referrals, and 0 with no asks", async () => {
+      const all = await buildFlowBaseline(fixture({
+        loadRequests: async () => [mkAsk(1), mkAsk(2)],
+        loadTransitionsSince: async () => [mark(1, CREATED + DAY), mark(2, CREATED + 6 * DAY)],
+      }), { nowMs: NOW, operatorDomains: [] });
+      expect(all.referredWithin7DaysPct).toBe(100);
+
+      const late = await buildFlowBaseline(fixture({
+        loadRequests: async () => [mkAsk(1)],
+        loadTransitionsSince: async () => [mark(1, CREATED + 9 * DAY)],
+      }), { nowMs: NOW, operatorDomains: [] });
+      expect(late.referredWithin7DaysPct).toBe(0);
+
+      const none = await buildFlowBaseline(fixture(), { nowMs: NOW, operatorDomains: [] });
+      expect(none.referredWithin7DaysPct).toBe(0);
+    });
+  });
 });
 
 describe("baseline maths (shared contract)", () => {
