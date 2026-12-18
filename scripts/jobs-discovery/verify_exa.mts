@@ -6,10 +6,21 @@ const WT = new URL("../..", import.meta.url).pathname.replace(/\/$/, "");
 const FC = process.env.DISCOVERY_DIR ?? `${WT}/.discovery`;
 const { EnvHttpProxyAgent, fetch: uf } = await import(`${WT}/node_modules/undici/index.js`);
 const agent = new EnvHttpProxyAgent();
+const PACE_MS = Number(process.env.PACE_MS ?? 0);
+let nextAt = 0;
+const pace = async () => {
+  if (!(PACE_MS > 0)) return;
+  const now = Date.now();
+  const slot = Math.max(now, nextAt);
+  nextAt = slot + PACE_MS;
+  if (slot > now) await new Promise<void>(res => setTimeout(res, slot - now));
+};
+const UA = "skipwait.me job catalog (+https://skipwait.me/contact)";
 const get = async (url: string, host: string) => {
   if (new URL(url).hostname !== host) return { ok: false, reason: "refused_host" } as const;
+  await pace();
   try {
-    const r = await uf(url, { dispatcher: agent, redirect: "manual", headers: { accept: "application/json, text/html" } });
+    const r = await uf(url, { dispatcher: agent, redirect: "manual", headers: { accept: "application/json, text/html", "user-agent": UA } });
     if (!r.ok) return { ok: false, reason: "http_error", status: r.status } as const;
     const text = await r.text();
     return { ok: true, text, bytes: text.length } as const;

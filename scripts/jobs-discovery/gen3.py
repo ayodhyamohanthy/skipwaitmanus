@@ -8,6 +8,8 @@ BLOCK_DOMAINS={"jobgether.com","welcometothejungle.com","tsmg.io","destinationkn
 BLOCK_NAME=re.compile(r"\b(test|demo|sandbox|staging|staffing|recruit(ing|ment|ers)?|talent solutions|job board|jobs board)\b",re.I)
 MAX_JOBS=1500
 seed=open(f"{WT}/server/jobsIndexSeed.ts").read()+open(f"{WT}/server/jobsIndexSeedBoards.ts").read()
+extra_seed=os.environ.get("EXTRA_SEED")
+if extra_seed and os.path.exists(extra_seed): seed+=open(extra_seed).read()
 names={n.lower() for n in re.findall(r'name: "([^"]+)"',seed)}
 doms=set(re.findall(r'domain: "([^"]+)"',seed))
 def reg(d):
