@@ -753,6 +753,65 @@ decision IDs and the company-sign-in receipt retained. Assertions increase 21→
 cleanup/fault/oracle controls are byte-identical. MySQL/E2E, main integration, pixels,
 required CI and canonical acceptance remain unverified; sign-in code and flags stay unchanged.
 
+## 5e. D-048-K-kit-plans-legacy: goal conversion checkpoint (December 18, 2026)
+
+Session `new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · bc03`, branch
+`agent/queue/d048-k-kit-plans-legacy-runtime-20261218` (D-580 carrier). The remaining
+kit importers on this money path — `pages/Plans.tsx`,
+`components/plans/{PlanCards,PlansCredits,PlansKitSections,PlansReference}.tsx` — are
+rebuilt on Goal primitives and tokens (`GoalButton`, `g-scope`, `--g-*` colours,
+hairlines, mono eyebrows, focus-visible ink outlines, 44px phone hits). The same change
+converts `components/plans/UpgradeMoments.tsx`, which the legacy page renders and whose
+Kit CSS classes would otherwise vanish when `D-048-K-kit` deletes `kit.css`; its logic
+and exported `upgradeMoments` contract are unchanged. `PendingCheckoutReturn.tsx` and
+its suite stay byte-identical to the December 6 checkpoint (§5c). No flow, copy, route,
+price, catalog, checkout, refund, switch, sign-in or legal change: `PlansV2Connected`
+still routes `/plans?payment=pending` to the legacy body (now Goal-styled), the
+`VITE_PLAN_FAMILY_V2=false` rollback keeps the legacy body (now Goal-styled), and every
+catalog/checkout/cancel/recovery endpoint, body and storage key is unchanged.
+
+Ratchet and boundary: the five legacy-file allowances are pruned from
+`client/src/test/goalDesignRatchet.baseline.json` (remaining: `ClaimedReview.tsx` and
+`goalSurfaces.test.ts`; `SavedAlerts.tsx` was already removed on main), and
+`client/src/components/goal/goalBoundary.test.ts` registers `pages/Plans.tsx` and the
+four `components/plans/` parts beside the already-registered `PendingCheckoutReturn.tsx`
+(`UpgradeMoments.tsx` uses goal tokens only and imports no goal module). D-200 owns
+widening for `UpgradeMoments.tsx`, `goalBoundary.test.ts` and this captures folder is
+recorded on the row.
+
+**Ported assertions (GATE-test-integrity).** No test is deleted or weakened; every
+existing assertion is kept. Two presentation-only class selectors moved to the Goal
+markup's data attributes:
+
+| Test file | Assertion kept | Ported form |
+|---|---|---|
+| `client/src/pages/plans.kit.test.tsx` | The active plan card is marked as the featured card | `card.className` contains `featured` → `card.getAttribute("data-featured") === "true"` |
+| `client/src/pages/plans.kit.test.tsx` | The active plan card names no price (summary carries no term/currency) | `card.querySelector(".plan-price")` is null → `card.querySelector("[data-plan-price]")` is null (the price block carries `data-plan-price`) |
+| `client/src/components/plans/PendingCheckoutReturn.test.tsx` | Prior checkpoint's Goal-scope presentation assertion | Unchanged from §5c (`.g-scope` present, legacy `.workspace-empty, .brand-button, .empty-icon` absent) |
+
+Focused verification on this branch: the ten plans/ratchet/boundary suites —
+`plans.kit`, `plans.goLive`, `plans.paymentRoute`, `plans.paymentRecovery`,
+`creditPacksOnSale`, `creditPacksOffSale`, `coverageBlock`, `PendingCheckoutReturn`,
+`goalBoundary`, `goalDesignRatchet` — pass 10 files / 72 tests.
+
+Clean-browser capture with the committed synthetic harness and fixtures
+(`design/goal-ui/captures/d048-k-kit-plans-legacy/`), 19 states × 1280/390/320 = 57
+runs: **57/57 pass**, `after-all-receipt.json` records `passed: true`,
+`sourcesStable: true`, zero horizontal overflow, zero axe WCAG 2.1/2.2 AA violations,
+keyboard Tab/Shift+Tab/focus-visible checks, the exact expected recovery/cancellation
+call counts, and receipt retention/clearing. The committed before captures
+(`before-receipt.json`, 3 baseline states × 3 widths from December 6) stay immutable;
+the after receipt adds the other 16 states (full fixtures, installed fonts, phone 320).
+One harness classification was corrected without hiding a condition: the app's shared
+QueryCache logs a failed read as `[API Query Error] …`, so a console error caused by a
+fixture call the harness itself marked expected (`expectedFailure` on the synthetic
+catalog 503/offline runs) is classified `expected: true` beside the existing expected
+`http-error` and `request-failed` rows; the alert UI, retry recovery and call counts on
+those runs are still asserted.
+
+Not yet verified at this checkpoint: full Vitest, `pnpm build`, required CI on the exact
+head, landing and canonical live check. The row stays `todo` until those pass.
+
 ## Status
 
 - D-048-K-kit: D-580 unblock ruling — three remaining importer rows are re-carriered (`D-048-K-kit-saved-alerts` → `agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1`; `D-048-K-kit-plans-legacy` → `agent/queue/d048-k-kit-plans-legacy-runtime-20261218`; `D-048-K-kit-claimed-review` → `todo` on `agent/queue/d048-k-kit-claimed-review-runtime-20261218`) and `D-048-K-kit` owns is widened for the flag/token/test/script files measured on main `d544c6438`; it still lands only after they finish and zero kit imports remain.

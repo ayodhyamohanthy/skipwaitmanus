@@ -46,30 +46,6 @@
   ],
   "allow": [
     {
-      "file": "client/src/components/plans/PlanCards.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/plans/PlansCredits.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/plans/PlansKitSections.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/plans/PlansReference.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/components/referrer/ClaimedReview.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
@@ -79,12 +55,6 @@
       "file": "client/src/lib/goalSurfaces.test.ts",
       "kitImport": false,
       "surfaceSwitch": true,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/Plans.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
       "decision": "D-332"
     }
   ]
