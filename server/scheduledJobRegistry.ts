@@ -3,6 +3,7 @@ import { createJobCatalogSync } from "./jobSources/sync";
 import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
 import { createPushNotificationSweep } from "./pushNotificationSweep";
+import { createOpenReferralsSweep } from "./openToReferralsSweep";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
 // Each window runs at most once (server/scheduledJobRunner.ts); a job's window
 // is a whole number of cron periods so every period lands in exactly one.
@@ -236,6 +237,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createPrivacyErasureRecoveryTick(),
+  },
+  {
+    // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and
+    // emails at most one interest notice per seeker per UTC day. Nothing while OPEN_TO_REFERRALS_ENABLED is false.
+    name: "open-referrals-sweep",
+    description: "Closes open referral interests after 14 days and emails each seeker at most one interest notice per UTC day; nothing while the OPEN switch is off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createOpenReferralsSweep(),
   },
   {
     // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within

@@ -92,8 +92,8 @@ afterEach(() => {
 });
 
 describe("goal /admin/open-referrals (OPEN-metrics)", () => {
-  it("ships the OPEN switch false and shows the turned-off state with no request when disabled", () => {
-    expect(OPEN_TO_REFERRALS_ENABLED).toBe(false);
+  it("ships the OPEN switch on and shows the turned-off rollback state with no request when disabled", () => {
+    expect(OPEN_TO_REFERRALS_ENABLED).toBe(true);
     const { fetchMock } = stubFetch();
     renderPage({ enabled: false });
     expect(screen.getByRole("heading", { level: 1, name: GOAL_PAGE.goalLine })).toBeTruthy();

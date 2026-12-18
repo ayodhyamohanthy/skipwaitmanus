@@ -7385,8 +7385,8 @@
       "tier": 1,
       "lane": "open-release",
       "branch": "agent/queue/open-release",
-      "status": "todo",
-      "syncedTo": "D-531",
+      "status": "done",
+      "syncedTo": "D-568",
       "dependsOn": [
         "OPEN-interest-inbox",
         "OPEN-metrics"
