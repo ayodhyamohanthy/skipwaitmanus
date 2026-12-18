@@ -67,5 +67,5 @@ ranking change; no new dependency, switch or environment key. Shares `Explore.ts
 
 ## Status
 
-- EXPLORE-location-url: registered — CEO review D-602, DeepSeek V4.1 Flash 1214 · e3ce, 2026-12-19 —
-  not yet claimed.
+- EXPLORE-location-url: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — branch
+  agent/queue/explore-location-url.
