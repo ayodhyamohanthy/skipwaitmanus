@@ -4,7 +4,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { jobsResultsPagination } from "@shared/jobsResults";
+import { jobsResultsPagination, type JobsResultsFilters } from "@shared/jobsResults";
 import JobsResultsPage from "./JobsResultsPage";
 import { JobsResultsPagination } from "./JobsResultsPagination";
 import { jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
@@ -32,7 +32,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); });
 
 describe("JobsResultsPagination", () => {
-  const filters = { q: "" };
+  const filters: JobsResultsFilters = { q: "", location: undefined, industry: undefined };
 
   it("renders real, accessible page links with 44px phone targets", () => {
     render(<JobsResultsPagination pagination={jobsResultsPagination(5, 5000)} filters={filters} selectedId={null} onGo={vi.fn()} />);
@@ -62,7 +62,7 @@ describe("JobsResultsPagination", () => {
   });
 
   it("keeps filters and the selected job in every page link", () => {
-    render(<JobsResultsPagination pagination={jobsResultsPagination(1, 500)} filters={{ q: "Engineer", location: "London" }} selectedId={7} onGo={vi.fn()} />);
+    render(<JobsResultsPagination pagination={jobsResultsPagination(1, 500)} filters={{ q: "Engineer", location: "London", industry: undefined }} selectedId={7} onGo={vi.fn()} />);
     expect(screen.getByRole("link", { name: "Page 2" }).getAttribute("href")).toBe("/jobs?q=Engineer&location=London&page=2&job=7");
   });
 });
