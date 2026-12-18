@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { render } from "@testing-library/react";
 import { DEVICE_AUTO_PROMPT_QUIET_MS } from "@shared/deviceAutoPrompt";
 import { createDevicePromptStorage, type DevicePromptStorageLike } from "./devicePromptStorage";
 import {
   GOOGLE_ONE_TAP_SCRIPT_SRC, ONE_TAP_FAILED_FALLBACK, ONE_TAP_LOAD_FAILED, ONE_TAP_NETWORK_FAILED,
-  devicePromptReturnTo, isRequestInProgress, maybeRunDeviceAutoPrompt, requestInProgress,
+  devicePromptReturnTo, isRequestInProgress, maybeRunDeviceAutoPrompt, pageOffersPasskeyAutofill, requestInProgress,
 } from "./DeviceAutoPrompt";
+import { PasskeyAutofill } from "@/components/goal/GoalPasskeySignIn";
 
 const NOW = Date.UTC(2026, 11, 15, 10, 0, 0);
 
@@ -189,6 +191,52 @@ describe("D-510 device prompt orchestration", () => {
     expect(result).toBe("attempted");
     expect(runPasskey).toHaveBeenCalledWith("/explore/acme", storage, expect.any(Function));
     expect(runGoogle).not.toHaveBeenCalled();
+  });
+
+  it("waits for a sign-in email field that renders just after the prompt starts, and never starts Google (issue #3148)", async () => {
+    const { storage } = fixture();
+    const runPasskey = vi.fn(async () => "signed-in" as const);
+    const runGoogle = vi.fn(async () => {});
+    const pending = maybeRunDeviceAutoPrompt({
+      ...base, pathname: "/sign-in", search: "?intent=seeker",
+      storage, enabled: async () => true, passkeyHint: () => true, passkeySupported: () => true, runPasskey, runGoogle,
+    });
+    window.setTimeout(addEmailField, 120);
+    expect(await pending).toBe("attempted");
+    expect(runPasskey).toHaveBeenCalledTimes(1);
+    expect(runGoogle).not.toHaveBeenCalled();
+  });
+
+  it("leaves a sign-in form that runs its own passkey autofill alone: no second passkey request, no Google (issue #3148)", async () => {
+    const { storage } = fixture();
+    const runPasskey = vi.fn(async () => "signed-in" as const);
+    const runGoogle = vi.fn(async () => {});
+    const view = render(<form><PasskeyAutofill returnTo="/explore" /></form>);
+    view.container.querySelector("form")?.appendChild(addEmailField());
+    expect(pageOffersPasskeyAutofill()).toBe(true);
+    const result = await maybeRunDeviceAutoPrompt({
+      ...base, pathname: "/sign-in", search: "?intent=seeker",
+      storage, enabled: async () => true, oneTapReady: () => true,
+      passkeyHint: () => true, passkeySupported: () => true, runPasskey, runGoogle,
+    });
+    expect(result).toBe("attempted");
+    expect(runPasskey).not.toHaveBeenCalled();
+    expect(runGoogle).not.toHaveBeenCalled();
+    view.unmount();
+    expect(pageOffersPasskeyAutofill()).toBe(false);
+  });
+
+  it("still offers Google One Tap to a passkey device when no email field appears within the wait", async () => {
+    const { storage } = fixture();
+    const runPasskey = vi.fn(async () => "signed-in" as const);
+    const runGoogle = vi.fn(async () => {});
+    const result = await maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, oneTapReady: () => true,
+      passkeyHint: () => true, passkeySupported: () => true, emailFieldWaitMs: 100, runPasskey, runGoogle,
+    });
+    expect(result).toBe("attempted");
+    expect(runGoogle).toHaveBeenCalledTimes(1);
+    expect(runPasskey).not.toHaveBeenCalled();
   });
 
   it("does not start the 14-day quiet when conditional passkey is cancelled", async () => {
