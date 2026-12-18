@@ -1,66 +1,69 @@
 {
-  "checkedAt": "2026-12-18T21:06:32.810Z",
+  "checkedAt": "2026-12-18T21:25:27.704Z",
   "scope": "Real built server, real local MySQL, fictional .example fixtures only",
   "fixtures": {
-    "token": "Kestrel4fed350042"
+    "token": "Kestrel3dce0ba962"
   },
   "api": {
     "defaultNewestIds": [
-      308,
-      309,
-      310,
-      311,
-      312,
+      313,
+      314,
+      315,
+      316,
+      317,
       34
     ],
     "companyOrder": [
       {
-        "id": 309,
-        "company": "kestrel-4fed350042",
-        "publishedAt": "2026-12-18T19:06:33Z"
+        "id": 314,
+        "company": "kestrel-3dce0ba962",
+        "publishedAt": "2026-12-18T19:25:28Z"
       },
       {
-        "id": 310,
-        "company": "kestrel-4fed350042",
-        "publishedAt": "2026-12-16T21:05:33Z"
+        "id": 315,
+        "company": "kestrel-3dce0ba962",
+        "publishedAt": "2026-12-16T21:24:28Z"
       },
       {
-        "id": 311,
-        "company": "kestrel-4fed350042",
-        "publishedAt": "2026-11-27T21:05:33Z"
+        "id": 316,
+        "company": "kestrel-3dce0ba962",
+        "publishedAt": "2026-11-27T21:24:28Z"
       },
       {
-        "id": 312,
-        "company": "kestrel-4fed350042",
+        "id": 317,
+        "company": "kestrel-3dce0ba962",
         "publishedAt": null
       },
       {
-        "id": 308,
-        "company": "other-4fed350042",
-        "publishedAt": "2026-12-18T20:06:33Z"
+        "id": 313,
+        "company": "other-3dce0ba962",
+        "publishedAt": "2026-12-18T20:25:28Z"
       }
     ],
     "relevantOrder": [
       {
-        "id": 309,
-        "company": "kestrel-4fed350042"
+        "id": 314,
+        "company": "kestrel-3dce0ba962"
       },
       {
-        "id": 310,
-        "company": "kestrel-4fed350042"
+        "id": 315,
+        "company": "kestrel-3dce0ba962"
       },
       {
-        "id": 311,
-        "company": "kestrel-4fed350042"
+        "id": 316,
+        "company": "kestrel-3dce0ba962"
       },
       {
-        "id": 312,
-        "company": "kestrel-4fed350042"
+        "id": 317,
+        "company": "kestrel-3dce0ba962"
       },
       {
-        "id": 308,
-        "company": "other-4fed350042"
+        "id": 313,
+        "company": "other-3dce0ba962"
       }
+    ],
+    "mixedCompanyTitleIds": [
+      314
     ]
   },
   "viewports": [

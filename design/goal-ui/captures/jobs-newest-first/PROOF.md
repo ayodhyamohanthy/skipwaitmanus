@@ -7,7 +7,7 @@
 
 - **`shared/jobsResults.ts`**: added `jobsResultsPostingAge(publishedAt, now, locale)` using `Intl.RelativeTimeFormat` (`numeric: "auto"`, device locale by default): `today` under 24 h, `yesterday`, `N days ago`, `N weeks ago` from 7 days, months from 30 days, years from 365 days; future dates clamp to `today`; null/empty/unparseable dates return `null`. `jobsResultsSortSchema` stays `["newest", "relevant"]`.
 - **`client/src/pages/jobs/JobsResultsFacts.tsx`**: `JobsResultsDate` renders `Posted <time>age</time>` for a board date and nothing (`null`) when the board date is absent or unreadable. Both the result row (`JobsResultsList`) and the selected detail (`JobsResultsDetail`) share this component. The old "Posting date unavailable" sentence is gone.
-- **`server/jobExplorerStore.ts`**: a query with no job-title vocabulary word (`queryHasJobTitleWords` false) may name a company. `companyNameSearchSql` returns `LOWER(c.name) LIKE 'prefix%'` (or `LOWER(TRIM(c.name)) = 'q'` for queries under 3 characters), added to the `q` predicate and placed first in `pageOrderBy` for both newest (default) and relevant sorts. Title FULLTEXT/LIKE search, relevance ranking, disjunctive facet queries and the 60 s facet cache are otherwise unchanged.
+- **`server/jobExplorerStore.ts`**: a query with no job-title vocabulary word (`queryHasJobTitleWords` false) may name a company. `companyNameSearchSql` returns `LOWER(c.name) LIKE 'prefix%'` (or `LOWER(TRIM(c.name)) = 'q'` for queries under 3 characters), added to the `q` predicate and placed first in `pageOrderBy` for both newest (default) and relevant sorts. A mixed company + title query ("Stripe frontend engineer") reads the non-role words against the company name (D-500 term reading) so the company's own matching roles are found and ranked first. Title FULLTEXT/LIKE search for role-only queries, relevance ranking, disjunctive facet queries and the 60 s facet cache are otherwise unchanged.
 - **`client/public/llms.txt`**: documents `newest` as the default sort for `/api/jobs/results`, `/jobs` and MCP `search_referrals`, `relevant` as the "Most relevant" option, and the `/jobs` posting-age display with no age when no board date is stated.
 
 ## Automated checks (this branch, Dec 19 2026)
@@ -19,7 +19,7 @@
 | `server/jobExplorerStore.test.ts` | **62/62** passed |
 | `client/src/pages/jobs/JobsResultsPage.test.tsx` | **18/18** passed |
 | All jobs suites (`server/jobExplorerStore.test.ts`, `server/jobExplorerRoutes.test.ts`, `client/src/pages/jobs/*`, `shared/jobsResults.test.ts`) | **313/313** passed (10 files) |
-| `e2e/jobs-results.e2e.ts` on local MySQL 8.0.46 | **1/1** passed (14.1 s; real built server + real catalog snapshot) |
+| `e2e/jobs-results.e2e.ts` on local MySQL 8.0.46 | **1/1** passed (14.1 s; re-run **1/1** after the mixed-query change, 1.4 min under heavy local load) |
 | `node scripts/design-token-audit.mjs` | pass (696 files, 256 approved tokens) |
 | `bash scripts/lint-deploy-migrations.sh` | pass |
 | `node scripts/check-deploy-triggers.mjs` | pass |
@@ -31,7 +31,7 @@
 
 `design/goal-ui/captures/jobs-newest-first/capture.mjs` ran the built `dist/index.js` server against the real local MySQL `skipwait` database with fictional `.example` fixture companies/jobs and cleaned them up afterwards. No real provider, account, payment or person was reached.
 
-- **API:** `/api/jobs/results` with no `sort` returns board-date descending (null dates last); `?q=<fictional company>` returns the company's four own jobs first (newest order inside) before another company's newer title match; `?q=<company>&sort=relevant` keeps the company's own jobs first. Evidence in `results.json`.
+- **API:** `/api/jobs/results` with no `sort` returns board-date descending (null dates last); `?q=<fictional company>` returns the company's four own jobs first (newest order inside) before another company's newer title match; `?q=<company>&sort=relevant` keeps the company's own jobs first; a mixed `?q=<company> Frontend Engineer` finds the named company's own matching role. Evidence in `results.json`.
 - **Browser (1280×900 and 390×844):** default `/jobs` shows Sort = **Newest**, `Posted today` / `Posted 2 days ago` rows, and board-date order; company search shows `Posted 2 days ago`, `Posted 3 weeks ago`, and no age at all for the undated job; selecting **Most relevant** writes `sort=relevant` to the URL and keeps the same company-first results. Zero page errors, zero horizontal overflow, **0 axe WCAG 2.2 AA violations** across the four captures.
 - **Captures:** `newest-1280.png`, `newest-390.png`, `company-1280.png`, `company-390.png`; machine-readable results in `results.json`.
 

@@ -327,6 +327,14 @@ describe("job explorer SQL plan", () => {
     const titleQuery = render(buildJobExplorerQueries(query({ q: "frontend developer" }), now).summary);
     expect(titleQuery.sql).not.toContain("LOWER(c.name) LIKE ?");
     expect(titleQuery.sql).not.toContain("LOWER(TRIM(c.name)) = ?");
+
+    const mixedPlan = buildJobExplorerQueries(query({ q: "Stripe frontend engineer" }), now);
+    const mixedPage = render(mixedPlan.page);
+    expect(mixedPage.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, j.publishedAt IS NULL ASC");
+    expect(mixedPage.params).toContain("%stripe%");
+    const mixedSummary = render(mixedPlan.summary);
+    expect(mixedSummary.sql).toContain("REGEXP_LIKE");
+    expect(mixedSummary.params.some(value => typeof value === "string" && value.toLowerCase().includes("stripe"))).toBe(true);
   });
 
   it("JOBS-search-scale (section 4.4): indexed title queries use FULLTEXT MATCH AGAINST in boolean mode, phrase matches first", () => {

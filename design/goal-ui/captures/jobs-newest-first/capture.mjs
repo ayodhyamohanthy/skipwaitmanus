@@ -99,7 +99,7 @@ try {
     title: `${token} Integrations Engineer`, applyUrl: `https://careers.other-${suffix}.example/jobs/1`,
     publishedAt: new Date(Date.now() - 60 * 60 * 1000),
   });
-  const todayJobId = await insertJob({ ...ownBase, externalId: `today-${suffix}`, title: `Backend Engineer ${suffix}`, applyUrl: `https://careers.${token.toLowerCase()}.example/jobs/1`, publishedAt: iso(2 * 60 * 60 * 1000) });
+  const todayJobId = await insertJob({ ...ownBase, externalId: `today-${suffix}`, title: `Frontend Engineer ${suffix}`, applyUrl: `https://careers.${token.toLowerCase()}.example/jobs/1`, publishedAt: iso(2 * 60 * 60 * 1000) });
   const twoDaysId = await insertJob({ ...ownBase, externalId: `two-${suffix}`, title: `Platform Engineer ${suffix}`, applyUrl: `https://careers.${token.toLowerCase()}.example/jobs/2`, publishedAt: iso(2 * 86_400_000 + 60_000) });
   const threeWeeksId = await insertJob({ ...ownBase, externalId: `weeks-${suffix}`, title: `Product Designer ${suffix}`, applyUrl: `https://careers.${token.toLowerCase()}.example/jobs/3`, publishedAt: iso(21 * 86_400_000 + 60_000) });
   const noDateId = await insertJob({ ...ownBase, externalId: `none-${suffix}`, title: `Support Lead ${suffix}`, applyUrl: `https://careers.${token.toLowerCase()}.example/jobs/4`, publishedAt: null });
@@ -142,10 +142,14 @@ try {
   const relevant = await api(`q=${encodeURIComponent(token)}&sort=relevant&offset=0`);
   assert.equal(relevant.jobs[0].companySlug, `kestrel-${suffix}`, "relevant sort keeps the named company's own jobs first");
   assert.equal(relevant.jobs[0].id, todayJobId);
+  const mixed = await api(`q=${encodeURIComponent(`${token} Frontend Engineer`)}&offset=0`);
+  assert.equal(mixed.total, 1, "a mixed company+title query finds the named company's own role");
+  assert.equal(mixed.jobs[0].id, todayJobId);
   evidence.api = {
     defaultNewestIds: defaultAll.jobs.slice(0, 6).map(job => job.id),
     companyOrder: company.jobs.map(job => ({ id: job.id, company: job.companySlug, publishedAt: job.publishedAt })),
     relevantOrder: relevant.jobs.map(job => ({ id: job.id, company: job.companySlug })),
+    mixedCompanyTitleIds: mixed.jobs.map(job => job.id),
   };
 
   browser = await chromium.launch({ headless: true });
@@ -196,15 +200,15 @@ try {
       }
       return positions;
     };
-    const defaultOrder = await orderFor([`${token} Integrations Engineer`, `Backend Engineer ${suffix}`, `Platform Engineer ${suffix}`]);
+    const defaultOrder = await orderFor([`${token} Integrations Engineer`, `Frontend Engineer ${suffix}`, `Platform Engineer ${suffix}`]);
     assert.ok(defaultOrder[0] < defaultOrder[1] && defaultOrder[1] < defaultOrder[2], `default newest order is board-date descending: ${defaultOrder}`);
     assert.match(await rowText(`Platform Engineer ${suffix}`), /Posted 2 days ago/);
-    assert.match(await rowText(`Backend Engineer ${suffix}`), /Posted today/);
+    assert.match(await rowText(`Frontend Engineer ${suffix}`), /Posted today/);
     await capture("newest");
 
     await page.goto(`${origin}/jobs?q=${encodeURIComponent(token)}`);
     await list.waitFor();
-    const companyOrder = await orderFor([`Backend Engineer ${suffix}`, `Platform Engineer ${suffix}`, `Product Designer ${suffix}`, `Support Lead ${suffix}`, `${token} Integrations Engineer`]);
+    const companyOrder = await orderFor([`Frontend Engineer ${suffix}`, `Platform Engineer ${suffix}`, `Product Designer ${suffix}`, `Support Lead ${suffix}`, `${token} Integrations Engineer`]);
     assert.ok(companyOrder.every((value, index) => index === 0 || companyOrder[index - 1] < value), `company search keeps its own jobs first: ${companyOrder}`);
     assert.match(await rowText(`Platform Engineer ${suffix}`), /Posted 2 days ago/);
     assert.match(await rowText(`Product Designer ${suffix}`), /Posted 3 weeks ago/);
@@ -224,7 +228,7 @@ try {
       assert.equal(await dialog.getByRole("combobox", { name: /^Sort/ }).inputValue(), "relevant");
       await dialog.getByRole("button", { name: "Close filters" }).click();
     }
-    assert.equal(await page.getByRole("list", { name: "Job results" }).getByRole("button", { name: `Details for Backend Engineer ${suffix}` }).count(), 1, "relevant results stay loaded");
+    assert.equal(await page.getByRole("list", { name: "Job results" }).getByRole("button", { name: `Details for Frontend Engineer ${suffix}` }).count(), 1, "relevant results stay loaded");
     assert.deepEqual(pageErrors, [], `${width} page errors`);
     evidence.viewports.push({ width, defaultOrder, companyOrder, sortDefault: "newest", relevantInUrl: true, pageErrors });
     await context.close();

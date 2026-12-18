@@ -8,7 +8,7 @@ import {
   jobsResultsSalaryPeriodSchema,
   type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
-import { buildJobTitleTermGroups, buildPhraseCollapsedGroups, queryHasJobTitleWords } from "../shared/jobTitleTerms";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
@@ -106,13 +106,32 @@ const source = sql`FROM catalogJobs j
 const cutoff = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000);
 const recent = (now: Date, days: number) => sql`j.publishedAt IS NOT NULL AND j.publishedAt >= ${cutoff(now, days)} AND j.publishedAt <= ${now}`;
 
-/** D-500 follow-up (D-611): a query with no role words may name a company; its own jobs match and rank first. */
+/** D-500 follow-up (D-611): a query that names a company matches its own jobs and ranks them first. */
 function companyNameSearchSql(rawQuery: string): SQL | undefined {
   const trimmed = rawQuery.trim();
-  if (!trimmed || queryHasJobTitleWords(trimmed)) return undefined;
-  const normalized = trimmed.toLowerCase();
-  if (normalized.length < 3) return sql`LOWER(TRIM(c.name)) = ${normalized}`;
-  return sql`LOWER(c.name) LIKE ${likeSearchPattern(normalized).slice(1)}`;
+  if (!trimmed) return undefined;
+  if (!queryHasJobTitleWords(trimmed)) {
+    const normalized = trimmed.toLowerCase();
+    if (normalized.length < 3) return sql`LOWER(TRIM(c.name)) = ${normalized}`;
+    return sql`LOWER(c.name) LIKE ${likeSearchPattern(normalized).slice(1)}`;
+  }
+  // Mixed query ("stripe frontend engineer"): the non-role words may be the company's own name.
+  const companyWords = normalizeTitleText(trimmed).split(" ").filter(word => word && !JOB_TITLE_VOCABULARY.has(word));
+  if (companyWords.length === 0) return undefined;
+  return sql.join(companyWords.map(word => sql`LOWER(c.name) LIKE ${`%${likeSearchPattern(word).slice(1, -1)}%`}`), sql` AND `);
+}
+
+/** The shared D-500 term reading as SQL for a mixed company+title query; every term is in the title or company name. */
+function mixedTitleTermsSql(rawQuery: string, title: SQL, companyName: SQL): SQL | undefined {
+  const sqlAlnum = "[:alnum:]";
+  const patternsOf = (texts: readonly string[], whole: boolean) =>
+    Array.from(new Set(texts.map(text => jobTitleTermPattern(text, sqlAlnum, whole)).filter((pattern): pattern is string => pattern !== null)));
+  const plans = buildJobTitleTermPlans(rawQuery).map(plan => sql`(${sql.join(plan.map(group => {
+    const inTitle = patternsOf(group.alternatives, false).map(pattern => sql`REGEXP_LIKE(${title}, ${pattern}, 'i')`);
+    const inCompany = patternsOf(group.typed, true).map(pattern => sql`REGEXP_LIKE(${companyName}, ${pattern}, 'i')`);
+    return sql`(${sql.join([...inTitle, ...(inCompany.length > 0 ? [sql`(${sql.join(inCompany, sql` AND `)})`] : [])], sql` OR `)})`;
+  }), sql` AND `)})`);
+  return plans.length > 0 ? sql`(${sql.join(plans, sql` OR `)})` : undefined;
 }
 
 function titleExpandedGroupsSql(rawQuery: string): SQL | undefined {
@@ -177,7 +196,12 @@ function predicates(query: JobsResultsQuery, now: Date, except?: Dimension, loca
   if (query.q) {
     const titlePredicate = titleSearchPredicate(query.q);
     const companyPredicate = companyNameSearchSql(query.q);
-    clauses.push(companyPredicate ? sql`(${titlePredicate} OR ${companyPredicate})` : titlePredicate);
+    if (!companyPredicate) clauses.push(titlePredicate);
+    else if (!queryHasJobTitleWords(query.q)) clauses.push(sql`(${titlePredicate} OR ${companyPredicate})`);
+    else {
+      const terms = mixedTitleTermsSql(query.q, sql`j.title`, sql`c.name`);
+      clauses.push(terms ? sql`(${titlePredicate} OR ${terms})` : titlePredicate);
+    }
   }
   if (query.location && except !== "locations") clauses.push(locationFilter ?? sql`FALSE`);
   if (query.company?.length && except !== "companies") {
