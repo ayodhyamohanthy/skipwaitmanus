@@ -184,7 +184,7 @@ describe("check-your-email, create-account and error states are explicit", () =>
     const link = screen.getByRole("link", { name: "sign in with your work email" });
     expect(link.getAttribute("href")).toBe(referrerSignInHref());
     expect(link.className).not.toContain("text-link");
-    expect(link.parentElement?.textContent).toBe("Give referrals? Referrers have no password: sign in with your work email.");
+    expect(link.parentElement?.textContent).toBe("Give referrals? You can sign in with your work email.");
   });
 
   it.each([

@@ -101,6 +101,9 @@ MOVED_SURFACES.add("components/requests/OpenToReferralsPrompt.tsx");
 MOVED_SURFACES.add("pages/ExploreDiscoveredCompany.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoDirectory.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoLoading.tsx");
+// MATCH-best-bets (D-456, D-475): new goal-native best bets component (GoalButton, GoalSkeletonRows and
+// goal tokens only), mounted by the moved /explore and /jobs pages; switch off.
+MOVED_SURFACES.add("components/home/BestBets.tsx");
 // SHARE-ui (D-507): new goal-native share sheet and public share landing (GoalButton and goal tokens only),
 // behind REQUEST_SHARING_ENABLED (off); the landing opens without a session by the token in the share URL.
 MOVED_SURFACES.add("components/requests/RequestShareSheet.tsx");
@@ -109,6 +112,37 @@ MOVED_SURFACES.add("pages/RequestShare.tsx");
 // goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
 MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");
 MOVED_SURFACES.add("components/outcomes/CompanyOutcomesLine.tsx");
+// FIRSTVISIT-packet-contact (§2.8, D-019(e)): seeker contact details, new and goal-native, mounted only by the
+// moved Ask page and AskDrawer; behind REFERRAL_PACKET_ENABLED (off).
+MOVED_SURFACES.add("components/ask/AskContactFields.tsx");
+// RECORD-referrer-home (D-552): the private record sections, new and goal-native, mounted only by the moved
+// GoalReferrerImpact page.
+MOVED_SURFACES.add("components/referrer-record/ReferrerRecordSections.tsx");
+// FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match, new and goal-native,
+// mounted only by the claimed review card.
+MOVED_SURFACES.add("components/referrer-review/FitPacket.tsx");
+// GIVING-card (D-557): the opt-in public giving card, owner settings and share line, new and
+// goal-native (Goal primitives and goal tokens only), mounted by the moved link, profile,
+// conversation and referrer-impact pages.
+MOVED_SURFACES.add("components/giving-card/GivingCardPublic.tsx");
+MOVED_SURFACES.add("components/giving-card/GivingCardSettings.tsx");
+MOVED_SURFACES.add("components/giving-card/GivingCardShareLine.tsx");
+// REFER-portal-kit (D-556): the accepted packet's copy-all block and honest email line, new and goal-native,
+// mounted only by the referral packet in the moved referrer conversation.
+MOVED_SURFACES.add("components/referrer-review/PortalKit.tsx");
+// PITCH-card (D-556): the seeker's referral-ready pitch card editor and its fields, new and goal-native,
+// mounted only by the moved Ask page and AskDrawer beside the pitch builder.
+MOVED_SURFACES.add("components/pitch-card/PitchCardPanel.tsx");
+MOVED_SURFACES.add("components/pitch-card/PitchCardFields.tsx");
+// WALL-refer-from-careers (D-568): new goal-native "Roles you refer for" panel, mounted only by the moved
+// GoalReferrerHome and GoalReferrerSetup pages.
+MOVED_SURFACES.add("components/wall-picks/WallCareersPicksPanel.tsx");
+MOVED_SURFACES.add("components/wall-picks/WallPolicyGate.tsx");
+MOVED_SURFACES.add("components/wall-picks/WallCareerJobRow.tsx");
+// RSEARCH-seeker-ui (D-460/D-475): new goal-native find-me opt-in and interests list, mounted only by
+// FindMeToggle in the moved goal settings PrivacySection.
+MOVED_SURFACES.add("components/offers/FindMeOptIn.tsx");
+MOVED_SURFACES.add("components/offers/FindMeInterests.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

@@ -46,8 +46,8 @@ const created = {
 const roundTrip = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 
 describe("request sharing publication", () => {
-  it("keeps the independently released creation boundary disabled", () => {
-    expect(REQUEST_SHARING_ENABLED).toBe(false);
+  it("is released by SHARE-waiting-request and keeps the creation boundary strict", () => {
+    expect(REQUEST_SHARING_ENABLED).toBe(true);
   });
 
   it.each([false, true])("refuses the former isPrivate:%s shape with or without the native kind", isPrivate => {

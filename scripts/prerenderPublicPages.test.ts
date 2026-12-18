@@ -6,6 +6,8 @@ import { breadcrumbsHtml, homeLinks, renderPublicPage } from "./prerenderSeo";
 import { GLOBAL_LANDING, GOAL_LANDING_FAIR_EMPLOYER_PROCESS, GOAL_LANDING_FAIR_NO_SALE, GOAL_LANDING_H1, LANDING_EXPLORE, LANDING_SUMMARY } from "../shared/landingContent";
 import { breadcrumbsFor, canonicalUrl, PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
+import { HELP_ANSWERS } from "../client/src/pages/goal/support/supportContent";
+import { escapeHtml } from "./prerenderSeo";
 
 const template =
   '<html><head><title>skipwait.me — Job Referrals</title><meta name="description" content="previous copy" /><link rel="canonical" href="https://skipwait.me/" /><meta property="og:title" content="previous og title" /><meta property="og:description" content="previous og copy" /><meta property="og:url" content="https://skipwait.me/" /><meta name="twitter:title" content="previous twitter title" /><meta name="twitter:description" content="previous twitter copy" /></head><body><div id="root"></div></body></html>';
@@ -155,13 +157,25 @@ describe("crawlable landing and public snapshots", () => {
 
   it("prepares one snapshot per public screen that needs a session or API data", () => {
     const snapshots = publicSnapshots();
-    expect(snapshots.map(snapshot => snapshot.route)).toEqual(["/jobs", "/explore", "/wall", "/premium", "/plans", "/referrer", "/employer"]);
+    expect(snapshots.map(snapshot => snapshot.route)).toEqual(["/jobs", "/explore", "/wall", "/premium", "/plans", "/referrer", "/employer", "/help", "/guidelines", "/safety", "/report", "/suggest-company", "/for-companies", "/developers", "/app-states", "/emails"]);
     for (const snapshot of snapshots) {
       expect(snapshot.markup).toContain("<h1>");
       expect(snapshot.title).toBe(publicRoute(snapshot.route)!.title);
       expect(snapshot.description).toBe(publicRoute(snapshot.route)!.description);
       expect(snapshot.description.length).toBeLessThanOrEqual(160);
     }
+  });
+
+  // HELP-plan-carryover-truth (D-443): an agent reading /help without JavaScript reads every answer,
+  // not only the first. The first stays open and unchanged (the page's largest paint); the rest sit
+  // in closed <details>, as the page's own accordion shows them, so the first paint does not grow.
+  it("carries every /help question and answer in plain HTML, the first open and the rest closed", () => {
+    const help = publicSnapshots().find(snapshot => snapshot.route === "/help")!;
+    expect(help.markup).toContain(`<h2>${escapeHtml(HELP_ANSWERS[0]!.question)}</h2><p>${escapeHtml(HELP_ANSWERS[0]!.answer)}</p>`);
+    for (const { question, answer } of HELP_ANSWERS.slice(1)) {
+      expect(help.markup).toContain(`<details><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`);
+    }
+    expect(help.markup).not.toMatch(/credit/i);
   });
 
   it("describes /explore with the launch companies the page lists, and links every company page", () => {

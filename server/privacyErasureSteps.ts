@@ -12,7 +12,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
   accountPreferences, askDrafts, assistantConnections, assistantTokens, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
   feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
-  preAcceptQuestionOutbox, preAcceptQuestions, referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts,
+  preAcceptQuestionOutbox, preAcceptQuestions, referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts, referralProofLinks, wallReferrerLinks,
   userFeedback, userFollows, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
   webPushSubscriptions, workEmailOtpReceipts,
 } from "../drizzle/schema";
@@ -349,6 +349,8 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           await tx.delete(userFollows).where(or(inArray(userFollows.followerUserId, owned), inArray(userFollows.followingUserId, owned))),
           await tx.delete(referrerSlackWebhooks).where(inArray(referrerSlackWebhooks.referrerId, owned)),
           await tx.update(referrerFastTrackLinks).set({ isActive: false, vanityAlias: null, deactivatedAt: now }).where(and(inArray(referrerFastTrackLinks.referrerId, owned), or(eq(referrerFastTrackLinks.isActive, true), isNotNull(referrerFastTrackLinks.vanityAlias)))),
+          // WALL-referrer-link (D-568): erasure removes the public wall link row outright.
+          await tx.delete(wallReferrerLinks).where(inArray(wallReferrerLinks.referrerId, owned)),
           await tx.update(referralShareCards).set({ isActive: false, revokedAt: now }).where(and(inArray(referralShareCards.createdByUserId, owned), eq(referralShareCards.isActive, true))),
           await tx.update(companyOpportunities).set({ isActive: false }).where(and(inArray(companyOpportunities.ownerId, owned), eq(companyOpportunities.isActive, true))),
           // DRIVE-backend (D-177/D-476): the person's drives close at once and their co-host
@@ -372,6 +374,15 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
             }
             return results;
           })() : []),
+          // REFERRAL-proof-link (D-556, D-569): the person's proof links are removed with the profile
+          // data on every side they appear (seeker, referrer or creator); the bearer URL dies at once.
+          ...(personIds.length > 0 ? [
+            await tx.delete(referralProofLinks).where(or(
+              inArray(referralProofLinks.seekerCanonicalPersonId, personIds),
+              inArray(referralProofLinks.referrerCanonicalPersonId, personIds),
+              inArray(referralProofLinks.createdByCanonicalPersonId, personIds),
+            )),
+          ] : []),
           await tx.delete(workEmailOtpReceipts).where(inArray(workEmailOtpReceipts.userId, owned)),
           // D-473: supply reward grants link the inviter and the invited employee; an erased person's
           // grant rows go on either side. Ledger audit rows stay untouched.
@@ -457,6 +468,10 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           await tx.update(messages).set({ body: ERASED_MESSAGE }).where(and(inArray(messages.senderId, owned), ne(messages.body, ERASED_MESSAGE))),
           await tx.update(referralRequests).set({ personalPitch: "" }).where(and(inArray(referralRequests.jobSeekerId, owned), ne(referralRequests.personalPitch, ""))),
           await tx.update(referralRequests).set({ referrerMessage: null }).where(and(inArray(referralRequests.referrerId, owned), isNotNull(referralRequests.referrerMessage))),
+          // FIRSTVISIT-packet-contact (§2.8): erasure removes every seeker-shared contact field.
+          await tx.update(referralRequests).set({ contactEmail: null }).where(and(inArray(referralRequests.jobSeekerId, owned), isNotNull(referralRequests.contactEmail))),
+          await tx.update(referralRequests).set({ contactPhone: null }).where(and(inArray(referralRequests.jobSeekerId, owned), isNotNull(referralRequests.contactPhone))),
+          await tx.update(referralRequests).set({ contactLinkedIn: null }).where(and(inArray(referralRequests.jobSeekerId, owned), isNotNull(referralRequests.contactLinkedIn))),
         ];
         return results.reduce((sum, result) => sum + affected(result), 0);
       });

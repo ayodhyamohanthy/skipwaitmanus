@@ -13,8 +13,11 @@ const consentVersionSchema = z.string().trim().min(1).max(128);
 const delegationScopeSchema = z.literal("draft_and_propose");
 const candidateMessageSchema = z.string().max(ASK_NOTE_MAX_LENGTH)
   .refine(text => text.trim().length > 0, "Confirm a nonempty final note");
-const documentIdsSchema = z.array(groupPlanUserIdSchema).min(1).max(20)
+const documentIdListSchema = z.array(groupPlanUserIdSchema).max(20)
   .refine(ids => new Set(ids).size === ids.length, "Select each document once");
+/** The candidate's own selection at approval; a send always carries at least one document. */
+const documentIdsSchema = documentIdListSchema
+  .refine(ids => ids.length > 0, "Select at least one of your own documents");
 const jobUrlSchema = z.string().min(1).max(2048)
   .refine(isValidTargetRoleUrl, "Choose a valid job link")
   .transform(normalizeTargetRoleUrl).pipe(z.string().max(2048));
@@ -72,7 +75,11 @@ export const sendApprovalSchema = z.strictObject({
   jobUrl: jobUrlSchema,
   companySlug: companySlugSchema,
   candidateMessage: candidateMessageSchema,
-  documentIds: documentIdsSchema,
+  /**
+   * GROUP-send (§4.5): the buyer never sees or chooses candidate files, so a proposal is stored with none and
+   * the candidate's own selection is written at approval. Approval evidence requires at least one document.
+   */
+  documentIds: documentIdListSchema,
   acceptedCost: acceptedAskCostSchema,
   quoteFingerprint: groupPlanFingerprintSchema,
   idempotencyKey: groupPlanFingerprintSchema,
@@ -94,6 +101,9 @@ export const sendApprovalSchema = z.strictObject({
   if (value.approvedAt !== null && (Date.parse(value.approvedAt) < Date.parse(value.createdAt)
     || Date.parse(value.approvedAt) >= Date.parse(value.expiresAt))) {
     context.addIssue({ code: "custom", path: ["approvedAt"], message: "Approval must occur during the proposal's lifetime" });
+  }
+  if (value.approvedAt !== null && value.documentIds.length === 0) {
+    context.addIssue({ code: "custom", path: ["documentIds"], message: "An approved send carries the candidate's own documents" });
   }
   if ((value.state === "sent") !== (value.requestId !== null)) {
     context.addIssue({ code: "custom", path: ["requestId"], message: "Only a sent proposal must carry a request receipt" });
@@ -127,6 +137,18 @@ export const groupPlanSendDecisionInputSchema = z.discriminatedUnion("decision",
   }),
 ]);
 export type GroupPlanSendDecisionInput = z.infer<typeof groupPlanSendDecisionInputSchema>;
+
+/**
+ * GROUP-send (§4.5): what a buyer may propose. The delegation id comes from the path and every identity,
+ * document, cost and expiry from the server; the note is a draft the candidate confirms or rewrites.
+ */
+export const groupPlanSendProposalInputSchema = z.strictObject({
+  delegationRevision: groupPlanUserIdSchema,
+  jobUrl: jobUrlSchema,
+  companySlug: companySlugSchema,
+  candidateMessage: candidateMessageSchema,
+});
+export type GroupPlanSendProposalInput = z.infer<typeof groupPlanSendProposalInputSchema>;
 
 /** Buyer progress exposes no candidate, document, referrer or request-access identifiers. */
 export const groupPlanBuyerProposalSchema = z.strictObject({

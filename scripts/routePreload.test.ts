@@ -3,8 +3,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { publicRoute } from "../shared/publicRoutes";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, routePreloadFiles, shellAssetFiles, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
+import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, routePreloadFiles, shellAssetFiles, TOKEN_ROUTE_SHELLS, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
+import { JOBS_RESULTS_V2 } from "../shared/jobsResults";
 
 const PAGE = ROUTE_PAGE_MODULES["/explore"];
 const manifest: ViteManifest = {
@@ -56,6 +57,26 @@ describe("pagePreloadFiles", () => {
 
   it.each(["_missing.js", "constructor"])("refuses missing static imports (%s)", imported => {
     expect(() => pagePreloadFiles({ ...manifest, [PAGE]: { ...manifest[PAGE], imports: [imported] } }, PAGE)).toThrow(`${imported}, which is not in the Vite manifest`);
+  });
+
+  it("resolves a facade dynamic entry emitted under its chunk key with an emitted name and no src", () => {
+    const withFacade: ViteManifest = {
+      ...manifest,
+      "_JobExplorer-facade.js": {
+        file: "assets/JobExplorer-facade.js", name: "JobExplorer", isDynamicEntry: true,
+        imports: ["index.html", "_GoalField.js"], css: ["assets/jobs-facade.css"],
+      },
+    };
+    expect(pagePreloadFiles(withFacade, "src/pages/JobExplorer.tsx")).toEqual({
+      modules: ["assets/JobExplorer-facade.js", "assets/GoalField-b.js", "assets/check-d.js"],
+      styles: ["assets/jobs-facade.css", "assets/field.css"],
+    });
+    const ambiguous: ViteManifest = {
+      ...manifest,
+      "_JobExplorer-a.js": { file: "assets/JobExplorer-a.js", name: "JobExplorer", isDynamicEntry: true },
+      "_JobExplorer-b.js": { file: "assets/JobExplorer-b.js", name: "JobExplorer", isDynamicEntry: true },
+    };
+    expect(() => pagePreloadFiles(ambiguous, "src/pages/JobExplorer.tsx")).toThrow("more than one matching lazy page chunk");
   });
 
   it.each(["assets/wrong.css", "assets/font.woff2", "assets/image.png", "https://other.example/x.js", "assets/../outside.js", 'assets/x.js" onload="bad'])("refuses non-module or unsafe static imports (%s)", file => {
@@ -141,6 +162,18 @@ describe("ROUTE_PAGE_MODULES", () => {
       expect(app).toMatch(new RegExp(`<Route path="${route}" component=\\{${page}\\} />`));
     }
   });
+
+  it("gives /jobs both of its lazy levels in load order, matching the router and each page's own lazy import", () => {
+    const jobExplorer = readFileSync(path.resolve(import.meta.dirname, "../client/src/pages/JobExplorer.tsx"), "utf8");
+    expect(ROUTE_PAGE_LEVELS).toEqual({
+      "/jobs": ["src/pages/JobExplorer.tsx", "src/pages/jobs/JobsResultsPage.tsx"],
+    });
+    expect(publicRoute("/jobs")).toBeTruthy();
+    expect(JOBS_RESULTS_V2).toBe(true);
+    expect(app).toMatch(/const JobExplorer = lazy\(\(\) => import\("\.\/pages\/JobExplorer"\)\)/);
+    expect(app).toMatch(/<Route path="\/jobs" component=\{JobExplorer\} \/>/);
+    expect(jobExplorer).toMatch(/const JobsResultsPage = lazy\(\(\) => import\("\.\/jobs\/JobsResultsPage"\)\)/);
+  });
 });
 
 // PERF-explore-lcp (#2566, D-521): Explore's Ask drawer and composer machinery load on first interaction,
@@ -201,18 +234,44 @@ describe("routePreloadFiles for a route with more than one lazy level", () => {
   });
 });
 
+describe("TOKEN_ROUTE_SHELLS", () => {
+  const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client", file), "utf8");
+  const app = read("src/App.tsx");
+
+  it("names only the three confirmed tokenised routes, each with both lazy levels and its own bare shell", () => {
+    expect(TOKEN_ROUTE_SHELLS).toEqual({
+      fast: { file: "token-fast.html", modules: ["src/pages/FastTrackLink.tsx", "src/pages/goal/links/GoalPrivateLinkLanding.tsx"] },
+      refer: { file: "token-refer.html", modules: ["src/pages/VanityFastTrackLink.tsx", "src/pages/goal/links/GoalPrivateLinkLanding.tsx"] },
+      "share-card": { file: "token-share-card.html", modules: ["src/pages/ShareCard.tsx", "src/pages/goal/links/GoalShareCard.tsx"] },
+    });
+  });
+
+  it("matches the router and each page's own lazy import, so a rename fails here instead of preloading the wrong file", () => {
+    expect(app).toMatch(/const FastTrackLink = lazy\(\(\) => import\("\.\/pages\/FastTrackLink"\)\)/);
+    expect(read("src/pages/FastTrackLink.tsx")).toMatch(/lazy\(\(\) => import\("\.\/goal\/links\/GoalPrivateLinkLanding"\)\.then/);
+    expect(app).toMatch(/const VanityFastTrackLink = lazy\(\(\) => import\("\.\/pages\/VanityFastTrackLink"\)\)/);
+    expect(read("src/pages/VanityFastTrackLink.tsx")).toMatch(/lazy\(\(\) => import\("\.\/goal\/links\/GoalPrivateLinkLanding"\)\.then/);
+    expect(app).toMatch(/const ShareCard = lazy\(\(\) => import\("\.\/pages\/ShareCard"\)\)/);
+    expect(read("src/pages/ShareCard.tsx")).toMatch(/lazy\(\(\) => import\("\.\/goal\/links\/GoalShareCard"\)\)/);
+  });
+});
+
 describe("ROUTE_SHELL_MODULES", () => {
   const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client", file), "utf8");
   const app = read("src/App.tsx");
 
-  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in and /requests, none of them a public route", () => {
+  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in and /requests, none of them an indexable public route", () => {
     expect(ROUTE_SHELL_MODULES).toEqual({
       "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
       "/referrer-home": ["src/pages/ReferrerHome.tsx"],
       "/sign-in": ["src/pages/SignIn.tsx"],
       "/requests": ["src/pages/MyRequests.tsx"],
+      "/referrer/impact": ["src/pages/ReferrerImpact.tsx", "src/pages/goal/referrer/GoalReferrerImpact.tsx"],
     });
-    for (const route of Object.keys(ROUTE_SHELL_MODULES)) expect(publicRoute(route), route).toBeFalsy();
+    // QUALITY-public-agent-read: /sign-in has an entry-side route entry now, but it is never listed
+    // in the indexable PUBLIC_ROUTES (nor in the sitemap), so a shell route still has no snapshot to collide with.
+    const indexable = PUBLIC_ROUTES.map(route => route.route);
+    for (const route of Object.keys(ROUTE_SHELL_MODULES)) expect(indexable, route).not.toContain(route);
   });
 
   it("matches the router and each page's own lazy import, so a rename fails here instead of preloading the wrong file", () => {
@@ -225,6 +284,9 @@ describe("ROUTE_SHELL_MODULES", () => {
     expect(app).toMatch(/<Route path="\/sign-in" component=\{SignIn\} \/>/);
     expect(app).toMatch(/const MyRequests = lazy\(\(\) => import\("\.\/pages\/MyRequests"\)\)/);
     expect(app).toMatch(/<Route path="\/requests" component=\{MyRequests\} \/>/);
+    expect(app).toMatch(/const ReferrerImpact = lazy\(\(\) => import\("\.\/pages\/ReferrerImpact"\)\)/);
+    expect(app).toMatch(/<Route path="\/referrer\/impact">\s*<AppShell><ReferrerImpact \/><\/AppShell>/);
+    expect(read("src/pages/ReferrerImpact.tsx")).toMatch(/const GoalReferrerImpact = lazy\(\(\) => import\("\.\/goal\/referrer\/GoalReferrerImpact"\)\)/);
   });
 });
 
