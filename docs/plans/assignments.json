@@ -1384,7 +1384,7 @@
       "tier": 2,
       "lane": "jobs-discovery-fast-lane",
       "branch": "agent/queue/jobs-discovery-fast-lane",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-608",
       "dependsOn": [
         "JOBS-index-recorded-lane"
