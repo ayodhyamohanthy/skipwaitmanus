@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { activeDeployRuns, settleDecision, waitForDeploys } from "./liveQaWaitForDeploys.mjs";
+import { activeDeployRuns, settleDecision, settleOutput, waitForDeploys, WAIT_MAX_MS } from "./liveQaWaitForDeploys.mjs";
 
 const root = path.resolve(__dirname, "..");
 const WORKFLOW = readFileSync(path.join(root, ".github/workflows/live-qa.yml"), "utf8");
@@ -13,6 +13,25 @@ const WORKFLOW = readFileSync(path.join(root, ".github/workflows/live-qa.yml"), 
 const run = (overrides: Record<string, unknown> = {}) => ({
   id: 1, name: "Deploy Web (Cloudflare Pages)", status: "in_progress", head_branch: "main", ...overrides,
 });
+
+/** One top-level workflow job block, from its `  name:` line to the next job. */
+function jobBlock(name: string): string {
+  const start = WORKFLOW.indexOf(`\n  ${name}:\n`);
+  if (start === -1) throw new Error(`job ${name} not found in live-qa.yml`);
+  const rest = WORKFLOW.slice(start + 1);
+  const next = /\n  [a-z0-9-]+:\n/.exec(rest.slice(rest.indexOf("\n") + 1));
+  return next ? rest.slice(0, rest.indexOf("\n") + 1 + next.index) : rest;
+}
+
+/** One step block inside a job, from its `- name:` line to the next step. */
+function stepBlock(job: string, name: string): string {
+  const block = jobBlock(job);
+  const start = block.indexOf(`- name: ${name}\n`);
+  if (start === -1) throw new Error(`step ${job}/${name} not found in live-qa.yml`);
+  const rest = block.slice(start);
+  const next = rest.slice(1).search(/\n      - name: /);
+  return next === -1 ? rest : rest.slice(0, next + 1);
+}
 
 describe("live QA deploy settle", () => {
   it("waits only for active deploy runs on main", () => {
@@ -74,5 +93,56 @@ describe("live QA deploy settle", () => {
     expect(a11y).toContain("node scripts/liveQaWaitForDeploys.mjs");
     expect(a11y.indexOf("node scripts/liveQaWaitForDeploys.mjs")).toBeLessThan(a11y.indexOf("node scripts/live-qa-a11y.mjs"));
     expect(a11y).toMatch(/permissions:\n      contents: read\n      issues: write\n      actions: read/);
+  });
+
+  it("emits settled=true only when no deploy is still active at the wait bound", () => {
+    expect(settleOutput({ waited: true, reason: "no active deploy run on main" })).toBe("settled=true\n");
+    expect(settleOutput({ waited: false, reason: "unreadable" })).toBe("settled=true\n");
+    expect(settleOutput({ waited: true, reason: "timeout" })).toBe("settled=false\n");
+  });
+
+  it("logs the active run and skips capture cleanly at the bound instead of proceeding mid-deploy", async () => {
+    const logs: string[] = [];
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ workflow_runs: [run({ id: 42, name: "Deploy API (Cloudflare Containers)", status: "in_progress" })] }), { status: 200 }));
+    let clock = 0;
+    const result = await waitForDeploys({ GITHUB_REPOSITORY: "owner/repo", GH_TOKEN: "t" }, {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      sleep: async (ms: number) => { clock += ms; },
+      now: () => clock,
+      pollMs: 10_000,
+      maxMs: 20_000,
+      log: (line: unknown) => logs.push(String(line)),
+    });
+    expect(result).toEqual({ waited: true, reason: "timeout" });
+    expect(logs.some(line => line.includes("skipping capture") && line.includes("run 42") && line.includes("Deploy API (Cloudflare Containers)"))).toBe(true);
+  });
+
+  it("sizes both settle-step jobs for the wait bound plus setup and the worst measured capture", () => {
+    // 15 min wait + ~1 min setup + measured worst capture (5 min live-qa, 10 min a11y) = 21 / 26 minutes; 30 keeps margin.
+    for (const name of ["live-qa", "a11y"]) {
+      const block = jobBlock(name);
+      expect(block, `${name} runs the settle wait`).toContain("node scripts/liveQaWaitForDeploys.mjs");
+      const timeout = Number(/^    timeout-minutes: (\d+)\s*$/m.exec(block)?.[1] ?? 0);
+      expect(timeout, `${name} timeout-minutes`).toBeGreaterThanOrEqual(Math.max(30, WAIT_MAX_MS / 60_000 + 11));
+    }
+  });
+
+  it("gates capture and the accessibility scan on the settle step's settled output", () => {
+    const liveQa = jobBlock("live-qa");
+    const a11y = jobBlock("a11y");
+    expect(stepBlock("live-qa", "Wait for deploys to settle")).toMatch(/id: settle\n/);
+    expect(stepBlock("live-qa", "Sign in and capture")).toMatch(/if: \$\{\{[^\n]*steps\.settle\.outputs\.settled == 'true'[^\n]*\}\}/);
+    expect(stepBlock("a11y", "Wait for deploys to settle")).toMatch(/id: settle\n/);
+    expect(stepBlock("a11y", "Scan accessibility and walk with the keyboard")).toMatch(/if: \$\{\{ steps\.settle\.outputs\.settled == 'true' \}\}/);
+    expect(liveQa).toContain("node scripts/liveQaWaitForDeploys.mjs");
+    expect(a11y).toContain("node scripts/liveQaWaitForDeploys.mjs");
+  });
+
+  it("never files bug issues from a cancelled live QA or accessibility job", () => {
+    for (const [job, step] of [["live-qa", "File bugs for failures"], ["a11y", "File accessibility bugs"]]) {
+      const block = stepBlock(job, step);
+      expect(block, `${job}/${step}`).toMatch(/if: \$\{\{ always\(\) && job\.status != 'cancelled' && /);
+      expect(block).toContain("scripts/qa-file-bugs.mjs");
+    }
   });
 });
