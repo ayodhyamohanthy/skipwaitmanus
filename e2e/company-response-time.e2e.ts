@@ -8,7 +8,7 @@
 // and money tables are byte-equal before and after.
 import { randomUUID } from "node:crypto";
 import express from "express";
-import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/mysql2";
 import * as mysql from "mysql2/promise";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import request from "supertest";
@@ -16,8 +16,8 @@ import { expect, test } from "playwright/test";
 import {
   canonicalPeople, companies, companyDomains, jobs, referralRequests, referralTransitionEvents, users,
 } from "../drizzle/schema";
-import { getDb } from "../server/db";
 import { registerCompanyResponseTimeRoutes, createCompanyResponseTimeFeatureGate } from "../server/companyResponseTimeRoutes";
+import { drizzleCompanyResponseTimeSource, type CompanyResponseTimeDb } from "../server/companyResponseTimeSource";
 import { COMPANY_RESPONSE_TIME_ENABLED, companyResponseTimeAdminResponseSchema, companyResponseTimeResponseSchema } from "../shared/companyResponseTime";
 import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 
@@ -48,9 +48,7 @@ test("SEEKER-wait-backend: real-MySQL answer cohorts, privacy floors, route isol
   const database = `sw_response_time_e2e_${randomUUID().replaceAll("-", "")}`;
   const admin = await mysql.createConnection(options);
   let pool: Pool | undefined;
-  let runtime: Awaited<ReturnType<typeof getDb>> = null;
   let created = false;
-  const previous = process.env.DATABASE_URL;
   try {
     await admin.query(`CREATE DATABASE \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
     created = true;
@@ -71,17 +69,14 @@ test("SEEKER-wait-backend: real-MySQL answer cohorts, privacy floors, route isol
       await copier.query("SET FOREIGN_KEY_CHECKS=0");
       for (const definition of definitions) await copier.query(definition);
     } finally { await copier.end(); }
-    const isolatedUrl = new URL(url.href);
-    isolatedUrl.pathname = `/${database}`;
-    process.env.DATABASE_URL = isolatedUrl.href;
-    runtime = await getDb();
-    if (!runtime) throw new Error("The isolated response-time database is unavailable");
     pool = mysql.createPool({ ...options, database, connectionLimit: 4 });
-    const [identity] = await runtime.execute(sql`SELECT DATABASE() AS databaseName`);
-    expect(identity).toEqual([{ databaseName: database }]);
+    // A worker of our own: server/db.ts caches one client for the whole Playwright worker,
+    // which already points at the prepared database in a full e2e run.
+    const fx = drizzle(pool) as unknown as CompanyResponseTimeDb;
+    const [identityRows] = await pool.query<RowDataPacket[]>("SELECT DATABASE() AS databaseName");
+    expect(identityRows).toEqual([{ databaseName: database }]);
 
     const suffix = randomUUID().replaceAll("-", "").slice(0, 10);
-    const fx = runtime;
     const makePerson = async (label: string, domain = `people-${suffix}.example`, role: "user" | "admin" = "user"): Promise<SeedPerson> => {
       const [person] = await fx.insert(canonicalPeople).values({ suspended: false }).$returningId();
       const [user] = await fx.insert(users).values({
@@ -250,6 +245,7 @@ test("SEEKER-wait-backend: real-MySQL answer cohorts, privacy floors, route isol
     app.use(express.json({ limit: "256kb" }));
     registerCompanyResponseTimeRoutes(app, {
       resolveIdentity: async req => identities[String(req.header("x-test-user") ?? "")],
+      source: async () => drizzleCompanyResponseTimeSource(fx),
       enabled: () => true, now: () => NOW, capture: (code, route) => { captured.push({ code, route }); },
     });
     const get = (path: string, who?: string) => {
@@ -350,12 +346,8 @@ test("SEEKER-wait-backend: real-MySQL answer cohorts, privacy floors, route isol
     expect(await snapshotTables()).toEqual(before);
     expect(captured).toEqual([]);
   } finally {
-    if (previous === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = previous;
-    try {
-      try { if (runtime) await runtime.$client.end(); }
-      finally { if (pool) await pool.end(); }
-    } finally {
+    try { if (pool) await pool.end(); }
+    finally {
       try { if (created) await admin.query(`DROP DATABASE \`${database}\``); } finally { await admin.end(); }
     }
   }
