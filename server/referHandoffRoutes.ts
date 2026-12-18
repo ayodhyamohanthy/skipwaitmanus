@@ -1,4 +1,6 @@
-import { and, count, eq, isNull } from "drizzle-orm";import type { Express, Request } from "express";
+import { and, count, eq, isNull } from "drizzle-orm";
+import type { Express, Request } from "express";
+import { rateLimit } from "express-rate-limit";
 import {
   canonicalPeople, jobs, notifications, profiles, referralAvailabilitySlots, referralRequestPasses,
   referralRequestSaves, referralRequests, referralTransitionEvents, referrerReviewEmailLinks, users,
@@ -22,6 +24,8 @@ import { isVerifiedEmployeeOfCompany } from "./referrerAvailability";
 import { ContinuityRefusalError } from "./referrerContinuityState";
 import { defaultReferrerSessionGateDeps, referrerSessionPasses, type GateIdentity, type ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { captureServerError } from "./sentry";
+
+export const REFER_HANDOFF_RATE_LIMIT_PER_MINUTE = 60;
 
 type Transaction = LedgerTx;
 type AccountRow = { id: number; email: string | null; role: string; suspended: boolean; canonicalPersonId: number | null };
@@ -208,7 +212,17 @@ export function registerReferHandoffRoutes(app: Express, deps: ReferHandoffRoute
   const enabled = deps.enabled ?? (() => REFER_HANDOFF_ENABLED);
   let gate: Promise<ReferrerSessionGateDeps> | undefined;
   const loadGate = () => gate ??= deps.gate ? Promise.resolve(deps.gate) : defaultReferrerSessionGateDeps();
-  app.post("/api/referrer/handoff", async (req, res) => {
+  const limiter = rateLimit({
+    windowMs: 60_000,
+    limit: REFER_HANDOFF_RATE_LIMIT_PER_MINUTE,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    handler: (_req: Request, res) => {
+      res.set("Retry-After", "60");
+      res.status(429).json({ code: "rate_limited", error: "Too many requests. Try again in a moment." });
+    },
+  });
+  app.post("/api/referrer/handoff", limiter, async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     if (!enabled()) return res.status(404).json({ code: "not_found", error: "Not found" });
     if (!isTrustedAuthPost(req)) return res.status(403).json({ code: "forbidden_origin", error: referHandoffErrorCopy("forbidden_origin") });
