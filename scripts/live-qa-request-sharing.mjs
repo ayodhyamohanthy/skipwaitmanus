@@ -141,7 +141,11 @@ async function runEnabledJourney({ passwords, playwright, log, summary, step }) 
     step("owner-create", createdOk, `HTTP ${created.status}${created.body?.state ? ` ${created.body.state}` : ""}`);
     if (!createdOk) return;
     const token = created.body.url.split("/").pop();
-    const landing = await call(anonymous, "GET", `/api/request-shares/${token}`);
+    // D-393 sandbox isolation: a sandbox request never becomes public to an anonymous viewer; the demo
+    // referrer (the sandbox referrer) sees the same minimal public landing.
+    const anonymousLanding = await call(anonymous, "GET", `/api/request-shares/${token}`);
+    step("sandbox-anonymous-hidden", anonymousLanding.status === 404 && anonymousLanding.body?.error === "not_available", `HTTP ${anonymousLanding.status}`);
+    const landing = await call(referrer, "GET", `/api/request-shares/${token}`);
     const landingOk = landing.status === 200 && landing.body?.state === "open" && landing.body?.companyName === preview.body.companyName && landing.body?.roleTitle === preview.body.roleTitle
       && header(landing.headers, "cache-control") === "private,no-store"
       && header(landing.headers, "referrer-policy") === "no-referrer"
@@ -152,13 +156,17 @@ async function runEnabledJourney({ passwords, playwright, log, summary, step }) 
     const resolveOk = resolve.status === 200 && resolve.body?.state === "review" && resolve.body?.nextHref === `/queue?request=${requestId}`;
     step("referrer-resolve", resolveOk, `HTTP ${resolve.status}${resolve.body?.state ? ` ${resolve.body.state}` : ""}`);
     if (!resolveOk) return;
+    const claim = await call(referrer, "POST", `/api/company-referrals/${requestId}/claim`, {});
+    const claimed = claim.status === 200 && claim.body?.claimed === true && claim.body?.requestId === requestId;
+    step("referrer-claim", claimed, `HTTP ${claim.status}`);
+    if (!claimed) return;
     const review = await call(referrer, "POST", `/api/company-referrals/${requestId}/review`, { decision: "approved", vouchBasis: "known_work" });
     accepted = review.status === 200 && review.body?.status === "approved";
     step("referrer-accept", accepted, `HTTP ${review.status}`);
     const revoke = await call(seeker, "POST", `/api/company-referrals/${requestId}/share-link/revoke`, {});
     const revoked = revoke.status === 200 && revoke.body?.revoked === true;
     step("owner-revoke", revoked, `HTTP ${revoke.status}`);
-    const afterLanding = await call(anonymous, "GET", `/api/request-shares/${token}`);
+    const afterLanding = await call(referrer, "GET", `/api/request-shares/${token}`);
     const afterResolve = await call(referrer, "POST", `/api/request-shares/${token}/resolve`, {});
     const closed = afterLanding.status === 404 && afterLanding.body?.error === "not_available" && afterResolve.status === 200 && afterResolve.body?.state === "not_available";
     step("revoked-link-closed", closed, `landing HTTP ${afterLanding.status}; resolve ${afterResolve.body?.state ?? afterResolve.status}`);
