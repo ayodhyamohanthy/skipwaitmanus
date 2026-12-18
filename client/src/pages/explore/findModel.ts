@@ -28,6 +28,14 @@ export function filterCompanies(companies: readonly PublicCompany[], filter: Dir
 
 export const directorySummary = (shown: readonly PublicCompany[]) => ({ total: shown.length });
 
+/** EXPLORE-directory-chunk (D-590): the Find directory renders 24 rows at a time, so a phone page is not 41 screens tall. */
+export const DIRECTORY_CHUNK_SIZE = 24;
+
+/** The first `visibleCount` companies of the filtered directory, in order. Pure; the filtered total stays the caller's. */
+export function visibleDirectoryChunk<T>(companies: readonly T[], visibleCount: number): T[] {
+  return companies.slice(0, Math.max(0, Math.floor(visibleCount)));
+}
+
 export type LinkHint = { tone: "pass" | "muted"; text: string } | { tone: "error"; text: string } | null;
 
 const possessive = (name: string) => `${name}${name.toLowerCase().endsWith("s") ? "’" : "’s"}`;
