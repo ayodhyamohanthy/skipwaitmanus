@@ -18960,7 +18960,7 @@
       "tier": 1,
       "lane": "group-send",
       "branch": "agent/queue/group-send",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-delegation",
@@ -20535,7 +20535,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
       "syncedTo": "D-497",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RSEARCH-api",
       "title": "Referrer candidate search: verified-referrer search with server-side exclusions, interest send and withdraw with limits, seeker accept and decline through the existing creator (D-460)",

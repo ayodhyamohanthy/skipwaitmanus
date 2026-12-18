@@ -37,7 +37,7 @@ function stubFetch() {
   const fetchMock = vi.fn(async (url: string) => {
     const path = String(url);
     if (path === "/api/wall/careers-jobs") return ok(WALL_PAGE);
-    if (path.endsWith("/access")) return ok(ACCESS);
+    if (path.split("?")[0].endsWith("/access")) return ok(ACCESS);
     if (path.endsWith("/referrer-preferences")) return ok(PREFERENCES);
     if (path.endsWith("/profile/me")) return ok({ profile: { handle: "aya-d", workEmailVerifiedAt: iso(now - 2 * 86_400_000), referralCapacity: 3 } });
     if (path.endsWith("/referrer/thank-yous")) return ok({ thankYous: [], total: 0 });
