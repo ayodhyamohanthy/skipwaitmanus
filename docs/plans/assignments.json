@@ -4365,7 +4365,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/VOUCH-evidence.md",
       "syncedTo": "D-572",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-contracts",
       "title": "VOUCH-evidence contracts: default-off switch, bounds, honest copy constants, strict verified-employer, AI brief and evidence-view schemas, intro-call slot helper (D-572)",
@@ -4379,7 +4379,7 @@
         "docs/plans/VOUCH-evidence.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Pure shared contracts and red-first tests: VOUCH_EVIDENCE_ENABLED = false, limits, closed copy constants (no score, rank or employment claim), route path helpers, strict vouchAiBriefSchema, verified-employer and evidence-response schemas, employer validators and the pure intro-call slot/draft helper. No route, table or component."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (fa5c14703): shared/vouchEvidence.ts pins VOUCH_EVIDENCE_ENABLED = false, the packet limits, the exact honest copy (past-employer note, AI consent label/note, AI brief title/note/unavailable, intro-call label/note), route path helpers (vouchEvidencePath, employer paths), strict employer name/domain/work-email validators, vouchPastEmployerSchema, strict vouchAiBriefSchema (matched max 3, gaps max 4, at least one item), the four-state vouchAiBriefViewSchema, strict vouchEvidenceResponseSchema and the pure introCallSlots/suggestIntroCallDraft helper for the next two business days in the sender's time zone; 12 red-first tests pass, pnpm check and token audit pass. No route, table, component, switch flip or dependency change."
     },
     {
       "row": "ROADMAP",
@@ -4554,7 +4554,7 @@
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
       "epic": "FIRSTVISIT-fixes",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "id": "ALERTS-channels-contracts",
       "title": "Alert channels contracts: Slack/Teams webhook and WhatsApp E.164 validation, digest message builders, caps and dark switches",
@@ -5763,12 +5763,13 @@
       "lane": "push-notifications",
       "branch": "agent/queue/push-notifications",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-575",
       "dependsOn": [
         "PUSH-backend",
         "PUSH-integration",
         "PUSH-web",
-        "PUSH-qa"
+        "PUSH-qa",
+        "PUSH-composed-proof"
       ],
       "owns": [
         "shared/pushNotifications.ts (switch only)",
@@ -5781,8 +5782,29 @@
         "docs/plans/PUSH-notifications.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-575 unblock: block cleared; §7 sandbox exclusion stands, the composed source-to-worker proof is isolated row PUSH-composed-proof (new dependency); WEB_PUSH_ENABLED stays false until it and the retained key/Privacy/device proof pass.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "PUSH-composed-proof",
+      "title": "Push composed proof: isolated local non-sandbox journey from real source notification through outbox, worker, preview/click, off and revoke",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PUSH-notifications.md",
+      "tier": 2,
+      "lane": "push-composed-proof",
+      "branch": "agent/queue/push-composed-proof",
+      "status": "todo",
+      "dependsOn": [],
+      "epic": "PUSH-notifications",
+      "owns": [
+        "e2e/push-composed.e2e.ts",
+        "e2e/push-composed.fixture.ts",
+        "docs/qa/push-composed.md",
+        "docs/plans/PUSH-notifications.md",
+        "docs/plans/assignments.json"
+      ],
+      "syncedTo": "D-575",
+      "note": "Registered by D-575 (unblock of PUSH-notifications, D-200). §7 keeps sandbox accounts excluded from push (server/db.ts:3148 unchanged) and the live manual mode=push checks release identity, /api/push/state and Settings consent only. This row proves the composed journey on an isolated local stack (real Express producers/routes/store/worker, real MySQL 8 with 0143, seeded non-sandbox fixture accounts, synthetic VAPID transport): covered request creation/first visibility/release enqueues exactly one outbox event atomically; worker handoff; shipped sw.js preview/click opens only fixed same-origin /queue or /alerts; seeker status return; blocked/cross-company denial and quiet/offline behaviour; one-tap off/revoke; 1280/390/320 captures and sanitized receipt in docs/qa/push-composed.md. No production code, switch, schema, env key, real provider call or sandbox push obligation; WEB_PUSH_ENABLED stays false."
     },
     {
       "row": "ROADMAP",
@@ -21028,8 +21050,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-537",
-      "status": "todo",
+      "syncedTo": "D-572",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "QUALITY-public-10-evidence",
@@ -25465,7 +25487,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
       "syncedTo": "D-569",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "A11Y-admin-ops-scroll-region",
@@ -25574,14 +25596,14 @@
       "tier": 2,
       "lane": "p0-schema-overflow-smoke-secret",
       "branch": "agent/queue/p0-schema-overflow-smoke-secret",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-570",
       "dependsOn": [],
       "owns": [
         "design/goal-ui/captures/quality-admin/schema-overflow-20261218/capture.mjs",
         "docs/plans/QUALITY-ten.md"
       ],
-      "note": "Registered by DeepSeek V4.1 Flash 1214 · e3ce on 18 Dec 2026 under D-200 (D-570), from the failed Deploy API run 50264428360 at a989429cb: scripts/assert-smoke-secret-hygiene.sh fails on design/goal-ui/captures/quality-admin/schema-overflow-20261218/capture.mjs:7, whose repro comment carries the admin smoke secret name followed by an equals sign and a literal fixture value, read as a literal secret assignment. Change only the repro comment to read the value from the caller environment (ADMIN_SMOKE_SECRET=$ADMIN_SMOKE_SECRET) and say to export it first; bash scripts/assert-smoke-secret-hygiene.sh must pass on the branch. No product, price, money, login, identity, legal, schema, check-script or dependency change.",
+      "note": "Done — DeepSeek V4.1 Flash 1214 · e3ce, 18 Dec 2026: the repro comment in design/goal-ui/captures/quality-admin/schema-overflow-20261218/capture.mjs now says to export ADMIN_SMOKE_SECRET to a local e2e fixture value first and uses ADMIN_SMOKE_SECRET=$ADMIN_SMOKE_SECRET, so bash scripts/assert-smoke-secret-hygiene.sh passes on the branch; no product, price, money, login, identity, legal, schema, check-script or dependency change. Required CI, merge and the Deploy API run on main reaching its deploy step follow.",
       "epic": "ROADMAP"
     },
     {
