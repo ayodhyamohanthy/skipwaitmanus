@@ -3282,8 +3282,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-617",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-inbox-alerts",
       "title": "Inbox and alerts tell the truth: withdrawn requests leave 'Waiting on them', role-aware empty states, withdrawn requests resolve their alerts, menu shows only usable links",
