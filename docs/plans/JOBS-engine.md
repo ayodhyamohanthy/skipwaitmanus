@@ -188,21 +188,21 @@ Discovery candidates whose board already passed the proof in the discovery step 
 
 Write down, per read, the first and second route, and make the second automatic on a failure or throttle of the first: Greenhouse (`boards-api` feed, then the public board page's `JobPosting` data), Ashby (posting API, then the public board page data), Lever (postings API, then the public board page), Workable, Recruitee, Personio, Teamtailor (their documented feed, then the public careers page), company discovery (Wikidata, then Wikipedia). Each second route passes the same D-452 (4) check and the same per-host pacing and back-off; the job list it reads must be complete or the read counts as failed (no partial list replaces a good one). Proof: per-provider unit tests where the first route fails and the second answers, and where both fail and the last good list stays.
 
-### 3.15 `JOBS-sources-open-lists` (Tier 2; D-609, P1)
+### 3.15 `JOBS-sources-open-lists` (Tier 2; D-609; P0 by D-614)
 
 Each month, read the StoreSignal ATS job boards directory (`boards.csv`, CC BY 4.0) and any other openly licensed board list, feed the boards on permitted systems into the D-570 proof (`scripts/jobs-discovery/verify_exa.mts`-style: tied to the domain the board's own evidence names), and record the proven ones; credit "StoreSignal ATS job boards directory" with a link wherever the list is used, as the licence asks.
 
-### 3.16 `JOBS-sources-new-providers` (Tier 2; D-609, P1)
+### 3.16 `JOBS-sources-new-providers` (Tier 2; D-609; P0 by D-614)
 
 Breezy and Pinpoint: run the D-452 (4) review (robots.txt of the feed hosts, published terms) first and record it; only on a yes, add readers with the D-424 (3) employer proof, complete pagination and hourly viability, as JOBS-sources-readers did.
 
-### 3.17 `JOBS-sources-official-feeds` (Tier 2; D-609, P2)
+### 3.17 `JOBS-sources-official-feeds` (Tier 2; D-609; P0 by D-614)
 
 Official public-sector job feeds: USAJOBS (the owner registers the free key), Sweden's JobTech (CC0), and India's National Career Service and EU EURES if a permitted feed exists. Jobs are listed under the employing agency as a company; no referral request is offered where no referrer can exist.
 
 USAJOBS notes (read Dec 18 2026, https://developer.usajobs.gov/tutorials/code-list): the code lists are at `https://data.usajobs.gov/api/codelist/<name>`, among them `agencysubelements` (agencies and organization codes, the search's `Organization` filter), `occupationalseries` (job categories, the `JobCategoryCode` filter), `payplans` and `postalcodes`; the tutorial calls them with no key. A request from the sandbox was refused by the site's network filter (Access Denied), so check them from the production server and never work around a refusal. The job search API needs the free key the owner registers at developer.usajobs.gov, sent with the registered email as the API asks; read its Rate Limiting and Terms of Service pages before the first call.
 
-### 3.18 `JOBS-company-registries` (Tier 2; D-609, P2)
+### 3.18 `JOBS-company-registries` (Tier 2; D-609; P0 by D-614)
 
 GLEIF LEI (CC0), SEC EDGAR and UK Companies House (free key, the owner's action) as sources of legal names, countries and official domains for directory companies and discovery candidates; never a source of jobs.
 
@@ -223,6 +223,12 @@ Default `sort` is `newest`; "Most relevant" stays an option and stays in the URL
 **Owns:** `client/src/pages/jobs/`, `shared/jobsResults.ts`, `shared/jobsResults.test.ts`, `server/jobExplorerRoutes.ts`, `client/public/llms.txt`, this packet.
 
 Replace the infinite "Load more roles" query with numbered pages: `page=<n>` in the URL (1-based; offset = (n-1) × 50), page links for the first page, the two either side of the current one, an ellipsis and the last page, and Previous/Next, all real links with accessible names ("Page 3", "Next page"), keyboard reachable, at least 44 px on phones; a filter or sort change resets to page 1; a page past the end shows the last page; the count line states the total. The server-rendered `/jobs` HTML carries the same page links for agents (D-443). Proof: tests for the page window (1, middle, last, small totals), URL round trip and reset; captures at 1280 and 390; Gauge 8/8 and Agent 4/4 (D-528).
+
+### 3.22 `JOBS-sync-busy-first` (Tier 2; D-614, P0)
+
+**Owns:** `server/jobSources/catalogSyncStore.ts`, `server/jobSources/sync.ts`, their tests, `server/scheduledJobRegistry.ts`, `wrangler.jsonc` (the `triggers.crons` line only), this packet.
+
+Order due boards busy first: a source whose newest `catalogJobs.firstSeenAt` is within 48 hours is due 12 minutes after its last fetch and sorts ahead of every other due source; the rest stay oldest first and due after 50 minutes. Run `job-catalog-sync` every 15 minutes: its `windowMs` becomes 15 minutes and `wrangler.jsonc` adds `*/15 * * * *` beside the hourly tick (check first that every other scheduled job still runs once per its own window, with a test). Keep the per-host gap, back-off, robots check and 4-minute budget. The run output adds `busyRead` and `oldestDueMinutes`. Before the cadence change lands, record the Containers usage of the last 7 days against the included allowance in this packet; if 4x the sync time would pass it, stop and report the number to the owner (D-031). Proof: unit tests for the order (busy before older quiet, quiet oldest first, ties by id) and the due times; a scheduler test that hourly jobs do not run four times an hour; then the first live run records.
 
 ## Status
 
