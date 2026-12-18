@@ -1570,7 +1570,7 @@
       "tier": 2,
       "lane": "jobs-cc-older-crawls",
       "branch": "agent/queue/jobs-cc-older-crawls",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-616",
       "dependsOn": [],
       "owns": [
@@ -3282,8 +3282,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-617",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-inbox-alerts",
       "title": "Inbox and alerts tell the truth: withdrawn requests leave 'Waiting on them', role-aware empty states, withdrawn requests resolve their alerts, menu shows only usable links",
@@ -20701,7 +20701,7 @@
       "lane": "d057-continuity-release",
       "branch": "agent/queue/d057-continuity-release",
       "status": "todo",
-      "syncedTo": "D-553",
+      "syncedTo": "D-620",
       "dependsOn": [
         "D-057-referrer-continuity.qa"
       ],
