@@ -3,6 +3,7 @@
 // it is the only design, so no surface switch is mocked. Mocks follow client/src/pages/postOpportunity.test.tsx.
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PostOpportunity from "../../PostOpportunity";
@@ -14,7 +15,7 @@ const getToken = vi.fn().mockResolvedValue("test-token");
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: authState.isLoaded, isSignedIn: authState.isSignedIn, userId: "12", getToken }), useUser: () => ({ user: null }) }));
 vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
 vi.mock("wouter", () => ({
-  Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useLocation: () => ["/post-opportunity", go],
 }));
 
@@ -25,6 +26,11 @@ const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json }
 const fail = (status: number, json: unknown) => ({ ok: false, status, json: async () => json });
 const renderPost = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })}><PostOpportunity /></QueryClientProvider>);
 
+function expectPageHeading(name: string | RegExp) {
+  expect(screen.queryAllByRole("heading", { level: 1 }), `One page heading: ${name}`).toHaveLength(1);
+  expect(screen.getByRole("heading", { level: 1, name })).toBeTruthy();
+}
+
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); getToken.mockClear(); go.mockClear(); authState.isLoaded = true; authState.isSignedIn = true; });
 
 describe("Goal /post-opportunity is the only design", () => {
@@ -33,10 +39,18 @@ describe("Goal /post-opportunity is the only design", () => {
     renderPost();
     expect(await screen.findByText("Share one useful signal.")).toBeTruthy();
     expect(screen.queryByText("What are you sharing?")).toBeNull();
+    expectPageHeading("Share one useful signal.");
   });
 });
 
 describe("Goal /post-opportunity access gate", () => {
+  it("names the page while checking company access", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url === ACCESS_PATH ? new Promise<never>(() => undefined) : ok({})));
+    renderPost();
+    await screen.findByText("Checking your company access…");
+    expectPageHeading(/^(?:Post an opportunity|Checking your company access…)$/);
+  });
+
   it("holds unverified employees at the work-email gate", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok(unverified)));
     renderPost();
@@ -47,6 +61,7 @@ describe("Goal /post-opportunity access gate", () => {
     expect(link.getAttribute("href")).toBe(referrerSignInHref("/post-opportunity"));
     expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fpost-opportunity");
     expect(screen.queryByLabelText("Role or job title")).toBeNull();
+    expectPageHeading("Verify your work email first.");
   });
 
   it("holds signed-out visitors at the same gate", async () => {
@@ -56,6 +71,7 @@ describe("Goal /post-opportunity access gate", () => {
     renderPost();
     expect(await screen.findByText("Verify your work email first.")).toBeTruthy();
     expect(screen.queryByLabelText("Role or job title")).toBeNull();
+    expectPageHeading("Verify your work email first.");
   });
 
   it("shows a retryable error when the access check fails", async () => {
@@ -64,10 +80,29 @@ describe("Goal /post-opportunity access gate", () => {
     expect(await screen.findByText("We couldn’t check your company access")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.queryByText("Verify your work email first.")).toBeNull();
+    expectPageHeading("Post an opportunity");
   });
 });
 
 describe("Goal /post-opportunity wizard", () => {
+  it("keeps short names, descriptions and pressed states when switching opening types by keyboard", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => ok(verified)));
+    renderPost();
+    await screen.findByLabelText("Role or job title");
+    const hiringNow = (pressed: boolean) => screen.getByRole("button", { name: "Hiring now", description: "A role open to referrals.", pressed });
+    const walkIn = (pressed: boolean) => screen.getByRole("button", { name: "Walk-in", description: "A public event.", pressed });
+
+    expect(hiringNow(true)).toBeTruthy();
+    walkIn(false).focus();
+    await user.keyboard("{Enter}");
+    expect(walkIn(true)).toBeTruthy();
+    hiringNow(false).focus();
+    await user.keyboard("[Space]");
+    expect(hiringNow(true)).toBeTruthy();
+    expect(walkIn(false)).toBeTruthy();
+  });
+
   it("publishes a hiring-now opportunity privately and confirms", async () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === ACCESS_PATH) return ok(verified);
@@ -90,6 +125,7 @@ describe("Goal /post-opportunity wizard", () => {
     expect(String(post?.[1]?.body)).not.toContain("showPosterFirstName");
     expect(screen.getByText(/Your identity is never shown/)).toBeTruthy();
     expect(screen.queryByText("employee@acme.com")).toBeNull();
+    expectPageHeading("Your opportunity is live.");
   });
 
   it("keeps the poster first name off the payload unless opted in", async () => {
@@ -160,6 +196,7 @@ describe("Goal /post-opportunity wizard", () => {
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(fetchMock.mock.calls.some(call => call[0] === "/api/opportunities")).toBe(false);
     expect(screen.queryByText("Your opportunity is live.")).toBeNull();
+    expectPageHeading("Add useful details.");
   });
 
   it("labels the job link as required for hiring-now and optional for walk-in", async () => {
@@ -191,6 +228,7 @@ describe("Goal /post-opportunity wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     await screen.findByText("Ends at", { exact: true });
     expect(screen.queryByText("Ends at (optional)")).toBeNull();
+    expectPageHeading("Confirm the timing.");
   });
 
   it("switches the privacy line when the first-name opt-in is ticked", async () => {
@@ -218,6 +256,7 @@ describe("Goal /post-opportunity wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect(await screen.findByText(/STEP 2 OF 3/)).toBeTruthy();
     expect(screen.getByLabelText("Starts at")).toBeTruthy();
+    expectPageHeading("Add useful details.");
   });
 });
 
@@ -338,6 +377,7 @@ describe("RULES-referrer-posts: edit rules from My openings", () => {
       if (url === ACCESS_PATH) return ok(verified);
       if (url === "/api/opportunities/last-rules") return ok({ rules: [], rulesVersion: null });
       if (url === "/api/opportunities/mine") return ok({ opportunities: [ownerPost({ rules: [stored], rulesVersion: "9f21c4aa77b31e05" })] });
+      if (url === "/api/companies") return ok({ companies: [] });
       if (url === "/api/opportunities/91/rules" && init?.method === "PUT") return ok({ rules: [{ kind: "check", text: "Meet every must-have in the job post please" }], rulesVersion: "0a1b2c3d4e5f6071" });
       return ok({});
     });
@@ -346,6 +386,7 @@ describe("RULES-referrer-posts: edit rules from My openings", () => {
     await screen.findByLabelText("Role or job title");
     fireEvent.click(screen.getByRole("button", { name: "Your openings" }));
     expect(await screen.findByText("Product Designer")).toBeTruthy();
+    expectPageHeading("Roles you posted.");
     expect(screen.getByText("1 rule before someone asks")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edit rules for Product Designer" }));
     const input = screen.getByLabelText("Rule 1 text") as HTMLInputElement;
@@ -363,6 +404,7 @@ describe("RULES-referrer-posts: edit rules from My openings", () => {
       if (url === ACCESS_PATH) return ok(verified);
       if (url === "/api/opportunities/last-rules") return ok({ rules: [] });
       if (url === "/api/opportunities/mine") return ok({ opportunities: [ownerPost({ rules: [{ kind: "check", text: "Meet every must-have in the job post" }], rulesVersion: "9f21c4aa77b31e05" })] });
+      if (url === "/api/companies") return ok({ companies: [] });
       if (url === "/api/opportunities/91/rules" && init?.method === "PUT") return fail(400, { error: OPPORTUNITY_RULE_TEXT_MESSAGES.protected_trait, ruleIndex: 0 });
       return ok({});
     });
@@ -381,5 +423,55 @@ describe("RULES-referrer-posts: edit rules from My openings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save rules" }));
     expect((await screen.findAllByText(OPPORTUNITY_RULE_TEXT_MESSAGES.protected_trait)).length).toBeGreaterThan(0);
     expect(screen.getByLabelText("Rule 1 text").getAttribute("aria-invalid")).toBe("true");
+  });
+});
+
+describe("D-536 My openings links to the real company page", () => {
+  const ownerPost = (over: Record<string, unknown> = {}) => ({
+    id: 91, companyDomain: "reviewer.skipwait.me", kind: "walk_in", roleTitle: "Product Designer",
+    targetRoleUrl: null, location: "Pune", compensation: null,
+    walkInAt: "2026-12-17T09:00:00.000Z", walkInEndsAt: "2026-12-17T13:00:00.000Z",
+    postedAt: "2026-12-01T00:00:00.000Z", expiresAt: "2026-12-31T00:00:00.000Z",
+    poster: { kind: "anonymous" }, isActive: true, expired: false, renewable: false, ...over,
+  });
+  const listed = (over: Record<string, unknown> = {}) => ({
+    slug: "reviewer", name: "Reviewer Corp", initials: "RC", industry: "Software", location: "Remote",
+    functions: ["Engineering"], blurb: "Builds things.", domains: ["reviewer.com"], referrerPresence: "none", ...over,
+  });
+
+  const openMyOpenings = async (directory: unknown, post = ownerPost()) => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === ACCESS_PATH) return ok(verified);
+      if (url === "/api/opportunities/last-rules") return ok({ rules: [] });
+      if (url === "/api/opportunities/mine") return ok({ opportunities: [post] });
+      if (url === "/api/companies") return ok(directory);
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPost();
+    await screen.findByLabelText("Role or job title");
+    fireEvent.click(screen.getByRole("button", { name: "Your openings" }));
+    expect(await screen.findByText("Product Designer")).toBeTruthy();
+    return fetchMock;
+  };
+
+  it("links a live unlisted-domain role to its company page slug and stops promising a page first", async () => {
+    await openMyOpenings({ companies: [listed({ slug: "wipro", name: "Wipro", domains: ["wipro.com"] })] });
+    const link = await screen.findByRole("link", { name: "View company page for Product Designer" });
+    expect(link.getAttribute("href")).toBe("/explore/reviewer");
+    expect(screen.getByText(/Each role stays live for 30 days\./)).toBeTruthy();
+    expect(screen.queryByText(/on your company’s page/)).toBeNull();
+  });
+
+  it("refuses to link a listed-slug collision instead of sending the poster to another company", async () => {
+    await openMyOpenings({ companies: [listed({ slug: "reviewer", name: "Reviewer Corp", domains: ["reviewer.com"] })] });
+    await waitFor(() => expect(screen.getByText(/Another company uses this page address/)).toBeTruthy());
+    expect(screen.queryByRole("link", { name: "View company page for Product Designer" })).toBeNull();
+  });
+
+  it("links a listed domain to the listed company's real page", async () => {
+    await openMyOpenings({ companies: [listed({ slug: "go-acme", name: "Acme", domains: ["acme.com"] })] }, ownerPost({ companyDomain: "acme.com" }));
+    const link = await screen.findByRole("link", { name: "View company page for Product Designer" });
+    expect(link.getAttribute("href")).toBe("/explore/go-acme");
   });
 });

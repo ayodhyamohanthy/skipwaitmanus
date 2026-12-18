@@ -34,6 +34,11 @@ const { go, routeState, searchState, authState, accessState, flags } = vi.hoiste
   flags: { typeahead: false },
 }));
 
+// These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
+vi.mock("@shared/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companySeo")>(),
+  COMPANY_SEO_ENABLED: false,
+}));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: authState.isLoaded, isSignedIn: authState.isSignedIn, userId: authState.isSignedIn ? "user-7" : null, getToken: async () => (authState.isSignedIn ? "test-token" : null) }),
   useUser: () => ({ user: authState.isSignedIn ? { fullName: "Ada Byron", primaryEmailAddress: { emailAddress: "ada@example.com" }, emailAddresses: [] } : null }),
@@ -77,6 +82,7 @@ function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportuni
     const path = String(input);
     const method = init?.method ?? "GET";
     if (path === "/api/companies") return json(200, directory);
+    if (path === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: options.credits ?? 4 } });
     if (path === "/api/profile/setup") return json(200, setup(options.resume ?? null));
     if (path === "/api/ask-drafts") return json(200, { draft: { companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1", note: "Shipped a design system used by 40 teams.", updatedAt: "x" } });
@@ -180,7 +186,8 @@ describe("Find a referral directory", () => {
     const fetchMock = stubDirectory();
     renderWithQuery(<Explore />);
     expect(await screen.findByText("Get referred.")).toBeTruthy();
-    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^5 companies$/);
+    // PERF-explore-lcp: the directory's answer is awaited; the ask drawer and its composer load on first interaction.
+    expect((await screen.findByTestId("goal-directory-summary")).textContent).toMatch(/^5 companies$/);
     const list = screen.getByRole("list", { name: "Companies" });
     // Each row is named by its visible text, company first (#1948): the name line holds the company alone.
     expect(within(list).getAllByRole("link").map(row => row.querySelector("[class*=\"grid-area:name\"]")?.textContent)).toEqual(rowNames);
@@ -230,9 +237,12 @@ describe("Find a referral directory", () => {
     let fail = true;
     let release: (() => void) | undefined;
     const gate = new Promise<void>(resolve => { release = resolve; });
-    vi.stubGlobal("fetch", vi.fn(async () => { await gate; if (fail) throw new TypeError("Failed to fetch"); return json(200, ALL_OPEN); }));
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      if (String(input) === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
+      await gate; if (fail) throw new TypeError("Failed to fetch"); return json(200, ALL_OPEN);
+    }));
     renderWithQuery(<Explore />);
-    expect(screen.getByTestId("goal-skeleton-rows").getAttribute("aria-busy")).toBe("true");
+    expect(screen.getAllByTestId("goal-skeleton-rows").some(node => node.getAttribute("aria-busy") === "true")).toBe(true);
     expect(screen.queryByTestId("goal-directory-summary")).toBeNull();
     release?.();
     const alert = await screen.findByRole("alert");
@@ -394,7 +404,7 @@ describe("Explore company door (goal, W2)", () => {
     // D-176: no open/not-open pill; the goal line and the commit carry the truth.
     expect(screen.queryByText("People open to referral requests")).toBeNull();
     expect(screen.getByText("One request to a verified employee of this company.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Ask for a referral" }).getAttribute("data-g-primary")).toBe("true");
+    expect(screen.getAllByRole("button", { name: "Ask for a referral" }).some(button => button.getAttribute("data-g-primary") === "true")).toBe(true);
     expect(screen.getByText(MONEY_SENTENCE)).toBeTruthy();
     // Company mark is initials, never a logo; functions join the hero, not the old kit meta.
     expect(screen.getByText("W", { exact: true })).toBeTruthy();
@@ -413,7 +423,7 @@ describe("Explore company door (goal, W2)", () => {
     // No kit chrome survives.
     expect(document.querySelector(".company-page, .company-hero, .privacy-preview")).toBeNull();
     // D-394 release: the door also reads the company's careers-site jobs (COMPANY_JOBS_ENABLED).
-    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/reply-signal", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
   });
 
   it("a company the directory marks closed gets the same door: no Not open yet, no Alert me, the same one primary commit (D-176, D-174 door-neutral)", async () => {
@@ -516,6 +526,53 @@ describe("Explore company door (goal, W2)", () => {
 // opens with the goal line, carries exactly one "Your next step" block with
 // the page's single black commit inside it, states the free-credit line from
 // the shared money copy, and never imports a kit class (GOAL_UI_COVERAGE §1).
+describe("D-536 opening-only company page for an unlisted verified domain", () => {
+  const reviewerCompany: PublicCompany = {
+    slug: "reviewer", name: "reviewer.skipwait.me", initials: "RS",
+    industry: "", location: "", functions: [], blurb: "",
+    domains: ["reviewer.skipwait.me"], referrerPresence: "none",
+  };
+  const reviewerPost: PublicOpportunityPost = {
+    id: 501, companyDomain: "reviewer.skipwait.me", kind: "walk_in", roleTitle: "QA Walk-in Role",
+    targetRoleUrl: null, location: "Pune", compensation: null,
+    walkInAt: "2026-12-17T09:00:00.000Z", walkInEndsAt: "2026-12-17T13:00:00.000Z",
+    postedAt: "2026-12-16T10:00:00.000Z", expiresAt: "2027-01-15T10:00:00.000Z", poster: { kind: "anonymous" },
+  };
+
+  it("renders the honest domain, role and Ask control with no invented directory facts or claim section", async () => {
+    routeState.slug = "reviewer";
+    vi.stubEnv("VITE_COMPANY_CLAIM", "true");
+    const fetchMock = vi.fn(async (input: string) => {
+      const path = String(input);
+      if (path === "/api/companies") return json(200, directoryOf([company("wipro")]));
+      if (path === "/api/companies/reviewer") return json(200, { company: reviewerCompany });
+      if (path === "/api/companies/reviewer/opportunities") return json(200, { opportunities: [reviewerPost] });
+      if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 0 } });
+      if (path === "/api/profile/setup") return json(200, setup(null));
+      if (path.startsWith("/api/search")) return json(200, { kind: "job-title", query: "", companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" });
+      return json(404, { error: "Not found" });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<ExploreCompany />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Get referred at reviewer.skipwait.me." })).toBeTruthy();
+    expect(screen.getByText("RS")).toBeTruthy();
+    expect(await screen.findByText("QA Walk-in Role")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Ask for a referral" }).some(button => button.getAttribute("data-g-primary") === "true")).toBe(true);
+    // No claim section, no directory-only facts or sections invented for an opening-only page.
+    expect(screen.queryByRole("link", { name: "Claim this company" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Company responsiveness" })).toBeNull();
+    expect(paths(fetchMock).some(path => path.includes("/jobs"))).toBe(false);
+    expect(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByText(MONEY_SENTENCE)).toBeTruthy();
+  });
+
+  it("keeps the listed company page experience unchanged", async () => {
+    const fetchMock = stubDirectory();
+    renderWithQuery(<ExploreCompany />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Get referred at Wipro." })).toBeTruthy();
+    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/reply-signal", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+  });
+});
+
 describe("Goal redesign of the find surfaces", () => {
   // The contract pieces (GOAL_UI_COVERAGE §1) asserted on the rendered page.
   // §1.7's assertGoalPage h1-count is NOT asserted: the goal shell renders a
@@ -570,6 +627,26 @@ describe("Goal redesign of the find surfaces", () => {
     fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" }));
     expect(go).toHaveBeenCalledWith("/ask");
     expect(container).toBeTruthy();
+  });
+
+  it("keeps the exact typed title-plus-city query in /explore?q= for reload and sharing (#2908)", async () => {
+    window.history.replaceState(null, "", "/explore?company=wipro");
+    stubDirectory();
+    flags.typeahead = true;
+    try {
+      renderWithQuery(<Explore />);
+      await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
+      fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "Engineer in Bengaluru" } });
+      expect(window.location.pathname).toBe("/explore");
+      expect(new URLSearchParams(window.location.search).get("q")).toBe("Engineer in Bengaluru");
+      expect(new URLSearchParams(window.location.search).get("company")).toBe("wipro");
+      fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "" } });
+      expect(new URLSearchParams(window.location.search).get("q")).toBeNull();
+      expect(new URLSearchParams(window.location.search).get("company")).toBe("wipro");
+    } finally {
+      flags.typeahead = false;
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   // F1 (PR #1161 review): the black commit never calls a listed company

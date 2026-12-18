@@ -192,12 +192,17 @@ describe("lever job payload parsing (fixtures from real Lever boards)", () => {
     expect(jobs[0].locations).toEqual(["New York", "London, UK"]);
     expect(jobs[0].workMode).toBe("hybrid");
     expect(jobs[0].department).toBe("Deployment");
-    expect(jobs[0].applyUrl).toBe("https://jobs.lever.co/palantir/lever-123/apply");
+    // Issue #3054 (D-562): the title opens the hosted posting page with the full description, not the /apply form.
+    expect(jobs[0].applyUrl).toBe("https://jobs.lever.co/palantir/lever-123");
     expect(jobs[0].snippet).toBe("Palantir is growing. Deploy mission-critical solutions.");
     expect(jobs[0].publishedAt).toBe(new Date(1729000000000).toISOString());
+    // JOBS-search-scale: the posting's own commitment fills employment type; stored-only columns are not part
+    // of the strict API contract shape checked here.
+    expect(jobs[0].employmentType).toBe("full_time");
+    const { employmentType: _employmentType, salaryMin: _salaryMin, salaryMax: _salaryMax, salaryCurrency: _salaryCurrency, salaryPeriod: _salaryPeriod, ...apiFields } = jobs[0];
     expect(
       catalogJobSchema.safeParse({
-        ...jobs[0],
+        ...apiFields,
         id: 1,
         companyId: 2,
         sourceId: 3,
@@ -205,5 +210,18 @@ describe("lever job payload parsing (fixtures from real Lever boards)", () => {
         level: 5,
       }).success
     ).toBe(true);
+  });
+});
+
+describe("structured employment type and salary (JOBS-search-scale, section 4.4)", () => {
+  const base = { id: "l-1", text: "Software Engineer", hostedUrl: "https://jobs.lever.co/acme/l-1", categories: { commitment: "Full-time", location: "Bengaluru" } };
+  it("fills employment type and posted salary from the posting's own fields", () => {
+    const [job] = parseLeverJobs([{ ...base, salaryRange: { min: 90000, max: 120000, currency: "USD", interval: "per-year-salary" } }]);
+    expect(job).toMatchObject({ employmentType: "full_time", salaryMin: 90000, salaryMax: 120000, salaryCurrency: "USD", salaryPeriod: "year" });
+  });
+  it("leaves an unstated salary or unrecognised commitment null", () => {
+    const [job] = parseLeverJobs([{ ...base, categories: { commitment: "Volunteer", location: "Bengaluru" } }]);
+    expect(job).not.toHaveProperty("employmentType");
+    expect(job).not.toHaveProperty("salaryMin");
   });
 });

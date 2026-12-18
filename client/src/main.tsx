@@ -1,3 +1,5 @@
+// First: Zod parses jitless before any module can parse (BUG-3042, no eval CSP report per page).
+import "./lib/zodJitless";
 import { trpc } from "@/lib/trpc";
 import { COOKIE_NAME, UNAUTHED_ERR_MSG } from '@shared/const';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -7,6 +9,8 @@ import { AuthProvider } from "./_core/auth";
 import { DisplayPrefsSync } from "./components/DisplayPrefsSync";
 import { SignedInHintSync } from "./components/SignedInHintSync";
 import { InstallPrompt, MOBILE_INSTALL_PROMPT } from "./components/install/InstallPrompt";
+import { InstallBar } from "./components/install/InstallBar";
+import { WebPushOffer } from "./components/push/WebPushControls";
 import { InstalledAppBadge } from "./components/PwaStatus";
 import superjson from "superjson";
 import App from "./App";
@@ -152,6 +156,8 @@ const mount=()=>createRoot(document.getElementById("root")!).render(
         <SignedInHintSync />
         <App />
         <InstallPrompt />
+        <InstallBar />
+        <WebPushOffer />
         {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}
       </AuthProvider>
     </trpc.Provider>

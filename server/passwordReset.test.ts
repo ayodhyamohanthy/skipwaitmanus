@@ -94,7 +94,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); });
 
 describe("forgot password (SkipWait emails the WorkOS reset link)", () => {
-  it("is neutral, and only real seeker accounts get a WorkOS reset", async () => {
+  it("is neutral, and only real accounts with a password path get a WorkOS reset (D-494: including an existing work-email password)", async () => {
     const app = await buildApp();
     const spies = (["log", "info", "warn", "error"] as const).map(method => vi.spyOn(console, method).mockImplementation(() => {}));
     state.standings.set("code@gmail.com", "verified_seeker");
@@ -108,35 +108,40 @@ describe("forgot password (SkipWait emails the WorkOS reset link)", () => {
       expect(res.body).toEqual({ ok: true });
       expect(res.headers["cache-control"]).toBe("no-store");
     }
-    expect(wos.createPasswordReset.mock.calls).toEqual([[{ email: EMAIL }], [{ email: "code@gmail.com" }]]);
+    expect(wos.createPasswordReset.mock.calls).toEqual([[{ email: EMAIL }], [{ email: "code@gmail.com" }], [{ email: "ref@wipro.com" }]]);
     // A code-only seeker gets a WorkOS user (no password) first, then the reset that sets one.
     expect(wos.createUser.mock.calls).toEqual([[{ email: "code@gmail.com" }]]);
     expect(wos.createUser.mock.invocationCallOrder[0]).toBeLessThan(wos.createPasswordReset.mock.invocationCallOrder[1]);
     // D-078 ruling 6: SkipWait sends the link, always to its own reset page, never the hosted one.
-    expect(zepto.mock.calls).toEqual([EMAIL, "code@gmail.com"].map(to => [{ to, subject: "Set or reset your skipwait.me password", text: expect.stringContaining(`https://skipwait.me/reset-password?token=${TOKEN}`) }]));
+    expect(zepto.mock.calls).toEqual([EMAIL, "code@gmail.com", "ref@wipro.com"].map(to => [{ to, subject: "Set or reset your skipwait.me password", text: expect.stringContaining(`https://skipwait.me/reset-password?token=${TOKEN}`) }]));
     const everything = JSON.stringify([responses.map(res => res.body), spies.map(spy => spy.mock.calls), capture.mock.calls]);
     expect(everything).not.toContain(TOKEN);
     expect(everything).not.toContain("reset-password?token");
   });
 
-  // D-081 (review F-R1): an address at a verified referrer domain gets the neutral answer and nothing else.
-  it("an address at a verified referrer domain is answered like any other and never reaches WorkOS or an inbox", async () => {
+  // D-081 (review F-R1) + D-494: an address at a verified referrer domain gets the neutral answer; only an
+  // existing work-email password reaches WorkOS or an inbox, and no user is created for a work address.
+  it("an address at a verified referrer domain is answered like any other; only an existing password reaches WorkOS or an inbox", async () => {
     const app = await buildApp();
     state.referrerDomains.add("wipro.com");
-    wos.listUsers.mockImplementation(async ({ email }: { email: string }) => ({ data: [workosUser({ email })] }));
+    wos.listUsers.mockImplementation(async ({ email }: { email: string }) => ({ data: [EMAIL, "asha@wipro.com"].includes(email) ? [workosUser({ email })] : [] }));
     const personal = await post(app, FORGOT, { email: EMAIL });
     await Promise.all(pending);
-    const calls = Object.values(wos).map(fn => fn.mock.calls.length);
     const mails = zepto.mock.calls.length;
     expect(mails).toBe(1);
+    expect(wos.createPasswordReset).toHaveBeenCalledTimes(1);
+    expect(wos.createUser).not.toHaveBeenCalled();
     for (const email of ["asha@wipro.com", "someone.else@wipro.com"]) {
       const forgot = await post(app, FORGOT, { email }, "198.51.100.70");
       expect(forgot.status).toBe(personal.status);
       expect(forgot.body).toEqual(personal.body);
     }
     await Promise.all(pending);
-    expect(Object.values(wos).map(fn => fn.mock.calls.length)).toEqual(calls);
-    expect(zepto.mock.calls.length).toBe(mails);
+    expect(wos.createPasswordReset.mock.calls.slice(1)).toEqual([[{ email: "asha@wipro.com" }]]);
+    expect(wos.createUser).not.toHaveBeenCalled();
+    expect(zepto.mock.calls.slice(mails)).toEqual([
+      [expect.objectContaining({ to: "asha@wipro.com", subject: "Set or reset your skipwait.me password" })],
+    ]);
   });
 
   it("limits durably per email and per network", async () => {
@@ -208,17 +213,18 @@ describe("forgot password (SkipWait emails the WorkOS reset link)", () => {
   });
 });
 
-describe("every reset path skips a referrer's work email (D-078 ruling 3, S-3)", () => {
-  it("requestWorkosPasswordReset makes no WorkOS call and sends nothing for a referrer's work email", async () => {
+describe("every reset path and a referrer's work email (D-078 ruling 3, D-494)", () => {
+  it("requestWorkosPasswordReset sends a reset for a work email with an existing password and never creates a user", async () => {
     await buildApp();
     const { requestWorkosPasswordReset } = await import("./passwordLinks");
     const ctx = { emailStanding: async (email: string) => (email === "asha@wipro.com" ? "referrer_work_email" : "unknown") as never, store: createMemoryDurableLimitStore(), now: () => Date.now(), sendEmail: zepto };
     await requestWorkosPasswordReset(ctx, wos, "asha@wipro.com", "reset");
-    expect(wos.createPasswordReset).not.toHaveBeenCalled();
-    expect(zepto).not.toHaveBeenCalled();
+    expect(wos.createPasswordReset).toHaveBeenCalledWith({ email: "asha@wipro.com" });
+    expect(zepto).toHaveBeenCalledTimes(1);
+    expect(wos.createUser).not.toHaveBeenCalled();
     await requestWorkosPasswordReset(ctx, wos, EMAIL, "reset");
     expect(wos.createPasswordReset).toHaveBeenCalledWith({ email: EMAIL });
-    expect(zepto).toHaveBeenCalledTimes(1);
+    expect(zepto).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -306,14 +312,14 @@ describe("reset password (WorkOS sets it; this browser signs in, every other ses
     expect(cookieOf(blocked, "app_session_id")).toBeUndefined();
     expect(state.recorded).toEqual([]);
 
-    // D-078 ruling 3 (S-2): a referrer's work email is refused before the resolver and before any revocation,
-    // with the work-email-code answer, so the refusal links nothing and signs nobody out.
+    // D-078 ruling 3 (S-2) + D-494: a referrer's work email can reset its password, but no automatic session is
+    // issued (they sign in with the new password next); the refusal still links nothing and signs nobody out.
     resolveLoginIdentity.mockClear(); revokeUserSessions.mockClear();
     state.standings.set("asha@wipro.com", "referrer_work_email");
     wos.resetPassword.mockResolvedValueOnce({ user: workosUser({ id: "user_ref", email: "asha@wipro.com" }) });
     const workEmail = await post(app, CONFIRM, { token: TOKEN, password: "Newpassword1!", confirm: "Newpassword1!" });
-    expect(workEmail.status).toBe(403);
-    expect(workEmail.body.code).toBe("use_work_email_code");
+    expect(workEmail.status).toBe(200);
+    expect(workEmail.body).toEqual({ ok: true, signedIn: false, redirectTo: "/sign-in" });
     expect(cookieOf(workEmail, "app_session_id")).toBeUndefined();
     expect(resolveLoginIdentity).not.toHaveBeenCalled();
     expect(revokeUserSessions).not.toHaveBeenCalled();

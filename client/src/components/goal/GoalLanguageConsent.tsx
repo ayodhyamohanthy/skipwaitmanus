@@ -3,8 +3,8 @@
 // never changes the URL (D-093: "never a silent redirect"); both buttons store the decision for this device.
 import { useEffect, useState } from "react";
 import { resolveDeviceLocale, type DeviceLocaleSource } from "@/lib/device";
-import { setLanguage, useLanguage } from "@/lib/i18n";
-import { isVisibleLanguage, signupLanguageOf, visibleLanguages, type LanguageCode } from "@shared/languages";
+import { selectableLanguages, setLanguage, useLanguage } from "@/lib/i18n";
+import { signupLanguageOf, type LanguageCode } from "@shared/languages";
 
 export const LANGUAGE_CONSENT_STORAGE_KEY = "sw:language-consent";
 
@@ -27,8 +27,8 @@ function remember() {
 /** The endonym of the language the device asks for, or null when it is not a visible language. */
 export function consentLanguage(active: LanguageCode, device: string | null): { code: LanguageCode; endonym: string } | null {
   const primary = signupLanguageOf(device);
-  if (!primary || !isVisibleLanguage(primary)) return null;
-  const entry = visibleLanguages().find(language => language.code === primary);
+  if (!primary) return null;
+  const entry = selectableLanguages().find(language => language.code === primary);
   if (!entry || entry.code === active) return null;
   return { code: entry.code, endonym: entry.endonym };
 }
@@ -47,7 +47,7 @@ export function GoalLanguageConsent({ deviceLanguages }: Props) {
   }, [active, deviceLanguages, dismissed]);
 
   if (dismissed || !pending) return null;
-  const current = visibleLanguages().find(language => language.code === active)?.endonym ?? "English";
+  const current = selectableLanguages().find(language => language.code === active)?.endonym ?? "English";
   const close = () => { remember(); setDismissed(true); };
   return (
     <div role="region" aria-label="Language suggestion" className="mx-4 my-3 flex flex-wrap items-center gap-3 border border-g-hairline bg-g-surface px-4 py-3 text-g-small text-g-ink">

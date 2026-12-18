@@ -3,6 +3,7 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { ReferrerDmKit } from "./ReferrerDmKit";
 
 vi.mock("@/_core/auth", () => ({
@@ -24,8 +25,18 @@ function renderKit(props: React.ComponentProps<typeof ReferrerDmKit>) {
 }
 
 describe("ReferrerDmKit (DM-KIT-contracts-ui)", () => {
-  it("renders nothing while default switch is off", () => {
+  it("renders by default now the switch ships on (DM-KIT-release, D-538)", () => {
     renderKit({ companyName: "Wipro", personalUrl: "https://skipwait.me/refer/wipro/quietfalcon" });
+    expect(screen.getByTestId("referrer-dm-kit")).toBeTruthy();
+  });
+
+  it("leads with the referral desk pitch (D-553, REFERRER-desk-pitch)", () => {
+    renderKit({ companyName: "Wipro", personalUrl: "https://skipwait.me/refer/wipro/quietfalcon" });
+    expect(screen.getByRole("heading", { name: REFERRAL_DESK_PITCH })).toBeTruthy();
+  });
+
+  it("renders nothing when switched off (rollback path)", () => {
+    renderKit({ enabled: false, companyName: "Wipro", personalUrl: "https://skipwait.me/refer/wipro/quietfalcon" });
     expect(screen.queryByTestId("referrer-dm-kit")).toBeNull();
   });
 

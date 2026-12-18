@@ -4,6 +4,7 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reachReportSchema, REACH_TELEMETRY_ENABLED } from "../shared/reach";
 import type { CompanyDirectorySource, CompanyDomainRecord, CompanyRecord, ReferrerCandidate } from "./companyDirectorySource";
+import { ReachInviteStoreError, type ReachInviteStore, type ReachInviteWeekRows } from "./reachInviteStore";
 import { buildReachReport, registerReachRoutes, type ReachFailureCode, type ReachRouteDeps } from "./reachRoutes";
 import { ReachStoreError, type ReachAdmission, type ReachStore, type ReachWeekRows } from "./reachStore";
 import { createReachSigner } from "./reachTelemetry";
@@ -35,16 +36,26 @@ const identities: Record<string, object> = {
 };
 
 type Harness = ReturnType<typeof harness>;
-function harness(over: Partial<ReachRouteDeps> & { candidates?: ReferrerCandidate[]; failCandidates?: boolean; failDirectory?: boolean; rows?: ReachWeekRows; failRead?: boolean; failWrite?: boolean } = {}) {
+type HarnessOptions = Partial<ReachRouteDeps> & {
+  candidates?: ReferrerCandidate[]; failCandidates?: boolean; failDirectory?: boolean; rows?: ReachWeekRows; failRead?: boolean; failWrite?: boolean;
+  inviteRows?: ReachInviteWeekRows; inviteStoreError?: "reach_invite_store_corrupt" | "reach_invite_store_read_failed";
+  missingInviteStore?: boolean; failInviteFactory?: boolean; omitInviteStore?: boolean;
+};
+function harness(over: HarnessOptions = {}) {
+  const {
+    candidates, failCandidates, failDirectory, rows: weekRows, failRead, failWrite,
+    inviteRows, inviteStoreError, missingInviteStore, failInviteFactory, omitInviteStore, ...deps
+  } = over;
   const receipts = new Set<string>();
   const admitted: ReachAdmission[] = [];
   const windows: Array<{ firstDay: string; lastDay: string }> = [];
+  const inviteWindows: Array<{ weekStart: string; weekEndExclusive: string }> = [];
   const captured: Array<{ code: ReachFailureCode; route: string }> = [];
   const directoryReads = vi.fn();
   const store: ReachStore = {
     hasReceipt: vi.fn(async (actionId: string) => receipts.has(actionId)),
     admit: vi.fn(async (admission: ReachAdmission) => {
-      if (over.failWrite) throw new Error("SELECT canary FROM secret");
+      if (failWrite) throw new Error("SELECT canary FROM secret");
       if (receipts.has(admission.receipt.actionId)) return "replayed" as const;
       receipts.add(admission.receipt.actionId);
       admitted.push(admission);
@@ -52,14 +63,25 @@ function harness(over: Partial<ReachRouteDeps> & { candidates?: ReferrerCandidat
     }),
     readWeek: vi.fn(async window => {
       windows.push(window);
-      if (over.failRead) throw new ReachStoreError("reach_store_corrupt");
-      return over.rows ?? { companies: [], collectionDays: [], earliestStartedAt: null, searchers: [] };
+      if (failRead) throw new ReachStoreError("reach_store_corrupt");
+      return weekRows ?? { companies: [], collectionDays: [], earliestStartedAt: null, searchers: [] };
     }),
   };
+  const inviteStore: ReachInviteStore = {
+    readWeek: vi.fn(async window => {
+      inviteWindows.push(window);
+      if (inviteStoreError) throw new ReachInviteStoreError(inviteStoreError);
+      return inviteRows ?? { coverage: [], counts: [] };
+    }),
+  };
+  const inviteStoreFactory = vi.fn(async () => {
+    if (failInviteFactory) throw new Error("invite factory canary");
+    return missingInviteStore ? undefined : inviteStore;
+  });
   const source: CompanyDirectorySource = {
-    loadCompanies: async () => { directoryReads(); if (over.failDirectory) throw new Error("SELECT canary"); return records; },
+    loadCompanies: async () => { directoryReads(); if (failDirectory) throw new Error("SELECT canary"); return records; },
     loadDomains: async () => domains,
-    loadReferrerCandidates: async wanted => { if (over.failCandidates) throw new Error("SELECT canary"); return (over.candidates ?? []).filter(candidate => wanted.includes(candidate.workEmailDomain ?? "")); },
+    loadReferrerCandidates: async wanted => { if (failCandidates) throw new Error("SELECT canary"); return (candidates ?? []).filter(candidate => wanted.includes(candidate.workEmailDomain ?? "")); },
     loadAllocatedSlotCounts: async ids => new Map(ids.map(id => [id, 0])),
   };
   const resolveIdentity = vi.fn(async (req: express.Request) => {
@@ -72,9 +94,10 @@ function harness(over: Partial<ReachRouteDeps> & { candidates?: ReferrerCandidat
   app.use(express.json({ limit: "256kb" }));
   registerReachRoutes(app, {
     resolveIdentity, enabled: () => true, signingRoot: () => ROOT, store: storeFactory, directorySource: async () => source,
-    operatorDomains: () => ["skipwait.me"], now: () => NOW, capture: (code, route) => { captured.push({ code, route }); }, ...over,
+    operatorDomains: () => ["skipwait.me"], now: () => NOW, capture: (code, route) => { captured.push({ code, route }); },
+    ...(omitInviteStore ? {} : { inviteStore: inviteStoreFactory }), ...deps,
   });
-  return { app, store, storeFactory, admitted, windows, captured, resolveIdentity, directoryReads, receipts };
+  return { app, store, storeFactory, inviteStore, inviteStoreFactory, admitted, windows, inviteWindows, captured, resolveIdentity, directoryReads, receipts };
 }
 
 let ids = 0;
@@ -384,6 +407,14 @@ describe("GET /api/admin/reach", () => {
     expect(report.dailySignedInSearchers).toEqual([
       { dayUtc: "2026-11-30", count: 2 }, { dayUtc: "2026-12-01", count: null }, { dayUtc: "2026-12-02", count: null }, { dayUtc: "2026-12-03", count: 0 },
     ]);
+    expect(report.invitationArrivals).toEqual({
+      weekStart: "2026-11-30", weekEndExclusive: "2026-12-03T10:15:30.000Z", state: "unavailable",
+      channels: [
+        { channel: "company_coverage_invite", covered: false, coveredFrom: null },
+        { channel: "personal_referral_invite", covered: false, coveredFrom: null },
+      ],
+      verifiedReferrersArrivedThroughInvite: null, seekersArrivedThroughInvite: null,
+    });
     expect(report.topCompaniesWithoutReferrers.map(company => [company.companyKey, company.resolvedSearches])).toEqual([["directory:globex", 3], ["discovered:umbrella.com", 1]]);
     expect(JSON.stringify(report)).not.toMatch(/searcherHash|hashKeyEpoch|[a-f0-9]{64}/);
   });
@@ -412,6 +443,12 @@ describe("GET /api/admin/reach", () => {
     const report = reachReportSchema.parse((await request(h.app).get("/api/admin/reach").set("x-test-user", "admin")).body);
     expect(report).toMatchObject({ resolvedSearches: 0, reach: null, reachLowerBound: null, reachUpperBound: null, collectionStartedAt: null, outreachState: "ok", topCompaniesWithoutReferrers: [] });
     expect(report.dailySignedInSearchers.every(day => day.count === null)).toBe(true);
+    // Incomplete invitation attribution is unavailable with stated coverage, never an invented zero.
+    expect(report.invitationArrivals).toMatchObject({
+      weekStart: "2026-11-30", weekEndExclusive: "2026-12-03T10:15:30.000Z", state: "unavailable",
+      verifiedReferrersArrivedThroughInvite: null, seekersArrivedThroughInvite: null,
+    });
+    expect(report.invitationArrivals?.channels.every(channel => !channel.covered && channel.coveredFrom === null)).toBe(true);
     expect(h.directoryReads).not.toHaveBeenCalled();
   });
 
@@ -443,9 +480,93 @@ describe("GET /api/admin/reach", () => {
     expect(h.windows).toEqual([{ firstDay: "2026-11-30", lastDay: "2026-11-29" }]);
     expect(report.dailySignedInSearchers).toEqual([]);
   });
+
+  it("reports both weekly invitation counts from stored coverage on the exact reported week, aggregate only", async () => {
+    const h = harness({
+      rows: rows(),
+      inviteRows: {
+        coverage: [
+          { channel: "company_coverage_invite", coveredFrom: "2026-11-30T09:00:00.000Z" },
+          { channel: "personal_referral_invite", coveredFrom: "2026-12-01T00:00:00.000Z" },
+        ],
+        counts: [{ channel: "company_coverage_invite", count: 2 }, { channel: "personal_referral_invite", count: 0 }],
+      },
+    });
+    const response = await request(h.app).get("/api/admin/reach").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(h.inviteWindows).toEqual([{ weekStart: "2026-11-30", weekEndExclusive: "2026-12-03T10:15:30.000Z" }]);
+    const report = reachReportSchema.parse(response.body);
+    expect(report.invitationArrivals).toEqual({
+      weekStart: "2026-11-30", weekEndExclusive: "2026-12-03T10:15:30.000Z", state: "ok",
+      channels: [
+        { channel: "company_coverage_invite", covered: true, coveredFrom: "2026-11-30T09:00:00.000Z" },
+        { channel: "personal_referral_invite", covered: true, coveredFrom: "2026-12-01T00:00:00.000Z" },
+      ],
+      verifiedReferrersArrivedThroughInvite: 2, seekersArrivedThroughInvite: 0,
+    });
+    expect(JSON.stringify(report)).not.toMatch(/canonicalPerson|searcherHash|hashKeyEpoch|@example\.com|canary/i);
+  });
+
+  it("states partial invitation coverage with the uncovered channel null, never zero", async () => {
+    const h = harness({
+      inviteRows: {
+        coverage: [{ channel: "company_coverage_invite", coveredFrom: "2026-11-30T09:00:00.000Z" }],
+        counts: [{ channel: "company_coverage_invite", count: 1 }],
+      },
+    });
+    const report = reachReportSchema.parse((await request(h.app).get("/api/admin/reach").set("x-test-user", "admin")).body);
+    expect(report.invitationArrivals).toEqual({
+      weekStart: "2026-11-30", weekEndExclusive: "2026-12-03T10:15:30.000Z", state: "partial",
+      channels: [
+        { channel: "company_coverage_invite", covered: true, coveredFrom: "2026-11-30T09:00:00.000Z" },
+        { channel: "personal_referral_invite", covered: false, coveredFrom: null },
+      ],
+      verifiedReferrersArrivedThroughInvite: 1, seekersArrivedThroughInvite: null,
+    });
+  });
+
+  it("keeps the honest unavailable placeholder when no invitation store is wired", async () => {
+    const h = harness({ rows: rows(), omitInviteStore: true });
+    const response = await request(h.app).get("/api/admin/reach").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(h.inviteStoreFactory).not.toHaveBeenCalled();
+    expect(reachReportSchema.parse(response.body).invitationArrivals).toMatchObject({
+      weekStart: "2026-11-30", weekEndExclusive: "2026-12-03T10:15:30.000Z", state: "unavailable",
+      verifiedReferrersArrivedThroughInvite: null, seekersArrivedThroughInvite: null,
+    });
+  });
+
+  it.each([
+    ["a missing store", { missingInviteStore: true }, "reach_invite_store_unavailable"],
+    ["a failing store factory", { failInviteFactory: true }, "reach_invite_store_unavailable"],
+    ["a failed invitation read", { inviteStoreError: "reach_invite_store_read_failed" as const }, "reach_invite_store_read_failed"],
+    ["a corrupt invitation row", { inviteStoreError: "reach_invite_store_corrupt" as const }, "reach_invite_store_corrupt"],
+  ])("answers 503 in plain words for %s and never reads supply", async (_label, option, code) => {
+    const h = harness({ rows: rows(), ...option });
+    const response = await request(h.app).get("/api/admin/reach").set("x-test-user", "admin");
+    expect(response.status).toBe(503);
+    expect(response.body).toEqual({ error: "The reach report is unavailable right now. Try again in a minute." });
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(h.captured).toEqual([{ code, route: "/api/admin/reach" }]);
+    expect(h.directoryReads).not.toHaveBeenCalled();
+  });
 });
 
 describe("buildReachReport", () => {
+  it("places the unavailable invitation-arrival placeholder on the exact reported week, even with no collection", () => {
+    const now = new Date("2026-12-10T12:00:00.000Z");
+    const report = buildReachReport({ now, weekStart: "2026-11-30", outreach: { state: "ok", companies: [] }, rows: rows() });
+    expect(report.invitationArrivals).toEqual({
+      weekStart: "2026-11-30", weekEndExclusive: "2026-12-07T00:00:00.000Z", state: "unavailable",
+      channels: [
+        { channel: "company_coverage_invite", covered: false, coveredFrom: null },
+        { channel: "personal_referral_invite", covered: false, coveredFrom: null },
+      ],
+      verifiedReferrersArrivedThroughInvite: null, seekersArrivedThroughInvite: null,
+    });
+    expect(reachReportSchema.safeParse(report).success).toBe(true);
+  });
   it("never counts distinct searchers on a day older than the eight-day witness window", () => {
     const now = new Date("2026-12-10T12:00:00.000Z");
     const report = buildReachReport({ now, weekStart: "2026-11-30", outreach: { state: "ok", companies: [] }, rows: rows() });

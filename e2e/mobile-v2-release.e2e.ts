@@ -12,7 +12,7 @@ import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../s
 import { GOAL_LANDING_H1 } from "../shared/landingContent";
 import { lockedAskAttachmentSchema } from "../shared/referrerAskView";
 import { referrerAccessResponseSchema } from "../shared/referrerAccess";
-import { devSignIn, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
+import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
 // LANDING-link-first (D-508): the landing's one bar opens on Job link ("Request a referral"); its second tab
@@ -21,6 +21,25 @@ async function searchFromLanding(page: Page, words: string): Promise<void> {
   await page.getByRole("radio", { name: "Search BETA", exact: true }).click();
   await page.getByRole("textbox", { name: "Job title or company", exact: true }).fill(words);
   await page.getByRole("button", { name: "Search", exact: true }).click();
+}
+
+// D-494 on (AUTH-password-everyone-release): a first code sign-in offers the optional passkey step and then
+// the save-password sheet before the destination. Decline each as a person would with Not now, then land.
+async function finishFirstSignIn(page: Page, destination: string): Promise<void> {
+  const target = `${ORIGIN}${destination}`;
+  for (let step = 0; step < 4 && !page.url().startsWith(target); step += 1) {
+    const notNow = page.getByRole("button", { name: "Not now", exact: true }).first();
+    await Promise.race([
+      notNow.waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined),
+      page.waitForURL(target, { timeout: 15_000 }).catch(() => undefined),
+    ]);
+    if (page.url().startsWith(target)) return;
+    if (await notNow.isVisible().catch(() => false)) {
+      await notNow.click();
+      await page.waitForTimeout(200);
+    }
+  }
+  await expect(page).toHaveURL(target);
 }
 
 const ORIGIN = "http://127.0.0.1:4312";
@@ -89,6 +108,8 @@ async function isolate(context: BrowserContext) {
   await context.route("**/*", async route => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort("blockedbyclient");
+    // D-510/D-538 arrival prompt: this POST only issues a local One Tap nonce and cookie; it contacts no provider and signs nobody in (/one-tap/verify stays refused).
+    if (route.request().method() === "POST" && url.pathname === "/api/auth/one-tap/ceremony") return route.continue();
     // This exact POST only generates/stores a local WebAuthn challenge; it contacts no provider.
     if (route.request().method() === "POST" && url.pathname === "/api/auth/passkey/login/options") return route.continue();
     // Never contact an email provider or payment endpoint accidentally.
@@ -181,9 +202,8 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await capture(referrerSignIn, info, "referrer-code", [referrerSignIn.getByLabel("Six-digit code", { exact: true }), verifyCode], true);
       await referrerSignIn.getByLabel("Six-digit code", { exact: true }).fill("123456");
       await verifyCode.click();
-      await expect(referrerSignIn).toHaveURL(`${ORIGIN}/referrer-setup`);
-      await expect(referrerSignIn.getByRole("heading", { level: 1, name: "Help people get referred at your company.", exact: true })).toBeVisible();
-      referrerSignedIn = true;
+      await finishFirstSignIn(referrerSignIn, "/referrer-setup");
+      await expect(referrerSignIn.getByRole("heading", { level: 1, name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();      referrerSignedIn = true;
       await capture(referrerSignIn, info, "referrer-signed-in");
       // An unqualified phone entry asks for the role first, with both roles on one screen.
       await page.goto("/sign-in");
@@ -201,7 +221,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await capture(page, info, "seeker-code", [page.getByLabel("Six-digit code", { exact: true }), page.getByRole("button", { name: "Sign in", exact: true })], true);
       await page.getByLabel("Six-digit code", { exact: true }).fill("123456");
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      await expect(page).toHaveURL(`${ORIGIN}/explore`);
+      await finishFirstSignIn(page, "/explore");
       const me = await context.request.get("/api/trpc/auth.me?batch=1");
       expect(me.status()).toBe(200);
       z.array(z.object({ result: z.object({ data: z.object({ json: z.object({ id: z.number().int().positive() }) }) }) })).min(1).parse(await me.json());
@@ -214,12 +234,14 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await drawer.getByPlaceholder(/Another result/).fill(REASONS[1]);
       await drawer.getByPlaceholder(/A third reason/).fill(REASONS[2]);
       const fileName = `${marker}-resume.pdf`;
+      // AUTOFILL-release (D-475): choosing a PDF starts its upload immediately, so watch for the
+      // upload completion before choosing the file (it can finish before Send).
+      const upload = page.waitForResponse(result => result.request().method() === "POST" && /^\/api\/documents\/uploads\/[^/]+\/complete$/.test(new URL(result.url()).pathname));
       await drawer.locator('input[type="file"]').setInputFiles({ name: fileName, mimeType: "application/pdf", buffer: resumePdfBuffer() });
       const quote = await context.request.get("/api/company-referrals/quote", { params: { url: jobLink } });
       expect(quote.status()).toBe(200);
       z.object({ cost: z.number().nonnegative(), shortfall: z.literal(0) }).parse(await quote.json());
       await capture(page, info, "composer-company", [drawer.getByRole("button", { name: "Send referral request", exact: true })]);
-      const upload = page.waitForResponse(result => result.request().method() === "POST" && /^\/api\/documents\/uploads\/[^/]+\/complete$/.test(new URL(result.url()).pathname));
       const response = page.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === "/api/company-referrals");
       const { status } = await sendAsk(page);
       expectCreated(status);
@@ -227,6 +249,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       expect((await upload).status()).toBe(201);
       attachmentId = z.object({ id: z.number().int().positive() }).parse(await (await upload).json()).id;
       await expect(drawer.getByText(`Referral request sent to ${companyName}.`, { exact: true })).toBeVisible();
+      await dismissBothRolesPromptIfShown(page);
       await expect(drawer.getByRole("link", { name: "Track this request", exact: true })).toHaveAttribute("href", `/conversation/${requestId}`);
       await capture(page, info, "request-success", [drawer.getByRole("link", { name: "Track this request", exact: true })]);
       const access = await referrerPage.context().request.get("/api/company-referrals/access");
@@ -237,7 +260,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       expect(verdict.codeRequired).not.toBe(true);
       await referrerPage.goto("/");
       await expect(referrerPage).toHaveURL(/\/referrer-home$/);
-      await expect(referrerPage.getByRole("heading", { name: "Help people get referred at your company.", exact: true })).toBeVisible();
+      await expect(referrerPage.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
       await capture(referrerPage, info, "referrer-home");
       const inbox = await referrerPage.context().request.get("/api/company-referrals/inbox");
       expect(inbox.status()).toBe(200);

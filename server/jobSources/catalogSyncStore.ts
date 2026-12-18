@@ -1,5 +1,6 @@
-import { and, asc, eq, inArray, isNull, lt, or, sql, type Column } from "drizzle-orm";
-import { catalogJobs, companyJobSources } from "../../drizzle/schema";
+import { and, asc, eq, inArray, isNull, lt, ne, or, sql, type Column } from "drizzle-orm";
+import { catalogJobs, companyDomains, companyJobSources } from "../../drizzle/schema";
+import { isOwnBoardEvidence, preferredDuplicateSource } from "../../shared/jobDedupe";
 import { getDb } from "../db";
 import { captureServerError } from "../sentry";
 import { parseJobSourceEtag } from "./fetch";
@@ -69,6 +70,12 @@ export type StoredCatalogJob = {
   snippet: string;
   publishedAt: Date | null;
   closedAt: Date | null;
+  employmentType: string | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string | null;
+  salaryPeriod: string | null;
+  dedupeKey: string | null;
 };
 
 export type CatalogPublicationPlan = {
@@ -92,7 +99,11 @@ function storedAs(row: StoredCatalogJob, job: CatalogJobUpsert): boolean {
     && row.locations === JSON.stringify(job.locations) && row.workMode === job.workMode
     && (row.department ?? null) === (job.department ?? null) && (row.jobFunction ?? null) === (job.jobFunction ?? null)
     && row.level === job.level && row.applyUrl === job.applyUrl && row.snippet === job.snippet
-    && sameMoment(row.publishedAt, job.publishedAt);
+    && sameMoment(row.publishedAt, job.publishedAt)
+    && (row.employmentType ?? null) === (job.employmentType ?? null)
+    && (row.salaryMin ?? null) === (job.salaryMin ?? null) && (row.salaryMax ?? null) === (job.salaryMax ?? null)
+    && (row.salaryCurrency ?? null) === (job.salaryCurrency ?? null) && (row.salaryPeriod ?? null) === (job.salaryPeriod ?? null)
+    && (row.dedupeKey ?? null) === (job.dedupeKey ?? null);
 }
 
 /**
@@ -115,6 +126,65 @@ export function planCatalogPublication(stored: readonly StoredCatalogJob[], jobs
   return { write, closeIds, unchanged };
 }
 
+/** One open row another source of the same company holds for a dedupe key. */
+export type CatalogDuplicateRow = { id: number; sourceId: number; ownBoard: boolean; dedupeKey: string };
+export type CatalogDedupePlan = {
+  /** The board's jobs that stay in the catalog: one per dedupeKey, and none another source owns. */
+  effectiveJobs: CatalogJobUpsert[];
+  /** Other sources' open duplicate rows this publication closes because its board wins them. */
+  closeOtherIds: number[];
+};
+
+function publishedTimeOf(job: CatalogJobUpsert): number {
+  const at = job.publishedAt ? Date.parse(job.publishedAt) : NaN;
+  return Number.isNaN(at) ? Number.NEGATIVE_INFINITY : at;
+}
+
+/**
+ * JOBS-search-scale (section 4.4) dedupe: one job shows once, and the company's own board wins. Across
+ * sources the own board (evidence on the company's own domain) wins, then the lower source id; within one
+ * board the newest published job wins, then the lowest external id. No I/O.
+ */
+export function planCatalogDedupe(input: {
+  ourSource: { sourceId: number; ownBoard: boolean };
+  incoming: readonly CatalogJobUpsert[];
+  otherOpen: readonly CatalogDuplicateRow[];
+}): CatalogDedupePlan {
+  const effectiveJobs: CatalogJobUpsert[] = [];
+  const grouped = new Map<string, CatalogJobUpsert[]>();
+  for (const job of input.incoming) {
+    if (!job.dedupeKey) { effectiveJobs.push(job); continue; }
+    const list = grouped.get(job.dedupeKey);
+    if (list) list.push(job); else grouped.set(job.dedupeKey, [job]);
+  }
+  if (grouped.size === 0) return { effectiveJobs, closeOtherIds: [] };
+  const othersByKey = new Map<string, CatalogDuplicateRow[]>();
+  for (const row of input.otherOpen) {
+    const list = othersByKey.get(row.dedupeKey);
+    if (list) list.push(row); else othersByKey.set(row.dedupeKey, [row]);
+  }
+  const ours = { ownBoard: input.ourSource.ownBoard, sourceId: input.ourSource.sourceId, rowId: 0 };
+  const closeOtherIds: number[] = [];
+  grouped.forEach((jobs, key) => {
+    const chosen = [...jobs].sort((a, b) => publishedTimeOf(b) - publishedTimeOf(a)
+      || (a.externalId < b.externalId ? -1 : a.externalId > b.externalId ? 1 : 0))[0]!;
+    const others = othersByKey.get(key) ?? [];
+    const bestOther = others.reduce<CatalogDuplicateRow | undefined>((bestRow, row) => !bestRow || preferredDuplicateSource(
+      { ownBoard: row.ownBoard, sourceId: row.sourceId, rowId: row.id },
+      { ownBoard: bestRow.ownBoard, sourceId: bestRow.sourceId, rowId: bestRow.id },
+    ) ? row : bestRow, undefined);
+    // Another source owns this job: the board's copy stays out of the catalog (a stored open row is closed by the plan).
+    if (bestOther && preferredDuplicateSource(
+      { ownBoard: bestOther.ownBoard, sourceId: bestOther.sourceId, rowId: bestOther.id }, ours,
+    )) return;
+    effectiveJobs.push(chosen);
+    for (const row of others) {
+      if (preferredDuplicateSource(ours, { ownBoard: row.ownBoard, sourceId: row.sourceId, rowId: row.id })) closeOtherIds.push(row.id);
+    }
+  });
+  return { effectiveJobs, closeOtherIds };
+}
+
 /** The value this INSERT carries for a column, so one statement updates many existing rows each to its own job. */
 const incoming = (column: Column) => sql`values(${column})`;
 
@@ -124,6 +194,8 @@ async function readStoredJobs(tx: CatalogTx, sourceId: number): Promise<StoredCa
     locations: catalogJobs.locations, workMode: catalogJobs.workMode, department: catalogJobs.department,
     jobFunction: catalogJobs.jobFunction, level: catalogJobs.level, applyUrl: catalogJobs.applyUrl,
     snippet: catalogJobs.snippet, publishedAt: catalogJobs.publishedAt, closedAt: catalogJobs.closedAt,
+    employmentType: catalogJobs.employmentType, salaryMin: catalogJobs.salaryMin, salaryMax: catalogJobs.salaryMax,
+    salaryCurrency: catalogJobs.salaryCurrency, salaryPeriod: catalogJobs.salaryPeriod, dedupeKey: catalogJobs.dedupeKey,
   }).from(catalogJobs).where(eq(catalogJobs.sourceId, sourceId));
 }
 
@@ -140,6 +212,9 @@ async function writeJobs(tx: CatalogTx, jobs: readonly CatalogJobUpsert[], now: 
         workMode: incoming(catalogJobs.workMode), department: incoming(catalogJobs.department), jobFunction: incoming(catalogJobs.jobFunction),
         level: incoming(catalogJobs.level), applyUrl: incoming(catalogJobs.applyUrl), snippet: incoming(catalogJobs.snippet),
         publishedAt: incoming(catalogJobs.publishedAt), lastSeenAt: incoming(catalogJobs.lastSeenAt),
+        employmentType: incoming(catalogJobs.employmentType), salaryMin: incoming(catalogJobs.salaryMin),
+        salaryMax: incoming(catalogJobs.salaryMax), salaryCurrency: incoming(catalogJobs.salaryCurrency),
+        salaryPeriod: incoming(catalogJobs.salaryPeriod), dedupeKey: incoming(catalogJobs.dedupeKey),
         updatedAt: incoming(catalogJobs.updatedAt), closedAt: null,
       },
     });
@@ -152,6 +227,37 @@ async function closeJobs(tx: CatalogTx, sourceId: number, ids: readonly number[]
     await tx.update(catalogJobs).set({ closedAt: now, updatedAt: now })
       .where(and(eq(catalogJobs.sourceId, sourceId), isNull(catalogJobs.closedAt), inArray(catalogJobs.id, ids.slice(start, start + JOB_CATALOG_CLOSE_CHUNK))));
   }
+}
+
+/** Open duplicate rows of another source this board's publication wins and closes. */
+async function closeOtherJobs(tx: CatalogTx, ids: readonly number[], now: Date): Promise<void> {
+  for (let start = 0; start < ids.length; start += JOB_CATALOG_CLOSE_CHUNK) {
+    await tx.update(catalogJobs).set({ closedAt: now, updatedAt: now })
+      .where(and(isNull(catalogJobs.closedAt), inArray(catalogJobs.id, ids.slice(start, start + JOB_CATALOG_CLOSE_CHUNK))));
+  }
+}
+
+/** The company's own domains, for telling its own board from another source (JOBS-search-scale dedupe). */
+async function companyDomainsOf(tx: CatalogTx, companyId: number): Promise<string[]> {
+  const rows = await tx.select({ domain: companyDomains.domain }).from(companyDomains).where(eq(companyDomains.companyId, companyId));
+  return rows.map(row => row.domain);
+}
+
+/** Other sources' open rows of the same company carrying one of this board's dedupe keys. */
+async function readOtherOpenDuplicates(tx: CatalogTx, sourceId: number, companyId: number, keys: readonly string[], domains: readonly string[]): Promise<CatalogDuplicateRow[]> {
+  if (keys.length === 0) return [];
+  const rows = await tx.select({
+    id: catalogJobs.id, sourceId: catalogJobs.sourceId, dedupeKey: catalogJobs.dedupeKey, evidenceUrl: companyJobSources.evidenceUrl,
+  }).from(catalogJobs)
+    .innerJoin(companyJobSources, eq(companyJobSources.id, catalogJobs.sourceId))
+    .where(and(
+      eq(catalogJobs.companyId, companyId), isNull(catalogJobs.closedAt),
+      inArray(catalogJobs.dedupeKey, [...keys]), ne(catalogJobs.sourceId, sourceId),
+    ));
+  return rows.filter(row => row.dedupeKey !== null).map(row => ({
+    id: row.id, sourceId: row.sourceId, dedupeKey: row.dedupeKey!,
+    ownBoard: isOwnBoardEvidence(row.evidenceUrl, domains),
+  }));
 }
 
 /**
@@ -194,9 +300,19 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         if (!locked) return { applied: false, closed: 0, count: 0 };
         let closed = 0;
         if (!publication.notModified) {
-          const plan = planCatalogPublication(await readStoredJobs(tx, locked.id), publication.jobs);
+          const stored = await readStoredJobs(tx, locked.id);
+          const domains = await companyDomainsOf(tx, locked.companyId);
+          const incomingKeys = Array.from(new Set(publication.jobs
+            .map(job => job.dedupeKey).filter((key): key is string => key !== null)));
+          const otherOpen = await readOtherOpenDuplicates(tx, locked.id, locked.companyId, incomingKeys, domains);
+          const dedupe = planCatalogDedupe({
+            ourSource: { sourceId: locked.id, ownBoard: isOwnBoardEvidence(locked.evidenceUrl, domains) },
+            incoming: publication.jobs, otherOpen,
+          });
+          const plan = planCatalogPublication(stored, dedupe.effectiveJobs);
           await writeJobs(tx, plan.write, now, writeChunk);
           await closeJobs(tx, locked.id, plan.closeIds, now);
+          await closeOtherJobs(tx, dedupe.closeOtherIds, now);
           closed = plan.closeIds.length;
         }
         // 304 is metadata only: retain the exact sent tag and stored count.

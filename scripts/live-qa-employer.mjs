@@ -16,7 +16,7 @@ import { trpcJson } from "./liveQaJourneyContracts.mjs";
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import {
   CAPTURE_DIR, EMPLOYER_EMAIL, EmployerQaConfigError, EmployerQaError, REFERRER_EMAIL, REVIEWER_DOMAIN, SUMMARY_PATH,
-  VIEWPORTS, allowedEmployerBrowserRequest, authMeSchema, billingDisplay, closeResponseSchema, companyForDomain,
+  VIEWPORTS, allowedEmployerBrowserRequest, authMeSchema, billingDisplay, closeResponseSchema, companyDetailResponseSchema, companyForDomain, companySlugFromDomain,
   companyOpportunitiesResponseSchema, completenessProblems, dashboardDisplay, directoryResponseSchema, employerConfig,
   employerAccountResponseSchema, employerOpportunitiesResponseSchema, hasNoStoreCache, identityProblem, introPlan,
   introResponseSchema, isPaymentMutationPath, myOpportunitiesResponseSchema, opportunityCreateResponseSchema,
@@ -542,6 +542,21 @@ export async function runEmployerQa({
       if (directoryReply.status === 200) {
         const directoryParsed = directoryResponseSchema.safeParse(directoryReply.body);
         if (directoryParsed.success) company = companyForDomain(directoryParsed.data.companies, created.companyDomain);
+      }
+      if (!company) {
+        // D-536: an unlisted verified domain's live opening gets a factual opening-only page at its derived slug.
+        const slug = companySlugFromDomain(created.companyDomain);
+        if (slug) {
+          const detailReply = await readJson(referrer, `/api/companies/${encodeURIComponent(slug)}`);
+          const detailParsed = detailReply.status === 200 ? companyDetailResponseSchema.safeParse(detailReply.body) : { success: false };
+          const opportunityReply = await readJson(referrer, `/api/companies/${encodeURIComponent(slug)}/opportunities`);
+          const opportunityParsed = opportunityReply.status === 200 ? companyOpportunitiesResponseSchema.safeParse(opportunityReply.body) : { success: false };
+          if (detailParsed.success && normalize(detailParsed.data.company.name) === REVIEWER_DOMAIN
+            && detailParsed.data.company.domains.some(domain => normalize(domain) === REVIEWER_DOMAIN)
+            && opportunityParsed.success && opportunityParsed.data.opportunities.some(row => row.id === created.id && row.roleTitle === roleTitle)) {
+            company = { slug: detailParsed.data.company.slug };
+          }
+        }
       }
       if (!company) {
         summary.opening.companyPage = { status: "blocked", slug: null, blocker: "company_page_unlisted" };

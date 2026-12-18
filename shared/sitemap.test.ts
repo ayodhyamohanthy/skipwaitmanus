@@ -4,7 +4,7 @@ import {
   companySeoSourceSchema, createCompanySeoPublicationSchema, type CompanySeoPublication,
 } from "./companySeo";
 import {
-  SITEMAP_STATIC_ROUTES, buildSitemapXml, companySeoSitemapEntries,
+  SITEMAP_STATIC_ROUTES, buildSitemapXml, companySeoSitemapEntries, companySeoSitemapEntriesFromValidated,
   companySitemapEntries, jobSitemapEntries,
 } from "./sitemap";
 
@@ -40,6 +40,14 @@ function publication(domain = "acme.com", slug: string | null = "acme") {
 const entries = (...publications: CompanySeoPublication[]) => companySeoSitemapEntries(publications, NOW);
 
 describe("companySeoSitemapEntries", () => {
+  it("builds the same entries from already validated publications without re-parsing", () => {
+    const inputs = [
+      publication(), publication("zeta.com", null),
+      { ...publication("acme.com", "acme"), lastmod: "2026-12-05T08:00:00.000Z" },
+      publication("other.com", "other"),
+    ];
+    expect(companySeoSitemapEntriesFromValidated(inputs, NOW)).toEqual(companySeoSitemapEntries(inputs, NOW));
+  });
   it("serializes validated fixed-origin canonicals in deterministic order with content lastmod", () => {
     const directory = publication();
     const worldwide = publication("zeta.com", null);
@@ -184,8 +192,8 @@ describe("companySeoSitemapEntries", () => {
 });
 
 describe("existing sitemap behavior", () => {
-  it("keeps SEO disabled and legacy company serialization unchanged", () => {
-    expect(COMPANY_SEO_ENABLED).toBe(false);
+  it("keeps legacy company serialization unchanged on the released switch", () => {
+    expect(COMPANY_SEO_ENABLED).toBe(true);
     expect(companySitemapEntries("https://legacy.example", [{ slug: "acme" }, { slug: "two words" }, { slug: "" }, {}])).toEqual([
       { loc: "https://legacy.example/explore/acme", changefreq: "weekly", priority: "0.7" },
       { loc: "https://legacy.example/explore/two%20words", changefreq: "weekly", priority: "0.7" },
