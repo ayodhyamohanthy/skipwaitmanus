@@ -939,6 +939,16 @@ describe("company-name typos in the universal search (SEARCH-company-typos, D-49
     expect(discover).toHaveBeenLastCalledWith("Stripe", "client");
   });
 
+  it("never corrects a real company's own name into a different listed company (#3328)", async () => {
+    const zscaler = { name: "Zscaler", domain: "zscaler.com", source: "wikidata" as const };
+    const discover = vi.fn(async (query: string) => ({ companies: query.toLowerCase() === "zscaler" ? [zscaler] : [], degraded: false }));
+    const result = await runUniversalSearch("zscaler", deps({ discover, loadDirectory: async () => ({ companies: [company({ id: 9, slug: "scaler", name: "Scaler", domains: ["scaler.com"] })], presentIds: new Set<number>() }) }), "client", undefined, false, true);
+    expect(result.correctedQuery).toBeUndefined();
+    expect(result.companies).toEqual([]);
+    expect(result.discovered.map(hit => hit.name)).toEqual(["Zscaler"]);
+    expect(discover).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["initial", "corrected", "local"])("P0-search-500: the %s typo catalog failure degrades once without a repeated failed read", async phase => {
     const failure = new Error("private query and database details");
     const searchJobs = vi.fn(async (_q: string, _limit: number, location?: string, own?: readonly number[]) => {

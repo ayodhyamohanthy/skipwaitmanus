@@ -27,7 +27,7 @@ import { catalogJobs, companies as companiesTable, companyJobSources } from "../
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { normalizeCompanyName, searchCompanies, searchCompaniesForgiving } from "./companySearch";
+import { namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
@@ -478,10 +478,17 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // candidate; the jobs read for that check is reused when nothing is corrected.
   let typo: Pick<SearchResponse, "correctedQuery" | "suggestions"> = {};
   let uncorrectedJobs: CatalogJobRow[] | undefined;
+  let typedDiscovery: Awaited<ReturnType<typeof discoverSafely>> | undefined;
   if (correctTypos && matched.length === 0 && !queryHasJobTitleWords(searchText)) {
     uncorrectedJobs = await readJobs(searchText);
     if (uncorrectedJobs.length === 0) {
       const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
+      // #3328: a real company of exactly the typed name is never corrected into a different listed one.
+      if (forgiven.correctedQuery) {
+        typedDiscovery = await discoverSafely(deps, searchText, clientKey);
+        if (namesDiscoveredCompany(searchText, typedDiscovery.discovered)) forgiven.correctedQuery = undefined;
+        else typedDiscovery = undefined;
+      }
       if (forgiven.correctedQuery) {
         matched = forgiven.companies.slice(0, SEARCH_COMPANY_LIMIT);
         searchText = forgiven.correctedQuery;
@@ -498,7 +505,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // take seconds while the catalog answer is ready (JOBS-search-scale section 4.4: universal search p95
   // <= 300 ms). Company-name searches keep discovery exactly as before.
   const titleSearch = queryHasJobTitleWords(searchText);
-  const outcome = titleSearch ? { discovered: [], state: "ok" as const } : await discoverSafely(deps, searchText, clientKey);
+  const outcome = titleSearch ? { discovered: [], state: "ok" as const } : typedDiscovery ?? await discoverSafely(deps, searchText, clientKey);
   const discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
   // D-500 follow-up: a search that names a directory company lists that company's own open jobs first.
   const own = companiesNamedBy(matched, searchText).map(company => company.id);
