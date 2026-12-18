@@ -26028,7 +26028,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-baseline-sandbox-exclusion.md",
       "syncedTo": "D-593",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
