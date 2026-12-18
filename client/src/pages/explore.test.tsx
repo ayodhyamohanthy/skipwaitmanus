@@ -82,6 +82,7 @@ function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportuni
     const path = String(input);
     const method = init?.method ?? "GET";
     if (path === "/api/companies") return json(200, directory);
+    if (path === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: options.credits ?? 4 } });
     if (path === "/api/profile/setup") return json(200, setup(options.resume ?? null));
     if (path === "/api/ask-drafts") return json(200, { draft: { companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1", note: "Shipped a design system used by 40 teams.", updatedAt: "x" } });
@@ -185,7 +186,8 @@ describe("Find a referral directory", () => {
     const fetchMock = stubDirectory();
     renderWithQuery(<Explore />);
     expect(await screen.findByText("Get referred.")).toBeTruthy();
-    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^5 companies$/);
+    // PERF-explore-lcp: the directory's answer is awaited; the ask drawer and its composer load on first interaction.
+    expect((await screen.findByTestId("goal-directory-summary")).textContent).toMatch(/^5 companies$/);
     const list = screen.getByRole("list", { name: "Companies" });
     // Each row is named by its visible text, company first (#1948): the name line holds the company alone.
     expect(within(list).getAllByRole("link").map(row => row.querySelector("[class*=\"grid-area:name\"]")?.textContent)).toEqual(rowNames);
@@ -235,9 +237,12 @@ describe("Find a referral directory", () => {
     let fail = true;
     let release: (() => void) | undefined;
     const gate = new Promise<void>(resolve => { release = resolve; });
-    vi.stubGlobal("fetch", vi.fn(async () => { await gate; if (fail) throw new TypeError("Failed to fetch"); return json(200, ALL_OPEN); }));
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      if (String(input) === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
+      await gate; if (fail) throw new TypeError("Failed to fetch"); return json(200, ALL_OPEN);
+    }));
     renderWithQuery(<Explore />);
-    expect(screen.getByTestId("goal-skeleton-rows").getAttribute("aria-busy")).toBe("true");
+    expect(screen.getAllByTestId("goal-skeleton-rows").some(node => node.getAttribute("aria-busy") === "true")).toBe(true);
     expect(screen.queryByTestId("goal-directory-summary")).toBeNull();
     release?.();
     const alert = await screen.findByRole("alert");
@@ -418,7 +423,7 @@ describe("Explore company door (goal, W2)", () => {
     // No kit chrome survives.
     expect(document.querySelector(".company-page, .company-hero, .privacy-preview")).toBeNull();
     // D-394 release: the door also reads the company's careers-site jobs (COMPANY_JOBS_ENABLED).
-    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/reply-signal", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
   });
 
   it("a company the directory marks closed gets the same door: no Not open yet, no Alert me, the same one primary commit (D-176, D-174 door-neutral)", async () => {
@@ -564,7 +569,7 @@ describe("D-536 opening-only company page for an unlisted verified domain", () =
     const fetchMock = stubDirectory();
     renderWithQuery(<ExploreCompany />);
     expect(await screen.findByRole("heading", { level: 1, name: "Get referred at Wipro." })).toBeTruthy();
-    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/reply-signal", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
   });
 });
 
@@ -624,6 +629,26 @@ describe("Goal redesign of the find surfaces", () => {
     expect(container).toBeTruthy();
   });
 
+  it("keeps the exact typed title-plus-city query in /explore?q= for reload and sharing (#2908)", async () => {
+    window.history.replaceState(null, "", "/explore?company=wipro");
+    stubDirectory();
+    flags.typeahead = true;
+    try {
+      renderWithQuery(<Explore />);
+      await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
+      fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "Engineer in Bengaluru" } });
+      expect(window.location.pathname).toBe("/explore");
+      expect(new URLSearchParams(window.location.search).get("q")).toBe("Engineer in Bengaluru");
+      expect(new URLSearchParams(window.location.search).get("company")).toBe("wipro");
+      fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "" } });
+      expect(new URLSearchParams(window.location.search).get("q")).toBeNull();
+      expect(new URLSearchParams(window.location.search).get("company")).toBe("wipro");
+    } finally {
+      flags.typeahead = false;
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   // F1 (PR #1161 review): the black commit never calls a listed company
   // "unlisted". All three probes fail on the reviewed head (go was called
   // with /ask) and pass with the answered-read gate.
@@ -678,7 +703,8 @@ describe("Goal redesign of the find surfaces", () => {
     const how = container.querySelector('section[aria-label="How it goes"]') as HTMLElement;
     expect(how.textContent).not.toMatch(/verified employers/i);
     expect(how.textContent).toContain("Search companies where verified employees can review requests.");
-    expect(how.textContent).toContain("You see their answer in My asks.");
+    expect(how.textContent).toContain("You see their answer in My referrals.");
+    expect(how.textContent).not.toMatch(/my asks/i);
     expect(how.textContent).not.toMatch(/your asks/i);
   });
 

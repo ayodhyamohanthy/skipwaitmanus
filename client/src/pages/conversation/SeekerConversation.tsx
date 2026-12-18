@@ -10,6 +10,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalAppShell, GoalButton, GoalErrorState, GoalMiniStepper, GoalNextStep, GoalNum, GoalStatus } from "@/components/goal";
+import { GivingCardBesideName } from "@/components/giving-card";
 import { referrerGreeting } from "@/components/landed/landedModel";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { seekerTerminalLine, withdrawConfirmLine } from "@shared/conversationCopy";
@@ -178,7 +179,12 @@ export function SeekerConversation(props: Props) {
             </GoalNextStep>
           </div>
         ) : null}
-        {props.referrerName ? <p className="mt-1 text-g-meta text-g-ink-2">Your referrer <span className="text-g-ink">{props.referrerName}</span></p> : null}
+        {props.referrerName ? (
+          <div className="mt-1">
+            <p className="text-g-meta text-g-ink-2">Your referrer <span className="text-g-ink">{props.referrerName}</span></p>
+            <GivingCardBesideName requestId={request.id} />
+          </div>
+        ) : null}
         {props.referenceId ? <p className="mt-2 text-g-meta text-g-ink">Referred. Reference ID <GoalNum>{props.referenceId}</GoalNum></p> : null}
 
         <div className="mt-4 flex flex-wrap items-center gap-2">

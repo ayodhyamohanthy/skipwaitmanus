@@ -31,8 +31,8 @@ const inboxInterest = {
 const seekerInbox = { interests: [inboxInterest], resumes: [{ id: 7, fileName: "Avery_CV.pdf" }] };
 
 describe("open-to-referrals contracts (D-425/D-480)", () => {
-  it("starts off, denies an empty pilot, and pins owner caps and terminology", () => {
-    expect(OPEN_TO_REFERRALS_ENABLED).toBe(false);
+  it("ships released for every listed company and pins owner caps and terminology", () => {
+    expect(OPEN_TO_REFERRALS_ENABLED).toBe(true);
     expect(OPEN_REFERRAL_PILOT_COMPANIES).toEqual([]);
     expect(OPEN_REFERRAL_POLICY_VERSION).toBe("open-referrals-v1");
     expect(OPEN_REFERRAL_LIMITS).toEqual({ companies: 5, rolesPerCompany: 10, anonymity: 3, interestsPerWeek: 5, interestDays: 14 });

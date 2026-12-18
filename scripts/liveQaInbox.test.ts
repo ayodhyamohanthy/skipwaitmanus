@@ -215,7 +215,7 @@ describe("workflow wiring", () => {
   const workflow = readFileSync(new URL("../.github/workflows/live-qa.yml", import.meta.url), "utf8");
 
   it("offers an inbox mode next to the other manual-only QA jobs", () => {
-    expect(workflow).toMatch(/options: \[navigate[^\]\n]*, inbox, meanwhile\]/);
+    expect(workflow).toMatch(/options: \[navigate[^\]\n]*, inbox, meanwhile, push\]/);
     expect(workflow).toMatch(/\n  inbox:\n/);
     const start = workflow.indexOf("\n  inbox:\n");
     const job = workflow.slice(start, workflow.indexOf("\n  # SEEKER-meanwhile-release", start));

@@ -68,7 +68,7 @@ export default function GoalDevelopers() {
         </div>
 
         <h2 className="mt-10 text-g-heading text-g-ink">Quick start</h2>
-        <pre className="mt-3 overflow-x-auto border border-g-hairline bg-g-surface p-4 font-g-mono text-g-meta leading-relaxed text-g-ink">{QUICK_START}</pre>
+        <pre role="region" aria-label="Quick start code" tabIndex={0} className="mt-3 overflow-x-auto border border-g-hairline bg-g-surface p-4 font-g-mono text-g-meta leading-relaxed text-g-ink focus-visible:shadow-g-focus focus-visible:outline-none">{QUICK_START}</pre>
 
         <div className="mt-10 grid gap-4 gdesk:grid-cols-2">
           <RuleList title="Same rules as people" items={SAME_RULES} />

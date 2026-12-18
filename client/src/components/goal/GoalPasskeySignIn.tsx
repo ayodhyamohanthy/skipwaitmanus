@@ -241,7 +241,14 @@ export function PasskeyAutofill({ returnTo, enabled = false }: { returnTo: strin
     })();
     return () => { cancelled = true; };
   }, [returnTo, enabled]);
-  return enabled && error ? <p role="alert" className="text-g-meta text-g-ink-2">{error}</p> : null;
+  // Issue 3148: the marker tells the app-wide device prompt that this form offers saved passkeys
+  // itself, so it never starts a second passkey request (two sign-ins) or Google One Tap on top.
+  return (
+    <>
+      <span hidden data-passkey-autofill="" />
+      {enabled && error ? <p role="alert" className="text-g-meta text-g-ink-2">{error}</p> : null}
+    </>
+  );
 }
 
 export function PasskeySignInButton({ returnTo, enabled = false, primary = false }: { returnTo: string; enabled?: boolean; primary?: boolean }) {
