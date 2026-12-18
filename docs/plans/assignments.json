@@ -25885,6 +25885,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-585 CEO review (referrer journey, sign-in/review/accept): after D-048-K-kit-claimed-review (ed92ea1b2) the claimed review at /referrer?request=:id on a 390x844 phone is 1,914 CSS px tall with Approve referral at y=1716.6-1760.6 (2.03 viewport heights down) and Decline respectfully at 1772.6, while 1280x900 keeps approve inside the first screen (788-828 of 900). Put the unchanged decision block (cost line, optional note, VouchChoice, GoalButton primary Approve referral and outline Decline respectfully) in a GoalNextStep block directly under the page title on phones, evidence card below; keep the two-column desktop layout; keep every export, prop, copy line, route, API call and the D-019(e) locked-file gate unchanged. Red-first claimedReview.test.tsx checks; 1280/390/320 captures and first-screen measurement in design/goal-ui/captures/refer-review-phone/; PR body with Gauge 8/8, Agent 4/4 and Human; live signed-in check after deploy. Shares ClaimedReview.tsx with open REFER-handoff PR #3267."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/LANDING-hero-presence-truth.md",
+      "syncedTo": "D-588",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "LANDING-hero-presence-truth",
+      "title": "Landing hero names companies with no verified referrer (all four rotating wordmarks read referrerPresence none, live 2026-12-18) (D-430, D-454, D-588)",
+      "lane": "landing-hero-presence-truth",
+      "branch": "agent/queue/landing-hero-presence-truth",
+      "owns": [
+        "shared/landingContent.ts",
+        "client/src/pages/goal/home/HeroLogoSlot.tsx",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/GoalLandingV9.test.tsx",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "shared/landingGlobalTrust.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "docs/plans/LANDING-hero-presence-truth.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-588 CEO review (seeker landing, first 30 seconds): the hero finishes its heading with a rotating wordmark so it renders 'Get referred by people who work at Stripe' (then OpenAI, Coinbase, Pinterest), but GET /api/companies/{stripe,openai,coinbase,pinterest} answers referrerPresence 'none' on all four on live 2026-12-18 (server/companyDirectory.ts defines presence as at least one verified, unsuspended referrer at an exact company domain, so none means no referrer at all), while the only curb is .sw-sr text clipped to 1x1 px. Keep h1Lines/h1Sr/wordmarks/qualifier verbatim (owner concept D-508, pinned by shared/landingGlobalTrust.test.ts) and rotate only wordmarks whose presence is present, holding the existing SlotCompany.known=false neutral stand-in when none qualify; a pasted job link keeps its D-508 (2) behaviour. Presence comes from the existing public read (or a new unauthenticated GET /api/landing/presence, public max-age=300, derived with isJoinedReferrer: never availability, count or a name; absent means unknown) and the prerendered first paint carries the honest slot. Red-first HeroLogoSlot and snapshot-parity tests; live readback of / plus one company that does have a referrer before issue #3325 closes (D-547, Refs only). No schema, migration, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
     }
   ]
 }
