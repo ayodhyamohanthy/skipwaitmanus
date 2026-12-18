@@ -96,4 +96,5 @@
 
 ## Status
 
+- VOUCH-ui: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 1497 — 2026-12-18 — branch agent/queue/vouch-ui — BUILD-AHEAD blocked on VOUCH-contracts (D-315): shared/vouchEvidence.ts is not on main (PR #3230 open, unmerged), so the switch-gated Settings verified-employers section, send-step EvidenceChoices, shared VouchEvidence section and intro-call draft helper cannot import the contract types/copy or compile yet. No UI file changed; resume on this branch once VOUCH-contracts lands.
 - VOUCH-evidence: packet written by new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · bc03 — 2026-12-18 — branch `agent/architect/vouch-evidence` — rulings and four file-owned build rows (`VOUCH-contracts`, `VOUCH-storage`, `VOUCH-backend`, `VOUCH-ui`) plus the retained release row; all code, migration, UI, required CI and live proof remain unverified.
