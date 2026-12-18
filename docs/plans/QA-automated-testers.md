@@ -34,6 +34,16 @@ platform and raise bugs ... instead of users signing and never coming back".
   and its release descends from that merged fix on the side the fix changed, the issue is re-offered only on the fresh
   round branch `agent/bug/<n>-r<k>-<slug>` (k = earlier landed `-r` rounds plus one). Pre-fix, unreadable or
   ambiguous evidence keeps the issue done and awaiting QA.
+- **Post-fix QA failure (`PICKER-bug-post-fix-failure`, D-512, D-548):** a merged fix leaves the issue open and
+  awaiting matching QA. When the QA filer's (`github-actions[bot]`) newest comment on an open issue reads
+  `Still failing in <run>` with ``Release: API `<a>` · web `<w>` ``, the picker hands the issue out again on the next
+  fresh round branch `agent/bug/<n>-r<k>-<slug>` (k counts the issue's earlier round landings plus one: `-r1` after
+  the first fix lands, `-r2` after the second). The failure must be on a release that descends by git ancestry from
+  the landed merge commit on every side the newest fix changed (client paths → web release; server paths → API
+  release). A failure before the fix, an unreadable or ambiguous comment or release SHA, a closed issue or a next
+  round that already landed keeps the issue done awaiting QA. Only issues with landed fix evidence have their
+  comments read, in complete pages, fail closed. The queue gate accepts the base branch or a `-r<k>` branch for the
+  same live issue and title slug, and nothing looser.
 - `review-gate.mjs` and `scope-check.mjs` recognize synthetic issue branches before the normal CI checks run, so an
   issue fix cannot bypass path-tier review or the existing scope/claim checks merely because it is not in the static
   assignment registry.
