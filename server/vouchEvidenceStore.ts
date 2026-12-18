@@ -5,7 +5,8 @@
 // employer and code query is scoped to the signed-in user; snapshots and briefs are scoped to
 // their referral request and never expose a raw resume, job text, email or name.
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";import { z } from "zod";
+import { and, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import {
   askEvidenceBriefs, askPastEmployers, referralRequests, seekerEmployerVerificationCodes,
   seekerVerifiedEmployers, users,
