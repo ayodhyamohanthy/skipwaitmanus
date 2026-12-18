@@ -352,7 +352,10 @@ export default function Explore() {
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
               field and the one black commit, with the Try: presets under it. D-508 keeps the link-first bar
               on / (Job link first, Search tagged BETA), so this dual bar is /explore's. */}
-          <div data-testid="search-dual-bar" className="mt-3 flex flex-col rounded-g-control border border-g-control-edge bg-g-surface focus-within:border-g-ink focus-within:shadow-g-focus gdesk:flex-row gdesk:items-stretch">
+          <div className="@container mt-3">
+          {/* The bar lays out by its own width, not the screen's: in the narrow next-step card a single row left the words
+              ~18px (a long search showed "se"), so it stacks like the phone layout until there is room for all three. */}
+          <div data-testid="search-dual-bar" className="flex flex-col rounded-g-control border border-g-control-edge bg-g-surface focus-within:border-g-ink focus-within:shadow-g-focus @3xl:flex-row @3xl:items-stretch">
             <div className="relative min-w-0 flex-1">
               {typeahead ? (
                 <CompanyTypeahead value={query} onChange={updateQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs || DISCOVERED_REQUEST_ENABLED ? setPickedDiscovered : undefined} onSubmit={findCompany} />
@@ -367,8 +370,8 @@ export default function Explore() {
                 universal search runs (the typeahead switch). Without it there is nothing to rank. */}
             {typeahead ? (
               <>
-                <span aria-hidden="true" className="mx-3 border-t border-g-hairline gdesk:mx-0 gdesk:w-px gdesk:self-stretch gdesk:border-t-0 gdesk:border-l" />
-                <div className="flex min-w-0 items-center gap-1 pl-3 pr-2 gdesk:w-[300px] gdesk:shrink-0 gdesk:pl-0 gdesk:pr-1">
+                <span aria-hidden="true" className="mx-3 border-t border-g-hairline @3xl:mx-0 @3xl:w-px @3xl:self-stretch @3xl:border-t-0 @3xl:border-l" />
+                <div className="flex min-w-0 items-center gap-1 pl-3 pr-2 @3xl:w-[300px] @3xl:shrink-0 @3xl:pl-0 @3xl:pr-1">
                   <MapPin aria-hidden="true" className="size-5 shrink-0 text-g-ink-3" strokeWidth={1.75} />
                   <div className="min-w-0 flex-1">
                     <LocationPicker id={`${locationHelpId}-place`} label="Your location" placeholder="City, country or Remote" describedBy={locationHelpId} value={location} onChange={next => { setLocation(next); if (!next) savePreferredLocation(""); }} embedded />
@@ -377,11 +380,11 @@ export default function Explore() {
               </>
             ) : null}
             {!(DISCOVERED_REQUEST_ENABLED && pickedDiscovered) ? (
-              <div className="border-t border-g-hairline p-2 gdesk:border-t-0 gdesk:border-l gdesk:p-1.5">
+              <div className="border-t border-g-hairline p-2 @3xl:border-t-0 @3xl:border-l @3xl:p-1.5">
                 <GoalButton
                   variant="primary"
                   touch="large"
-                  className="w-full gdesk:w-auto gdesk:min-w-[200px]"
+                  className="w-full @3xl:w-auto @3xl:min-w-[200px]"
                   disabledReason={
                     !query.trim()
                       ? "Type a company name to search."
@@ -403,6 +406,7 @@ export default function Explore() {
                 </GoalButton>
               </div>
             ) : null}
+          </div>
           </div>
           {typeahead ? <CompanySearchStatus search={companySearch} unlisted={noMatch} onSearchInstead={setExactFor} /> : null}
           {typeahead ? (

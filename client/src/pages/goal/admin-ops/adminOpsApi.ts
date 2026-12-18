@@ -7,7 +7,7 @@
 // as the kit page reads it.
 import { z } from "zod";
 import { flowBaselineSchema } from "@shared/flowBaseline";
-import { ADMIN_ACCESS_MESSAGE, AdminAccessError } from "@/components/admin/adminApi";
+import { ADMIN_ACCESS_MESSAGE, AdminAccessError, bandedRevenueSchema, type BandedRevenue } from "@/components/admin/adminApi";
 import { readApiJson } from "@/lib/apiResponse";
 
 export type TokenSource = () => Promise<string | null | undefined>;
@@ -133,17 +133,20 @@ export const flowHealthSchema = z.object({
 });
 export type FlowHealth = z.infer<typeof flowHealthSchema>;
 
+export const EMPTY_BANDED_REVENUE: BandedRevenue = { totalsByCurrency: [], byKind: [], byPlan: [] };
 export const revenueSummarySchema = z.object({
   byProvider: z.array(z.object({ provider: z.string(), currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
   totalsByCurrency: z.array(z.object({ currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
   refundedTotalByCurrency: z.array(z.object({ currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
+  /** ADMIN-revenue-banded (D-604): optional in an older API answer; absent reads as no banded revenue. */
+  banded: bandedRevenueSchema.default(EMPTY_BANDED_REVENUE),
   recordedAt: z.string().default(""),
 });
 export type RevenueSummary = z.infer<typeof revenueSummarySchema>;
 
 /** What the kit page renders when a payload arrives without the field. */
 export const EMPTY_FLOW_HEALTH: FlowHealth = { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0 }, signInCodes: null };
-export const EMPTY_REVENUE: RevenueSummary = { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], recordedAt: "" };
+export const EMPTY_REVENUE: RevenueSummary = { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: EMPTY_BANDED_REVENUE, recordedAt: "" };
 
 export type FlowHealthReport = { health: FlowHealth; baseline: z.infer<typeof flowBaselineSchema> | null; revenue: RevenueSummary };
 

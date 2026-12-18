@@ -191,6 +191,16 @@ describe("UniversalSearchResults", () => {
     expect(onOpenJobLink).not.toHaveBeenCalled();
   });
 
+  it("links a full first page to the whole list on /jobs for the same words and place, and not a short one (#3396)", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const { unmount } = renderResults(<UniversalSearchResults state={ready({ jobs: many, location: "London" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />);
+    const all = screen.getByRole("link", { name: "See all jobs for “product designer”" });
+    expect(all.getAttribute("href")).toBe("/jobs?q=product+designer&location=London");
+    unmount();
+    renderResults(<UniversalSearchResults state={ready({ jobs: many.slice(0, 19) })} onOpenJobLink={vi.fn()} />);
+    expect(screen.queryByRole("link", { name: /See all jobs/ })).toBeNull();
+  });
+
   it("says a request goes to the company's employees as they join when it has none (D-439)", () => {
     renderResults(<UniversalSearchResults state={ready({ jobs: [job({ referrerPresence: "none" })] })} onOpenJobLink={vi.fn()} />);
     expect(screen.getByText(/Request now · goes to .+ employees as they join/)).toBeTruthy();

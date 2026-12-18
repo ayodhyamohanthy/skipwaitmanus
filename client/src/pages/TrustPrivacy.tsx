@@ -69,7 +69,7 @@ export default function TrustPrivacy() {
     </PolicySection>
 
     <PolicySection number="08" title="Retention & your rights">
-      <p>Account and referral data is kept while your account is active and as needed for fraud prevention and financial records. You can export your data or request account deletion review anytime from Settings; payment disputes follow the <Link href="/refunds" className="font-semibold text-foreground">Refunds & cancellation policy</Link>. Grievance and privacy questions: <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-foreground">{SUPPORT_EMAIL}</a>.</p>
+      <p>Account and referral data is kept while your account is active and as needed for fraud prevention and financial records. You can export your data or request account deletion review anytime from Settings; payment disputes follow the <Link href="/refunds" className="font-semibold text-g-ink">Refunds & cancellation policy</Link>. Grievance and privacy questions: <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-g-ink">{SUPPORT_EMAIL}</a>.</p>
     </PolicySection>
 
     <PolicySection number="09" title="Your account controls">

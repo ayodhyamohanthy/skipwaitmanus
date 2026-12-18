@@ -10,17 +10,15 @@ import { assertGoalPage } from "@/test/goalPageContract";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import EmailReviewAction from "../../EmailReviewAction";
 import { GOAL_PAGE } from "./GoalEmailReviewAction";
-const { authState, go, surfaces, routeToken, sentryMock } = vi.hoisted(() => ({
+const { authState, go, routeToken, sentryMock } = vi.hoisted(() => ({
   authState: { isSignedIn: true, isLoaded: true },
   go: vi.fn(),
-  surfaces: { on: new Set<string>() },
   routeToken: { value: "tok-1" },
   sentryMock: { captureClientError: vi.fn() },
 }));
 
 const getToken = vi.fn().mockResolvedValue("test-token");
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isSignedIn: authState.isSignedIn, isLoaded: authState.isLoaded, getToken }) }));
-vi.mock("@/lib/goalSurfaces", () => ({ goalSurfaceOn: (id: string) => surfaces.on.has(id) }));
 vi.mock("@/lib/sentry", async () => {
   const actual = await vi.importActual<typeof import("@/lib/sentry")>("@/lib/sentry");
   return {
@@ -38,7 +36,6 @@ const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json }
 const fail = (status: number, json: unknown) => ({ ok: false, status, json: async () => json });
 
 beforeEach(() => {
-  surfaces.on = new Set(["email-review"]);
   routeToken.value = "tok-1";
   sentryMock.captureClientError.mockClear();
 });
@@ -53,8 +50,7 @@ afterEach(() => {
 });
 
 describe("Goal /email-review entry retirement", () => {
-  it("renders the goal page directly, regardless of the local surface override", async () => {
-    surfaces.on = new Set();
+  it("renders the goal page directly", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok({ review: { ready: true } })));
     const { container } = render(<EmailReviewAction />);
     expect(await screen.findByText("PRIVATE REVIEW")).toBeTruthy();

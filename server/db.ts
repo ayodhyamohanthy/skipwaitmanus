@@ -6679,15 +6679,50 @@ export async function revokeCreditedPaymentCredits(adminUserId: number, paymentI
 
 export async function getRevenueSummary() {
   const db = await getDb();
-  if (!db) return { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], recordedAt: new Date() };
+  if (!db) return { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: summarizeBandedRevenue([]), recordedAt: new Date() };
   const credited = await db.select({ provider: paymentFulfillments.provider, currency: paymentFulfillments.currency, totalAmount: sql<number>`sum(${paymentFulfillments.amount})`, count: count() }).from(paymentFulfillments).where(eq(paymentFulfillments.status, "credited")).groupBy(paymentFulfillments.provider, paymentFulfillments.currency);
   const refunded = await db.select({ currency: paymentFulfillments.currency, totalAmount: sql<number>`sum(${paymentFulfillments.amount})`, count: count() }).from(paymentFulfillments).where(eq(paymentFulfillments.status, "refunded")).groupBy(paymentFulfillments.currency);
+  // ADMIN-revenue-banded (D-604): the live sale is banded. Fulfilled intents' expected totals are the
+  // banded revenue; no refund figure is derived here (banded refunds have no stored amount and are
+  // reconciled by the daily money check). Aggregate only: currency, kind, plan, total and count.
+  const bandedRows = await db.select({ kind: bandedCheckoutIntents.kind, planId: bandedCheckoutIntents.planId, currency: bandedCheckoutIntents.currency, totalAmount: sql<number>`sum(${bandedCheckoutIntents.expectedTotal})`, count: count() }).from(bandedCheckoutIntents).where(eq(bandedCheckoutIntents.status, "fulfilled")).groupBy(bandedCheckoutIntents.kind, bandedCheckoutIntents.planId, bandedCheckoutIntents.currency);
   const byCurrency = new Map<string, { currency: string; totalAmount: number; count: number }>();
   for (const row of credited) {
     const agg = byCurrency.get(row.currency) ?? { currency: row.currency, totalAmount: 0, count: 0 };
     agg.totalAmount += Number(row.totalAmount ?? 0); agg.count += Number(row.count ?? 0); byCurrency.set(row.currency, agg);
   }
-  return { byProvider: credited.map(row => ({ provider: row.provider, currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), totalsByCurrency: Array.from(byCurrency.values()), refundedTotalByCurrency: refunded.map(row => ({ currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), recordedAt: new Date() };
+  return { byProvider: credited.map(row => ({ provider: row.provider, currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), totalsByCurrency: Array.from(byCurrency.values()), refundedTotalByCurrency: refunded.map(row => ({ currency: row.currency, totalAmount: Number(row.totalAmount ?? 0), count: Number(row.count ?? 0) })), banded: summarizeBandedRevenue(bandedRows), recordedAt: new Date() };
+}
+
+/**
+ * ADMIN-revenue-banded (D-604): aggregate fulfilled banded checkout intents by currency, kind
+ * (plan vs extra referral) and plan. Totals only, no person or invoice data. Sorted for a stable
+ * answer: currency, then plan-first kind, then plan id.
+ */
+export function summarizeBandedRevenue(rows: ReadonlyArray<{ kind: string; planId: string | null; currency: string; totalAmount: number | string | null; count: number | string | null }>) {
+  const totalsByCurrency = new Map<string, { currency: string; totalAmount: number; count: number }>();
+  const byKind = new Map<string, { kind: string; currency: string; totalAmount: number; count: number }>();
+  const byPlan = new Map<string, { planId: string; currency: string; totalAmount: number; count: number }>();
+  for (const row of rows) {
+    const totalAmount = Number(row.totalAmount ?? 0);
+    const count = Number(row.count ?? 0);
+    const currency = totalsByCurrency.get(row.currency) ?? { currency: row.currency, totalAmount: 0, count: 0 };
+    currency.totalAmount += totalAmount; currency.count += count; totalsByCurrency.set(row.currency, currency);
+    const kindKey = `${row.kind}:${row.currency}`;
+    const kind = byKind.get(kindKey) ?? { kind: row.kind, currency: row.currency, totalAmount: 0, count: 0 };
+    kind.totalAmount += totalAmount; kind.count += count; byKind.set(kindKey, kind);
+    if (row.kind === "plan" && row.planId) {
+      const planKey = `${row.planId}:${row.currency}`;
+      const plan = byPlan.get(planKey) ?? { planId: row.planId, currency: row.currency, totalAmount: 0, count: 0 };
+      plan.totalAmount += totalAmount; plan.count += count; byPlan.set(planKey, plan);
+    }
+  }
+  const kindOrder = (kind: string) => (kind === "plan" ? 0 : kind === "referral" ? 1 : 2);
+  return {
+    totalsByCurrency: Array.from(totalsByCurrency.values()).sort((a, b) => a.currency.localeCompare(b.currency)),
+    byKind: Array.from(byKind.values()).sort((a, b) => kindOrder(a.kind) - kindOrder(b.kind) || a.currency.localeCompare(b.currency)),
+    byPlan: Array.from(byPlan.values()).sort((a, b) => a.planId.localeCompare(b.planId) || a.currency.localeCompare(b.currency)),
+  };
 }
 
 export type ChargebeeRefundOutcome =
