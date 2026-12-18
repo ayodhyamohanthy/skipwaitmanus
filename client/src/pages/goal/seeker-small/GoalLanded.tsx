@@ -10,6 +10,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { THANK_YOU_MAX_LENGTH, type LandedJourneyRequest, type PayForwardChoice } from "@shared/landedJourney";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import PayForwardInsiderCard from "./PayForwardInsiderCard";
 
 /**
  * Goal /landed (D-048-p3-seeker-small, dark): one task at a time - celebrate,
@@ -136,8 +137,9 @@ export default function GoalLanded() {
         <span>{payForward === "later" ? "No reminders from us. Verify whenever you are ready." : "Verify your new work email whenever you are ready."}</span></p>
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <GoalButton variant="primary" asChild><Link href="/verify">Verify work email</Link></GoalButton>
-        <GoalButton variant="ghost" asChild><Link href="/requests">Close my other referral requests</Link></GoalButton>
+        <GoalButton variant="ghost" asChild className="max-gdesk:h-auto max-gdesk:whitespace-normal max-gdesk:py-2.5 max-gdesk:text-left"><Link href="/requests">Close my other referral requests</Link></GoalButton>
       </div>
+      {payForward === "yes" ? <PayForwardInsiderCard requestId={hire.id} companyName={company} /> : null}
     </section> : null}
   </>);
 }
