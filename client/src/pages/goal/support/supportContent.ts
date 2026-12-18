@@ -53,8 +53,8 @@ export const HELP_ANSWERS: ReadonlyArray<HelpAnswer> = [
   { category: "Plans & referrals", question: "Do unused referrals expire or carry over?", answer: [
     PAID_CREDITS_NEVER_EXPIRE ? "Referrals you buy never expire." : null,
     FREE_ALLOWANCE_NO_CARRY_FORWARD
-      ? "Referrals included in a monthly plan last for that billing month, and your free referrals for that calendar month; unused ones don't carry forward."
-      : "Referrals included in a monthly plan last for that billing month; unused ones don't carry forward.",
+      ? "Referrals your plan includes last for that billing month, and your free referrals for that calendar month; unused ones don't carry forward."
+      : "Referrals your plan includes last for that billing month; unused ones don't carry forward.",
     "On an older plan you still subscribe to, unused included referrals carry over only while that same subscription continues, and for no longer than that plan allows.",
   ].filter(Boolean).join(" ") },
   { category: "Plans & referrals", question: "Does paying move me up the queue?", answer: "Never. Every referral request is shown on equal terms." },

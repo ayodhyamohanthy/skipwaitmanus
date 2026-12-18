@@ -918,7 +918,7 @@ describe("HELP-plan-carryover-truth: the plans answer is true today, in referral
     fireEvent.click(screen.getByRole("button", { name: QUESTION }));
     const answer = screen.getByText(/don't carry forward/).textContent ?? "";
     expect(answer.includes("Referrals you buy never expire.")).toBe(PAID_CREDITS_NEVER_EXPIRE);
-    expect(answer).toMatch(/Referrals included in a monthly plan last for that billing month/);
+    expect(answer).toMatch(/Referrals your plan includes last for that billing month/);
     expect(/your free referrals/.test(answer)).toBe(FREE_ALLOWANCE_NO_CARRY_FORWARD);
     expect(answer).toMatch(/older plan .* only while that same subscription continues/);
     expect(answer).not.toMatch(/credit/i);

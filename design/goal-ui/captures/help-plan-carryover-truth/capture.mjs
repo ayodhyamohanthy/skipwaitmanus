@@ -3,6 +3,9 @@
 // backend and no account is used. Run a local client, for example
 //   node node_modules/vite/bin/vite.js --port 5199 --strictPort
 // then: node design/goal-ui/captures/help-plan-carryover-truth/capture.mjs
+// With CAPTURE_PLAIN_BASE set to a static server over a production build's dist/public
+// (python3 -m http.server 5198 -d dist/public), it also captures help.html and support.html
+// with JavaScript off: what an agent or a no-script browser reads.
 // Output: <scenario>-<width>.png (whole page; help-plans-answer is the viewport) and manifest.json. The script
 // fails if the visible text of /help (every answer opened in turn) or /support says "credit".
 import { createRequire } from "node:module";
@@ -13,6 +16,7 @@ import assert from "node:assert/strict";
 const require = createRequire(new URL("../../../../package.json", import.meta.url));
 const { chromium } = require("playwright");
 const BASE = process.env.CAPTURE_BASE || "http://localhost:5199";
+const PLAIN_BASE = process.env.CAPTURE_PLAIN_BASE || "";
 const out = new URL("./", import.meta.url);
 const QUESTION = "Do unused referrals expire or carry over?";
 const commit = execFileSync("git", ["rev-parse", "--short=9", "HEAD"]).toString().trim();
@@ -72,6 +76,26 @@ try {
     assert.ok(noHorizontalScroll, `horizontal scroll at ${width}`);
     assert.deepEqual(errors, []);
     await context.close();
+  }
+  if (PLAIN_BASE) {
+    manifest.plain = [];
+    for (const width of [1280, 390]) {
+      const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width, height: width === 390 ? 844 : 900 }, colorScheme: "light", locale: "en-US" });
+      const page = await context.newPage();
+      const row = { width };
+      for (const name of ["help", "support"]) {
+        await page.goto(`${PLAIN_BASE}/${name}.html`, { waitUntil: "load" });
+        const text = await page.locator("body").innerText();
+        const html = await page.content();
+        row[`${name}CreditMatches`] = /credit/i.test(text) ? 1 : 0;
+        if (name === "help") row.helpCarryAnswerInHtml = html.includes("unused ones don&#39;t carry forward") || html.includes("unused ones don't carry forward");
+        await page.screenshot({ path: new URL(`${name}-plain-${width}.png`, out).pathname, fullPage: true });
+        assert.ok(!/credit/i.test(text), `${name}.html shows "credit" at ${width}`);
+      }
+      assert.ok(row.helpCarryAnswerInHtml, "help.html lacks the carry-over answer");
+      manifest.plain.push(row);
+      await context.close();
+    }
   }
 } finally {
   await browser.close();

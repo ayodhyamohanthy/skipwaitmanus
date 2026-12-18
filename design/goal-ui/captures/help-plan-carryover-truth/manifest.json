@@ -1,11 +1,11 @@
 {
-  "commit": "ca0b168bd",
+  "commit": "4294c3900",
   "base": "http://localhost:5199",
-  "capturedAt": "2026-12-18T07:35:23.263Z",
+  "capturedAt": "2026-12-18T07:38:25.042Z",
   "scenarios": [
     {
       "width": 1280,
-      "helpAnswer": "Referrals you buy never expire. Referrals included in a monthly plan last for that billing month, and your free referrals for that calendar month; unused ones don't carry forward. On an older plan you still subscribe to, unused included referrals carry over only while that same subscription continues, and for no longer than that plan allows.",
+      "helpAnswer": "Referrals you buy never expire. Referrals your plan includes last for that billing month, and your free referrals for that calendar month; unused ones don't carry forward. On an older plan you still subscribe to, unused included referrals carry over only while that same subscription continues, and for no longer than that plan allows.",
       "helpCreditMatches": 0,
       "supportCreditMatches": 0,
       "premiumLinks": [
@@ -17,7 +17,7 @@
     },
     {
       "width": 390,
-      "helpAnswer": "Referrals you buy never expire. Referrals included in a monthly plan last for that billing month, and your free referrals for that calendar month; unused ones don't carry forward. On an older plan you still subscribe to, unused included referrals carry over only while that same subscription continues, and for no longer than that plan allows.",
+      "helpAnswer": "Referrals you buy never expire. Referrals your plan includes last for that billing month, and your free referrals for that calendar month; unused ones don't carry forward. On an older plan you still subscribe to, unused included referrals carry over only while that same subscription continues, and for no longer than that plan allows.",
       "helpCreditMatches": 0,
       "supportCreditMatches": 0,
       "premiumLinks": [
@@ -26,6 +26,20 @@
       ],
       "noHorizontalScroll": true,
       "pageErrors": []
+    }
+  ],
+  "plain": [
+    {
+      "width": 1280,
+      "helpCreditMatches": 0,
+      "helpCarryAnswerInHtml": true,
+      "supportCreditMatches": 0
+    },
+    {
+      "width": 390,
+      "helpCreditMatches": 0,
+      "helpCarryAnswerInHtml": true,
+      "supportCreditMatches": 0
     }
   ]
 }
