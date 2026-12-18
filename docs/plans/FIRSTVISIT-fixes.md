@@ -124,7 +124,7 @@ The queue now follows this order after the fix-now rows. Existing rows were move
 3. **Who do you already know?** `WARM-ui`, `WARM-path-finder` moved up, then `WARM-sources` (architect): add college and past-employer matches next to LinkedIn connections, same on-device privacy rule. Packet: [`WARM-sources.md`](WARM-sources.md) (build row `WARM-sources`, release row `WARM-sources-release`; D-566).
 4. **Surface the AI already built.** `SKIPPY-surface`: link Skippy from the seeker's main screens and turn assistant access on, after its release gates pass (D-201) and `OPS-ai-model-on`.
 5. **Public proof.** `OUTCOME-*` moved up, then `PROOF-public`: accept rate, response time, referrals completed and consented stories, each with its live source and date (D-088) and k-anonymity floors (D-426).
-6. **Evidence for vouching.** `VOUCH-evidence` (architect): verified past employers (D-057), work samples (existing pinned work), an AI brief of résumé against job, an optional short intro call.
+6. **Evidence for vouching.** `VOUCH-evidence`: verified past employers (D-057), work samples (existing pinned work), an AI brief of résumé against job, an optional short intro call. Packet: [`VOUCH-evidence.md`](VOUCH-evidence.md) (build rows `VOUCH-contracts`, `VOUCH-storage`, `VOUCH-backend`, `VOUCH-ui`, retained release `VOUCH-evidence`; D-571).
 7. **Alerts beyond email.** `PUSH-*` stays; `ALERTS-channels` (architect): Slack/Teams and WhatsApp. WhatsApp's business API is paid, so its spend goes to the owner (D-031, D-428).
 8. **Employers pay, seekers don't.** Not a row: it reverses frozen seeker pricing (D-219) and sells to employers, both owner-reserved. Owner question below.
 
