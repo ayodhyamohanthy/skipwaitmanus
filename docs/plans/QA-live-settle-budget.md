@@ -5,7 +5,7 @@
 | Task / tier | `QA-live-settle-budget` / Tier 2 |
 | Lane / branch | `qa-live-settle-budget` / `agent/queue/qa-live-settle-budget` |
 | Depends on | none (`QA-live-deploy-settle` merged as PR #3301, `b33402b46`) |
-| Checked | main `159e17651`, D-590 |
+| Checked | main `159e17651`, D-591 |
 
 ## Why
 
