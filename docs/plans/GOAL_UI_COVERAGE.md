@@ -139,6 +139,8 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/wall` | `pages/OpportunityWall` | `D-048-p3-discovery` | D-048-p3-discovery: to be added by its lane packet |
 | `/referrer/wall-link` | `goal/wall-link/GoalWallLink` | `WALL-referrer-link` | WALL-referrer-link: opt-in public link settings (D-568) |
 | `/w/:token` | `goal/wall-link/GoalWallReferrerLinkPublic` | `WALL-referrer-link` | WALL-referrer-link: public referrals page (D-568) |
+| `/verified-history` | `pages/goal/verified-history/GoalVerifiedHistory` | `VERIFIED-history` | VERIFIED-history: goal-native from the start (D-553; `assertGoalPage` in `verifiedHistory.test.tsx`); private history, revocable expiring share link, loading/empty/error/offline states |
+| `/history/:token` | `pages/goal/verified-history/GoalVerifiedHistoryPublic` | `VERIFIED-history` | VERIFIED-history: public page showing only employer names and verified date ranges (D-553) |
 | `/jobs` | `pages/JobExplorer` | `D-048-p3-discovery` | D-048-p3-discovery: to be added by its lane packet |
 | `/employer` | `pages/EmployerDashboard` | `D-048-p3-employer` | D-048-p3-employer: to be added by its lane packet |
 | `/employer/talent` | `pages/TalentDiscovery` | `D-048-p3-employer-talent` | D-048-p3-employer-talent: to be added by its lane packet |

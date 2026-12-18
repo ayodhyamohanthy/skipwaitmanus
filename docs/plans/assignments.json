@@ -24274,7 +24274,8 @@
         "shared/telemetryScrub.test.ts",
         "functions/_middleware.ts",
         "docs/plans/GOAL_UI_COVERAGE.md",
-        "docs/SYSTEM_MAP.md"
+        "docs/SYSTEM_MAP.md",
+        "design/goal-ui/captures/verified-history/"
       ],
       "note": "D-553, packet docs/plans/DESK-strategy.md. Built on D-057 continuity. Share link shows employer names and verified date ranges only (no email, colleagues, requests or outcomes); revocable, expiring, person-created. Login rule, referrer surfaces and privacy floors unchanged. Contract, privacy and cross-user tests, 1280/390 captures and live check (D-547)."
     },

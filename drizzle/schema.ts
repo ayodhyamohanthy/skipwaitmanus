@@ -1736,6 +1736,26 @@ export const wallReferrerLinks = mysqlTable("wallReferrerLinks", {
   revokedAt: timestamp("revokedAt"),
 }, table => [uniqueIndex("wall_referrer_links_referrer_unique").on(table.referrerId), uniqueIndex("wall_referrer_links_token_unique").on(table.token), index("wall_referrer_links_public_idx").on(table.token, table.isActive)]);
 
+// VERIFIED-history (D-553): one opt-in, revocable, expiring share link per account showing
+// only the employer names and verified date ranges from the person's work-email proofs.
+// Off by default; a revoked or expired link stops working at once and a new link gets a
+// fresh token. Never holds an email, domain, person name, count or outcome; privacy erasure
+// deletes the row with the account. Every timestamp is application-supplied.
+export const verifiedHistoryLinks = mysqlTable("verifiedHistoryLinks", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  token: varchar("token", { length: 32 }).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+  revokedAt: datetime("revokedAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("verified_history_links_user_unique").on(table.userId),
+  uniqueIndex("verified_history_links_token_unique").on(table.token),
+  index("verified_history_links_public_idx").on(table.token, table.revokedAt, table.expiresAt),
+  check("verified_history_links_token_ck", sql`REGEXP_LIKE(token, '^[a-f0-9]{32}$', 'c')`),
+  check("verified_history_links_time_ck", sql`expiresAt > createdAt AND (revokedAt IS NULL OR revokedAt >= createdAt)`),
+]);
+
 export const userFollows = mysqlTable("userFollows", {
   id: int("id").autoincrement().primaryKey(),
   followerUserId: int("followerUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
