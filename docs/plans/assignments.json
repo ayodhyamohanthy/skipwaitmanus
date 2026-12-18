@@ -21251,7 +21251,7 @@
       "tier": 1,
       "lane": "clarify-backend",
       "branch": "agent/queue/clarify-backend",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [
         "CLARIFY-contracts",

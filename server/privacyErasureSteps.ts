@@ -12,7 +12,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
   accountPreferences, askDrafts, assistantConnections, assistantTokens, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
   feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
-  referralProofLinks, referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, wallReferrerLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts,
+  preAcceptQuestionOutbox, preAcceptQuestions, referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts, referralProofLinks, wallReferrerLinks,
   userFeedback, userFollows, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
   webPushSubscriptions, workEmailOtpReceipts,
 } from "../drizzle/schema";
@@ -391,6 +391,18 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
             inArray(supplyRewardGrants.joinerUserId, owned),
             ...(personIds.length ? [inArray(supplyRewardGrants.inviterCanonicalPersonId, personIds), inArray(supplyRewardGrants.joinerCanonicalPersonId, personIds)] : []),
           )),
+          // D-475 (CLARIFY-backend): remove every exchange where either canonical owner is erased; its
+          // outbox rows cascade from the exchange in MySQL (explicit child-first here too).
+          ...(personIds.length ? await (async () => {
+            const exchanges = await tx.select({ questionId: preAcceptQuestions.questionId }).from(preAcceptQuestions)
+              .where(or(inArray(preAcceptQuestions.referrerCanonicalPersonId, personIds), inArray(preAcceptQuestions.seekerCanonicalPersonId, personIds)));
+            const questionIds = exchanges.map((row: { questionId: string }) => row.questionId);
+            if (!questionIds.length) return [];
+            return [
+              await tx.delete(preAcceptQuestionOutbox).where(inArray(preAcceptQuestionOutbox.questionId, questionIds)),
+              await tx.delete(preAcceptQuestions).where(inArray(preAcceptQuestions.questionId, questionIds)),
+            ];
+          })() : []),
           // D-179/D-475: proof receipts are bound to the erased person's referral requests; remove them
           // with the profile data. No ledger, transition or request row is touched.
           ...(await (async () => {
