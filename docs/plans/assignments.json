@@ -25665,6 +25665,26 @@
       ],
       "note": "Main CI run 50284683329 (95bc74cf1) failed unit shard 2/3 at installBar.test.tsx:270: trackClarityEvent('install_bar_shown') was asserted right after findByRole found the bar, before the passive useEffect; the test passes locally 17/17 including eight parallel runs. Previous green main run 50281549350 was on 163136fd4 and the only commits between are docs-only PR #3254. Fix on the picker red-main lock branch, PR #3261: the assertion waits for the passive effect with waitFor; test-only, no product code. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-0162-deploy-owned was; no owner-direct label or bypass. After merging moved main 8bd500659, 0173's strict gate failed e2e (ERROR 3141 at line 171) because the PR merge-base schema now carries the four vouch tables; the same PR adds them to DEPLOY_OWNED_TABLES (BUG-2366, as 0162 was) with the e2eServerBase and migrationGateCleanup pins, and accepts the backticked table names that pin's reader now parses.",
       "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-company-fresh-reread.md",
+      "syncedTo": "D-580",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEO-company-fresh-reread",
+      "title": "Company SEO pages re-read one stale board on page open instead of answering 503 (issue #2912, D-452 (8))",
+      "lane": "seo-company-fresh-reread",
+      "branch": "agent/queue/seo-company-fresh-reread",
+      "owns": [
+        "server/companySeoSources.ts",
+        "server/companySeoSources.test.ts",
+        "docs/plans/SEO-company-fresh-reread.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-580 CEO review (issue #2912): 12 of 254 live company pages answer 503 unavailable because readDirectory fails closed stale_source past 5h55m and only Ashby re-reads on open. Apply D-452 (8) to every supported provider: one existing guarded catalog.readFresh(source) on page open when the stored copy is too old to publish, answer from the fresh normalized jobs, keep the fresh-copy fast path and the existing 503 when the read fails. Red-first tests in server/companySeoSources.test.ts; reuse PR #2915 diff, do not land #2915; live readback before issue closes; no schema, switch, dependency, price, money, login, identity, privacy or legal change."
     }
   ]
 }
