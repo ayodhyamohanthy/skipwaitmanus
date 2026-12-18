@@ -15,6 +15,6 @@ Reproduce: `pnpm build && node design/goal-ui/captures/refer-handoff/capture.mjs
 
 `results.json`: 8/8 screens at 1280 and 390 with `errors: []`, `unmocked: []`, and `scrollWidth === clientWidth` (zero horizontal overflow).
 
-Focused tests at the same source state: `server/referHandoffRoutes.test.ts` (27, cross-user, privacy, blocks, employment, cap, replay, money unchanged), `server/referrerSessionGate.test.ts` (77, `POST /api/referrer/handoff` gated), `client/src/components/referrer/claimedReview.test.tsx` (10, mount switch/rollback, one operation id, confirmation, refusal), `client/src/components/referrer-review/handoff.test.tsx` (8), `shared/referHandoff.test.ts` (15), `client/src/components/goal/goalBoundary.test.ts` and `scripts/goalUiCoverage.test.ts`.
+Focused tests at the same source state: `server/referHandoffRoutes.test.ts` (27, cross-user, privacy, blocks, employment, cap, replay, money unchanged), `server/referrerSessionGate.test.ts` (77, `POST /api/referrer/handoff` gated), `client/src/components/referrer/claimedReview.test.tsx` (14, mount switch/rollback, one operation id, confirmation, refusal), `client/src/components/referrer-review/handoff.test.tsx` (8), `shared/referHandoff.test.ts` (15), `client/src/components/goal/goalBoundary.test.ts` and `scripts/goalUiCoverage.test.ts` — 148 focused tests across the seven files.
 
 Unverified until deploy: the live D-393 sandbox journey (sender hands off, colleague sees the notice and decides, no money changes) and the canonical exact-release check; both follow the deployed merge (D-547).
