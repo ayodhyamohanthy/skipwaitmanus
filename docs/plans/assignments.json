@@ -4445,7 +4445,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/VOUCH-evidence.md",
       "syncedTo": "D-572",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-ui",
       "title": "VOUCH-evidence UI: Settings verified-employers verify/list/remove, send-step evidence choices with honest AI consent, shared VouchEvidence section on queue detail and claimed review, Suggest a 15-min call draft button in accepted conversations (D-572)",
