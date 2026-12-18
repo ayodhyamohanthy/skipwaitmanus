@@ -173,6 +173,28 @@ export function hasEligibleEmailField(): boolean {
   });
 }
 
+/**
+ * Issue #3148: the sign-in page renders its email field a moment after the prompt starts. A device
+ * with a saved passkey waits briefly for that field before choosing; deciding at once sent a slow
+ * render to Google One Tap on top of the page's own passkey autofill.
+ */
+export const PASSKEY_FIELD_WAIT_MS = 1_500;
+const PASSKEY_FIELD_POLL_MS = 50;
+
+export async function waitForEligibleEmailField(timeoutMs: number = PASSKEY_FIELD_WAIT_MS): Promise<boolean> {
+  const deadline = Date.now() + Math.max(0, timeoutMs);
+  while (!hasEligibleEmailField()) {
+    if (Date.now() >= deadline) return false;
+    await new Promise(resolve => setTimeout(resolve, PASSKEY_FIELD_POLL_MS));
+  }
+  return true;
+}
+
+/** A sign-in form that runs its own passkey autofill (`PasskeyAutofill`) marks itself (issue #3148). */
+export function pageOffersPasskeyAutofill(root: ParentNode | null = typeof document === "undefined" ? null : document): boolean {
+  return Boolean(root?.querySelector("[data-passkey-autofill]"));
+}
+
 async function attemptConditionalPasskey(returnTo: string, storage: DevicePromptStorage, now: () => number, plane: "seeker" | "referrer" = "seeker"): Promise<PasskeyOutcome> {
   if (typeof navigator === "undefined" || !navigator.credentials?.get || typeof document === "undefined") return "unavailable";
   const field = Array.from(document.querySelectorAll<HTMLInputElement>("input")).find(input =>
@@ -321,6 +343,8 @@ export type DeviceAutoPromptRunInput = {
   enabled?: () => Promise<boolean>;
   passkeyHint?: () => boolean;
   passkeySupported?: () => boolean;
+  /** How long a passkey device waits for an email field before choosing (issue #3148). */
+  emailFieldWaitMs?: number;
   runPasskey?: (returnTo: string, storage: DevicePromptStorage, now: () => number) => Promise<PasskeyOutcome>;
   runGoogle?: (returnTo: string, storage: DevicePromptStorage, options: GoogleOneTapOptions) => Promise<void>;
   /** Whether the server can issue a One Tap nonce; defaults to the last availability answer. */
@@ -356,7 +380,9 @@ export async function maybeRunDeviceAutoPrompt(input: DeviceAutoPromptRunInput):
     return "attempted";
   }
   const supported = (input.passkeySupported ?? browserSupportsWebAuthn)();
-  if (supported && (input.passkeyHint ?? hasPasskeyHint)() && hasEligibleEmailField()) {
+  if (supported && (input.passkeyHint ?? hasPasskeyHint)() && await waitForEligibleEmailField(input.emailFieldWaitMs)) {
+    // The page already offers the saved passkey in its email field; a second request would race it.
+    if (pageOffersPasskeyAutofill()) return "attempted";
     // Conditional UI stays open until the person picks a saved passkey; it must not block other sign-in paths.
     // A cancellation is not an explicit close of a prompt, so it never starts the 14-day quiet.
     void runPasskey(returnTo, storage, now).catch(() => {});

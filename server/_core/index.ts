@@ -62,6 +62,7 @@ import { registerOpenToReferralsInterestRoutes } from "../openToReferralsInteres
 import { registerTwoSidedScoringRoutes } from "../twoSidedScoringRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
+import { registerReferralProofRoutes } from "../referralProofRoutes";
 import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } from "../seekerJobAlertsRoutes";
 import { registerSeekerRadarRoutes } from "../seekerRadarRoutes";
 import { requestShareActivityRow } from "../requestSharing";
@@ -80,6 +81,7 @@ import { registerOpenToReferralsReferrerRoutes } from "../openToReferralsReferre
 import { registerWallCareersPicksRoutes } from "../wallCareersPicksRoutes";
 import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
+import { registerWallReferrerLinkRoutes } from "../wallReferrerLinkRoutes";
 import { registerWallJobMarkerRoutes } from "../wallJobMarker";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
@@ -155,6 +157,7 @@ import { registerPasskeyLoginRoutes } from "./passkeyLogin";
 import { registerReferrerPasskeyLoginRoutes } from "./passkeyReferrer";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
 import { registerReferrerRecordRoutes } from "../referrerRecordRoutes";
+import { registerGivingCardRoutes } from "../givingCardRoutes";
 import { registerFitPacketRoutes } from "../fitPacket";
 import { registerPitchCardRoutes } from "../pitchCardRoutes";
 import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
@@ -330,6 +333,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerReferrerStepUpRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // RECORD-referrer-home (D-552): the referrer's private record, guarded by the session gate above.
   registerReferrerRecordRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // GIVING-card (D-557): the referrer's opt-in public giving card, off by default and revocable.
+  registerGivingCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match.
   registerFitPacketRoutes(app, { resolveIdentity });
   // PITCH-card (D-556): the signed-in seeker's real profile facts for prefilling their pitch card.
@@ -360,6 +365,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerPublicProofRoutes(app, {});
   registerReferralDrivesRoutes(app, { resolveIdentity });
   registerReferralCirclesRoutes(app, { resolveIdentity });
+  // REFERRAL-proof-link (D-556, D-558, D-569): participant list/create/consent/revoke and the
+  // token-only public proof read; the token is never proof and every read re-checks eligibility.
+  registerReferralProofRoutes(app, { resolveIdentity });
   registerStorageProxy(app);
   registerDbDocumentRoute(app, { resolveIdentity });
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.
@@ -379,6 +387,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerCompanyDirectoryRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, reachWitness });
   // WALL-job-marker (D-568): public batch read of which job posting links have a live verified-employee post.
   registerWallJobMarkerRoutes(app);
+  // WALL-referrer-link (D-568 (3)(c), (4)): opt-in revocable public link per referrer and its public read.
+  registerWallReferrerLinkRoutes(app, { resolveIdentity });
   registerSimilarCompaniesRoutes(app);
   // D-099 slice A (D-374): referral-bonus data, admin entry and reports; 404 while BONUS_PAGES_ENABLED is off.
   registerReferralBonusRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });

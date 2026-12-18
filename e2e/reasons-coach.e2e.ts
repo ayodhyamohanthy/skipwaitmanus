@@ -138,6 +138,9 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     if (url.pathname === "/api/auth/passkey/list") return json(200, { passkeys: [] });
     // CIRCLE-release (D-565): the composer's circle coverage reads the seeker's circles; this seeker is in none.
     if (url.pathname === "/api/circles" && method === "GET") return json(200, { circles: [] });
+    // OPEN-release: the sent state offers "Open to referrals"; this seeker has not opted in.
+    if (url.pathname === "/api/open-referrals/seeker/state" && method === "GET") return json(200, { consent: false });
+    if (url.pathname === "/api/open-referrals/seeker/options" && method === "GET") return json(200, { companies: [{ slug: "wipro", name: "Wipro" }], roles: [], page: 0, hasMore: false });
     state.unmocked.push(`${method} ${url.pathname}`);
     return json(404, { error: "Fixture route not provided" });
   });

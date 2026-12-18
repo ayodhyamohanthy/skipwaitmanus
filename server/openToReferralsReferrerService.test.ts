@@ -329,11 +329,13 @@ describe("OPEN referrer cards: privacy gates, k-anonymity and the D-471 ceiling"
     expect(codeRequired).toBe("denied");
   });
 
-  it("keeps the production switch off, defaulting to denied without opening a transaction", async () => {
-    const { h, serviceWith } = harness(3);
-    const off = serviceWith({ enabled: undefined });
+  it("is released on by default and the rollback switch denies without opening a transaction", async () => {
+    const released = harness(3);
+    expect((await released.serviceWith({ enabled: undefined }).cards(VIEWER, {})).state).toBe("ok");
+    const closed = harness(3);
+    const off = closed.serviceWith({ enabled: () => false });
     expect((await off.cards(VIEWER, {})).state).toBe("denied");
-    expect(h.transactions).toBe(0);
+    expect(closed.h.transactions).toBe(0);
   });
 
   it("excludes sandbox and operator viewers", async () => {
