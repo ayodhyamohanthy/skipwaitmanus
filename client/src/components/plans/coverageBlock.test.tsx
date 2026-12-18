@@ -47,7 +47,7 @@ describe("CoverageBlock reads only the seeker's own requests", () => {
   it("never requests the company directory", async () => {
     const urls = stubFetch([{ id: 1, companyDomain: "acme.com", companyName: "Acme", status: "pending", waitingForCoverage: true, queueStatus: "waiting_for_coverage" }]);
     renderBlock();
-    expect(await screen.findByText(/Where your asks stand/)).toBeTruthy();
+    expect(await screen.findByText(/Where your referral requests stand/)).toBeTruthy();
     expect(urls.some(url => url.startsWith("/api/company-referrals/mine"))).toBe(true);
     expect(urls.filter(url => url.startsWith("/api/companies"))).toEqual([]);
   });
@@ -68,7 +68,7 @@ describe("CoverageBlock reads only the seeker's own requests", () => {
       { id: 3, companyDomain: "initech.com", companyName: "Initech", status: "pending", waitingForCoverage: false, queueStatus: "available_for_review" },
     ]);
     renderBlock();
-    expect(await screen.findByText(/Where your asks stand/)).toBeTruthy();
+    expect(await screen.findByText(/Where your referral requests stand/)).toBeTruthy();
     const rows = screen.getAllByRole("listitem").map(item => item.textContent);
     expect(rows).toEqual([`AAcme${WAITING}`, `GGlobex${HELD}`, `IInitech${VISIBLE}`]);
   });
@@ -79,7 +79,7 @@ describe("CoverageBlock reads only the seeker's own requests", () => {
       { id: 5, companyDomain: "globex.com", companyName: "Globex", status: "pending", waitingForCoverage: true, queueStatus: null },
     ]);
     renderBlock();
-    expect(await screen.findByText(/Where your asks stand/)).toBeTruthy();
+    expect(await screen.findByText(/Where your referral requests stand/)).toBeTruthy();
     const rows = screen.getAllByRole("listitem").map(item => item.textContent);
     expect(rows).toEqual([`AAcme${VISIBLE}`, `GGlobex${WAITING}`]);
   });
@@ -90,7 +90,7 @@ describe("CoverageBlock reads only the seeker's own requests", () => {
       { id: 7, companyDomain: "globex.com", companyName: "Globex", status: "pending", waitingForCoverage: true, queueStatus: "waiting_for_coverage" },
     ]);
     renderBlock();
-    expect(await screen.findByText(/Where your asks stand/)).toBeTruthy();
+    expect(await screen.findByText(/Where your referral requests stand/)).toBeTruthy();
     expect(screen.getAllByRole("listitem").map(item => item.textContent)).toEqual([`GGlobex${WAITING}`]);
   });
 });

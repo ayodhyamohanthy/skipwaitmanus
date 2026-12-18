@@ -65,7 +65,8 @@ Skippy, the plans coverage block or the assistant/MCP strings. Copy only: no pro
 `client/src/components/plans/coverageBlock.test.tsx`, `client/src/components/assistants/format.ts`,
 `client/src/components/assistants/format.test.ts`, `client/src/components/developers/mcpTools.ts`,
 `client/src/components/developers/mcpTools.test.ts`, `client/src/pages/explore/ask.pinnedWork.test.tsx`,
-`client/src/pages/plans.goLive.test.tsx`, `docs/plans/COPY-referral-words.md`
+`client/src/pages/plans.goLive.test.tsx`, `design/goal-ui/captures/copy-referral-words/**`,
+`docs/plans/COPY-referral-words.md`
 
 (`client/src/pages/Ask.tsx` stays in `FIRSTVISIT-polish`'s owns.)
 

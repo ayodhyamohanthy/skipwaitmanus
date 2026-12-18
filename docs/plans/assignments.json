@@ -25145,7 +25145,8 @@
         "client/src/components/developers/mcpTools.test.ts",
         "docs/plans/COPY-referral-words.md",
         "client/src/pages/explore/ask.pinnedWork.test.tsx",
-        "client/src/pages/plans.goLive.test.tsx"
+        "client/src/pages/plans.goLive.test.tsx",
+        "design/goal-ui/captures/copy-referral-words/**"
       ],
       "note": "D-554 (D-173, D-180, D-153; synced to D-569). Live phone 393x852 on 17 Dec 2026: /explore 'You see their answer in My asks.' against its 'My referrals' nav; /ask 'this ask'/'travel with this ask'/'your next ask' before pay; /skippy 'Use it for this ask' and 'Track it under My asks'; plans coverage block 'see this ask'; assistant/MCP 'Drafted an ask'/'attach to an ask'. Replace the noun ask with referral request and My asks with My referrals; keep asking verbs (D-562 makes 'Ask for a referral' the one job-row action), internal identifiers and the Ask.tsx sent copy (owned by FIRSTVISIT-polish, shared file D-309/D-314). Update copy pins red-first; no money/price/legal/login/privacy/identity/route/switch/dependency change and no referral promise (D-323). Live proof after deploy."
     },
