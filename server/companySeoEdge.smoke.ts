@@ -185,11 +185,13 @@ async function main(): Promise<void> {
     );
     assert(openingResponse.status === 200, `opening-only pass-through expected 200, got ${openingResponse.status}`);
     assert((await openingResponse.text()) === SHELL, "opening-only page must pass through to Pages unchanged");
-    assert(containerSeen.length === 2
-      && containerSeen[0].path === "/api/company-seo/directory/reviewer"
-      && containerSeen[1].path === "/api/companies/reviewer", "container must read the directory answer and then the public company gate once");
+    const openingContainerPaths = containerSeen.map(seen => seen.path);
+    const openingPagePaths = pagesSeen.map(seen => seen.path);
+    assert(openingContainerPaths.length === 2
+      && openingContainerPaths[0] === "/api/company-seo/directory/reviewer"
+      && openingContainerPaths[1] === "/api/companies/reviewer", "container must read the directory answer and then the public company gate once");
     assert(containerSeen.every(seen => seen.cookie === undefined && seen.authorization === undefined), "container requests leaked credentials");
-    assert(pagesSeen.length === 1 && pagesSeen[0].path === "/explore/reviewer" && pagesSeen[0].method === "GET", "Pages must receive the opening-only page request unchanged");
+    assert(pagesSeen.length === 1 && openingPagePaths[0] === "/explore/reviewer" && pagesSeen[0].method === "GET", "Pages must receive the opening-only page request unchanged");
     console.log("PASS unlisted opening page: directory 404 -> public company gate 200 -> Pages passthrough, credentials stripped");
 
     containerSeen.length = 0;
