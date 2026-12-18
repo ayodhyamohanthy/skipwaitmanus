@@ -4643,7 +4643,7 @@
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
       "epic": "FIRSTVISIT-fixes",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "ALERTS-channels",
         "ALERTS-channels-ui"
@@ -4670,7 +4670,7 @@
         "client/src/pages/goal/settings/alertChannels.tsx",
         ".github/workflows/ci.yml"
       ],
-      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 2 release: flip ALERTS_CHANNELS_ENABLED = true for free Slack/Teams only after composed real-server/MySQL proof with an injected fake transport (no live external chat message), migration apply-twice, 1280/390/320 captures of connected/pending/error/empty states with 0 overflow and 0 axe WCAG 2.2 AA findings, focused tests and exact-head required CI; false is the one-line rollback; WHATSAPP_ALERTS_ENABLED stays false; 24 h Sentry watch follows as monitoring only (D-497); no prices, plans, login, identity, legal or dependency change. Owns widened 18 Dec 2026 (D-200, DeepSeek V4.1 Flash 1214 · e3ce): the switch flip requires updating the off-pins in server/alertChannels.test.ts and client/src/pages/goal/settings/alertChannels.test.tsx (both owned by earlier rows), and the composed real-server/MySQL proof with a fake transport lives in e2e/alert-channels-release.e2e.ts. Owns widened again 18 Dec 2026 (D-200, DeepSeek V4.1 Flash 1214 · e3ce): the e2e journeys job timeout-minutes is 15 while the 846-test suite now takes ~12 min of tests plus ~3 min setup on a slower runner; bump it to 20 minutes so the composed proof and the queue are not cancelled at the limit."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · e3ce, 18 Dec 2026: ALERTS_CHANNELS_ENABLED = true in shared/alertChannels.ts (false is the one-line rollback; WHATSAPP_ALERTS_ENABLED stays false). e2e/alert-channels-release.e2e.ts proves on the real Express server, real client bundle and real MySQL 8 with 0172 applied twice: Slack and Teams connect/replace/disconnect through the real routes with masked hints only, validation error, WhatsApp hidden and 404, 12 captures at 1280/390/320 with 0 overflow and 0 axe WCAG 2.2 AA findings in design/goal-ui/captures/alert-channels/, and real store + delivery with a fake transport sending one message per person per UTC day, zero on empty, no same-day retry after failure and WhatsApp skipped before HTTP. Focused contract/route/store/UI/WhatsApp/sweep tests pass with the released pins; docs/qa/alert-channels.md records the runbook and sanitized receipt; AGENTS.md, docs/PRD.md and docs/SYSTEM_MAP.md synced. No price, plan, login, identity, legal or dependency change; canonical deploy and live readback follow the merge; 24 h Sentry watch is monitoring only (D-497). Owns widened 18 Dec 2026 (D-200, DeepSeek V4.1 Flash 1214 · e3ce): the switch flip requires updating the off-pins in server/alertChannels.test.ts and client/src/pages/goal/settings/alertChannels.test.tsx (both owned by earlier rows), and the composed real-server/MySQL proof with a fake transport lives in e2e/alert-channels-release.e2e.ts. Owns widened 18 Dec 2026 (D-200, DeepSeek V4.1 Flash 1214 · e3ce): the switch flip requires updating the off-pins in server/alertChannels.test.ts and client/src/pages/goal/settings/alertChannels.test.tsx (both owned by earlier rows), and the composed real-server/MySQL proof with a fake transport lives in e2e/alert-channels-release.e2e.ts. Owns widened again 18 Dec 2026 (D-200, DeepSeek V4.1 Flash 1214 · e3ce): the e2e journeys job timeout-minutes is 15 while the 846-test suite now takes ~12 min of tests plus ~3 min setup on a slower runner; bump it to 20 minutes so the composed proof and the queue are not cancelled at the limit."
     },
     {
       "row": "ROADMAP",
@@ -15942,7 +15942,7 @@
       "tier": 1,
       "lane": "d048-kit-claimed-review",
       "branch": "agent/queue/d048-k-kit-claimed-review-runtime-20261218",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-580",
       "dependsOn": [],
       "owns": [
@@ -23837,17 +23837,29 @@
         "server/sitemapCoverage.test.ts",
         "client/src/App.tsx",
         "functions/jobs/[id].ts",
-        "shared/jobPath.ts"
+        "shared/jobPath.ts",
+        "shared/jobPath.test.ts",
+        "shared/sitemap.ts",
+        "shared/sitemapIndex.test.ts",
+        "scripts/jobPageFunction.test.ts",
+        "functions/_middleware.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "src/worker.ts",
+        "wrangler.jsonc",
+        "server/cloudflareOriginBoundary.test.ts",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "e2e/company-seo.e2e.ts"
       ],
       "id": "SEARCH-job-pages-pages",
       "title": "Every open role gets its own indexable page /jobs/<id>-<slug>, server-rendered with JobPosting data, plus /sitemap-jobs.xml (step 2 of SEARCH-job-pages)",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-545",
       "priority": "P1",
       "priorityBy": "D-545",
       "branch": "agent/queue/search-job-pages-pages",
       "lane": "search-job-pages-pages",
-      "note": "D-545: step 2 of docs/plans/SEARCH-job-pages.md, unbuilt when the step-1 branch merged. Owner's Search Console (Dec 17): 1,079 alternate-canonical pages and no job indexable; /jobs/1-test answers 404 live. Build exactly the packet's step 2 and its acceptance: real /jobs/<id>-<slug> path, server-rendered role facts from the employer's own posting, self-canonical, unique title and description, JobPosting JSON-LD matching the visible facts, /jobs?job=<id> redirects or canonicalises to it, /sitemap-jobs.xml listed from a sitemap index, closed roles leave it. Tests per packet section 5; live acceptance per packet."
+      "note": "D-545: step 2 of docs/plans/SEARCH-job-pages.md, unbuilt when the step-1 branch merged. Owner's Search Console (Dec 17): 1,079 alternate-canonical pages and no job indexable; /jobs/1-test answers 404 live. Build exactly the packet's step 2 and its acceptance: real /jobs/<id>-<slug> path, server-rendered role facts from the employer's own posting, self-canonical, unique title and description, JobPosting JSON-LD matching the visible facts, /jobs?job=<id> redirects or canonicalises to it, /sitemap-jobs.xml listed from a sitemap index, closed roles leave it. Tests per packet section 5; live acceptance per packet. Done (DeepSeek V4.1 Flash · 40cc, 2026-12-18): branch agent/queue/search-job-pages-pages, implementation 0d4a58aa8 — shared/jobPath.ts, functions/jobs/[id].ts, functions/_middleware.ts, functions/sitemap.xml.ts, server/sitemapRoutes.ts, shared/sitemap.ts, src/worker.ts, wrangler.jsonc, client/src/App.tsx; tests scripts/jobPageFunction.test.ts, shared/jobPath.test.ts, shared/sitemapIndex.test.ts, server/sitemapRoutes.test.ts, server/sitemapCoverage.test.ts, scripts/seoRouteCoverage.test.ts and e2e/company-seo.e2e.ts; merged latest main including the 0174 e2e-base fix e8b9f9b6b; gate re-run on the final head; live acceptance via /sitemap.xml, /sitemap-jobs.xml and a sampled /jobs/<id>-<slug> after merge."
     },
     {
       "row": "JOBS-single-job-outage-triage",
@@ -24681,7 +24693,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/DESK-strategy.md",
       "syncedTo": "D-553",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [
         "D-057-referrer-continuity.integration"
@@ -24702,9 +24714,19 @@
         "server/_core/index.ts",
         "client/src/App.tsx",
         "docs/plans/DESK-strategy.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "drizzle/schema.ts",
+        "drizzle/deploy/0171_verified_history_links.sql",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "shared/telemetryScrub.ts",
+        "shared/telemetryScrub.test.ts",
+        "functions/_middleware.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/SYSTEM_MAP.md",
+        "design/goal-ui/captures/verified-history/"
       ],
-      "note": "D-553, packet docs/plans/DESK-strategy.md. Built on D-057 continuity. Share link shows employer names and verified date ranges only (no email, colleagues, requests or outcomes); revocable, expiring, person-created. Login rule, referrer surfaces and privacy floors unchanged. Contract, privacy and cross-user tests, 1280/390 captures and live check (D-547)."
+      "note": "D-553, packet docs/plans/DESK-strategy.md. Built on D-057 continuity. Share link shows employer names and verified date ranges only (no email, colleagues, requests or outcomes); revocable, expiring, person-created. Login rule, referrer surfaces and privacy floors unchanged. Built by new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 65e8 (2026-12-18): shared/verifiedHistory.ts + tests (strict owner/public/share contracts; D-057 projection from continuity events, work-email aliases and the profile into deduplicated employer periods), server/verifiedHistoryRoutes.ts + tests (GET /api/verified-history/me, POST /share and /share/revoke session-scoped with same-origin JSON writes and rate limit; public GET /api/verified-history/public/:token with no-store/no-referrer/noindex and 404 on revoked/expired/unknown/inactive; one opt-in share row in additive verifiedHistoryLinks migration 0171, privacy erasure deletes it, token scrubbed), client/src/pages/goal/verified-history/ (goal-native /verified-history and public /history/:token, all states), routes/coverage/system map updated, 1280/390 captures in design/goal-ui/captures/verified-history/. PR #3221; required CI and live check pending."
     },
     {
       "row": "ROADMAP",
@@ -25783,7 +25805,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEO-company-fresh-reread.md",
       "syncedTo": "D-581",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],

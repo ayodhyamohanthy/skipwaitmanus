@@ -10,7 +10,7 @@ import {
   VOUCH_EMPLOYER_CODE_PATH, VOUCH_EMPLOYERS_PATH, VOUCH_EMPLOYER_VERIFY_PATH,
   VOUCH_EVIDENCE_ENABLED, VOUCH_PAST_EMPLOYER_NOTE, VOUCH_VERIFICATION_MAX_RESENDS_PER_DAY,
   VOUCH_VERIFICATION_RESEND_COOLDOWN_SECONDS, vouchEvidenceResponseSchema,
-  vouchEmployerNameSchema, vouchWorkEmailSchema, type VouchEvidenceResponse,
+  vouchEmployerNameSchema, vouchPastEmployerSchema, vouchWorkEmailSchema, type VouchEvidenceResponse,
 } from "../shared/vouchEvidence";
 import { sendTransactionalEmail, type TransactionalEmailInput, type TransactionalEmailResult } from "./emailDelivery";
 import { setRetryAfter } from "./retryAfter";
@@ -61,6 +61,14 @@ const employerVerifyBodySchema = z.strictObject({
   verificationId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
   code: z.string().regex(/^\d{6}$/),
 });
+// VOUCH-ui (merged PR #3274) parses these two replies with strict schemas: the list exposes only
+// { id, companyName, emailDomain, verifiedAt } (never createdAt) and the code reply only { verificationId }.
+const employerOptionResponseSchema = z.strictObject({
+  id: z.number().int().min(1).max(2147483647),
+  ...vouchPastEmployerSchema.shape,
+});
+const employerListResponseSchema = z.strictObject({ employers: z.array(employerOptionResponseSchema) });
+const verificationCodeResponseSchema = z.strictObject({ verificationId: z.string().min(1).max(128) });
 
 function fieldMessage(error: z.ZodError, fallback: string): string {
   const message = error.issues[0]?.message ?? "";
@@ -145,8 +153,8 @@ export function registerVouchEvidenceRoutes(app: Express, deps: VouchEvidenceRou
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in to manage your verified employers" });
       const store = await resolveStore();
-      const employers = await store.listVerifiedEmployers({ userId: identity.account.id });
-      return res.json({ employers });
+      const employers = (await store.listVerifiedEmployers({ userId: identity.account.id })).map(({ id, companyName, emailDomain, verifiedAt }) => ({ id, companyName, emailDomain, verifiedAt }));
+      return res.json(employerListResponseSchema.parse({ employers }));
     } catch (error) {
       return respondStoreError(res, error, "We could not load your verified employers");
     }
@@ -191,7 +199,7 @@ export function registerVouchEvidenceRoutes(app: Express, deps: VouchEvidenceRou
         try { await refundRateLimits([cooldown, dailyEmail], timestamp); } catch { /* a missed refund only shortens the cooldown */ }
         return res.status(503).json({ error: "We could not send the code email. Try again." });
       }
-      return res.json({ sent: true, verificationId: created.verificationId, emailDomain: created.emailDomain, expiresAt: created.expiresAt });
+      return res.json(verificationCodeResponseSchema.parse({ verificationId: created.verificationId }));
     } catch (error) {
       return respondStoreError(res, error, "We could not send a code right now. Try again.");
     }

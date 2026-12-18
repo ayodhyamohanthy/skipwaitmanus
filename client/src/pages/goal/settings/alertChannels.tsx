@@ -33,7 +33,7 @@ type ConnectChoice = "slack" | "teams" | "whatsapp";
 type FieldCopy = { label: string; hint: string; placeholder: string; inputMode: "url" | "tel"; button: string; error: string; empty: string };
 
 const FIELDS: Record<ConnectChoice, FieldCopy> = {
-  slack: { label: "Slack incoming-webhook URL", hint: "Create an incoming webhook in your Slack workspace and paste its URL here.", placeholder: "https://hooks.slack.com/services/…", inputMode: "url", button: "Connect Slack", error: SLACK_ERROR, empty: "Paste your Slack webhook URL first." },
+  slack: { label: "Slack webhook URL for daily alerts", hint: "Create an incoming webhook in your Slack workspace and paste its URL here.", placeholder: "https://hooks.slack.com/services/…", inputMode: "url", button: "Connect Slack for daily alerts", error: SLACK_ERROR, empty: "Paste your Slack webhook URL first." },
   teams: { label: "Microsoft Teams webhook URL", hint: "Use the incoming webhook URL from your Teams channel.", placeholder: "https://…webhook.office.com/webhookb2/…", inputMode: "url", button: "Connect Microsoft Teams", error: TEAMS_ERROR, empty: "Paste your Microsoft Teams webhook URL first." },
   whatsapp: { label: "WhatsApp phone number", hint: "International format with country code, like +14155550123.", placeholder: "+14155550123", inputMode: "tel", button: "Send verification code", error: PHONE_ERROR, empty: "Enter your WhatsApp phone number first." },
 };

@@ -4,7 +4,7 @@ import type { VouchBasis } from "@shared/referralVouch";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ClaimedReview, type ClaimedCompanyRequest } from "./ClaimedReview";
+import { ClaimedReview, DecisionRecorded, ReviewFrame, type ClaimedCompanyRequest } from "./ClaimedReview";
 
 const getToken = vi.hoisted(() => vi.fn(async () => null));
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ userId: "fixture-referrer", getToken }) }));
@@ -148,5 +148,48 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     renderReview({ ...base, attachments: [] });
     expect(screen.getByText("0 attached")).toBeTruthy();
     expect(screen.getByText("A document is required before this request can be submitted.")).toBeTruthy();
+  });
+
+  // D-332 / D-048-K-kit-claimed-review: the privacy-pinned claimed review is goal UI now, so its
+  // controls are Goal primitives (one black commit, aria-disabled instead of native disabled).
+  it("draws the review with goal controls and one primary approve action", () => {
+    renderReview({ ...base, candidateName: "Asha R.", attachments: [{ id: 31, fileName: "Resume.pdf", mimeType: "application/pdf", fileSize: 10, url: "/api/documents/31" }] });
+    expect(screen.getAllByTestId("goal-button").length).toBeGreaterThan(0);
+    expect(document.querySelector(".brand-button")).toBeNull();
+    const approve = screen.getByRole("button", { name: /Approve referral/ });
+    expect(approve.getAttribute("data-g-primary")).toBe("true");
+    expect(document.querySelectorAll("[data-g-primary]").length).toBe(1);
+    // The goal contract forbids the native disabled attribute; the reason stays announced instead.
+    expect((approve as HTMLButtonElement).disabled).toBe(false);
+    expect(approve.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    expect(screen.getByRole("button", { name: /Approve referral/ }).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("gives the review frame a goal back link and a single page title", () => {
+    render(<ReviewFrame screen="referrer-review" eyebrow="PRIVATE REVIEW" title="Private request" backHref="/inbox"><p>Body</p></ReviewFrame>);
+    expect(screen.getByRole("link", { name: /Back/ }).getAttribute("href")).toBe("/inbox");
+    expect(screen.getAllByRole("heading", { level: 1 }).map(node => node.textContent)).toEqual(["Private request"]);
+    expect(document.querySelector("main.g-scope")).toBeTruthy();
+  });
+
+  it("records the approval on goal controls with one primary handoff", () => {
+    const onMessage = vi.fn();
+    render(<DecisionRecorded decision="approved" request={{ ...base, candidateName: "Asha R.", attachments: [] }} onMessage={onMessage} />);
+    expect(screen.getByText("Referral approved.")).toBeTruthy();
+    expect(document.querySelectorAll("[data-g-primary]").length).toBe(1);
+    const message = screen.getByRole("button", { name: "Message Job Seeker" });
+    expect(message.getAttribute("data-g-primary")).toBe("true");
+    fireEvent.click(message);
+    expect(onMessage).toHaveBeenCalledWith(901);
+    expect(screen.getByRole("link", { name: "Return to My Company Inbox" }).getAttribute("href")).toBe("/inbox");
+    expect(document.querySelector(".brand-button")).toBeNull();
+  });
+
+  it("records a private pass on goal controls without a second black action", () => {
+    render(<DecisionRecorded decision="passed" request={{ ...base, attachments: [] }} onMessage={() => undefined} />);
+    expect(screen.getByText("You passed privately.")).toBeTruthy();
+    expect(document.querySelectorAll("[data-g-primary]").length).toBe(0);
+    expect(screen.getByRole("link", { name: "Return to My Company Inbox" }).getAttribute("href")).toBe("/inbox");
   });
 });

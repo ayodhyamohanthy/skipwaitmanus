@@ -761,6 +761,10 @@ under which every route answers 404 and the sweep does nothing. Erasure removes 
 tables and their idempotency records; `server/emailDelivery.ts` accepts optional provider
 headers (`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
 
+## Alert channels (D-571, ALERTS-channels-release; released)
+
+`ALERTS_CHANNELS_ENABLED = true` in `shared/alertChannels.ts` (released by `ALERTS-channels-release`, D-571, D-497; setting it `false` is the one-line rollback: every `/api/alert-channels` route answers 404 before body parsing or identity work and `AlertChannelsSettings` renders nothing). A signed-in seeker connects one free destination — a Slack incoming webhook or a Microsoft Teams webhook — through `GET/PUT/DELETE /api/alert-channels`, `PUT /api/alert-channels/slack` and `PUT /api/alert-channels/teams`; destinations are stored encrypted (AES-256-GCM with a keyed lookup and masked hint, never returned raw), and the hourly `seeker-alerts-digest` sweep delivers at most one channel message per canonical person per UTC day after the authoritative email (best-effort, no same-day retry after failure or uncertainty, never blocks email or another person). `WHATSAPP_ALERTS_ENABLED` stays `false` (its routes answer 404 and the UI hides it) until the owner-gated `ALERTS-whatsapp-release`. Proof: `e2e/alert-channels-release.e2e.ts`, `docs/qa/alert-channels.md`, captures and `results.json` in `design/goal-ui/captures/alert-channels/` (12 captures at 1280/390/320, 0 overflow, 0 axe WCAG 2.2 AA).
+
 ## Trusted Referral Circles API (D-476, CIRCLE-backend; on since CIRCLE-release, D-565)
 
 `server/referralCirclesRoutes.ts` mounts `GET|POST /api/circles`, `POST /api/circles/join`,

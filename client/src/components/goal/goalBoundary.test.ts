@@ -123,6 +123,9 @@ MOVED_SURFACES.add("components/referrer-record/ReferrerRecordSections.tsx");
 // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match, new and goal-native,
 // mounted only by the claimed review card.
 MOVED_SURFACES.add("components/referrer-review/FitPacket.tsx");
+// D-332 / D-048-K-kit-claimed-review: the privacy-pinned claimed-request review and recorded decision use Goal
+// primitives and goal tokens only, mounted only by the moved GoalReferrer page.
+MOVED_SURFACES.add("components/referrer/ClaimedReview.tsx");
 // VOUCH-ui (D-572): the shared referrer evidence section, new and goal-native, mounted only by the
 // claimed review card and the moved referral queue detail behind VOUCH_EVIDENCE_ENABLED.
 MOVED_SURFACES.add("components/referrer-review/VouchEvidence.tsx");
