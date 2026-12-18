@@ -75,4 +75,4 @@ Ran for 0 s.
 
 ## Status
 
-- ADMIN-flow-health-coverage: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · ef3f — 2026-12-19 — branch agent/queue/admin-flow-health-coverage
+- ADMIN-flow-health-coverage: done — 3f66fd83a — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · ef3f — 2026-12-19 — branch agent/queue/admin-flow-health-coverage — one shared verified-referrer rule and coverage-gap helper in shared/flowBaseline.ts now drive both buildFlowBaseline and getReferralFlowHealth (query joins users/canonicalPeople, reads workEmailVerifiedAt/userSuspended/personSuspended, applies operatorDomains() exclusions; coverageGaps still largest 12 waiting); red-first server/flowHealth.test.ts failed 5/5 before the change and passes 5/5 after, flowBaseline 22/22 and route/directory/admin-ops suites 153/153, pnpm check, token audit, migration lint, deploy triggers and build pass, full vitest 24,117 passed with the 12 failures reproducing on main alone; exact-head CI, landing and live admin readback pending.
