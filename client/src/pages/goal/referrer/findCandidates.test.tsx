@@ -140,4 +140,10 @@ describe("FindCandidates", () => {
     expect(container.textContent).toBe("");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("hides the entry and makes no request when the server says the viewer cannot search (BUG-3347)", () => {
+    const { container } = render(<FindCandidatesEntry getToken={async () => "test-token"} available={false} />);
+    expect(container.textContent).toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

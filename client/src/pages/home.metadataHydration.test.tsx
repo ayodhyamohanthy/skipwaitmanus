@@ -3,6 +3,7 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import Home from "./Home";
+import { LANDING_WORDMARKS_PATH } from "@shared/landingContent";
 import { publicRoute } from "@shared/publicRoutes";
 
 const { auth, navigate } = vi.hoisted(() => ({
@@ -39,7 +40,9 @@ describe("landing metadata survives Home mounting", () => {
         expect(document.head.querySelector(selector)?.getAttribute("content"), selector).toBe(description);
       }
       expect(navigate).not.toHaveBeenCalled();
-      expect(fetchMock).not.toHaveBeenCalled();
+      // The signed-out landing's only read is the wordmark presence check (D-592); nothing else is fetched.
+      for (const [input] of fetchMock.mock.calls) expect(String(input)).toBe(LANDING_WORDMARKS_PATH);
+      expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(signedIn ? 0 : 1);
     });
   }
 });
