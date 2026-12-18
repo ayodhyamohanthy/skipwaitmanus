@@ -17,8 +17,9 @@ import { capture } from "./mobileV2Capture";
 
 async function searchFromLanding(page: Page, words: string): Promise<void> {
   await expect(page.getByTestId("landing-bar-tabs")).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Job title or job link", exact: true }).fill(words);
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const field = page.getByRole("textbox", { name: "Job title or job link", exact: true });
+  await field.fill(words);
+  await field.press("Enter");
 }
 
 // D-494 on (AUTH-password-everyone-release): a first code sign-in offers the optional passkey step and then

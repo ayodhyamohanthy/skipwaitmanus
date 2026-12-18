@@ -46,17 +46,25 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     }
   });
 
-  it("mounting keeps what was typed into the snapshot's field, including focus", () => {
+  it.each([
+    ["Product designer", "q", "/explore", GLOBAL_LANDING.seekerSubmit],
+    ["https://boards.greenhouse.io/stripe/jobs/5512345", "jobUrl", "/ask", GLOBAL_LANDING.barCommitLink],
+  ])("mounting keeps the value, focus and destination for %s", (value, name, action, button) => {
     const w = window as { __swLandingQuery?: string; __swLandingFocus?: boolean };
-    w.__swLandingQuery = "acme";
+    w.__swLandingQuery = value;
     w.__swLandingFocus = true;
-    const { container } = render(<GoalLandingV9 />);
-    const input = container.querySelector("[data-sw-bar-input]") as HTMLInputElement;
-    expect(input.value).toBe("acme");
-    expect(document.activeElement).toBe(input);
-    expect(container.querySelector('[data-testid="landing-bar"]')?.getAttribute("data-mode")).toBe("search");
-    delete w.__swLandingQuery;
-    delete w.__swLandingFocus;
+    try {
+      const { container } = render(<GoalLandingV9 />);
+      const input = container.querySelector("[data-sw-bar-input]") as HTMLInputElement;
+      expect(input.value).toBe(value);
+      expect(document.activeElement).toBe(input);
+      expect(input.name).toBe(name);
+      expect(input.form?.getAttribute("action")).toBe(action);
+      expect(input.form?.querySelector('button[type="submit"]')?.textContent).toBe(button);
+    } finally {
+      delete w.__swLandingQuery;
+      delete w.__swLandingFocus;
+    }
   });
 
   it("the snapshot's field has a native search fallback and keeps typed input across mount", () => {
