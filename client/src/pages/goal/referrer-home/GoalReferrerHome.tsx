@@ -12,6 +12,7 @@ import { ColleagueInviteCard } from "@/components/referrer-home/ColleagueInviteC
 import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { ReferrerDmKit } from "@/components/referrer-home/ReferrerDmKit";
 import { OpenCandidates } from "@/components/referrer-home/OpenCandidates";
+import { WallCareersPicksPanel } from "@/components/wall-picks/WallCareersPicksPanel";
 import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
@@ -296,6 +297,13 @@ export default function GoalReferrerHome() {
                 )}
               </section>
             </div>
+
+            {/* WALL-refer-from-careers (D-568): tick open jobs at the verified employer; each tick is a D-022 wall post. */}
+            {home.data?.access ? (
+              <div className="mt-6">
+                <WallCareersPicksPanel access={{ ...home.data.access, companyName: company?.name ?? home.data.access.companyName }} />
+              </div>
+            ) : null}
 
             {/* OPEN-referrer-cards (D-425/D-471): only mounts while OPEN_TO_REFERRALS_ENABLED is on; off means no UI or fetch. */}
             {OPEN_TO_REFERRALS_ENABLED ? (

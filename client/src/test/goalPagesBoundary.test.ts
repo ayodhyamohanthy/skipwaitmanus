@@ -59,6 +59,7 @@ const AUDITED: AuditEntry[] = [
   { file: "components/referrer-home/OpenCandidates.tsx", kind: "goal-styled", reason: "OPEN-referrer-cards (D-425/D-471) default-off anonymous card list; Goal primitives/tokens only, no kit/ui imports; mounted by the goal /referrer-home while OPEN_TO_REFERRALS_ENABLED is on" },
   { file: "components/referrer-home/OpenCandidateInterest.tsx", kind: "goal-styled", reason: "OPEN-referrer-cards (D-425/D-471) default-off role-tied interest step; Goal primitives and goal tokens only, no kit/ui imports, one idempotent send" },
   { file: "components/referrer/ReferralPacket.tsx", kind: "goal-styled", reason: "D-456 REFER-packet accepted-view component, mounted by the moved goal conversation; goal tokens and GoalButton only, no kit/ui imports" },
+  { file: "components/referrer-review/PortalKit.tsx", kind: "goal-styled", reason: "REFER-portal-kit (D-556) copy-all block and honest email line inside the accepted referral packet; GoalButton and goal tokens only, no kit/ui imports, reads only the access-gated packet" },
   { file: "pages/conversation/ChatMoneyGuard.tsx", kind: "goal-styled", reason: "D-490 B4-5 chat money-request notice and sender reminder, mounted by the moved goal conversations and messages page; GoalButton and goal tokens only, no kit/ui imports, switch off until release" },
   { file: "components/referrer/VouchChoice.tsx", kind: "goal-styled", reason: "REFER-honest-vouch (D-511) acceptance question: two native radios with goal tokens only, no kit/ui imports; mounted by the moved goal conversation and email-review pages" },
   { file: "components/refer/ReferrerFears.tsx", kind: "goal-styled", reason: "REFER-fears-signin (D-511) work-email step: the two true lines and the five employer-rules marks with goal tokens and native details only, no kit/ui imports; mounted by the moved goal referrer sign-in forms" },
@@ -112,6 +113,11 @@ const AUDITED: AuditEntry[] = [
   // PUSH-web (D-427/D-435/D-489): the goal Settings device row and success-moment offer,
   // mounted only by the moved goal NotificationsSection (goal settings) and main.tsx.
   { file: "components/push/WebPushControls.tsx", kind: "goal-styled", reason: "PUSH-web (D-427/D-435/D-489) Settings device push row, quiet hours and success-moment offer; goal tokens and settingsParts only, no kit/ui imports; mounted only by the moved goal NotificationsSection" },
+  // WALL-refer-from-careers (D-568): the referrer's "Roles you refer for" panel on the goal setup and home.
+  { file: "components/wall-picks/WallCareersPicksPanel.tsx", kind: "goal-styled", reason: "WALL-refer-from-careers (D-568) verified employer catalog job ticks and untick controls; Goal primitives and goal tokens only, no kit/ui imports; mounted by the goal referrer setup and home" },
+  { file: "components/wall-picks/WallPolicyGate.tsx", kind: "goal-styled", reason: "WALL-refer-from-careers (D-568) /refer employer-policy step before the first tick; GoalFilterChip and goal tokens only, no kit/ui imports" },
+  { file: "components/wall-picks/WallCareerJobRow.tsx", kind: "goal-styled", reason: "WALL-refer-from-careers (D-568) one catalog job row with its native tick checkbox; goal tokens only, no kit/ui imports" },
+  { file: "components/wall-picks/wallPicksApi.ts", kind: "behavior-only", reason: "WALL-refer-from-careers (D-568) strict REST calls parsed with shared/wallCareersPicks, no JSX or className" },
 ];
 
 type Read = (file: string) => string | null;
