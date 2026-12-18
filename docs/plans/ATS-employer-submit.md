@@ -377,6 +377,66 @@ candidate-facing job-board apply (it is the candidate's own application, not the
    send)?
 4. Any future verification/money coupling is out of scope and would need a new decision; D-179's label rules stay.
 
+## 11. Build notes for ATS-EMPLOYER-submit (build-ahead, 2026-12-18)
+
+Written while the row is ahead of its dependencies (D-315). The service and routes cannot compile until
+`ATS-EMPLOYER-contracts` (`shared/atsEmployerSubmit.ts`), `ATS-EMPLOYER-store` (`server/atsEmployerStore.ts`) and
+the two adapters (`server/atsGreenhouse.ts`, `server/atsAshby.ts`) land on main. This section fixes the boundary the
+service expects so the dependency rows and the next session agree; it adds no code.
+
+### Expected dependency surface
+
+- **Contracts (`@shared/atsEmployerSubmit`):** `ATS_EMPLOYER_SUBMIT_ENABLED` (false), `atsEmployerConnectionSchema`,
+  `atsEmployerSubmissionConsentSchema`, `atsEmployerSubmissionReceiptSchema`, `atsEmployerTruthLabelSchema`,
+  `atsEmployerSubmitErrorCodeSchema`, `atsEmployerConsentIsActive`, `atsEmployerSupportsAttributedReferral`,
+  `ATS_EMPLOYER_CAPABILITIES`, `ATS_EMPLOYER_CONSENT_FIELDS`.
+- **Store (`server/atsEmployerStore.ts`):** company-scoped connection read/upsert/disconnect (status, scopes, consent,
+  credentialRef, lastVerifiedAt); submission row keyed by the unique idempotency key hash with state, closed error
+  code, attempt count, provider ids and timestamps; per-connection lease for serialization; consent record
+  (approved fields, fields digest, seeker approved/withdrawn timestamps); erasure removes the person's submissions and
+  consent. No credential plaintext, resume or form payload in the row.
+- **Adapters (`server/atsGreenhouse.ts`, `server/atsAshby.ts`):** narrow-scope client; verified work email → single
+  provider referrer/user id (ambiguous or missing → `referrer_not_matched`); job lookup inside the connected
+  workspace (`job_not_found` / `job_closed` / `job_company_mismatch`); attributed create (Greenhouse
+  `referrer_id` + `source_id`; Ashby `referral.create` with `creditedToUserId`); read-back reconcile; closed error
+  codes only. Lever and Workable are never written (`provider_unsupported`).
+
+### Routes (session-gated; mounted only in `server/_core/index.ts`; 404 before body parsing/identity while off)
+
+- **Employer representative (verified work email at the company domain, employer/admin role):**
+  `GET /api/employer/ats/connections`, `POST /api/employer/ats/connections` (connect/reconnect with scopes and
+  consent), `POST /api/employer/ats/connections/:connectionId/disconnect`. Company scope comes from the server
+  identity, never the body; a SkipWait referrer cannot connect for their employer.
+- **Seeker (request owner):** `GET /api/company-referrals/:requestId/ats-consent`,
+  `POST /api/company-referrals/:requestId/ats-consent` (approve the exact fields), `POST .../ats-consent/withdraw`.
+- **Referrer (accepted request's referrer):** `GET /api/company-referrals/:requestId/ats-submit` (truth label and
+  receipt), `POST /api/company-referrals/:requestId/ats-submit` (send). The route re-checks the accepted request,
+  active claim, both canonical participants, two-way blocks, own-employer exclusion and the referrer's verified work
+  email before any provider call.
+
+### Pre-flight order and closed errors
+
+1. Switch on; connection exists and is `active` with every required scope (`connection_not_active`,
+   `scope_missing`, `auth_expired`).
+2. Provider supports attributed referral (`provider_unsupported` for Lever/Workable).
+3. Request is accepted and not withdrawn (`request_not_accepted`).
+4. Seeker consent present, active and matching the fields digest (`seeker_consent_missing`).
+5. Job belongs to the connected company and is open (`job_company_mismatch`, `job_not_found`, `job_closed`).
+6. Referrer's verified work email maps to exactly one provider user/referrer (`referrer_not_matched`).
+7. Create; a timeout/5xx leaves `reconcile_pending` and reads back before any second create
+   (`duplicate_application` is treated as already sent); 401 → `needs_reauth`, 403 → `scope_missing`,
+   429 honours `Retry-After`, 400/422 → `form_field_missing`/`validation_failed`.
+
+### Idempotency, isolation and money
+
+- One submission row per request; idempotency key hash = sha256 of
+  `requestId|provider|connectionId|atsJobId`; a replay returns the stored receipt and never re-POSTs. At most one
+  in-flight submission per connection (lease).
+- Every route is company- or request-scoped from the server identity; tests cover forged request/connection ids
+  across users and companies.
+- No credit, refund, plan, reward or legal change; the self-report "Reported — not ATS-confirmed" label stays
+  available on every failure path.
+
 ## 10. Sources (read 2026-12-18)
 
 - Greenhouse Harvest v3: <https://harvestdocs.greenhouse.io/> (index <https://harvestdocs.greenhouse.io/llms.txt>),
