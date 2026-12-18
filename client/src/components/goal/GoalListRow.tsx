@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { GoalNum } from "./GoalNum";
 
 export type GoalListRowProps = {
+  id?: string;
   href?: string;
   onSelect?(): void;
   selected?: boolean;
@@ -20,7 +21,7 @@ export type GoalListRowProps = {
   footer?: ReactNode;
 };
 
-export function GoalListRow({ href, onSelect, selected = false, selectable = true, density, leading, title, trailing, meta, metaTrailing, footer }: GoalListRowProps) {
+export function GoalListRow({ id, href, onSelect, selected = false, selectable = true, density, leading, title, trailing, meta, metaTrailing, footer }: GoalListRowProps) {
   const interactive = selectable && (href !== undefined || onSelect !== undefined);
   const body = (
     <>
@@ -50,7 +51,7 @@ export function GoalListRow({ href, onSelect, selected = false, selectable = tru
     selected && selectable && "bg-g-surface-selected",
   );
   return (
-    <li data-testid="goal-list-row">
+    <li id={id} data-testid="goal-list-row">
       {href !== undefined ? (
         <Link href={href} aria-current={selected && selectable ? "true" : undefined} onClick={onSelect ? event => { event.preventDefault(); onSelect(); } : undefined} className={className}>{body}</Link>
       ) : (
