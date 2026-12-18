@@ -13,14 +13,17 @@ const BOARD_VENDORS = ["ashbyhq.com", "greenhouse.io", "lever.co", "workable.com
 const regionName = new Intl.DisplayNames(["en"], { type: "region" });
 
 describe("JOBS_INDEX_SEED_BOARD_ENTRIES", () => {
-  it("holds the D-570 employers: a valid name, official domain and ISO country each", () => {
+  it("holds the D-570 employers: a valid name and official domain each, and a real ISO country where recorded", () => {
     expect(JOBS_INDEX_SEED_BOARD_ENTRIES.length).toBeGreaterThanOrEqual(200);
     for (const entry of JOBS_INDEX_SEED_BOARD_ENTRIES) {
       expect(jobsIndexCandidateSchema.parse({ name: entry.name, domain: entry.domain })).toEqual({ name: entry.name, domain: entry.domain });
       expect(entry.name, entry.domain).toMatch(/^\S(?:.*\S)?$/);
       expect(entry.domain, entry.name).toMatch(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/);
-      expect(entry.country, entry.name).toMatch(/^[A-Z]{2}$/);
-      expect(regionName.of(entry.country), `${entry.name}: ${entry.country}`).not.toBe(entry.country);
+      // The headquarters country is optional (JOBS-index-seed-boards-3); when recorded it is a real ISO 3166-1 code.
+      if (entry.country !== undefined) {
+        expect(entry.country, entry.name).toMatch(/^[A-Z]{2}$/);
+        expect(regionName.of(entry.country), `${entry.name}: ${entry.country}`).not.toBe(entry.country);
+      }
     }
   });
 
