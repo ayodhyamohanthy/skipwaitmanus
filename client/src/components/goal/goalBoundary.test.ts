@@ -212,12 +212,10 @@ describe("goal boundary", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("index.css carries the phase-2 marker once, after the previous last rule", () => {
+  it("index.css carries the phase-2 marker once and no removed kit stylesheet import", () => {
     const css = readFileSync(join(CLIENT_SRC, "index.css"), "utf8");
     const marker = "D-048 phase 2 · goal-UI tokens";
     expect(css.split(marker).length - 1).toBe(1);
-    const lastRule = ".app-footer a{max-width:none;white-space:nowrap;}";
-    expect(css.indexOf(lastRule)).toBeGreaterThan(-1);
-    expect(css.indexOf(marker)).toBeGreaterThan(css.indexOf(lastRule));
+    expect(css).not.toMatch(/@import\s+"\.\/styles\/kit\.css"/);
   });
 });

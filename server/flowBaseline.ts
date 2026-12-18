@@ -133,20 +133,22 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     const current = firstReferredAt.get(transition.requestId);
     if (current === undefined || at < current) firstReferredAt.set(transition.requestId, at);
   }
+  // The percentage is the share of the window's asks, the same asks the weekly table
+  // counts: an ask created before the window never enters the numerator or the denominator.
   let referredWithin7DaysTotal = 0;
-  let referredWithin7DaysCount = 0;
   for (const request of requests) {
     const referredAt = firstReferredAt.get(request.id);
     if (referredAt === undefined) continue;
-    referredWithin7DaysCount += 1;
+    const bucket = buckets.get(weekKeyFor(toMs(request.createdAt), weeks) ?? "");
+    if (!bucket) continue;
     const visibleAt = request.coverageVisibleAt != null ? toMs(request.coverageVisibleAt) : toMs(request.createdAt);
     if (visibleAt !== null && referredAt - visibleAt <= 7 * DAY_MS) {
       referredWithin7DaysTotal += 1;
-      const bucket = buckets.get(weekKeyFor(toMs(request.createdAt), weeks) ?? "");
-      if (bucket) bucket.referredWithin7Days = (bucket.referredWithin7Days ?? 0) + 1;
+      bucket.referredWithin7Days = (bucket.referredWithin7Days ?? 0) + 1;
     }
   }
-  const referredWithin7DaysPct = referredWithin7DaysCount === 0 ? 0 : Math.round((referredWithin7DaysTotal / referredWithin7DaysCount) * 100);
+  const windowAsks = Array.from(buckets.values()).reduce((total, bucket) => total + bucket.asks, 0);
+  const referredWithin7DaysPct = windowAsks === 0 ? 0 : Math.round((referredWithin7DaysTotal / windowAsks) * 100);
 
   // External referrer activity: distinct verified referrers who acted, operator domains excluded.
   const referrerById = new Map(referrerProfiles.map(row => [row.userId, row]));
