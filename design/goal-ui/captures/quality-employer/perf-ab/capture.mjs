@@ -41,10 +41,18 @@ const manifest = JSON.parse(readFileSync(join(publicRoot, ".vite/manifest.json")
 const manifestHash = createHash("sha256").update(JSON.stringify(manifest)).digest("hex");
 const routeHtmlPath = join(publicRoot, `${route.slice(1)}.html`);
 const indexHtml = readFileSync(join(publicRoot, "index.html"), "utf8");
+// PERF-employer-routes-lcp: once the build emits a route's own shell, the default pair would serve the same HTML
+// in both phases. FORCE_LANDING=1 serves the pre-change landing HTML as phase A (for /employer/billing with this
+// row's early-read branch removed from index.html) and the built route shell as phase B, so one bundle is measured
+// with only the served HTML differing.
+const forceLanding = process.env.FORCE_LANDING === "1";
+const withoutEarlyReadScript = html => html.replace(/<script>\s*\/\/ Refs #2975[\s\S]*?<\/script>/, "");
+const beforeHtml = route === "/employer/billing" ? withoutEarlyReadScript(indexHtml) : indexHtml;
+if (forceLanding && route === "/employer/billing") assert.notEqual(beforeHtml, indexHtml, "billing early-read script is present in index.html");
 // What Cloudflare Pages serves for this route today: its own HTML when one exists (e.g. /verify's entry
 // page), else the landing fallback (index.html).
 const existingRouteHtml = existsSync(routeHtmlPath) ? readFileSync(routeHtmlPath, "utf8") : null;
-const landingHtml = existingRouteHtml ?? indexHtml;
+const landingHtml = forceLanding ? beforeHtml : existingRouteHtml ?? indexHtml;
 
 // Preload links exactly as scripts/routePreload.ts adds them, used only when the built route shell is absent.
 function routeShellHtml() {
@@ -74,8 +82,8 @@ function routeShellHtml() {
     + [...styles].map(file => `<link rel="stylesheet" href="/${file}" />`).join("");
   return landingHtml.replace("</head>", () => `${links}</head>`);
 }
-const shellHtml = routeShellHtml();
-const shellSource = existingRouteHtml ? "synthesized-over-route-entry" : "synthesized-over-landing";
+const shellHtml = forceLanding && existingRouteHtml ? existingRouteHtml : routeShellHtml();
+const shellSource = forceLanding && existingRouteHtml ? "built-route-shell" : existingRouteHtml ? "synthesized-over-route-entry" : "synthesized-over-landing";
 
 const person = { id: 77, name: "Synthetic Employer", email: "employer@example.net", role: "user", openId: "synthetic-perf-employer-routes", loginMethod: "test_seed" };
 const access = { verified: true, verifiedCompanyAccess: true, domain: "example.com", workEmailDomain: "example.com", companyName: "Example Works", companyInitials: "EW", codeRequired: false };
