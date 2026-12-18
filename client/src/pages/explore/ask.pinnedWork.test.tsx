@@ -117,7 +117,7 @@ describe("pinned work on the ask (task 13)", () => {
     await waitFor(() => expect(chips(document.body)).toHaveLength(2));
     expect(pressed(document.body)).toEqual(["Checkout redesign · Case study"]);
     // The count is honest about what travels, not about how many exist.
-    expect(screen.getByRole("group", { name: "Pinned work" }).textContent).toContain("travel with this ask");
+    expect(screen.getByRole("group", { name: "Pinned work" }).textContent).toContain("travel with this referral request");
 
     fireEvent.change(screen.getByLabelText("Job link"), { target: { value: LINK } });
     fireEvent.blur(screen.getByLabelText("Job link"));

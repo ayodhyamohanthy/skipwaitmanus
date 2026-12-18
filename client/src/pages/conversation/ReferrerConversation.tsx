@@ -26,6 +26,7 @@ import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
 import { buildReferralPacket, REFERRAL_PACKET_ENABLED } from "@shared/referralPacket";
 import { ReferralPacket } from "@/components/referrer/ReferralPacket";
+import { InsiderPrepNoteCard } from "@/components/referrer/InsiderPrepNoteCard";
 import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
 import { VOUCH_QUESTION, vouchLabel, type VouchBasis } from "@shared/referralVouch";
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
@@ -34,6 +35,8 @@ import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
 import { CareersPageLink } from "@/pages/explore/CareersPageLink";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
+import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
+import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
 
 export const GOAL_PAGE = { goalLine: "Would you refer this person?" } as const;
 
@@ -347,6 +350,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         </div>
 
         {accepted ? <OutcomePanel key={request.id} requestId={request.id} viewer="referrer" companyName={company} /> : null}
+        {accepted ? <InsiderPrepNoteCard key={`prep-${request.id}`} requestId={request.id} /> : null}
 
         <section aria-label="The referral request" className="mt-6 border-t border-g-hairline pt-4">
           <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Referral request</h2>
@@ -384,21 +388,24 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               })}
             </ul>
             {props.canMessage ? (
-              <form className="mt-4" onSubmit={event => { event.preventDefault(); props.onSend(); }}>
-                <div className="flex items-center gap-2 rounded-g-control border border-g-control-edge px-3 py-2 max-gdesk:flex-wrap">
-                  <input
-                    value={props.draft}
-                    onChange={event => props.setDraft(event.target.value)}
-                    placeholder="Write a message…"
-                    aria-label="Message"
-                    maxLength={3000}
-                    className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
-                  />
-                  <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…" disabledReason={offline}>Send</GoalButton>
-                </div>
-                {props.messageError ? <p role="alert" className="mt-2 text-g-meta font-semibold text-g-ink">{props.messageError}</p> : null}
-                <ChatMoneyReminder draft={props.draft} />
-              </form>
+              <>
+                {VOUCH_EVIDENCE_ENABLED ? <IntroCallDraftButton className="mb-3" onFill={draft => props.setDraft(draft.message)} /> : null}
+                <form className="mt-4" onSubmit={event => { event.preventDefault(); props.onSend(); }}>
+                  <div className="flex items-center gap-2 rounded-g-control border border-g-control-edge px-3 py-2 max-gdesk:flex-wrap">
+                    <input
+                      value={props.draft}
+                      onChange={event => props.setDraft(event.target.value)}
+                      placeholder="Write a message…"
+                      aria-label="Message"
+                      maxLength={3000}
+                      className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
+                    />
+                    <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…" disabledReason={offline}>Send</GoalButton>
+                  </div>
+                  {props.messageError ? <p role="alert" className="mt-2 text-g-meta font-semibold text-g-ink">{props.messageError}</p> : null}
+                  <ChatMoneyReminder draft={props.draft} />
+                </form>
+              </>
             ) : null}
           </section>
         ) : null}
