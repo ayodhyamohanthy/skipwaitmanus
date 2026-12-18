@@ -131,8 +131,22 @@
           try { signedIn = localStorage.getItem("sw-signed-in") === "1"; } catch (e) {}
           if (own && hasContent && !isLanding && !window.__swLandingEarly) {
             window.__swSnapshotEarly = true;
-            var raf = window.requestAnimationFrame || function (f) { setTimeout(f, 0); };
-            raf(function () { if (window.__swReveal) window.__swReveal(); });
+            var shown = false;
+            var show = function () {
+              if (shown) return;
+              shown = true;
+              var raf = window.requestAnimationFrame || function (f) { setTimeout(f, 0); };
+              raf(function () { if (window.__swReveal) window.__swReveal(); });
+            };
+            // PERF-prerender-remount-lcp: reveal with the brand font loaded, as the landing script
+            // does. Revealing earlier paints fallback text that the web font then reflows, and when
+            // React replaces the prerendered DOM the rebuilt, larger paragraph records a new LCP.
+            var fonts = document.fonts;
+            if (!fonts || typeof fonts.load !== "function") { show(); return; }
+            Promise.all(["400", "500", "600", "700"].map(function (w) {
+              return fonts.load(w + ' 1em "Instrument Sans"', "Abc 123 skipwait.me").catch(function () {});
+            })).then(show, show);
+            setTimeout(show, 1800);
             return;
           }
           if (isLanding) {
