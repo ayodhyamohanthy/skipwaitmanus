@@ -87,3 +87,15 @@ permission, missing-capture or failed summary.
   when off as covered by `server/pushNotification*.test.ts`,
   `e2e/push-store.e2e.ts`, `e2e/push-revocation.e2e.ts` and the composed test
   above.
+
+## Release checkpoint — 2026-12-18
+
+**OFF (`WEB_PUSH_ENABLED=false`).** [§7](../plans/PUSH-notifications.md#7-tests-to-write-first-and-unchanged-controls) excludes sandbox pushes, but [§9](../plans/PUSH-notifications.md#9-definition-of-done-release-recovery-and-escalation) requires a sandbox request to trigger one.
+[server/db.ts:3148](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/abe973cd41bfa36dee6259d13acb53e8f4a7592e/server/db.ts#L3148) requires `!sandbox` to queue the referrer push.
+[Live QA](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/abe973cd41bfa36dee6259d13acb53e8f4a7592e/scripts/live-qa-push.mjs#L98-L104) stops before sign-in when disabled and checks only Settings when enabled. No sandbox exception, dispatch or activation.
+
+- **QA:** [#2848](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2848) merged as [abe973cd4](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/abe973cd41bfa36dee6259d13acb53e8f4a7592e). [Main CI](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50185558904/job/154769268606) passed 34 migration, 4 store, 3 revocation and 1 synthetic browser worker test, not real delivery.
+- **Migration:** [Deploy](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48666824282/job/149587499217) at [3cd3bbc77](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/3cd3bbc773b4e4b90b40523a87ebc55342952f93/drizzle/deploy/0143_browser_push.sql) logged `apply 0143_browser_push.sql`; gate passed (1 applied). Git SHA-256 then and now: `9de2a0a883841f98475d0b5ed2730fad11b5ec78995ca092dcdc04c865684748`. No live ledger read.
+- **Public probe, 2026-12-17 23:55 UTC:** API and web [edfc51a91](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/edfc51a9190c85da6a4686c4be7dad0920f873c8), before #2848. The first health read returned a non-JSON gateway disconnect (cause unknown). `/api/health` and `/api/health/ready` then returned 200 (`schemaReconciled: true`, ready). `/api/push/state` returned 200 `private, no-store`, schema-valid `unavailable` / `disabled`.
+
+**Still required:** an approved, isolated demo journey with consent and cleanup; real delivery, authorized click-through and one-tap off on supported desktop, Android and installed iOS; protected VAPID and endpoint-encryption key provisioning attestation (no values); founder review of [§4 processing](../plans/PUSH-notifications.md#4-target-contracts-and-technical-rulings) (encrypted endpoints, device storage, retention and zero-body Apple/Google/Mozilla push) against [TrustPrivacy.tsx:53,56,65,71](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/abe973cd41bfa36dee6259d13acb53e8f4a7592e/client/src/pages/TrustPrivacy.tsx#L53-L71). Exact-release CI and live verification remain required. The 24-hour Sentry watch follows the flip (D-497).
