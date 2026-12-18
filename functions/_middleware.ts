@@ -98,6 +98,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/refer",
   "/refer/:companySlug/:vanityAlias",
   "/referrer",
+  "/referrer/find-candidates",
   "/referrer-home",
   "/referrer-setup",
   "/referrer/impact",
