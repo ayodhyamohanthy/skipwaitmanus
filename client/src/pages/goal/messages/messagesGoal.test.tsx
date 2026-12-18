@@ -120,7 +120,8 @@ describe("goal /messages: inbox", () => {
     expect(screen.getByText(/Messages with a referrer open after they accept your request\./)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
     expect(screen.queryByRole("link", { name: "New chat" })).toBeNull();
-    expect(document.querySelector("a[href='/wall']")).toBeNull();
+    // D-568: /wall is now a main-navigation destination ("Referrals offered"); the inbox content itself still has no new-chat entry.
+    expect(screen.getByRole("main").querySelector("a[href='/wall']")).toBeNull();
   });
 
   it("an empty inbox points at a referral request and names where those conversations live", async () => {
