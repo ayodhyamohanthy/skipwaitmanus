@@ -25465,7 +25465,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
       "syncedTo": "D-569",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "A11Y-admin-ops-scroll-region",
