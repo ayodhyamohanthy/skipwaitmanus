@@ -46,7 +46,10 @@ Skippy, the plans coverage block or the assistant/MCP strings. Copy only: no pro
   - "A verified employee can see this ask." → "A verified employee can see this referral request."
   - "Drafted an ask" → "Drafted a referral request"; "attach to an ask" → "attach to a referral request".
 - Keep verbs that describe asking ("ask for a referral", "the roles you can ask about") and internal identifiers
-  (`ask`, `/ask`, `ask_send`, `active="asks"`) unchanged. No page gains the word "credit" (D-173).
+  (`ask`, `/ask`, `ask_send`, `active="asks"`) unchanged. D-562 (18 Dec 2026) makes "Ask for a referral" the one
+  labelled action on a job row; this row changes no call to action. No page gains the word "credit" (D-173).
+- D-569 (18 Dec 2026) already unblocked `FIRSTVISIT-employer-brands` after `QUALITY-public-agent-read` landed; this
+  row never moves that task and covers only the copy files it owns below.
 - Update the copy pins red-first: `client/src/pages/explore.test.tsx:702`, `client/src/pages/Skippy.test.tsx:86,198`,
   `client/src/components/plans/coverageBlock.test.tsx:44`, `client/src/components/assistants/format.test.ts` and
   `client/src/components/developers/mcpTools.test.ts`, so each expectation names the referral words and no test stops
