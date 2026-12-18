@@ -1,13 +1,14 @@
 // VOUCH-contracts (D-572, packet docs/plans/VOUCH-evidence.md): pure shared contracts for the
-// referrer evidence view. The switch starts off; the copy is closed and honest (no score, rank,
+// referrer evidence view. The switch is on since VOUCH-evidence (false is the one-line rollback);
+// the copy is closed and honest (no score, rank,
 // employment claim or promise); the brief and evidence shapes are strict; the intro-call helper
 // only drafts an editable message for the next two business days in the sender's time zone.
 import { z } from "zod";
 import { MAX_ASK_WORK_ITEMS, askWorkItemSchema } from "./askWorkItems";
 import { isCorporateEmailDomain } from "./const";
 
-/** One switch gates all four evidence pieces; false is the one-line rollback (D-572). */
-export const VOUCH_EVIDENCE_ENABLED = false;
+/** One switch gates all four evidence pieces; true since VOUCH-evidence, false is the one-line rollback (D-572). */
+export const VOUCH_EVIDENCE_ENABLED = true;
 
 export const VOUCH_MAX_VERIFIED_EMPLOYERS = 5;
 export const VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST = 3;
