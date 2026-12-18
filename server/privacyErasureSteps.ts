@@ -12,7 +12,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
   accountPreferences, askDrafts, assistantConnections, assistantTokens, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
   feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
-  referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, wallReferrerLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts,
+  referralProofLinks, referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, wallReferrerLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts,
   userFeedback, userFollows, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
   webPushSubscriptions, workEmailOtpReceipts,
 } from "../drizzle/schema";
@@ -374,6 +374,15 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
             }
             return results;
           })() : []),
+          // REFERRAL-proof-link (D-556, D-569): the person's proof links are removed with the profile
+          // data on every side they appear (seeker, referrer or creator); the bearer URL dies at once.
+          ...(personIds.length > 0 ? [
+            await tx.delete(referralProofLinks).where(or(
+              inArray(referralProofLinks.seekerCanonicalPersonId, personIds),
+              inArray(referralProofLinks.referrerCanonicalPersonId, personIds),
+              inArray(referralProofLinks.createdByCanonicalPersonId, personIds),
+            )),
+          ] : []),
           await tx.delete(workEmailOtpReceipts).where(inArray(workEmailOtpReceipts.userId, owned)),
           // D-473: supply reward grants link the inviter and the invited employee; an erased person's
           // grant rows go on either side. Ledger audit rows stay untouched.

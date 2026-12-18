@@ -52,3 +52,17 @@ LIVE_QA_TRIGGER=workflow_dispatch node scripts/live-qa-request-sharing.mjs
 - The browser test keeps non-sharing endpoints stubbed (`auth.me`, `/api/company-referrals/mine`, device-prompt availability) so it can render the real pages without a full seeded app; all `/api/company-referrals/:id/share-link*` and `/api/request-shares/*` calls go to the real route/store code.
 - The local harness does not test a real inbound email provider or payment provider; no real payment, public post or external contact is made.
 - Required CI, full Vitest, build and landing checks run on the PR; production deployment of any changed doc/workflow/script does not enable sharing because `shared/requestSharing.ts` still exports `false`.
+
+## Release acceptance: enabled D-393 demo journey (SHARE-waiting-request)
+
+`REQUEST_SHARING_ENABLED = true` (rollback: `false`). The manual `request-sharing` Live QA mode in `.github/workflows/live-qa.yml` now runs the D-393 demo-only enabled journey when the public token route is no longer the early 404 gate, using the masked demo passwords:
+
+1. Demo seeker and demo referrer sign in through `/api/auth/reviewer/sign-in`; identities are re-verified.
+2. The demo seeker creates a fresh sandbox request (free allowance, validated Wipro sandbox company, demo resume, replay-safe key).
+3. Owner preview returns the exact public text and `publicationDigest`; create returns the one-time link.
+4. The anonymous public landing answers `state: "open"` with only company and role, `private, no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow, noarchive`, and no token in the body.
+5. The demo referrer resolves the token with the work-email-code session to `/queue?request=<id>` and accepts with the honest vouch answer.
+6. The owner revokes; the public landing answers 404 `not_available` and resolve answers `not_available`.
+7. Cleanup steps back the accepted request and withdraws it; the run confirms the request is withdrawn.
+
+No external post, real employee contact or real-money QA. The dark probe stays in place while sharing is off.

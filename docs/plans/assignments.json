@@ -19492,8 +19492,8 @@
       "tier": 1,
       "lane": "d057-continuity-employment-sessions",
       "branch": "agent/queue/d057-continuity-employment-sessions",
-      "status": "todo",
-      "syncedTo": "D-553",
+      "status": "done",
+      "syncedTo": "D-569",
       "dependsOn": [
         "D-057-referrer-continuity.employment-access.guard"
       ],
@@ -23898,25 +23898,26 @@
       "tier": 2,
       "lane": "perf-referrer-routes-lcp",
       "branch": "agent/queue/perf-referrer-routes-lcp",
-      "status": "todo",
-      "syncedTo": "D-560",
+      "status": "done",
+      "syncedTo": "D-569",
       "dependsOn": [],
       "owns": [
-        "scripts/routePreload.ts",
-        "scripts/routePreload.test.ts",
-        "scripts/prerender-public-pages.tsx",
-        "scripts/prerenderOutput.test.ts",
         "client/index.html",
         "client/src/pages/MyCompanyInbox.tsx",
-        "client/src/pages/myCompanyInbox.goalReview.test.tsx",
         "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
-        "client/src/pages/referrerImpact.stepUp.test.tsx",
         "client/src/pages/goal/settings/GoalSettings.tsx",
-        "client/src/pages/settingsGoal.test.tsx",
         "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/myCompanyInbox.goalReview.test.tsx",
+        "client/src/pages/referrerImpact.stepUp.test.tsx",
+        "client/src/pages/settingsGoal.test.tsx",
         "client/src/pages/verifyGoal.test.tsx",
+        "design/goal-ui/captures/perf-referrer-routes-lcp/**",
         "docs/plans/QUALITY-ten.md",
-        "design/goal-ui/captures/perf-referrer-routes-lcp/**"
+        "docs/qa/perf-referrer-routes-lcp.md",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/routePreload.ts"
       ],
       "note": "Registered by QUALITY-referrer-10-evidence (D-200, D-528). Clean slow-4G probe run 50131142658 on release f7f552a7 measured LCP over the 4000 ms budget on signed-in referrer routes: /queue 4028 ms (390), /settings 4120 ms (390), /verify 4328 ms (390), /referrer/impact 4244 ms (390) and 5476 ms (1280); evidence design/goal-ui/captures/quality-referrer/a11y-20261217/referrer-timing-run1.json and PROOF.md. None has its own shell/preload in scripts/routePreload.ts (only /inbox, /referrer-home, /sign-in and /requests do), so the landing entry and the lazy page graph load in sequence. Reproduce each slice with a paired local slow-4G A/B at 390 and 1280 on a production build before changing code; if a route does not reproduce, record the paired evidence and change no code for it. Where it reproduces, make the smallest change that brings LCP to <= 4000 ms without changing what a referrer sees. Acceptance: paired A/B evidence in docs/qa/, focused route-preload/prerender tests, required CI green on the exact head, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change.",
       "epic": "ROADMAP"
@@ -24887,6 +24888,53 @@
         "design/goal-ui/captures/invite-entry-clarity/**"
       ],
       "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §INVITE-entry-clarity. On /r the offline banner is present but the inline message says 'Try again in a moment.' Give reconnect-specific guidance without treating permanent states as retryable. Show 'Remote' instead of 'Remote · Remote' and preserve distinct location and work mode. Red-first component tests and 1280/390 captures; no sign-in, privacy, money or API change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/COPY-referral-words.md",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "syncedTo": "D-569",
+      "status": "todo",
+      "dependsOn": [],
+      "id": "COPY-referral-words",
+      "title": "Referral-only words on the live seeker request screens: replace the noun 'ask' and 'My asks' with 'referral request' and 'My referrals' (D-173, D-180, D-153)",
+      "lane": "copy-referral-words",
+      "branch": "agent/queue/copy-referral-words",
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/components/ask/PinnedWorkPicker.tsx",
+        "client/src/pages/goal/skippy/GoalSkippy.tsx",
+        "client/src/pages/Skippy.test.tsx",
+        "client/src/components/plans/PlansKitSections.tsx",
+        "client/src/components/plans/coverageBlock.test.tsx",
+        "client/src/components/assistants/format.ts",
+        "client/src/components/assistants/format.test.ts",
+        "client/src/components/developers/mcpTools.ts",
+        "client/src/components/developers/mcpTools.test.ts",
+        "docs/plans/COPY-referral-words.md"
+      ],
+      "note": "D-554 (D-173, D-180, D-153; synced to D-569). Live phone 393x852 on 17 Dec 2026: /explore 'You see their answer in My asks.' against its 'My referrals' nav; /ask 'this ask'/'travel with this ask'/'your next ask' before pay; /skippy 'Use it for this ask' and 'Track it under My asks'; plans coverage block 'see this ask'; assistant/MCP 'Drafted an ask'/'attach to an ask'. Replace the noun ask with referral request and My asks with My referrals; keep asking verbs (D-562 makes 'Ask for a referral' the one job-row action), internal identifiers and the Ask.tsx sent copy (owned by FIRSTVISIT-polish, shared file D-309/D-314). Update copy pins red-first; no money/price/legal/login/privacy/identity/route/switch/dependency change and no referral promise (D-323). Live proof after deploy."
+    },
+    {
+      "id": "QA-a11y-release-retry",
+      "title": "Live QA a11y: retry the accessibility scan on one stable release instead of filing a per-run /release bug when a deploy lands mid-scan",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-a11y-release-retry.md",
+      "tier": 2,
+      "lane": "qa-a11y-release-retry",
+      "branch": "agent/queue/qa-a11y-release-retry",
+      "status": "todo",
+      "syncedTo": "D-569",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/live-qa-a11y.mjs",
+        "scripts/liveQaA11y.test.ts",
+        "docs/plans/QA-a11y-release-retry.md"
+      ],
+      "note": "Packet docs/plans/QA-a11y-release-retry.md. Live QA a11y run 50186969514 started on API 2820a20b / web 89b988a4 and catch-up deploys for b938ec94c landed at 23:54-23:55Z mid-scan, so the run recorded only a /release failure and filed #3139 (also #2152, #3028). Mirrors landed BUG-2882 and BUG-2888: retry the whole scan up to 3 attempts on one stable release, never when demo-request cleanup was unproved; unknown release or a still-moving last attempt records the same /release failure. Original issue-branch PR #3156 closed after #3139 auto-closed. No product, client, server, schema, env, price, login or legal change."
     }
   ]
 }
