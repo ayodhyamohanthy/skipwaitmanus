@@ -8,7 +8,7 @@ import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 
 
-import Explore from "./Explore";
+import Explore, { exploreSearchHref } from "./Explore";
 import ExploreCompany from "./ExploreCompany";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -65,6 +65,15 @@ const company = (slug: string, openToReferrals = true): PublicCompany => {
 };
 const directoryOf = (companies: PublicCompany[]): CompanyDirectoryResponse => ({ companies, openCount: companies.filter(item => item.openToReferrals).length });
 const ALL_OPEN = directoryOf(LAUNCH_COMPANY_SEED.map(seed => company(seed.slug)));
+// EXPLORE-directory-chunk (D-590): a realistic long directory; five companies are Design so a
+// function filter can show a short result whole, the rest Engineering.
+const chunkedDirectory = (count = 60): CompanyDirectoryResponse => directoryOf(Array.from({ length: count }, (_, index) => {
+  const number = String(index + 1).padStart(2, "0");
+  return {
+    slug: `chunk-${number}`, name: `Company ${number}`, initials: `C${number}`, industry: "Software", location: "Remote",
+    functions: [index < 5 ? "Design" : "Engineering"], blurb: "A chunked company.", domains: [`chunk-${number}.com`], openToReferrals: true,
+  };
+}));
 const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, url: "", json: async () => body });
 // D-022: one posted role as the public contract serves it. The company page's
 // openings section reads /api/companies/:slug/opportunities, so the stub must
@@ -231,6 +240,74 @@ describe("Find a referral directory", () => {
     expect(screen.getAllByRole("button", { name: /^Product$/ })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "All companies" }));
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^5 companies$/);
+  });
+
+  it("shows the directory 24 rows at a time with Show more companies and keeps the full count (D-590)", async () => {
+    stubDirectory(chunkedDirectory(60));
+    renderWithQuery(<Explore />);
+    expect((await screen.findByTestId("goal-directory-summary")).textContent).toMatch(/^60 companies$/);
+    const list = screen.getByRole("list", { name: "Companies" });
+    expect(within(list).getAllByRole("link")).toHaveLength(24);
+    expect(within(list).getAllByRole("link")[0].querySelector("[class*=\"grid-area:name\"]")?.textContent).toBe("Company 01");
+    expect(within(list).getAllByRole("link")[23].querySelector("[class*=\"grid-area:name\"]")?.textContent).toBe("Company 24");
+    const more = screen.getByRole("button", { name: "Show more companies" });
+    fireEvent.click(more);
+    expect(within(list).getAllByRole("link")).toHaveLength(48);
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^60 companies$/);
+    fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
+    expect(within(list).getAllByRole("link")).toHaveLength(60);
+    expect(screen.queryByRole("button", { name: "Show more companies" })).toBeNull();
+    expect(within(list).getAllByRole("link")[59].querySelector("[class*=\"grid-area:name\"]")?.textContent).toBe("Company 60");
+  });
+
+  it("reveals every company through repeated clicks and never drops the full count", async () => {
+    stubDirectory(chunkedDirectory(60));
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const list = screen.getByRole("list", { name: "Companies" });
+    let clicks = 0;
+    while (screen.queryByRole("button", { name: "Show more companies" })) {
+      fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
+      clicks += 1;
+      expect(clicks).toBeLessThan(10);
+    }
+    expect(clicks).toBe(2);
+    expect(within(list).getAllByRole("link")).toHaveLength(60);
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^60 companies$/);
+  });
+
+  it("resets the visible chunk when the query changes and shows a short result whole", async () => {
+    stubDirectory(chunkedDirectory(60));
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const list = screen.getByRole("list", { name: "Companies" });
+    fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
+    expect(within(list).getAllByRole("link")).toHaveLength(48);
+    const search = screen.getByRole("searchbox", { name: "Search companies" });
+    fireEvent.change(search, { target: { value: "Company 0" } });
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^9 companies$/);
+    expect(within(list).getAllByRole("link")).toHaveLength(9);
+    expect(screen.queryByRole("button", { name: "Show more companies" })).toBeNull();
+    fireEvent.change(search, { target: { value: "" } });
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^60 companies$/);
+    expect(within(list).getAllByRole("link")).toHaveLength(24);
+    expect(screen.getByRole("button", { name: "Show more companies" })).toBeTruthy();
+  });
+
+  it("resets the visible chunk when a function filter narrows to five matches", async () => {
+    stubDirectory(chunkedDirectory(60));
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const list = screen.getByRole("list", { name: "Companies" });
+    fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
+    expect(within(list).getAllByRole("link")).toHaveLength(48);
+    fireEvent.click(screen.getByRole("button", { name: "Design" }));
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^5 companies$/);
+    expect(within(list).getAllByRole("link")).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: "Show more companies" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "All companies" }));
+    expect(within(list).getAllByRole("link")).toHaveLength(24);
+    expect(screen.getByRole("button", { name: "Show more companies" })).toBeTruthy();
   });
 
   it("shows a loading skeleton, then an honest error with Try again that recovers", async () => {
@@ -908,5 +985,59 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     // The Try: presets still fill the words.
     fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Stripe" }));
     expect((screen.getByRole("searchbox", { name: "Search companies" }) as HTMLInputElement).value).toBe("Stripe");
+  });
+});
+
+// EXPLORE-location-url (D-602): a shared /explore search link carries the chosen place as `location`
+// so the recipient opens the same city, and the URL stays in step as the seeker changes or clears it.
+describe("location in the /explore URL (EXPLORE-location-url, D-602)", () => {
+  beforeEach(() => {
+    flags.typeahead = true;
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    window.history.replaceState(null, "", "/explore");
+  });
+  afterEach(() => {
+    flags.typeahead = false;
+    searchState.value = "";
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    window.history.replaceState(null, "", "/");
+  });
+  const place = () => screen.getByRole("combobox", { name: "Your location" }) as HTMLInputElement;
+
+  it("exploreSearchHref carries q and location and keeps other params and the hash", () => {
+    expect(exploreSearchHref("https://skipwait.me/explore?company=wipro#top", "Engineer", "Bengaluru")).toBe("/explore?company=wipro&q=Engineer&location=Bengaluru#top");
+    expect(exploreSearchHref("https://skipwait.me/explore?q=Engineer&location=Bengaluru", "Engineer", "")).toBe("/explore?q=Engineer");
+    expect(exploreSearchHref("https://skipwait.me/explore?q=Engineer", "", "Remote")).toBe("/explore?location=Remote");
+  });
+
+  it("a shared /explore?q=Engineer&location=Bengaluru link opens in Bengaluru and saves it", async () => {
+    window.localStorage.setItem("skipwait:preferred-location", "Mumbai");
+    window.localStorage.setItem("skipwait:preferred-location-source", "typed");
+    searchState.value = "?q=Engineer&location=Bengaluru";
+    window.history.replaceState(null, "", "/explore?q=Engineer&location=Bengaluru");
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    expect((screen.getByRole("combobox", { name: "Search companies" }) as HTMLInputElement).value).toBe("Engineer");
+    expect(place().value).toBe("Bengaluru");
+    expect(window.localStorage.getItem("skipwait:preferred-location")).toBe("Bengaluru");
+    expect(new URLSearchParams(window.location.search).get("location")).toBe("Bengaluru");
+  });
+
+  it("typing, picking a Try: chip and clearing the location keep the URL in step", async () => {
+    window.history.replaceState(null, "", "/explore?company=wipro");
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(place(), { target: { value: "Pune" } });
+    expect(new URLSearchParams(window.location.search).get("location")).toBe("Pune");
+    expect(new URLSearchParams(window.location.search).get("company")).toBe("wipro");
+    fireEvent.click(screen.getByRole("button", { name: "Clear your location" }));
+    expect(new URLSearchParams(window.location.search).get("location")).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Engineer in Bengaluru" }));
+    expect(new URLSearchParams(window.location.search).get("q")).toBe("Engineer");
+    expect(new URLSearchParams(window.location.search).get("location")).toBe("Bengaluru");
   });
 });

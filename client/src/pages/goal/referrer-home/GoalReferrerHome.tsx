@@ -356,8 +356,10 @@ export default function GoalReferrerHome() {
               </div>
             ) : null}
             {/* RSEARCH-release (D-460/D-526): supply hook and entry to candidate search; hidden while the switch is off.
-                Kept below the request list and capacity anchors so the phone performance-budget readiness anchors stay unchanged. */}
-            <FindCandidatesEntry className="mt-6" getToken={getToken} />
+                BUG-3347: the server's referrerSearchAvailable verdict gates the mount so an ineligible (demo/sandbox/operator/
+                unlisted) referrer never requests the aggregate route that answers 403. Kept below the request list and
+                capacity anchors so the phone performance-budget readiness anchors stay unchanged. */}
+            <FindCandidatesEntry className="mt-6" getToken={getToken} available={home.data?.access.referrerSearchAvailable === true} />
           </>
         )}
       </div>

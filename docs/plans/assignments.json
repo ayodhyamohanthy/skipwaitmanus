@@ -1262,6 +1262,260 @@
       "priorityBy": "D-570"
     },
     {
+      "id": "JOBS-index-seed-boards-3",
+      "title": "Add the third batch of D-570 proven employer boards (context.dev and Exa discovery) to the jobs index seed, country only where known, aggregators, staffing firms and test boards left out",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-seed-boards-3",
+      "branch": "agent/queue/jobs-index-seed-boards-3",
+      "status": "todo",
+      "syncedTo": "D-608",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/JOBS-engine.md",
+        "server/jobsIndexSeedBoards.test.ts",
+        "server/jobsIndexSeedBoards.ts"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.8 (D-570 (5)). Same rules as JOBS-index-seed-boards plus the §3.8 additions; polite proof over every recorded board before landing. D-606: P0; branch pushed with the data and tests, the polite re-run is what remains.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-606"
+    },
+    {
+      "id": "JOBS-index-seed-boards-4",
+      "title": "P0: prove the public job boards in the December 2026 Common Crawl index (CC-MAIN-2026-51) and add them to the jobs index seed",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-seed-boards-4",
+      "branch": "agent/queue/jobs-index-seed-boards-4",
+      "status": "todo",
+      "syncedTo": "D-608",
+      "dependsOn": [
+        "JOBS-index-seed-boards-3"
+      ],
+      "owns": [
+        ".gitignore",
+        "docs/plans/JOBS-engine.md",
+        "scripts/jobs-discovery/**",
+        "server/jobsIndexSeedBoards.test.ts",
+        "server/jobsIndexSeedBoards.ts"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.9 (D-606, D-570). Free source; toolkit and steps in scripts/jobs-discovery/README.md. Lands after -3 (shared file); build ahead on the branch. Lands the discovery toolkit (scripts/jobs-discovery/) and the /.discovery/ ignore line.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-606"
+    },
+    {
+      "id": "JOBS-index-seed-boards-5",
+      "title": "P0: finish the Firecrawl company-by-company board discovery of larger employers on the owner's account and add the proven boards to the jobs index seed",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-seed-boards-5",
+      "branch": "agent/queue/jobs-index-seed-boards-5",
+      "status": "todo",
+      "syncedTo": "D-608",
+      "dependsOn": [
+        "JOBS-index-seed-boards-4"
+      ],
+      "owns": [
+        "server/jobsIndexSeedBoards.ts",
+        "server/jobsIndexSeedBoards.test.ts",
+        "docs/plans/JOBS-engine.md",
+        "scripts/jobs-discovery/**"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.10 (D-606, D-570). Uses the Firecrawl key saved on the cloud environment; one account at a time, never past the balance. Lands after -4.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-606"
+    },
+    {
+      "id": "JOBS-index-recorded-lane",
+      "title": "P0: the hourly sweep admits up to 100 recorded, proven seed boards a run against the daily ceiling, so the D-570 batches go live in about a day",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-recorded-lane",
+      "branch": "agent/queue/jobs-index-recorded-lane",
+      "status": "todo",
+      "syncedTo": "D-608",
+      "dependsOn": [],
+      "owns": [
+        "server/jobsIndexSweep.ts",
+        "server/jobsIndexSweep.test.ts",
+        "shared/jobsIndex.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.11 (D-607). Only recorded seed boards skip the ladder step; everything else unchanged.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-607"
+    },
+    {
+      "id": "JOBS-cc-raw-fallback",
+      "title": "P0: Common Crawl board discovery reads the crawl's raw index files when the index server fails, so a new crawl is never stuck",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-cc-raw-fallback",
+      "branch": "agent/queue/jobs-cc-raw-fallback",
+      "status": "todo",
+      "syncedTo": "D-608",
+      "dependsOn": [],
+      "owns": [
+        "server/boardDiscovery.ts",
+        "server/boardDiscovery.test.ts",
+        "server/boardDiscoveryIntegration.ts",
+        "server/boardDiscoveryIntegration.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.12 (D-608). Reference implementation scripts/jobs-discovery/cc_raw.py (lands with JOBS-index-seed-boards-4).",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-608"
+    },
+    {
+      "id": "JOBS-discovery-fast-lane",
+      "title": "P0: proven Common Crawl discovery finds are admitted through the D-607 lane, not the slow ladder",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-discovery-fast-lane",
+      "branch": "agent/queue/jobs-discovery-fast-lane",
+      "status": "todo",
+      "syncedTo": "D-608",
+      "dependsOn": [
+        "JOBS-index-recorded-lane"
+      ],
+      "owns": [
+        "server/jobsIndexSweep.ts",
+        "server/jobsIndexSweep.test.ts",
+        "server/boardDiscoveryIntegration.ts",
+        "shared/jobsIndex.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.13 (D-608). Seekers' searched companies keep their whole ladder step.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-608"
+    },
+    {
+      "id": "JOBS-sources-fallback",
+      "title": "P0: every job and company source read has an automatic second route on failure, each permitted by D-452 (4)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-sources-fallback",
+      "branch": "agent/queue/jobs-sources-fallback",
+      "status": "todo",
+      "syncedTo": "D-609",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/**",
+        "server/discoveredJobBoards.ts",
+        "server/discoveredJobBoards.test.ts",
+        "server/companyDiscovery.ts",
+        "server/companyDiscovery.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.14 (D-609). Common Crawl's own fallback is JOBS-cc-raw-fallback.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-609"
+    },
+    {
+      "id": "JOBS-sources-open-lists",
+      "title": "Monthly: prove the boards in openly licensed board lists (StoreSignal, CC BY 4.0) and record them, with the licence's credit",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-sources-open-lists",
+      "branch": "agent/queue/jobs-sources-open-lists",
+      "status": "todo",
+      "syncedTo": "D-609",
+      "dependsOn": [
+        "JOBS-index-seed-boards-5"
+      ],
+      "owns": [
+        "scripts/jobs-discovery/**",
+        "server/jobsIndexSeedBoards.ts",
+        "server/jobsIndexSeedBoards.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.15 (D-609). Lands after JOBS-index-seed-boards-5 (shared file).",
+      "epic": "JOBS-engine",
+      "priority": "P1",
+      "priorityBy": "D-609"
+    },
+    {
+      "id": "JOBS-sources-new-providers",
+      "title": "Breezy and Pinpoint public job feeds: D-452 (4) review first, readers only on a yes",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-sources-new-providers",
+      "branch": "agent/queue/jobs-sources-new-providers",
+      "status": "todo",
+      "syncedTo": "D-609",
+      "dependsOn": [
+        "JOBS-sources-fallback"
+      ],
+      "owns": [
+        "server/jobSources/**",
+        "shared/boardDiscovery.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.16 (D-609). Lands after JOBS-sources-fallback (shared files).",
+      "epic": "JOBS-engine",
+      "priority": "P1",
+      "priorityBy": "D-609"
+    },
+    {
+      "id": "JOBS-sources-official-feeds",
+      "title": "Official public-sector job feeds (USAJOBS, Sweden JobTech, India NCS, EURES where permitted)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-sources-official-feeds",
+      "branch": "agent/queue/jobs-sources-official-feeds",
+      "status": "todo",
+      "syncedTo": "D-609",
+      "dependsOn": [
+        "JOBS-sources-new-providers"
+      ],
+      "owns": [
+        "server/jobSources/**",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.17 (D-609). USAJOBS needs the owner's free key.",
+      "epic": "JOBS-engine",
+      "priority": "P2",
+      "priorityBy": "D-609"
+    },
+    {
+      "id": "JOBS-company-registries",
+      "title": "Open company registries (GLEIF, SEC EDGAR, Companies House) for names, countries and official domains",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-company-registries",
+      "branch": "agent/queue/jobs-company-registries",
+      "status": "todo",
+      "syncedTo": "D-609",
+      "dependsOn": [],
+      "owns": [
+        "server/companyRegistries.ts",
+        "server/companyRegistries.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.18 (D-609). Companies House needs the owner's free key.",
+      "epic": "JOBS-engine",
+      "priority": "P2",
+      "priorityBy": "D-609"
+    },
+    {
       "id": "JOBS-filters-company-sort",
       "title": "/jobs has no company filter and no sort; add a multi-select company filter with live counts and a most-relevant or newest sort, both in the URL",
       "row": "ROADMAP",
@@ -1292,7 +1546,7 @@
       "tier": 2,
       "lane": "perf-jobs-results-latency",
       "branch": "agent/queue/perf-jobs-results-latency",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-589",
       "dependsOn": [],
       "owns": [
@@ -1303,7 +1557,7 @@
         "docs/plans/PERF-jobs-results-latency.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Registered 18 Dec 2026 by the CEO review (D-589, D-200, D-503). Live API 443e9dbf5: GET /api/jobs/results?q=engineer 18.9 s first then 3.8-5.0 s repeated; q=designer&location=Remote 3.8-7.9 s; q=frontend developer&location=Bengaluru 2.8-4.8 s; GET /api/jobs/404175 2.7-9.5 s (5.5-7.6 s repeated); Playwright /jobs?job=404175 showed the description at 6.2 s (1280) and 6.9 s (390). JOBS-search-scale set the 400 ms facet p95 target on a synthetic 1M-row catalog; the live catalog is ~10x slower. Measure EXPLAIN and timings per facet aggregate, presentCompanyIds, page query and job endpoint; fix the slow paths without changing results, filters, counts, sort, copy, routes or response schema; target /api/jobs/results p95 <= 1 s and /api/jobs/:id p95 <= 500 ms, local slow-4G 390/1280 detail-panel check, exact-head CI and live readback. No new dependency, paid service, price, money, login, identity, privacy or legal change.",
+      "note": "Registered 18 Dec 2026 by the CEO review (D-589, D-200, D-503). Live API 443e9dbf5: GET /api/jobs/results?q=engineer 18.9 s first then 3.8-5.0 s repeated; q=designer&location=Remote 3.8-7.9 s; q=frontend developer&location=Bengaluru 2.8-4.8 s; GET /api/jobs/404175 2.7-9.5 s (5.5-7.6 s repeated); Playwright /jobs?job=404175 showed the description at 6.2 s (1280) and 6.9 s (390). JOBS-search-scale set the 400 ms facet p95 target on a synthetic 1M-row catalog; the live catalog is ~10x slower. Measure EXPLAIN and timings per facet aggregate, presentCompanyIds, page query and job endpoint; fix the slow paths without changing results, filters, counts, sort, copy, routes or response schema; target /api/jobs/results p95 <= 1 s and /api/jobs/:id p95 <= 500 ms, local slow-4G 390/1280 detail-panel check, exact-head CI and live readback. No new dependency, paid service, price, money, login, identity, privacy or legal change. Done (DeepSeek V4.1 Flash · 40cc, 2026-12-18): branch agent/queue/perf-jobs-results-latency, implementation d4006aed1 — server/jobExplorerStore.ts one summary scan (COUNT(*)+CASE counts) for total and unfiltered scalar facets, one UNION ALL facet read for levels/functions/filtered scalar facets with COUNT(*) on the 1:1 primary-key joins, grouped locations/companies/industries kept for long text and exact ordering, buildJobByIdQuery minimal primary-key job read; server/jobExplorerStore.test.ts 61/61 and routes 108/108; local MySQL 8.0.46 1M-row parity (q=engineer total 273343, locations 18, levels 10, functions 10; empty total 1,000,000); cold reads 6 statements (from 12). Required CI and live endpoint timing readback follow the merge.",
       "epic": "ROADMAP"
     },
     {
@@ -26000,7 +26254,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/LANDING-hero-referrer-presence.md",
       "syncedTo": "D-592",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -26028,7 +26282,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-baseline-sandbox-exclusion.md",
       "syncedTo": "D-593",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -26048,7 +26302,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-fragments.md",
       "syncedTo": "D-594",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -26068,7 +26322,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-reparse.md",
       "syncedTo": "D-595",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -26082,7 +26336,8 @@
         "server/jobSources/sync.ts",
         "server/jobSources/sync.test.ts",
         "docs/plans/JOBS-1930-location-reparse.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "e2e/catalog-sync-scale.e2e.ts"
       ],
       "note": "D-595 CEO review (issue #1930, D-583, D-594): live GET /api/companies/stripe/jobs syncedAt 2026-12-18T17:00:26Z (after the parser fix merged 16:40 UTC) still returns facets.locations with \"in the US\": 12 and \"in the US, Canada\": 2; catalogSyncStore.ts applyFetch skips re-parsing stored rows when the board answers 304 Not Modified (if (!publication.notModified)), so the parser fix only heals rows when the board content changes. Re-parse stored open rows from rawLocation with the current parseGreenhouseLocation on a not-modified sync, write only changed locations/workMode rows and recompute dedupeKey where locations change; keep the 304 fast path (no board re-read, no close, no dedupe re-plan, lastCount/etag/status unchanged), write chunking and transaction boundary; red-first tests in catalogSyncStore.test.ts and sync.test.ts; live readback of Stripe facets (no \"in the\" label, US and Canada present, ?location=US finds the jobs) before issue #1930 closes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
     },
@@ -26125,6 +26380,161 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-598 CEO review (release verification truth, issue #3348, D-212, D-240, D-409): after PR #2939 (SEARCH-job-pages-pages, D-545, d6ec58745 merged 15:38:42Z) and the deploy-api run 50343618842 for ccdd7b18f completing 17:21:40Z, live GET /sitemap.xml answers a <sitemapindex> listing /sitemap-pages.xml and /sitemap-jobs.xml (both 200 <urlset>, 226 and 19,916 urls) with no <urlset>, while scripts/releaseSmokeCore.mjs checkSitemap (line 132, called from scripts/release-smoke.mjs:96,106) requires /<urlset[\\s>]/ and fails \"no <urlset>\". Release verify runs 50349048050 (17:24:54Z) and 50349767274 (17:28:46Z) failed only that check on web b575df0a3 / API ccdd7b18f, and incident #3348 is open. Accept a <urlset> 200 or a <sitemapindex> 200 listing at least one same-origin child sitemap (<loc> http(s):// ending .xml); fail an index with no child (no child sitemap) or a foreign-host child (foreign sitemap child); keep transport, non-200 handling and the check name /sitemap.xml answers unchanged; keep the single /sitemap.xml fetch (no jobs sitemap fetch). Red-first scripts/releaseSmoke.test.ts cases; after merge the next matching live verify passes and closes #3348 (D-409, D-547; Refs #3348, never a closing keyword). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; the release-verify workflow and settle wait are unchanged."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-seeker-optin-sticky-header.md",
+      "syncedTo": "D-599",
+      "status": "done",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "P0-seeker-optin-sticky-header",
+      "title": "P0: On a 390 phone the seeker \"Let verified employees find me\" switch is partly obscured by the sticky top bar (axe target-size serious), failing e2e journeys on main CI and blocking P0-greenhouse-metadata-values",
+      "lane": "p0-seeker-optin-sticky-header",
+      "branch": "agent/queue/p0-seeker-optin-sticky-header",
+      "owns": [
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/index.css",
+        "client/src/components/goal/goalShell.focusClearance.test.tsx",
+        "client/src/components/goal/goalComposites.test.tsx",
+        "docs/plans/P0-seeker-optin-sticky-header.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-599 CEO review (D-324/D-019/D-437/D-547): main CI run 50355643099 (ca8785c1c) failed e2e journeys on one test, e2e/referrer-search-release.e2e.ts:185 at :357, seeker-optin 390 axe target-size (serious) on button[aria-label=\"Let verified employees find me\"]; PR #3350 (P0-greenhouse-metadata-values, 88dd54751) fails the same one test and is blocked on it. Blocked report names the obscuring nodes as .h-9[data-testid=goal-credits-pill] and a[href] in the sticky header; scripts/liveQaA11y.mjs remeasureBottomBarTargets only clears the bottom bar, so scrollClearOfBar returns barOnly:false and keeps the finding. GoalShell.tsx:299 renders the header sticky top-0 h-14 (88px on phone while balanceError) with no marker and index.css:569 has scroll-padding-bottom only, no scroll-padding-top for the shell. Mark the top bar, expose its real height (56px; 88px while balanceError) and add scroll-padding-top scoped to html:has([data-goal-topbar]) so scrollIntoView and keyboard focus stop below the header; keep the bottom-bar rule. Do not relax axe tags, target-size, the e2e file or liveQaA11y.mjs. Red-first goalShell.focusClearance.test.tsx pins; focused tests, pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; required CI green with e2e journeys passing at 390, main CI green, then re-run PR #3350 e2e so P0-greenhouse-metadata-values lands. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking, copy or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-role-title-uuid.md",
+      "syncedTo": "D-601",
+      "status": "done",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ASK-role-title-uuid",
+      "title": "An Ashby or Lever job link shows a UUID as the role title on /ask and in the ask drawer: reject UUID/opaque id segments and use the selected catalog job's real title",
+      "lane": "ask-role-title-uuid",
+      "branch": "agent/queue/ask-role-title-uuid",
+      "owns": [
+        "client/src/pages/explore/findModel.ts",
+        "client/src/pages/explore/findModel.test.ts",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/explore/jobAsk.test.tsx",
+        "docs/plans/ASK-role-title-uuid.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-600 CEO review (D-508/D-360/D-153/D-434): live /ask?jobUrl=https://jobs.ashbyhq.com/aiprise/4994f7fc-b974-420f-9823-32d6c493f5c2 shows 'AiPrise · 4994f7fc B974 420f 32d6c493f5c2'; /ask?jobUrl=https://jobs.lever.co/mindtickle/af7eca69-e4cf-4eda-a17e-430d44af5be0 shows 'Mindtickle · Af7eca69 E4cf 4eda A17e 430d44af5be0'; /explore?q=<openai ashby url> ask drawer shows 'OpenAI · 9a625bed 43c2 A31e 05e862633819'. roleTitleFromUrl (client/src/pages/explore/findModel.ts:69) skips generic words and all-digit ids but humanizes a UUID; useAskComposer.tsx:625 ignores jobSelection.title. Fix: roleTitleFromUrl returns null for UUID-like (8-4-4-4-12 hex) and opaque long hex segments; context line uses jobSelection.title when a catalog job is selected. Red-first findModel.test.ts (Ashby/Lever UUID null, readable slug and numeric id pins stay) and jobAsk.test.tsx (drawer context 'Wipro · Senior Product Designer'). No server, route, API-shape, copy, price, money, login, identity, privacy, legal, matching or ranking change; no new dependency, switch or env key. Outcome: roleTitleFromUrl rejects UUID and opaque long hex segments; useAskComposer prefers jobSelection.title; red-first findModel.test.ts 16/16 and jobAsk.test.tsx 9/9 pass; scope-check clean; full gate, CI and live verification recorded in PR/report."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-location-url.md",
+      "syncedTo": "D-602",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "EXPLORE-location-url",
+      "title": "A shared /explore search link loses the city: carry the chosen location in the URL as location and apply it on load",
+      "lane": "explore-location-url",
+      "branch": "agent/queue/explore-location-url",
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.test.tsx",
+        "docs/plans/EXPLORE-location-url.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-602 CEO review (D-360/D-441/D-508/D-434): live /explore?q=Engineer&location=Bengaluru shows 'in India' and 'Matching jobs in India' (location param ignored); clicking the 'Engineer in Bengaluru' chip sets URL /explore?q=Engineer with the city only in localStorage; /jobs?q=frontend+developer&location=Bengaluru keeps location in the URL. exploreSearchHref (Explore.tsx:62-66) only sets/deletes q; location comes only from useDefaultedPreferredLocation(). Fix: carry location in the URL, apply a location param on load (wins over saved preference and saves it), update on typed/chip/Use my location, remove on Clear, preserve q/company/hash; keep the country default when no param and no saved preference. Red-first explore.test.tsx pins. Shares Explore.tsx and explore.test.tsx with LOC-typeahead and SEARCH-universal. No server, route, API-shape, copy, price, money, login, identity, privacy, legal, matching or ranking change; no new dependency, switch or env key."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-north-star-pct.md",
+      "syncedTo": "D-601",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-north-star-pct",
+      "title": "Admin D-018 baseline \"Referred within 7 days\" divides only by referred asks and includes asks outside the 28-day window: report the true share of window asks (D-038-B north star)",
+      "lane": "admin-north-star-pct",
+      "branch": "agent/queue/admin-north-star-pct",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-north-star-pct.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-601 CEO review (money and funnel numbers; D-018, D-038-B, D-153): GET /api/admin/flow-health baseline.referredWithin7DaysPct (server/flowBaseline.ts:136-149) divides referredWithin7DaysTotal by referredWithin7DaysCount, the count of requests with a Referred mark, not all asks, and increments the numerator before the week lookup so asks created outside the 28-day window count while the weekly table does not. The panel copy says Share of asks first marked Referred within 7 days of first visibility (GoalFlowBaselinePanel.tsx:48) and the client fixture shows 6 of 40 asks = 15 (flowHealth.goal.test.tsx:55,62). Fixture run on main 57d81b78b: 10 window asks with 2 referred within 7 days, 1 after 7 days and 7 never referred reports 67% vs true 20%; adding one 60-day-old ask visible in-window and marked 3 days later reports 75% vs 20%, weekly row 2/10. Compute numerator and denominator from window asks only (sum of weekly referredWithin7Days / sum of weekly asks), 0 when no asks; keep the weekly column, field type, schema, UI copy and every other metric unchanged; red-first server/flowBaseline.test.ts cases; admin readback after deploy; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ANALYTICS-dead-placeholder.md",
+      "syncedTo": "D-603",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ANALYTICS-dead-placeholder",
+      "title": "Production HTML still ships unreplaced %VITE_ANALYTICS_*% placeholders (issue #102): make the build emit no %VITE_ placeholder and keep the optional Umami loader working when the owner sets the env",
+      "lane": "analytics-dead-placeholder",
+      "branch": "agent/queue/analytics-dead-placeholder",
+      "owns": [
+        "client/index.html",
+        "vite.config.ts",
+        "client/src/lib/analyticsLoader.test.ts",
+        "docs/plans/ANALYTICS-dead-placeholder.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-603 CEO review (D-054, D-204 (3), D-087, D-434 (3), D-085; issue #102): live GET https://skipwait.me/ (18:48 UTC, web ee7962536) contains one literal %VITE_ANALYTICS_ENDPOINT% and one %VITE_ANALYTICS_WEBSITE_ID%; the inline loader at client/index.html:210-211 returns early when a placeholder remains, so no analytics script loads. .env.example:269-270 leaves both blank and vite.config.ts transforms %VITE_GIT_COMMIT_SHA% (line 175) but not the analytics placeholders, so Vite leaves them in the built HTML; issue #102 acceptance 1 'No %VITE_ placeholder in production HTML' is unmet since Sep 23. Add a build-time transformIndexHtml step that replaces unset %VITE_ANALYTICS_ENDPOINT%/%VITE_ANALYTICS_WEBSITE_ID% with empty strings (or strips the dead loader when both are unset) so dist/index.html has no %VITE_ placeholder, while keeping the optional loader working when the owner later sets the env; red-first client/src/lib/analyticsLoader.test.ts cases for unset (no placeholder, loader returns early) and set (script loads with data-exclude-search=true, never on /reset-password). No third-party script enabled, no env key, no Privacy/legal text change, no schema, migration, switch, dependency, price, money, login, identity or API-shape change. PR body Refs #102, never a closing keyword; after deploy live GET https://skipwait.me/ has no %VITE_ANALYTICS literal."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/D-054-activation-funnel.md",
+      "syncedTo": "D-603",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "D-054-activation-funnel",
+      "title": "D-054 activation funnel: aggregate server-side funnel counts in the D-018 admin flow-health read and panel (sign-in, request sent, seen by a verified referrer, accepted, referred; visit and drafted honestly not measured server-side)",
+      "lane": "d054-activation-funnel",
+      "branch": "agent/queue/d054-activation-funnel",
+      "owns": [
+        "shared/activationFunnel.ts",
+        "shared/activationFunnel.test.ts",
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "client/src/components/admin/adminApi.ts",
+        "docs/plans/D-054-activation-funnel.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-603 CEO review (D-054, D-204 (3), D-018, D-087, D-393, D-086, D-153, D-085; issue #102): D-054 (Oct 18) is still todo with no queue row: count the funnel on the server in the D-018 admin panel, aggregate only: visit -> sign-in -> ask drafted -> ask sent -> seen by a verified referrer -> accepted -> referred. GET /api/admin/flow-health (server/privateReferralRoutes.ts:2338) returns getReferralFlowHealth (server/db.ts:4515): funnel {requestsCreated, requestsClaimed, decisionsRecorded, waitingForCoverage}, coverageGaps, instrumentation and signInCodes; GoalAdminFlowHealth.tsx:68-101 shows those plus the baseline and revenue, not the activation funnel. Build shared/activationFunnel.ts (strict Zod contract + pure builder), extend getReferralFlowHealth (or add getActivationFunnel) to read existing rows/events for a 30-day window: distinct people signed in from successful auth events (actorUserId or emailKey/maskedEmail, anonymous never merged), requests sent (referralRequests created, sandbox excluded per D-393), seen by a verified referrer (coverageVisibleAt not null), accepted (approved/intro_made/interview/offer or approve transition), referred (intro_made via progress or seeker_confirmed_referred, same definition as server/flowBaseline.ts:125-149); visit and ask drafted have no server-side event today and must be labeled not measured server-side (no invented numbers, D-086/D-153). Pass the additive block through /api/admin/flow-health (admin-gated, private, no-store), extend the client Zod schemas optionally (older API answers still parse), render the panel in goal UI with counts, conversion shares, window label and loading/error/empty states. No new client tracking SDK (D-204 (3), D-087), no third-party dependency, no schema, migration, switch, env key, price, money, login, identity, privacy, legal or API-shape change (additive field only); no owner action required. Red-first shared/activationFunnel.test.ts, route test and flowHealth.goal.test.tsx; focused tests, pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; required CI green on the exact head; live admin readback and 1280/390 captures."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-revenue-banded.md",
+      "syncedTo": "D-604",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-revenue-banded",
+      "title": "Admin revenue summary omits the live banded plan and extra-referral purchases: include fulfilled bandedCheckoutIntents totals beside legacy credit-pack payments in /api/admin/revenue and the D-018 panel",
+      "lane": "admin-revenue-banded",
+      "branch": "agent/queue/admin-revenue-banded",
+      "owns": [
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "client/src/components/admin/adminApi.ts",
+        "docs/plans/ADMIN-revenue-banded.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-604 CEO review (D-018, D-219, D-367, D-153, D-434, D-085): server/db.ts:6680 getRevenueSummary() reads only paymentFulfillments (legacy credit packs) where status credited/refunded; server/privateReferralRoutes.ts:2354 serves it at /api/admin/revenue; GoalAdminFlowHealth.tsx:107-127 titles the panel 'Credit-pack payments'. Banded plans are the live sale (BANDED_SALES_ENABLED=true, wrangler.jsonc:80; CREDIT_PACKS_ON_SALE=false): server/bandedGrants.ts:184,242 sets tokenBalances.plan to the banded plan id (so the D-018 baseline Paying subscribers counts them) and writes tokenTransactions referenceType chargebee_invoice kind purchase; bandedCheckoutIntents (drizzle/schema.ts:2799-2828) stores kind plan/referral, status fulfilled, expectedTotal, currency, planId, fulfilledAt, invoiceId. No admin revenue read aggregates those rows, so the panel can show paying subscribers from banded plans and no revenue. Extend getRevenueSummary additively with fulfilled bandedCheckoutIntents totals by currency and by kind/planId (plan vs extra referral) and count, keep existing paymentFulfillments credited/refunded totals unchanged, return the additive fields from /api/admin/revenue (admin-gated), extend the client Zod schemas optionally, and update the panel title/subtitle/rows to name plan and credit-pack payments (D-153) with an honest empty state and a refund line that names legacy-pack refunds only. Do not invent a banded refund total: banded refunds are withdrawal_refund tokenTransactions without a stored amount (server/bandedGrants.ts:330-405) and are reconciled by the daily money check/billing ledger. No schema, migration, switch, env key, dependency, price, money-rule, login, identity, privacy, legal or API-shape change (additive fields only); no provider call or real payment. Red-first summary/route tests and flowHealth.goal.test.tsx; focused tests, pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; required CI green on the exact head; live admin readback and 1280/390 captures."
     }
   ]
 }

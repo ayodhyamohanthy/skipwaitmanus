@@ -174,6 +174,46 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     }
   });
 
+  it.each([
+    ["San Francisco, CA | New York City, NY", ["San Francisco", "New York"], "onsite"],
+    ["San Francisco, CA | New York City, NY | Seattle, WA", ["San Francisco", "New York", "Seattle"], "onsite"],
+    ["Remote-Friendly (Travel Required), United States", ["United States"], "remote"],
+    ["Remote-Friendly, United States", ["United States"], "remote"],
+    ["Victoria, Australia | Remote-Friendly, Australia", ["Victoria", "Australia"], "remote"],
+    ["Remote-Friendly (Travel-Required) | San Francisco, CA", ["San Francisco"], "remote"],
+    ["Canada - (ON, AB, BC, NS Only)", ["Canada"], "onsite"],
+    ["United States |", ["United States"], "onsite"],
+    ["(United States | Canada)", ["United States", "Canada"], "onsite"],
+    ["UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)", ["UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)"], "onsite"],
+    ["UK: London Remote Worker", ["UK: London"], "remote"],
+  ] as const)("cleans live location fragments: %s", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
+  });
+
+  it("leaves no pipe, Friendly, broken bracket fragment or unbalanced parenthesis on live labels", () => {
+    const live = [
+      "San Francisco, CA | New York City, NY",
+      "San Francisco, CA | New York City, NY | Seattle, WA",
+      "Remote-Friendly (Travel Required), United States",
+      "Remote-Friendly, United States",
+      "Victoria, Australia | Remote-Friendly, Australia",
+      "Remote-Friendly (Travel-Required) | San Francisco, CA",
+      "Canada - (ON, AB, BC, NS Only)",
+      "United States |",
+      "(United States | Canada)",
+      "UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)",
+      "UK: London Remote Worker",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toContain("|");
+        expect(label, raw).not.toContain("Friendly");
+        expect(label, raw).not.toMatch(/^(?:ON|AB|BC|NS)\b/i);
+        expect((label.match(/\(/g) ?? []).length, label).toBe((label.match(/\)/g) ?? []).length);
+      }
+    }
+  });
+
   it("aliases known names", () => {
     expect(parseGreenhouseLocation("Bangalore")).toEqual({ locations: ["Bengaluru"], workMode: "onsite" });
     expect(parseGreenhouseLocation("NYC")).toEqual({ locations: ["New York"], workMode: "onsite" });
