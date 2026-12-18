@@ -530,3 +530,83 @@ describe("every public route is reachable from the rest of the site", () => {
     expect(deadEnds).toEqual([]);
   });
 });
+
+// PERF-prerender-remount-lcp: the prerendered page used to reveal on the first frame with the fallback font.
+// The web font then grew the largest paragraph, and createRoot's rebuilt paragraph recorded LCP at 4.1-4.6 s
+// although the page had painted at 1.5 s. The boot reveal now waits for the brand font, like the landing and
+// main.tsx, so the first paint is final and the rebuilt paragraph is no larger.
+describe("prerendered public pages reveal with the brand font ready (PERF-prerender-remount-lcp)", () => {
+  const ROUTE = "/how-to-ask-for-a-referral";
+  const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../client/index.html"), "utf8");
+  type BootWindow = Window & { __swSnapshotEarly?: boolean };
+  type FontLoader = { load: (font: string, text?: string) => Promise<unknown> };
+
+  function boot(fonts?: FontLoader, nowMs?: number) {
+    const html = TEMPLATE
+      .replace(/<script type="module"[\s\S]*?<\/script>/g, "")
+      .replace('<link rel="canonical" href="https://skipwait.me/" />', `<link rel="canonical" href="https://skipwait.me${ROUTE}" />`)
+      .replace('<div id="root"></div>', '<div id="root"><main><h1>How to ask for a referral</h1><p>Find an open role you actually want and would apply for anyway.</p></main></div>');
+    return new JSDOM(html, {
+      url: `https://skipwait.me${ROUTE}`,
+      runScripts: "dangerously",
+      pretendToBeVisual: true,
+      beforeParse(window: Window) {
+        if (fonts) Object.defineProperty(window.document, "fonts", { configurable: true, value: fonts });
+        if (nowMs !== undefined) window.performance.now = () => nowMs;
+      },
+    });
+  }
+  const settle = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
+  const hidden = (window: Window) => window.document.documentElement.classList.contains("sw-boot");
+
+  it("waits for every brand font weight, then reveals the prerendered page", async () => {
+    const loads: Array<[string, string | undefined]> = [];
+    const pending: Array<() => void> = [];
+    const dom = boot({ load: (font, text) => { loads.push([font, text]); return new Promise<unknown>(resolve => { pending.push(() => resolve([])); }); } });
+    const window = dom.window as BootWindow;
+    await settle();
+    expect(loads.map(([font]) => font)).toEqual(['400 1em "Instrument Sans"', '500 1em "Instrument Sans"', '600 1em "Instrument Sans"', '700 1em "Instrument Sans"']);
+    expect(loads.every(([, text]) => text === "Abc 123 skipwait.me")).toBe(true);
+    expect(window.__swSnapshotEarly).toBe(true);
+    expect(hidden(window)).toBe(true);
+    expect(pending).toHaveLength(4);
+    for (const resolve of pending) resolve();
+    await settle();
+    expect(hidden(window)).toBe(false);
+    dom.window.close();
+  });
+
+  it("still reveals the prerendered page when a brand font fails to load", async () => {
+    const dom = boot({ load: () => Promise.reject(new Error("font blocked")) });
+    await settle();
+    expect(hidden(dom.window)).toBe(false);
+    dom.window.close();
+  });
+
+  it("reveals the prerendered page after the 1.8 s failsafe when a font never settles", async () => {
+    const dom = boot({ load: () => new Promise(() => {}) });
+    await settle();
+    expect(hidden(dom.window)).toBe(true);
+    await settle(2000);
+    expect(hidden(dom.window)).toBe(false);
+    dom.window.close();
+  });
+
+  it("reveals the prerendered page at once when the browser cannot load fonts", async () => {
+    const dom = boot();
+    await settle();
+    expect(hidden(dom.window)).toBe(false);
+    dom.window.close();
+  });
+
+  it("does not let the 2.5 s boot failsafe reveal before the brand font wait finishes", async () => {
+    // A blocking stylesheet delays the boot script to 2 s navigation time: the head timer would fire
+    // 0.5 s later with the fallback font while the body font wait (1.8 s cap) is still pending.
+    const dom = boot({ load: () => new Promise(() => {}) }, 2000);
+    await settle(700);
+    expect(hidden(dom.window)).toBe(true);
+    await settle(1300);
+    expect(hidden(dom.window)).toBe(false);
+    dom.window.close();
+  });
+});
