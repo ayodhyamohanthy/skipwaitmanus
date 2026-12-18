@@ -67,5 +67,11 @@ ranking change; no new dependency, switch or environment key. Shares `Explore.ts
 
 ## Status
 
-- EXPLORE-location-url: registered — CEO review D-602, DeepSeek V4.1 Flash 1214 · e3ce, 2026-12-19 —
-  not yet claimed.
+- EXPLORE-location-url: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — branch
+  agent/queue/explore-location-url.
+- Evidence: red-first `client/src/pages/explore.test.tsx` failed on the three new pins (`exploreSearchHref`
+  ignored `location`, the shared URL did not apply Bengaluru, and typing/clearing did not update the
+  URL); `exploreSearchHref(currentHref, query, location?)` now carries `location`, a valid `location`
+  URL param wins over the saved preference and is saved before the default lookup, and the URL stays
+  in step on typed, Try: chip, Use my location and Clear. Focused `explore.test.tsx` 54/54 and the
+  related `universalSearch`, `useLocationDefault` and `JobsResultsPage` suites 108/108 pass.

@@ -29,10 +29,11 @@ import {
 } from "@/components/goal";
 import { LocationPicker } from "@/components/location/LocationPicker";
 import BestBets from "@/components/home/BestBets";
-import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
+import { readPreferredLocation, savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
 import { NearMeButton } from "@/components/location/NearMeButton";
 import { locationSourceHelp } from "@shared/locationDefault";
+import { preferredLocationSchema } from "@shared/jobLocation";
 import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingContent";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
@@ -58,10 +59,14 @@ import CookieConsent from "@/components/CookieConsent";
 // PERF-explore-lcp (#2566, D-521): the Ask drawer and its composer code load on first interaction.
 const ExploreAskDrawer = lazy(() => import("./explore/ExploreAskDrawer"));
 
-/** Keep other params and the hash; carry the typed words exactly as `q` so the search URL is shareable and reloads (#2908). */
-export function exploreSearchHref(currentHref: string, query: string): string {
+/** Keep other params and the hash; carry the typed words as `q` and the chosen place as `location` so the search URL is shareable and reloads (#2908, D-602). */
+export function exploreSearchHref(currentHref: string, query: string, location?: string): string {
   const url = new URL(currentHref);
   if (query) url.searchParams.set("q", query); else url.searchParams.delete("q");
+  if (location !== undefined) {
+    const place = location.trim();
+    if (place) url.searchParams.set("location", place); else url.searchParams.delete("location");
+  }
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
@@ -90,16 +95,6 @@ export default function Explore() {
   const [query, setQuery] = useState(() => new URLSearchParams(search).get("q") ?? "");
   // EXPLORE-directory-chunk (D-590): the directory shows 24 rows at a time; a query or function change resets the chunk.
   const [visibleCount, setVisibleCount] = useState(DIRECTORY_CHUNK_SIZE);
-  // The box owns the exact words; keep /explore?q= in step with them so a reload or shared
-  // link reopens the same title-plus-city search without rewriting it (#2908).
-  const updateQuery = (next: string) => {
-    setQuery(next);
-    setVisibleCount(DIRECTORY_CHUNK_SIZE);
-    if (typeof window === "undefined" || window.location.pathname !== "/explore") return;
-    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    const href = exploreSearchHref(window.location.href, next);
-    if (href !== current) window.history.replaceState(window.history.state, "", href);
-  };
   const [fn, setFn] = useState<(typeof FILTER_FUNCTIONS)[number] | null>(null);
 
   const company = selectedSlug ? companies?.find(item => item.slug === selectedSlug) ?? null : null;
@@ -113,13 +108,21 @@ export default function Explore() {
   // D-394: the one box answers a company name, a company website, a job link
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
+  // D-602: a shared /explore link carries the chosen place as `location`; it wins over the saved
+  // preference and is saved before the default lookup runs so the recipient opens the same city.
+  const [urlLocation] = useState(() => {
+    const parsed = preferredLocationSchema.safeParse(new URLSearchParams(search).get("location") ?? "");
+    if (!parsed.success) return "";
+    if (readPreferredLocation() !== parsed.data) savePreferredLocation(parsed.data);
+    return parsed.data;
+  });
   // D-441: the seeker's location ranks search jobs there first; company pages read the same choice.
   // D-514: with nothing ever chosen, it starts as the visitor's country (named under the box).
   const preferredLocation = useDefaultedPreferredLocation();
   // SEARCH-dual-bar-chips (D-477): the place field sits inside the one bar. Typing saves after a short
   // pause (D-441, so no search runs on every letter); a Try: preset or "Use my location" saves at once.
   const locationSource = usePreferredLocationSource();
-  const [location, setLocation] = useState(preferredLocation);
+  const [location, setLocation] = useState(urlLocation || preferredLocation);
   const locationHelpId = useId();
   useEffect(() => { setLocation(current => (current.trim() === preferredLocation ? current : preferredLocation)); }, [preferredLocation]);
   useEffect(() => {
@@ -130,6 +133,20 @@ export default function Explore() {
     }, 400);
     return () => window.clearTimeout(timer);
   }, [location, preferredLocation]);
+  // The box owns the exact words and the place; keep /explore?q= and ?location= in step with them so a
+  // reload or shared link reopens the same title-plus-city search without rewriting it (#2908, D-602).
+  const syncUrl = (nextQuery: string, nextLocation: string) => {
+    if (typeof window === "undefined" || window.location.pathname !== "/explore") return;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const href = exploreSearchHref(window.location.href, nextQuery, nextLocation);
+    if (href !== current) window.history.replaceState(window.history.state, "", href);
+  };
+  const updateQuery = (next: string) => {
+    setQuery(next);
+    setVisibleCount(DIRECTORY_CHUNK_SIZE);
+    syncUrl(next, location);
+  };
+  useEffect(() => { syncUrl(query, location); }, [query, location]);
   // SEARCH-company-typos (D-498): the query the seeker chose to search exactly ("Search instead for …").
   const [exactFor, setExactFor] = useState<string | null>(null);
   const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor });
