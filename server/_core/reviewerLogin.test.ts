@@ -60,6 +60,29 @@ describe("reviewer sign-in", () => {
     const res = await post(app(), "admin@reviewer.skipwait.me", "admin-pass-1");
     expect(res.status).toBe(200); expect(m.updates).toContainEqual({ role: "admin" });
   });
+  // QA-admin-demo-access (D-542): the production admin QA demo needs both the release switch and the hash
+  // derived by the protected reset from the owner's secret; missing either one refuses and grants nothing.
+  it("refuses the admin demo with the switch on but no derived hash, and with a hash but the switch off", async () => {
+    vi.stubEnv("REVIEWER_ALLOW_ADMIN", "true");
+    vi.stubEnv("REVIEWER_ADMIN_PASSWORD_HASH", "");
+    expect((await post(app(), "admin@reviewer.skipwait.me", "admin-pass-1")).status).toBe(401);
+    expect(m.createSessionToken).not.toHaveBeenCalled();
+    expect(m.updates).not.toContainEqual({ role: "admin" });
+    vi.stubEnv("REVIEWER_ALLOW_ADMIN", "");
+    expect((await post(app(), "admin@reviewer.skipwait.me", "admin-pass-1")).status).toBe(401);
+    expect(m.updates).not.toContainEqual({ role: "admin" });
+  });
+  it("signs in only the fixed admin demo identity and never makes the founder an admin demo", async () => {
+    vi.stubEnv("REVIEWER_ALLOW_ADMIN", "true");
+    const res = await post(app(), "admin@reviewer.skipwait.me", "admin-pass-1");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ signedIn: true, role: "admin", redirectTo: "/admin" });
+    expect(m.resolve).toHaveBeenCalledWith(expect.objectContaining({ provider: "reviewer", subject: "admin@reviewer.skipwait.me", email: "admin@reviewer.skipwait.me" }));
+    expect(m.updates).toEqual([{ role: "admin" }]);
+    for (const email of ["ayodhya@skipwait.me", "admin@skipwait.me"]) {
+      expect((await post(app(), email, "admin-pass-1")).status).toBe(401);
+    }
+  });
   it("rate limits repeated failures", async () => {
     const a = app(); let last = 0;
     for (let i = 0; i < 9; i++) last = (await post(a, "seeker@reviewer.skipwait.me", "bad" + i)).status;
@@ -79,5 +102,19 @@ describe("reviewer sign-in events", () => {
     await post(app(), "seeker@reviewer.skipwait.me", "not-the-password");
     expect(events()).toEqual([expect.objectContaining({ action: "auth.reviewer_sign_in", outcome: "failure", reason: "wrong_password" })]);
     expect(JSON.stringify(events())).not.toContain("not-the-password");
+  });
+});
+
+// P0-email-code-server (D-491 (2)): the demo sign-in's per-network limit counts the visitor's own address.
+describe("reviewer sign-in limits per real visitor (P0-email-code-server)", () => {
+  const proxied = () => { const a = express(); a.set("trust proxy", true); a.use(express.json()); registerReviewerLoginRoutes(a); return a; };
+  it("fifteen wrong tries from one visitor leave another visitor's sign-in open", async () => {
+    const server = proxied();
+    const attempt = (ip: string, email: string, password: string) => request(server).post("/api/auth/reviewer/sign-in").set("X-Forwarded-For", ip).send({ email, password });
+    for (let call = 0; call < 15; call += 1) expect((await attempt("198.51.100.1", `x${call}@example.com`, "wrong")).status).toBe(401);
+    expect((await attempt("198.51.100.1", "y@example.com", "wrong")).status).toBe(429);
+    const other = await attempt("198.51.100.2", "seeker@reviewer.skipwait.me", "seeker-pass-1");
+    expect(other.status).toBe(200);
+    expect(other.body).toEqual({ signedIn: true, role: "seeker", redirectTo: "/plans" });
   });
 });

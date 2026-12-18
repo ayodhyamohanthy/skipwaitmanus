@@ -46,7 +46,7 @@ const accepted = (at: Date, extra: Parameters<typeof resetStore>[0] = {}) => res
 
 describe("every way an ask ends leaves no referrer access; the seeker keeps their file", () => {
   it("accept then close revokes the acceptance grant; the seeker keeps the file", async () => {
-    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" });
+    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" });
     expect(await opens(REFERRER)).toBe(true);
     await updateReferralProgress(REFERRER, { requestId: REQUEST_ID, status: "closed" });
     expect(grants()[0]).toMatchObject({ revokeReason: "terminal:closed" });
@@ -63,21 +63,21 @@ describe("every way an ask ends leaves no referrer access; the seeker keeps thei
 
     resetStore();
     await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "declined", declineReason: "timing" });
-    await expect(oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" })).rejects.toThrow(/already passed/);
+    await expect(oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" })).rejects.toThrow(/already passed/);
     expect(grants()).toEqual([]);
   });
 
   it("withdrawal and expiry of an unclaimed ask leave no grant and refuse a later acceptance", async () => {
     await expect(withdrawCompanyReferralRequest(SEEKER, REQUEST_ID)).resolves.toMatchObject({ withdrawn: true });
     expect(status()).toBe("withdrawn");
-    await expect(oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" })).rejects.toThrow(/no longer available/);
+    await expect(oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" })).rejects.toThrow(/no longer available/);
     expect(grants()).toEqual([]);
     expect(await opens(REFERRER)).toBe(false);
     expect(await opens(SEEKER)).toBe(true);
 
     resetStore();
     await expect(expireStalePendingReferralRequest(SEEKER, REQUEST_ID, Date.now() + ASK_TTL_MS + DAY_MS)).resolves.toMatchObject({ expired: true, status: "closed" });
-    await expect(oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" })).rejects.toThrow(/no longer available/);
+    await expect(oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" })).rejects.toThrow(/no longer available/);
     expect(grants()).toEqual([]);
     expect(await opens(REFERRER)).toBe(false);
     expect(await opens(SEEKER)).toBe(true);
@@ -158,7 +158,7 @@ describe("rule (e): rows from before the fix, derived on read", () => {
 
   it("accepting a pending ask with a stale claim-era grant refreshes that row and opens the file", async () => {
     resetStore({ ask: { referrerId: REFERRER, revision: 4 }, grants: [claimEraGrant(new Date(Date.now() - DAY_MS))] });
-    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" });
+    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" });
     expect(grants()).toHaveLength(1);
     expect(grants()[0]).toMatchObject({ id: 9, referrerId: REFERRER, requestRevision: 5, grantVersion: 2, revokedAt: null, revokeReason: null });
     const expiresAt = grants()[0]?.expiresAt;
@@ -178,7 +178,7 @@ describe("rule (e): rows from before the fix, derived on read", () => {
     expect(await fileStatus(REFERRER)).toBe(404);
 
     resetStore({ ask: { referrerId: REFERRER, revision: 4 }, grants: [revoked] });
-    await expect(oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" })).resolves.toMatchObject({ status: "approved" });
+    await expect(oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" })).resolves.toMatchObject({ status: "approved" });
     expect(grants()).toEqual([revoked]);
     expect(mocks.capture).toHaveBeenCalledWith(expect.objectContaining({ message: "Acceptance left a revoked document grant closed" }), { requestId: REQUEST_ID, referrerId: REFERRER });
     expect(await fileStatus(REFERRER)).toBe(404);

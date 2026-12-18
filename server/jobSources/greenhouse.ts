@@ -5,7 +5,8 @@
 
 import { z } from "zod";
 import { plainTextSnippet } from "./plainText";
-import { fetchGuardedJson, type GuardedFetchFailure } from "./fetch";
+import { fetchGuardedJobBoardJson, type GuardedFetchFailure } from "./fetch";
+import { isSourceAdmitted } from "./sourceAdmission";
 import type { fetch as undiciFetch } from "undici";
 
 export const GREENHOUSE_API_HOST = "boards-api.greenhouse.io";
@@ -18,12 +19,86 @@ const greenhouseBoardResponseSchema = z.object({
       absolute_url: z.string().url(),
       location: z.object({ name: z.string() }).nullable().optional(),
       content: z.string().optional(),
+      first_published: z.string().nullable().optional(),
       updated_at: z.string().optional(),
       departments: z.array(z.object({ name: z.string() })).optional(),
       offices: z.array(z.object({ name: z.string() })).optional(),
+      metadata: z.array(z.object({
+        name: z.string().nullable().optional(),
+        value: z.union([z.string(), z.number(), z.null()]).optional(),
+      })).nullable().optional(),
     })
   ),
 });
+
+/** JOBS-search-scale (section 4.4): the closed employment-type and salary-period sets of 0155. */
+export const CATALOG_EMPLOYMENT_TYPES = ["full_time", "part_time", "contract", "temporary", "internship", "unknown"] as const;
+export type CatalogEmploymentType = (typeof CATALOG_EMPLOYMENT_TYPES)[number];
+export const CATALOG_SALARY_PERIODS = ["year", "month", "day", "hour"] as const;
+export type CatalogSalaryPeriod = (typeof CATALOG_SALARY_PERIODS)[number];
+
+/** Only the posting's own structured employment type maps to the column; anything else stays null, never guessed. */
+export function catalogEmploymentTypeFromSource(value: string | null | undefined): CatalogEmploymentType | null {
+  const text = (value ?? "").toLowerCase().replace(/[^a-z]/g, "");
+  if (!text) return null;
+  if (text === "fulltime") return "full_time";
+  if (text === "parttime") return "part_time";
+  if (text === "contract" || text === "contractor") return "contract";
+  if (text === "temporary") return "temporary";
+  if (text === "internship" || text === "intern") return "internship";
+  if (text === "unknown") return "unknown";
+  return null;
+}
+
+const CATALOG_SALARY_INT_MAX = 2_147_483_647;
+
+/** A posted salary amount as the stored signed INT; missing, negative, non-finite or out-of-range stays null. */
+export function catalogSalaryAmount(value: number | null | undefined): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  const rounded = Math.round(value);
+  return rounded <= CATALOG_SALARY_INT_MAX ? rounded : null;
+}
+
+/** A posted salary currency as the stored ascii CHAR(3); anything else stays null. */
+export function catalogSalaryCurrency(value: string | null | undefined): string | null {
+  const text = (value ?? "").trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(text) ? text : null;
+}
+
+/** A posted salary interval as the stored period; an unrecognised interval leaves the salary unread, never guessed. */
+export function catalogSalaryPeriodFromSource(value: string | null | undefined): CatalogSalaryPeriod | null {
+  const text = (value ?? "").toLowerCase();
+  if (!text) return null;
+  if (/year|annual|annum/.test(text)) return "year";
+  if (/month/.test(text)) return "month";
+  if (/day|daily/.test(text)) return "day";
+  if (/hour/.test(text)) return "hour";
+  return null;
+}
+
+export type CatalogSalaryFields = {
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string | null;
+  salaryPeriod: CatalogSalaryPeriod | null;
+};
+
+/** Structured salary fields: min/max in range and ordered, currency SYNTAX and a known period, else all null. */
+export function catalogSalaryFields(input: {
+  min?: number | null;
+  max?: number | null;
+  currency?: string | null;
+  period?: string | null;
+}): CatalogSalaryFields {
+  const period = catalogSalaryPeriodFromSource(input.period);
+  const currency = catalogSalaryCurrency(input.currency);
+  let min = catalogSalaryAmount(input.min);
+  let max = catalogSalaryAmount(input.max);
+  if (min === null && max === null) return { salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null };
+  if (min !== null && max !== null && min > max) [min, max] = [max, min];
+  // The posting states an amount; an interval or currency it did not state stays null rather than assumed.
+  return { salaryMin: min, salaryMax: max, salaryCurrency: currency, salaryPeriod: period };
+}
 
 export type NormalizedCatalogJob = {
   externalId: string;
@@ -35,32 +110,48 @@ export type NormalizedCatalogJob = {
   applyUrl: string;
   snippet: string;
   publishedAt: string | null;
+  /** JOBS-search-scale: filled only from the posting's own structured data; absent/null when the reader has none. */
+  employmentType?: CatalogEmploymentType | null;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  salaryCurrency?: string | null;
+  salaryPeriod?: CatalogSalaryPeriod | null;
 };
 
 export type FetchJobBoardResult =
-  | { ok: true; jobs: NormalizedCatalogJob[]; bytes: number }
+  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null }
+  | { ok: true; notModified: true; bytes: 0; etag: string }
   | (GuardedFetchFailure | { ok: false; reason: "invalid_payload" });
 
 export async function fetchGreenhouseJobBoard(
-  source: { provider: string; boardToken: string },
+  source: { provider: string; boardToken: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch } = {}
 ): Promise<FetchJobBoardResult> {
   if (source.provider !== "greenhouse") return { ok: false, reason: "invalid_input" };
   // The token is a board slug, never a URL: reject anything with URL anatomy
   // before a request is made.
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(source.boardToken)) return { ok: false, reason: "invalid_input" };
-  const url = `https://${GREENHOUSE_API_HOST}/v1/boards/${encodeURIComponent(source.boardToken)}/jobs?content=true`;
-  const res = await fetchGuardedJson(url, { allowedHost: GREENHOUSE_API_HOST, fetchImpl: opts.fetchImpl });
-  if (!res.ok) return res;
+  const board = `https://${GREENHOUSE_API_HOST}/v1/boards/${encodeURIComponent(source.boardToken)}/jobs`;
+  let res = await fetchGuardedJobBoardJson(`${board}?content=true`, { allowedHost: GREENHOUSE_API_HOST, etag: source.etag, fetchImpl: opts.fetchImpl });
+  // A board whose descriptions push the response past the 25 MB cap still has a readable job list: the same board
+  // without descriptions is a fraction of the size (SpaceX: 40 MB with them, 3.3 MB for the same 3,483 roles). The
+  // fallback is a different representation, so it carries no validator, and it only ever replaces a refusal with a
+  // complete list, never with a truncated one.
+  if (!res.ok && res.reason === "over_cap") {
+    res = await fetchGuardedJobBoardJson(`${board}?content=false`, { allowedHost: GREENHOUSE_API_HOST, etag: null, fetchImpl: opts.fetchImpl });
+  }
+  if (!res.ok || res.notModified) return res;
   const parsed = greenhouseBoardResponseSchema.safeParse(res.payload);
   if (!parsed.success) return { ok: false, reason: "invalid_payload" };
-  return { ok: true, jobs: parseGreenhouseJobs(parsed.data), bytes: res.bytes };
+  return { ok: true, notModified: false, jobs: parseGreenhouseJobs(parsed.data), bytes: res.bytes, etag: res.etag };
 }
 
 export async function fetchJobBoard(
-  source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string },
+  source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
+  // D-524: an unadmitted provider is denied before any provider I/O.
+  if (!isSourceAdmitted(source.provider)) return { ok: false, reason: "invalid_input" };
   if (source.provider === "greenhouse") {
     return fetchGreenhouseJobBoard(source, opts);
   }
@@ -72,12 +163,15 @@ export async function fetchJobBoard(
     const { fetchLeverJobBoard } = await import("./lever");
     return fetchLeverJobBoard(source, opts);
   }
+  if (source.provider === "workable" || source.provider === "personio" || source.provider === "teamtailor" || source.provider === "recruitee") {
+    const { fetchDiscoveryJobBoard } = await import("../boardDiscoveryProviders");
+    return fetchDiscoveryJobBoard(source, opts);
+  }
   return { ok: false, reason: "invalid_input" };
 }
 
-// Region/country tokens: a comma part matching one of these means the label
-// is hierarchical ("Los Angeles, California, United States"), not a
-// multi-city list, so it must not be comma-split.
+// Region/country suffixes stay with their city. Recognized office cities
+// still split when a city name is also a region, such as New York.
 const REGION_TOKENS = new Set(
   (
     "al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy|dc|" +
@@ -86,12 +180,36 @@ const REGION_TOKENS = new Set(
   ).split("|"),
 );
 
-const LOCATION_ALIASES: Record<string, string> = {
-  bangalore: "Bengaluru",
-  nyc: "New York",
-  "new york city": "New York",
-  sf: "San Francisco",
-};
+type LocationCity = { name: string; aliases: string[]; regions: string[]; countries: string[] };
+const US_COUNTRIES = ["us", "usa", "united states"];
+// Explicit office aliases only: unknown places and conflicting qualifiers
+// remain intact rather than guessing which namesake city an employer means.
+const LOCATION_CITIES: LocationCity[] = [
+  { name: "Chicago", aliases: ["chi"], regions: ["il", "illinois"], countries: US_COUNTRIES },
+  { name: "Seattle", aliases: ["sea"], regions: ["wa", "washington"], countries: US_COUNTRIES },
+  { name: "Atlanta", aliases: ["atl"], regions: ["ga", "georgia"], countries: US_COUNTRIES },
+  { name: "South San Francisco", aliases: ["ssf"], regions: ["ca", "california"], countries: US_COUNTRIES },
+  { name: "San Francisco", aliases: ["sf"], regions: ["ca", "california"], countries: US_COUNTRIES },
+  { name: "New York", aliases: ["ny", "nyc", "new york city"], regions: ["ny", "new york"], countries: US_COUNTRIES },
+  { name: "Washington, DC", aliases: ["dc", "washington dc", "washington d.c.", "washington, d.c.", "washington, district of columbia"], regions: [], countries: US_COUNTRIES },
+  { name: "Toronto", aliases: ["tor"], regions: ["on", "ontario"], countries: ["ca", "canada"] },
+  { name: "Melbourne", aliases: ["mebourne"], regions: ["vic", "victoria"], countries: ["au", "australia"] },
+  { name: "Bengaluru", aliases: ["bangalore"], regions: ["karnataka"], countries: ["in", "india"] },
+];
+const LOCATION_ALIASES = new Map(LOCATION_CITIES.flatMap(city =>
+  [city.name, ...city.aliases].map(name => [name.toLowerCase(), city] as const),
+));
+
+function canonicalOfficeLocation(value: string): string {
+  const usPrefix = /^us\s*[-:]\s*/i.test(value);
+  const label = value.replace(/^us\s*[-:]\s*/i, "").replace(/-hq$/i, "").trim();
+  const [name, ...qualifiers] = label.split(/\s*,\s*/);
+  const city = LOCATION_ALIASES.get(label.toLowerCase()) ?? LOCATION_ALIASES.get(name.toLowerCase());
+  if (!city || (usPrefix && !city.countries.includes("us"))) return value;
+  if (!LOCATION_ALIASES.has(label.toLowerCase()) &&
+      qualifiers.some(part => !city.regions.includes(part.toLowerCase()) && !city.countries.includes(part.toLowerCase()))) return value;
+  return city.name;
+}
 
 const LOCATION_PLACEHOLDERS: Record<string, true> = {
   "-": true,
@@ -110,39 +228,54 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
   if (LOCATION_PLACEHOLDERS[text.toLowerCase()] === true) {
     return { locations: [], workMode: "unknown" };
   }
-  let workMode: "onsite" | "hybrid" | "remote" = "onsite";
-  if (/\bhybrid\b/i.test(text)) {
-    workMode = "hybrid";
-    text = text.replace(/[(,]?\s*\bhybrid\b\s*[)]?/gi, " ").trim();
+  const hasHybrid = /\bhybrid\b/i.test(text);
+  const hasRemote = /\bremote\b/i.test(text);
+  const workMode = hasHybrid ? "hybrid" : hasRemote ? "remote" : "onsite";
+  // Remove a mode and its adjoining conjunction, not the place's parentheses.
+  // Prefer the following conjunction so "Chicago or Remote or Seattle" keeps
+  // the separator between the two cities. Retain commas for list detection.
+  text = text
+    .replace(/\(\s*(?:remote|hybrid)\s*\)/gi, " ")
+    .replace(/\b(?:remote|hybrid)\s+(?:or|and)\s+/gi, "")
+    .replace(/\s+(?:or|and)\s+\b(?:remote|hybrid)\b/gi, "")
+    .replace(/\b(?:remote|hybrid)\b/gi, " ")
+    .replace(/\(\s*\)/g, " ")
+    .replace(/\(\s+/g, "(").replace(/\s+\)/g, ")")
+    .trim();
+  if (!text) return { locations: hasRemote ? ["Remote"] : [], workMode };
+  if (hasRemote) {
+    text = text.replace(/^from\s+/i, "").replace(/^the\s+(?=(?:US|USA|United States)\b)/i, "");
   }
-  if (/\bremote\b/i.test(text)) {
-    const rest = text.replace(/[(,]?\s*\bremote\b\s*[)]?/gi, " ").replace(/^\s*[-–/]\s*/, "").trim();
-    if (!rest) {
-      return { locations: ["Remote"], workMode: workMode === "hybrid" ? "hybrid" : "remote" };
-    }
-    if (workMode !== "hybrid") workMode = "remote";
-    text = rest.replace(/^from\s+/i, "").replace(/^the\s+(?=(?:US|USA|United States)\b)/i, "");
-  }
-  // Delimiter precedence: ";" / " / " / " or " always separate locations
-  // ("New York, NY; Pittsburgh, PA"). A comma split applies only inside one
-  // of those parts, only at 2+ commas, and never when a comma part is a
-  // region/country token ("Los Angeles, California, United States" is one
-  // hierarchical label). True multi-city labels ("Seattle, San Francisco,
-  // New York City") still split; "London, UK" stays whole.
+  // Split city lists, retaining adjacent state/country suffixes. Two unknown
+  // comma parts may be a city and its region, so do not guess that boundary.
   const rawParts: string[] = [];
   for (const segment of text.split(/\s*;\s*|\s+\/\s+|\s+or\s+/i)) {
-    const commaParts = segment.split(/\s*,\s*/).filter(Boolean);
-    if (commaParts.length >= 3 && !commaParts.slice(1).some((p) => REGION_TOKENS.has(p.toLowerCase()))) {
-      rawParts.push(...commaParts);
-    } else {
+    const commaParts = segment.split(/\s*,\s*/).map(part => part.trim()).filter(Boolean);
+    if (commaParts.length === 2 && commaParts.some(part => !LOCATION_ALIASES.has(canonicalOfficeLocation(part).toLowerCase()))) {
       rawParts.push(segment);
+      continue;
     }
+    let group = "";
+    for (const part of commaParts) {
+      const previousCity = LOCATION_ALIASES.get(canonicalOfficeLocation(group).toLowerCase());
+      const partKey = part.toLowerCase();
+      const nextCity = LOCATION_ALIASES.get(partKey);
+      const stateCode = part.length === 2 && REGION_TOKENS.has(partKey);
+      const regionSuffix = REGION_TOKENS.has(partKey) || previousCity?.regions.includes(partKey) || previousCity?.countries.includes(partKey);
+      if (group && regionSuffix && (stateCode || !previousCity || !nextCity || previousCity === nextCity)) {
+        group += `, ${part}`;
+      } else {
+        if (group) rawParts.push(group);
+        group = part;
+      }
+    }
+    if (group) rawParts.push(group);
   }
   const parts = rawParts
-    .map((p) => p.trim().replace(/^[–-]\s*/, "").replace(/\s*[–-]$/, ""))
+    .map((p) => p.trim().replace(/^[,;\/–-]+\s*|\s*[,;\/–-]+$/g, ""))
     .filter(Boolean)
-    .map((p) => LOCATION_ALIASES[p.toLowerCase()] ?? p);
-  return { locations: parts, workMode };
+    .map(canonicalOfficeLocation);
+  return { locations: Array.from(new Set(parts)), workMode };
 }
 
 
@@ -154,10 +287,15 @@ export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
     // Boards that label the location with only a work-mode word ("Hybrid")
     // carry the real cities in the offices list (Cloudflare: 346/454 jobs).
     const locations = parsed.locations.length === 0 && job.offices?.length
-      ? job.offices.flatMap((office) => parseGreenhouseLocation(office.name).locations)
+      ? Array.from(new Set(job.offices.flatMap((office) => parseGreenhouseLocation(office.name).locations)))
       : parsed.locations;
     const workMode = parsed.workMode;
-    const updatedAt = job.updated_at ? new Date(job.updated_at) : null;
+    // "Posted" is the day the employer first published the job; an edit must not make an old job look new (D-503 (5)).
+    const firstPublished = job.first_published ? new Date(job.first_published) : null;
+    const updatedAt = firstPublished && !Number.isNaN(firstPublished.getTime()) ? firstPublished : job.updated_at ? new Date(job.updated_at) : null;
+    // JOBS-search-scale: a structured "Employment Type" metadata field is the posting's own data; no salary field exists here.
+    const employmentValue = job.metadata?.find(field => /employment[\s_-]?type|job[\s_-]?type/i.test(field.name ?? ""))?.value;
+    const employmentType = catalogEmploymentTypeFromSource(typeof employmentValue === "string" || typeof employmentValue === "number" ? String(employmentValue) : null);
     return {
       externalId: String(job.id),
       title: job.title,
@@ -168,6 +306,7 @@ export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
       applyUrl: job.absolute_url,
       snippet: plainTextSnippet(job.content),
       publishedAt: updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt.toISOString() : null,
+      ...(employmentType ? { employmentType } : {}),
     };
   });
 }

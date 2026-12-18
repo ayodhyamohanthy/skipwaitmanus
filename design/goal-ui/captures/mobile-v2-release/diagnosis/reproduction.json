@@ -1,0 +1,271 @@
+{
+  "phase": "signed-out diagnostic; OTP HTTP503 simulated; no email sent",
+  "authenticated": false,
+  "source": {
+    "gitSHA": "52d4e66daae3dccb7acc341d309051f3911c65c1",
+    "candidate": true,
+    "mode": "production",
+    "origin": "http://127.0.0.1:4311",
+    "authentication": "signed-out; controlled transport simulations only",
+    "diskSwitchesFalse": true,
+    "transforms": [
+      {
+        "file": "client/src/pages/Home.tsx",
+        "from": "<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />",
+        "to": "<HomeView mobileLandingEnabled={true} />",
+        "sourceSHA256": "948c70eacbe8d3e58e95b10fc2e4170231f679386200ecaab31bd262bc7e9d69",
+        "matches": 1,
+        "transformed": true
+      },
+      {
+        "file": "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+        "from": "mobileSignInEnabled = MOBILE_SIGNIN_V2",
+        "to": "mobileSignInEnabled = true",
+        "sourceSHA256": "98cf5a7b20f28b3bf5b17551dd91b0449e546883781d8443b6cc3859c3368281",
+        "matches": 1,
+        "transformed": true
+      }
+    ]
+  },
+  "results": [
+    {
+      "entry": "normal",
+      "states": [
+        {
+          "step": "filled",
+          "inputPresent": true,
+          "emailHasValue": true,
+          "emailMatchesFixture": true,
+          "sameInput": true,
+          "originalInputConnected": true,
+          "heading": "Sign in to find or give a referral.",
+          "alerts": [],
+          "retryAriaDisabled": null,
+          "online": true,
+          "scrollY": 0,
+          "viewportHeight": 800,
+          "viewportWidth": 1280
+        },
+        {
+          "step": "after-503",
+          "inputPresent": true,
+          "emailHasValue": true,
+          "emailMatchesFixture": true,
+          "sameInput": true,
+          "originalInputConnected": true,
+          "heading": "Sign in to find or give a referral.",
+          "alerts": [
+            "We could not send the email. Try again shortly."
+          ],
+          "retryAriaDisabled": null,
+          "online": true,
+          "scrollY": 0,
+          "viewportHeight": 800,
+          "viewportWidth": 1280
+        },
+        {
+          "step": "after-control-scroll",
+          "inputPresent": true,
+          "emailHasValue": true,
+          "emailMatchesFixture": true,
+          "sameInput": true,
+          "originalInputConnected": true,
+          "heading": "Sign in to find or give a referral.",
+          "alerts": [
+            "We could not send the email. Try again shortly."
+          ],
+          "retryAriaDisabled": null,
+          "online": true,
+          "scrollY": 0,
+          "viewportHeight": 800,
+          "viewportWidth": 1280
+        },
+        {
+          "step": "after-window-scroll",
+          "inputPresent": true,
+          "emailHasValue": true,
+          "emailMatchesFixture": true,
+          "sameInput": true,
+          "originalInputConnected": true,
+          "heading": "Sign in to find or give a referral.",
+          "alerts": [
+            "We could not send the email. Try again shortly."
+          ],
+          "retryAriaDisabled": null,
+          "online": true,
+          "scrollY": 0,
+          "viewportHeight": 800,
+          "viewportWidth": 1280
+        },
+        {
+          "step": "after-screenshot",
+          "inputPresent": true,
+          "emailHasValue": false,
+          "emailMatchesFixture": false,
+          "sameInput": false,
+          "originalInputConnected": false,
+          "heading": "Sign in to find or give a referral.",
+          "alerts": [],
+          "retryAriaDisabled": "true",
+          "online": true,
+          "scrollY": 0,
+          "viewportHeight": 800,
+          "viewportWidth": 1280
+        },
+        {
+          "step": "two-animation-frames-later",
+          "inputPresent": true,
+          "emailHasValue": false,
+          "emailMatchesFixture": false,
+          "sameInput": false,
+          "originalInputConnected": false,
+          "heading": "Sign in to find or give a referral.",
+          "alerts": [],
+          "retryAriaDisabled": "true",
+          "online": true,
+          "scrollY": 0,
+          "viewportHeight": 800,
+          "viewportWidth": 1280
+        }
+      ],
+      "calls": [
+        {
+          "path": "/api/auth/workos/email-code/send",
+          "method": "POST"
+        }
+      ]
+    },
+    {
+      "entry": "malformed-link",
+      "states": [
+        {
+          "step": "filled",
+          "inputPresent": true,
+          "emailHasValue": true,
+          "emailMatchesFixture": true,
+          "sameInput": true,
+          "originalInputConnected": true,
+          "heading": "Sign in to find or give a referral.",
+          "alerts": [],
+          "retryAriaDisabled": null,
+          "online": true,
+          "scrollY": 0,
+          "viewportHeight": 800,
+          "viewportWidth": 1280
+        },
+        {
+          "step": "after-503",
+          "inputPresent": true,
+          "emailHasValue": true,
+          "emailMatchesFixture": true,
+          "sameInput": true,
+          "originalInputConnected": true,
+          "heading": "Sign in to find or give a referral.",
+          "alerts": [
+            "We could not send the email. Try again shortly."
+          ],
+          "retryAriaDisabled": null,
+          "online": true,
+          "scrollY": 0,
+          "viewportHeight": 800,
+          "viewportWidth": 1280
+        },
+        {
+          "step": "after-control-scroll",
+          "inputPresent": true,
+          "emailHasValue": true,
+          "emailMatchesFixture": true,
+          "sameInput": true,
+          "originalInputConnected": true,
+          "heading": "Sign in to find or give a referral.",
+          "alerts": [
+            "We could not send the email. Try again shortly."
+          ],
+          "retryAriaDisabled": null,
+          "online": true,
+          "scrollY": 0,
+          "viewportHeight": 800,
+          "viewportWidth": 1280
+        },
+        {
+          "step": "after-window-scroll",
+          "inputPresent": true,
+          "emailHasValue": true,
+          "emailMatchesFixture": true,
+          "sameInput": true,
+          "originalInputConnected": true,
+          "heading": "Sign in to find or give a referral.",
+          "alerts": [
+            "We could not send the email. Try again shortly."
+          ],
+          "retryAriaDisabled": null,
+          "online": true,
+          "scrollY": 0,
+          "viewportHeight": 800,
+          "viewportWidth": 1280
+        },
+        {
+          "step": "after-screenshot",
+          "inputPresent": true,
+          "emailHasValue": true,
+          "emailMatchesFixture": true,
+          "sameInput": true,
+          "originalInputConnected": true,
+          "heading": "Sign in to find or give a referral.",
+          "alerts": [
+            "We could not send the email. Try again shortly."
+          ],
+          "retryAriaDisabled": null,
+          "online": true,
+          "scrollY": 0,
+          "viewportHeight": 800,
+          "viewportWidth": 1280
+        },
+        {
+          "step": "two-animation-frames-later",
+          "inputPresent": true,
+          "emailHasValue": true,
+          "emailMatchesFixture": true,
+          "sameInput": true,
+          "originalInputConnected": true,
+          "heading": "Sign in to find or give a referral.",
+          "alerts": [
+            "We could not send the email. Try again shortly."
+          ],
+          "retryAriaDisabled": null,
+          "online": true,
+          "scrollY": 0,
+          "viewportHeight": 800,
+          "viewportWidth": 1280
+        },
+        {
+          "step": "after-retry",
+          "inputPresent": true,
+          "emailHasValue": true,
+          "emailMatchesFixture": true,
+          "sameInput": true,
+          "originalInputConnected": true,
+          "heading": "Sign in to find or give a referral.",
+          "alerts": [
+            "We could not send the email. Try again shortly."
+          ],
+          "retryAriaDisabled": null,
+          "online": true,
+          "scrollY": 0,
+          "viewportHeight": 800,
+          "viewportWidth": 1280
+        }
+      ],
+      "calls": [
+        {
+          "path": "/api/auth/workos/email-code/send",
+          "method": "POST"
+        },
+        {
+          "path": "/api/auth/workos/email-code/send",
+          "method": "POST"
+        }
+      ]
+    }
+  ]
+}

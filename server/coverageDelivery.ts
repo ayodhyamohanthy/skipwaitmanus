@@ -20,6 +20,7 @@
 // Covered-at-create asks (an available referrer at send time) keep the older
 // single-step path: credit at create, coverageVisibleAt=createdAt.
 import { addCreditPhrase } from "../shared/moneyCopy";
+import { coverageWaitExpiredCopy, coverageWithdrawnCopy } from "../shared/alertCopy";
 import { and, eq, isNull, type SQL } from "drizzle-orm";
 import { referralRequests } from "../drizzle/schema";
 import { COVERAGE_WAIT_DAYS } from "../shared/referral";
@@ -37,6 +38,24 @@ export const COVERAGE_HELD_BATCH = 100;
 export const COVERAGE_TARGET_SCAN_LIMIT = 25;
 /** Deliveries try at most this many candidates per open slot (blocked and creditless asks keep their place). */
 export const COVERAGE_ATTEMPTS_PER_SLOT = 4;
+
+/**
+ * D-057 employment-access.callers: the server-derived current-employment check
+ * a delivery/claim caller passes before taking a request lock. A `managed`
+ * account has continuity employment history and must be verified at a company
+ * in the request's domain family. Legacy accounts with no continuity event keep
+ * the existing profile-verified checks (the strict reader baseline does not
+ * apply until a move/gap is committed).
+ */
+export type ReferrerEmploymentEligibility =
+  | { readonly managed: false }
+  | { readonly managed: true; readonly companyDomain: string; readonly employmentVersion: number };
+
+export function referrerEmploymentAllowsDomains(eligibility: ReferrerEmploymentEligibility, domains: readonly string[]): boolean {
+  if (!eligibility.managed) return true;
+  const current = eligibility.companyDomain.trim().toLowerCase();
+  return domains.some(domain => domain.trim().toLowerCase() === current);
+}
 
 /** Once-only notification keys (`notifications.eventKey`). */
 export function coverageDeliveredEventKey(requestId: number): string {
@@ -67,11 +86,11 @@ export function coverageReferrerNotice(companyDomain: string): { title: string; 
 
 /** The seeker's notice when a never-covered ask closes at the 90-day mark (D-061): nothing was ever spent. */
 export function coverageWaitExpiredNotice(companyDomain: string): { title: string; body: string } {
-  return { title: "Your ask closed — no credit used", body: `No verified employee at ${companyDomain} became available within ${COVERAGE_WAIT_DAYS} days, and your ask never used a credit. You can send it again anytime.` };
+  return coverageWaitExpiredCopy(companyDomain, COVERAGE_WAIT_DAYS);
 }
 
 /** The seeker's notice when they withdraw an ask that never reached a referrer (waiting or held): no credit was used. */
-export const COVERAGE_WITHDRAWN_NOTICE = { title: "Your ask was withdrawn", body: "Your ask never reached an employee, so no credit was used. You can send a new ask anytime." } as const;
+export const COVERAGE_WITHDRAWN_NOTICE = coverageWithdrawnCopy();
 
 /** D-061: waiting and held asks never use an open slot, and no referrer-facing surface may show them. */
 export function awaitingCoverageCondition(): SQL {

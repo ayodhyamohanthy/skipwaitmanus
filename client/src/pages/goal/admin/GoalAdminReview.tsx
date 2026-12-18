@@ -18,6 +18,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { cn } from "@/lib/utils";
 import { AdminGoalFrame, AdminGoalHeading } from "./AdminGoalFrame";
 import { ADMIN_REVIEW_TABS, adminTabFor, type AdminReviewTab, isAdminReviewTab } from "./adminGoalCopy";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Decide what's waiting." } as const;
 const BODY = "Pick a case, choose a decision and write the reviewer note. Every decision is recorded with its note in the case's audit trail.";
@@ -65,6 +66,7 @@ function CaseDetail({ item, choice, onChoice, note, onNote, deciding, error, onR
 }
 
 export default function GoalAdminReview() {
+  useGoalPageTitle("adminReview");
   const { isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
@@ -116,6 +118,11 @@ export default function GoalAdminReview() {
   const loading = queries.some(query => query.isLoading);
   const failed = queries.filter(query => query.error);
   const cases = [...queueOrder((reports.data ?? []).map(reportCase)), ...queueOrder((enrollments.data ?? []).map(enrollmentCase)), ...queueOrder((suggestions.data ?? []).map(companyCase))];
+  // D-535/D-393: sandbox rows stay in this queue so the administrator can dismiss or reject them, marked plainly.
+  const sandboxKeys = new Set([
+    ...(reports.data ?? []).filter(item => item.sandbox).map(item => `report:${item.id}`),
+    ...(suggestions.data ?? []).filter(item => item.sandbox).map(item => `company:${item.id}`),
+  ]);
   const count = (id: AdminReviewTab) => id === "all" ? cases.length : cases.filter(item => adminTabFor(item.kind) === id).length;
   const list = tab === "all" ? cases : cases.filter(item => adminTabFor(item.kind) === tab);
   const current = list.find(item => item.key === selectedKey) ?? list[0];
@@ -151,6 +158,7 @@ export default function GoalAdminReview() {
                   </span>
                   <span className="mt-1 block text-g-label text-g-ink">{item.title}</span>
                   <span className="block truncate text-g-meta text-g-ink-2">{item.sub}</span>
+                  {sandboxKeys.has(item.key) ? <span className="mt-1 block text-g-meta text-g-ink-3">QA / sandbox</span> : null}
                 </button>
               </li>
             ))}

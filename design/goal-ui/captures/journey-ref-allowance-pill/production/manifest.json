@@ -1,0 +1,54 @@
+{
+  "phase": "after",
+  "synthetic": true,
+  "evidence": [
+    {
+      "path": "/referrer-home",
+      "width": 1280,
+      "pills": 0,
+      "document": 1280,
+      "header": 56,
+      "file": "referrer-home-1280.png"
+    },
+    {
+      "path": "/requests",
+      "width": 1280,
+      "pills": 2,
+      "document": 1280,
+      "header": 56,
+      "file": "requests-1280.png"
+    },
+    {
+      "path": "/referrer-home",
+      "width": 390,
+      "pills": 0,
+      "document": 390,
+      "header": 56,
+      "file": "referrer-home-390.png"
+    },
+    {
+      "path": "/requests",
+      "width": 390,
+      "pills": 2,
+      "document": 390,
+      "header": 56,
+      "file": "requests-390.png"
+    },
+    {
+      "path": "/referrer-home",
+      "width": 320,
+      "pills": 0,
+      "document": 320,
+      "header": 56,
+      "file": "referrer-home-320.png"
+    },
+    {
+      "path": "/requests",
+      "width": 320,
+      "pills": 2,
+      "document": 320,
+      "header": 56,
+      "file": "requests-320.png"
+    }
+  ]
+}

@@ -1,7 +1,10 @@
-import { DrizzleQueryError } from "drizzle-orm";
+import { DrizzleQueryError, type SQL } from "drizzle-orm";
+import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { companyDomains, profiles } from "../drizzle/schema";
+import { unmatchedWorkDomainsResponseSchema } from "../shared/companies";
 import { getDb } from "./db";
-import { CompanyConflictError, createCompany, updateCompany } from "./companyDirectoryAdmin";
+import { CompanyConflictError, createCompany, loadUnmatchedWorkDomainReport, planDomainChanges, planUnmatchedWorkDomainReport, updateCompany } from "./companyDirectoryAdmin";
 
 vi.mock("./db", async importOriginal => {
   const actual = await importOriginal<typeof import("./db")>();
@@ -34,5 +37,103 @@ describe("company directory admin duplicate fidelity (FND-3)", () => {
   it("answers an update that races another writer with its intended conflict when the driver error is wrapped", async () => {
     vi.mocked(getDb).mockResolvedValue({ transaction: async () => { throw wrappedDuplicate("companyDomains"); } } as never);
     await expect(updateCompany(1, { addDomains: ["acme.com"] })).rejects.toBeInstanceOf(CompanyConflictError);
+  });
+});
+
+const verifiedAt = new Date("2026-10-01T00:00:00.000Z");
+const referrer = (domain: string | null, date: Date | null = verifiedAt) => ({ domain, verifiedAt: date });
+const owned = (domain: string, companyId = 1, isPrimary = true, status: "listed" | "hidden" = "listed") => ({ domain, companyId, isPrimary, status, name: companyId === 1 ? "Acme" : "Acme Labs" });
+const suggestion = { id: 1, name: "Acme", primaryDomain: "acme.com", matchedDomain: "acme.com" };
+
+describe("unmatched work-domain contract", () => {
+  const domain = { domain: "alumni.acme.com", verifiedReferrers: 2, firstVerifiedAt: verifiedAt.toISOString() };
+
+  it("accepts the legacy aggregate and the explicit hint/count without inventing absent counts", () => {
+    expect(unmatchedWorkDomainsResponseSchema.parse({ domains: [domain] })).toEqual({ domains: [domain] });
+    const report = { domains: [{ ...domain, suggestedCompany: suggestion }], secondaryDomainReferrers: 0 };
+    expect(unmatchedWorkDomainsResponseSchema.parse(report)).toEqual(report);
+  });
+
+  it.each([
+    { domains: [domain], secondaryDomainReferrers: -1 },
+    { domains: [domain], secondaryDomainReferrers: 1.5 },
+    { domains: [domain], secondaryDomainReferrers: "2" },
+    { domains: [{ ...domain, verifiedReferrers: 0 }] },
+    { domains: [{ ...domain, firstVerifiedAt: "yesterday" }] },
+    { domains: [{ ...domain, emails: ["private@alumni.acme.com"] }] },
+    { domains: [{ ...domain, suggestedCompany: { ...suggestion, id: 0 } }] },
+    { domains: [{ ...domain, suggestedCompany: { ...suggestion, ownerEmail: "private@acme.com" } }] },
+    { domains: [{ ...domain, domain: "unrelated.example", suggestedCompany: suggestion }] },
+    { domains: [], referrerIds: [1] },
+  ])("refuses malformed counts, unrelated suggestions and private fields (%j)", report => {
+    expect(unmatchedWorkDomainsResponseSchema.safeParse(report).success).toBe(false);
+  });
+});
+
+describe("admin-only unmatched-domain suggestions and historical scope", () => {
+  it("keeps unmatched subdomains unowned while suggesting the listed company with counts only", () => {
+    const report = planUnmatchedWorkDomainReport([
+      referrer(" Alumni.Acme.COM "), referrer("alumni.acme.com", new Date("2026-10-02T00:00:00.000Z")), referrer("other.example"),
+    ], [owned("acme.com")]);
+    expect(report).toEqual({ domains: [
+      { domain: "alumni.acme.com", verifiedReferrers: 2, firstVerifiedAt: verifiedAt.toISOString(), suggestedCompany: suggestion },
+      { domain: "other.example", verifiedReferrers: 1, firstVerifiedAt: verifiedAt.toISOString(), suggestedCompany: null },
+    ], secondaryDomainReferrers: 0 });
+    expect(unmatchedWorkDomainsResponseSchema.parse(report)).toEqual(report);
+  });
+
+  it("uses the longest exact owned suffix, including explicitly owned secondary domains", () => {
+    const report = planUnmatchedWorkDomainReport([referrer("staff.labs.acme.com"), referrer("staff.acme.co.in")], [
+      owned("acme.com"), owned("acme.co.in", 1, false), owned("labs.acme.com", 2),
+    ]);
+    expect(report.domains.find(row => row.domain === "staff.labs.acme.com")?.suggestedCompany).toEqual({ id: 2, name: "Acme Labs", primaryDomain: "labs.acme.com", matchedDomain: "labs.acme.com" });
+    expect(report.domains.find(row => row.domain === "staff.acme.co.in")?.suggestedCompany).toEqual({ ...suggestion, matchedDomain: "acme.co.in" });
+  });
+
+  it("does not guess a root domain, cross a label boundary or suggest hidden owners", () => {
+    const report = planUnmatchedWorkDomainReport([
+      referrer("notacme.com"), referrer("acme.com.attacker.example"), referrer("acme.net"), referrer("acme.com"), referrer("staff.secret.example"),
+    ], [owned("careers.acme.com"), owned("secret.example", 2, true, "hidden")]);
+    expect(report.domains).toHaveLength(5);
+    expect(report.domains.every(row => row.suggestedCompany === null)).toBe(true);
+  });
+
+  it("withholds an ambiguous longest suffix instead of falling back to a broader owner", () => {
+    const report = planUnmatchedWorkDomainReport([referrer("staff.labs.acme.com")], [
+      owned("acme.com"), owned("labs.acme.com", 1, false), owned("labs.acme.com", 2),
+    ]);
+    expect(report.domains[0]?.suggestedCompany).toBeNull();
+  });
+
+  it("counts only verified referrer profiles on explicitly owned non-primary domains of listed companies", () => {
+    const report = planUnmatchedWorkDomainReport([
+      referrer("acme.com"), referrer("ACME.CO.IN"), referrer("acme.co.in"), referrer("acme.co.in", null),
+      referrer("hidden.example"), referrer("staff.acme.co.in"), referrer("unmapped.example"), referrer(null),
+    ], [owned("acme.com"), owned("acme.co.in", 1, false), owned("hidden.example", 2, false, "hidden")]);
+    expect(report.secondaryDomainReferrers).toBe(2);
+    expect(report.domains.map(row => row.domain)).toEqual(["staff.acme.co.in", "unmapped.example"]);
+    expect(Object.keys(report).sort()).toEqual(["domains", "secondaryDomainReferrers"]);
+  });
+
+  it("retries attachment as an unchanged unique domain addition", () => {
+    expect(planDomainChanges([{ domain: "acme.com", isPrimary: true }], ["staff.acme.com"], [])).toEqual({ insert: ["staff.acme.com"], delete: [] });
+    expect(planDomainChanges([{ domain: "acme.com", isPrimary: true }, { domain: "staff.acme.com", isPrimary: false }], ["staff.acme.com"], [])).toEqual({ insert: [], delete: [] });
+  });
+
+  it("loads the report with SELECT-only reads and excludes unverified/non-referrer profiles at SQL admission", async () => {
+    const filters: SQL[] = [];
+    const from = vi.fn((table: typeof profiles | typeof companyDomains) => ({
+      where: async (predicate: SQL) => { filters.push(predicate); return [referrer("acme.co.in")]; },
+      innerJoin: async () => [owned("acme.com"), owned("acme.co.in", 1, false)],
+    }));
+    const select = vi.fn(() => ({ from }));
+    vi.mocked(getDb).mockResolvedValue({ select } as never);
+    expect(await loadUnmatchedWorkDomainReport()).toEqual({ domains: [], secondaryDomainReferrers: 1 });
+    expect(select).toHaveBeenCalledTimes(2);
+    expect(from.mock.calls.map(([table]) => table)).toEqual([profiles, companyDomains]);
+    const predicates = filters.map(predicate => new MySqlDialect().sqlToQuery(predicate));
+    expect(predicates).toEqual([expect.objectContaining({
+      sql: expect.stringMatching(/`profiles`\.`accountType` = \? and `profiles`\.`workEmailVerifiedAt` is not null/), params: ["referrer"],
+    })]);
   });
 });

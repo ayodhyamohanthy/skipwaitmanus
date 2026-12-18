@@ -5,6 +5,7 @@ import { jobs, jobRuns, notifications, operationalActivityLogs, profiles, referr
 import { jobWindowKey } from "../shared/scheduledJobs";
 import { claimReferralReviewDelivery, completeReferralReviewDelivery, createReferralRequest, getDb, prepareReferrerReviewEmailNotifications, recordOperationalActivity } from "./db";
 import { createDailyOpsCheck } from "./dailyOpsCheck";
+import type { JobsCoverageReport } from "../shared/jobsCoverage";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { createMysqlJobRunStore } from "./jobRunStore";
 import { SCHEDULED_JOBS } from "./scheduledJobRegistry";
@@ -104,10 +105,15 @@ const person = (id: number, email: string): Row => full(users, { id, name: `Fixt
 const employee = (id: number, userId: number): Row => full(profiles, { id, userId, accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date("2026-09-01T00:00:00Z"), paused: false, notifyNewAsk: true });
 
 type Email = { subject: string; text: string };
+const coverageFixture: JobsCoverageReport = {
+  version: 1, generatedAt: new Date(MONDAY).toISOString(), window: { weekStart: "2026-11-16", weekEndExclusive: "2026-11-23T00:00:00.000Z" },
+  catalog: { state: "unavailable" }, topSearched: { state: "disabled" },
+};
+const coverage = vi.fn(async (_now: Date, _weekAnchor: Date): Promise<JobsCoverageReport> => coverageFixture);
 async function runOps(at = NOW, sendEmail: (input: Email) => Promise<boolean> = async () => true, windowKey = jobWindowKey(at, DAY)) {
   vi.setSystemTime(at);
   const emails: Email[] = [];
-  const output = await createDailyOpsCheck({ sendEmail: async input => { emails.push(input); return sendEmail(input); } })({ nowMs: at, windowKey });
+  const output = await createDailyOpsCheck({ jobsCoverage: coverage, sendEmail: async input => { emails.push(input); return sendEmail(input); } })({ nowMs: at, windowKey });
   return { emails, output };
 }
 
@@ -175,6 +181,7 @@ beforeEach(() => {
   requestAggregateParams = undefined;
   mocks.createPool.mockResolvedValue({});
   mocks.drizzle.mockReturnValue(fixtureDb());
+  coverage.mockReset().mockResolvedValue(coverageFixture);
   store.reset([
     [users, [person(SEEKER, "seeker@example.com"), person(REFERRER, "referrer@acme.com"), person(GHOST_REFERRER, "ghost@example.com")]],
     [profiles, [employee(31, REFERRER)]],
@@ -302,14 +309,54 @@ describe("daily ops invariants", () => {
     expect(tables.map(table => store.rows(table))).toEqual(before);
   });
 
-  it("sends one short all-clear email on Monday and none on other days", async () => {
-    expect((await runOps(MONDAY)).emails).toEqual([{ subject: "skipwait.me daily ops check · all clear", text: "All clear: no ops invariants failed." }]);
+  it("appends coverage to Monday's existing all-clear email, keeps four checks and reads no coverage on other days", async () => {
+    const monday = await runOps(MONDAY);
+    expect(monday.output).toEqual({ processed: 4, failed: 0 });
+    expect(monday.emails).toHaveLength(1);
+    expect(monday.emails[0].subject).toBe("skipwait.me daily ops check · all clear");
+    expect(monday.emails[0].text).toMatch(/^All clear: no ops invariants failed\./);
+    expect(monday.emails[0].text).toContain("Jobs coverage");
+    expect(monday.emails[0].text).toMatch(/catalog.*unavailable/i);
+    expect(coverage).toHaveBeenCalledExactlyOnceWith(new Date(MONDAY), new Date("2026-11-23T00:00:00.000Z"));
+    coverage.mockClear();
     expect((await runOps(NOW)).emails).toEqual([]);
+    expect(coverage).not.toHaveBeenCalled();
   });
 
-  it("sends Monday's all-clear when the container clock is still Sunday", async () => {
+  it("uses Monday's UTC window anchor when the container clock is still Sunday", async () => {
     const at = Date.parse("2026-11-22T23:59:59.700Z");
-    expect((await runOps(at, async () => true, "2026-11-23T00:00Z")).emails).toEqual([{ subject: "skipwait.me daily ops check · all clear", text: "All clear: no ops invariants failed." }]);
+    const { emails } = await runOps(at, async () => true, "2026-11-23T00:00Z");
+    expect(emails).toHaveLength(1);
+    expect(emails[0].text).toContain("Jobs coverage");
+    expect(coverage).toHaveBeenCalledExactlyOnceWith(new Date(at), new Date("2026-11-23T00:00:00.000Z"));
+  });
+
+  it("does not use a Monday container clock for a Sunday scheduled window", async () => {
+    expect((await runOps(MONDAY, async () => true, "2026-11-22T00:00Z")).emails).toEqual([]);
+    expect(coverage).not.toHaveBeenCalled();
+  });
+
+  it("appends Monday coverage to findings in the same single send", async () => {
+    const sendEmail = vi.fn(async (_input: Email) => true);
+    const output = await createDailyOpsCheck({
+      reviewEmails: async () => ({ count: 1, rowIds: ["#7"] }), requests: async () => ({ last24Hours: 1, last7Days: 7 }),
+      exhaustedJobs: async () => ({ count: 0, rowIds: [] }), purgeCounts: async () => ({ consumed: 0, expiredUnused: 0, logIds: [] }),
+      jobsCoverage: coverage, sendEmail,
+    })({ nowMs: MONDAY, windowKey: "2026-11-23T00:00Z" });
+    expect(output).toEqual({ processed: 4, failed: 0 });
+    expect(sendEmail).toHaveBeenCalledOnce();
+    expect(sendEmail.mock.calls[0]?.[0].text).toContain("review_email_stuck");
+    expect(sendEmail.mock.calls[0]?.[0].text).toContain("Jobs coverage");
+    expect(sendEmail.mock.calls[0]?.[0].text).not.toContain("All clear");
+  });
+
+  it("marks rejected Monday coverage unavailable without zero counts, raw errors or another send", async () => {
+    coverage.mockRejectedValueOnce(new Error("SELECT private-canary@example.test FROM secret"));
+    const { emails, output } = await runOps(MONDAY);
+    expect(output).toEqual({ processed: 4, failed: 0 });
+    expect(emails).toHaveLength(1);
+    expect(emails[0].text).toMatch(/jobs coverage.*unavailable/i);
+    expect(emails[0].text).not.toMatch(/Open jobs: 0|Countries: 0|SELECT|private-canary|secret/);
   });
 
   it("fails the window and reaches Sentry when the owner email is refused", async () => {

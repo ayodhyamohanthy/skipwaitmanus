@@ -1,0 +1,55 @@
+// D-514: a seeker who has never chosen a location sees jobs in their own country first. The country comes
+// from the connection (Cloudflare's edge country, read by our server), is saved like a typed place with
+// source "network", and is named under the box so it is never a hidden filter. A box the seeker emptied
+// stays empty: "cleared" is remembered and never refilled.
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { defaultLocationResponseSchema } from "@shared/locationDefault";
+import { savePreferredLocation, usePreferredLocation, usePreferredLocationSource } from "./preferredLocation";
+
+export const LOCATION_DEFAULT_QUERY_KEY = ["location-default"] as const;
+
+/** A slow lookup never holds a page: after this, the page shows jobs everywhere. */
+export const LOCATION_DEFAULT_TIMEOUT_MS = 2500;
+
+async function fetchLocationDefault(signal: AbortSignal) {
+  const bounded = typeof AbortSignal.any === "function" && typeof AbortSignal.timeout === "function"
+    ? AbortSignal.any([signal, AbortSignal.timeout(LOCATION_DEFAULT_TIMEOUT_MS)]) : signal;
+  const response = await fetch("/api/locations/default", { signal: bounded, credentials: "same-origin" });
+  if (!response.ok) throw new Error("location default unavailable");
+  return defaultLocationResponseSchema.parse(await response.json());
+}
+
+/** Returns the saved location, filling it once from the visitor's country when nothing was ever chosen. */
+export function useDefaultedPreferredLocation(): string {
+  return useDefaultedPreferredLocationState().location;
+}
+
+/**
+ * The same, plus `settling`: true while the country lookup is still out, so a page can wait for it
+ * instead of first showing jobs everywhere and then jumping to the country (bounded by the timeout).
+ */
+export function useDefaultedPreferredLocationState(): { location: string; settling: boolean } {
+  const saved = usePreferredLocation();
+  const source = usePreferredLocationSource();
+  const needsDefault = !saved && source === null;
+  const query = useQuery({
+    queryKey: LOCATION_DEFAULT_QUERY_KEY,
+    queryFn: ({ signal }) => fetchLocationDefault(signal),
+    enabled: needsDefault,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    // Optional: a failed lookup leaves the box empty (jobs everywhere), never an error,
+    // and is asked once per page load, not again on every component that mounts.
+    retry: false,
+    retryOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const place = query.data?.place ?? null;
+  useEffect(() => {
+    if (needsDefault && place) savePreferredLocation(place.label, "network");
+  }, [needsDefault, place]);
+  const settling = needsDefault && (query.fetchStatus === "fetching" || (query.isPending && query.fetchStatus !== "paused") || Boolean(place));
+  return { location: saved, settling };
+}

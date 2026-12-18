@@ -12,6 +12,10 @@ import { readApiJson } from "@/lib/apiResponse";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { GoalWorkspaceNav } from "./GoalReferrer";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
+import { ReferrerRecordSections } from "@/components/referrer-record/ReferrerRecordSections";
+import { GivingCardSettings } from "@/components/giving-card";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type ReferrerImpactSummary = { acceptedReferrals: number; introductions: number; activeConversations: number; outcomesShared: number; pendingRequests: number; declinedRequests: number; unreadMessages: number; recentAccepted: Array<{ id: number; companyDomain: string; acceptedAt: string }> };
 
@@ -34,8 +38,8 @@ function Stat({ value, label }: { value: number; label: string }) {
 function Frame({ screen, children }: { screen: string; children: React.ReactNode }) {
   return (
     <main data-skipwait-screen={screen} className="page-content bg-g-canvas font-g-sans text-g-ink">
-      <Kicker>REFERRER WORKSPACE</Kicker>
-      <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">Open doors. On your terms.</h1>
+      <Kicker>REFERRAL DESK</Kicker>
+      <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">{REFERRAL_DESK_PITCH}</h1>
       <div className="mt-5"><GoalWorkspaceNav /></div>
       <div className="mt-6 max-w-[640px]">{children}</div>
     </main>
@@ -43,6 +47,7 @@ function Frame({ screen, children }: { screen: string; children: React.ReactNode
 }
 
 export default function GoalReferrerImpact() {
+  useGoalPageTitle("referrerImpact");
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const [summary, setSummary] = useState<ReferrerImpactSummary | null>(null);
   const [loading, setLoading] = useState(false);
@@ -110,6 +115,8 @@ export default function GoalReferrerImpact() {
           <div aria-label="Your private impact" className="mt-4 grid grid-cols-3 gap-2 max-gdesk:grid-cols-1"><Stat value={summary.introductions} label="introductions" /><Stat value={summary.activeConversations} label="active conversations" /><Stat value={summary.outcomesShared} label="outcomes shared" /></div>
           <div className="mt-5"><GoalButton variant="primary" asChild><Link href="/queue">See how a request looks<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
         </div>
+        <ReferrerRecordSections />
+        <GivingCardSettings />
       </Frame>
     );
   }
@@ -142,6 +149,8 @@ export default function GoalReferrerImpact() {
         </nav>
         <p className="mt-5 flex items-start gap-2 text-g-meta leading-[1.5] text-g-ink-3"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />Your identity stays hidden unless you accept a request. Job seekers never see your work email.</p>
       </div>
+      <ReferrerRecordSections />
+      <GivingCardSettings />
     </Frame>
   );
 }

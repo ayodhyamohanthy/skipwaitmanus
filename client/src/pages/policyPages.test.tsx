@@ -194,7 +194,7 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     // D-219 (6) / D-214 (3): the legacy credit packs are paused, so /pricing
     // states the pause and never lists a pack price. Re-enabling packs on this
     // page therefore fails this guard until the copy is updated on purpose.
-    expect(screen.getByText(/old referral packs are paused/)).toBeTruthy();
+    expect(screen.getByText(/(?:legacy|old) referral packs.*paused/i)).toBeTruthy();
     expect(screen.queryByText(firstPackClaim("INR")!)).toBeNull();
     const text = document.body.textContent ?? "";
     // "₹1,299" was the old Max price and now equals the frozen Senior to Executive INR price - dropped from the retired list.
@@ -206,7 +206,8 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     expect(document.querySelector('[data-skipwait-screen="support"]')).toBeTruthy();
     const email = screen.getByRole("link", { name: /Email support@skipwait.me/ });
     expect(email.getAttribute("href")).toMatch(/^mailto:support@skipwait\.me\?subject=/);
-    expect(screen.getByRole("link", { name: /Re-check payment/ }).getAttribute("href")).toBe("/premium");
+    // HELP-plan-carryover-truth: the link is named after the page it opens (/premium's heading).
+    expect(screen.getAllByRole("link", { name: /Get more referral requests/ }).every(link => link.getAttribute("href") === "/premium")).toBe(true);
     expect(screen.getByRole("link", { name: /Open My requests/ }).getAttribute("href")).toBe("/requests");
     expect(screen.getAllByRole("link", { name: /Open Settings|Privacy controls/ }).every(link => link.getAttribute("href") === "/settings")).toBe(true);
     expect(screen.queryByText("Draft · pending legal review")).toBeNull();

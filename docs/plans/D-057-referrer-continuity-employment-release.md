@@ -7,7 +7,7 @@
 | Task / tier | `D-057-referrer-continuity.employment-release` / 1 |
 | Lane / branch | `d057-continuity-employment-release` / `agent/queue/d057-continuity-employment-release` |
 | Depends on | `D-057-referrer-continuity.release` |
-| Initial status | `owner`: only the old-employer referral/document decision below |
+| Initial status | `owner`, answered by D-433 (Dec 1); now `todo` behind its dependencies |
 | Checked | main `00eb6acb5f94d4dba933c7c726c10b7334ac7296`, D-424 |
 
 ## Owner question and exact release condition
@@ -19,6 +19,8 @@ D-057 says a new verified employer ends the former company's access and a gap pr
 **Recommended direction, 8/10, not permission:** finish or explicitly step back from accepted work before changing employer; release unaccepted assignments using existing transitions, revoke old-company access/grants and send truthful notices, with no newly invented debit/refund. Strongest counterargument: a person who already left the employer might be unable to finish work, and ordinary step-back may not fully settle the desired document/charge treatment. Close that gap with the owner's exact disposition for each state and its existing refund source, then add deterministic lifecycle tests. Until then, the implemented action refuses all affected states without changing anything. Personal linking/private history/Find ship independently.
 
 **Return to `todo` only when** the owner's exact answer is recorded in `docs/DECISIONS.md`, affected contract/implementation/QA packets are re-synced and any required normal fix rows are registered, and the composed tests prove that answer. Do not clear this owner hold with a coordinator preference, generic D-057 wording or an unrelated dependency merge. Registration itself starts no code, mail, migration, credential change or production action.
+
+**Owner answer (D-433, Dec 1):** use the recommendation, without a grace period. Unfinished old-company work (allocated, claimed, or accepted but not Referred) goes back to that company's other referrers through the existing D-038 transitions at no new charge. Old-company document grants, request threads, live posts, capacity allocations and unsent dispatch end at the change. Accepted-and-Referred work stays in the private record. Seekers and the leaver each get one plain notice. No new debit or refund. The release acceptance proves exactly this.
 
 ## Scope and activation contract
 
@@ -35,3 +37,4 @@ Only when the owner answer, composed acceptance and exact live proof exist may t
 ## Status
 
 D-057-referrer-continuity.employment-release: owner — GPT-6.1 Sol · 1d65 — 2026-12-01 — exact old-employer allocated/claimed/accepted/document disposition pending; switch stays off and production acceptance is unverified.
+D-057-referrer-continuity.employment-release: todo — Claude Code · cb1d — 2026-12-01 — owner answered (D-433); waits on its dependencies; switch stays off and production acceptance is unverified.

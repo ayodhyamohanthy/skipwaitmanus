@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
-import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import React, { useState } from "react";
+import type { VouchBasis } from "@shared/referralVouch";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ClaimedReview, type ClaimedCompanyRequest } from "./ClaimedReview";
+
+const getToken = vi.hoisted(() => vi.fn(async () => null));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ userId: "fixture-referrer", getToken }) }));
 
 /*
  * D-019(e) on the legacy claimed review (/referrer?request=:id): before
@@ -12,28 +17,52 @@ import { ClaimedReview, type ClaimedCompanyRequest } from "./ClaimedReview";
  * plainly that access has ended.
  */
 
-afterEach(() => { cleanup(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+function Review({ request, onDecide }: { request: ClaimedCompanyRequest; onDecide: (approved: boolean) => void }) {
+  const [vouch, setVouch] = useState<VouchBasis | null>(null);
+  return <ClaimedReview request={request} activeDocument={0} setActiveDocument={() => undefined} message="" setMessage={() => undefined} deciding={false} error="" vouch={vouch} setVouch={setVouch} onDecide={onDecide} />;
+}
 
 function renderReview(request: ClaimedCompanyRequest) {
   const onDecide = vi.fn();
-  render(<ClaimedReview request={request} activeDocument={0} setActiveDocument={() => undefined} message="" setMessage={() => undefined} deciding={false} error="" onDecide={onDecide} />);
-  return { onDecide };
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = (value: ClaimedCompanyRequest) => <QueryClientProvider client={queryClient}><Review request={value} onDecide={onDecide} /></QueryClientProvider>;
+  const mounted = render(view(request));
+  return { onDecide, changeRequest: (value: ClaimedCompanyRequest) => mounted.rerender(view(value)) };
 }
 
 const base = { id: 901, targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com", candidateName: null };
 const ACCESS_ENDED = "Resume access has ended. Message the Job Seeker in your private conversation if you still need it.";
+const FIT_PACKET = { requestId: 901, roleTitle: "Product Designer", companyDomain: "acme.com", verified: [], claimed: [], match: { state: "unknown", roleFunction: null, profileFunctions: [], label: "Not enough information to compare the field", detail: "The role or the seeker's stated profile does not name a field. SkipWait does not guess." }, noScoreNote: "No score, no ranking. SkipWait shows only what it checked and what the seeker stated." };
+const isFitPacket = (url: unknown) => String(url).endsWith("/fit-packet");
+const fitPacketResponse = () => new Response(JSON.stringify(FIT_PACKET), { status: 200, headers: { "Content-Type": "application/json" } });
 
 describe("legacy claimed review (/referrer?request=:id)", () => {
-  it("before acceptance shows locked files as a count with no file name, link or preview, and still lets the referrer approve", () => {
+  it("before acceptance shows locked files as a count with no file name, link, preview or fetch, and still lets the referrer approve", () => {
+    const fetchDocument = vi.fn(async (url: string) => (isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    vi.stubGlobal("fetch", fetchDocument);
     const { onDecide } = renderReview({ ...base, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    expect(fetchDocument.mock.calls.some(call => String(call[0]).includes("/api/documents"))).toBe(false);
     expect(screen.getByText("Candidate is requesting your referral")).toBeTruthy();
     expect(screen.getByText("1 attached")).toBeTruthy();
     expect(screen.getByText("Resume ready after acceptance")).toBeTruthy();
     expect(document.querySelector("iframe")).toBeNull();
     expect(screen.queryByRole("link", { name: /Download/ })).toBeNull();
     expect(screen.queryByText(ACCESS_ENDED)).toBeNull();
+    // REFER-honest-vouch: approving waits for the referrer's own answer; neither is preselected, and passing needs none.
+    expect(screen.getAllByRole("radio").some(radio => (radio as HTMLInputElement).checked)).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
     fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
     expect(onDecide).toHaveBeenCalledWith(true);
+  });
+
+  it("declining needs no answer", () => {
+    const { onDecide } = renderReview({ ...base, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    fireEvent.click(screen.getByRole("button", { name: "Decline respectfully" }));
+    expect(onDecide).toHaveBeenCalledWith(false);
   });
 
   it("after acceptance, a named file without a link says access ended, never 'ready after acceptance'", () => {
@@ -45,13 +74,74 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     expect(screen.queryByRole("link", { name: /Download/ })).toBeNull();
   });
 
-  it("a named, linked file still previews as before", () => {
+  it("offers a PDF in a new tab and preserves the download without fetching or framing it", () => {
+    const fetchDocument = vi.fn(async (url: string) => (isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
+    vi.stubGlobal("fetch", fetchDocument);
     renderReview({ ...base, candidateName: "Asha R.", attachments: [{ id: 31, fileName: "Resume.pdf", mimeType: "application/pdf", fileSize: 10, url: "/api/documents/31" }] });
+    expect(fetchDocument.mock.calls.some(call => String(call[0]).includes("/api/documents"))).toBe(false);
     expect(screen.getByText("Asha R. is requesting your referral")).toBeTruthy();
-    expect(screen.getByText("Viewing Resume.pdf")).toBeTruthy();
-    expect(document.querySelector("iframe")?.getAttribute("src")).toBe("/api/documents/31");
+    expect(screen.getByText("Resume.pdf", { exact: true, selector: "p" })).toBeTruthy();
+    expect(document.querySelector("iframe")).toBeNull();
+    const open = screen.getByRole("link", { name: "Open in new tab" });
+    expect(open.getAttribute("href")).toBe("/api/documents/31?view=inline");
+    expect(open.getAttribute("target")).toBe("_blank");
+    expect((open as HTMLAnchorElement).rel).toContain("noopener");
     expect(screen.getByRole("link", { name: /Download/ }).getAttribute("href")).toBe("/api/documents/31");
     expect(screen.queryByText(ACCESS_ENDED)).toBeNull();
+  });
+
+  const imageRequest = { ...base, attachments: [{ id: 32, fileName: "Resume.png", mimeType: "image/png", url: "/api/documents/32" }] };
+
+  function stubObjectUrls() {
+    const create = vi.fn(() => "blob:local-preview");
+    const revoke = vi.fn();
+    vi.stubGlobal("URL", class extends URL { static createObjectURL = create; static revokeObjectURL = revoke; });
+    return { create, revoke };
+  }
+
+  it("fetches only the selected image and revokes the preview when access ends", async () => {
+    const { create, revoke } = stubObjectUrls();
+    const fetchImage = vi.fn(async (url: string) => (isFitPacket(url) ? fitPacketResponse() : new Response(new Uint8Array([1]), { headers: { "Content-Type": "image/png" } })));
+    vi.stubGlobal("fetch", fetchImage);
+    const { changeRequest } = renderReview(imageRequest);
+    expect((await screen.findByRole("img", { name: "Preview of Resume.png" })).getAttribute("src")).toBe("blob:local-preview");
+    expect(fetchImage).toHaveBeenCalledWith("/api/documents/32", expect.objectContaining({ credentials: "same-origin", cache: "no-store", redirect: "error" }));
+    expect(create).toHaveBeenCalledOnce();
+    expect(document.querySelector("iframe")).toBeNull();
+    changeRequest({ ...imageRequest, attachments: [{ ...imageRequest.attachments[0], url: null }] });
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(revoke).toHaveBeenCalledWith("blob:local-preview");
+  });
+
+  it("cancels a pending preview and never creates an object URL after the review changes", async () => {
+    const { create } = stubObjectUrls();
+    let complete: (response: Response) => void = () => { throw new Error("Fetch did not start"); };
+    const fetchImage = vi.fn((url: string, _options: RequestInit) => (isFitPacket(url) ? Promise.resolve(fitPacketResponse()) : new Promise<Response>(resolve => { complete = resolve; })));
+    vi.stubGlobal("fetch", fetchImage);
+    const { changeRequest } = renderReview(imageRequest);
+    await screen.findByText("Loading preview…");
+    await act(async () => { await Promise.resolve(); });
+    const documentCall = fetchImage.mock.calls.find(call => String(call[0]).includes("/api/documents/32"));
+    const signal = documentCall?.[1].signal;
+    expect(signal?.aborted).toBe(false);
+    changeRequest({ ...base, id: 902, attachments: [] });
+    expect(signal?.aborted).toBe(true);
+    await act(async () => { complete(new Response(new Uint8Array([1]), { headers: { "Content-Type": "image/png" } })); });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("does not display unexpected file content and keeps a retry and download", async () => {
+    const { create } = stubObjectUrls();
+    const fetchImage = vi.fn(async (url: string) => (isFitPacket(url) ? fitPacketResponse() : new Response("Not an image", { headers: { "Content-Type": "text/plain" } })));
+    vi.stubGlobal("fetch", fetchImage);
+    renderReview(imageRequest);
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not load the preview");
+    expect(screen.queryByText("PDF and image files can be viewed directly here.")).toBeNull();
+    expect(create).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Download" }).getAttribute("href")).toBe("/api/documents/32");
+    fetchImage.mockResolvedValueOnce(new Response(new Uint8Array([1]), { headers: { "Content-Type": "image/png" } }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry preview" }));
+    expect(await screen.findByRole("img", { name: "Preview of Resume.png" })).toBeTruthy();
   });
 
   it("no files keeps the required-document state", () => {

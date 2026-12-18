@@ -1,3 +1,5 @@
+import type * as ReferralTitleModule from "./referralTitle";
+vi.mock("./referralTitle", async original => ({ ...await original<typeof ReferralTitleModule>(), resolveReferralRoleTitle: vi.fn(async () => null) }));
 // D-089.server (packet docs/plans/D-089-request-inbox.md §5.1; rulings D-327 and D-398): the
 // request-inbox link's server half, through the real routes and real server/db.ts calls over the
 // in-memory database. The switch is forced each way with a getter mock, so one file proves both

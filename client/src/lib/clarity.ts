@@ -1,4 +1,6 @@
 import Clarity from "@microsoft/clarity";
+import { clarityProjectId } from "./clarityConfig";
+export { clarityProjectId, isClarityConfigured } from "./clarityConfig";
 
 // Single-use links carry secrets in the path (referral review tokens, share
 // cards, fast-track codes) or query string (WorkOS password reset tokens on
@@ -10,6 +12,7 @@ const SENSITIVE_PATHS = [
   /\/company\/dashboard\//i,
   /\/email-review\//i,
   /\/share-card\//i,
+  /\/request-share\//i,
   /\/fast\//i,
   /\/refer\//i,
   /\/r\//i,
@@ -69,7 +72,7 @@ let initialized = false;
 
 export function initClarity(): boolean {
   if (initialized || typeof window === "undefined") return initialized;
-  const projectId = import.meta.env.VITE_CLARITY_PROJECT_ID as string | undefined;
+  const projectId = clarityProjectId();
   if (!projectId || !shouldTrackClarityPath(window.location.pathname, window.location.search)) return false;
   try {
     Clarity.init(projectId);

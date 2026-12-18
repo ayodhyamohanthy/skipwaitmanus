@@ -7,6 +7,7 @@ import { readApiJson } from "@/lib/apiResponse";
 import { GoalButton as Button, GoalField, GoalTextInput, useOnlineStatus } from "@/components/goal";
 import { AssistantLayout, NetworkButton, NextStep } from "./AssistantLayout";
 import { Section as Panel } from "./AssistantLayout";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const PROVIDERS = ["chatgpt", "claude", "custom"] as const;
 type Provider = (typeof PROVIDERS)[number];
@@ -45,6 +46,7 @@ function callbackHost(redirectUri: string): string | null {
 }
 
 export default function GoalConnectAssistant() {
+  useGoalPageTitle("connectAssistant");
   // wouter's location is the path only; the OAuth request and state flags live in the query string.
   const queryString = useSearch();
   const { isSignedIn, isLoaded, getToken, signOut, openSignIn } = useAuth();
