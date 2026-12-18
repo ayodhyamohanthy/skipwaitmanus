@@ -51,7 +51,11 @@ async function releaseOf(fetchText) {
   return release;
 }
 
-const header = (response, name) => (response.headers.get(name) ?? "").toLowerCase().replace(/\s+/g, "");
+const header = (response, name) => {
+  const headers = response?.headers;
+  const value = headers && typeof headers.get === "function" ? headers.get(name) : headers?.[name];
+  return (value ?? "").toLowerCase().replace(/\s+/g, "");
+};
 
 /** One demo account's cookie context: reviewer sign-in, then the identity is re-verified. */
 async function signInDemo(playwright, audience, password) {
@@ -147,9 +151,9 @@ async function runEnabledJourney({ passwords, playwright, log, summary, step }) 
     step("sandbox-anonymous-hidden", anonymousLanding.status === 404 && anonymousLanding.body?.error === "not_available", `HTTP ${anonymousLanding.status}`);
     const landing = await call(referrer, "GET", `/api/request-shares/${token}`);
     const landingOk = landing.status === 200 && landing.body?.state === "open" && landing.body?.companyName === preview.body.companyName && landing.body?.roleTitle === preview.body.roleTitle
-      && header(landing.headers, "cache-control") === "private,no-store"
-      && header(landing.headers, "referrer-policy") === "no-referrer"
-      && header(landing.headers, "x-robots-tag") === "noindex,nofollow,noarchive"
+      && header(landing, "cache-control") === "private,no-store"
+      && header(landing, "referrer-policy") === "no-referrer"
+      && header(landing, "x-robots-tag") === "noindex,nofollow,noarchive"
       && !JSON.stringify(landing.body).includes(token);
     step("public-landing", landingOk, `HTTP ${landing.status}`);
     const resolve = await call(referrer, "POST", `/api/request-shares/${token}/resolve`, {});
