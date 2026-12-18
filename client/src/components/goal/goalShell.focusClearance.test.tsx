@@ -53,7 +53,7 @@ describe("GoalShell focus clearance (#642)", () => {
     expect(header?.hasAttribute("data-goal-topbar-tall")).toBe(false);
     cleanup();
 
-    renderInRouter(<GoalShell {...SHELL_PROPS} active="find" credits={{ state: "error", onRetry: () => {} }}><p>content</p></GoalShell>);
+    renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer={false} active="find" credits={{ state: "error", onRetry: () => {} }}><p>content</p></GoalShell>);
     const tall = document.querySelector("[data-goal-topbar]");
     expect(tall?.tagName).toBe("HEADER");
     expect(tall?.hasAttribute("data-goal-topbar-tall")).toBe(true);
@@ -70,7 +70,7 @@ describe("GoalShell focus clearance (#642)", () => {
     // Bottom-bar clearance (SHELL-focus-clearance) stays exactly as it was.
     expect(media![1]).toMatch(/html:has\(\[data-goal-bottom-bar\]\)\s*\{[^}]*scroll-padding-bottom:\s*calc\(3\.5rem \+ env\(safe-area-inset-bottom,\s*0px\)\)/);
     // Nothing applies scroll-padding-top without a shell top-bar selector.
-    const blocks = [...css.matchAll(/([^{}\n][^{}]*)\{([^{}]*scroll-padding-top:[^{}]*)\}/g)];
+    const blocks = Array.from(css.matchAll(/([^{}\n][^{}]*)\{([^{}]*scroll-padding-top:[^{}]*)\}/g));
     expect(blocks.length).toBeGreaterThan(0);
     for (const [, selector] of blocks) expect(selector).toMatch(/html:has\(\[data-goal-topbar(?:-tall)?\]\)/);
   });
