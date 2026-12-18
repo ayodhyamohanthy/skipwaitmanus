@@ -3,7 +3,7 @@ import { companySlugSchema, discoveredCompanySchema, reachWitnessSchema } from "
 import { reachInviteWeeklyReportSchema, type ReachInviteWeeklyReport } from "./reachInvites";
 
 /** Collection, discovered proof emission and the admin panel release together. */
-export const REACH_TELEMETRY_ENABLED = false;
+export const REACH_TELEMETRY_ENABLED = true;
 export const REACH_ACTION_MAX_AGE_MS = 10 * 60_000;
 export const REACH_ACTION_FUTURE_SKEW_MS = 30_000;
 export const REACH_WITNESS_TTL_MS = 60 * 60_000;

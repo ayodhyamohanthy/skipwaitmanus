@@ -1,7 +1,67 @@
 # REACH-dashboard release proof receipt
 
-December 7, 2026. Release acceptance is incomplete. `REACH_TELEMETRY_ENABLED=false`;
-collection remains off. This receipt records the baseline and outstanding proof.
+## December 18, 2026: release proof with collection on
+
+`Claude Code · db76` took over the quiet claim on `agent/queue/reach-dashboard-acceptance`.
+Every dependency has landed (REACH-backend; REACH-ui in PR #2304 as `b74e6497a`;
+REACH-invite-ui). The release branch sets `REACH_TELEMETRY_ENABLED = true` in
+`shared/reach.ts`; the rollback is `false`. It lands only after the owner approves one
+Privacy sentence (packet §6, owner question), because the published Privacy Policy does
+not yet describe counting company picks or the daily signed-in searcher code.
+
+**Real server, real bundle, real MySQL.** `e2e/reach.e2e.ts` now ends with a browser
+journey against the e2e server built from this branch (collection on) and the local
+MySQL 8 e2e database, with dev and seeded sessions only; no provider, payment, email or
+production data. Local run, December 18, 2026: `8 passed` (the six HTTP/MySQL cases,
+the browser journey and the invitation-arrival savepoint case below), and the browser
+journey passed 3 of 3 with `--repeat-each 3`.
+What it proves, with database counts read before and after each step:
+
+| Step | Result |
+|---|---|
+| Signed out, no cookie choice yet, mouse pick of Wipro from the Explore suggestions | one POST, `202`, `private, no-store`; body keys exactly `actionAt, actionId, company, distinctAllowed, version`, `distinctAllowed:false`; +1 resolution, +1 no-referrer, +1 receipt, no searcher row |
+| "Accept all", typing only, then opening `/explore/wipro` directly | zero POSTs |
+| "Essential only", real pick | navigates, zero POSTs, counts unchanged |
+| Signed in, "Accept all": keyboard pick (ArrowDown, Enter), then a mouse pick | two POSTs with different action ids, `distinctAllowed:true`; +2 resolutions, +1 daily searcher (same person, same day) |
+| `/api/admin/reach` signed out / as the seeker | `401` / `403` with `private, no-store` |
+| Seeded administrator's own pick | `202`, counts unchanged (administrators are excluded) |
+| Administrator report | `outreachState:"ok"`, `directory:wipro` in the outreach list, `invitationArrivals` present, no email, person or searcher code in the JSON |
+| `/admin/flow-health` at 1280 and 390 | Search reach section, formula, Weekly invitation arrivals; desktop lists the outreach gap inline, the phone opens it in the "Search reach details" sheet and closes on Escape; no horizontal overflow, no page error, no 5xx |
+
+Captures (inspected, synthetic local data): `design/goal-ui/captures/reach/release-1280-page.png`,
+`release-390-page.png`, `release-390-details.png`. Invitation arrivals show "Unavailable"
+with both channels "not covered", the honest state before any coverage marker exists.
+`reachable` evidence is proven at the HTTP/MySQL level in the same file; the e2e database
+has no directory company with a verified employee, so the browser journey records `none`.
+
+**Invitation arrivals inside a real MySQL savepoint.** With collection on, joining
+through an invitation records its arrival in a nested transaction (savepoint) inside the
+invitation's own transaction. The last case in `e2e/reach.e2e.ts` runs the shipped switch,
+the real canonical-person resolver and the real 0164 table: a joiner the database cannot
+find is `skipped` and reported once while the outer transaction's own write survives; a
+real joiner is `recorded`; a second arrival for the same person is `replayed` with one
+row kept; the whole case then rolls back, leaving the shared e2e database unchanged.
+Production applied `0164_reach_invite_arrivals.sql` in deploy-api run 50044767755
+(December 17).
+
+**Tests that pinned "off" now pin the release.** `server/reachRoutes.test.ts` asserts the
+shipped default admits and reports, and keeps the off path as the rollback test;
+`server/jobsCoverage.test.ts`, `server/jobsCoverageStore.test.ts`,
+`server/reachInviteStore.test.ts` and `server/reachRetention.test.ts` do the same through
+their switch seams. Two unrelated files keep collection off through a mock because their
+fakes do not model it: `server/db.referrerAcceptReward.test.ts` (D-055 rewards) and
+`server/supplyReward.test.ts` (supply rewards), whose in-memory transactions have no
+savepoint, and
+`client/src/pages/goal/admin-ops/unmatchedCompanyDomains.test.tsx` (the panel beside it).
+
+**Still to do after landing:** canonical web/API identity and `/api/admin/reach` answering
+`401` instead of `404` signed out; the owner's own signed-in look at the panel (D-430,
+repo-safe text receipt only); the 24-hour Sentry watch, which follows the flip and holds
+nothing (D-497 (3)).
+
+## December 7, 2026 receipt (history)
+
+Release acceptance was incomplete then and `REACH_TELEMETRY_ENABLED=false`.
 
 ## Read receipt and user outcome
 
@@ -62,14 +122,14 @@ rendered UI, feature completion or a later release identity. Collection remains 
 
 ## Pending release checklist
 
-- [ ] Complete explicit-action recorder callers and the independent Search reach panel
+- [x] Complete explicit-action recorder callers and the independent Search reach panel
   in `/admin/flow-health`; preserve existing search/composer behavior and the off gate.
 - [x] Add and run `e2e/reach.e2e.ts` against the actual Express routes and isolated
   MySQL: composed admission/report, replay/concurrency, aliases, UTC midnight/week,
   unknown supply, denial/no-store, retention while off and transactional recovery.
   All 22 migration/store/HTTP cases pass. Identity, supply and capture are injected
   fixtures; full application authentication/browser acceptance remains pending.
-- [ ] Prove consent, non-event exclusion, immutable retries and uninterrupted navigation
+- [x] Prove consent, non-event exclusion, immutable retries and uninterrupted navigation
   on every company/job selection path. Inspect requests, persistence and sanitized
   errors for privacy canaries; no query, identity, witness or action-ID logs.
 - [ ] Browser/keyboard/screen-reader proof at 320/390/1280: loading, zero denominator,

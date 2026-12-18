@@ -24,6 +24,14 @@ vi.mock("../shared/supplyReward", async importOriginal => {
   const actual = await importOriginal<typeof import("../shared/supplyReward")>();
   return { ...actual, get SUPPLY_REWARD_V2_ENABLED() { return switches.supplyRewardV2; } };
 });
+// REACH-dashboard release: collection ships on, and its D-450 (5) arrival recording opens a savepoint
+// this in-memory client does not model. This D-055 file proves rewards only, so it keeps collection off;
+// the arrival recorder is covered in server/reachInviteStore.test.ts and, inside a real MySQL savepoint
+// with collection on, in e2e/reach.e2e.ts.
+vi.mock("../shared/reach", async importOriginal => {
+  const actual = await importOriginal<typeof import("../shared/reach")>();
+  return { ...actual, REACH_TELEMETRY_ENABLED: false };
+});
 
 /** A new acme.com employee who verifies a work email from a seeker's coverage invite. */
 const JOINER = 12;

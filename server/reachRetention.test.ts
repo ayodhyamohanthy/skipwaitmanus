@@ -3,7 +3,6 @@
 import type { SQL } from "drizzle-orm";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { describe, expect, it } from "vitest";
-import { REACH_TELEMETRY_ENABLED } from "../shared/reach";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
 import {
   createDrizzleReachRetentionStore, createReachRetention, REACH_INVITE_RETENTION_TABLE, REACH_RETENTION_TABLES,
@@ -111,8 +110,7 @@ describe("reach retention job", () => {
     expect(seen[0]).toContain("reachInviteArrivals");
   });
 
-  it("runs while collection is off, and fails visibly without a database", async () => {
-    expect(REACH_TELEMETRY_ENABLED).toBe(false);
+  it("reads no collection switch, so cleanup continues after a rollback, and fails visibly without a database", async () => {
     const { store, calls } = backlog({ reachCompanyDays: 3 });
     expect((await createReachRetention(async () => store)({ nowMs: NOW, windowKey: "2026-12-03T10:00Z" })).processed).toBe(3);
     expect(calls.length).toBeGreaterThan(0);
