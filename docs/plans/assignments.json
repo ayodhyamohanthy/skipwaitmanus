@@ -24916,6 +24916,25 @@
         "docs/plans/COPY-referral-words.md"
       ],
       "note": "D-554 (D-173, D-180, D-153; synced to D-569). Live phone 393x852 on 17 Dec 2026: /explore 'You see their answer in My asks.' against its 'My referrals' nav; /ask 'this ask'/'travel with this ask'/'your next ask' before pay; /skippy 'Use it for this ask' and 'Track it under My asks'; plans coverage block 'see this ask'; assistant/MCP 'Drafted an ask'/'attach to an ask'. Replace the noun ask with referral request and My asks with My referrals; keep asking verbs (D-562 makes 'Ask for a referral' the one job-row action), internal identifiers and the Ask.tsx sent copy (owned by FIRSTVISIT-polish, shared file D-309/D-314). Update copy pins red-first; no money/price/legal/login/privacy/identity/route/switch/dependency change and no referral promise (D-323). Live proof after deploy."
+    },
+    {
+      "id": "QA-a11y-release-retry",
+      "title": "Live QA a11y: retry the accessibility scan on one stable release instead of filing a per-run /release bug when a deploy lands mid-scan",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-a11y-release-retry.md",
+      "tier": 2,
+      "lane": "qa-a11y-release-retry",
+      "branch": "agent/queue/qa-a11y-release-retry",
+      "status": "todo",
+      "syncedTo": "D-569",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/live-qa-a11y.mjs",
+        "scripts/liveQaA11y.test.ts",
+        "docs/plans/QA-a11y-release-retry.md"
+      ],
+      "note": "Packet docs/plans/QA-a11y-release-retry.md. Live QA a11y run 50186969514 started on API 2820a20b / web 89b988a4 and catch-up deploys for b938ec94c landed at 23:54-23:55Z mid-scan, so the run recorded only a /release failure and filed #3139 (also #2152, #3028). Mirrors landed BUG-2882 and BUG-2888: retry the whole scan up to 3 attempts on one stable release, never when demo-request cleanup was unproved; unknown release or a still-moving last attempt records the same /release failure. Original issue-branch PR #3156 closed after #3139 auto-closed. No product, client, server, schema, env, price, login or legal change."
     }
   ]
 }
