@@ -12,6 +12,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ASK_COST_SENTENCE, CREDIT_RULE, MONEY_SENTENCE, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { FREE_PLAN } from "@shared/planCatalog";
+import { FREE_ALLOWANCE_NO_CARRY_FORWARD, PAID_CREDITS_NEVER_EXPIRE } from "@shared/planFamily";
 import { assertGoalPage } from "@/test/goalPageContract";
 import { HELP_ANSWERS, REPORT_REASONS, SAFETY_ANSWERS } from "./supportContent";
 
@@ -899,5 +900,47 @@ describe("review 6566372499 (follow-up): report copy is a generic entry, with no
     await screen.findByRole("heading", { level: 2, name: DONE_HEADING });
     seen.push(report.container.textContent ?? "");
     expect(seen.flatMap(text => text.match(new RegExp(THREAD_LINKED.source, "gi")) ?? [])).toEqual([]);
+  });
+});
+
+// HELP-plan-carryover-truth (docs/plans/QUALITY-ten.md): the plans on sale are the banded plans,
+// whose included referrals carry nothing forward (server/bandedGrants.ts rule 1), and neither does
+// the free allowance (shared/planFamily.ts). Bought referrals never expiring is said only while
+// PAID_CREDITS_NEVER_EXPIRE says so; an older plan's carry-over is worded from creditCycles.ts.
+describe("HELP-plan-carryover-truth: the plans answer is true today, in referral words", () => {
+  const QUESTION = "Do unused referrals expire or carry over?";
+
+  it("the old credits answer is gone and the new one states the rules the ledger keeps", async () => {
+    render(<Help />);
+    await screen.findByRole("heading", { level: 1, name: HELP_LINE });
+    expect(screen.queryByRole("button", { name: "Do credits expire?" })).toBeNull();
+    expect(screen.queryByText(/Purchased credits never expire|Plan credits roll over/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: QUESTION }));
+    const answer = screen.getByText(/don't carry forward/).textContent ?? "";
+    expect(answer.includes("Referrals you buy never expire.")).toBe(PAID_CREDITS_NEVER_EXPIRE);
+    expect(answer).toMatch(/Referrals included in a monthly plan last for that billing month/);
+    expect(/your free referrals/.test(answer)).toBe(FREE_ALLOWANCE_NO_CARRY_FORWARD);
+    expect(answer).toMatch(/older plan .* only while that same subscription continues/);
+    expect(answer).not.toMatch(/credit/i);
+  });
+
+  it("the answer is one help entry, filed under Plans & referrals and found by searching 'carry'", async () => {
+    expect(HELP_ANSWERS.filter(item => item.question === QUESTION).map(item => item.category)).toEqual(["Plans & referrals"]);
+    render(<Help />);
+    await screen.findByRole("heading", { level: 1, name: HELP_LINE });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search help" }), { target: { value: "carry" } });
+    expect(within(screen.getByRole("list", { name: "Answers" })).getAllByRole("button").map(button => button.textContent)).toEqual([QUESTION]);
+  });
+
+  it("no visible text on /help says 'credit', with every answer opened in turn", async () => {
+    const help = render(<Help />);
+    await screen.findByRole("heading", { level: 1, name: HELP_LINE });
+    const seen: string[] = [help.container.textContent ?? ""];
+    for (const { question } of HELP_ANSWERS) {
+      const button = screen.getByRole("button", { name: question });
+      if (button.getAttribute("aria-expanded") !== "true") fireEvent.click(button);
+      seen.push(help.container.textContent ?? "");
+    }
+    expect(seen.filter(text => /credit/i.test(text))).toEqual([]);
   });
 });
