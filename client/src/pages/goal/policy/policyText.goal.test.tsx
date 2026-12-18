@@ -53,7 +53,7 @@ function renderAt(route: string, Page: () => React.ReactElement | null) {
 const norm = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
 const legalBody = (container: HTMLElement) => norm(container.querySelector("article")?.textContent);
 const shortVersion = (container: HTMLElement) => Array.from(container.querySelectorAll("#policy-summary ~ ul li")).map(li => norm(li.textContent).replace(/^•\s*/, ""));
-const guideBody = (container: HTMLElement) => Array.from(container.querySelectorAll("main section")).map(section => norm(section.textContent)).join(" | ");
+const guideBody = (container: HTMLElement) => Array.from(container.querySelectorAll('main section:not([aria-labelledby="goal-next-step-heading"])')).map(section => norm(section.textContent)).join(" | ");
 
 function renderLegalReference(props: PolicyProps) {
   return render(<article>
