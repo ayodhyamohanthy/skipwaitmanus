@@ -120,6 +120,9 @@ MOVED_SURFACES.add("pages/RequestShare.tsx");
 // goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
 MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");
 MOVED_SURFACES.add("components/outcomes/CompanyOutcomesLine.tsx");
+// FIRSTVISIT-pricing-consistency (D-219, D-370 (6)): the per-request ledger history, new and goal-native
+// (GoalNum and goal tokens only), mounted only by the goal /billing page.
+MOVED_SURFACES.add("components/plans/BillingHistory.tsx");
 // FIRSTVISIT-packet-contact (§2.8, D-019(e)): seeker contact details, new and goal-native, mounted only by the
 // moved Ask page and AskDrawer; behind REFERRAL_PACKET_ENABLED (off).
 MOVED_SURFACES.add("components/ask/AskContactFields.tsx");

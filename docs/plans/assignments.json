@@ -3310,8 +3310,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-548",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-pricing-consistency",
       "title": "/plans, /pricing, /premium, the free tier and /developers say the same true thing about what is on sale",
