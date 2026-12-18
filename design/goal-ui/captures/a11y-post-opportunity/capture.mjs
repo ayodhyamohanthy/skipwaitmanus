@@ -7,6 +7,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import express from "express";
+import { rateLimit } from "express-rate-limit";
 import { chromium, expect } from "playwright/test";
 import { WCAG_TAGS, primaryNameProblems, settleAnimations, summarizeScan } from "../../../../scripts/liveQaA11y.mjs";
 import { apiFixture } from "../mobile-device-native-release/fixtures.mjs";
@@ -188,6 +189,8 @@ async function inspect(browser, origin, viewport) {
 }
 
 const app = express();
+// Local proof server only: a bounded request rate keeps the capture harness safe and CodeQL-clean.
+app.use(rateLimit({ windowMs: 60_000, limit: 240, standardHeaders: false, legacyHeaders: false }));
 app.use(express.static(dist));
 app.get(route, (_request, response) => response.sendFile(resolve(dist, "index.html")));
 const server = app.listen(0, "127.0.0.1");
