@@ -331,6 +331,23 @@ describe("database erasure port", () => {
     expect(writes().some(op => op.table === "referralProofLinks")).toBe(false);
   });
 
+  it("removes VOUCH evidence rows for every owned account and request with profile data", async () => {
+    selects.referralRequests = [[{ id: 41 }, { id: 42 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    for (const table of ["seekerVerifiedEmployers", "seekerEmployerVerificationCodes"]) {
+      const deleted = writes().find(op => op.kind === "delete" && op.table === table);
+      expect(deleted?.params, table).toEqual([7, 8]);
+      expect(deleted?.sql, table).toMatch(/userId/);
+    }
+    for (const table of ["askPastEmployers", "askEvidenceBriefs"]) {
+      const deleted = writes().find(op => op.kind === "delete" && op.table === table);
+      expect(deleted?.params, table).toEqual([41, 42]);
+      expect(deleted?.sql, table).toMatch(/referralRequestId/);
+    }
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
   it("removes ATS receipt proof rows for the erased person's requests and keeps ledger rows untouched", async () => {
     selects.referralRequests = [[{ id: 41 }, { id: 42 }]];
     const db = await port();
