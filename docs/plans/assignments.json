@@ -1502,7 +1502,7 @@
       "tier": 2,
       "lane": "jobs-company-registries",
       "branch": "agent/queue/jobs-company-registries",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-614",
       "dependsOn": [],
       "owns": [
@@ -1523,7 +1523,7 @@
       "tier": 2,
       "lane": "jobs-freshness-watchdog",
       "branch": "agent/queue/jobs-freshness-watchdog",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-611",
       "dependsOn": [],
       "owns": [
@@ -1595,7 +1595,7 @@
       "tier": 2,
       "lane": "jobs-newest-first",
       "branch": "agent/queue/jobs-newest-first",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-611",
       "dependsOn": [],
       "owns": [
@@ -26714,7 +26714,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-flow-health-coverage.md",
       "syncedTo": "D-610",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -26732,6 +26732,44 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-610 CEO review (D-018, D-393 (a), D-593, D-536, D-064, D-153, D-434, D-085): server/db.ts:4515 getReferralFlowHealth() builds coverageByCompany from every profiles row with accountType referrer and a truthy workEmailDomain (no workEmailVerifiedAt, no account or canonical-person suspension, no operator or sandbox domain exclusion), so a company whose only referrer is the demo referrer (referrer@reviewer.skipwait.me), an operator domain or an unverified/suspended account shows verifiedCoverage >= 1 in Company coverage gaps and drops out of the gap list while the D-018 baseline beside it (server/flowBaseline.ts:65,226) shows 0 verified referrers; the requests funnel excludes the sandbox seeker (db.ts:4520-4524) but the demo referrer still counts as coverage. Export the baseline's verified-referrer predicate beside isExternalReferrerDomain and use it in both buildFlowBaseline and getReferralFlowHealth with the same operatorDomains() exclusions; the flow-health read loads the fields the predicate needs and computes coverageGaps from that count. Red-first server/flowHealth.test.ts (pure helper plus agreement with buildFlowBaseline on one fixture source: demo, operator, unverified and suspended referrers do not count, a verified referrer counts, the gap appears in both readings); existing baseline, flow-health, admin-ops and directory suites stay green; focused tests, pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; required CI green on the exact head; live admin readback and 1280/390 captures. No schema, migration, switch, dependency, provider call, price, money-rule, login or privacy change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/LANDING-link-first.md",
+      "syncedTo": "D-617",
+      "status": "in-review",
+      "epic": "LANDING-link-first",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "LANDING-unified-job-input",
+      "title": "Use one homepage field for a job title or direct posting link",
+      "lane": "home-unified-job-input",
+      "branch": "agent/queue/home-unified-job-input",
+      "owns": [
+        "client/src/index.css",
+        "client/src/pages/GoalLandingV9.test.tsx",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/goal/home/LandingBar.tsx",
+        "client/src/pages/goal/home/globalLanding.test.tsx",
+        "client/src/pages/goal/home/landingBar.test.tsx",
+        "client/src/pages/goal/home/useLandingBar.ts",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "e2e/mobile-app-shell-release.e2e.ts",
+        "e2e/mobile-v2-release.e2e.ts",
+        "e2e/perfBudgetReady.ts",
+        "scripts/perfBudgetReady.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "shared/landingContent.ts",
+        "shared/landingContentEs.ts",
+        "shared/landingContentPtBr.ts",
+        "shared/landingGlobalTrust.test.ts",
+        "client/src/lib/jobLink/readJobLink.ts",
+        "docs/plans/LANDING-link-first.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-617 owner request, Dec 19. Codex is preparing the dedicated implementation PR. Replace the two landing tabs with a single input, preserve the existing search and request destinations, and check localized desktop, phone and prerendered entry. No change to payments, sign-in, employer verification or referral submission."
     }
   ]
 }

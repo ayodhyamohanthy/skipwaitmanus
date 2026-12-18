@@ -30,6 +30,32 @@ export type JobsResultsPosted = z.infer<typeof jobsResultsPostedSchema>;
 export const jobsResultsSortSchema = z.enum(["newest", "relevant"]);
 export type JobsResultsSort = z.infer<typeof jobsResultsSortSchema>;
 
+/**
+ * A job post's age from the board's own date, in the visitor's language (D-611).
+ * Null when the board states no date or an unreadable one; never estimates or invents one.
+ */
+export function jobsResultsPostingAge(
+  publishedAt: string | null | undefined,
+  now: Date = new Date(),
+  locale?: string,
+): string | null {
+  if (!publishedAt) return null;
+  const posted = Date.parse(publishedAt);
+  const current = now.getTime();
+  if (!Number.isFinite(posted) || !Number.isFinite(current)) return null;
+  const days = Math.max(0, Math.floor((current - posted) / 86_400_000));
+  let relative: Intl.RelativeTimeFormat;
+  try {
+    relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  } catch {
+    relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  }
+  if (days < 7) return relative.format(-days, "day");
+  if (days < 30) return relative.format(-Math.floor(days / 7), "week");
+  if (days < 365) return relative.format(-Math.floor(days / 30), "month");
+  return relative.format(-Math.floor(days / 365), "year");
+}
+
 /** Employment type (JOBS-filters-more, D-501): only the type the posting itself states; unstated or unknown never matches. */
 export const JOBS_RESULTS_EMPLOYMENT_TYPES = ["full_time", "part_time", "contract", "temporary", "internship"] as const;
 export const jobsResultsEmploymentTypeSchema = z.enum(JOBS_RESULTS_EMPLOYMENT_TYPES);

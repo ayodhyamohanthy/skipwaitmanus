@@ -14,6 +14,7 @@ import {
   jobsResultsJobSchema,
   jobsResultsPostedSalaryFilterSchema,
   jobsResultsPostedSalarySchema,
+  jobsResultsPostingAge,
   jobsResultsQuerySchema,
   jobsResultsReferrerFilterSchema,
   jobsResultsResponseSchema,
@@ -302,5 +303,27 @@ describe("numbered jobs pages (JOBS-numbered-pages, D-612)", () => {
     for (const malformed of ["?page=0", "?page=-1", "?page=1.5", "?page=01", "?page=two", "?page=2&page=3"]) {
       expect(readJobsResultsUrl(malformed).error, malformed).toBeTruthy();
     }
+  });
+});
+
+describe("jobs results posting age (JOBS-newest-first, D-611)", () => {
+  const now = new Date("2026-12-19T12:00:00.000Z");
+
+  it("reads the board's own date relative to now in the visitor's locale", () => {
+    expect(jobsResultsPostingAge("2026-12-19T08:00:00.000Z", now)).toBe("today");
+    expect(jobsResultsPostingAge("2026-12-18T12:00:00.000Z", now)).toBe("yesterday");
+    expect(jobsResultsPostingAge("2026-12-17T12:00:00.000Z", now)).toBe("2 days ago");
+    expect(jobsResultsPostingAge("2026-11-28T12:00:00.000Z", now)).toBe("3 weeks ago");
+    expect(jobsResultsPostingAge("2026-12-15T12:00:00.000Z", now, "es")).toBe("hace 4 días");
+  });
+
+  it("shows nothing when the board states no date or an unreadable one", () => {
+    expect(jobsResultsPostingAge(null, now)).toBeNull();
+    expect(jobsResultsPostingAge("", now)).toBeNull();
+    expect(jobsResultsPostingAge("not a date", now)).toBeNull();
+  });
+
+  it("never shows a future date as a negative age", () => {
+    expect(jobsResultsPostingAge("2026-12-20T12:00:00.000Z", now)).toBe("today");
   });
 });
