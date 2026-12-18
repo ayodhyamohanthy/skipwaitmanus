@@ -125,16 +125,16 @@ describe("R7: no token drift in the phase-2 block", () => {
   });
 });
 
-describe("R8: only index.css and kit.css may exist, and --g- only in index.css", () => {
-  it("passes the allowed pair", () => {
+describe("R8: only index.css may exist, and --g- only in index.css", () => {
+  it("passes the real index.css alone", () => {
     const real = fs.readFileSync("client/src/index.css", "utf8");
-    expect(run([], { cssFiles: [{ path: "client/src/index.css", source: real }, { path: "client/src/styles/kit.css", source: fs.readFileSync("client/src/styles/kit.css", "utf8") }] })).toEqual([]);
+    expect(run([], { cssFiles: [{ path: "client/src/index.css", source: real }] })).toEqual([]);
   });
-  it("rejects a third CSS file", () => {
+  it("rejects any other CSS file", () => {
     expect(rules([], { cssFiles: [{ path: "client/src/styles/globals.css", source: "" }] })).toContain("R8");
   });
-  it("rejects a --g- declaration in kit.css", () => {
-    expect(rules([], { cssFiles: [{ path: "client/src/styles/kit.css", source: ":root{--g-ink:#0a0a0a;}" }] })).toContain("R8");
+  it("rejects a --g- declaration outside index.css", () => {
+    expect(rules([], { cssFiles: [{ path: "client/src/styles/globals.css", source: ":root{--g-ink:#0a0a0a;}" }] })).toContain("R8");
   });
 });
 
