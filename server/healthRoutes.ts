@@ -5,7 +5,7 @@ import { SCHEDULED_JOBS } from "./scheduledJobRegistry";
 import type { JobCapture, ScheduledJobDefinition } from "./scheduledJobRunner";
 import { isJobOverdue, JOBS_PROCESS_START_MS } from "./scheduledJobsRoutes";
 import { captureServerError } from "./sentry";
-export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;dbPing?:()=>Promise<number|void>;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest">;capture?:JobCapture};
+export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;dbPing?:()=>Promise<number|void>;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
 export const JOBS_HEALTH_READ_TIMEOUT_MS = 3_000;
 export function registerHealthRoutes(app:Express,deps:HealthDeps){
  const common=async()=>({service:"skipwait-api",commitSha:await deps.commitSha()});
@@ -20,11 +20,19 @@ export function registerHealthRoutes(app:Express,deps:HealthDeps){
   let deadline: ReturnType<typeof setTimeout> | undefined;
   try {
    const nowMs = now();
-   const statuses = await Promise.race([
-    Promise.all(jobs.map(async job => {
+   // SENTRY-dec3: one statement for every job when the store offers it (the MySQL store does), so a probe never
+   // holds one pool connection per job; a store without it keeps the per-job read.
+   const lastSucceeded = async (): Promise<Map<string, Date>> => {
+    if (jobStore.latestSucceededByName) return jobStore.latestSucceededByName(jobs.map(job => job.name));
+    const found = new Map<string, Date>();
+    await Promise.all(jobs.map(async job => {
      const row = await jobStore.latest(job.name, "succeeded");
-     return { name: job.name, overdue: isJobOverdue(job, row ? row.finishedAt ?? row.startedAt : null, nowMs, processStartMs) };
-    })),
+     if (row) found.set(job.name, row.finishedAt ?? row.startedAt);
+    }));
+    return found;
+   };
+   const statuses = await Promise.race([
+    lastSucceeded().then(found => jobs.map(job => ({ name: job.name, overdue: isJobOverdue(job, found.get(job.name) ?? null, nowMs, processStartMs) }))),
     new Promise<never>((_resolve, reject) => { deadline = setTimeout(() => reject(new Error("Scheduled job health read timed out")), JOBS_HEALTH_READ_TIMEOUT_MS); }),
    ]);
    return healthJobsResponseSchema.parse({ ok: statuses.every(job => !job.overdue), jobs: statuses });

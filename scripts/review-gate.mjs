@@ -26,7 +26,7 @@ import { nullableBoundedGitReader, readGitOutput } from "./provenanceGitOutput.m
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { modelOf, parseMarker, reviewLockOf, slugOf } from "./nextTaskCore.mjs";
+import { bugIssueTaskFromBranch, modelOf, parseMarker, reviewLockOf, slugOf } from "./nextTaskCore.mjs";
 import { classifyTier, tierReasonPaths } from "./tierClassifyCore.mjs";
 import { z } from "zod";
 import { INDEPENDENT_REVIEW_REQUIRED, NO_REVIEW_NOTICE } from "./sessionPolicy.mjs";
@@ -55,7 +55,9 @@ export function findGateRow(tasks, branch) {
   const own = tasks.find(task => task?.branch === branch);
   if (own) return own;
   const marker = /^agent\/(architect|review|heartbeat)\/([^/]+)$/.exec(branch);
-  return marker ? tasks.find(task => typeof task?.branch === "string" && slugOf(task.branch) === marker[2]) ?? null : null;
+  if (marker) return tasks.find(task => typeof task?.branch === "string" && slugOf(task.branch) === marker[2])
+    ?? bugIssueTaskFromBranch(`agent/bug/${marker[2]}`);
+  return bugIssueTaskFromBranch(branch);
 }
 
 /** The head a verdict names in its marker body (`reviewed <sha>`); null for a verdict written before this gate. */

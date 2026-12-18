@@ -231,7 +231,7 @@ describe("NotificationBell on the goal system", () => {
     expect(bellButton()?.querySelector("[data-skipwait-notification-count]")).toBeNull();
   });
 
-  it("caps the numeral at 9+ while the label and the attribute keep the real count", async () => {
+  it("keeps the visible capped count in the accessible name and exact count attribute", async () => {
     bellState.unread = 11;
     render(<NotificationBell />);
     await waitForBell("Notifications, 6 unread");
@@ -240,7 +240,7 @@ describe("NotificationBell on the goal system", () => {
     bellState.unread = 21;
     cleanup();
     render(<NotificationBell />);
-    await waitForBell("Notifications, 11 unread");
+    await waitForBell("Notifications, 9+ unread");
     const capped = bellButton()?.querySelector('[data-skipwait-notification-count="11"]');
     expect(capped?.textContent).toBe("9+");
   });

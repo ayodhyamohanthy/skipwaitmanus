@@ -1,0 +1,30 @@
+{
+  "fixtureOnly": true,
+  "productionProof": false,
+  "sourceHead": "284a51da1761e2c05646eb6ed526da29669447af",
+  "workingTreeCandidate": true,
+  "enabled": false,
+  "results": [
+    {
+      "file": "off-1280.png",
+      "width": 1280,
+      "overflow": 0,
+      "impactReads": 0,
+      "sha256": "0299de82b2eb42dfda7a1687f9a302e1a39ac33ee3d6e081af8a48675faa61c2"
+    },
+    {
+      "file": "off-390.png",
+      "width": 390,
+      "overflow": 0,
+      "impactReads": 0,
+      "sha256": "c232687f3a612067c5bb64804aeeb0ee0ccebf5fa9e448454126c464780d9c4b"
+    },
+    {
+      "file": "off-320.png",
+      "width": 320,
+      "overflow": 0,
+      "impactReads": 0,
+      "sha256": "914c06fc4fd6dddcd77a34ddf09f6d6a967cfe3be7d99f9459366216f8221637"
+    }
+  ]
+}

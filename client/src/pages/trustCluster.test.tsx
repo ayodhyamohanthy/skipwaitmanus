@@ -3,8 +3,15 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../../../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import Safety from "./Safety";
 import Help from "./Help";
+import Support from "./Support";
 import Landed from "./Landed";
 import SignIn from "./SignIn";
 import "./goal/seeker-small/GoalLanded";
@@ -55,8 +62,12 @@ describe("Trust cluster", () => {
     // D-219: the Free limit is the whole answer; no unsold paid plan is named.
     expect(screen.getByText(/^Free: 3 at a time\./)).toBeTruthy();
     expect(screen.queryByText(/paid plans/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Do credits expire?" }));
-    expect(screen.getByText("Purchased credits never expire. Plan credits roll over based on your plan.")).toBeTruthy();
+    // HELP-plan-carryover-truth: the plans on sale carry nothing forward (server/bandedGrants.ts rule 1,
+    // shared/planFamily.ts), so the legacy "plan credits roll over" answer is gone.
+    expect(screen.queryByRole("button", { name: "Do credits expire?" })).toBeNull();
+    expect(screen.queryByText(/Plan credits roll over/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Do unused referrals expire or carry over?" }));
+    expect(screen.getByText(/unused ones don't carry forward\./)).toBeTruthy();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search help" }), { target: { value: "expire" } });
     expect(screen.queryByText(/No answers for/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Why did my referral request expire?" }));
@@ -92,6 +103,8 @@ describe("Trust cluster", () => {
   it("offers intent choice on the goal design, never a password form for referrers", () => {
     render(<SignIn />);
     expect(screen.getByRole("heading", { name: "Sign in to find or give a referral." })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
+    fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(screen.getByLabelText(/Password/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Forgot password?" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
@@ -120,5 +133,38 @@ describe("Decision copy pins (DECISION-COPY-oct26)", () => {
     expect(section?.paragraphs[0]).toContain("That depends on your employer's policy, and it wins.");
     expect(section?.paragraphs[1]).toContain("Work-email verification shows you control an address at your company.");
     expect(section?.points).toHaveLength(5);
+  });
+
+  // REFER-door (D-511): the policy-first door is linked from the two employee
+  // guides and nowhere a seeker reads, because raising the employer's rules on a
+  // seeker page costs trust (docs/POSITIONING.md 4).
+  it("only the two employee guides point at the referrer's door", async () => {
+    const guides = await import("@/content/guides");
+    const withCallout = guides.GUIDES.filter(guide => guide.callout).map(guide => guide.route).sort();
+    expect(withCallout).toEqual(["/for-employees", "/how-employees-refer-candidates"]);
+    for (const route of withCallout) {
+      const guide = guides.guideFor(route);
+      expect(guide?.callout?.href).toBe("/refer");
+      expect(guide?.callout?.label.length).toBeGreaterThan(10);
+    }
+    expect(guides.GUIDES.filter(guide => !guide.callout)).toHaveLength(guides.GUIDES.length - 2);
+  });
+});
+
+// HELP-plan-carryover-truth (docs/plans/QUALITY-ten.md): /support speaks in referral words
+// (docs/PRICING.md "Unit and words") and names the /premium link after the page it opens.
+describe("Support in referral words", () => {
+  it("shows no 'credit' anywhere on the page", () => {
+    const { container } = render(<Support />);
+    expect(container.textContent).not.toMatch(/credit/i);
+  });
+
+  it("names the /premium link after that page and promises no re-check it does not do on arrival", () => {
+    render(<Support />);
+    const premium = screen.getAllByRole("link").filter(link => link.getAttribute("href") === "/premium");
+    expect(premium.length).toBeGreaterThan(0);
+    for (const link of premium) expect(link.textContent?.trim()).toBe("Get more referral requests");
+    expect(screen.queryByText(/re-checks the last payment/i)).toBeNull();
+    expect(screen.getByRole("heading", { name: "A payment didn’t add referrals" })).toBeTruthy();
   });
 });

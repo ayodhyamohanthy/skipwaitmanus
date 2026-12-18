@@ -26,7 +26,7 @@ export const GOAL_VERIFIED_MARK = "client/src/components/goal/GoalVerifiedMark.t
 const GOAL_POST_OPPORTUNITY = "client/src/pages/goal/post-opportunity/";
 export const INDEX_CSS = "client/src/index.css";
 export const GOAL_DARK_CSS = "client/src/styles/goalDark.css";
-export const ALLOWED_CSS_FILES = new Set([INDEX_CSS, "client/src/styles/kit.css", GOAL_DARK_CSS]);
+export const ALLOWED_CSS_FILES = new Set([INDEX_CSS, GOAL_DARK_CSS]);
 export const GOAL_BLOCK_MARKER = "D-048 phase 2 · goal-UI tokens";
 
 /** A3: the only hex literals the phase-2 block may carry. */

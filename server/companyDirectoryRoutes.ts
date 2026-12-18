@@ -1,27 +1,38 @@
 // Company directory REST surface.
 //   GET  /api/companies            public, cacheable: listed companies, no availability (D-176)
+//   GET  /api/landing/wordmarks    public, cacheable: hero wordmark presence (LANDING-hero-referrer-presence, D-592)
 //   GET  /api/companies/search?q=  public, cacheable: at most 10 companies by name or alias (D-174)
 //   GET  /api/companies/:slug      public, cacheable: one listed company, 404 otherwise
 //   GET  /api/companies/:slug/opportunities  public, cacheable: a company's live
 //                                  employee-posted roles (D-022), newest first
 //   GET  /api/admin/companies?q=   admin: every company with status and domains
 //   GET  /api/admin/companies/unmatched-domains  admin, flagged: verified work domains no company owns
+//   GET  /api/admin/companies/discovered admin, flagged: newest 100 admitted discoveries
 //   POST /api/admin/companies      admin: create (strict Zod body)
 //   PATCH /api/admin/companies/:id admin: edit, hide/list, add/remove alias domains
 // Contracts live in shared/companies.ts; services are injectable for tests.
 import express, { type Express, type Request, type Response } from "express";
-import { adminCompanyCreateSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, type CompanyDirectoryResponse, type PublicCompany } from "../shared/companies";
-import { searchCompanies } from "./companySearch";
+import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, companyDetailResponseSchema, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, unmatchedWorkDomainsResponseSchema, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence, type UnmatchedWorkDomain, type UnmatchedWorkDomainsResponse } from "../shared/companies";
+import { GLOBAL_LANDING, LANDING_WORDMARKS_PATH, landingWordmarksResponseSchema } from "../shared/landingContent";
+import { namesDiscoveredCompany, searchCompaniesForgiving } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
 import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
-import { getCompanyDirectoryEntry, listAdminCompanies, listCompanyDirectory } from "./companyDirectory";
-import { CompanyConflictError, CompanyInputError, CompanyNotFoundError, createCompany, listUnmatchedWorkDomains, updateCompany, type UnmatchedWorkDomain } from "./companyDirectoryAdmin";
+import { normalizePublicOpportunityPost } from "./companyReferralRequestRules";
+import { listOpportunityAskRules as storeListOpportunityAskRules } from "./opportunityAskRulesStore";
+import type { OpportunityAskRules } from "../shared/opportunityAskRules";
+import { filterUnlistedOpeningPosts, getCompanyDirectoryEntry, getDomainReferrerPresence as directoryDomainPresence, listAdminCompanies, listCompanyDirectory, openingOnlyPublicCompany } from "./companyDirectory";
+import { CompanyConflictError, CompanyInputError, CompanyNotFoundError, createCompany, loadUnmatchedWorkDomainReport, updateCompany } from "./companyDirectoryAdmin";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
+import { listDiscoveredCompanies } from "./discoveredCompanyAdd";
 import { companyResponseSignalEnabled, loadCompanyResponseSignal } from "./companyResponseSignal";
+import { companyReplySignalEnabled, loadCompanyReplySignal } from "./companyReplySignal";
 import { registerCompanyDemandRoutes } from "./companyDemandRoutes";
-import { listCompanyOpportunityPosts } from "./db";
+import { listCompanyOpportunityPosts, listCompanyOpportunityPostsForSlug } from "./db";
+import { retiredCompanySlugTarget } from "./companySlugAliases";
 import type { CompanyResponseSignal } from "../shared/companyResponseSignal";
+import type { CompanyReplySignal } from "../shared/companyReplySignal";
+import { withReachWitnesses, type ReachWitnessIssuer } from "./reachTelemetry";
 
 type Identity = { account: { id: number; role?: "user" | "admin" } };
 type ActivityInput = { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number };
@@ -33,17 +44,34 @@ export type CompanyDirectoryRouteDeps = {
   getCompanyDirectoryEntry?: (slug: string) => Promise<PublicCompany | undefined>;
   /** Worldwide discovery (D-174-worldwide-discovery); defaults to the Wikidata adapter. The client key feeds its per-client upstream budget. */
   discoverCompanies?: (query: string, clientKey?: string) => Promise<DiscoveryOutcome>;
+  /** EXPLORE-clean-slugs: the current slug a retired company address now answers to (defaults to the alias table). */
+  retiredSlugTarget?: (slug: string) => Promise<string | undefined>;
   /** A company's live posts for the given domains (defaults to server/db.ts). */
   listCompanyOpportunities?: (domains: readonly string[], nowMs?: number) => Promise<unknown[]>;
+  /** D-536: live posts at unlisted domains whose derived slug matches (defaults to server/db.ts). */
+  listUnlistedOpeningPosts?: (slug: string, excludedDomains: readonly string[], nowMs?: number) => Promise<unknown[]>;
+  /** D-536: verified-employee presence on one unlisted posting domain (defaults to server/companyDirectory.ts). */
+  getDomainReferrerPresence?: (domain: string) => Promise<ReferrerPresence>;
+  /** RULES-ask (D-517): a post's stored rules and version by id, the same lookup the /wall route uses. */
+  listOpportunityAskRules?: (opportunityIds: readonly number[]) => Promise<Record<number, { rules: OpportunityAskRules; rulesVersion: string }>>;
   listAdminCompanies?: (query?: string) => Promise<AdminCompany[]>;
   createCompany?: (input: AdminCompanyCreate) => Promise<AdminCompany>;
   updateCompany?: (id: number, patch: AdminCompanyUpdate) => Promise<AdminCompany>;
   /** Flag company_response_signal (D-097): off until QA. */
   responseSignalEnabled?: () => boolean;
   loadResponseSignal?: (domains: readonly string[]) => Promise<CompanyResponseSignal>;
-  /** D-097: off until QA verifies. Defaults to UNMATCHED_DOMAINS_ENABLED=true. */
+  /** COMPANY-reply-signal (D-556): banded, dated reply signal; false answers 404. */
+  replySignalEnabled?: () => boolean;
+  loadReplySignal?: (domains: readonly string[]) => Promise<CompanyReplySignal>;
+  /** Existing admin report switch: enabled only by UNMATCHED_DOMAINS_ENABLED=true. */
   unmatchedDomainsEnabled?: () => boolean;
+  /** Legacy aggregate-only adapter; absent count remains unknown. */
   listUnmatchedWorkDomains?: () => Promise<UnmatchedWorkDomain[]>;
+  loadUnmatchedWorkDomainReport?: () => Promise<UnmatchedWorkDomainsResponse>;
+  discoveredRequestEnabled?: () => boolean;
+  listDiscoveredCompanies?: () => Promise<AdminCompany[]>;
+  /** REACH-backend (D-429): signs each server-returned discovered candidate while collection is on; absent or off, the answer is unchanged. */
+  reachWitness?: ReachWitnessIssuer;
 };
 
 const PUBLIC_CACHE = "public, max-age=60";
@@ -61,11 +89,31 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
   const list = deps.listCompanyDirectory ?? listCompanyDirectory;
   const discover = deps.discoverCompanies ?? ((query: string, clientKey?: string) => discoverCompanies(query, { clientKey }));
   const getOne = deps.getCompanyDirectoryEntry ?? getCompanyDirectoryEntry;
+  const retiredTarget = deps.retiredSlugTarget ?? retiredCompanySlugTarget;
   const listOpportunities = deps.listCompanyOpportunities ?? listCompanyOpportunityPosts;
+  const listUnlistedOpeningPosts = deps.listUnlistedOpeningPosts ?? listCompanyOpportunityPostsForSlug;
+  const domainPresence = deps.getDomainReferrerPresence ?? directoryDomainPresence;
   const adminList = deps.listAdminCompanies ?? listAdminCompanies;
   const create = deps.createCompany ?? createCompany;
   const update = deps.updateCompany ?? updateCompany;
   const record = (input: ActivityInput) => { try { void Promise.resolve(deps.recordActivity?.(input)).catch(() => undefined); } catch { /* logging never breaks the request */ } };
+
+  // D-536: an unlisted verified domain's live openings get a factual company page at /explore/:slug.
+  // A listed company slug always wins (that path returns before this), and a domain owned by a
+  // listed company is never duplicated under a second unlisted page.
+  const loadUnlistedOpeningCompany = async (slug: string, nowMs: number = Date.now()): Promise<{ company: PublicCompany; opportunities: readonly unknown[] } | undefined> => {
+    const directory = await list();
+    if (directory.companies.some(company => company.slug === slug)) return undefined;
+    const listedDomains = directory.companies.flatMap(company => company.domains);
+    const rows = (await listUnlistedOpeningPosts(slug, listedDomains, nowMs)) as ReadonlyArray<{ companyDomain?: unknown }>;
+    const opportunities = filterUnlistedOpeningPosts(slug, rows, listedDomains);
+    if (opportunities.length === 0) return undefined;
+    const rawDomain = opportunities[0].companyDomain;
+    if (typeof rawDomain !== "string") return undefined;
+    const domain = rawDomain.trim().toLowerCase();
+    const company = openingOnlyPublicCompany(slug, domain, await domainPresence(domain));
+    return { company, opportunities };
+  };
 
   /** 401 for anonymous, 403 for signed-in non-admins; the admin identity otherwise. */
   const requireAdmin = async (req: Request, res: Response) => {
@@ -80,6 +128,19 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     return identity;
   };
 
+  // LANDING-hero-referrer-presence (D-592): for each hero wordmark, whether that company has a
+  // verified referrer today (the directory's own referrerPresence). Public, cached booleans only:
+  // no person, count or availability. A directory outage answers the existing sanitised 503.
+  app.get(LANDING_WORDMARKS_PATH, async (_req, res) => {
+    try {
+      const wordmarks = await Promise.all(GLOBAL_LANDING.wordmarks.map(async slug => ({
+        slug,
+        present: (await getOne(slug))?.referrerPresence === "present",
+      })));
+      res.set("Cache-Control", PUBLIC_CACHE).json(landingWordmarksResponseSchema.parse({ wordmarks }));
+    } catch (error) { failure(res, error, "We could not load the landing wordmarks"); }
+  });
+
   app.get("/api/companies", async (_req, res) => {
     try { const directory = await list(); res.set("Cache-Control", PUBLIC_CACHE).json(directory); }
     catch (error) { failure(res, error, "We could not load companies"); }
@@ -92,7 +153,20 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     if (!parsed.success) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid search" });
     try {
       const { companies } = await list();
-      const results = searchCompanies(companies, parsed.data.q).map(({ openToReferrals: _open, ...rest }) => rest);
+      // SEARCH-company-typos (D-498): only an empty answer is forgiven, unless exact=1 asks for the typed words.
+      let forgiven = searchCompaniesForgiving(companies, parsed.data.q, { exact: parsed.data.exact === "1" });
+      // #3328: before a correction stands, ask discovery about the name as typed; a real company of exactly that
+      // name keeps the search uncorrected, and that answer is reused below rather than read twice.
+      let typedOutcome: Awaited<ReturnType<typeof discover>> | undefined;
+      if (forgiven.correctedQuery && COMPANY_DISCOVERY_ENABLED) {
+        try {
+          const typed = await discover(parsed.data.q, req.ip);
+          if (namesDiscoveredCompany(parsed.data.q, typed.companies)) { forgiven = { companies: [] }; typedOutcome = typed; }
+        } catch { /* discovery failed: the correction stands, as before */ }
+      }
+      const results = forgiven.companies.map(({ openToReferrals: _open, ...rest }) => rest);
+      const typo = forgiven.correctedQuery ? { correctedQuery: forgiven.correctedQuery } : forgiven.suggestions ? { suggestions: forgiven.suggestions } : {};
+      const worldwideQuery = forgiven.correctedQuery ?? parsed.data.q;
       // Worldwide discovery (D-174-worldwide-discovery): candidates the directory does not hold,
       // deduped by official domain. A discovery failure costs the directory answer nothing - but a
       // degraded discovery portion (rate limit, budget, saturation, upstream failure) is said out loud
@@ -103,14 +177,14 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
       if (COMPANY_DISCOVERY_ENABLED) {
         try {
           const held = companies.flatMap(company => company.domains);
-          const outcome = await discover(parsed.data.q, req.ip);
+          const outcome = typedOutcome ?? await discover(worldwideQuery, req.ip);
           // Domain identity, subdomain-aware in both directions: careers.acme.com held means acme.com is not a discovery.
-          discovered = outcome.companies.filter(candidate => !held.some(heldDomain => heldDomain === candidate.domain || candidate.domain.endsWith(`.${heldDomain}`) || heldDomain.endsWith(`.${candidate.domain}`))).slice(0, COMPANY_DISCOVERY_LIMIT);
+          discovered = withReachWitnesses(outcome.companies.filter(candidate => !held.some(heldDomain => heldDomain === candidate.domain || candidate.domain.endsWith(`.${heldDomain}`) || heldDomain.endsWith(`.${candidate.domain}`))).slice(0, COMPANY_DISCOVERY_LIMIT), deps.reachWitness);
           discoveryState = outcome.degraded ? "degraded" : "ok";
           discoveryDegradedReason = outcome.reason === "rate_limited" ? "rate_limited" : outcome.reason === "budget" || outcome.reason === "saturated" ? "busy" : outcome.reason === "upstream" ? "unavailable" : undefined;
         } catch { discovered = []; discoveryState = "degraded"; discoveryDegradedReason = "unavailable"; }
       }
-      res.set("Cache-Control", discoveryState === "degraded" ? "private, no-store" : PUBLIC_CACHE).json(companySearchResponseSchema.parse({ companies: results, ...(discovered === undefined ? {} : { discovered, discoveryState, ...(discoveryDegradedReason ? { discoveryDegradedReason } : {}) }) }));
+      res.set("Cache-Control", discoveryState === "degraded" ? "private, no-store" : PUBLIC_CACHE).json(companySearchResponseSchema.parse({ companies: results, ...(discovered === undefined ? {} : { discovered, discoveryState, ...(discoveryDegradedReason ? { discoveryDegradedReason } : {}) }), ...typo }));
     } catch (error) { failure(res, error, "We could not search companies"); }
   });
 
@@ -119,8 +193,29 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     if (!COMPANY_SLUG_PATTERN.test(slug)) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid company link" });
     try {
       const company = await getOne(slug);
-      if (!company) return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
+      // EXPLORE-clean-slugs: an address that was renamed still answers its company, so an old link keeps
+      // reading as a real page until the edge redirects it.
+      if (!company) {
+        const current = await retiredTarget(slug);
+        const renamed = current && current !== slug ? await getOne(current) : undefined;
+        if (renamed) return res.set("Cache-Control", PUBLIC_CACHE).json({ company: renamed });
+        const unlisted = await loadUnlistedOpeningCompany(slug);
+        if (unlisted) return res.set("Cache-Control", PUBLIC_CACHE).json(companyDetailResponseSchema.parse({ company: unlisted.company }));
+        return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
+      }
       res.set("Cache-Control", PUBLIC_CACHE).json({ company });
+    } catch (error) { failure(res, error, "We could not load this company"); }
+  });
+
+  // EXPLORE-clean-slugs: the address a retired company slug now answers to. The edge renderer reads this to
+  // answer a 301 instead of the home-page fallback, so a link shared or indexed before the rename still lands.
+  app.get("/api/companies/:slug/alias", async (req, res) => {
+    const slug = req.params.slug ?? "";
+    if (!COMPANY_SLUG_PATTERN.test(slug)) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid company link" });
+    try {
+      const current = await retiredTarget(slug);
+      if (!current || current === slug) return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
+      res.set("Cache-Control", PUBLIC_CACHE).json({ slug: current });
     } catch (error) { failure(res, error, "We could not load this company"); }
   });
 
@@ -134,8 +229,29 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     if (!COMPANY_SLUG_PATTERN.test(slug)) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid company link" });
     try {
       const company = await getOne(slug);
-      if (!company) return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
-      const opportunities = await listOpportunities(company.domains, Date.now());
+      let rows: readonly unknown[];
+      if (company) {
+        rows = await listOpportunities(company.domains, Date.now());
+      } else {
+        const unlisted = await loadUnlistedOpeningCompany(slug);
+        if (!unlisted) return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
+        rows = unlisted.opportunities;
+      }
+      // RULES-ask (D-517): a post's stored rules and version ride in the public JSON,
+      // the same lookup the /wall route uses; a rules read failure never hides the list.
+      const listRules = deps.listOpportunityAskRules ?? storeListOpportunityAskRules;
+      const ids = rows.flatMap(row => {
+        const id = row && typeof row === "object" && !Array.isArray(row) ? (row as { id?: unknown }).id : null;
+        return typeof id === "number" ? [id] : [];
+      });
+      const rulesById: Record<number, { rules: OpportunityAskRules; rulesVersion: string }> = ids.length
+        ? await listRules(ids).catch((): Record<number, { rules: OpportunityAskRules; rulesVersion: string }> => ({}))
+        : {};
+      const opportunities = rows.map(row => {
+        const id = row && typeof row === "object" && !Array.isArray(row) ? (row as { id?: unknown }).id : null;
+        const stored = typeof id === "number" ? rulesById[id] : undefined;
+        return normalizePublicOpportunityPost(stored ? { ...(row as Record<string, unknown>), rules: stored.rules, rulesVersion: stored.rulesVersion } : row);
+      });
       res.set("Cache-Control", PUBLIC_CACHE).json(companyOpportunitiesResponseSchema.parse({ opportunities }));
     } catch (error) { failure(res, error, "We could not load this company's openings"); }
   });
@@ -152,6 +268,18 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     } catch (error) { failure(res, error, "We could not load this company's signal"); }
   });
 
+  // COMPANY-reply-signal (D-556): the company's banded, dated reply signal. 404 while the signal is off.
+  app.get("/api/companies/:slug/reply-signal", async (req, res) => {
+    if (!(deps.replySignalEnabled ?? companyReplySignalEnabled)()) return res.status(404).set("Cache-Control", "no-store").json({ error: "Not found" });
+    const slug = req.params.slug ?? "";
+    if (!COMPANY_SLUG_PATTERN.test(slug)) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid company link" });
+    try {
+      const company = await getOne(slug);
+      if (!company) return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
+      res.set("Cache-Control", PUBLIC_CACHE).json({ signal: await (deps.loadReplySignal ?? loadCompanyReplySignal)(company.domains) });
+    } catch (error) { failure(res, error, "We could not load this company's reply signal"); }
+  });
+
   app.get("/api/admin/companies", async (req, res) => {
     try {
       const identity = await requireAdmin(req, res); if (!identity) return;
@@ -160,13 +288,29 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     } catch (error) { failure(res, error, "We could not load companies"); }
   });
 
+  app.get("/api/admin/companies/discovered", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (!(deps.discoveredRequestEnabled ?? (() => DISCOVERED_REQUEST_ENABLED))()) return res.status(404).json({ error: "Not found" });
+    try {
+      const identity = await requireAdmin(req, res); if (!identity) return;
+      const companies = await (deps.listDiscoveredCompanies ?? listDiscoveredCompanies)();
+      res.json(adminCompanyListResponseSchema.parse({ companies }));
+    } catch (error) { failure(res, error, "We could not load discovered companies"); }
+  });
+
   app.get("/api/admin/companies/unmatched-domains", async (req, res) => {
     try {
       const identity = await requireAdmin(req, res); if (!identity) return;
       const enabled = deps.unmatchedDomainsEnabled ?? (() => process.env.UNMATCHED_DOMAINS_ENABLED === "true");
       if (!enabled()) return res.status(404).json({ error: "Not found" });
-      res.json({ domains: await (deps.listUnmatchedWorkDomains ?? listUnmatchedWorkDomains)() });
-    } catch (error) { failure(res, error, "We could not load unmatched domains"); }
+      const report = deps.loadUnmatchedWorkDomainReport ? await deps.loadUnmatchedWorkDomainReport()
+        : deps.listUnmatchedWorkDomains ? { domains: await deps.listUnmatchedWorkDomains() }
+          : await loadUnmatchedWorkDomainReport();
+      res.json(unmatchedWorkDomainsResponseSchema.parse(report));
+    } catch (error) {
+      record({ action: "admin.unmatched_domains_failed", outcome: "failure", resourceType: "company" });
+      failure(res, error, "We could not load unmatched domains");
+    }
   });
 
   app.post("/api/admin/companies", express.json({ limit: "16kb" }), async (req, res) => {

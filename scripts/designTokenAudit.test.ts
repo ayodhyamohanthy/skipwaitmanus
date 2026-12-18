@@ -135,16 +135,16 @@ describe("R7: no token drift in the phase-2 block", () => {
   });
 });
 
-describe("R8: only index.css, kit.css and goalDark.css may exist, and --g- elsewhere in index.css only", () => {
-  it("passes the allowed pair", () => {
+describe("R8: only index.css and goalDark.css may exist, and --g- outside index.css only in goalDark.css", () => {
+  it("passes the real index.css alone", () => {
     const real = fs.readFileSync("client/src/index.css", "utf8");
-    expect(run([], { cssFiles: [{ path: "client/src/index.css", source: real }, { path: "client/src/styles/kit.css", source: fs.readFileSync("client/src/styles/kit.css", "utf8") }] })).toEqual([]);
+    expect(run([], { cssFiles: [{ path: "client/src/index.css", source: real }] })).toEqual([]);
   });
-  it("rejects a third CSS file", () => {
+  it("rejects any other CSS file", () => {
     expect(rules([], { cssFiles: [{ path: "client/src/styles/globals.css", source: "" }] })).toContain("R8");
   });
-  it("rejects a --g- declaration in kit.css", () => {
-    expect(rules([], { cssFiles: [{ path: "client/src/styles/kit.css", source: ":root{--g-ink:#0a0a0a;}" }] })).toContain("R8");
+  it("rejects a --g- declaration outside index.css", () => {
+    expect(rules([], { cssFiles: [{ path: "client/src/styles/globals.css", source: ":root{--g-ink:#0a0a0a;}" }] })).toContain("R8");
   });
 });
 
@@ -183,7 +183,6 @@ describe("R9: the dark counterpart is one scoped block over the 27 light colour 
   it("passes the actual stylesheet with the real light table", () => {
     const cssFiles = [
       { path: "client/src/index.css", source: fs.readFileSync("client/src/index.css", "utf8") },
-      { path: "client/src/styles/kit.css", source: fs.readFileSync("client/src/styles/kit.css", "utf8") },
       { path: "client/src/styles/goalDark.css", source: fs.readFileSync("client/src/styles/goalDark.css", "utf8") },
     ];
     expect(run([], { cssFiles })).toEqual([]);

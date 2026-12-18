@@ -2,7 +2,7 @@
 // (GET /api/companies, /api/companies/:slug); every payload is parsed with
 // the shared Zod contract here, and screens read it through React Query.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { companyDetailResponseSchema, companyDirectoryResponseSchema, type CompanyDirectoryResponse, type PublicCompany } from "@shared/companies";
+import { companyDetailResponseSchema, companyDirectoryResponseSchema, companySlugFromDomain, type CompanyDirectoryResponse, type PublicCompany } from "@shared/companies";
 import { readApiJson } from "@/lib/apiResponse";
 
 export type { PublicCompany } from "@shared/companies";
@@ -49,7 +49,18 @@ export function useCompanyDirectory(options: { enabled?: boolean } = {}) {
   return useQuery({ queryKey: companyDirectoryKeys.all, queryFn: fetchCompanyDirectory, staleTime: 60_000, retry: retryTransient, enabled: options.enabled ?? true });
 }
 
-/** One door. A directory already in the cache paints it instantly while the detail confirms it. */
+/** Public HTML is a placeholder only: the normal detail read still confirms or rejects it. */
+function companyFromHtml(slug: string): PublicCompany | undefined {
+  if (typeof document === "undefined") return undefined;
+  const element = document.getElementById("skipwait-company-data");
+  if (element?.tagName !== "SCRIPT" || element.getAttribute("type") !== "application/json" || !element.textContent) return undefined;
+  try {
+    const parsed = companyDetailResponseSchema.safeParse(JSON.parse(element.textContent));
+    return parsed.success && parsed.data.company.slug === slug ? parsed.data.company : undefined;
+  } catch { return undefined; }
+}
+
+/** One door. Prefer the cached directory, then matching public HTML, while the detail confirms it. */
 export function useCompany(slug: string) {
   const client = useQueryClient();
   return useQuery({
@@ -57,8 +68,37 @@ export function useCompany(slug: string) {
     queryFn: () => fetchCompany(slug),
     staleTime: 60_000,
     retry: retryTransient,
-    placeholderData: () => client.getQueryData<CompanyDirectoryResponse>(companyDirectoryKeys.all)?.companies.find(company => company.slug === slug),
+    placeholderData: () => client.getQueryData<CompanyDirectoryResponse>(companyDirectoryKeys.all)?.companies.find(company => company.slug === slug) ?? companyFromHtml(slug),
   });
+}
+
+/**
+ * D-536: an opening-only company page's factual shape: its name is the posting domain
+ * itself and every directory-only field is empty. Listed companies keep their own name
+ * and directory facts (and a listed company with missing optional facts is not misread).
+ */
+export function isOpeningOnlyCompany(company: Pick<PublicCompany, "name" | "domains" | "industry" | "location" | "functions" | "blurb">): boolean {
+  const domain = company.domains[0]?.trim().toLowerCase() ?? "";
+  return domain !== "" && company.name.trim().toLowerCase() === domain
+    && company.industry.trim() === "" && company.location.trim() === "" && company.functions.length === 0 && company.blurb.trim() === "";
+}
+
+export type OpeningCompanyPageLink = { href: string } | { unavailable: string };
+
+/**
+ * D-536: the real public company page for an employee-posted role's domain.
+ * A listed company's slug always wins; a listed-slug collision means no page for
+ * this domain (never another company's page), so callers explain instead of linking.
+ */
+export function openingCompanyPageLink(companies: readonly PublicCompany[] | undefined, domain: string): OpeningCompanyPageLink {
+  const wanted = domain.trim().toLowerCase();
+  const slug = companySlugFromDomain(wanted);
+  if (!wanted || !slug) return { unavailable: "This role appears on the Opportunity Wall only." };
+  const listed = companies?.find(company => company.domains.includes(wanted));
+  if (listed) return { href: `/explore/${listed.slug}` };
+  const collision = companies?.find(company => company.slug === slug);
+  if (collision) return { unavailable: "Another company uses this page address, so this role appears on the Opportunity Wall only." };
+  return { href: `/explore/${slug}` };
 }
 
 /** The listed company that owns a work-email or job domain, if any. */

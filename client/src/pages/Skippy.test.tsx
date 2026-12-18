@@ -28,7 +28,7 @@ function mockFetch(handler: Handler) {
 const QUOTE = { level: 5, cost: 1, totalAvailable: 2, shortfall: 0 };
 const fullSession = { step: "quote", note: "My own note.", quote: QUOTE, jobSource: "link", requirements: [], facts: [], matches: [], gaps: [] };
 
-describe("Skippy page (legacy fallback)", () => {
+describe("Skippy entrypoint", () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
     vi.stubEnv("VITE_GOAL_SURFACES", "");
@@ -78,12 +78,12 @@ describe("Skippy page (legacy fallback)", () => {
       return new Response(JSON.stringify({ replies: [], session: fullSession }), { status: 200 });
     }));
     render(<Skippy />);
-    await screen.findByText(/costs 1 credit/);
+    await screen.findByText(/costs 1 referral/);
     expect(screen.getByText("Your note: My own note.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Send it" }));
     await screen.findByText("Your ask is in.");
     expect(created).toEqual([{ kind: "confirm_send", send: true }]);
-    await screen.findByText("Track it under My asks");
+    await screen.findByText("Track it under My referrals");
   });
 
   it("surfaces a server error instead of failing silently", async () => {
@@ -99,10 +99,10 @@ describe("Skippy page (legacy fallback)", () => {
   });
 });
 
-describe("Skippy goal page (VITE_GOAL_SURFACES=skippy)", () => {
+describe("Skippy goal page without a surface override", () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
-    vi.stubEnv("VITE_GOAL_SURFACES", "skippy");
+    vi.unstubAllEnvs();
     authState = { isSignedIn: true, isLoaded: true, getToken: vi.fn(async () => "t"), openSignIn: vi.fn() };
   });
   afterEach(() => {
@@ -195,9 +195,9 @@ describe("Skippy goal page (VITE_GOAL_SURFACES=skippy)", () => {
       return new Response(JSON.stringify({ replies: [], session: reviewSession }), { status: 200 });
     }));
     const { container } = render(<Skippy />);
-    await screen.findByRole("button", { name: "Use it for this ask" });
+    await screen.findByRole("button", { name: "Use it for this referral request" });
     assertGoalPage(container, GOAL_PAGE);
-    expect(screen.getByRole("button", { name: "Use it for this ask" }).getAttribute("data-g-primary")).toBe("true");
+    expect(screen.getByRole("button", { name: "Use it for this referral request" }).getAttribute("data-g-primary")).toBe("true");
   });
 
   it("renders quote step with referral wording (no 'credits') and satisfies assertGoalPage", async () => {
