@@ -41,7 +41,7 @@ function renderBlock() {
 
 const WAITING = "Waits at no cost until a verified employee is available.";
 const HELD = "On hold until you add a credit.";
-const VISIBLE = "A verified employee can see this ask.";
+const VISIBLE = "A verified employee can see this referral request.";
 
 describe("CoverageBlock reads only the seeker's own requests", () => {
   it("never requests the company directory", async () => {

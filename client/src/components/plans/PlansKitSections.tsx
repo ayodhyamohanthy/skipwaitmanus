@@ -198,7 +198,7 @@ const mineAskSchema = z.object({
 type CoverageRow = { key: string; name: string; mark: string; state: "visible" | "waiting" | "held" };
 
 const COVERAGE_COPY: Record<CoverageRow["state"], string> = {
-  visible: "A verified employee can see this ask.",
+  visible: "A verified employee can see this referral request.",
   waiting: "Waits at no cost until a verified employee is available.",
   held: "On hold until you add a credit.",
 };
