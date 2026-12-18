@@ -24945,7 +24945,7 @@
       "title": "Plain HTML of /contact, /support, /about, /privacy and /terms shows '[email protected]' instead of the support address (Cloudflare email obfuscation), so agents reading without JavaScript cannot find how to reach a person",
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-566",
       "dependsOn": [],
       "epic": "ROADMAP",
