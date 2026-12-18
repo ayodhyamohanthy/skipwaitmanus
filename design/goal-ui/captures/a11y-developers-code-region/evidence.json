@@ -1,6 +1,6 @@
 {
   "route": "/developers",
-  "baseURL": "http://127.0.0.1:55641",
+  "baseURL": "http://127.0.0.1:49523",
   "viewports": [
     {
       "viewport": {
@@ -61,5 +61,5 @@
       "screenshot": "developers-1280.png"
     }
   ],
-  "head": "610d4b0f8"
+  "head": "55182d641"
 }
