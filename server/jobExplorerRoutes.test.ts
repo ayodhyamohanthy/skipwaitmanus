@@ -101,8 +101,9 @@ const resultsBody: JobsResultsResponse = {
   jobs: [{ id: 91, companySlug: "acme", companyName: "Acme", title: "Engineer", locations: ["London"],
     workMode: "remote", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
     applyUrl: "https://acme.example/careers/engineer", snippet: "Stored public snippet", publishedAt: null,
-    referrerPresence: "none" }],
-  total: 1, facets: { locations: { London: 1 }, workModes: { remote: 1 }, levels: { "5": 1 }, functions: {}, posted: {} }, nextOffset: null,
+    referrerPresence: "none", employmentType: null, postedSalary: null }],
+  total: 1, facets: { locations: { London: 1 }, workModes: { remote: 1 }, levels: { "5": 1 }, functions: {}, posted: {},
+    employmentTypes: {}, postedSalary: {}, referrer: {}, industries: {} }, nextOffset: null,
 };
 
 /** Every method the store now owes, so a test only has to supply the one it exercises. */
@@ -172,6 +173,8 @@ describe("GET /api/jobs/results", () => {
   it.each([
     "offset=-1", "offset=1000001", "offset=1.5", "offset=01", "level=0", "level=11", "level=01",
     "posted=year", "workMode=home", "function=not-a-function", "extra=1", "q=a&q=b", "q[x]=a",
+    "employmentType=unknown", "employmentType=freelance", "postedSalary=yes", "referrer=present",
+    "company=BAD_SLUG", `industry=${"x".repeat(81)}`,
     `q=${"x".repeat(301)}`, `location=${"x".repeat(201)}`,
   ])("rejects invalid or extra parameters without reads: %s", async params => {
     const test = resultsApp();
@@ -193,8 +196,22 @@ describe("GET /api/jobs/results", () => {
     expect(response.headers["set-cookie"]).toBeUndefined();
   });
 
+  it("passes employment type, posted salary, verified referrer, industry and company filters (JOBS-filters-more)", async () => {
+    const test = resultsApp();
+    const response = await request(test.app).get("/api/jobs/results").query({
+      company: ["stripe", "openai"], employmentType: "full_time", postedSalary: "posted",
+      referrer: "verified", industry: " Technology ",
+    });
+    expect(response.status).toBe(200);
+    expect(test.results).toHaveBeenCalledExactlyOnceWith({
+      q: "", company: ["stripe", "openai"], employmentType: "full_time",
+      postedSalary: "posted", referrer: "verified", industry: "Technology", offset: 0,
+    });
+  });
+
   it("normalizes default parameters and preserves a genuine empty response", async () => {
-    const empty: JobsResultsResponse = { jobs: [], total: 0, facets: { locations: {}, workModes: {}, levels: {}, functions: {}, posted: {} }, nextOffset: null };
+    const empty: JobsResultsResponse = { jobs: [], total: 0, facets: { locations: {}, workModes: {}, levels: {}, functions: {}, posted: {},
+      employmentTypes: {}, postedSalary: {}, referrer: {}, industries: {} }, nextOffset: null };
     const results = vi.fn(async () => empty);
     const test = resultsApp({ store: fullStore({ results }) });
     const response = await request(test.app).get("/api/jobs/results");

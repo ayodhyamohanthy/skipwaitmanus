@@ -335,7 +335,11 @@ describe("goal /jobs", () => {
     expect(screen.queryByText("No jobs match. Try a broader search.")).toBeNull();
     expect(screen.getByText(/Request now · goes to .+ employees as they join/)).toBeTruthy();
     expect(screen.getByText("Referrers here")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Apply on the careers site for Platform Engineer" }).getAttribute("href")).toBe("https://careers.synthetic.example/jobs/901");
+    const posting = screen.getByRole("link", { name: "Platform Engineer" });
+    expect(posting.getAttribute("href")).toBe("https://careers.synthetic.example/jobs/901");
+    expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
+    // Owner, Dec 17 2026 (#3031): the title opens the posting; no separate careers-site link per job.
+    expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     assertGoalPage(container, JOBS_GOAL);
     // Careers-site rows are never published as JobPosting markup (D-193).
     expect(document.head.innerHTML).not.toContain("Platform Engineer");

@@ -36,6 +36,13 @@ describe("public crawl coverage", () => {
 });
 describe("sitemap.xml function at runtime", () => {
   const contextFor = (url: string, env: Record<string, string> = {}) => ({ request: new Request(url), env } as never);
+  // The released switch is on; the rollback (off) keeps the legacy company list, so it is exercised here explicitly.
+  async function loadOff() {
+    vi.resetModules();
+    vi.doMock("../shared/companySeo", () => ({ ...companySeoContract, COMPANY_SEO_ENABLED: false }));
+    return await import("../functions/sitemap.xml");
+  }
+  afterEach(() => { vi.doUnmock("../shared/companySeo"); vi.resetModules(); });
 
   it("lists live jobs and companies, stamped with the read outcome", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
@@ -44,7 +51,7 @@ describe("sitemap.xml function at runtime", () => {
       if (url.endsWith("/api/companies")) return new Response(JSON.stringify({ companies: [{ slug: "wipro" }] }), { status: 200 });
       throw new Error(`unexpected fetch ${url}`);
     }));
-    const { onRequest } = await import("../functions/sitemap.xml");
+    const { onRequest } = await loadOff();
     const body = await (await onRequest(contextFor("https://skipwait.me/sitemap.xml"))).text();
     expect(body).toContain("<loc>https://skipwait.me/jobs?job=7</loc>");
     expect(body).toContain("<lastmod>2026-10-20</lastmod>");
@@ -56,7 +63,7 @@ describe("sitemap.xml function at runtime", () => {
   it("a failed API read is loud: logged and stamped, never a silent drop", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("fetch", vi.fn(async () => new Response("blocked", { status: 403 })));
-    const { onRequest } = await import("../functions/sitemap.xml");
+    const { onRequest } = await loadOff();
     const body = await (await onRequest(contextFor("https://skipwait.me/sitemap.xml"))).text();
     expect(body).toContain("<!-- live: jobs=0 (http-403), companies=0 (http-403)");
     expect(body).not.toContain("/jobs?job=");

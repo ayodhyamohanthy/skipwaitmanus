@@ -191,3 +191,39 @@ describe("the inbox reads the early bundle (BUG-2178)", () => {
     expect(localStorage.getItem(HINT)).toBeNull();
   });
 });
+
+// BUG-2975: /inbox commit usable measured 7864 ms at 390 slow 4G. The prefetch waited for the blocking stylesheet
+// before it started, and a stalled page-load request held the inbox instead of letting it ask normally.
+describe("the inbox starts its prefetch before the stylesheet and never waits on a stalled one (BUG-2975)", () => {
+  beforeEach(() => { localStorage.clear(); });
+  afterEach(() => { vi.unstubAllGlobals(); holder.__swInboxBundle = undefined; });
+
+  it("runs the prefetch script in <head>, before the blocking stylesheet and entry script", () => {
+    const prefetchAt = TEMPLATE.indexOf('var homeHint = localStorage.getItem("sw-home-prefetch-ok")');
+    expect(prefetchAt).toBeGreaterThan(0);
+    expect(prefetchAt).toBeLessThan(TEMPLATE.indexOf("</head>"));
+    expect(TEMPLATE.slice(TEMPLATE.indexOf("<body>"))).not.toContain(HINT);
+  });
+
+  it("asks the server directly when the early bundle never answers, instead of holding the inbox", async () => {
+    const { fetchReferringRowsWithVerdict } = await load();
+    holder.__swInboxBundle = { at: Date.now(), response: new Promise(() => {}) };
+    const calls = stubFetch(() => json(bundle([5])));
+    const rows = await Promise.race([
+      fetchReferringRowsWithVerdict(cookieOnly),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("stalled early bundle held the inbox")), 2500)),
+    ]);
+    expect(rows.fresh.map(r => r.id)).toEqual([5]);
+    expect(calls).toEqual([INBOX_BUNDLE]);
+  });
+
+  it("lets the verdict check move on when the early bundle never answers", async () => {
+    const { peekStartedInboxBundle } = await load();
+    holder.__swInboxBundle = { at: Date.now(), response: new Promise(() => {}) };
+    const verdict = await Promise.race([
+      peekStartedInboxBundle(cookieOnly),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("stalled early bundle held the verdict")), 2500)),
+    ]);
+    expect(verdict).toBeNull();
+  });
+});

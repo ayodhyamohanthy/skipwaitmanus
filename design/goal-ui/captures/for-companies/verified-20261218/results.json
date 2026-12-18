@@ -1,0 +1,57 @@
+{
+  "at": "2026-12-17T23:04:58.194Z",
+  "base": "http://127.0.0.1:3198",
+  "release": "local production build of branch merged with origin/main",
+  "results": [
+    {
+      "width": 1280,
+      "h1": [
+        "Hire through people who know the work."
+      ],
+      "neutralNote": true,
+      "oldHeading": false,
+      "brandsShown": [],
+      "companyListItems": 0,
+      "primaryText": "Request a demo",
+      "overflow": 0,
+      "axeFails": [],
+      "axeFindings": [],
+      "axeViolations": [],
+      "apiRequests": [
+        "GET /api/trpc/auth.me",
+        "GET /api/auth/device-auto-prompt/availability"
+      ],
+      "pageErrors": []
+    },
+    {
+      "width": 390,
+      "h1": [
+        "Hire through people who know the work."
+      ],
+      "neutralNote": true,
+      "oldHeading": false,
+      "brandsShown": [],
+      "companyListItems": 0,
+      "primaryText": "Request a demo",
+      "overflow": 0,
+      "axeFails": [],
+      "axeFindings": [],
+      "axeViolations": [],
+      "apiRequests": [
+        "GET /api/trpc/auth.me",
+        "GET /api/auth/device-auto-prompt/availability"
+      ],
+      "pageErrors": []
+    },
+    {
+      "slow4g": 390,
+      "lcpMs": 3332,
+      "h1Ms": 7646
+    },
+    {
+      "slow4g": 1280,
+      "lcpMs": 3332,
+      "h1Ms": 7625
+    }
+  ]
+}

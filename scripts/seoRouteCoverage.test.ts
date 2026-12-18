@@ -41,11 +41,19 @@ describe("route tables agree with the screens the app renders", () => {
       expect(appRoutes, `${pattern} is served by the middleware but not routed in App.tsx`).toContain(pattern);
     }
   });
+
+  it("serves the token request-share landing without listing it for indexing", () => {
+    expect(appRoutes).toContain("/request-share/:token");
+    expect(KNOWN_ROUTE_PATTERNS).toContain("/request-share/:token");
+    expect(isKnownRoute(`/request-share/${"A".repeat(43)}`)).toBe(true);
+    expect(JSON.stringify(PUBLIC_ROUTES)).not.toContain("request-share");
+    expect(JSON.stringify(STATIC_ROUTES)).not.toContain("request-share");
+  });
 });
 
 describe("isKnownRoute answers the way the status rule needs", () => {
   it("accepts real screens, including parameterised ones", () => {
-    for (const path of ["/", "/jobs", "/wall", "/start", "/settings", "/share-card/tok_123", "/fast/abc", "/admin/users", "/conversation/42"]) {
+    for (const path of ["/", "/jobs", "/wall", "/start", "/settings", "/share-card/tok_123", "/fast/abc", "/admin/users", "/conversation/42", "/circles", "/circles/join/abc"]) {
       expect(isKnownRoute(path), `${path} should be a real route`).toBe(true);
     }
   });
@@ -82,18 +90,26 @@ function companyPageContext(pathname: string): Parameters<typeof onRequest>[0] {
 }
 
 describe("the worldwide company door launches only with its feature", () => {
-  it("keeps an unlaunched worldwide door a real noindex 404", async () => {
-    expect(isKnownRoute("/companies/acme.com")).toBe(false);
-    const response = await onRequest(companyPageContext("/companies/acme.com"));
-    expect(response.status).toBe(404);
-    expect(response.headers.get("X-Robots-Tag")).toBe("noindex, follow");
+  it("keeps the rollback worldwide door a real noindex 404", async () => {
+    vi.resetModules();
+    vi.doMock("../shared/companySeo", () => ({ ...companySeoContract, COMPANY_SEO_ENABLED: false }));
+    try {
+      const off = await import("../functions/_middleware");
+      expect(off.isKnownRoute("/companies/acme.com")).toBe(false);
+      const response = await off.onRequest(companyPageContext("/companies/acme.com"));
+      expect(response.status).toBe(404);
+      expect(response.headers.get("X-Robots-Tag")).toBe("noindex, follow");
+    } finally {
+      vi.doUnmock("../shared/companySeo");
+      vi.resetModules();
+    }
   });
 
   it("accepts only valid worldwide domains when enabled, preserving ordinary routes", async () => {
     vi.resetModules();
     vi.doMock("../shared/companySeo", () => ({ ...companySeoContract, COMPANY_SEO_ENABLED: true }));
     try {
-      // Deliberately reload this boundary: its production feature constant is false.
+      // Reload the boundary with the released worldwide door switch on.
       const enabled = await import("../functions/_middleware");
       for (const pathname of ["/companies/acme.com", "/companies/acme.com/"]) {
         expect(enabled.isKnownRoute(pathname)).toBe(true);

@@ -21,7 +21,10 @@ vi.mock("@/components/goal", async importOriginal => ({
 }));
 vi.mock("@/components/demand/CompanyDemandLine", () => ({ CompanyDemandLine: () => null }));
 vi.mock("@/lib/companyResponseSignal", () => ({ useCompanyResponseSignal: () => ({ data: undefined }) }));
-vi.mock("@/lib/companyOpportunities", () => ({ useCompanyOpportunities: () => ({ data: [] }) }));
+vi.mock("@/lib/companyOpportunities", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/companyOpportunities")>(),
+  useCompanyOpportunities: () => ({ data: [] }),
+}));
 vi.mock("@/lib/clarity", () => ({ trackClarityEvent: vi.fn() }));
 vi.mock("./explore/useAskComposer", () => ({ useAskComposer: () => {
   const [url, setUrl] = useState("");
@@ -75,13 +78,13 @@ describe("directory company SEO navigation", () => {
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("index,follow");
     expect(screen.queryByRole("status", { name: "Loading careers-site jobs" })).toBeNull();
   });
-  it("passes an initial public job's exact URL to the existing drawer without inventing a catalog ID", () => {
+  it("passes an initial public job's exact URL to the existing drawer without inventing a catalog ID", async () => {
     bootstrap(documentFor());
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     mount();
     const jobs = screen.getByRole("region", { name: "Jobs from the company careers site" });
     fireEvent.click(within(jobs).getByRole("button", { name: "Ask for a referral" }));
-    expect(screen.getByRole("textbox", { name: "Selected job link" }).getAttribute("value")).toBe(job.applyUrl);
+    expect((await screen.findByRole("textbox", { name: "Selected job link" })).getAttribute("value")).toBe(job.applyUrl);
   });
 
   it("revalidates a ready bootstrap to healthy empty instead of retaining removed jobs", async () => {
@@ -113,6 +116,7 @@ describe("directory company SEO navigation", () => {
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => String(input).includes("another-works") ? new Promise<Response>(() => {}) : response(String(input).startsWith("/api/company-seo/") ? documentFor() : { company })));
     const location = mount();
     fireEvent.click(screen.getAllByRole("button", { name: "Ask for a referral" })[0]);
+    await screen.findByRole("region", { name: "Existing request drawer" });
     await act(async () => { location.navigate("/explore/another-works"); });
     expect(screen.queryByRole("heading", { name: job.title })).toBeNull();
     expect(screen.queryByRole("region", { name: "Existing request drawer" })).toBeNull();

@@ -191,7 +191,7 @@ describe("state-bound authentication return", () => {
       const state = authUrl.mock.calls.at(-1)![0].state;
       const callback = await agent.get("/api/auth/workos/callback").query({ code: "provider-code", state });
       expect(callback.status).toBe(302);
-      expect(callback.headers.location).toBe("/");
+      expect(callback.headers.location).toBe("/explore");
     } finally { restore(); }
   });
 

@@ -206,13 +206,13 @@ describe("ReferrerHome", () => {
     expect(await screen.findByText("Referral requests waiting")).toBeTruthy();
   });
 
-  it("asks signed-out visitors to sign in without calling referrer APIs", () => {
+  it("asks signed-out visitors to sign in without calling referrer APIs; only the public passkey availability probe runs", () => {
     authState.isSignedIn = false;
-    const fetchMock = vi.fn();
+    const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerHome />);
     expect(screen.getByRole("link", { name: "Sign in with work email" }).getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-home");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/auth/passkey/referrer/availability"]);
   });
 });
 

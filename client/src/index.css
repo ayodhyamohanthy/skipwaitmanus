@@ -579,11 +579,29 @@ html[lang="hi"] {
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
 @media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
 
+/* FIRSTVISIT-speed-a11y (§2.28): global skip link and the neutral shell painted before React mounts
+   on bare route shells and fallback routes. Both use goal tokens only. */
+.sw-skip-link { position: fixed; top: 0; left: 0; z-index: 1000; transform: translateY(-120%); padding: 12px 16px; border-radius: 0 0 6px 0; background: var(--g-ink); color: var(--g-ink-inverse); font: 600 14px/20px var(--g-font-sans); text-decoration: none; }
+.sw-skip-link:focus, .sw-skip-link:focus-visible { transform: translateY(0); outline: 2px solid var(--g-ink); outline-offset: 2px; }
+#sw-static-shell { display: none; }
+html.sw-static-shell-visible #sw-static-shell { display: block; min-height: 100dvh; background: var(--g-canvas); color: var(--g-ink); font-family: var(--g-font-sans); }
+.sw-static-frame { display: flex; min-height: 100dvh; flex-direction: column; }
+.sw-static-brand { display: flex; height: 56px; align-items: center; border-bottom: 1px solid var(--g-hairline); padding: 0 24px; font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+.sw-static-body { display: grid; width: 100%; max-width: 696px; align-content: start; gap: 16px; padding: 32px 24px; box-sizing: border-box; }
+.sw-static-title { font-size: 20px; font-weight: 600; line-height: 28px; }
+.sw-static-line, .sw-static-card { display: block; border-radius: 8px; background: var(--g-surface-hover); }
+.sw-static-line { height: 16px; width: min(100%, 320px); }
+.sw-static-card { height: 84px; }
+
 /* Scope: neutralise the unlayered kit/global rules (index.css:167-168,173,182,186; kit.css:9) inside goal UI only.
    Applied by GoalShell's root and by every portalled goal surface (drawer, sheet, popover content) and the dev gallery. */
 .g-scope { color-scheme: light; font-family: var(--g-font-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 .g-scope :is(h1, h2, h3, h4, p) { font-family: revert-layer; font-weight: revert-layer; letter-spacing: revert-layer; }
 .g-scope :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible { outline: none; box-shadow: var(--g-focus-ring); }
+/* Toast focus rings appear at once: Sonner transitions box-shadow over 200 ms, so a keyboard focus measured on its first frame showed a transparent ring (BUG-3109). */
+.g-scope [data-sonner-toast]:focus-visible,
+.g-scope [data-sonner-toast][data-styled='true'] [data-button]:focus-visible,
+.g-scope [data-sonner-toast][data-styled='true'] [data-close-button]:focus-visible { box-shadow: var(--g-focus-ring); transition: none; }
 .g-scope .g-focus-inner:focus-visible { box-shadow: none; }          /* only for a field drawn inside a card that rings via :focus-within (find-a-referral.css:91,94). Same specificity (0,3,0) as the rule above, so it MUST stay after it. */
 .g-scope :is(input, textarea) { caret-color: var(--g-ink); }
 .g-scope :is(a, button) { transition-timing-function: revert-layer; }
