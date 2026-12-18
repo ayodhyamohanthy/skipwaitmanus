@@ -78,4 +78,4 @@ login, identity, privacy, legal, matching, ranking, filter or API-shape change.
 
 ## Status
 
-- JOBS-1930-location-reparse: in progress — DeepSeek V4.1 Flash · 8698 — 2026-12-18 — branch agent/queue/jobs-1930-location-reparse
+- JOBS-1930-location-reparse: done — 8431302ec — DeepSeek V4.1 Flash · 8698 — 2026-12-18 — branch agent/queue/jobs-1930-location-reparse — on a not-modified publication, `applyFetch` re-parses open stored rows' `rawLocation` with `parseGreenhouseLocation`, writes only rows whose places or work mode changed through the existing `writeJobs` chunks, recomputes `dedupeKey` with `computeJobDedupeKey` when places changed, keeps office-derived places when rawLocation names only a work mode, and leaves 304 close/count/etag/status behaviour unchanged; red-first 3 failing in `server/jobSources/catalogSyncStore.test.ts` and `server/jobSources/sync.test.ts`; focused 196 pass; full local vitest 24,010 passed/59 skipped with 7 unrelated flakes (3 known macOS temp-path scripts + 4 load/timing tests that pass alone); `pnpm check`/token audit/migration lint/deploy triggers/build/scope-check green; PR, exact-head CI, landing and live readback follow.
