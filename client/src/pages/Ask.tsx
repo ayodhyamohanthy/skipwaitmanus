@@ -27,6 +27,7 @@ import {
 import { AskContactFields } from "@/components/ask/AskContactFields";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
+import { EvidenceChoices } from "@/components/ask/EvidenceChoices";
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import { PitchCardPanel } from "@/components/pitch-card/PitchCardPanel";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
@@ -289,6 +290,7 @@ function AskFields({ composer, company, companies, getToken }: { composer: AskCo
       {composer.contact ? <AskContactFields contact={composer.contact} /> : null}
 
       <PinnedWorkPicker work={composer.work} />
+      <EvidenceChoices choices={composer.evidence} />
     </div>
   );
 }
