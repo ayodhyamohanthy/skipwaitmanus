@@ -204,3 +204,66 @@ describe("live QA deploy settle", () => {
     expect(settleOutput({ waited: true, reason: "timeout" })).toBe("settled=false\n");
   });
 });
+
+// BUG-3365: a Pages deployment can report success and serve the new HTML before every lazy chunk answers 200,
+// so live QA started right after the deploy and failed /ask and /settings with 404 GoalVerifiedMark chunk, no
+// Account menu. The settle wait must also wait for the deployed release's assets.
+describe("live QA deploy settle after the deploy finishes (BUG-3365)", () => {
+  const ORIGIN = "https://skipwait.me";
+  const HTML = '<!doctype html><html><head><meta name="git-commit" content="ee796253"></head><body><script type="module" src="/assets/index-Entry.js"></script></body></html>';
+  const ENTRY = 'const chunks = ["assets/Ask-D3XtMAH9.js","assets/GoalVerifiedMark-CcON_A1a.js"];';
+  const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+
+  const liveFetch = (options: { goalStatus?: () => number; originFails?: boolean; deployStatus?: () => string } = {}) => vi.fn(async (input: string | URL) => {
+    const url = String(input);
+    if (url.includes("deploy-api.yml")) return json({ workflow_runs: [] });
+    if (url.includes("deploy-pages.yml")) return json({ workflow_runs: [run({ id: 42, status: options.deployStatus?.() ?? "completed", conclusion: "success" })] });
+    if (options.originFails) throw new Error("origin unreachable");
+    if (url === `${ORIGIN}/`) return new Response(HTML, { status: 200 });
+    if (url.endsWith("/assets/index-Entry.js")) return new Response(ENTRY, { status: 200 });
+    if (url.endsWith("/assets/Ask-D3XtMAH9.js")) return new Response("", { status: 200 });
+    if (url.endsWith("/assets/GoalVerifiedMark-CcON_A1a.js")) return new Response("", { status: options.goalStatus?.() ?? 200 });
+    throw new Error(`unexpected fetch ${url}`);
+  });
+
+  it("waits after the deploy finishes while a lazy chunk referenced by the entry bundle answers 404", async () => {
+    let goalPolls = 0;
+    let deployStatus = "in_progress";
+    const fetchImpl = liveFetch({
+      goalStatus: () => { goalPolls += 1; return goalPolls === 1 ? 404 : 200; },
+      deployStatus: () => { const current = deployStatus; deployStatus = "completed"; return current; },
+    });
+    let clock = 0;
+    const sleep = vi.fn(async (ms: number) => { clock += ms; });
+    const log = vi.fn();
+    const result = await waitForDeploys({ GITHUB_REPOSITORY: "owner/repo", GH_TOKEN: "t" }, {
+      fetchImpl: fetchImpl as unknown as typeof fetch, sleep, now: () => clock, pollMs: 10_000, maxMs: 60_000, log,
+    });
+    expect(goalPolls).toBe(2);
+    expect(result).toEqual({ waited: true, reason: "no active deploy run on main" });
+    expect(sleep).toHaveBeenCalledTimes(2);
+    expect(log.mock.calls.some(([line]) => String(line).includes("GoalVerifiedMark") && String(line).includes("404"))).toBe(true);
+    expect(fetchImpl.mock.calls.filter(([url]) => String(url).endsWith("/assets/GoalVerifiedMark-CcON_A1a.js")).length).toBe(2);
+  });
+
+  it("declares settled=false at the bound while a live chunk keeps answering 404", async () => {
+    const fetchImpl = liveFetch({ goalStatus: () => 404 });
+    let clock = 0;
+    const logs: string[] = [];
+    const result = await waitForDeploys({ GITHUB_REPOSITORY: "owner/repo", GH_TOKEN: "t" }, {
+      fetchImpl: fetchImpl as unknown as typeof fetch, sleep: async (ms: number) => { clock += ms; }, now: () => clock,
+      pollMs: 10_000, maxMs: 20_000, log: (line: unknown) => logs.push(String(line)),
+    });
+    expect(result).toEqual({ waited: true, reason: "timeout" });
+    expect(settleOutput(result)).toBe("settled=false\n");
+    expect(logs.some(line => line.includes("GoalVerifiedMark") && line.includes("skipping capture"))).toBe(true);
+  });
+
+  it("proceeds when the live origin cannot be read, like a GitHub read failure", async () => {
+    const fetchImpl = liveFetch({ originFails: true });
+    const result = await waitForDeploys({ GITHUB_REPOSITORY: "owner/repo", GH_TOKEN: "t" }, {
+      fetchImpl: fetchImpl as unknown as typeof fetch, sleep: vi.fn(), now: () => 0, log: () => undefined,
+    });
+    expect(result).toEqual({ waited: false, reason: "no active deploy run on main" });
+  });
+});

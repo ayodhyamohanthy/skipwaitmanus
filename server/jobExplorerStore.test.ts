@@ -202,7 +202,7 @@ describe("job explorer SQL plan", () => {
       function: jobFunction, posted: "week", employmentType: "full_time", postedSalary: "posted",
       referrer: "verified", industry: "Technology",
     }), now, sql`j.locations = ${"London"}`, presentIds);
-    const qParam = "+(engineer* dev*)";
+    const qParam = "+(engineer* developer* dev devops* \"dev ops\")";
     const summary = render(plan.summary);
     // Every filtered scalar column is NULL in the summary; its facet arrives from the union instead.
     for (const column of ["posted_day", "posted_week", "posted_month", "posted_salary", "referrer_count", "work_onsite", "work_hybrid", "work_remote", "work_unknown", "employment_full_time", "employment_part_time", "employment_contract", "employment_temporary", "employment_internship"]) {
@@ -307,10 +307,40 @@ describe("job explorer SQL plan", () => {
     expect(relevantBlankQuery.sql).toContain("ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
   });
 
+  it("JOBS-newest-first (D-611): a query naming a company matches its own jobs and keeps them first", () => {
+    const newest = render(buildJobExplorerQueries(query({ q: "Stripe" }), now).page);
+    expect(newest.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
+    expect(newest.params).toContain("stripe%");
+
+    const summary = render(buildJobExplorerQueries(query({ q: "Stripe" }), now).summary);
+    expect(summary.sql).toContain("OR LOWER(c.name) LIKE ?");
+    expect(summary.params).toContain("stripe%");
+
+    const relevant = render(buildJobExplorerQueries(query({ q: "stripe", sort: "relevant" }), now).page);
+    expect(relevant.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, (LOWER(j.title) = ?) DESC");
+    expect(relevant.params).toContain("stripe%");
+
+    const shortExact = render(buildJobExplorerQueries(query({ q: "3M" }), now).summary);
+    expect(shortExact.sql).toContain("OR LOWER(TRIM(c.name)) = ?");
+    expect(shortExact.params).toContain("3m");
+
+    const titleQuery = render(buildJobExplorerQueries(query({ q: "frontend developer" }), now).summary);
+    expect(titleQuery.sql).not.toContain("LOWER(c.name) LIKE ?");
+    expect(titleQuery.sql).not.toContain("LOWER(TRIM(c.name)) = ?");
+
+    const mixedPlan = buildJobExplorerQueries(query({ q: "Stripe frontend engineer" }), now);
+    const mixedPage = render(mixedPlan.page);
+    expect(mixedPage.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, j.publishedAt IS NULL ASC");
+    expect(mixedPage.params).toContain("%stripe%");
+    const mixedSummary = render(mixedPlan.summary);
+    expect(mixedSummary.sql).toContain("REGEXP_LIKE");
+    expect(mixedSummary.params.some(value => typeof value === "string" && value.toLowerCase().includes("stripe"))).toBe(true);
+  });
+
   it("JOBS-search-scale (section 4.4): indexed title queries use FULLTEXT MATCH AGAINST in boolean mode, phrase matches first", () => {
     const fe = render(buildJobExplorerQueries(query({ q: "frontend developer" }), now).summary);
     expect(fe.sql).toContain("MATCH(j.title) AGAINST (? IN BOOLEAN MODE)");
-    expect(fe.params).toContain('+(frontend* "front end") +(engineer* dev*)');
+    expect(fe.params).toContain('+(frontend* "front end") +(developer* engineer* dev devops* "dev ops")');
     expect(fe.params).not.toContain("%frontend%");
 
     const relevant = render(buildJobExplorerQueries(query({ q: "frontend developer", sort: "relevant" }), now).page);

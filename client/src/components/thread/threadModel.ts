@@ -57,13 +57,22 @@ export function companyInitials(request: CompanyIdentitySource): string {
   return companyIdentityOf(request).mark;
 }
 
+/** FIRSTVISIT-inbox-alerts: an anonymous pass shown on the request itself, with the seeker's next step. */
+export function seekerPassedCopy(request: Pick<ThreadRequest, "companyDomain" | "companyName" | "companyInitials">): string {
+  const unknown = isUnknownCompany(request);
+  const company = companyName(request);
+  const who = unknown ? "referrer" : `${company} referrer`;
+  const others = unknown ? "other verified employees" : `other verified employees at ${company}`;
+  return `A verified ${who} passed on your request. It stays active for ${others}; you can leave it open or withdraw it.`;
+}
+
 /**
  * Seeker waiting line for a pending ask, with the real expiry when it applies. A personal-link ask its
  * employee has not acted on (D-050) is with that one employee and expires like an unclaimed ask.
  * A waiting ask (D-034) has reached no employee and waits at no cost — no expiry countdown applies;
  * a held ask (D-047) has an available employee but no credit, so the next step is adding one.
  */
-export function seekerWaitingCopy(request: Pick<ThreadRequest, "companyDomain" | "companyName" | "companyInitials" | "referrerId" | "createdAt" | "heldForReferrer" | "queueStatus">, nowMs: number = Date.now()): string {
+export function seekerWaitingCopy(request: Pick<ThreadRequest, "companyDomain" | "companyName" | "companyInitials" | "referrerId" | "createdAt" | "heldForReferrer" | "queueStatus" | "passedAt">, nowMs: number = Date.now()): string {
   // An ask from a shared job link can have no employer on record: say "the company", never the platform's own domain.
   const unknown = isUnknownCompany(request);
   const company = companyName(request);
@@ -71,6 +80,8 @@ export function seekerWaitingCopy(request: Pick<ThreadRequest, "companyDomain" |
   const employee = unknown ? "employee at the company" : `${company} employee`;
   const held = request.referrerId !== null && request.heldForReferrer === true;
   if (request.referrerId !== null && !held) return `A verified ${employee} is reviewing your request. We'll notify you the moment it's accepted.`;
+  // FIRSTVISIT-inbox-alerts: after an employee passes, the request page says so instead of plain Waiting.
+  if (request.referrerId === null && !held && request.passedAt) return seekerPassedCopy(request);
   if (request.queueStatus === "held_for_credit") return `A verified ${employee} can see asks now. ${addCreditPhrase(ASK_LEVEL_COST_CLIENT)} to send yours.`;
   if (request.queueStatus === "waiting_for_coverage") return `No verified ${employee} is available yet. Your ask waits at no cost, and when one can see it, ${creditUsedPhrase(ASK_LEVEL_COST_CLIENT)} — we'll notify you.`;
   const days = askDaysShown({ createdAt: request.createdAt }, nowMs);

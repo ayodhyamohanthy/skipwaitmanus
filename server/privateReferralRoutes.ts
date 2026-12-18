@@ -97,7 +97,7 @@ type ResumeUploadSession = {
   status: "active" | "finalizing" | "completed" | "failed"; attachmentId: number | null;
   chunks: Array<{ chunkIndex: number; storageKey: string; byteSize: number }>;
 };
-type PrivateNotification = { id: number; category: "referral" | "message" | "status" | "system"; title: string; body: string; readAt: Date | null; createdAt: Date; kind?: string | null; refId?: number | null };
+type PrivateNotification = { id: number; category: "referral" | "message" | "status" | "system"; title: string; body: string; readAt: Date | null; createdAt: Date; kind?: string | null; refId?: number | null; requestWithdrawn?: boolean };
 
 export type PrivateReferralRouteDeps = {
   resolveIdentity: (req: Request) => Promise<Identity | undefined>;
@@ -531,7 +531,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (!deps.listNotifications) return res.status(503).json({ error: "Your updates are unavailable right now" });
       res.set("Cache-Control", "private, no-store");
       const notifications = await deps.listNotifications(identity.account.id);
-      res.json({ notifications: notifications.map(({ id, category, title, body, readAt, createdAt, kind, refId }) => ({ id, category, title, body, readAt, createdAt, kind: kind ?? null, refId: refId ?? null })) });
+      res.json({ notifications: notifications.map(({ id, category, title, body, readAt, createdAt, kind, refId, requestWithdrawn }) => ({ id, category, title, body, readAt, createdAt, kind: kind ?? null, refId: refId ?? null, ...(requestWithdrawn ? { requestWithdrawn: true } : {}) })) });
     } catch { res.status(500).json({ error: "We could not load your private updates" }); }
   });
   app.put("/api/referrer/slack-webhook", async (req, res) => {
@@ -2343,7 +2343,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // measurement D-018 asks for (D-034/D-037 need it), and null when unwired so the
       // panel shows nothing rather than invented numbers.
       const [health, baseline] = await Promise.all([
-        deps.getReferralFlowHealth?.() ?? { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 } },
+        deps.getReferralFlowHealth?.() ?? { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, activationFunnel: null },
         deps.getReferralFlowBaseline ? deps.getReferralFlowBaseline() : Promise.resolve(null),
       ]);
       record({ actorUserId: identity.account.id, action: "admin.flow_health_viewed", outcome: "success", resourceType: "flow_health" });

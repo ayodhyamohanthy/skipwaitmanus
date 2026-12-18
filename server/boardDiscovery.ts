@@ -41,27 +41,123 @@ type Failure<Code extends string> = Readonly<{ ok: false; code: Code }>;
 export type CommonCrawlCollectionResult = Readonly<{ ok: true; collection: CommonCrawlCollection }>
   | Failure<"invalid_collections" | "conflicting_collections" | "no_collections">;
 
+type CommonCrawlCollectionList = Readonly<{ ok: true; collections: readonly CommonCrawlCollection[] }>
+  | Failure<"invalid_collections" | "conflicting_collections" | "no_collections">;
+const collectionOrdinal = (id: string): number => Number(id.slice(8, 12)) * 100 + Number(id.slice(13));
+
 /** Reject the entire malformed payload rather than silently falling back to an older index. */
-export function latestCommonCrawlCollection(payload: unknown): CommonCrawlCollectionResult {
+function parseCommonCrawlCollectionList(payload: unknown): CommonCrawlCollectionList {
   if (!Array.isArray(payload) || payload.length > COMMON_CRAWL_MAX_COLLECTIONS) return { ok: false, code: "invalid_collections" };
   const parsed = collectionListSchema.safeParse(payload);
   if (!parsed.success) return { ok: false, code: "invalid_collections" };
   const seen = new Map<string, string>();
-  let latest: CommonCrawlCollection | null = null;
-  let latestOrdinal = -1;
+  const modern = new Map<string, { ordinal: number; collection: CommonCrawlCollection }>();
   for (const descriptor of parsed.data) {
     const signature = JSON.stringify([descriptor["cdx-api"], descriptor.name, descriptor.timegate, descriptor.from, descriptor.to]);
     const previous = seen.get(descriptor.id);
     if (previous !== undefined && previous !== signature) return { ok: false, code: "conflicting_collections" };
     seen.set(descriptor.id, signature);
-    if (legacyCollectionIdSchema.safeParse(descriptor.id).success) continue;
-    const ordinal = Number(descriptor.id.slice(8, 12)) * 100 + Number(descriptor.id.slice(13));
-    if (ordinal > latestOrdinal) {
-      latestOrdinal = ordinal;
-      latest = { id: descriptor.id, endpoint: descriptor["cdx-api"] };
-    }
+    if (legacyCollectionIdSchema.safeParse(descriptor.id).success || modern.has(descriptor.id)) continue;
+    modern.set(descriptor.id, {
+      ordinal: collectionOrdinal(descriptor.id),
+      collection: { id: descriptor.id, endpoint: descriptor["cdx-api"] },
+    });
   }
-  return latest === null ? { ok: false, code: "no_collections" } : { ok: true, collection: latest };
+  if (modern.size === 0) return { ok: false, code: "no_collections" };
+  const collections = Array.from(modern.values()).sort((left, right) => right.ordinal - left.ordinal)
+    .map(entry => entry.collection);
+  return { ok: true, collections };
+}
+
+/** D-616 (3): older collections are walked back to the crawls of 2023; older boards are mostly dead. */
+export const COMMON_CRAWL_WALK_FIRST_YEAR = 2023;
+/** D-616 (4): a collection is skipped for low proven yield only after its first 500 candidates. */
+export const COMMON_CRAWL_WALK_MIN_CANDIDATES = 500;
+/** D-616 (4): proven boards under 1 % of a collection's candidates stop the rest of that collection. */
+export const COMMON_CRAWL_WALK_YIELD_PERCENT = 1;
+
+/** D-616 (3): the collections the walk reads, newest first by the CC-MAIN-YYYY-WW ordinal, from 2023 on. */
+export function commonCrawlWalkCollections(payload: unknown): CommonCrawlCollectionList {
+  const parsed = parseCommonCrawlCollectionList(payload);
+  if (!parsed.ok) return parsed;
+  const collections = parsed.collections.filter(collection => Number(collection.id.slice(8, 12)) >= COMMON_CRAWL_WALK_FIRST_YEAR);
+  return collections.length === 0 ? { ok: false, code: "no_collections" } : { ok: true, collections };
+}
+
+export type CommonCrawlNextCollectionResult = Readonly<{ ok: true; collection: CommonCrawlCollection | null }> | Failure<"invalid_input">;
+const walkedOrdinalsSchema = z.array(z.number().int().min(0).max(999_999)).max(COMMON_CRAWL_MAX_COLLECTIONS);
+
+/**
+ * D-616 (3): the next collection the walk reads. Before the walk starts (nothing walked) it is the
+ * newest collection. After that a crawl newer than the newest one walked always pre-empts the walk;
+ * otherwise the walk continues with the next older collection than its floor (the oldest one it has
+ * walked). `null` means nothing older is left from 2023: the month's walk is done.
+ */
+export function nextCommonCrawlWalkCollection(collections: unknown, walked: unknown): CommonCrawlNextCollectionResult {
+  if (!Array.isArray(collections) || collections.length === 0 || collections.length > COMMON_CRAWL_MAX_COLLECTIONS) {
+    return { ok: false, code: "invalid_input" };
+  }
+  const parsedWalked = walkedOrdinalsSchema.safeParse(walked);
+  if (!parsedWalked.success) return { ok: false, code: "invalid_input" };
+  const ordered: Array<{ ordinal: number; collection: CommonCrawlCollection }> = [];
+  for (const entry of collections) {
+    const parsed = commonCrawlCollectionSchema.safeParse(entry);
+    if (!parsed.success || Number(parsed.data.id.slice(8, 12)) < COMMON_CRAWL_WALK_FIRST_YEAR) {
+      return { ok: false, code: "invalid_input" };
+    }
+    ordered.push({ ordinal: collectionOrdinal(parsed.data.id), collection: parsed.data });
+  }
+  const newest = ordered.reduce((best, entry) => (entry.ordinal > best.ordinal ? entry : best));
+  if (parsedWalked.data.length === 0) return { ok: true, collection: newest.collection };
+  const maxWalked = parsedWalked.data.reduce((left, right) => Math.max(left, right));
+  const floor = parsedWalked.data.reduce((left, right) => Math.min(left, right));
+  if (newest.ordinal > maxWalked) return { ok: true, collection: newest.collection };
+  const older = ordered.filter(entry => entry.ordinal < floor)
+    .reduce<{ ordinal: number; collection: CommonCrawlCollection } | null>((best, entry) =>
+      (best === null || entry.ordinal > best.ordinal ? entry : best), null);
+  return { ok: true, collection: older === null ? null : older.collection };
+}
+
+/**
+ * D-616 (4): once a collection's walk has seen 500 candidates, proven boards under 1 % of them
+ * stop the rest of that collection. Measured, never guessed: an invalid count never stops it.
+ */
+export function commonCrawlWalkYieldStopped(candidates: number, provenBoards: number): boolean {
+  if (!Number.isSafeInteger(candidates) || !Number.isSafeInteger(provenBoards)) return false;
+  if (candidates < 0 || provenBoards < 0 || provenBoards > candidates) return false;
+  return candidates >= COMMON_CRAWL_WALK_MIN_CANDIDATES
+    && provenBoards * 100 < candidates * COMMON_CRAWL_WALK_YIELD_PERCENT;
+}
+
+const walkCountSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+/** D-616 (4): one collection of the month's walk and what it yielded. */
+export const boardDiscoveryWalkCollectionSchema = z.strictObject({
+  collection: commonCrawlCollectionSchema,
+  ordinal: z.number().int().min(COMMON_CRAWL_WALK_FIRST_YEAR * 100 + 1).max(999_953),
+  candidates: walkCountSchema,
+  provenBoards: walkCountSchema,
+  admissions: walkCountSchema,
+  state: z.enum(["reading", "complete", "capped"]),
+}).refine(value => value.ordinal === collectionOrdinal(value.collection.id)
+  && value.provenBoards <= value.candidates && value.admissions <= value.provenBoards, "Invalid walk collection record");
+export type BoardDiscoveryWalkCollection = z.infer<typeof boardDiscoveryWalkCollectionSchema>;
+/** Every collection this month's walk chose, newest first by ordinal; at most one is being read.
+ * `finished` means nothing older is left from 2023: the month's walk is done (no more requests). */
+export const boardDiscoveryWalkStateSchema = z.strictObject({
+  collections: z.array(boardDiscoveryWalkCollectionSchema).max(COMMON_CRAWL_MAX_COLLECTIONS),
+  finished: z.boolean(),
+}).refine(value => value.collections.filter(entry => entry.state === "reading").length <= 1
+  && (!value.finished || value.collections.length > 0)
+  && new Set(value.collections.map(entry => entry.collection.id)).size === value.collections.length
+  && value.collections.every((entry, index) => index === 0 || (value.collections[index - 1]?.ordinal ?? 0) > entry.ordinal), "Invalid walk state");
+export type BoardDiscoveryWalkState = z.infer<typeof boardDiscoveryWalkStateSchema>;
+
+/** Reject the entire malformed payload rather than silently falling back to an older index. */
+export function latestCommonCrawlCollection(payload: unknown): CommonCrawlCollectionResult {
+  const parsed = parseCommonCrawlCollectionList(payload);
+  if (!parsed.ok) return parsed;
+  const latest = parsed.collections[0];
+  return latest === undefined ? { ok: false, code: "no_collections" } : { ok: true, collection: latest };
 }
 
 const safeCountSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -446,7 +542,7 @@ export type BoardDiscoveryHarvestResult =
   | { status: "failed"; code: string; backoffUntil: string };
 
 export type BoardDiscoveryHarvestInput = {
-  store: Pick<BoardDiscoveryStore, "readProgress" | "reserveRequest" | "commitPage" | "recordSourceFailure">;
+  store: Pick<BoardDiscoveryStore, "readProgress" | "reserveRequest" | "commitPage" | "recordSourceFailure" | "advanceWalk">;
   transport: BoardDiscoveryTransport;
   source: "common_crawl";
   month: string;
@@ -463,6 +559,8 @@ export type BoardDiscoveryHarvestInput = {
  * production), then commits the parsed success or records the failure with its cooldown. Capped or
  * complete progress ends without a request. Requests are never retried here: an uncertain response is
  * recorded as a failure so the store's unknown-send cooldown applies before another dispatch.
+ * D-616 (3): once every scope finished the collection being walked, the next step opens the next
+ * older collection from 2023 (a newer crawl pre-empts), inside the same monthly budget.
  */
 export async function harvestBoardDiscoveryStep(input: BoardDiscoveryHarvestInput): Promise<BoardDiscoveryHarvestResult> {
   const at = input.now();
@@ -470,15 +568,43 @@ export async function harvestBoardDiscoveryStep(input: BoardDiscoveryHarvestInpu
   const now = at.toISOString();
   const progress = await input.store.readProgress({ source: input.source, month: input.month, scope: input.scope, now });
   if (progress.status !== "progress") return refused(progress.status);
-  const cursor = progress.cursor;
-  if (cursor === null) {
-    const reserved = await input.store.reserveRequest({
-      source: input.source, month: input.month, scope: input.scope, owner: input.owner, now, cursorVersion: 0,
-      kind: "metadata", page: null, collection: null, totalPages: null,
+  let cursor = progress.cursor;
+  let walk = progress.walk;
+  // Nothing older is left from 2023 this month: the walk is done and asks for no request.
+  if (walk.finished) return { status: "complete" };
+  const stopped = cursor !== null && walk.collections.some(entry => entry.state === "capped" && entry.collection.id === cursor?.collectionId);
+  if (cursor !== null && (cursor.state === "complete" || cursor.state === "capped" || (cursor.state === "reading" && stopped))) {
+    const advanced = await input.store.advanceWalk({
+      source: input.source, month: input.month, scope: input.scope, owner: input.owner, now, cursorVersion: cursor.version,
     });
-    if (reserved.status !== "reserved") return reserveOutcome(reserved);
-    return performStep(input, reserved.request);
+    // Every declared scope finishes this collection before the next starts: idle until they have.
+    if (advanced.status === "waiting") return { status: "complete" };
+    if (advanced.status !== "ready") return refused(advanced.status);
+    if (advanced.walk.finished) return { status: "complete" };
+    cursor = advanced.cursor;
+    walk = advanced.walk;
+    // A scope that joined another's collection is pinned for its count step; otherwise it chooses.
+    if (advanced.join === null) return harvestMetadata(input, cursor, walk, now);
+    return harvestReserve(input, cursor, walk, now);
   }
+  if (cursor === null) return harvestMetadata(input, null, walk, now);
+  return harvestReserve(input, cursor, walk, now);
+}
+
+/** Reserve this scope's metadata step: reading the published list, it opens or joins a collection. */
+async function harvestMetadata(input: BoardDiscoveryHarvestInput, cursor: BoardDiscoveryCursorState | null,
+  walk: BoardDiscoveryWalkState, now: string): Promise<BoardDiscoveryHarvestResult> {
+  const reserved = await input.store.reserveRequest({
+    source: input.source, month: input.month, scope: input.scope, owner: input.owner, now, cursorVersion: cursor?.version ?? 0,
+    kind: "metadata", page: null, collection: null, totalPages: null,
+  });
+  if (reserved.status !== "reserved") return reserveOutcome(reserved);
+  return performStep(input, reserved.request, walk);
+}
+
+/** Reserve the count or page step the cursor expects for its current collection. */
+async function harvestReserve(input: BoardDiscoveryHarvestInput, cursor: BoardDiscoveryCursorState,
+  walk: BoardDiscoveryWalkState, now: string): Promise<BoardDiscoveryHarvestResult> {
   if (cursor.state === "complete") return { status: "complete" };
   if (cursor.state === "capped") return { status: "capped", limit: cursor.totalPages === null ? "monthly_requests" : "scope_pages" };
   const reserved = await input.store.reserveRequest(
@@ -489,7 +615,7 @@ export async function harvestBoardDiscoveryStep(input: BoardDiscoveryHarvestInpu
         : { source: input.source, month: input.month, scope: input.scope, owner: input.owner, now, cursorVersion: cursor.version, kind: "page", collection: { id: cursor.collectionId, endpoint: cursor.collectionEndpoint ?? "" }, page: cursor.nextPage, totalPages: cursor.totalPages },
   );
   if (reserved.status !== "reserved") return reserveOutcome(reserved);
-  return performStep(input, reserved.request);
+  return performStep(input, reserved.request, walk);
 }
 
 function refused(status: string): BoardDiscoveryHarvestResult {
@@ -534,9 +660,14 @@ async function recordTransportFailure(input: BoardDiscoveryHarvestInput, request
     : { status: "stale" };
 }
 
-async function commitStepResult(input: BoardDiscoveryHarvestInput, request: BoardDiscoveryRequest, result: BoardDiscoveryCommitPageInput["result"]): Promise<BoardDiscoveryHarvestResult> {
-  const committed = await input.store.commitPage({ request, now: input.now().toISOString(), result });
+async function commitStepResult(input: BoardDiscoveryHarvestInput, request: BoardDiscoveryRequest,
+  result: BoardDiscoveryCommitPageInput["result"], walk?: Readonly<{ finished: true }>): Promise<BoardDiscoveryHarvestResult> {
+  const committed = await input.store.commitPage({ request, now: input.now().toISOString(), result, ...(walk === undefined ? {} : { walk }) });
   if (committed.status !== "committed" && committed.status !== "replay") return { status: "stale" };
+  // D-616 (3): the metadata step found nothing older from 2023: the month's walk is done.
+  if (walk !== undefined && committed.status === "committed") {
+    return { status: "step", kind: request.kind, committed: true, next: "complete" };
+  }
   return { status: "step", kind: request.kind, committed: true, next: cursorStateOf(committed.cursor) };
 }
 
@@ -577,7 +708,7 @@ async function performRawIndexStep(input: BoardDiscoveryHarvestInput, request: B
   return commitStepResult(input, request, { kind: "page", candidates: [...parsedBlock.candidates] });
 }
 
-async function performStep(input: BoardDiscoveryHarvestInput, request: BoardDiscoveryRequest): Promise<BoardDiscoveryHarvestResult> {
+async function performStep(input: BoardDiscoveryHarvestInput, request: BoardDiscoveryRequest, walk: BoardDiscoveryWalkState): Promise<BoardDiscoveryHarvestResult> {
   const rawCache = input.rawCache ?? createCommonCrawlRawIndexCache();
   const collection = request.kind === "metadata" ? null : request.collection;
   if (collection !== null && rawCache.prefersRaw(collection.id, request.scope)) {
@@ -596,14 +727,27 @@ async function performStep(input: BoardDiscoveryHarvestInput, request: BoardDisc
     return recordTransportFailure(input, request, response);
   }
   const at = input.now().toISOString();
-  let result: BoardDiscoveryCommitPageInput["result"];
   if (request.kind === "metadata") {
     let payload: unknown;
     try { payload = JSON.parse(response.text); } catch { return recordInvalid(input, request, at); }
-    const collections = latestCommonCrawlCollection(payload);
+    const collections = commonCrawlWalkCollections(payload);
     if (!collections.ok) return recordInvalid(input, request, at);
-    result = { kind: "metadata", collection: collections.collection };
-  } else if (request.kind === "count") {
+    // D-616 (3): a scope that is still choosing joins the collection another scope already opened.
+    const reading = walk.collections.find(entry => entry.state === "reading") ?? null;
+    const choice = reading !== null
+      ? { ok: true as const, collection: reading.collection as CommonCrawlCollection | null }
+      : nextCommonCrawlWalkCollection(collections.collections, walk.collections.map(entry => entry.ordinal));
+    if (!choice.ok) return recordInvalid(input, request, at);
+    if (choice.collection === null) {
+      // Nothing older from 2023 is left: name the floor so the walk records its finish.
+      const floor = walk.collections[walk.collections.length - 1];
+      if (floor === undefined) return recordInvalid(input, request, at);
+      return commitStepResult(input, request, { kind: "metadata", collection: floor.collection }, { finished: true });
+    }
+    return commitStepResult(input, request, { kind: "metadata", collection: choice.collection });
+  }
+  let result: BoardDiscoveryCommitPageInput["result"];
+  if (request.kind === "count") {
     let payload: unknown;
     try { payload = JSON.parse(response.text); } catch { return recordInvalid(input, request, at); }
     const count = commonCrawlPageCountSchema.safeParse(payload);

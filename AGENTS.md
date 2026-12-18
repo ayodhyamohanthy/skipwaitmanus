@@ -63,9 +63,9 @@ The living system map is in [`docs/SYSTEM_MAP.md`](./docs/SYSTEM_MAP.md) and the
 
 The fears brief `docs/TRUST.md` binds all three; packet `docs/plans/REFER-concerns.md`.
 
-## The link-first front door (D-508, owner, Dec 10 2026)
+## The homepage job field (D-508, D-617, owner, Dec 19 2026)
 
-The homepage bar opens on **Job link** ("Paste job link", "Request a referral" to `/ask?jobUrl=`), with **Search** as a BETA tab ("Beta: can be buggy. A job link always works."). The approved globe hero stays; its cards link to company pages; "How it goes" is told in pictures, with the FAQ kept as closed questions. A referrer meets `/refer` before any work email: the employer-policy question (No is told to pass), the five employer-rules points, then the unchanged work-email sign-in. The fears brief is `docs/TRUST.md`; the reference prototype is `design/vibecode-front-door/` on branch `vibecode/link-first-front-door` until `LANDING-link-first` carries it onto `main`; rows `LANDING-link-first` and `REFER-door`, packet `docs/plans/LANDING-link-first.md`.
+Use one field for a title or company (`/explore?q=`) or a direct job link (`/ask?jobUrl=`). The button follows the input. D-617 retires the two tabs and search warning. The approved globe hero stays; its cards link to company pages; "How it goes" is told in pictures, with the FAQ kept as closed questions. A referrer meets `/refer` before any work email: the employer-policy question (No is told to pass), the five employer-rules points, then the unchanged work-email sign-in. The fears brief is `docs/TRUST.md`; the reference prototype is `design/vibecode-front-door/` on branch `vibecode/link-first-front-door` until `LANDING-link-first` carries it onto `main`; rows `LANDING-link-first` and `REFER-door`, packet `docs/plans/LANDING-link-first.md`.
 
 ## A job-search engine, not a company directory (D-503, owner, Dec 10 2026)
 
