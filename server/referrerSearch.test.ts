@@ -770,10 +770,10 @@ describe("referrer search weekly note and one-click off", () => {
   });
 });
 
-describe("dark by default and helpers", () => {
-  it("answers unavailable on every service call while REFERRER_SEARCH_ENABLED is false", async () => {
+describe("rollback switch and helpers", () => {
+  it("answers unavailable on every service call when the switch override is off", async () => {
     const state = await visibleSetup();
-    const options = optionsFor(state, { enabled: undefined });
+    const options = optionsFor(state, { enabled: () => false });
     expect(await searchReferrerCandidates(options, { userId: 101 }, { filters: {}, cursor: null, limit: 50 })).toEqual({ state: "unavailable" });
     expect(await referrerSearchAggregate(options, { userId: 101 })).toEqual({ state: "unavailable" });
     expect(await setReferrerSearchVisibility(options, 201, { policyVersion: REFERRER_SEARCH_POLICY_VERSION, idempotencyKey: nextRef(), consent: false })).toEqual({ state: "unavailable" });
