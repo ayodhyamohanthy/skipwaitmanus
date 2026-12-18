@@ -959,6 +959,66 @@ export const seekerAlertDigestReceipts = mysqlTable("seekerAlertDigestReceipts",
   uniqueIndex("seekerAlertDigestReceipts_person_day_uq").on(table.canonicalPersonId, table.utcDay),
 ]);
 
+// ALERTS-channels (0172, D-571): one encrypted non-email alert destination per canonical person
+// and the per-person, per-UTC-day delivery ledger. Exact migrated binary text types, caller-supplied
+// timestamps, no database defaults for status or time. Never stores a plaintext webhook URL or phone.
+const alertChannelText = customType<{ data: string; driverData: string; config: { length: 120 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const alertChannelAsciiChar = customType<{ data: string; driverData: string; config: { length: 10 | 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const alertChannelKind = customType<{ data: "slack" | "teams" | "whatsapp"; driverData: string }>({
+  dataType: () => "enum('slack','teams','whatsapp') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+const alertChannelDeliveryState = customType<{ data: "leased" | "sent" | "failed" | "unknown"; driverData: string }>({
+  dataType: () => "enum('leased','sent','failed','unknown') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+
+export const alertChannelDestinations = mysqlTable("alertChannelDestinations", {
+  id: int("id").autoincrement().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  userId: int("userId").notNull(),
+  channel: alertChannelKind("channel").notNull(),
+  destinationCiphertext: text("destinationCiphertext").notNull(),
+  destinationLookup: alertChannelAsciiChar("destinationLookup", { length: 64 }).notNull(),
+  destinationHint: alertChannelText("destinationHint", { length: 120 }).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  verifiedAt: datetime("verifiedAt", { fsp: 3 }),
+  verificationCodeHash: alertChannelAsciiChar("verificationCodeHash", { length: 64 }),
+  verificationExpiresAt: datetime("verificationExpiresAt", { fsp: 3 }),
+  verificationAttempts: int("verificationAttempts").default(0).notNull(),
+  verificationSentAt: datetime("verificationSentAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("alertChannelDestinations_person_uq").on(table.canonicalPersonId),
+  uniqueIndex("alertChannelDestinations_channel_lookup_uq").on(table.channel, table.destinationLookup),
+  index("alertChannelDestinations_user_idx").on(table.userId),
+  foreignKey({ name: "alertChannelDestinations_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "alertChannelDestinations_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("cascade").onUpdate("restrict"),
+]);
+
+export const alertChannelDeliveries = mysqlTable("alertChannelDeliveries", {
+  id: int("id").autoincrement().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  destinationId: int("destinationId").notNull(),
+  channel: alertChannelKind("channel").notNull(),
+  utcDay: alertChannelAsciiChar("utcDay", { length: 10 }).notNull(),
+  status: alertChannelDeliveryState("status").notNull(),
+  leaseOwner: alertChannelAsciiChar("leaseOwner", { length: 36 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { fsp: 3 }),
+  attemptCount: int("attemptCount").default(0).notNull(),
+  sentAt: datetime("sentAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("alertChannelDeliveries_person_day_uq").on(table.canonicalPersonId, table.utcDay),
+  index("alertChannelDeliveries_destination_idx").on(table.destinationId),
+  index("alertChannelDeliveries_channel_sent_idx").on(table.channel, table.sentAt),
+  foreignKey({ name: "alertChannelDeliveries_destination_fk", columns: [table.destinationId], foreignColumns: [alertChannelDestinations.id] }).onDelete("cascade").onUpdate("restrict"),
+]);
+
 // One saved ask draft per user (queue task 11). Never sent; /ask continues it.
 export const askDrafts = mysqlTable("askDrafts", {
   id: int("id").autoincrement().primaryKey(),

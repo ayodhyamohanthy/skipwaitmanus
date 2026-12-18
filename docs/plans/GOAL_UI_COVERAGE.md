@@ -253,6 +253,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/ReferralConversation.tsx`: `thread/ShareWinCard.tsx`, `thread/ThreadMain.tsx`
 - `pages/ReferDoor.tsx` (owner `REFER-door`, D-508 (2), D-511; goal-readable, fetch-free): `refer/PolicyCheck.tsx`, `refer/RequestArt.tsx`, `refer/MeritArt.tsx`, `refer/ReferDoorBand.tsx`
 - `pages/conversation/ReferrerConversation.tsx` (row `REFER-packet`, released by `REFER-packet-release`: `REFERRAL_PACKET_ENABLED` true, false is the rollback): `referrer/ReferralPacket.tsx`, beside Mark as referred
+- `pages/conversation/ReferrerConversation.tsx` (row `PREP-ui-release`, Goal-native; `INSIDER_PREP_NOTE_ENABLED` on; optional three-bullet interview prep note after acceptance, read-only once sent, no black commit): `referrer/InsiderPrepNoteCard.tsx`; `pages/conversation/SeekerConversation.tsx` renders the prep-note message as its own card
 - `pages/ReferralRequest.tsx`: `SeekerCreditsCard.tsx`
 - `pages/Referrer.tsx`: `referrer/CapacitySettingsPanel.tsx`, `referrer/ClaimedReview.tsx`, `referrer/CoverageInviteBanner.tsx`, `referrer/ReferrerOverview.tsx`, `referrer/ReferrerSignInDialog.tsx`
 - `pages/ReferrerHome.tsx`: `referrer-home/HomeAside.tsx`, `referrer-home/ReferrerSampleRows.tsx`, `referrer-home/ShareImpactCard.tsx`, `referrer-home/WaitingAsks.tsx`
@@ -271,6 +272,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `components/referrer/ReferralPacket.tsx` (row `REFER-portal-kit`, D-556; goal-native, inside the accepted packet): `referrer-review/PortalKit.tsx`
 - `pages/Ask.tsx` and `pages/explore/AskDrawer.tsx` (row `PITCH-card`, D-556; goal-native device-local pitch card beside the Why me reasons): `pitch-card/PitchCardPanel.tsx`, `pitch-card/PitchCardFields.tsx`
 - `pages/goal/settings/AccountSection.tsx`, `pages/goal/referrer/GoalReferrerImpact.tsx` and `pages/goal/sign-in/GoalResetPassword.tsx` (row `D-057-referrer-continuity.ui`, D-057; goal-native private record, personal-login and employment/gap sheets and purpose-bound password setter behind the two off switches): `continuity/PrivateReferrerHistory.tsx`, `continuity/PersonalLoginSheet.tsx`, `continuity/EmploymentSheet.tsx`, `continuity/ReferrerContinuityPanel.tsx`, `continuity/LinkPersonalPassword.tsx`
+- `components/goal/GoalAppShell.tsx` and `pages/goal/discovery/DiscoveryFrame.tsx` (row `D-057-referrer-continuity.find`, D-057; goal-native Find/discovery personal-login nudge behind `REFERRER_CONTINUITY_ENABLED=false`): `continuity/ReferrerFindNudge.tsx`
 - `pages/Settings.tsx`: `settings/AccountPanels.tsx`, `settings/AppPanel.tsx`, `settings/BlockedPeople.tsx`, `settings/NewAskEmailRow.tsx`, `settings/NotificationPanels.tsx`, `settings/PrivacyPanels.tsx`, `settings/RegionPanel.tsx`, `settings/SettingsNav.tsx`, `settings/SlackReviewAlerts.tsx`, `settings/TalentConsentPanel.tsx`, `settings/settingsUi.tsx`
 - `pages/UnifiedInbox.tsx`: `inbox/InboxThreadList.tsx`
 - `pages/Verify.tsx`: `verify/VerifyPanels.tsx`
