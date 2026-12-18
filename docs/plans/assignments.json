@@ -25108,7 +25108,7 @@
       "tier": 2,
       "lane": "qa-a11y-release-retry",
       "branch": "agent/queue/qa-a11y-release-retry",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-569",
       "dependsOn": [],
       "epic": "ROADMAP",
