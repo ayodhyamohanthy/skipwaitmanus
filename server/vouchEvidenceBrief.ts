@@ -67,12 +67,14 @@ function docxToText(bytes: Uint8Array): string | null {
     const parts = unzipSync(bytes);
     const doc = parts["word/document.xml"];
     if (!doc) return null;
-    const text = strFromU8(doc)
+    // Strip XML tags, decode entities, then neutralize any remaining angle brackets so the
+    // output is plain prompt text and can never carry an HTML tag (CodeQL complete sanitization).
+    const xml = strFromU8(doc)
       .replace(/<w:tab\s*\/>/g, "\t")
       .replace(/<\/w:p>/g, "\n")
-      .replace(/<[^>]+>/g, "")
-      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")
-      .trim();
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+    const text = xml.replace(/[<>]/g, " ").replace(/[ \t]+/g, " ").replace(/\n\s+/g, "\n").trim();
     return text || null;
   } catch {
     return null;
