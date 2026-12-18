@@ -136,6 +136,8 @@ const AUDITED: AuditEntry[] = [
   { file: "components/continuity/EmploymentSheet.tsx", kind: "goal-styled", reason: "D-057 employment/gap sheet: Goal primitives and goal tokens only, no kit/ui imports" },
   { file: "components/continuity/ReferrerContinuityPanel.tsx", kind: "goal-styled", reason: "D-057 settings continuity block: GoalButton and goal tokens only, no kit/ui imports" },
   { file: "components/continuity/LinkPersonalPassword.tsx", kind: "goal-styled", reason: "D-057 purpose-bound password setter: Goal primitives and goal tokens only, no kit/ui imports" },
+  // D-057-referrer-continuity.find: Find/discovery personal-login nudge behind the off switch.
+  { file: "components/continuity/ReferrerFindNudge.tsx", kind: "goal-styled", reason: "D-057-referrer-continuity.find Find/discovery personal-login nudge: GoalButton, useOnlineStatus and goal tokens only, no kit/ui imports; mounted by GoalAppShell and DiscoveryFrame" },
   // RSEARCH-seeker-ui (D-460/D-475): the seeker's find-me opt-in, exclusions and interests list,
   // new and goal-native, mounted only by the moved goal settings PrivacySection while the switch is off.
   { file: "components/offers/referrerSearchApi.ts", kind: "behavior-only", reason: "RSEARCH-seeker-ui strict REST calls parsed with shared/referrerSearch, no JSX or className" },
