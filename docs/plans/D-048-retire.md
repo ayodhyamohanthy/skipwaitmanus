@@ -749,6 +749,7 @@ required CI and canonical acceptance remain unverified; sign-in code and flags s
 
 ## Status
 
+- D-048-K-kit-claimed-review: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · ec7a — 2026-12-18 — branch agent/queue/d048-k-kit-claimed-review-runtime-20261218
 - D-048-K-kit: D-580 unblock ruling — three remaining importer rows are re-carriered (`D-048-K-kit-saved-alerts` → `agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1`; `D-048-K-kit-plans-legacy` → `agent/queue/d048-k-kit-plans-legacy-runtime-20261218`; `D-048-K-kit-claimed-review` → `todo` on `agent/queue/d048-k-kit-claimed-review-runtime-20261218`) and `D-048-K-kit` owns is widened for the flag/token/test/script files measured on main `d544c6438`; it still lands only after they finish and zero kit imports remain.
 - D-048-K-kit-company-claim-signin: make-green — primary GPT-6.1 Sol · 61de — 2026-12-12 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), takeover `3d1f59b63b`; brief and ordinary-database regressions reproduced red, repaired; four focused files / 144 tests pass (83.82s), brief 9,974 bytes; BUG-2366 exact-table drops and all migration guards retained; main integration, MySQL/E2E, candidate pixels, exact-head required CI and canonical acceptance remain unverified; registry `todo`, both company-claim switches stay off.
 
