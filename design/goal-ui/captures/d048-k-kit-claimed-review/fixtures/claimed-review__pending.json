@@ -1,0 +1,31 @@
+{
+  "signedIn": { "id": "9", "name": "Rao Verma", "email": "rao.verma@example.com", "role": "user" },
+  "localStorage": { "skipwait:cookie-consent": "essential" },
+  "routes": [
+    { "method": "GET", "path": "/api/company-referrals/access", "match": "exact", "status": 200, "body": { "verifiedCompanyAccess": true, "workEmailDomain": "acme.com", "companyName": "Acme", "companyInitials": "A" } },
+    { "method": "GET", "path": "/api/company-referrals/9", "match": "exact", "status": 200, "body": { "request": {
+      "id": 9, "title": "Senior Backend Engineer", "targetRoleUrl": "https://www.acme.com/careers/123", "companyDomain": "acme.com",
+      "jobFunction": "Engineering", "candidateMessage": "I have five years of backend experience building payment systems and leading small teams.",
+      "candidateName": null, "attachments": [{ "mimeType": "application/pdf", "fileSize": 245760 }], "status": "pending", "revision": 1,
+      "documentAccessActive": false, "sentViaAssistant": false, "decisionDueAt": null
+    } } },
+    { "method": "GET", "path": "/api/company-referrals/9/fit-packet", "match": "exact", "status": 200, "body": {
+      "requestId": 9, "roleTitle": "Senior Backend Engineer", "companyDomain": "acme.com",
+      "verified": [
+        { "key": "email", "label": "Account email verified" },
+        { "key": "official_link", "label": "Official role link checked" },
+        { "key": "resume_file", "label": "Resume attached (PDF, 240 KB)" },
+        { "key": "note", "label": "Request note included (15 words)" }
+      ],
+      "claimed": [
+        { "key": "note", "label": "The note is the seeker's own words" },
+        { "key": "resume", "label": "What the resume says is the seeker's claim; SkipWait does not verify it" },
+        { "key": "profile", "label": "Stated profile field: Engineering (self-reported)" }
+      ],
+      "match": { "state": "same", "roleFunction": "Engineering", "profileFunctions": ["Engineering"], "label": "Same field: Engineering", "detail": "The role and the seeker's stated profile are both Engineering. This compares the field only, not seniority or skills." },
+      "noScoreNote": "No score, no ranking. SkipWait shows only what it checked and what the seeker stated."
+    } },
+    { "method": "GET", "path": "/api/notifications", "match": "exact", "status": 200, "body": { "notifications": [] } }
+  ],
+  "actions": [{ "waitFor": "button:has-text('Approve referral')" }, { "wait": 300 }]
+}

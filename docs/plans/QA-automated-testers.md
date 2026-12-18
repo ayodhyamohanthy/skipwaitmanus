@@ -24,11 +24,24 @@ platform and raise bugs ... instead of users signing and never coming back".
   rejects `Fixes`/`Closes`/`Resolves` links in the PR body or commits and refuses an unreadable, closed or mismatched
   issue. A merge leaves the issue open and awaiting later matching QA; only that QA may close it or re-dispatch the
   same issue after a matching post-fix failure.
+- **Superseded carriers and fresh rounds (D-548, PICKER-superseded-bug-pr).** A pull request closed as superseded
+  (or whose body, closing note or row report records `Superseded ...`, e.g. `Superseded: PR #2877 ...`) is closed for
+  good: auto-land never selects it and never enables auto-merge on it, a closed-and-reopened pull request is never
+  auto-merged, and the picker never reopens or pushes to the old branch. A bug-issue fix counts as landed through
+  another branch's merged PR only when that PR names the issue or the issue's own superseded note names it; an open
+  superseded PR is never shown as the row's carrier, and the board prints the PR's real state (`open`, `closed`,
+  `closed/reopened`), never the session's report text. When the QA filer's newest comment is `Still failing in ...`
+  and its release descends from that merged fix on the side the fix changed, the issue is re-offered only on the fresh
+  round branch `agent/bug/<n>-r<k>-<slug>` (k = earlier landed `-r` rounds plus one). Pre-fix, unreadable or
+  ambiguous evidence keeps the issue done and awaiting QA.
 - `review-gate.mjs` and `scope-check.mjs` recognize synthetic issue branches before the normal CI checks run, so an
   issue fix cannot bypass path-tier review or the existing scope/claim checks merely because it is not in the static
   assignment registry.
+- Before writing a claim marker for a live bug issue, the claim loop re-reads that issue's state and requires it still
+  open and eligible; an issue closed or relabelled after the open-issue scan is re-picked inside the bounded loop and
+  never claimed (`PICKER-bug-issue-claim-reread`).
 - Tests: complete pagination and fail-closed reads, bug/UX eligibility and deduplication, unified FIFO routing,
-  claim-marker no-double-handout, closed issues, and exact non-closing queue-gate linkage.
+  claim-marker no-double-handout, closed issues, claim-time open re-read, and exact non-closing queue-gate linkage.
 
 ### Issue/fix/run acceptance requirements (D-409, D-412, D-414)
 
@@ -63,6 +76,18 @@ pass/fail plus absent, unrelated, ambiguous and pre-fix QA. Verify automated, AI
 actual coverage; keyed role-level results alone do not certify all three. Source repair and exact-release
 acceptance remain with their legitimate assigned work. This docs-only reconciliation changes no implementation,
 claim, owns or completion status and supplies no new runtime/live proof (D-412).
+
+### D-576 unblock ruling — BUG-2665 post-fix QA failure (December 18, 2026)
+
+`BUG-2665`'s duplicate-dispatch block is cleared (D-576). `PERF-requests-usable` merged as `6906d1615` (PR #2891,
+2026-12-17T13:45:03Z), but the QA filer reported `/requests` still over budget at 390 on releases containing that merge:
+run 50150118050 (`4461798d`, LCP 6172 ms, commit usable 5715 ms), run 50170159608 (`127a2977`, LCP 5128 ms) and run
+50233007217 (API `d5e4f71d` · web `53298aa8`, LCP 8136 ms, commit usable 7600 ms). The table's **Matching post-fix QA
+fails** row applies: correct the same issue through normal ownership and gates on its bug branch
+(`agent/bug/2665-live-qa-network-seeker-requests-lcp-4096-ms-exceeds-4000-ms`, taken over by `Claude Opus 5.5 · b967`
+at `6d294f848`); duplicate suppression applies only while a merged fix awaits matching QA. Only a later matching live
+pass closes the issue (D-409). `PICKER-bug-post-fix-failure` (PR #3015, D-548) remains the automatic fresh-round
+re-offer carrier. No dependency, switch, price, legal, login, identity, privacy, money or CI change.
 
 ## QA-ai-explorer (Tier 3, no repo code required)
 
@@ -271,3 +296,5 @@ Historical CI snapshot [run 47622710116](https://github.com/ayodhyamohanthy/skip
 - Dec 9 2026, Claude Code: `QA-ai-explorer` done. The schedule readback that was parked at the owner was read from a Claude Code session (`list_triggers`): routine "SkipWait daily QA explorer" is enabled, runs daily at 02:41 UTC, and its prompt carries the D-414 (6) limit of two ux-gap issues a day. Its Dec 9 run (02:41-02:50 UTC) succeeded and filed issues #2381, #2382, #2386 and #2387, labelled `ai-tester`. A second, older routine, "SkipWait daily AI tester" (daily 08:17 UTC), also files `ai-tester` issues; both search for duplicates first.
 - BUG2661: fix built — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 2839 — 2026-12-17 — branch agent/bug/2661-live-qa-network-public-explore-lcp-4408-ms-exceeds-4000-ms — /explore's AskDrawer and useAskComposer now load in a lazy ExploreAskDrawer chunk instead of Explore's static graph (Explore.tsx keeps the drawer API via a small ref/prop handoff; the composer's first-open behavior is unchanged). Production build explore.html preloads dropped 39 → 20 modules (60.9 → 21.4 KB Brotli/gzip; useAskComposer 22 KB-gzip and its drawer deps gone from first paint). Local slow-4G A/B on a production build, 390px, Brotli assets: baseline runs 4388/4320 ms serving the landing index.html and 3444/3396 ms serving explore.html; after 3188/3172 ms serving explore.html. Focused explore + drawer tests 56/56 plus the new static lazy-graph pin pass; check, token audit, migration lint, deploy triggers and build pass. Required CI, deploy and a matching live network-public QA run remain; #2661 stays open (D-409 refs only). Update — Claude Opus 5.5 · 6381 — 2026-12-17: merged current main and resolved the duplicate to main's implementation; the same lazy ExploreAskDrawer fix is already on main via PR #2877 (merge c3254be37). This branch keeps the regression pin and this QA record; live network-public QA still needed.
 - BUG2843: already fixed on main — DeepSeek V4.1 Flash 1214 · 64b9 — 2026-12-17 — branch agent/bug/2843-main-red-outcome-counts-test-fails-after-the-seo-company-door-release — PR #2856 (`d2b77b7e9`, SEO-door stub for `companyOutcomes.test.tsx`) and PR #2859 (`45e94e29e`, install-bar journey) merged 11:25Z/11:53Z; no duplicate fix. Verified on main `20ab0012`: `client/src/pages/explore/companyOutcomes.test.tsx` 9/9 pass; main CI run 50111295479 on `39031eba` green including all three unit shards and e2e journeys. Issue #2843 stays open awaiting a matching post-fix live QA run (D-409).
+- BUG3150: fix built — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · ea00 — 2026-12-18 — [PR #3165](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3165) (`agent/bug/3150-auto-land-never-merges-a-green-pr-whose-first-mergeability-read-is-unknown-cloud`); reproduced twice before editing (auto-merge 422 after an `u
+- BUG2665: fix built — Claude Opus 5.5 · b967 — 2026-12-18 — [PR #3271](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3271) (`agent/bug/2665-live-qa-network-seeker-requests-lcp-4096-ms-exceeds-4000-ms`); D-576 cleared the duplicate block, so this is normal bug work. index.html now starts `/requests`' three reads (mine, open-referral interests, Skippy access) at HTML parse when signed in; the fetchers take each early answer once; 8 new tests (5 red-first), 64 files / 590 focused tests pass. Paired local slow-4G A/B (390): LCP 3,984 → 3,434 ms and commit usable 3,780 → 3,441 ms in two after-runs, 4/4 GREEN ([evidence](../qa/bug-2665-requests-reads.md)). Required CI green on `80dfb2054`; landing and a matching live QA run remain unverified; #2665 stays open for the QA filer.nknown` first read), then auto-land re-reads once and merges immediately over REST only when the fresh read is clean, open, unmerged, on the same head SHA and not a draft; red-first `scripts/autoLand.test.ts` 30/30 plus check, token audit, migration lint, deploy triggers and build pass; required CI, merge and matching post-fix QA remain unverified; #3150 stays open.

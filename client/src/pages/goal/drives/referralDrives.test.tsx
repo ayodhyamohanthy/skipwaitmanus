@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // DRIVE-ui (D-177, D-476): fictional fixtures only. /drive/:driveSlug shows a verified employee's
-// 30-day drive; /drives/new is the referrer composer. The shared switch stays false until release.
+// 30-day drive; /drives/new is the referrer composer. The shared switch ships on (rollback: false).
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -51,7 +51,7 @@ type Route = (input: RequestInfo | URL, init?: RequestInit) => Response | Promis
 let routes: Record<string, Route>;
 let fetchMock: ReturnType<typeof vi.fn>;
 const json = (body: unknown, status = 200): Route => () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-const driveKey = `/api/referral-drives/${SLUG}`;
+const driveKey = `/api/drives/${SLUG}`;
 
 function mountDrive() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
