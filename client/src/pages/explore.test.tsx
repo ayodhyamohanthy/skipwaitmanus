@@ -54,6 +54,15 @@ const company = (slug: string, openToReferrals = true): PublicCompany => {
 };
 const directoryOf = (companies: PublicCompany[]): CompanyDirectoryResponse => ({ companies, openCount: companies.filter(item => item.openToReferrals).length });
 const ALL_OPEN = directoryOf(LAUNCH_COMPANY_SEED.map(seed => company(seed.slug)));
+// EXPLORE-directory-chunk (D-590): a realistic long directory; five companies are Design so a
+// function filter can show a short result whole, the rest Engineering.
+const chunkedDirectory = (count = 60): CompanyDirectoryResponse => directoryOf(Array.from({ length: count }, (_, index) => {
+  const number = String(index + 1).padStart(2, "0");
+  return {
+    slug: `chunk-${number}`, name: `Company ${number}`, initials: `C${number}`, industry: "Software", location: "Remote",
+    functions: [index < 5 ? "Design" : "Engineering"], blurb: "A chunked company.", domains: [`chunk-${number}.com`], openToReferrals: true,
+  };
+}));
 const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, url: "", json: async () => body });
 // D-022: one posted role as the public contract serves it. The company page's
 // openings section reads /api/companies/:slug/opportunities, so the stub must
@@ -220,6 +229,74 @@ describe("Find a referral directory", () => {
     expect(screen.getAllByRole("button", { name: /^Product$/ })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "All companies" }));
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^5 companies$/);
+  });
+
+  it("shows the directory 24 rows at a time with Show more companies and keeps the full count (D-590)", async () => {
+    stubDirectory(chunkedDirectory(60));
+    renderWithQuery(<Explore />);
+    expect((await screen.findByTestId("goal-directory-summary")).textContent).toMatch(/^60 companies$/);
+    const list = screen.getByRole("list", { name: "Companies" });
+    expect(within(list).getAllByRole("link")).toHaveLength(24);
+    expect(within(list).getAllByRole("link")[0].querySelector("[class*=\"grid-area:name\"]")?.textContent).toBe("Company 01");
+    expect(within(list).getAllByRole("link")[23].querySelector("[class*=\"grid-area:name\"]")?.textContent).toBe("Company 24");
+    const more = screen.getByRole("button", { name: "Show more companies" });
+    fireEvent.click(more);
+    expect(within(list).getAllByRole("link")).toHaveLength(48);
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^60 companies$/);
+    fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
+    expect(within(list).getAllByRole("link")).toHaveLength(60);
+    expect(screen.queryByRole("button", { name: "Show more companies" })).toBeNull();
+    expect(within(list).getAllByRole("link")[59].querySelector("[class*=\"grid-area:name\"]")?.textContent).toBe("Company 60");
+  });
+
+  it("reveals every company through repeated clicks and never drops the full count", async () => {
+    stubDirectory(chunkedDirectory(60));
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const list = screen.getByRole("list", { name: "Companies" });
+    let clicks = 0;
+    while (screen.queryByRole("button", { name: "Show more companies" })) {
+      fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
+      clicks += 1;
+      expect(clicks).toBeLessThan(10);
+    }
+    expect(clicks).toBe(2);
+    expect(within(list).getAllByRole("link")).toHaveLength(60);
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^60 companies$/);
+  });
+
+  it("resets the visible chunk when the query changes and shows a short result whole", async () => {
+    stubDirectory(chunkedDirectory(60));
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const list = screen.getByRole("list", { name: "Companies" });
+    fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
+    expect(within(list).getAllByRole("link")).toHaveLength(48);
+    const search = screen.getByRole("searchbox", { name: "Search companies" });
+    fireEvent.change(search, { target: { value: "Company 0" } });
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^9 companies$/);
+    expect(within(list).getAllByRole("link")).toHaveLength(9);
+    expect(screen.queryByRole("button", { name: "Show more companies" })).toBeNull();
+    fireEvent.change(search, { target: { value: "" } });
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^60 companies$/);
+    expect(within(list).getAllByRole("link")).toHaveLength(24);
+    expect(screen.getByRole("button", { name: "Show more companies" })).toBeTruthy();
+  });
+
+  it("resets the visible chunk when a function filter narrows to five matches", async () => {
+    stubDirectory(chunkedDirectory(60));
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const list = screen.getByRole("list", { name: "Companies" });
+    fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
+    expect(within(list).getAllByRole("link")).toHaveLength(48);
+    fireEvent.click(screen.getByRole("button", { name: "Design" }));
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^5 companies$/);
+    expect(within(list).getAllByRole("link")).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: "Show more companies" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "All companies" }));
+    expect(within(list).getAllByRole("link")).toHaveLength(24);
+    expect(screen.getByRole("button", { name: "Show more companies" })).toBeTruthy();
   });
 
   it("shows a loading skeleton, then an honest error with Try again that recovers", async () => {

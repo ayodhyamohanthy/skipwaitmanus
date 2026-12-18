@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCompany } from "@shared/companies";
 import { TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
-import { companyMatches, directorySummary, filterCompanies, linkHint, roleTitleFromUrl } from "./findModel";
+import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, linkHint, roleTitleFromUrl, visibleDirectoryChunk } from "./findModel";
 
 const company = (name: string, over: Partial<Pick<PublicCompany, "openToReferrals" | "functions" | "domains" | "industry">> = {}): PublicCompany => ({
   slug: name.toLowerCase().replace(/\s+/g, "-"),
@@ -43,6 +43,16 @@ describe("find-a-referral directory", () => {
   it("counts the companies shown, with no availability count (D-176)", () => {
     expect(directorySummary([alpha, beta, gamma])).toEqual({ total: 3 });
     expect(directorySummary([])).toEqual({ total: 0 });
+  });
+
+  it("chunks the directory 24 rows at a time without changing order", () => {
+    const listed = Array.from({ length: 60 }, (_, index) => company(`Company ${String(index + 1).padStart(2, "0")}`));
+    expect(DIRECTORY_CHUNK_SIZE).toBe(24);
+    expect(visibleDirectoryChunk(listed, DIRECTORY_CHUNK_SIZE).map(item => item.name)).toEqual(listed.slice(0, 24).map(item => item.name));
+    expect(visibleDirectoryChunk(listed, DIRECTORY_CHUNK_SIZE * 2)).toHaveLength(48);
+    expect(visibleDirectoryChunk(listed, 200)).toEqual(listed);
+    expect(visibleDirectoryChunk([alpha, beta, gamma], DIRECTORY_CHUNK_SIZE)).toEqual([alpha, beta, gamma]);
+    expect(visibleDirectoryChunk([], DIRECTORY_CHUNK_SIZE)).toEqual([]);
   });
 });
 

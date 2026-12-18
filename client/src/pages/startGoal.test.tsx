@@ -10,7 +10,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Onboarding from "./Onboarding";
 import { saveReferralDraft, clearReferralDraft, readReferralDraft } from "@/lib/pwaContinuity";
-import { TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
+import { normalizeTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 
 const { authState, go } = vi.hoisted(() => ({
   authState: { isSignedIn: true },
@@ -114,6 +114,30 @@ describe("goal start", () => {
     expect(localStorage.getItem("bridge-target-url")).toBe(VALID_URL);
     expect(readReferralDraft()?.targetUrl).toBe(VALID_URL);
     expect(JSON.parse(localStorage.getItem("bridge-company-confirmation") || "{}")).toEqual({ canonicalUrl: VALID_URL, confirmedDomain: "quillmint.com" });
+    expect(go).toHaveBeenCalledWith("/request");
+  });
+
+  it("offers a hosted link's tenant as a prefilled suggestion and confirms it in one tap (BUG-3329)", async () => {
+    const workday = "https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/Senior-Engineer_JR1";
+    const canonical = normalizeTargetRoleUrl(workday);
+    stubFetch((url) => {
+      if (url.includes("/api/job-link/preview")) return {
+        canonicalUrl: canonical, status: "unreachable", employerConfidence: "unreachable", fetched: false,
+        reason: "We couldn't read this link", recoveryAction: "Choose the company that posted it.",
+        companySuggestion: { name: "NVIDIA", domain: "nvidia.com" },
+      };
+      return {};
+    });
+    render(<Onboarding />);
+    typeUrl(workday);
+    expect(await screen.findByText(/We couldn't read this link\. Is this NVIDIA\?/)).toBeTruthy();
+    const domain = screen.getByLabelText(/Company domain/i) as HTMLInputElement;
+    expect(domain.value).toBe("nvidia.com");
+    expect(screen.getByText(/Suggested from the company named in the link\. Change it if this isn't NVIDIA\./)).toBeTruthy();
+    const commit = screen.getByRole("button", { name: /Continue/ });
+    await waitFor(() => expect(commit.getAttribute("aria-disabled")).toBeNull());
+    fireEvent.click(commit);
+    expect(JSON.parse(localStorage.getItem("bridge-company-confirmation") || "{}")).toEqual({ canonicalUrl: canonical, confirmedDomain: "nvidia.com" });
     expect(go).toHaveBeenCalledWith("/request");
   });
 

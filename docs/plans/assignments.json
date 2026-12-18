@@ -8680,11 +8680,11 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
       "status": "todo",
-      "syncedTo": "D-438",
+      "syncedTo": "D-596",
       "epic": "ROADMAP",
       "tier": 1,
       "lane": "seeker-wait-backend",
-      "branch": "agent/queue/seeker-wait-backend",
+      "branch": "agent/queue/seeker-wait-backend-complete-20261218",
       "dependsOn": [
         "SEEKER-wait-contracts",
         "SEEKER-wait-index-migration"
@@ -8704,7 +8704,7 @@
         "docs/plans/SEEKER-wait-expectation.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Read-only source/routes; own-request scope before aggregation; admin matured denominator includes unanswered requests. No lifecycle/money/provider writes, no legacy baseline/signal changes. Real MySQL and bounded query-plan proof; switch stays off."
+      "note": "Read-only source/routes; own-request scope before aggregation; admin matured denominator includes unanswered requests. No lifecycle/money/provider writes, no legacy baseline/signal changes. Real MySQL and bounded query-plan proof; switch stays off. Re-carriered 18 Dec 2026 (DeepSeek V4.1 Flash · 098b during the SEEKER-wait-expectation release build, D-596): PR #2165 from the old branch merged only server/companyResponseTime.ts and its pure-builder test, so server/companyResponseTimeSource.ts, server/companyResponseTimeRoutes.ts, server/companyResponseTimeRoutes.test.ts, the route mount in server/_core/index.ts and e2e/company-response-time.e2e.ts are still entirely absent (not on main, any remote ref or GitHub code search). Fresh carrier builds the missing source reader, authorized company/request/admin routes and mount, focused tests and the composed real-MySQL e2e per packet §4/§7; switch stays off until the SEEKER-wait-expectation release runs the proof."
     },
     {
       "id": "SEEKER-wait-ui",
@@ -8752,11 +8752,11 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
       "status": "todo",
-      "syncedTo": "D-537",
+      "syncedTo": "D-596",
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-expectation",
-      "branch": "agent/queue/seeker-wait-expectation",
+      "branch": "agent/queue/seeker-wait-expectation-release-20261218",
       "dependsOn": [
         "SEEKER-wait-backend",
         "SEEKER-wait-ui"
@@ -8776,7 +8776,7 @@
         "docs/plans/SEEKER-wait-expectation.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained release, not planning-only done. Shared switch off until child/real-MySQL/query-plan proof, audience journeys and 1280/390/320 captures; exact CI, canonical/seven-light acceptance and 24h watch. No sparse figures or per-referrer signals. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "Retained release, not planning-only done. Shared switch off until child/real-MySQL/query-plan proof, audience journeys and 1280/390/320 captures; exact CI, canonical/seven-light acceptance and 24h watch. No sparse figures or per-referrer signals. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-596 CEO review (18 Dec): PR #2746 from the old branch was docs-only yet made the picker count this release row done while COMPANY_RESPONSE_TIME_ENABLED=false; re-carriered for D-373 (6) to agent/queue/seeker-wait-expectation-release-20261218 (status todo). Run the packet §9 composed real-MySQL e2e, both privacy floors and canonical alias handling, 1280/390/320 signed-in journeys and captures, exact required CI/seven lights and live readback, then flip only COMPANY_RESPONSE_TIME_ENABLED=true (false rollback) and record the 24 h watch; no sparse figures or per-referrer signals."
     },
     {
       "id": "I18N-hindi",
@@ -25956,7 +25956,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QA-live-settle-budget.md",
       "syncedTo": "D-591",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -25971,7 +25971,7 @@
         "docs/plans/QA-live-settle-budget.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-591 CEO review (live QA, D-409): QA-live-deploy-settle (PR #3301, merge b33402b46) added a 15-minute wait (scripts/liveQaWaitForDeploys.mjs WAIT_MAX_MS) inside the live-qa job (timeout-minutes: 20) and the a11y job (25). On 18 Dec three workflow_run live-qa runs were cancelled in Sign in and capture after the wait hit its bound (50307988622 wait 15m04s filed #3304; 50313529921 wait 15m06s; 50331627626 wait 15m05s filed #3322), and the bound log says 'still active after 15 min ...; proceeding' so capture starts during active deploys (the #3278 mixed-rollout race). Successful live-qa runs took 4-7 min total (capture 2-5 min plus ~1 min setup) so 15+1+5=21>20; an a11y scan measured 10 min so 15+1+10=26>25. Raise both job timeouts to at least 30 (or pick a wait bound with the same measured margin), gate Sign in and capture and the a11y scan on a settled result from the wait script and skip capture cleanly when a deploy is still active at the bound (a read failure may proceed), and gate the always() File bugs for failures step on job.status != 'cancelled' so a cancelled job never creates or comments the run:no-summary issue. Red-first workflow pins in scripts/liveQaWaitForDeploys.test.ts; after merge prove a busy-main live QA run completes and no new run:no-summary issue is filed. No product, route, copy, schema, switch, env key, dependency, price, money, login, identity, privacy or legal change; #3322 self-closes on the next passing run."
+      "note": "D-591 CEO review (live QA, D-409): QA-live-deploy-settle (PR #3301, merge b33402b46) added a 15-minute wait (scripts/liveQaWaitForDeploys.mjs WAIT_MAX_MS) inside the live-qa job (timeout-minutes: 20) and the a11y job (25). On 18 Dec three workflow_run live-qa runs were cancelled in Sign in and capture after the wait hit its bound (50307988622 wait 15m04s filed #3304; 50313529921 wait 15m06s; 50331627626 wait 15m05s filed #3322), and the bound log says 'still active after 15 min ...; proceeding' so capture starts during active deploys (the #3278 mixed-rollout race). Successful live-qa runs took 4-7 min total (capture 2-5 min plus ~1 min setup) so 15+1+5=21>20; an a11y scan measured 10 min so 15+1+10=26>25. Raise both job timeouts to at least 30 (or pick a wait bound with the same measured margin), gate Sign in and capture and the a11y scan on a settled result from the wait script and skip capture cleanly when a deploy is still active at the bound (a read failure may proceed), and gate the always() File bugs for failures step on job.status != 'cancelled' so a cancelled job never creates or comments the run:no-summary issue. Red-first workflow pins in scripts/liveQaWaitForDeploys.test.ts; after merge prove a busy-main live QA run completes and no new run:no-summary issue is filed. No product, route, copy, schema, switch, env key, dependency, price, money, login, identity, privacy or legal change; #3322 self-closes on the next passing run. Built c2d56fa2c/ed4cec6ae/41df65ad1: live-qa timeout 30, a11y timeout 30; settle step id: settle emits settled=false only on timeout (read failure still true) and capture/a11y scan require it; File bugs for failures and File accessibility bugs skip job.status == cancelled; timeout log says skipping capture. Red-first 5 pins, 9/9 focused + 42/42 liveQaSignedIn tests pass; check/token audit/migration lint/deploy triggers/build pass. Live busy-main QA run proof follows landing."
     },
     {
       "row": "ROADMAP",
@@ -26028,7 +26028,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-baseline-sandbox-exclusion.md",
       "syncedTo": "D-593",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -26085,6 +26085,46 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-595 CEO review (issue #1930, D-583, D-594): live GET /api/companies/stripe/jobs syncedAt 2026-12-18T17:00:26Z (after the parser fix merged 16:40 UTC) still returns facets.locations with \"in the US\": 12 and \"in the US, Canada\": 2; catalogSyncStore.ts applyFetch skips re-parsing stored rows when the board answers 304 Not Modified (if (!publication.notModified)), so the parser fix only heals rows when the board content changes. Re-parse stored open rows from rawLocation with the current parseGreenhouseLocation on a not-modified sync, write only changed locations/workMode rows and recompute dedupeKey where locations change; keep the 304 fast path (no board re-read, no close, no dedupe re-plan, lastCount/etag/status unchanged), write chunking and transaction boundary; red-first tests in catalogSyncStore.test.ts and sync.test.ts; live readback of Stripe facets (no \"in the\" label, US and Canada present, ?location=US finds the jobs) before issue #1930 closes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-description-words.md",
+      "syncedTo": "D-597",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-description-words",
+      "title": "A search in your own words answers zero jobs: every title word is required and the description is never read (D-360 (1))",
+      "lane": "search-description-words",
+      "branch": "agent/queue/search-description-words",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-description-words.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-597 CEO review (D-434/D-360): live GET /api/search?q=build+payments+infrastructure and ?q=build+payments answer kind job-title with zero jobs while ?q=payments, ?q=infrastructure and ?q=payments+infrastructure answer 20, 20 and 1, and the owner's own examples product design and ai engineer answer 20. buildJobTitleTermGroups requires every word group in the title (or company name) and no job-title read looks at the description. Answer a description-level query honestly: keep every current answer and its order (exact title first, then directory-first), and when every-word title matching answers nothing, answer from the words that did match below any title match, bounded to stored catalog rows (no new crawl, host, provider or credential). Red-first cases in server/search.test.ts; live readback of the seven strings before the row is done. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REL-release-verify-sitemap-index.md",
+      "syncedTo": "D-598",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REL-release-verify-sitemap-index",
+      "title": "Release verify fails \"no <urlset>\" on /sitemap.xml since the sitemap is a <sitemapindex>: accept a valid index and fail only a missing or foreign child (issue #3348, D-240, D-545)",
+      "lane": "rel-release-verify-sitemap-index",
+      "branch": "agent/queue/rel-release-verify-sitemap-index",
+      "owns": [
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "docs/plans/REL-release-verify-sitemap-index.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-598 CEO review (release verification truth, issue #3348, D-212, D-240, D-409): after PR #2939 (SEARCH-job-pages-pages, D-545, d6ec58745 merged 15:38:42Z) and the deploy-api run 50343618842 for ccdd7b18f completing 17:21:40Z, live GET /sitemap.xml answers a <sitemapindex> listing /sitemap-pages.xml and /sitemap-jobs.xml (both 200 <urlset>, 226 and 19,916 urls) with no <urlset>, while scripts/releaseSmokeCore.mjs checkSitemap (line 132, called from scripts/release-smoke.mjs:96,106) requires /<urlset[\\s>]/ and fails \"no <urlset>\". Release verify runs 50349048050 (17:24:54Z) and 50349767274 (17:28:46Z) failed only that check on web b575df0a3 / API ccdd7b18f, and incident #3348 is open. Accept a <urlset> 200 or a <sitemapindex> 200 listing at least one same-origin child sitemap (<loc> http(s):// ending .xml); fail an index with no child (no child sitemap) or a foreign-host child (foreign sitemap child); keep transport, non-200 handling and the check name /sitemap.xml answers unchanged; keep the single /sitemap.xml fetch (no jobs sitemap fetch). Red-first scripts/releaseSmoke.test.ts cases; after merge the next matching live verify passes and closes #3348 (D-409, D-547; Refs #3348, never a closing keyword). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; the release-verify workflow and settle wait are unchanged."
     }
   ]
 }

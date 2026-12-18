@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// QA-deploy-settle (D-240, D-409, issue #3278): never start live QA while a Deploy API or Deploy Web run on main
-// is still active. A Pages rollout replaces the HTML and its hashed assets; a QA run that overlaps it sees 404
-// chunks and an unmounted app shell (the Account menu is not visible), filing false bugs. The release verifier
-// already refuses to smoke a moving site (D-240); live QA waits for the same settle, bounded, then proceeds.
+// QA-deploy-settle (D-240, D-409, issue #3278, QA-live-settle-budget D-591): never start live QA while a Deploy API
+// or Deploy Web run on main is still active. A Pages rollout replaces the HTML and its hashed assets; a QA run that
+// overlaps it sees 404 chunks and an unmounted app shell (the Account menu is not visible), filing false bugs. Live QA
+// waits for the same settle, bounded, and only captures when it settled (or a read failed); a bound with an active
+// deploy reports settled=false so the workflow skips capture cleanly instead of racing the rollout.
+import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export const DEPLOY_WORKFLOWS = ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"];
@@ -41,8 +43,8 @@ async function fetchDeployRuns(env, fetchImpl) {
 }
 
 /**
- * Polls the deploy workflows until none is active on main, or the bound elapses. A read failure or the bound
- * never blocks the QA run: it logs the reason and proceeds (the run has its own timeout).
+ * Polls the deploy workflows until none is active on main, or the bound elapses. A read failure keeps the run going
+ * (settled=true, as before); a bound with an active deploy returns reason "timeout" so the caller skips capture.
  */
 export async function waitForDeploys(env = process.env, options = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -66,7 +68,7 @@ export async function waitForDeploys(env = process.env, options = {}) {
       return { waited: now() > started, reason: decision.reason };
     }
     if (now() - started >= maxMs) {
-      log(`live-qa deploy settle: still active after ${Math.round(maxMs / 60_000)} min (${decision.reason}); proceeding`);
+      log(`live-qa deploy settle: still active after ${Math.round(maxMs / 60_000)} min (${decision.reason}); skipping capture`);
       return { waited: true, reason: "timeout" };
     }
     log(`live-qa deploy settle: waiting — ${decision.reason}`);
@@ -74,6 +76,14 @@ export async function waitForDeploys(env = process.env, options = {}) {
   }
 }
 
+/** GITHUB_OUTPUT line the workflow gates capture and the a11y scan on: false only when a deploy is still active. */
+export function settleOutput(result) {
+  return `settled=${result?.reason === "timeout" ? "false" : "true"}\n`;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await waitForDeploys();
+  const result = await waitForDeploys();
+  const output = settleOutput(result);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
+  console.log(`live-qa deploy settle: ${output.trim()}`);
 }
