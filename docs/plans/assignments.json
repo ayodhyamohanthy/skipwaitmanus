@@ -1510,10 +1510,58 @@
         "server/companyRegistries.test.ts",
         "docs/plans/JOBS-engine.md"
       ],
-      "note": "Packet docs/plans/JOBS-engine.md §3.18 (D-609). Companies House needs the owner's free key.",
+      "note": "Packet docs/plans/JOBS-engine.md §3.18 (D-609). Companies House needs the owner's free key. The Companies House key is saved on the cloud environment (host api.company-information.service.gov.uk), tested Dec 18.",
       "epic": "JOBS-engine",
       "priority": "P2",
       "priorityBy": "D-609"
+    },
+    {
+      "id": "JOBS-freshness-watchdog",
+      "title": "P0: an hourly freshness watchdog alerts the administrators when the job catalog stops refreshing or a source keeps failing",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-freshness-watchdog",
+      "branch": "agent/queue/jobs-freshness-watchdog",
+      "status": "todo",
+      "syncedTo": "D-611",
+      "dependsOn": [],
+      "owns": [
+        "server/jobFreshnessWatchdog.ts",
+        "server/jobFreshnessWatchdog.test.ts",
+        "server/scheduledJobRegistry.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.19 (D-611).",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-611"
+    },
+    {
+      "id": "JOBS-newest-first",
+      "title": "P0: job lists show the newest jobs first, with each job's posting age; 'Most relevant' stays an option",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-newest-first",
+      "branch": "agent/queue/jobs-newest-first",
+      "status": "todo",
+      "syncedTo": "D-611",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "client/src/pages/jobs/",
+        "client/public/llms.txt",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.20 (D-611). User surface: Gauge 8/8, Agent 4/4, captures at 1280 and 390.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-611"
     },
     {
       "id": "JOBS-filters-company-sort",
@@ -26516,7 +26564,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-revenue-banded.md",
       "syncedTo": "D-604",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
