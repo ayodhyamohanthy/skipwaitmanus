@@ -158,8 +158,8 @@ function CardItem({ card, onSent }: { card: ReferrerSearchCard; onSent: () => vo
   );
 }
 
-export function FindCandidatesEntry({ getToken, className = "" }: { getToken: TokenSource; className?: string }) {
-  if (!REFERRER_SEARCH_ENABLED) return null;
+export function FindCandidatesEntry({ getToken, className = "", available = true }: { getToken: TokenSource; className?: string; available?: boolean }) {
+  if (!REFERRER_SEARCH_ENABLED || available !== true) return null;
   return <SignedInFindCandidatesEntry getToken={getToken} className={className} />;
 }
 

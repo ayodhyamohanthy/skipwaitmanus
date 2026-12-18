@@ -23,6 +23,11 @@ export const JOBS_INDEX_RUN_CHECK_LIMIT = 20;
 export const JOBS_INDEX_CONCURRENCY = 3;
 /** A run starts no new check after this long. */
 export const JOBS_INDEX_RUN_BUDGET_MS = 2 * 60_000;
+/**
+ * D-607: after the usual picks, each run also checks up to this many seed companies whose proven board is recorded
+ * (server/jobsIndexSeedBoards.ts). Their admissions count against JOBS_INDEX_CAP_CEILING, not the ladder step.
+ */
+export const JOBS_INDEX_RECORDED_LANE_LIMIT = 100;
 /** One company's whole proof (every board read) must finish within this, or nothing is written. */
 export const JOBS_INDEX_CANDIDATE_DEADLINE_MS = 45_000;
 /** Search picks from the last 30 days rank first. */

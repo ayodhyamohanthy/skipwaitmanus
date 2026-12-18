@@ -622,7 +622,8 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const packsOnSale = catalog !== null ? catalog.packs.some(pack => pack.available) : true;
   const resolvedTopUpHref = topUpHref(packsOnSale);
   const topUp = null;
-  const context = discoveredCompany ? discoveredCompany.domain : company ? [company.name, roleTitleFromUrl(url)].filter(Boolean).join(" · ") : roleTitleFromUrl(url);
+  const roleTitle = jobSelection?.title.trim() || roleTitleFromUrl(url);
+  const context = discoveredCompany ? discoveredCompany.domain : company ? [company.name, roleTitle].filter(Boolean).join(" · ") : roleTitle;
 
   const contactErrors = REFERRAL_PACKET_ENABLED
     ? referralContactErrors({ contactEmail, contactPhone, contactLinkedIn: contactLinkedin })

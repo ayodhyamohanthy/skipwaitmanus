@@ -185,6 +185,9 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   // (GoalLandingV9), so the snapshot cannot drift from the live page. The motion control renders
   // nothing statically (it stays hidden until the bundle can honour it), and the globe art is not
   // in the initial HTML: it idle-fetches after mount, so the snapshot never carries art bytes.
+  // LANDING-hero-referrer-presence (D-592): effects do not run in this static render, so the hero's
+  // wordmark slot holds its neutral text (no company is named without a verified referrer); the
+  // presence read happens after mount in the browser.
   const ssrPath = locale === "en" ? "/" : locale === "es" ? "/es" : "/pt-br";
   const header = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHeader /></LandingContentProvider></Router>);
   const hero = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHero /></LandingContentProvider></Router>);
