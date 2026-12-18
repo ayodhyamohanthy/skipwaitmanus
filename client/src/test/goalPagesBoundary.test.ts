@@ -112,6 +112,10 @@ const AUDITED: AuditEntry[] = [
   // PUSH-web (D-427/D-435/D-489): the goal Settings device row and success-moment offer,
   // mounted only by the moved goal NotificationsSection (goal settings) and main.tsx.
   { file: "components/push/WebPushControls.tsx", kind: "goal-styled", reason: "PUSH-web (D-427/D-435/D-489) Settings device push row, quiet hours and success-moment offer; goal tokens and settingsParts only, no kit/ui imports; mounted only by the moved goal NotificationsSection" },
+  // WALL-front (D-568 (3)(d), D-569): the public wall's filters and live referral drives.
+  { file: "components/wall-front/wallFront.ts", kind: "behavior-only", reason: "WALL-front (D-568) public wall contracts, filters, JSON-LD and read helpers, no JSX or className" },
+  { file: "components/wall-front/WallFilterBar.tsx", kind: "goal-styled", reason: "WALL-front (D-568) company, role and location filters; GoalField, GoalTextInput and GoalButton with goal tokens only, no kit/ui imports; mounted only by the moved goal /wall" },
+  { file: "components/wall-front/WallDrivesSection.tsx", kind: "goal-styled", reason: "WALL-front (D-568/D-569) live referral drive cards linking to /drive/:driveSlug; GoalButton, GoalVerifiedMark and goal tokens only, no kit/ui imports; mounted only by the moved goal /wall" },
 ];
 
 type Read = (file: string) => string | null;
