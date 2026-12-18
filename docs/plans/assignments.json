@@ -8752,11 +8752,11 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
       "status": "todo",
-      "syncedTo": "D-537",
+      "syncedTo": "D-596",
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-expectation",
-      "branch": "agent/queue/seeker-wait-expectation",
+      "branch": "agent/queue/seeker-wait-expectation-release-20261218",
       "dependsOn": [
         "SEEKER-wait-backend",
         "SEEKER-wait-ui"
@@ -8776,7 +8776,7 @@
         "docs/plans/SEEKER-wait-expectation.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained release, not planning-only done. Shared switch off until child/real-MySQL/query-plan proof, audience journeys and 1280/390/320 captures; exact CI, canonical/seven-light acceptance and 24h watch. No sparse figures or per-referrer signals. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "Retained release, not planning-only done. Shared switch off until child/real-MySQL/query-plan proof, audience journeys and 1280/390/320 captures; exact CI, canonical/seven-light acceptance and 24h watch. No sparse figures or per-referrer signals. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-596 CEO review (18 Dec): PR #2746 from the old branch was docs-only yet made the picker count this release row done while COMPANY_RESPONSE_TIME_ENABLED=false; re-carriered for D-373 (6) to agent/queue/seeker-wait-expectation-release-20261218 (status todo). Run the packet §9 composed real-MySQL e2e, both privacy floors and canonical alias handling, 1280/390/320 signed-in journeys and captures, exact required CI/seven lights and live readback, then flip only COMPANY_RESPONSE_TIME_ENABLED=true (false rollback) and record the 24 h watch; no sparse figures or per-referrer signals."
     },
     {
       "id": "I18N-hindi",
@@ -21023,8 +21023,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-497",
-      "status": "todo",
+      "syncedTo": "D-582",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RSEARCH-referrer-ui",
       "title": "Referrer candidate search: Find candidates with job-fact filters, anonymous cards and Send interest (D-460)",
@@ -21039,7 +21039,7 @@
         "client/src/pages/goal/referrer/findCandidates.test.tsx",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Captures at 390, 320 and 1280; no identity until the seeker accepts. Shows the company's matching opted-in seeker count (3 or more, counts only) on referrer home and in the verify flow, the supply hook (D-460 (4)). D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it."
+      "note": "Captures at 390, 320 and 1280; no identity until the seeker accepts. Shows the company's matching opted-in seeker count (3 or more, counts only) on referrer home and in the verify flow, the supply hook (D-460 (4)). D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it. Mount on referrer home and verify done plus 390/1280 captures completed in RSEARCH-release (e2e/referrer-search-release.e2e.ts, design/goal-ui/captures/rsearch-release/PROOF.md)."
     },
     {
       "id": "RSEARCH-privacy-draft",
@@ -21312,7 +21312,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-526",
+      "syncedTo": "D-582",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-release",
@@ -25848,6 +25848,26 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/P0-greenhouse-metadata-values.md",
+      "syncedTo": "D-594",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "P0-greenhouse-metadata-values",
+      "title": "P0: Greenhouse array/object metadata values fail the board schema (invalid_payload), so 12 company pages stay 503 and catalog sync cannot refresh them (issue #2912)",
+      "lane": "p0-greenhouse-metadata-values",
+      "branch": "agent/queue/p0-greenhouse-metadata-values",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/P0-greenhouse-metadata-values.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Post-landing live readback of SEO-company-fresh-reread (PR #3312, API 443e9dbf5): all 12 issue #2912 slugs still 503 unavailable because catalog.readFresh returns null with invalid_payload. greenhouseBoardResponseSchema allows only string|number|null for metadata[].value; live Greenhouse boards return arrays (cloudflare, databricks) and currency/currency_range objects (deliveroo, datadog, godaddy, verkada). Widening metadata[].value parses all 12 by probe; parseGreenhouseJobs already reads only scalar employment-type metadata. Widen the schema, red-first tests in greenhouse.test.ts, live 200 readback before issue #2912 closes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/COMPANY-reply-signal-sandbox-exclusion.md",
       "syncedTo": "D-582",
       "status": "todo",
@@ -25891,7 +25911,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-review-phone-decision.md",
       "syncedTo": "D-585",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -25931,6 +25951,140 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-588 CEO review (D-173, D-180, D-153): live homepage footer links say \"Credit packs\" and \"Plans and credits\" with summaries \"Credit packs are paused while we update our plans.\" and \"The free monthly allowance, extra referral credits, and what a referral credit buys.\"; /plans title/og:title is \"Plans and credits\" (shared/publicRoutes.ts, client/src/pages/Plans.tsx); /about says \"one-off credit packs are currently paused\". Replace buyer-facing credits/credit packs with referral words (e.g. \"Extra referral requests\", \"Plans and pricing\", \"one-off extra referral requests are currently paused\"), keep the paused-pack truth and internal identifiers, update the pins in scripts/prerenderPublicPages.test.ts and client/src/pages/policyPages.test.tsx red-first, and leave the policy-page meta descriptions (/refunds, /cancellations, /shipping) unchanged. No price, money, legal-text, login, privacy, switch, dependency or route change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-live-settle-budget.md",
+      "syncedTo": "D-591",
+      "status": "done",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "QA-live-settle-budget",
+      "title": "Live QA's 15-minute deploy-settle wait exceeds the live-qa (20 min) and a11y (25 min) job timeouts, cancelling capture on a busy main and filing run:no-summary bug issues (D-409)",
+      "lane": "qa-live-settle-budget",
+      "branch": "agent/queue/qa-live-settle-budget",
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/liveQaWaitForDeploys.mjs",
+        "scripts/liveQaWaitForDeploys.test.ts",
+        "docs/plans/QA-live-settle-budget.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-591 CEO review (live QA, D-409): QA-live-deploy-settle (PR #3301, merge b33402b46) added a 15-minute wait (scripts/liveQaWaitForDeploys.mjs WAIT_MAX_MS) inside the live-qa job (timeout-minutes: 20) and the a11y job (25). On 18 Dec three workflow_run live-qa runs were cancelled in Sign in and capture after the wait hit its bound (50307988622 wait 15m04s filed #3304; 50313529921 wait 15m06s; 50331627626 wait 15m05s filed #3322), and the bound log says 'still active after 15 min ...; proceeding' so capture starts during active deploys (the #3278 mixed-rollout race). Successful live-qa runs took 4-7 min total (capture 2-5 min plus ~1 min setup) so 15+1+5=21>20; an a11y scan measured 10 min so 15+1+10=26>25. Raise both job timeouts to at least 30 (or pick a wait bound with the same measured margin), gate Sign in and capture and the a11y scan on a settled result from the wait script and skip capture cleanly when a deploy is still active at the bound (a read failure may proceed), and gate the always() File bugs for failures step on job.status != 'cancelled' so a cancelled job never creates or comments the run:no-summary issue. Red-first workflow pins in scripts/liveQaWaitForDeploys.test.ts; after merge prove a busy-main live QA run completes and no new run:no-summary issue is filed. No product, route, copy, schema, switch, env key, dependency, price, money, login, identity, privacy or legal change; #3322 self-closes on the next passing run. Built c2d56fa2c/ed4cec6ae/41df65ad1: live-qa timeout 30, a11y timeout 30; settle step id: settle emits settled=false only on timeout (read failure still true) and capture/a11y scan require it; File bugs for failures and File accessibility bugs skip job.status == cancelled; timeout log says skipping capture. Red-first 5 pins, 9/9 focused + 42/42 liveQaSignedIn tests pass; check/token audit/migration lint/deploy triggers/build pass. Live busy-main QA run proof follows landing."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-directory-chunk.md",
+      "syncedTo": "D-590",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "EXPLORE-directory-chunk",
+      "title": "Find a referral: show the company directory 24 at a time with Show more companies so /explore is not a 520-row, 34,728 px phone list (D-414, D-437)",
+      "lane": "explore-directory-chunk",
+      "branch": "agent/queue/explore-directory-chunk",
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/findModel.ts",
+        "client/src/pages/explore/findModel.test.ts",
+        "client/src/pages/explore.test.tsx",
+        "design/goal-ui/captures/explore-directory-chunk/**",
+        "docs/plans/EXPLORE-directory-chunk.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-590 CEO review (seeker journey, Find a referral): live https://skipwait.me/explore on web ed92ea1b2 at 390x844 renders 520 company rows from GET /api/companies (74,491 bytes) in one ul aria-label=Companies: document 34,728 CSS px (41.2 viewport heights), list 33,280 px, 3,406 DOM nodes, How it goes heading at y=34,323; at 1280x900 document 28,232 px, How it goes at y=27,765. Every other long list chunks (/jobs 21 rows + Load more roles; company jobs 50 at a time). Render the filtered directory shown in chunks of 24 with one outline GoalButton Show more companies that reveals the next 24 and disappears when all filtered rows show; summary stays the full filtered total; reset the visible chunk on query or function-filter change; all 520 reachable by repeated clicks; existing filter, drawer, empty, error, offline, cookie placement and list semantics unchanged. Pure DIRECTORY_CHUNK_SIZE/visibleDirectoryChunk in findModel.ts; red-first findModel.test.ts + explore.test.tsx (60-company stub: 24 then 48 then 60, button gone, filter/query reset, existing 5-company case unchanged); 390/1280 captures and receipt in design/goal-ui/captures/explore-directory-chunk/ (390 default document under 5,000 px from 34,728, How it goes within 6,000 px, zero overflow); PR body Gauge 8/8, Agent 4/4, Human; live signed-out desktop/phone check after deploy (D-547). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. Report permitted overlaps (D-309/D-314): Explore.tsx, findModel.ts and explore.test.tsx are shared with landed rows PERF-explore-lcp, SEARCH-universal, LOC-typeahead, AUDIT-first-minute-polish, REACH-ui, COPY-referral-words and FIRSTVISIT-job-link-company."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/LANDING-hero-referrer-presence.md",
+      "syncedTo": "D-592",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "LANDING-hero-referrer-presence",
+      "title": "Landing hero names companies with no verified referrer: rotate only wordmarks whose referrerPresence is present and hold the neutral slot text when none are (issue #3325, D-430, D-153)",
+      "lane": "hero-referrer-presence",
+      "branch": "agent/queue/hero-referrer-presence",
+      "owns": [
+        "server/companyDirectoryRoutes.ts",
+        "server/companyDirectoryRoutes.test.ts",
+        "shared/landingContent.ts",
+        "client/src/pages/goal/home/HeroLogoSlot.tsx",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/GoalLandingV9.test.tsx",
+        "shared/landingGlobalTrust.test.ts",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "client/public/llms.txt",
+        "docs/plans/LANDING-hero-referrer-presence.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-592 CEO review (issue #3325, D-508, D-430, D-153, D-454): live hero rotates stripe/openai/coinbase/pinterest into \"Get referred by people who work at ...\" while all four answer referrerPresence none. Add GET /api/landing/wordmarks (public, cached, four slugs with present booleans from getCompanyDirectoryEntry presence; no person/count/availability; sanitised 503; documented in llms.txt); rotate only present wordmarks and hold the neutral slot text \"the company you want to join\" when none are present or before the read answers; render the landing snapshot with the neutral slot text; update the pins in GoalLandingV9.test.tsx, landingGlobalTrust.test.ts and home.snapshotParity.test.tsx red-first; live readback before issue #3325 closes. Do not change the owner-approved h1Lines wording; a pasted job link keeps its behaviour. No new dependency, paid service, price, money, login, identity, privacy, switch, schema, migration or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-sandbox-exclusion.md",
+      "syncedTo": "D-593",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-sandbox-exclusion",
+      "title": "D-018 admin flow-health baseline counts the sandbox demo referrer as external verified supply: exclude sandbox and operator domains from verified coverage and active external referrers (D-018, D-393, D-593)",
+      "lane": "admin-baseline-sandbox-exclusion",
+      "branch": "agent/queue/admin-baseline-sandbox-exclusion",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-sandbox-exclusion.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-593 CEO review (money and funnel numbers): the D-018 baseline block behind GET /api/admin/flow-health counts the fixed demo referrer referrer@reviewer.skipwait.me (verified at reviewer.skipwait.me by server/_core/reviewerLogin.ts:60) as real supply because server/flowBaseline.ts operatorDomains() lists only skipwait.me and the admin mailbox domain, and shared/flowBaseline.ts isExternalReferrerDomain is exact-match. buildFlowBaseline therefore renders a reviewer.skipwait.me verified-coverage row (one verified/available referrer) and counts the demo referrer claim/approve/pass transitions from live-QA runs (scripts/live-qa-referrer-journey.mjs) in externalReferrers.activeLast7Days/activeInWindow, contradicting the panel copy Operator domains excluded and D-393. Add SANDBOX_DOMAIN to operatorDomains() and filter verified coverage to external domains; keep the FlowBaseline contract, schema, routes and copy unchanged; red-first tests in server/flowBaseline.test.ts; admin readback of GET /api/admin/flow-health after deploy. server/db.ts getReferralFlowHealth coverage map and the switched-off signals in D-582 are unchanged. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-fragments.md",
+      "syncedTo": "D-594",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-fragments",
+      "title": "Finish the Location filter cleanup: split pipe lists, keep Remote-Friendly, drop bracket lists (issue #1930, D-153)",
+      "lane": "jobs-1930-location-fragments",
+      "branch": "agent/queue/jobs-1930-location-fragments",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/JOBS-1930-location-fragments.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-594 CEO review (issue #1930): after PR #3318 fixed only the in/from qualifier, live GET /api/jobs/results (19,927 jobs) facets.locations still has 1,345 labels including CA | New York City (280), CA | Seattle (61), (United States | Canada) (37), WA | New York City (36), NS Only) (36), Friendly (Travel-Required) | San Francisco (28), AU: Melbourne: (260 Burwood Rd) (25); Anthropic's 41 facets carry 8 broken labels; 250 sampled jobs across offsets 0/500/5000/10000/15000 had 16 (6.4%) with a broken label; Xero splits UK: Manchester (Landmark, St Peter's Square, 1 Oxford St) into three fragments and turns UK: London Remote Worker into UK: London   Worker. Fix server/jobSources/greenhouse.ts parseGreenhouseLocation per the packet: treat | as a location-list separator (top level and inside parentheses), treat a Remote-Friendly phrase (with any adjoining parenthesised qualifier) as the work-mode phrase instead of stripping remote inside the compound, never split commas inside parentheses, drop a parenthesised region-code list after a place; keep every current fixture unchanged; red-first server/jobSources/greenhouse.test.ts with the live strings; live readback of Anthropic company jobs and global facets after deploy and the affected boards' next sync (D-547; PR body Refs #1930, never a closing keyword). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-reparse.md",
+      "syncedTo": "D-595",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-reparse",
+      "title": "Stored catalog rows keep old parsed locations when a board answers 304 Not Modified: re-parse stored rows from rawLocation on a not-modified sync so the fixed Location labels heal (issue #1930, D-583, D-594)",
+      "lane": "jobs-1930-location-reparse",
+      "branch": "agent/queue/jobs-1930-location-reparse",
+      "owns": [
+        "server/jobSources/catalogSyncStore.ts",
+        "server/jobSources/catalogSyncStore.test.ts",
+        "server/jobSources/sync.ts",
+        "server/jobSources/sync.test.ts",
+        "docs/plans/JOBS-1930-location-reparse.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-595 CEO review (issue #1930, D-583, D-594): live GET /api/companies/stripe/jobs syncedAt 2026-12-18T17:00:26Z (after the parser fix merged 16:40 UTC) still returns facets.locations with \"in the US\": 12 and \"in the US, Canada\": 2; catalogSyncStore.ts applyFetch skips re-parsing stored rows when the board answers 304 Not Modified (if (!publication.notModified)), so the parser fix only heals rows when the board content changes. Re-parse stored open rows from rawLocation with the current parseGreenhouseLocation on a not-modified sync, write only changed locations/workMode rows and recompute dedupeKey where locations change; keep the 304 fast path (no board re-read, no close, no dedupe re-plan, lastCount/etag/status unchanged), write chunking and transaction boundary; red-first tests in catalogSyncStore.test.ts and sync.test.ts; live readback of Stripe facets (no \"in the\" label, US and Canada present, ?location=US finds the jobs) before issue #1930 closes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
     }
   ]
 }

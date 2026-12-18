@@ -13,6 +13,7 @@ import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { ReferrerDmKit } from "@/components/referrer-home/ReferrerDmKit";
 import { OpenCandidates } from "@/components/referrer-home/OpenCandidates";
 import { WallCareersPicksPanel } from "@/components/wall-picks/WallCareersPicksPanel";
+import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
@@ -354,6 +355,9 @@ export default function GoalReferrerHome() {
                 <OpenCandidates companyDomain={home.data.access.domain} companyName={company?.name ?? home.data.access.companyName ?? ""} />
               </div>
             ) : null}
+            {/* RSEARCH-release (D-460/D-526): supply hook and entry to candidate search; hidden while the switch is off.
+                Kept below the request list and capacity anchors so the phone performance-budget readiness anchors stay unchanged. */}
+            <FindCandidatesEntry className="mt-6" getToken={getToken} />
           </>
         )}
       </div>
