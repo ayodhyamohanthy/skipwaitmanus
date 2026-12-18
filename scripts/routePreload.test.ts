@@ -260,13 +260,16 @@ describe("ROUTE_SHELL_MODULES", () => {
   const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client", file), "utf8");
   const app = read("src/App.tsx");
 
-  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in and /requests, none of them an indexable public route", () => {
+  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in, /requests and the reproduced employer routes, none of them an indexable public route", () => {
     expect(ROUTE_SHELL_MODULES).toEqual({
       "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
       "/referrer-home": ["src/pages/ReferrerHome.tsx"],
       "/sign-in": ["src/pages/SignIn.tsx"],
       "/requests": ["src/pages/MyRequests.tsx"],
       "/referrer/impact": ["src/pages/ReferrerImpact.tsx", "src/pages/goal/referrer/GoalReferrerImpact.tsx"],
+      "/employer/talent": ["src/pages/TalentDiscovery.tsx", "src/pages/goal/employer-talent/GoalEmployerTalent.tsx"],
+      "/employer/billing": ["src/pages/EmployerBilling.tsx", "src/pages/goal/employer-billing/GoalEmployerBilling.tsx"],
+      "/post-opportunity": ["src/pages/PostOpportunity.tsx", "src/pages/goal/post-opportunity/GoalPostOpportunity.tsx"],
     });
     // QUALITY-public-agent-read: /sign-in has an entry-side route entry now, but it is never listed
     // in the indexable PUBLIC_ROUTES (nor in the sitemap), so a shell route still has no snapshot to collide with.
@@ -287,6 +290,15 @@ describe("ROUTE_SHELL_MODULES", () => {
     expect(app).toMatch(/const ReferrerImpact = lazy\(\(\) => import\("\.\/pages\/ReferrerImpact"\)\)/);
     expect(app).toMatch(/<Route path="\/referrer\/impact">\s*<AppShell><ReferrerImpact \/><\/AppShell>/);
     expect(read("src/pages/ReferrerImpact.tsx")).toMatch(/const GoalReferrerImpact = lazy\(\(\) => import\("\.\/goal\/referrer\/GoalReferrerImpact"\)\)/);
+    expect(app).toMatch(/const TalentDiscovery = lazy\(\(\) => import\("\.\/pages\/TalentDiscovery"\)\)/);
+    expect(app).toMatch(/<Route path="\/employer\/talent" component=\{TalentDiscovery\} \/>/);
+    expect(read("src/pages/TalentDiscovery.tsx")).toMatch(/const GoalEmployerTalent = lazy\(\(\) => import\("\.\/goal\/employer-talent\/GoalEmployerTalent"\)\)/);
+    expect(app).toMatch(/const EmployerBilling = lazy\(\(\) => import\("\.\/pages\/EmployerBilling"\)\)/);
+    expect(app).toMatch(/<Route path="\/employer\/billing" component=\{EmployerBilling\} \/>/);
+    expect(read("src/pages/EmployerBilling.tsx")).toMatch(/const GoalEmployerBilling = lazy\(\(\) => import\("\.\/goal\/employer-billing\/GoalEmployerBilling"\)\)/);
+    expect(app).toMatch(/const PostOpportunity = lazy\(\(\) => import\("\.\/pages\/PostOpportunity"\)\)/);
+    expect(app).toMatch(/<Route path="\/post-opportunity" component=\{PostOpportunity\} \/>/);
+    expect(read("src/pages/PostOpportunity.tsx")).toMatch(/const GoalPostOpportunity = lazy\(\(\) => import\("\.\/goal\/post-opportunity\/GoalPostOpportunity"\)\)/);
   });
 });
 

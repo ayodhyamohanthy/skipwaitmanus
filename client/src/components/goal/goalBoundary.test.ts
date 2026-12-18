@@ -14,6 +14,8 @@ const ALLOWLIST = /components[\\/]goal[\\/]|pages[\\/]goal[\\/]|pages[\\/]Compon
 const MOVED_SURFACES = new Set(["components/AppShell.tsx", "pages/MyRequests.tsx", "pages/AskInviteLink.tsx", "components/requests/AskInviteSheet.tsx", "pages/Explore.tsx", "pages/explore/AskDrawer.tsx", "pages/explore/CompanyJobs.tsx", "pages/explore/ReasonsCoach.tsx", "pages/MyCompanyInbox.tsx", "pages/ExploreCompany.tsx", "pages/explore/useAskComposer.tsx", "pages/Ask.tsx", "pages/conversation/SeekerConversation.tsx", "pages/conversation/ReferrerConversation.tsx", "components/requests/askView.ts", "components/ask/PinnedWorkPicker.tsx", "components/demand/CompanyDemandLine.tsx", "components/demand/CompanyDemandList.tsx", "components/AccountMenu.tsx"]); // W0: the app shell; W1: My asks, referral queue, then Find a referral (page + drawer); task 13: the pinned-work picker, new and goal-native (rendered only by the migrated composer and its drawer) // W0: the app shell; W1: My asks, then Find a referral (page + drawer) // D-326: the demand line and list, new and goal-native (rendered only by D-086.mount on the already-moved Explore pages) // D-333 / D-093.menu: the moved account menu now imports the goal language picker.
 // PITCH-ui (D-476, D-477): new goal-native pitch builder, mounted only by the moved AskDrawer and Ask pages; switch PITCH_BUILDER_ENABLED off.
 MOVED_SURFACES.add("components/ask/PitchBuilder.tsx");
+// PREP-ui-release (D-476): the optional three-bullet interview prep note, new and goal-native, mounted only by the moved referrer conversation.
+MOVED_SURFACES.add("components/referrer/InsiderPrepNoteCard.tsx");
 // D-193: new goal-native consent control, mounted only by the moved MyRequests page.
 MOVED_SURFACES.add("components/requests/ReconfirmRequest.tsx");
 // D-332: retained request states use goal primitives, mounted only by the moved GoalLanded page.
@@ -121,6 +123,9 @@ MOVED_SURFACES.add("components/referrer-record/ReferrerRecordSections.tsx");
 // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match, new and goal-native,
 // mounted only by the claimed review card.
 MOVED_SURFACES.add("components/referrer-review/FitPacket.tsx");
+// VOUCH-ui (D-572): the shared referrer evidence section, new and goal-native, mounted only by the
+// claimed review card and the moved referral queue detail behind VOUCH_EVIDENCE_ENABLED.
+MOVED_SURFACES.add("components/referrer-review/VouchEvidence.tsx");
 // GIVING-card (D-557): the opt-in public giving card, owner settings and share line, new and
 // goal-native (Goal primitives and goal tokens only), mounted by the moved link, profile,
 // conversation and referrer-impact pages.
@@ -139,6 +144,14 @@ MOVED_SURFACES.add("components/pitch-card/PitchCardFields.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallCareersPicksPanel.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallPolicyGate.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallCareerJobRow.tsx");
+// D-057-referrer-continuity.ui: the private record, personal-login sheet, employment sheet, account panel
+// and purpose-bound password setter, new and goal-native (Goal primitives and goal tokens only), mounted
+// only by the moved AccountSection, GoalReferrerImpact and GoalResetPassword pages; both switches off.
+MOVED_SURFACES.add("components/continuity/PrivateReferrerHistory.tsx");
+MOVED_SURFACES.add("components/continuity/PersonalLoginSheet.tsx");
+MOVED_SURFACES.add("components/continuity/EmploymentSheet.tsx");
+MOVED_SURFACES.add("components/continuity/ReferrerContinuityPanel.tsx");
+MOVED_SURFACES.add("components/continuity/LinkPersonalPassword.tsx");
 // RSEARCH-seeker-ui (D-460/D-475): new goal-native find-me opt-in and interests list, mounted only by
 // FindMeToggle in the moved goal settings PrivacySection.
 MOVED_SURFACES.add("components/offers/FindMeOptIn.tsx");

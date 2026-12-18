@@ -77,6 +77,7 @@ export default function CompanyAskDrawer({ company, open, request, onOpenChange 
       reasonsError={composer.reasonsError}
       contact={composer.contact}
       work={composer.work}
+      evidence={composer.evidence}
       watch={composer.watch}
       cost={composer.cost}
       costRetry={composer.costRetry}

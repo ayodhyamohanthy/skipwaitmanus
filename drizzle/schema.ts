@@ -959,6 +959,66 @@ export const seekerAlertDigestReceipts = mysqlTable("seekerAlertDigestReceipts",
   uniqueIndex("seekerAlertDigestReceipts_person_day_uq").on(table.canonicalPersonId, table.utcDay),
 ]);
 
+// ALERTS-channels (0172, D-571): one encrypted non-email alert destination per canonical person
+// and the per-person, per-UTC-day delivery ledger. Exact migrated binary text types, caller-supplied
+// timestamps, no database defaults for status or time. Never stores a plaintext webhook URL or phone.
+const alertChannelText = customType<{ data: string; driverData: string; config: { length: 120 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const alertChannelAsciiChar = customType<{ data: string; driverData: string; config: { length: 10 | 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const alertChannelKind = customType<{ data: "slack" | "teams" | "whatsapp"; driverData: string }>({
+  dataType: () => "enum('slack','teams','whatsapp') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+const alertChannelDeliveryState = customType<{ data: "leased" | "sent" | "failed" | "unknown"; driverData: string }>({
+  dataType: () => "enum('leased','sent','failed','unknown') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+
+export const alertChannelDestinations = mysqlTable("alertChannelDestinations", {
+  id: int("id").autoincrement().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  userId: int("userId").notNull(),
+  channel: alertChannelKind("channel").notNull(),
+  destinationCiphertext: text("destinationCiphertext").notNull(),
+  destinationLookup: alertChannelAsciiChar("destinationLookup", { length: 64 }).notNull(),
+  destinationHint: alertChannelText("destinationHint", { length: 120 }).notNull(),
+  isActive: boolean("isActive").default(true).notNull(),
+  verifiedAt: datetime("verifiedAt", { fsp: 3 }),
+  verificationCodeHash: alertChannelAsciiChar("verificationCodeHash", { length: 64 }),
+  verificationExpiresAt: datetime("verificationExpiresAt", { fsp: 3 }),
+  verificationAttempts: int("verificationAttempts").default(0).notNull(),
+  verificationSentAt: datetime("verificationSentAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("alertChannelDestinations_person_uq").on(table.canonicalPersonId),
+  uniqueIndex("alertChannelDestinations_channel_lookup_uq").on(table.channel, table.destinationLookup),
+  index("alertChannelDestinations_user_idx").on(table.userId),
+  foreignKey({ name: "alertChannelDestinations_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "alertChannelDestinations_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("cascade").onUpdate("restrict"),
+]);
+
+export const alertChannelDeliveries = mysqlTable("alertChannelDeliveries", {
+  id: int("id").autoincrement().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  destinationId: int("destinationId").notNull(),
+  channel: alertChannelKind("channel").notNull(),
+  utcDay: alertChannelAsciiChar("utcDay", { length: 10 }).notNull(),
+  status: alertChannelDeliveryState("status").notNull(),
+  leaseOwner: alertChannelAsciiChar("leaseOwner", { length: 36 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { fsp: 3 }),
+  attemptCount: int("attemptCount").default(0).notNull(),
+  sentAt: datetime("sentAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("alertChannelDeliveries_person_day_uq").on(table.canonicalPersonId, table.utcDay),
+  index("alertChannelDeliveries_destination_idx").on(table.destinationId),
+  index("alertChannelDeliveries_channel_sent_idx").on(table.channel, table.sentAt),
+  foreignKey({ name: "alertChannelDeliveries_destination_fk", columns: [table.destinationId], foreignColumns: [alertChannelDestinations.id] }).onDelete("cascade").onUpdate("restrict"),
+]);
+
 // One saved ask draft per user (queue task 11). Never sent; /ask continues it.
 export const askDrafts = mysqlTable("askDrafts", {
   id: int("id").autoincrement().primaryKey(),
@@ -3660,4 +3720,97 @@ export const trustScoreSnapshots = mysqlTable("trustScoreSnapshots", {
 }, table => [
   uniqueIndex("trust_snapshot_person_role_uq").on(table.personId, table.role),
   foreignKey({ name: "trust_snapshot_person_fk", columns: [table.personId], foreignColumns: [canonicalPeople.id] }).onDelete("cascade"),
+]);
+
+// VOUCH-storage (0173, D-572): additive evidence tables for verified past employers, pending
+// email codes, send-time past-employer snapshots and the optional consented AI brief. Only the
+// domain and verification date of a verified employer are kept; a raw verification email lives
+// only in its pending code row and is deleted on consume or expiry. App UTC DATETIME(3) values,
+// strict ASCII identifiers and RESTRICT update rules with cascading ownership deletes.
+const vouchAscii = customType<{ data: string; driverData: string; config: { kind: "char" | "varchar"; length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ kind, length }) => `${kind}(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const vouchUtf8 = customType<{ data: string; driverData: string; config: { length: 160 | 255 | 320 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const vouchBriefJsonColumn = customType<{ data: string; driverData: string }>({
+  dataType: () => "text CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+const vouchBriefState = customType<{ data: "pending" | "ready" | "unavailable"; driverData: string }>({
+  dataType: () => "enum('pending','ready','unavailable') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const seekerVerifiedEmployers = mysqlTable("seekerVerifiedEmployers", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  companyName: vouchUtf8("companyName", { length: 160 }).notNull(),
+  emailDomain: vouchUtf8("emailDomain", { length: 255 }).notNull(),
+  verifiedAt: datetime("verifiedAt", { mode: "date", fsp: 3 }).notNull(),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("seekerVerifiedEmployers_user_domain_uq").on(table.userId, table.emailDomain),
+  index("seekerVerifiedEmployers_user_created_idx").on(table.userId, table.createdAt, table.id),
+  foreignKey({ name: "seekerVerifiedEmployers_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("cascade").onUpdate("restrict"),
+  check("seekerVerifiedEmployers_ids_ck", sql`userId > 0`),
+  check("seekerVerifiedEmployers_text_ck", sql`CHAR_LENGTH(companyName) >= 1 AND CHAR_LENGTH(companyName) <= 160 AND CHAR_LENGTH(emailDomain) >= 1 AND CHAR_LENGTH(emailDomain) <= 255`),
+  check("seekerVerifiedEmployers_time_ck", sql`verifiedAt >= createdAt`),
+]);
+
+export const seekerEmployerVerificationCodes = mysqlTable("seekerEmployerVerificationCodes", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  userId: int("userId").notNull(),
+  verificationId: vouchAscii("verificationId", { kind: "char", length: 36 }).notNull(),
+  email: vouchUtf8("email", { length: 320 }).notNull(),
+  emailDomain: vouchUtf8("emailDomain", { length: 255 }).notNull(),
+  companyName: vouchUtf8("companyName", { length: 160 }).notNull(),
+  codeHash: vouchAscii("codeHash", { kind: "char", length: 64 }).notNull(),
+  attempts: int("attempts").default(0).notNull(),
+  expiresAt: datetime("expiresAt", { mode: "date", fsp: 3 }).notNull(),
+  consumedAt: datetime("consumedAt", { mode: "date", fsp: 3 }),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("seekerEmployerVerificationCodes_verificationId_uq").on(table.verificationId),
+  index("seekerEmployerVerificationCodes_user_created_idx").on(table.userId, table.createdAt, table.id),
+  index("seekerEmployerVerificationCodes_email_created_idx").on(table.email, table.createdAt, table.id),
+  foreignKey({ name: "seekerEmployerVerificationCodes_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("cascade").onUpdate("restrict"),
+  check("seekerEmployerVerificationCodes_ids_ck", sql`userId > 0`),
+  check("seekerEmployerVerificationCodes_text_ck", sql`CHAR_LENGTH(verificationId) = 36 AND CHAR_LENGTH(email) >= 3 AND CHAR_LENGTH(email) <= 320 AND CHAR_LENGTH(emailDomain) >= 1 AND CHAR_LENGTH(emailDomain) <= 255 AND CHAR_LENGTH(companyName) >= 1 AND CHAR_LENGTH(companyName) <= 160 AND CHAR_LENGTH(codeHash) = 64`),
+  check("seekerEmployerVerificationCodes_attempts_ck", sql`attempts >= 0 AND attempts <= 5`),
+  check("seekerEmployerVerificationCodes_expiry_ck", sql`expiresAt = DATE_ADD(createdAt, INTERVAL 10 MINUTE)`),
+  check("seekerEmployerVerificationCodes_consumed_ck", sql`consumedAt IS NULL OR consumedAt >= createdAt`),
+]);
+
+export const askPastEmployers = mysqlTable("askPastEmployers", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  referralRequestId: int("referralRequestId").notNull(),
+  companyName: vouchUtf8("companyName", { length: 160 }).notNull(),
+  emailDomain: vouchUtf8("emailDomain", { length: 255 }).notNull(),
+  verifiedAt: datetime("verifiedAt", { mode: "date", fsp: 3 }).notNull(),
+  position: int("position").default(0).notNull(),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("askPastEmployers_request_domain_uq").on(table.referralRequestId, table.emailDomain),
+  index("askPastEmployers_request_position_idx").on(table.referralRequestId, table.position, table.id),
+  foreignKey({ name: "askPastEmployers_request_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade").onUpdate("restrict"),
+  check("askPastEmployers_ids_ck", sql`referralRequestId > 0`),
+  check("askPastEmployers_text_ck", sql`CHAR_LENGTH(companyName) >= 1 AND CHAR_LENGTH(companyName) <= 160 AND CHAR_LENGTH(emailDomain) >= 1 AND CHAR_LENGTH(emailDomain) <= 255`),
+  check("askPastEmployers_position_ck", sql`position >= 0 AND position <= 2`),
+  check("askPastEmployers_time_ck", sql`verifiedAt <= createdAt`),
+]);
+
+export const askEvidenceBriefs = mysqlTable("askEvidenceBriefs", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  referralRequestId: int("referralRequestId").notNull(),
+  state: vouchBriefState("state").notNull(),
+  briefJson: vouchBriefJsonColumn("briefJson"),
+  attempts: int("attempts").default(0).notNull(),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { mode: "date", fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("askEvidenceBriefs_request_uq").on(table.referralRequestId),
+  foreignKey({ name: "askEvidenceBriefs_request_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade").onUpdate("restrict"),
+  check("askEvidenceBriefs_ids_ck", sql`referralRequestId > 0`),
+  check("askEvidenceBriefs_attempts_ck", sql`attempts >= 0 AND attempts <= 3`),
+  check("askEvidenceBriefs_brief_ck", sql`(state = 'ready' AND briefJson IS NOT NULL AND CHAR_LENGTH(briefJson) >= 1) OR (state IN ('pending','unavailable') AND briefJson IS NULL)`),
+  check("askEvidenceBriefs_time_ck", sql`updatedAt >= createdAt`),
 ]);
