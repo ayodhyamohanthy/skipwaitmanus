@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fetchJobBoard } from "./greenhouse";
 import { syncOneSource, type CatalogSourceRow, type CatalogSyncStore } from "./sync";
 
 describe("both provider routes fail: the last good list stays within the grace day (D-609)", () => {
@@ -27,5 +28,23 @@ describe("both provider routes fail: the last good list stays within the grace d
     const outcome = await syncOneSource(source, store, now, fetchImpl);
     expect(outcome).toEqual({ ok: false, closed: 0, count: 0 });
     expect(calls).toEqual({ applied: 0, marked: 0 });
+  });
+
+  it("dispatches the Workable catalog read through its public careers page when the widget feed fails", async () => {
+    const page = `<script type="application/ld+json">${JSON.stringify({
+      "@type": "JobPosting", title: "Engineer", url: "https://apply.workable.com/acme/j/one/",
+      hiringOrganization: { name: "Acme", sameAs: "https://acme.com" },
+    })}</script>`;
+    const fetchImpl = (async url => {
+      const parsed = new URL(String(url));
+      if (parsed.pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\n");
+      if (parsed.pathname.endsWith("/api/v1/widget/accounts/acme")) return new Response("down", { status: 503 });
+      if (parsed.href === "https://apply.workable.com/acme/") return new Response(page);
+      return new Response("missing", { status: 404 });
+    }) as NonNullable<Parameters<typeof syncOneSource>[3]>;
+    const result = await fetchJobBoard({
+      provider: "workable", boardToken: "acme", evidenceUrl: "https://apply.workable.com/acme/#skipwait-jobs-index-proof-v1",
+    }, { fetchImpl });
+    expect(result).toMatchObject({ ok: true, notModified: false, etag: null, jobs: [{ title: "Engineer", locations: [] }] });
   });
 });

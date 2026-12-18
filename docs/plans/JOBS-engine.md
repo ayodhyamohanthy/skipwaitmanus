@@ -186,6 +186,21 @@ Discovery candidates whose board already passed the proof in the discovery step 
 
 **Owns:** `server/jobSources/**`, `server/discoveredJobBoards.ts`, `server/companyDiscovery.ts`, their tests, this packet.
 
+**Routes, per read (D-609):** every catalog-sync, jobs-index and board-discovery read uses these routes; the first route's own parser and D-424 proof are unchanged.
+
+| Read | First route | Automatic second route on failure or throttle |
+|---|---|---|
+| Greenhouse board | `boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true` (then `content=false` over the cap) | Public board page `job-boards.greenhouse.io/{token}` `JobPosting` data (`window.__remixContext` jobPosts, all pages verified against `total`/`total_pages`; JSON-LD fallback) |
+| Ashby board | `api.ashbyhq.com/posting-api/job-board/{token}` | Public board page `jobs.ashbyhq.com/{token}` `jobPostings` data (or JSON-LD `JobPosting`) |
+| Lever board (US/EU) | `api.lever.co` / `api.eu.lever.co` `/v0/postings/{token}?mode=json` | Public board page `jobs.lever.co` / `jobs.eu.lever.co/{token}` posting cards (or JSON-LD `JobPosting`), paced by Lever's crawl delay |
+| Workable board | `apply.workable.com/api/v1/widget/accounts/{token}` | Public careers page `apply.workable.com/{token}/` schema.org `JobPosting` data |
+| Recruitee board | `{origin}/api/offers/` | Public careers page `{origin}` schema.org `JobPosting` data |
+| Personio board | `{origin}/xml?language=en` | Public careers page `{origin}` schema.org `JobPosting` data |
+| Teamtailor board | `{origin}/jobs.rss` (all `offset` pages) | Public careers page `{origin}` schema.org `JobPosting` data |
+| Company discovery | Wikidata `wbsearchentities` + `wbgetentities` | Wikipedia OpenSearch title search + that article's external links for the official domain |
+
+Every second route passes the same D-452 (4) rules: its host's `robots.txt` is checked first, the SkipWait crawler user-agent and guarded fetch (https, one host, no cross-site redirect, timeout, byte cap) apply, and the shared per-host pacing (`secondRoute.ts`: one request at a time, 1 s gap, 10 min robots cache, one-hour 403/429 back-off; the existing `BoardIo` pacing/back-off elsewhere) is kept. A second route returns a complete list or fails: Greenhouse checks every page against its total, Ashby and Lever reject empty/duplicate pages, and the careers-page reader rejects a page with no `JobPosting` data or duplicate links, so no partial list replaces a good one; a failed read keeps the last good list under the existing grace rule. BambooHR and Rippling stay unread (terms forbid reading; D-452 (5)). Common Crawl's raw-index fallback is the separate `JOBS-cc-raw-fallback` row.
+
 Write down, per read, the first and second route, and make the second automatic on a failure or throttle of the first: Greenhouse (`boards-api` feed, then the public board page's `JobPosting` data), Ashby (posting API, then the public board page data), Lever (postings API, then the public board page), Workable, Recruitee, Personio, Teamtailor (their documented feed, then the public careers page), company discovery (Wikidata, then Wikipedia). Each second route passes the same D-452 (4) check and the same per-host pacing and back-off; the job list it reads must be complete or the read counts as failed (no partial list replaces a good one). Proof: per-provider unit tests where the first route fails and the second answers, and where both fail and the last good list stays.
 
 ### 3.15 `JOBS-sources-open-lists` (Tier 2; D-609, P1)
