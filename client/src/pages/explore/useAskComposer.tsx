@@ -19,6 +19,8 @@ import { BOTH_ROLES_PROMPT } from "@shared/bothRolesPrompt";
 import { BothRolesPrompt } from "@/components/requests/BothRolesSheet";
 import { OpenToReferralsPrompt } from "@/components/requests/OpenToReferralsPrompt";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
+import { loadVerifiedEmployers, type EvidenceChoicesState } from "@/components/ask/EvidenceChoices";
+import { VOUCH_EVIDENCE_ENABLED, VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST } from "@shared/vouchEvidence";
 import { useOnlineStatus } from "@/components/goal";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { useAskQuote, type AskQuoteFailure } from "@/hooks/useAskQuote";
@@ -284,6 +286,8 @@ export type AskComposer = {
   bothRolesPrompt: ReactNode;
   /** Task 13: the showcase pieces this ask carries, and the picker's state. */
   work: PinnedWorkState;
+  /** VOUCH-ui (D-572): ticked verified past employers (max 3) and the default-off AI summary consent. */
+  evidence?: EvidenceChoicesState;
   /** D-022: the posted role this ask opened from, while it still applies. */
   postSelection: OpportunityAskSearch | null;
   /** RULES-ask (D-517): the selected post's rules, the seeker's answers and whether the step is complete. */
@@ -375,6 +379,29 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const [pickedWork, setPickedWork] = useState<number[] | null>(null);
   const [pinCap, setPinCap] = useState<number | null>(null);
   const [pinNotice, setPinNotice] = useState("");
+  // VOUCH-ui (D-572): the send-step evidence choices; no request is made while the switch is off.
+  const [selectedPastEmployers, setSelectedPastEmployers] = useState<number[]>([]);
+  const [aiBriefConsent, setAiBriefConsent] = useState(false);
+  const [pastEmployerNotice, setPastEmployerNotice] = useState("");
+  const verifiedEmployers = useQuery({
+    queryKey: ["vouch-verified-employers", userId],
+    enabled: VOUCH_EVIDENCE_ENABLED && Boolean(isLoaded && isSignedIn) && online,
+    retry: false,
+    queryFn: () => loadVerifiedEmployers(fetchToken),
+  });
+  const togglePastEmployer = (id: number) => {
+    if (selectedPastEmployers.includes(id)) {
+      setSelectedPastEmployers(current => current.filter(item => item !== id));
+      setPastEmployerNotice("");
+      return;
+    }
+    if (selectedPastEmployers.length >= VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST) {
+      setPastEmployerNotice(`You can share at most ${VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST} verified past employers with one request.`);
+      return;
+    }
+    setSelectedPastEmployers(current => [...current, id]);
+    setPastEmployerNotice("");
+  };
   const topUpRestoreAttempted = useRef(false);
   useEffect(() => {
     if (!isLoaded) return;
@@ -384,6 +411,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setResumeFile(null);
       setUploaded(null);
       setPickedWork(null);
+      setSelectedPastEmployers([]);
+      setAiBriefConsent(false);
+      setPastEmployerNotice("");
       setAutofillAttachment(null);
       setAutofillDismissed(false);
       setAutofillApplied(false);
@@ -634,6 +664,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setPickedWork(null);
     setPinCap(null);
     setPinNotice("");
+    setSelectedPastEmployers([]);
+    setAiBriefConsent(false);
+    setPastEmployerNotice("");
     setContactEmail(REFERRAL_PACKET_ENABLED ? signInEmail : "");
     setContactPhone("");
     setContactLinkedin("");
@@ -764,6 +797,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         catalogJobId: jobSelection?.id,
         expectedCost: quote?.acceptedCost,
         workItemIds: selectedWork,
+        // VOUCH-ui (D-572 §3.7): only ticked verified past employers and the explicit consent boolean travel; nothing while off.
+        evidence: VOUCH_EVIDENCE_ENABLED && (selectedPastEmployers.length > 0 || aiBriefConsent)
+          ? { pastEmployerIds: selectedPastEmployers, aiBriefConsent }
+          : undefined,
         // RULES-ask (D-517): the rules step sends what the seeker answered and the exact version they read.
         askRulesVersion: postRulesVersion,
         askRuleAnswers: postRuleList.length ? serializePostRuleAnswers(postRuleList, postRuleAnswers) : null,
@@ -1053,6 +1090,16 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       notice: pinNotice,
       reload: workPieces.reload,
       toggle: toggleWork,
+    },
+    evidence: {
+      state: !online ? "offline" : verifiedEmployers.isPending ? "loading" : verifiedEmployers.isError ? "failed" : "ready",
+      employers: verifiedEmployers.data ?? [],
+      selected: selectedPastEmployers,
+      aiConsent: aiBriefConsent,
+      notice: pastEmployerNotice,
+      toggleEmployer: togglePastEmployer,
+      setAiConsent: setAiBriefConsent,
+      reload: () => { void verifiedEmployers.refetch(); },
     },
     postSelection,
     postRules: postRuleList,

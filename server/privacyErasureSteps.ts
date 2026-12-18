@@ -10,12 +10,13 @@ import { DeleteObjectCommand, HeadObjectCommand, S3Client } from "@aws-sdk/clien
 import { WorkOS } from "@workos-inc/node";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
-  accountPreferences, askDrafts, askEvidenceBriefs, askPastEmployers, assistantConnections, assistantTokens, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
+  accountPreferences, alertChannelDeliveries, alertChannelDestinations, askDrafts, askEvidenceBriefs, askPastEmployers, assistantConnections, assistantTokens, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
   feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
   preAcceptQuestionOutbox, preAcceptQuestions, referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerEmployerVerificationCodes, seekerJobAlerts, seekerVerifiedEmployers, referralProofLinks, wallReferrerLinks,
   userFeedback, userFollows, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
   webPushSubscriptions, workEmailOtpReceipts,
 } from "../drizzle/schema";
+import { ALERT_CHANNEL_ACTIVITY_ACTIONS } from "./alertChannelsStore";
 import { SEEKER_JOB_ALERT_REQUEST_ACTION } from "./seekerJobAlertsStore";
 import { revokePushBindingsTx } from "./pushNotificationStore";
 import { configuredFeedbackR2Provider } from "./feedbackScreenshotR2";
@@ -341,6 +342,16 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
             ? or(inArray(seekerJobAlerts.userId, owned), inArray(seekerJobAlerts.canonicalPersonId, personIds))
             : inArray(seekerJobAlerts.userId, owned)),
           ...(personIds.length > 0 ? [await tx.delete(seekerAlertDigestReceipts).where(inArray(seekerAlertDigestReceipts.canonicalPersonId, personIds))] : []),
+          // ALERTS-channels (D-571): the person's alert destination, its daily delivery ledger and
+          // channel activity records go with the profile data (deliveries first, then the RESTRICT FK row).
+          ...(personIds.length > 0 ? [await tx.delete(alertChannelDeliveries).where(inArray(alertChannelDeliveries.canonicalPersonId, personIds))] : []),
+          await tx.delete(alertChannelDestinations).where(personIds.length > 0
+            ? or(inArray(alertChannelDestinations.canonicalPersonId, personIds), inArray(alertChannelDestinations.userId, owned))
+            : inArray(alertChannelDestinations.userId, owned)),
+          await tx.delete(operationalActivityLogs).where(and(
+            inArray(operationalActivityLogs.action, [...ALERT_CHANNEL_ACTIVITY_ACTIONS]),
+            inArray(operationalActivityLogs.actorUserId, owned),
+          )),
           await tx.delete(operationalActivityLogs).where(and(
             eq(operationalActivityLogs.action, SEEKER_JOB_ALERT_REQUEST_ACTION), inArray(operationalActivityLogs.actorUserId, owned),
           )),

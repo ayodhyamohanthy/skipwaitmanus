@@ -63,6 +63,8 @@ function response(payload: unknown, ok = true) {
 
 function stubFetch(options: { preview?: unknown; review?: unknown } = {}) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    // CLARIFY-release: the pre-accept panel is on; this fixture has no clarification.
+    if (url.includes("/pre-accept-question")) return response({ state: "unavailable" });
     if (url.includes("/one-click-review") && init?.method === "POST") {
       if (options.review && typeof options.review === "object" && "__error" in options.review) {
         return response({ error: (options.review as { __error: string }).__error }, false);
