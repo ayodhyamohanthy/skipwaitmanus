@@ -14,6 +14,7 @@ import { ASK_COST_SENTENCE, CREDIT_RULE, MONEY_SENTENCE, REFERRER_MONEY_SENTENCE
 import { FREE_PLAN } from "@shared/planCatalog";
 import { FREE_ALLOWANCE_NO_CARRY_FORWARD, PAID_CREDITS_NEVER_EXPIRE } from "@shared/planFamily";
 import { assertGoalPage } from "@/test/goalPageContract";
+import { GoalShell } from "@/components/goal/GoalShell";
 import { HELP_ANSWERS, REPORT_REASONS, SAFETY_ANSWERS } from "./supportContent";
 
 const { authState, go } = vi.hoisted(() => ({
@@ -942,5 +943,44 @@ describe("HELP-plan-carryover-truth: the plans answer is true today, in referral
       seen.push(help.container.textContent ?? "");
     }
     expect(seen.filter(text => /credit/i.test(text))).toEqual([]);
+  });
+});
+
+// A11Y-public-one-main: on the live app /help, /safety and /report render inside
+// AppShell -> GoalShell, whose single <main id="main-content"> is the skip-link
+// target. Each page's own inner element must therefore not be a second <main>;
+// it keeps its data attributes as a non-landmark container.
+describe("one main landmark on the support pages (A11Y-public-one-main)", () => {
+  const shellProps = { active: "find" as const, pageTitle: "Help", credits: null, account: { initials: "AB" }, alertsHref: "/alerts" };
+  const shell = (page: React.ReactNode) => render(<GoalShell {...shellProps} verifiedReferrer={false}>{page}</GoalShell>);
+
+  function expectSingleMainWithH1(container: HTMLElement, h1: HTMLElement, page: string) {
+    const mains = Array.from(container.querySelectorAll("main"));
+    expect(mains).toHaveLength(1);
+    expect(screen.getAllByRole("main")).toHaveLength(1);
+    expect(mains[0].id).toBe("main-content");
+    expect(mains[0].contains(h1)).toBe(true);
+    const own = container.querySelector(`[data-goal-page="${page}"]`);
+    expect(own).toBeTruthy();
+    expect(own?.tagName).not.toBe("MAIN");
+    expect(own?.getAttribute("data-skipwait-screen")).toBe(page);
+  }
+
+  it("/help renders one main holding its h1 and keeps its data attributes", async () => {
+    const { container } = shell(<Help />);
+    const h1 = await screen.findByRole("heading", { level: 1, name: HELP_LINE });
+    expectSingleMainWithH1(container, h1, "help");
+  });
+
+  it("/safety renders one main holding its h1 and keeps its data attributes", async () => {
+    const { container } = shell(<Safety />);
+    const h1 = await screen.findByRole("heading", { level: 1, name: SAFETY_LINE });
+    expectSingleMainWithH1(container, h1, "safety");
+  });
+
+  it("/report renders one main holding its h1 and keeps its data attributes", async () => {
+    const { container } = shell(<Report />);
+    const h1 = await screen.findByRole("heading", { level: 1, name: REPORT_LINE });
+    expectSingleMainWithH1(container, h1, "report");
   });
 });

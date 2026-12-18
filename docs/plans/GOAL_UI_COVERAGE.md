@@ -269,6 +269,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/UnifiedInbox.tsx`: `inbox/InboxThreadList.tsx`
 - `pages/Verify.tsx`: `verify/VerifyPanels.tsx`
 - `pages/Work.tsx`: `profile/AddWorkSheet.tsx`, `profile/WorkCard.tsx`
+- `pages/goal/settings/PrivacySection.tsx` (row `RSEARCH-seeker-ui`, D-460/D-475; goal-native find-me opt-in, exclusions and anonymous Interests list mounted only while the shared switch is on): `offers/FindMeOptIn.tsx`, `offers/FindMeInterests.tsx`
 
 ## 5. Components nothing imports (retire, do not redesign)
 `DisplayPrefsSync.tsx`, `ReferrerCreditsCard.tsx`, `ReferrerFastTrackCard.tsx`, `RequestStatusTimeline.tsx`, `requests/RequestRow.tsx` and `requests/RequestSummary.tsx` had no importer under `client/src/pages/` on `dd849c48`. `D-048-K-kit` re-checks each with `git grep`, including imports from `App.tsx`, `main.tsx` and tests, and deletes it only if it is still unused.
