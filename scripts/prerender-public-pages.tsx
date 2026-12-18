@@ -43,7 +43,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, shellAssetFiles, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
 
 /** Route is declared here; its title and description come from @shared/publicRoutes. */
 export type PublicPage = {
@@ -395,9 +395,19 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
     shellTemplates.set(routePath, html);
     return { file: outputFileFor(dist, routePath), html };
   });
+  // PERF-tokenised-entry: bare shells for the parameterised token routes whose Pages handlers serve them
+  // instead of the landing fallback. Token pages never use the landing's headline fonts, so those preloads
+  // are stripped too; no link token, address or private fact is written into a shell.
+  const tokenTemplate = withoutLandingFontPreloads(template);
+  const tokenTemplateAssets = shellAssetFiles(tokenTemplate);
+  const tokenShells = Object.entries(TOKEN_ROUTE_SHELLS).map(([, spec]) => ({
+    file: path.join(dist, spec.file),
+    html: manifest ? withPagePreloads(tokenTemplate, routePreloadFiles(manifest, spec.modules, tokenTemplateAssets)) : tokenTemplate,
+  }));
   writeFileSync(path.join(dist, "app-shell.html"), companyTemplate.replace("</head>", () => `${preloads}</head>`));
   // A nested shell route (e.g. /referrer/impact → referrer/impact.html) needs its directory first.
   for (const shell of routeShells) { mkdirSync(path.dirname(shell.file), { recursive: true }); writeFileSync(shell.file, shell.html); }
+  for (const shell of tokenShells) writeFileSync(shell.file, shell.html);
 
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.

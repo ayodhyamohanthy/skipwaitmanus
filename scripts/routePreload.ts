@@ -123,6 +123,17 @@ export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alr
   };
 }
 
+/**
+ * PERF-tokenised-entry: tokenised entry routes have a Pages Function route, so no literal <route>.html can
+ * catch them and static _redirects do not apply. Each confirmed route gets its own bare shell (token-*.html)
+ * that its Pages handler serves instead of the landing fallback; no private link data is ever written here.
+ */
+export const TOKEN_ROUTE_SHELLS: Readonly<Record<string, { readonly file: string; readonly modules: readonly string[] }>> = Object.freeze({
+  fast: Object.freeze({ file: "token-fast.html", modules: Object.freeze(["src/pages/FastTrackLink.tsx", "src/pages/goal/links/GoalPrivateLinkLanding.tsx"]) }),
+  refer: Object.freeze({ file: "token-refer.html", modules: Object.freeze(["src/pages/VanityFastTrackLink.tsx", "src/pages/goal/links/GoalPrivateLinkLanding.tsx"]) }),
+  "share-card": Object.freeze({ file: "token-share-card.html", modules: Object.freeze(["src/pages/ShareCard.tsx", "src/pages/goal/links/GoalShareCard.tsx"]) }),
+});
+
 /** A route with several lazy levels: each level's static graph in load order, once per asset. */
 export function routePreloadFiles(manifest: ViteManifest, pageModules: readonly string[], alreadyLoaded: ReadonlySet<string> = new Set()): PagePreloadFiles {
   if (pageModules.length === 0) throw new Error("routePreload: the route names no page module");
