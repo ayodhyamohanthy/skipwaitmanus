@@ -1434,7 +1434,7 @@
       "lane": "jobs-sources-open-lists",
       "branch": "agent/queue/jobs-sources-open-lists",
       "status": "todo",
-      "syncedTo": "D-614",
+      "syncedTo": "D-616",
       "dependsOn": [
         "JOBS-index-seed-boards-5"
       ],
@@ -1546,7 +1546,7 @@
       "lane": "jobs-sync-busy-first",
       "branch": "agent/queue/jobs-sync-busy-first",
       "status": "todo",
-      "syncedTo": "D-614",
+      "syncedTo": "D-616",
       "dependsOn": [],
       "owns": [
         "server/jobSources/catalogSyncStore.ts",
