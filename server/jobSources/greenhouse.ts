@@ -7,6 +7,7 @@ import { z } from "zod";
 import { plainTextSnippet } from "./plainText";
 import { fetchGuardedJobBoardJson, type GuardedFetchFailure } from "./fetch";
 import { isSourceAdmitted } from "./sourceAdmission";
+import { secondRouteBoardIo } from "./secondRoute";
 import type { fetch as undiciFetch } from "undici";
 
 export const GREENHOUSE_API_HOST = "boards-api.greenhouse.io";
@@ -142,7 +143,14 @@ export async function fetchGreenhouseJobBoard(
   if (!res.ok && res.reason === "over_cap") {
     res = await fetchGuardedJobBoardJson(`${board}?content=false`, { allowedHost: GREENHOUSE_API_HOST, etag: null, fetchImpl: opts.fetchImpl });
   }
-  if (!res.ok || res.notModified) return res;
+  if (!res.ok) {
+    const { isThrottleOrRefusal, readGreenhousePageBoard, toFetchFailure } = await import("./providerPageFallback");
+    const page = await readGreenhousePageBoard(secondRouteBoardIo(opts.fetchImpl), source.boardToken);
+    if (page.ok) return { ok: true, notModified: false, jobs: page.jobs, bytes: page.bytes, etag: null };
+    if (isThrottleOrRefusal(page)) return toFetchFailure(page);
+    return res;
+  }
+  if (res.notModified) return res;
   const parsed = greenhouseBoardResponseSchema.safeParse(res.payload);
   if (!parsed.success) return { ok: false, reason: "invalid_payload" };
   return { ok: true, notModified: false, jobs: parseGreenhouseJobs(parsed.data), bytes: res.bytes, etag: res.etag };
