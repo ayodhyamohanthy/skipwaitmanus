@@ -25983,6 +25983,26 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-sandbox-exclusion.md",
+      "syncedTo": "D-593",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-sandbox-exclusion",
+      "title": "D-018 admin flow-health baseline counts the sandbox demo referrer as external verified supply: exclude sandbox and operator domains from verified coverage and active external referrers (D-018, D-393, D-593)",
+      "lane": "admin-baseline-sandbox-exclusion",
+      "branch": "agent/queue/admin-baseline-sandbox-exclusion",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-sandbox-exclusion.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-593 CEO review (money and funnel numbers): the D-018 baseline block behind GET /api/admin/flow-health counts the fixed demo referrer referrer@reviewer.skipwait.me (verified at reviewer.skipwait.me by server/_core/reviewerLogin.ts:60) as real supply because server/flowBaseline.ts operatorDomains() lists only skipwait.me and the admin mailbox domain, and shared/flowBaseline.ts isExternalReferrerDomain is exact-match. buildFlowBaseline therefore renders a reviewer.skipwait.me verified-coverage row (one verified/available referrer) and counts the demo referrer claim/approve/pass transitions from live-QA runs (scripts/live-qa-referrer-journey.mjs) in externalReferrers.activeLast7Days/activeInWindow, contradicting the panel copy Operator domains excluded and D-393. Add SANDBOX_DOMAIN to operatorDomains() and filter verified coverage to external domains; keep the FlowBaseline contract, schema, routes and copy unchanged; red-first tests in server/flowBaseline.test.ts; admin readback of GET /api/admin/flow-health after deploy. server/db.ts getReferralFlowHealth coverage map and the switched-off signals in D-582 are unchanged. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-fragments.md",
       "syncedTo": "D-594",
       "status": "todo",
