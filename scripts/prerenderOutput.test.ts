@@ -548,7 +548,7 @@ describe("the published support address stays readable without JavaScript (AGENT
   it("adds the support contactPoint to the Organization JSON-LD without disturbing its other facts", () => {
     const template = '<head><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me"},{"@type":"WebSite","name":"skipwait.me"}]}</script></head>';
     const once = withOrganizationContactPoint(template);
-    const script = once.match(/<script[^>]*>([\s\S]*?)<\/script>/);
+    const script = once.match(/<script[^>]*>([\s\S]*?)<\/script>/i);
     expect(script).not.toBeNull();
     const parsed = JSON.parse(script![1]!) as { "@graph": Array<Record<string, unknown>> };
     expect(parsed["@graph"][0]?.contactPoint).toEqual({
@@ -578,7 +578,7 @@ describe("the published support address stays readable without JavaScript (AGENT
 
   it.each(SUPPORT_PAGES)("names the support contactPoint in %s's Organization JSON-LD", routePath => {
     const html = readFileSync(path.join(dist, fileFor(routePath)), "utf8");
-    const blocks = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].flatMap(match => {
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)].flatMap(match => {
       const parsed = JSON.parse(match[1]!) as Record<string, unknown> | Record<string, unknown>[];
       return Array.isArray(parsed) ? parsed : [parsed];
     });
