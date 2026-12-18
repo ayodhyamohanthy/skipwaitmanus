@@ -12,6 +12,7 @@ import AppSection from "./AppSection";
 import NotificationsSection from "./NotificationsSection";
 import PrivacySection from "./PrivacySection";
 import RegionSection from "./RegionSection";
+import VerifiedEmployersSection from "./VerifiedEmployersSection";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Control your account." } as const;
@@ -72,7 +73,7 @@ export default function GoalSettings() {
       case "app": return <AppSection />;
       case "notifications": return <NotificationsSection getToken={fetchToken} online={online} />;
       case "privacy": return <PrivacySection getToken={fetchToken} online={online} />;
-      case "account": return <AccountSection getToken={fetchToken} online={online} />;
+      case "account": return <><AccountSection getToken={fetchToken} online={online} /><VerifiedEmployersSection getToken={fetchToken} online={online} /></>;
     }
   };
 
