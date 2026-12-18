@@ -667,13 +667,15 @@ P0 refund repair authorization (parent, Oct 16): four behavioral regressions rep
 
 ## Pre-accept anonymous clarification (CLARIFY, D-475)
 
-`PRE_ACCEPT_QUESTION_ENABLED = false`: one anonymous question (max 280 chars) and one reply (max 500)
+`PRE_ACCEPT_QUESTION_ENABLED = true` (released by `CLARIFY-release`, D-475, D-497; setting it `false` is the one-line rollback: every route answers 404 before body parsing or identity work and both panels render nothing): one anonymous question (max 280 chars) and one reply (max 500)
 per claim before acceptance, behind `GET/POST /api/company-referrals/:requestId/pre-accept-question`
 and `POST .../reply`. The store (`server/preAcceptQuestionStore.ts`) locks the request then exchange,
 rechecks the current claim, both canonical participants, two-way blocks, own-employer exclusion and
 current work-email proof, moves no credits or documents and extends no claim deadline. One durable
 outbox row per operation delivers at most one D-060 email per person per UTC day and a transactional
-in-app notice; erasure removes every exchange where either owner is erased.
+in-app notice; erasure removes every exchange where either owner is erased. Proof: composed
+real-server/MySQL journey `e2e/pre-accept-question.e2e.ts` and 1280/390/320 captures in
+`design/goal-ui/captures/pre-accept-question/PROOF.md`.
 
 ## Skippy (in-product assistant)
 The build brief, rules, step-by-step tests and proof, name decision and pre-launch checklist live in `docs/SKIPPY.md` (decisions D-136 to D-143, D-201 and D-540 in `docs/DECISIONS.md`, product summary in `docs/PRD.md`). Read it before touching anything named Skippy or Skippie. Code name Skippie; user-facing name Skippy. **D-540 (Dec 17 2026, SKIPPY-surface):** the D-201 gates passed (`OPS-ai-model-on` set `AI_MODEL=gpt-5.4-mini`, `OPS-ai-durable-caps`, `SKIPPY-fix`, and the `skippy` goal surface is released), so seeker Skippy is open to every signed-in seeker: `SKIPPIE_SEEKER_ENABLED=true` and `SKIPPIE_SEEKER_USER_IDS=all` in `wrangler.jsonc` vars, with `.env.example` blank and setting the switch false or removing it as the rollback (the API answers 404 and every entry hides). Explore, Ask, My referrals and the account menu show a real `/skippy` link only when `GET /api/skippie/access` returns `{ "available": true }` (D-153 zero dead links). `SKIPPIE_PURCHASE_ENABLED` stays off; money, privacy, identity, the sign-in rule and D-201's red-team rules are unchanged. Skippy work comes only from the picker; packets `docs/plans/SKIPPY-fix.md`, `docs/plans/SKIPPY-next.md` and `docs/plans/FIRSTVISIT-fixes.md` §2.29.
@@ -754,6 +756,10 @@ uncertain-send leases never resent the same day). Released by `ALERTS-referrer-j
 under which every route answers 404 and the sweep does nothing. Erasure removes both alert
 tables and their idempotency records; `server/emailDelivery.ts` accepts optional provider
 headers (`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
+
+## Alert channels (D-571, ALERTS-channels-release; released)
+
+`ALERTS_CHANNELS_ENABLED = true` in `shared/alertChannels.ts` (released by `ALERTS-channels-release`, D-571, D-497; setting it `false` is the one-line rollback: every `/api/alert-channels` route answers 404 before body parsing or identity work and `AlertChannelsSettings` renders nothing). A signed-in seeker connects one free destination — a Slack incoming webhook or a Microsoft Teams webhook — through `GET/PUT/DELETE /api/alert-channels`, `PUT /api/alert-channels/slack` and `PUT /api/alert-channels/teams`; destinations are stored encrypted (AES-256-GCM with a keyed lookup and masked hint, never returned raw), and the hourly `seeker-alerts-digest` sweep delivers at most one channel message per canonical person per UTC day after the authoritative email (best-effort, no same-day retry after failure or uncertainty, never blocks email or another person). `WHATSAPP_ALERTS_ENABLED` stays `false` (its routes answer 404 and the UI hides it) until the owner-gated `ALERTS-whatsapp-release`. Proof: `e2e/alert-channels-release.e2e.ts`, `docs/qa/alert-channels.md`, captures and `results.json` in `design/goal-ui/captures/alert-channels/` (12 captures at 1280/390/320, 0 overflow, 0 axe WCAG 2.2 AA).
 
 ## Trusted Referral Circles API (D-476, CIRCLE-backend; on since CIRCLE-release, D-565)
 

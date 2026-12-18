@@ -1,0 +1,58 @@
+{
+  "source": "dist/public (VITE_BYOR_LINK=true pnpm build)",
+  "origin": "http://127.0.0.1:4173",
+  "views": [
+    {
+      "state": "fresh",
+      "width": 1280,
+      "shot": "fresh-1280.png",
+      "overflow": 0,
+      "pageErrors": [],
+      "alerts": []
+    },
+    {
+      "state": "offline",
+      "width": 1280,
+      "shot": "offline-1280.png",
+      "overflow": 0,
+      "pageErrors": [],
+      "alerts": [
+        "You’re offline. Reconnect to open this referral request, then try again."
+      ]
+    },
+    {
+      "state": "expired-offline",
+      "width": 1280,
+      "shot": "expired-offline-1280.png",
+      "overflow": 0,
+      "pageErrors": [],
+      "alerts": []
+    },
+    {
+      "state": "fresh",
+      "width": 390,
+      "shot": "fresh-390.png",
+      "overflow": 0,
+      "pageErrors": [],
+      "alerts": []
+    },
+    {
+      "state": "offline",
+      "width": 390,
+      "shot": "offline-390.png",
+      "overflow": 0,
+      "pageErrors": [],
+      "alerts": [
+        "You’re offline. Reconnect to open this referral request, then try again."
+      ]
+    },
+    {
+      "state": "expired-offline",
+      "width": 390,
+      "shot": "expired-offline-390.png",
+      "overflow": 0,
+      "pageErrors": [],
+      "alerts": []
+    }
+  ]
+}

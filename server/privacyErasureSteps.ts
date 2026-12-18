@@ -10,12 +10,13 @@ import { DeleteObjectCommand, HeadObjectCommand, S3Client } from "@aws-sdk/clien
 import { WorkOS } from "@workos-inc/node";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
-  accountPreferences, askDrafts, assistantConnections, assistantTokens, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
+  accountPreferences, alertChannelDeliveries, alertChannelDestinations, askDrafts, askEvidenceBriefs, askPastEmployers, assistantConnections, assistantTokens, atsEmployerConnections, atsEmployerSubmissions, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
   feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
-  preAcceptQuestionOutbox, preAcceptQuestions, referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts, referralProofLinks, wallReferrerLinks,
-  userFeedback, userFollows, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
+  preAcceptQuestionOutbox, preAcceptQuestions, referralProofLinks, referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerEmployerVerificationCodes, seekerJobAlerts, seekerVerifiedEmployers, wallReferrerLinks,
+  userFeedback, userFollows, users, verifiedHistoryLinks, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
   webPushSubscriptions, workEmailOtpReceipts,
 } from "../drizzle/schema";
+import { ALERT_CHANNEL_ACTIVITY_ACTIONS } from "./alertChannelsStore";
 import { SEEKER_JOB_ALERT_REQUEST_ACTION } from "./seekerJobAlertsStore";
 import { revokePushBindingsTx } from "./pushNotificationStore";
 import { configuredFeedbackR2Provider } from "./feedbackScreenshotR2";
@@ -341,6 +342,16 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
             ? or(inArray(seekerJobAlerts.userId, owned), inArray(seekerJobAlerts.canonicalPersonId, personIds))
             : inArray(seekerJobAlerts.userId, owned)),
           ...(personIds.length > 0 ? [await tx.delete(seekerAlertDigestReceipts).where(inArray(seekerAlertDigestReceipts.canonicalPersonId, personIds))] : []),
+          // ALERTS-channels (D-571): the person's alert destination, its daily delivery ledger and
+          // channel activity records go with the profile data (deliveries first, then the RESTRICT FK row).
+          ...(personIds.length > 0 ? [await tx.delete(alertChannelDeliveries).where(inArray(alertChannelDeliveries.canonicalPersonId, personIds))] : []),
+          await tx.delete(alertChannelDestinations).where(personIds.length > 0
+            ? or(inArray(alertChannelDestinations.canonicalPersonId, personIds), inArray(alertChannelDestinations.userId, owned))
+            : inArray(alertChannelDestinations.userId, owned)),
+          await tx.delete(operationalActivityLogs).where(and(
+            inArray(operationalActivityLogs.action, [...ALERT_CHANNEL_ACTIVITY_ACTIONS]),
+            inArray(operationalActivityLogs.actorUserId, owned),
+          )),
           await tx.delete(operationalActivityLogs).where(and(
             eq(operationalActivityLogs.action, SEEKER_JOB_ALERT_REQUEST_ACTION), inArray(operationalActivityLogs.actorUserId, owned),
           )),
@@ -351,6 +362,8 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           await tx.update(referrerFastTrackLinks).set({ isActive: false, vanityAlias: null, deactivatedAt: now }).where(and(inArray(referrerFastTrackLinks.referrerId, owned), or(eq(referrerFastTrackLinks.isActive, true), isNotNull(referrerFastTrackLinks.vanityAlias)))),
           // WALL-referrer-link (D-568): erasure removes the public wall link row outright.
           await tx.delete(wallReferrerLinks).where(inArray(wallReferrerLinks.referrerId, owned)),
+          // VERIFIED-history (D-553): erasure removes the verified-work-history share link row outright.
+          await tx.delete(verifiedHistoryLinks).where(inArray(verifiedHistoryLinks.userId, owned)),
           await tx.update(referralShareCards).set({ isActive: false, revokedAt: now }).where(and(inArray(referralShareCards.createdByUserId, owned), eq(referralShareCards.isActive, true))),
           await tx.update(companyOpportunities).set({ isActive: false }).where(and(inArray(companyOpportunities.ownerId, owned), eq(companyOpportunities.isActive, true))),
           // DRIVE-backend (D-177/D-476): the person's drives close at once and their co-host
@@ -384,6 +397,10 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
             )),
           ] : []),
           await tx.delete(workEmailOtpReceipts).where(inArray(workEmailOtpReceipts.userId, owned)),
+          // VOUCH-storage (D-572): verified past employers and pending verification codes (including
+          // every raw email address) go with the account. Request-scoped snapshots and briefs follow below.
+          await tx.delete(seekerVerifiedEmployers).where(inArray(seekerVerifiedEmployers.userId, owned)),
+          await tx.delete(seekerEmployerVerificationCodes).where(inArray(seekerEmployerVerificationCodes.userId, owned)),
           // D-473: supply reward grants link the inviter and the invited employee; an erased person's
           // grant rows go on either side. Ledger audit rows stay untouched.
           await tx.delete(supplyRewardGrants).where(or(
@@ -405,11 +422,30 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           })() : []),
           // D-179/D-475: proof receipts are bound to the erased person's referral requests; remove them
           // with the profile data. No ledger, transition or request row is touched.
+          // VOUCH-storage (D-572): past-employer snapshots and AI-brief rows follow their request too.
+          // ATS-EMPLOYER-store (D-179/D-553): submission receipts and their consent records follow the request.
           ...(await (async () => {
             const ownedRequests = await tx.select({ id: referralRequests.id }).from(referralRequests)
               .where(or(inArray(referralRequests.jobSeekerId, owned), inArray(referralRequests.referrerId, owned)));
             const requestIds = ownedRequests.map((row: { id: number }) => row.id).filter((id: number) => Number.isInteger(id) && id > 0);
-            return requestIds.length ? [await tx.delete(atsReferralProofs).where(inArray(atsReferralProofs.referralRequestId, requestIds))] : [];
+            if (!requestIds.length) return [];
+            return [
+              await tx.delete(atsReferralProofs).where(inArray(atsReferralProofs.referralRequestId, requestIds)),
+              await tx.delete(atsEmployerSubmissions).where(inArray(atsEmployerSubmissions.referralRequestId, requestIds)),
+              await tx.delete(askPastEmployers).where(inArray(askPastEmployers.referralRequestId, requestIds)),
+              await tx.delete(askEvidenceBriefs).where(inArray(askEvidenceBriefs.referralRequestId, requestIds)),
+            ];
+          })()),
+          // ATS-EMPLOYER-store (D-179/D-553): a connection the erased person created carries their
+          // consent record and sealed credential; remove its submissions first, then the connection.
+          ...(await (async () => {
+            const ownedConnections = await tx.select({ id: atsEmployerConnections.id }).from(atsEmployerConnections)
+              .where(inArray(atsEmployerConnections.connectedByUserId, owned));
+            const connectionIds = ownedConnections.map((row: { id: number }) => row.id).filter((id: number) => Number.isInteger(id) && id > 0);
+            const results = [];
+            if (connectionIds.length) results.push(await tx.delete(atsEmployerSubmissions).where(inArray(atsEmployerSubmissions.connectionId, connectionIds)));
+            results.push(await tx.delete(atsEmployerConnections).where(inArray(atsEmployerConnections.connectedByUserId, owned)));
+            return results;
           })()),
           // D-472: feedback without a screenshot upload has no provider cleanup; delete it now.
           // Owned feedback with an upload is removed in forgetStoredDocuments after §7 settlement.
