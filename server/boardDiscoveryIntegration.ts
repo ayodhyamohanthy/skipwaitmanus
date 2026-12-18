@@ -9,7 +9,7 @@ import {
   BOARD_DISCOVERY_ENABLED, boardDiscoveryBoardCandidateSchema, boardDiscoveryProviderSchema,
   type BoardDiscoveryBoardCandidate,
 } from "../shared/boardDiscovery";
-import { boardSourceFromUrl, jobsIndexDomainSchema, type JobsIndexStatus } from "../shared/jobsIndex";
+import { JOBS_INDEX_DISCOVERY_LANE_ORIGIN, boardSourceFromUrl, jobsIndexDomainSchema, type JobsIndexStatus } from "../shared/jobsIndex";
 import { fetch as undiciFetch } from "undici";
 import {
   COMMON_CRAWL_MAX_PAGE_BYTES, COMMON_CRAWL_SCOPES, harvestBoardDiscoveryStep, type BoardDiscoveryTransport, type CommonCrawlScope,
@@ -231,7 +231,19 @@ export function createBoardDiscoverySweepJob(deps: BoardDiscoverySweepDeps = {})
 }
 
 /** One eligible discovery candidate for the hourly jobs-index sweep, in demand-first order. */
-export type DiscoverySweepCandidate = { candidateId: number; liveJobCount: number | null; firstSeen: string; id: number };
+export type DiscoverySweepCandidate = {
+  candidateId: number; liveJobCount: number | null; firstSeen: string; id: number;
+  /** D-608: its board already passed the D-424 (3) proof in the discovery step (a persisted proof intent). */
+  proofed?: boolean;
+};
+/**
+ * D-608: the board already passed the D-424 (3) proof in the discovery step: the proof intent is persisted
+ * (resolvedDomain) while the candidate is not proven yet. The jobs-index sweep checks such a candidate in the
+ * D-607 lane against the ceiling and re-proves it at check time.
+ */
+export function discoveryBoardProofed(candidate: Pick<BoardDiscoveryCandidateState, "outcome" | "resolvedDomain">): boolean {
+  return candidate.outcome === "proving" && candidate.resolvedDomain !== null;
+}
 export type DiscoveryIndexContext = { dailyLimit?: number };
 export type DiscoveryIndexSource = {
   list(nowMs: number, limit: number): Promise<DiscoverySweepCandidate[]>;
@@ -284,6 +296,7 @@ export function createDiscoveryIndexSource(deps: DiscoveryIndexSourceDeps = {}):
       const rows = await db.select({
         id: boardDiscoveryCandidates.id, liveJobCount: boardDiscoveryCandidates.liveJobCount,
         firstSeen: boardDiscoveryCandidates.firstSeen,
+        outcome: boardDiscoveryCandidates.outcome, resolvedDomain: boardDiscoveryCandidates.resolvedDomain,
       }).from(boardDiscoveryCandidates).where(and(
         eq(boardDiscoveryCandidates.source, "common_crawl"),
         inArray(boardDiscoveryCandidates.outcome, [...BOARD_DISCOVERY_ELIGIBLE_OUTCOMES]),
@@ -294,6 +307,7 @@ export function createDiscoveryIndexSource(deps: DiscoveryIndexSourceDeps = {}):
       ).limit(limit);
       return rows.map(row => ({
         candidateId: Number(row.id), liveJobCount: row.liveJobCount, firstSeen: row.firstSeen.toISOString(), id: Number(row.id),
+        proofed: discoveryBoardProofed(row),
       })).sort(compareDiscoveryCandidates).slice(0, limit);
     },
 
@@ -306,6 +320,8 @@ export function createDiscoveryIndexSource(deps: DiscoveryIndexSourceDeps = {}):
       const month = utcMonth(now);
       let activeClaim: BoardDiscoveryCandidateClaim | null = null;
       let boardCandidate: BoardDiscoveryBoardCandidate | null = null;
+      // D-608: the board already passed the proof in the discovery step, so this check is the D-607 lane's.
+      let laneAdmission = false;
       try {
         await db.transaction(async tx => {
           const [row] = await tx.select().from(boardDiscoveryCandidates)
@@ -336,6 +352,7 @@ export function createDiscoveryIndexSource(deps: DiscoveryIndexSourceDeps = {}):
             candidateId: current.id, candidate: identity, month, owner, candidateFence: fence, claimedAt: at, expiresAt,
           });
           boardCandidate = identity;
+          laneAdmission = discoveryBoardProofed(current);
         });
       } catch {
         return { status: "unavailable" };
@@ -380,7 +397,9 @@ export function createDiscoveryIndexSource(deps: DiscoveryIndexSourceDeps = {}):
             const source = boardSourceFromUrl(intent.provider, intent.boardUrl);
             if (!source) return "conflict";
             return admitIndexedSource(tx as never, {
-              company: { name: intent.name, domain: intent.domain }, source, origin: "discovery", now: clock(), dailyLimit,
+              company: { name: intent.name, domain: intent.domain }, source,
+              origin: laneAdmission ? JOBS_INDEX_DISCOVERY_LANE_ORIGIN : "discovery",
+              now: clock(), dailyLimit,
             }, clock(), dailyLimit);
           },
         ));
