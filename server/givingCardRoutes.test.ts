@@ -83,9 +83,9 @@ describe("giving card composition (D-557)", () => {
   });
 });
 
-describe("giving card schema (0167, D-557)", () => {
+describe("giving card schema (0169, D-557)", () => {
   it("adds four guarded accountPreferences columns mirrored in schemaReconcile", () => {
-    const sql = readFileSync(new URL("../drizzle/deploy/0167_add_giving_card_preferences.sql", import.meta.url), "utf8");
+    const sql = readFileSync(new URL("../drizzle/deploy/0169_add_giving_card_preferences.sql", import.meta.url), "utf8");
     for (const column of ["givingCardEnabled", "givingCardShowOnLink", "givingCardShowOnLinkedIn", "givingCardShowBesideName"]) {
       expect(sql).toContain(`ADD COLUMN \`${column}\``);
       expect(DESIRED_COLUMNS).toContainEqual(expect.objectContaining({ table: "accountPreferences", column }));

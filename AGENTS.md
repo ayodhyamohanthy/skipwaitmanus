@@ -673,6 +673,10 @@ Free aggregate-only company dashboard, live behind `COMPANY_CLAIM_ENABLED` and `
 
 Under D-332, the three existing company-claim seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained ([full execution evidence, §5d](docs/plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
 
+## Open to referrals (D-425, released by OPEN-release)
+
+Released Dec 18 2026 (D-497): `OPEN_TO_REFERRALS_ENABLED = true` in `shared/openToReferrals.ts`; setting it `false` is the one-line rollback. The pilot allowlist is retired: `OPEN_REFERRAL_PILOT_COMPANIES` stays empty and every consumer treats an empty list as every listed company. Seekers opt in from Settings or after a request, preview the ceiling card, and can revoke at once; verified referrers see only anonymous cards at their own company (k = 3) and send one role-tied interest for an open role (5 per ISO week); the seeker decides under **Interested in you**, and Accept creates the normal referral request at the normal price. The hourly `open-referrals-sweep` job closes interests after 14 days and sends at most one D-060 interest email per person per UTC day. Proof: `design/goal-ui/captures/open-to-referrals/PROOF.md`, `e2e/open-referrals-release.e2e.ts`, `e2e/open-referrals-sweep.e2e.ts`.
+
 ## Company SEO doors (D-430, released by SEO-company-pages)
 
 `wrangler.jsonc` routes only `skipwait.me/explore/*` and `skipwait.me/companies/*`
@@ -799,6 +803,14 @@ the 24 h Sentry watch follows as monitoring.
 
 `ATS_RECEIPT_PROOF_ENABLED=true` (shared/atsReferralProof.ts) has released the candidate-uploaded receipt path (`ATS-CONFIRM-release`, Dec 17 2026; `false` is the one-line rollback that makes the routes answer 404 and hides the badge). `server/atsReferralProof.ts` mounts `GET` (reported/confirmed provenance only) and `POST` (bounded original `.eml`) at `/api/company-referrals/:requestId/ats-proof`, after the off-switch 404; `0163_ats_referral_proofs.sql` plus `atsReferralProofs`/`schemaReconcile` store only the verified boolean, provider, signed header time and globally unique SHA-256 Message-ID digest, never raw email or parsed identity. `AtsProofBadge` on both accepted conversations renders reported vs confirmed provenance after actual reported submission and offers the seeker the optional in-memory upload; erasure removes the rows. No money, lifecycle, timer, login or public-crawler rule changes (D-469 unchanged).
 
+## Best referral bets (D-456/D-475/D-539; released)
+
+`GET /api/best-bets` and the "Your best bets" block on `/explore` and `/jobs` are on since `MATCH-best-bets-release` (`BEST_BETS_ENABLED = true` in `shared/bestBets.ts`; setting it false is the one-line rollback). `shared/bestBets.ts` owns the strict contract and deterministic ranking; `server/bestBetsStore.ts` reads only the saved seeker profile, open catalog jobs and current referrer capacity; `server/bestBetsRoutes.ts` answers `private, no-store` (404 while off, 401 signed out, 400 on any filter, sanitized 503 on failure). A seeker with no saved profile sees one prompt to add title and city; up to ten bets rank fit before current referrer visibility, explain the match in one line and link to `/ask?jobUrl=`. No paid AI call, no write and no claim that a referral is likely. Proof: `design/goal-ui/captures/match-best-bets/` (fictional local 1280/390/320 enabled and zero-profile captures; reproduce with `pnpm build && pnpm exec tsx design/goal-ui/captures/match-best-bets/capture.mjs`).
+
 ## Program registrations (moved)
 
 The dated program-registration notes (D-426 to D-478 execution plans, the Oct 22 owner-registered follow-ups and merge-policy amendment, and the Oct 31 Group Plan direction) moved verbatim to [`docs/PROGRAMS.md`](./docs/PROGRAMS.md) by D-520. Their packets and `docs/DECISIONS.md` remain the authority.
+
+## Referral packet contact (FIRSTVISIT-packet-contact, §2.8)
+
+Behind the existing `REFERRAL_PACKET_ENABLED = false` source switch (D-456, unchanged), the seeker may add up to three contact fields when sending: email (defaulted to the sign-in email in the composer), phone and LinkedIn. Both `useAskComposer` surfaces (`/ask` and the Explore/company ask drawers) render the same `AskContactFields`; nothing is put in drafts or browser storage. The route validates trimmed values (`shared/referrerAskView.ts`) and 0167 adds nullable `contactEmail`/`contactPhone`/`contactLinkedIn` columns to `referralRequests` (schema, readiness, guarded migration; no backfill). They appear only in the accepting referrer's accepted-view allow-list (`server/referrerAskView.ts`) and the referral packet's copy buttons; nothing leaks before acceptance, after a pass, or when the switch is off. Erasure (`server/privacyErasureSteps.ts`) clears all three fields. No new switch, dependency, provider or production activation.
