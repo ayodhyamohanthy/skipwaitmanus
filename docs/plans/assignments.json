@@ -25103,7 +25103,7 @@
       "tier": 3,
       "lane": "invite-entry-clarity",
       "branch": "agent/queue/invite-entry-clarity",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-569",
       "dependsOn": [],
       "epic": "ROADMAP",
