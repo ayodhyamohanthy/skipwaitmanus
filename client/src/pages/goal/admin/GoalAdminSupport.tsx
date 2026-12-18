@@ -208,7 +208,7 @@ function Failures({ view }: { view: SupportView }) {
         <ul>
           {rows.map(row => (
             <li key={row.id} className="border-b border-g-hairline px-4 py-3 last:border-b-0">
-              <p className="g-num text-g-meta text-g-ink-3">{supportStamp(row.createdAt)} · {row.action} · {row.outcome}</p>
+              <p className="text-g-meta text-g-ink-3"><span className="g-num">{supportStamp(row.createdAt)}</span> · <span className="font-g-mono [overflow-wrap:anywhere]">{row.action}</span> · {row.outcome}</p>
               {row.cause ? (
                 <>
                   <p className="mt-1 text-g-body text-g-ink">{row.cause.cause}</p>
