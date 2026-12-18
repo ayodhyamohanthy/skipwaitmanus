@@ -6857,6 +6857,26 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FIX-red-main-0162-deploy-owned",
+      "title": "Red main 85c35c2d: drop the 0162 pre-accept tables from the e2e base so the migration creates them",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-0162-deploy-owned.md",
+      "tier": 2,
+      "lane": "fix-red-main-0162-deploy-owned",
+      "branch": "agent/queue/fix-main-85c35c2d",
+      "status": "todo",
+      "syncedTo": "D-572",
+      "dependsOn": [],
+      "owns": [
+        "scripts/e2e-server.mjs",
+        "scripts/e2eServerBase.test.ts",
+        "scripts/migrationGateCleanup.test.ts",
+        "docs/plans/FIX-red-main-0162-deploy-owned.md"
+      ],
+      "note": "Main CI runs 50265283889 (664e0aa38), 50265984587 (85c35c2d3) and 50270152583 (db1fd3b81) failed e2e journeys at the migration gate: 0162_pre_accept_questions.sql ERROR 3141 at line 319. After PR #2838 (a989429cb) added the preAcceptQuestions and preAcceptQuestionOutbox Drizzle models to drizzle/schema.ts, the next main push builds the e2e base schema from a revision that contains them, drizzle-kit push creates the two tables with the wrong shape, and 0162's strict preflight refuses. Fix on the picker red-main lock branch, PR #3239: both tables join DEPLOY_OWNED_TABLES (children before parents) so 0162 creates them itself (BUG-2366), with the completeness pin in scripts/e2eServerBase.test.ts and the 30-table drop order pin in scripts/migrationGateCleanup.test.ts. Local MySQL 8.0.46 prepare proof: 0162 applied in run 1, skipped in run 2, gate passed, database ready; both script suites 69/69. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-open-referrals-epoch was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "P0-2835-fedcm-console",
       "title": "Incident #2835: the release smoke reads Chrome's FedCM 'Provider's accounts list is empty.' line (a visitor with no Google account) as a page error",
       "row": "ROADMAP",
