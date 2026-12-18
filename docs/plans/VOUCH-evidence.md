@@ -97,3 +97,4 @@
 ## Status
 
 - VOUCH-evidence: packet written by new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · bc03 — 2026-12-18 — branch `agent/architect/vouch-evidence` — rulings and four file-owned build rows (`VOUCH-contracts`, `VOUCH-storage`, `VOUCH-backend`, `VOUCH-ui`) plus the retained release row; all code, migration, UI, required CI and live proof remain unverified.
+- VOUCH-evidence: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · d436 — 2026-12-18 — branch agent/queue/vouch-evidence — build-ahead (D-315); VOUCH-contracts, VOUCH-storage, VOUCH-backend and VOUCH-ui are all todo, so the switch flip, composed journey, 1280/390/320 captures, docs sync and live readback remain unverified until they land.
