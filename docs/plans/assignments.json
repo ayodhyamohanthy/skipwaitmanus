@@ -26251,6 +26251,26 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/P0-seo-failing-source-reread.md",
+      "syncedTo": "D-615",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "P0-seo-failing-source-reread",
+      "title": "P0: failing catalog sources still answer 503 on page open — allow the one guarded on-open readFresh for a failing source (issue #2912)",
+      "lane": "p0-seo-failing-source-reread",
+      "branch": "agent/queue/p0-seo-failing-source-reread",
+      "owns": [
+        "server/companySeoSources.ts",
+        "server/companySeoSources.test.ts",
+        "docs/plans/P0-seo-failing-source-reread.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-615 follow-up, issue #2912: after SEO-company-fresh-reread (PR #3312) and P0-greenhouse-metadata-values (PR #3350, deployed API f487c305d ready) all 12 slugs still 503 unavailable because their catalog source row status is 'failing' (syncedAt 2026-12-17 06:00-07:00Z) and readDirectory returns source_failing before the on-open guarded catalog.readFresh. Allow that one guarded read for a failing supported source on page open (fresh success -> healthy evidence; null/throw -> existing source_failing 503), red-first tests in server/companySeoSources.test.ts, live 200 readback before issue #2912 closes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/COMPANY-reply-signal-sandbox-exclusion.md",
       "syncedTo": "D-582",
       "status": "todo",
