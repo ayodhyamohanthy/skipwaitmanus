@@ -75,12 +75,13 @@ async function startReleaseServer(): Promise<{ origin: string; child: ChildProce
 
 function localPool(): Pool {
   const url = new URL(process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:3306/skipwait");
-  if (!["127.0.0.1", "localhost"].includes(url.hostname) || url.pathname !== "/skipwait") {
-    throw new Error("The RSEARCH release journey writes only to the local e2e database");
+  const database = url.pathname.replace(/^\//, "");
+  if (!["127.0.0.1", "localhost"].includes(url.hostname) || !/^skipwait[a-z0-9_]*$/i.test(database)) {
+    throw new Error("The RSEARCH release journey writes only to a local skipwait e2e database");
   }
   return mysql.createPool({
     host: url.hostname, port: Number(url.port || 3306), user: decodeURIComponent(url.username),
-    password: decodeURIComponent(url.password), database: "skipwait", connectionLimit: 4,
+    password: decodeURIComponent(url.password), database, connectionLimit: 4,
   });
 }
 

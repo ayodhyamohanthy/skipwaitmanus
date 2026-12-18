@@ -147,6 +147,7 @@ describe("referrer candidate search privacy contracts (D-460/D-475)", () => {
 
   it("links accepted state to a real request id and exact seven-day lifetime", () => {
     expect(referrerSearchInterestSchema.parse(JSON.parse(JSON.stringify(interest)))).toEqual(interest);
+    expect(referrerSearchInterestSchema.parse({ ...interest, companyName: "3M 1234567" }).companyName).toBe("3M 1234567");
     for (const state of REFERRER_SEARCH_INTEREST_STATES) {
       expect(referrerSearchInterestSchema.safeParse({ ...interest, state, referralRequestId: state === "accepted" ? 22 : null }).success).toBe(true);
       expect(referrerSearchInterestSchema.safeParse({ ...interest, state, referralRequestId: state === "accepted" ? null : 22 }).success).toBe(false);

@@ -10,6 +10,7 @@
 - **Seeker surface:** `FindMeToggle` in Settings → Privacy is now live: off by default, approved profile snapshot preview, company exclusions, and the Interests list with the exact quote and resume choice before Accept.
 - **Referrer surfaces:** `/referrer/find-candidates` is mounted behind the switch at 1280 and 390, with page title and shell metadata; `FindCandidatesEntry` shows the k = 3 company count and a working link on `/referrer-home` and in the verify done state. Candidate cards remain anonymous (no name, photo, email, current employer or resume); job-function and notice-period facts stay filter-only.
 - **No new migration:** the additive `0153` schema is already on main (`RSEARCH-migration`). No price, payment, refund, login, identity or new legal wording change (the only Privacy text change is the owner-approved D-526 sentence; the Azure clause from D-527 remains as merged).
+- **Inbox company-name fix:** `referrerSearchInterestSchema.companyName` now validates the server-derived directory name with control-character refusal only (`directoryCompanyName`), not the user free-text contact detector, so real names containing seven or more digits (for example a fictional `Cedar Search <digits>`) cannot turn `/api/referrer-search/interests/mine` into a 503. `shared/referrerSearch.test.ts` pins `3M 1234567`, and the real-server journey's fictional company names exercise the path.
 
 ## Automated checks (this branch, Dec 18 2026)
 
@@ -28,7 +29,7 @@ The Pages middleware route table (`functions/_middleware.ts`) lists `/referrer/f
 
 ## Real-server browser journey (1280 and 390)
 
-Test: `e2e/referrer-search-release.e2e.ts` — **pass** (four consecutive local runs after fixing the test's first-page cap; latest runs 36.0 s, 34.6 s, 29.6 s, 30.7 s).
+Test: `e2e/referrer-search-release.e2e.ts` — **pass** (four consecutive local runs after fixing the test's first-page cap; latest runs 36.0 s, 34.6 s, 29.6 s, 30.7 s; then **pass 27.4 s on a freshly prepared local MySQL database** that reproduced the CI inbox failure before the company-name fix).
 
 Environment and isolation:
 
