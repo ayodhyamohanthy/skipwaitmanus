@@ -172,21 +172,40 @@ const issueSlug = title => String(title ?? "issue")
   .normalize("NFKD").replace(/[^\x00-\x7F]/g, "")
   .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "issue";
 
+/**
+ * D-548 / D-512 (PICKER-bug-post-fix-failure): the issue's stable branch for one round. No round (or round 0) is the
+ * first fix branch agent/bug/<n>-<slug>; round k >= 1 is the fresh re-offer branch agent/bug/<n>-r<k>-<slug>.
+ */
 export function bugIssueBranch(issue, { round = null } = {}) {
   if (!Number.isSafeInteger(issue?.number) || issue.number < 1) throw new TypeError("bug issue number is required");
   if (round !== null && round !== undefined && (!Number.isSafeInteger(round) || round < 1)) throw new TypeError("bug issue round must be a positive integer");
   return `agent/bug/${issue.number}${round === null || round === undefined ? "" : `-r${round}`}-${issueSlug(issue.title)}`;
 }
 
+/** A stable issue branch split into its issue number, round (0 for the base branch) and slug; null for anything else. */
+export function parseBugIssueBranch(branch) {
+  const match = /^agent\/bug\/([1-9][0-9]*)(?:-r([1-9][0-9]*))?-([a-z0-9.-]+)$/.exec(String(branch ?? ""));
+  if (!match) return null;
+  return { number: Number(match[1]), round: match[2] ? Number(match[2]) : 0, slug: match[3] };
+}
+
+/** True when branch is the live issue's base branch or a -r<k> round branch for its exact title slug (PICKER-bug-post-fix-failure). */
+export function bugIssueBranchMatches(branch, issue) {
+  if (!Number.isSafeInteger(issue?.number) || issue.number < 1) return false;
+  if (branch === bugIssueBranch(issue)) return true;
+  const parsed = parseBugIssueBranch(branch);
+  return Boolean(parsed && parsed.round >= 1 && parsed.number === issue.number && parsed.slug === issueSlug(issue.title));
+}
+
 /** Static CI consumers can recognize a claimed issue branch before fetching the live issue body. */
 export function bugIssueTaskFromBranch(branch) {
-  const match = /^agent\/bug\/([1-9][0-9]*)-([a-z0-9.-]+)$/.exec(String(branch ?? ""));
-  if (!match) return null;
-  const number = Number(match[1]);
+  const parsed = parseBugIssueBranch(branch);
+  if (!parsed) return null;
+  const number = parsed.number;
   return {
     id: BUG_ISSUE_ID(number),
     title: `Issue #${number}`,
-    row: "PICKER-bug-issues",
+    row: BUG_ISSUE_LANE,
     packet: BUG_ISSUE_PACKET,
     tier: 2,
     lane: `${BUG_ISSUE_LANE}-${number}`,
@@ -196,6 +215,7 @@ export function bugIssueTaskFromBranch(branch) {
     note: `Live GitHub issue #${number}`,
     bugIssue: true,
     issueNumber: number,
+    bugRound: parsed.round,
   };
 }
 
@@ -271,14 +291,15 @@ export function bugIssueFixEvidence({ issueNumber, branch = null, mergedPulls = 
 /** The newest QA filer comment on an issue when it is a "Still failing" report; its exact release SHAs or null. */
 export function qaStillFailingRelease(comments = []) {
   if (!Array.isArray(comments)) return null;
-  const qa = comments
+  const filer = comments
     .filter(c => c && (c.user?.login === "github-actions[bot]" || c.user === "github-actions[bot]"))
-    .map(c => ({ at: Date.parse(c.created_at ?? c.createdAt ?? ""), body: typeof c.body === "string" ? c.body : "" }))
-    .filter(c => Number.isFinite(c.at))
-    .sort((a, b) => b.at - a.at);
-  const newest = qa[0];
-  if (!newest || !/^Still failing in\s+\S+/m.test(newest.body)) return null;
-  const match = /Release: API `([0-9a-f]{7,40})` · web `([0-9a-f]{7,40})`/.exec(newest.body);
+    .map(c => ({ at: Date.parse(c.created_at ?? c.createdAt ?? ""), body: typeof c.body === "string" ? c.body : "" }));
+  if (!filer.length || filer.some(c => !Number.isFinite(c.at))) return null;
+  const newestAt = Math.max(...filer.map(c => c.at));
+  const newest = filer.filter(c => c.at === newestAt);
+  if (newest.length !== 1) return null;
+  if (!/^Still failing in\s+\S+/m.test(newest[0].body)) return null;
+  const match = /Release: API `([0-9a-f]{7,40})` · web `([0-9a-f]{7,40})`/.exec(newest[0].body);
   return match ? { api: match[1], web: match[2] } : null;
 }
 
@@ -298,6 +319,28 @@ export function postFixFailureProven({ comments = [], changedPaths = [], mergeSh
   if (!web && !api) return false;
   const side = sha => typeof sha === "string" && /^[0-9a-f]{7,40}$/.test(sha) && descends(sha) === true;
   return (!web || side(release.web)) && (!api || side(release.api));
+}
+
+export const ISSUE_COMMENT_PAGE_SIZE = 100;
+/**
+ * PICKER-bug-post-fix-failure: complete pages of one issue's comments (oldest first, as GitHub returns them), with the
+ * same fail-closed rules as the open-issue reads: a failed or malformed page is incomplete, never an empty list.
+ */
+export async function collectIssueComments({ firstPage, fetchPage, maxPages = 20 }) {
+  if (!Array.isArray(firstPage)) return { comments: [], complete: false, reason: "the first comment page is not a list" };
+  const comments = [...firstPage];
+  let page = firstPage, read = 1;
+  while (page.length === ISSUE_COMMENT_PAGE_SIZE) {
+    if (read >= maxPages) return { comments, complete: false, reason: `comment page ${read} of ${maxPages} is still full` };
+    read += 1;
+    let next;
+    try { next = await fetchPage(read); }
+    catch (error) { return { comments, complete: false, reason: `comment page ${read} unreadable: ${error?.message ?? String(error)}` }; }
+    if (!Array.isArray(next)) return { comments, complete: false, reason: `comment page ${read} is not a list` };
+    comments.push(...next);
+    page = next;
+  }
+  return { comments, complete: true };
 }
 
 export const slugOf = branch => branch.split("/").pop();

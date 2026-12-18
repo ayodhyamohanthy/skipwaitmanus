@@ -20,7 +20,7 @@ import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
-import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
+import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, PREMIUM_EXTRAS_LABEL, PREMIUM_EXTRAS_REASON, PREMIUM_NEXT_HREF, PREMIUM_NEXT_LABEL, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
 import { CREDIT_PACKS_ON_SALE, FREE_PLAN } from "../shared/planCatalog";
 import { BUSINESS } from "../client/src/lib/business";
 import { HOME_FAQ, LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
@@ -294,8 +294,10 @@ export function publicSnapshots(): PublicSnapshot[] {
       markup: `<main data-skipwait-snapshot="wall"><h1>Referrals offered by verified employees.</h1><p>Employees who verified a company email offer referrals here for roles at their own company: hiring-now roles, walk-in events and 30-day referral drives. Filter by company, role or location. Each listing shows the company, the role, any rules the poster set, and whether it is employee-shared or a labelled paid placement — never an employee name, a candidate name or a resume unless the poster chose to show a first name.</p><p>Public, read-only JSON: <code>GET /api/opportunities</code> lists live posts newest first; <code>GET /api/drives</code> lists live referral drives while referral drives are on. Neither carries a person, a request, an outcome or a per-referrer count.</p><p><a href="/wall">See referrals offered</a> · <a href="/jobs">Browse roles worth a referral</a> · <a href="/explore">Explore companies</a> · <a href="/post-opportunity">Share a role you can refer for</a> · <a href="/referrer">Verify a work email to offer referrals</a></p></main>`,
     },
     {
+      // FIRSTVISIT-pricing-consistency: the same words as the page, from shared/moneyCopy.ts
+      // (what is on sale comes from shared/planFamily.ts, not a separate snapshot copy).
       route: "/premium",
-      markup: `<main data-skipwait-snapshot="premium"><h1>Get more referral requests.</h1><p>Extra referral requests are paused. Referral requests already in your account still work.</p><h2>Your next step</h2><p><a href="/request">Back to my referral request</a></p><p>${REFERRER_MONEY_SENTENCE}</p><p><a href="/support">Contact Support</a> · <a href="/refunds">Refund policy</a> · <a href="/terms">Terms</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="premium"><h1>Get more referral requests.</h1><p>${PREMIUM_EXTRAS_LABEL} ${PREMIUM_EXTRAS_REASON}</p><h2>Your next step</h2><p><a href="${PREMIUM_NEXT_HREF}">${PREMIUM_NEXT_LABEL}</a></p><p>${REFERRER_MONEY_SENTENCE}</p><p><a href="/support">Contact Support</a> · <a href="/refunds">Refund policy</a> · <a href="/terms">Terms</a></p></main>`,
     },
     {
       route: "/plans",
