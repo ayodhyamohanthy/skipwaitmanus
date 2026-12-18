@@ -25,11 +25,8 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(flat(doc.querySelector("h1")?.textContent ?? null)).toBe(flat(GOAL_LANDING_H1));
     expect(flat(container.querySelector("h1")?.textContent ?? null)).toBe(flat(GOAL_LANDING_H1));
     for (const copy of [
-      // LANDING-link-first (D-508): the bar's two tabs and its commit, then the band in pictures and marks.
-      GLOBAL_LANDING.barLinkTab,
-      GLOBAL_LANDING.barSearchTab,
-      GLOBAL_LANDING.barBeta,
-      GLOBAL_LANDING.barCommitLink,
+      GLOBAL_LANDING.barPlaceholder,
+      GLOBAL_LANDING.seekerSubmit,
       GLOBAL_LANDING.referrerLink,
       ...GLOBAL_LANDING.qualifier,
       ...GLOBAL_LANDING.storyH2,
@@ -49,11 +46,10 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     }
   });
 
-  it("mounting keeps what was typed into the snapshot's no-JS bar, with focus and the tab picked there", () => {
-    const w = window as { __swLandingQuery?: string; __swLandingFocus?: boolean; __swLandingMode?: string };
+  it("mounting keeps what was typed into the snapshot's field, including focus", () => {
+    const w = window as { __swLandingQuery?: string; __swLandingFocus?: boolean };
     w.__swLandingQuery = "acme";
     w.__swLandingFocus = true;
-    w.__swLandingMode = "search";
     const { container } = render(<GoalLandingV9 />);
     const input = container.querySelector("[data-sw-bar-input]") as HTMLInputElement;
     expect(input.value).toBe("acme");
@@ -61,20 +57,18 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(container.querySelector('[data-testid="landing-bar"]')?.getAttribute("data-mode")).toBe("search");
     delete w.__swLandingQuery;
     delete w.__swLandingFocus;
-    delete w.__swLandingMode;
   });
 
-  it("the snapshot's no-JS bar is a working GET to the request form and keeps typed input across mount", () => {
+  it("the snapshot's field has a native search fallback and keeps typed input across mount", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
-    // LANDING-link-first (D-508): a pasted job link reaches /ask?jobUrl= even before the bundle loads.
-    const form = doc.querySelector('form[action="/ask"][method="get"]');
+    const form = doc.querySelector('form[action="/explore"][method="get"]');
     expect(form).not.toBeNull();
-    expect(form?.querySelector('input[name="jobUrl"]')).not.toBeNull();
+    expect(form?.querySelector('input[name="q"]')).not.toBeNull();
     expect(form?.querySelector('button[type="submit"]')).not.toBeNull();
-    // The snapshot mirrors typed input, focus and the picked tab into globals the mounted page reads.
+    // The snapshot mirrors typed input and focus into globals the mounted page reads.
     expect(landingSnapshot([])).toContain("__swLandingQuery");
     expect(landingSnapshot([])).toContain("__swLandingFocus");
-    expect(landingSnapshot([])).toContain("__swLandingMode");
+    expect(doc.querySelector("[data-sw-bar-tab]")).toBeNull();
   });
 
   // BUG-1989: on a slow phone the live check found no usable primary action on "/" at all. Both paints carry
@@ -86,11 +80,13 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
       const primaries = Array.from(scope?.querySelectorAll('[data-g-primary="true"]') ?? []);
       expect(primaries, source).toHaveLength(1);
       expect(primaries[0]?.matches('button[type="submit"]'), source).toBe(true);
-      expect(flat(primaries[0]?.textContent ?? null), source).toContain(flat(GLOBAL_LANDING.barCommitLink));
+      expect(flat(primaries[0]?.textContent ?? null), source).toContain(flat(GLOBAL_LANDING.seekerSubmit));
       const form = primaries[0]?.closest("form");
-      expect(form?.getAttribute("action"), source).toBe("/ask");
+      expect(form?.getAttribute("action"), source).toBe("/explore");
       expect(form?.getAttribute("method"), source).toBe("get");
-      expect(form?.querySelector('input[type="text"][name="jobUrl"]'), source).not.toBeNull();
+      expect(form?.querySelector("input")?.placeholder, source).toBe(GLOBAL_LANDING.barPlaceholder);
+      expect(scope?.querySelector('[role="radiogroup"]'), source).toBeNull();
+      expect(form?.querySelector('input[type="text"][name="q"]'), source).not.toBeNull();
     }
   });
 
