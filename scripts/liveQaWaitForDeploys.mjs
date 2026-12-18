@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// QA-deploy-settle (D-240, D-409, issue #3278, QA-live-settle-budget D-591, BUG-3365): never start live QA while a
-// Deploy API or Deploy Web run on main is still active, or while the live web release's hashed assets are still
-// answering 404 after the deploy workflow finished (Cloudflare Pages propagation: new HTML, lazy chunk missing). A QA
-// run that overlaps either sees 404 chunks and an unmounted app shell (the Account menu is not visible), filing false
-// bugs. Live QA waits for the same settle, bounded, and only captures when it settled (or a read failed); a bound
-// still waiting reports settled=false so the workflow skips capture cleanly instead of racing the rollout.
+// QA-deploy-settle (D-240, D-409, issue #3278, QA-live-settle-budget D-591, issues #3365/#3366): never start live QA
+// while a Deploy API or Deploy Web run on main is still active, wait a short propagation grace after one finished,
+// and wait while the live web release's hashed assets still answer 404 after the deploy workflow finished (Cloudflare
+// Pages serves the new HTML while a newly hashed lazy chunk is still propagating). A QA run that overlaps either sees
+// 404 chunks and an unmounted app shell (the Account menu is not visible), filing false bugs. Live QA waits for the
+// same settle, bounded, and only captures when it settled (or a read failed); a bound still settling reports
+// settled=false so the workflow skips capture cleanly instead of racing the rollout.
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -14,6 +15,8 @@ export const ACTIVE_STATUSES = new Set(["queued", "in_progress", "waiting", "req
 export const WAIT_POLL_MS = 10_000;
 export const WAIT_MAX_MS = 15 * 60_000;
 export const LIVE_ORIGIN = "https://skipwait.me";
+/** Issue #3366: Cloudflare Pages served the new HTML before every new hashed chunk answered 200 for ~1-4 min. */
+export const PROPAGATION_GRACE_MS = 3 * 60_000;
 const ASSET_TIMEOUT_MS = 30_000;
 const ASSET_CONCURRENCY = 8;
 
@@ -23,11 +26,27 @@ export function activeDeployRuns(runs) {
     run && ACTIVE_STATUSES.has(run.status) && DEPLOY_WORKFLOWS.includes(run.name) && run.head_branch === "main");
 }
 
-/** Pure decision: wait while a deploy run is active; otherwise proceed. */
-export function settleDecision(runs) {
+/** Main deploy runs that finished within the propagation grace, newest first; unknown timestamps are ignored. */
+export function recentCompletedDeploys(runs, now, graceMs = PROPAGATION_GRACE_MS) {
+  if (!Number.isFinite(now)) return [];
+  return (Array.isArray(runs) ? runs : [])
+    .filter(run => run && run.status === "completed" && DEPLOY_WORKFLOWS.includes(run.name) && run.head_branch === "main")
+    .map(run => ({ run, at: Date.parse(run.updated_at ?? run.run_started_at ?? "") }))
+    .filter(item => Number.isFinite(item.at) && now - item.at >= 0 && now - item.at < graceMs)
+    .sort((a, b) => b.at - a.at);
+}
+
+/** Pure decision: wait while a deploy run is active or a just-finished one is still propagating; otherwise proceed. */
+export function settleDecision(runs, now = null) {
   const active = activeDeployRuns(runs);
-  if (!active.length) return { wait: false, reason: "no active deploy run on main" };
-  return { wait: true, reason: active.map(run => `${run.name} run ${run.id} is ${run.status}`).join("; ") };
+  if (active.length) return { wait: true, reason: active.map(run => `${run.name} run ${run.id} is ${run.status}`).join("; ") };
+  const recent = recentCompletedDeploys(runs, now);
+  if (recent.length) {
+    const [{ run, at }] = recent;
+    const seconds = Math.max(1, Math.round((now - at) / 1000));
+    return { wait: true, reason: `${run.name} completed ${seconds}s ago; waiting for the release assets to propagate` };
+  }
+  return { wait: false, reason: "no active deploy run on main" };
 }
 
 /** Same-origin asset paths (`/assets/*.js` or `.css`) a document or Vite entry bundle names. */
@@ -136,7 +155,7 @@ export async function waitForDeploys(env = process.env, options = {}) {
       log(`live-qa deploy settle: ${error instanceof Error ? error.message : String(error)}; proceeding`);
       return { waited: now() > started, reason: "unreadable" };
     }
-    const decision = settleDecision(runs);
+    const decision = settleDecision(runs, now());
     const pending = decision.wait ? null : await pendingLiveAsset(origin, fetchImpl, { timeoutMs: options.assetTimeoutMs });
     if (!decision.wait && !pending) {
       log(`live-qa deploy settle: ${decision.reason}`);
@@ -144,7 +163,7 @@ export async function waitForDeploys(env = process.env, options = {}) {
     }
     const why = decision.wait ? decision.reason : `live ${pending}`;
     if (now() - started >= maxMs) {
-      log(`live-qa deploy settle: still ${decision.wait ? "active" : "not ready"} after ${Math.round(maxMs / 60_000)} min (${why}); skipping capture`);
+      log(`live-qa deploy settle: still settling after ${Math.round(maxMs / 60_000)} min (${why}); skipping capture`);
       return { waited: true, reason: "timeout" };
     }
     log(`live-qa deploy settle: waiting — ${why}`);

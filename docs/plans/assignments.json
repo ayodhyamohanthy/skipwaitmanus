@@ -1262,6 +1262,27 @@
       "priorityBy": "D-570"
     },
     {
+      "id": "JOBS-index-seed-boards-3",
+      "title": "Add the third batch of D-570 proven employer boards (context.dev and Exa discovery) to the jobs index seed, country only where known, aggregators, staffing firms and test boards left out",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-seed-boards-3",
+      "branch": "agent/queue/jobs-index-seed-boards-3",
+      "status": "todo",
+      "syncedTo": "D-570",
+      "dependsOn": [],
+      "owns": [
+        "server/jobsIndexSeedBoards.ts",
+        "server/jobsIndexSeedBoards.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.8 (D-570 (5)). Same rules as JOBS-index-seed-boards plus the §3.8 additions; polite proof over every recorded board before landing.",
+      "epic": "JOBS-engine",
+      "priority": "P1",
+      "priorityBy": "D-570"
+    },
+    {
       "id": "JOBS-filters-company-sort",
       "title": "/jobs has no company filter and no sort; add a multi-select company filter with live counts and a most-relevant or newest sort, both in the URL",
       "row": "ROADMAP",
@@ -26152,8 +26173,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ASK-role-title-uuid.md",
-      "syncedTo": "D-600",
-      "status": "todo",
+      "syncedTo": "D-601",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -26169,7 +26190,7 @@
         "docs/plans/ASK-role-title-uuid.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-600 CEO review (D-508/D-360/D-153/D-434): live /ask?jobUrl=https://jobs.ashbyhq.com/aiprise/4994f7fc-b974-420f-9823-32d6c493f5c2 shows 'AiPrise · 4994f7fc B974 420f 32d6c493f5c2'; /ask?jobUrl=https://jobs.lever.co/mindtickle/af7eca69-e4cf-4eda-a17e-430d44af5be0 shows 'Mindtickle · Af7eca69 E4cf 4eda A17e 430d44af5be0'; /explore?q=<openai ashby url> ask drawer shows 'OpenAI · 9a625bed 43c2 A31e 05e862633819'. roleTitleFromUrl (client/src/pages/explore/findModel.ts:69) skips generic words and all-digit ids but humanizes a UUID; useAskComposer.tsx:625 ignores jobSelection.title. Fix: roleTitleFromUrl returns null for UUID-like (8-4-4-4-12 hex) and opaque long hex segments; context line uses jobSelection.title when a catalog job is selected. Red-first findModel.test.ts (Ashby/Lever UUID null, readable slug and numeric id pins stay) and jobAsk.test.tsx (drawer context 'Wipro · Senior Product Designer'). No server, route, API-shape, copy, price, money, login, identity, privacy, legal, matching or ranking change; no new dependency, switch or env key."
+      "note": "D-600 CEO review (D-508/D-360/D-153/D-434): live /ask?jobUrl=https://jobs.ashbyhq.com/aiprise/4994f7fc-b974-420f-9823-32d6c493f5c2 shows 'AiPrise · 4994f7fc B974 420f 32d6c493f5c2'; /ask?jobUrl=https://jobs.lever.co/mindtickle/af7eca69-e4cf-4eda-a17e-430d44af5be0 shows 'Mindtickle · Af7eca69 E4cf 4eda A17e 430d44af5be0'; /explore?q=<openai ashby url> ask drawer shows 'OpenAI · 9a625bed 43c2 A31e 05e862633819'. roleTitleFromUrl (client/src/pages/explore/findModel.ts:69) skips generic words and all-digit ids but humanizes a UUID; useAskComposer.tsx:625 ignores jobSelection.title. Fix: roleTitleFromUrl returns null for UUID-like (8-4-4-4-12 hex) and opaque long hex segments; context line uses jobSelection.title when a catalog job is selected. Red-first findModel.test.ts (Ashby/Lever UUID null, readable slug and numeric id pins stay) and jobAsk.test.tsx (drawer context 'Wipro · Senior Product Designer'). No server, route, API-shape, copy, price, money, login, identity, privacy, legal, matching or ranking change; no new dependency, switch or env key. Outcome: roleTitleFromUrl rejects UUID and opaque long hex segments; useAskComposer prefers jobSelection.title; red-first findModel.test.ts 16/16 and jobAsk.test.tsx 9/9 pass; scope-check clean; full gate, CI and live verification recorded in PR/report."
     },
     {
       "row": "ROADMAP",
@@ -26210,6 +26231,77 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-601 CEO review (money and funnel numbers; D-018, D-038-B, D-153): GET /api/admin/flow-health baseline.referredWithin7DaysPct (server/flowBaseline.ts:136-149) divides referredWithin7DaysTotal by referredWithin7DaysCount, the count of requests with a Referred mark, not all asks, and increments the numerator before the week lookup so asks created outside the 28-day window count while the weekly table does not. The panel copy says Share of asks first marked Referred within 7 days of first visibility (GoalFlowBaselinePanel.tsx:48) and the client fixture shows 6 of 40 asks = 15 (flowHealth.goal.test.tsx:55,62). Fixture run on main 57d81b78b: 10 window asks with 2 referred within 7 days, 1 after 7 days and 7 never referred reports 67% vs true 20%; adding one 60-day-old ask visible in-window and marked 3 days later reports 75% vs 20%, weekly row 2/10. Compute numerator and denominator from window asks only (sum of weekly referredWithin7Days / sum of weekly asks), 0 when no asks; keep the weekly column, field type, schema, UI copy and every other metric unchanged; red-first server/flowBaseline.test.ts cases; admin readback after deploy; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ANALYTICS-dead-placeholder.md",
+      "syncedTo": "D-603",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ANALYTICS-dead-placeholder",
+      "title": "Production HTML still ships unreplaced %VITE_ANALYTICS_*% placeholders (issue #102): make the build emit no %VITE_ placeholder and keep the optional Umami loader working when the owner sets the env",
+      "lane": "analytics-dead-placeholder",
+      "branch": "agent/queue/analytics-dead-placeholder",
+      "owns": [
+        "client/index.html",
+        "vite.config.ts",
+        "client/src/lib/analyticsLoader.test.ts",
+        "docs/plans/ANALYTICS-dead-placeholder.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-603 CEO review (D-054, D-204 (3), D-087, D-434 (3), D-085; issue #102): live GET https://skipwait.me/ (18:48 UTC, web ee7962536) contains one literal %VITE_ANALYTICS_ENDPOINT% and one %VITE_ANALYTICS_WEBSITE_ID%; the inline loader at client/index.html:210-211 returns early when a placeholder remains, so no analytics script loads. .env.example:269-270 leaves both blank and vite.config.ts transforms %VITE_GIT_COMMIT_SHA% (line 175) but not the analytics placeholders, so Vite leaves them in the built HTML; issue #102 acceptance 1 'No %VITE_ placeholder in production HTML' is unmet since Sep 23. Add a build-time transformIndexHtml step that replaces unset %VITE_ANALYTICS_ENDPOINT%/%VITE_ANALYTICS_WEBSITE_ID% with empty strings (or strips the dead loader when both are unset) so dist/index.html has no %VITE_ placeholder, while keeping the optional loader working when the owner later sets the env; red-first client/src/lib/analyticsLoader.test.ts cases for unset (no placeholder, loader returns early) and set (script loads with data-exclude-search=true, never on /reset-password). No third-party script enabled, no env key, no Privacy/legal text change, no schema, migration, switch, dependency, price, money, login, identity or API-shape change. PR body Refs #102, never a closing keyword; after deploy live GET https://skipwait.me/ has no %VITE_ANALYTICS literal."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/D-054-activation-funnel.md",
+      "syncedTo": "D-603",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "D-054-activation-funnel",
+      "title": "D-054 activation funnel: aggregate server-side funnel counts in the D-018 admin flow-health read and panel (sign-in, request sent, seen by a verified referrer, accepted, referred; visit and drafted honestly not measured server-side)",
+      "lane": "d054-activation-funnel",
+      "branch": "agent/queue/d054-activation-funnel",
+      "owns": [
+        "shared/activationFunnel.ts",
+        "shared/activationFunnel.test.ts",
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "client/src/components/admin/adminApi.ts",
+        "docs/plans/D-054-activation-funnel.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-603 CEO review (D-054, D-204 (3), D-018, D-087, D-393, D-086, D-153, D-085; issue #102): D-054 (Oct 18) is still todo with no queue row: count the funnel on the server in the D-018 admin panel, aggregate only: visit -> sign-in -> ask drafted -> ask sent -> seen by a verified referrer -> accepted -> referred. GET /api/admin/flow-health (server/privateReferralRoutes.ts:2338) returns getReferralFlowHealth (server/db.ts:4515): funnel {requestsCreated, requestsClaimed, decisionsRecorded, waitingForCoverage}, coverageGaps, instrumentation and signInCodes; GoalAdminFlowHealth.tsx:68-101 shows those plus the baseline and revenue, not the activation funnel. Build shared/activationFunnel.ts (strict Zod contract + pure builder), extend getReferralFlowHealth (or add getActivationFunnel) to read existing rows/events for a 30-day window: distinct people signed in from successful auth events (actorUserId or emailKey/maskedEmail, anonymous never merged), requests sent (referralRequests created, sandbox excluded per D-393), seen by a verified referrer (coverageVisibleAt not null), accepted (approved/intro_made/interview/offer or approve transition), referred (intro_made via progress or seeker_confirmed_referred, same definition as server/flowBaseline.ts:125-149); visit and ask drafted have no server-side event today and must be labeled not measured server-side (no invented numbers, D-086/D-153). Pass the additive block through /api/admin/flow-health (admin-gated, private, no-store), extend the client Zod schemas optionally (older API answers still parse), render the panel in goal UI with counts, conversion shares, window label and loading/error/empty states. No new client tracking SDK (D-204 (3), D-087), no third-party dependency, no schema, migration, switch, env key, price, money, login, identity, privacy, legal or API-shape change (additive field only); no owner action required. Red-first shared/activationFunnel.test.ts, route test and flowHealth.goal.test.tsx; focused tests, pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; required CI green on the exact head; live admin readback and 1280/390 captures."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-revenue-banded.md",
+      "syncedTo": "D-604",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-revenue-banded",
+      "title": "Admin revenue summary omits the live banded plan and extra-referral purchases: include fulfilled bandedCheckoutIntents totals beside legacy credit-pack payments in /api/admin/revenue and the D-018 panel",
+      "lane": "admin-revenue-banded",
+      "branch": "agent/queue/admin-revenue-banded",
+      "owns": [
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "client/src/components/admin/adminApi.ts",
+        "docs/plans/ADMIN-revenue-banded.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-604 CEO review (D-018, D-219, D-367, D-153, D-434, D-085): server/db.ts:6680 getRevenueSummary() reads only paymentFulfillments (legacy credit packs) where status credited/refunded; server/privateReferralRoutes.ts:2354 serves it at /api/admin/revenue; GoalAdminFlowHealth.tsx:107-127 titles the panel 'Credit-pack payments'. Banded plans are the live sale (BANDED_SALES_ENABLED=true, wrangler.jsonc:80; CREDIT_PACKS_ON_SALE=false): server/bandedGrants.ts:184,242 sets tokenBalances.plan to the banded plan id (so the D-018 baseline Paying subscribers counts them) and writes tokenTransactions referenceType chargebee_invoice kind purchase; bandedCheckoutIntents (drizzle/schema.ts:2799-2828) stores kind plan/referral, status fulfilled, expectedTotal, currency, planId, fulfilledAt, invoiceId. No admin revenue read aggregates those rows, so the panel can show paying subscribers from banded plans and no revenue. Extend getRevenueSummary additively with fulfilled bandedCheckoutIntents totals by currency and by kind/planId (plan vs extra referral) and count, keep existing paymentFulfillments credited/refunded totals unchanged, return the additive fields from /api/admin/revenue (admin-gated), extend the client Zod schemas optionally, and update the panel title/subtitle/rows to name plan and credit-pack payments (D-153) with an honest empty state and a refund line that names legacy-pack refunds only. Do not invent a banded refund total: banded refunds are withdrawal_refund tokenTransactions without a stored amount (server/bandedGrants.ts:330-405) and are reconciled by the daily money check/billing ledger. No schema, migration, switch, env key, dependency, price, money-rule, login, identity, privacy, legal or API-shape change (additive fields only); no provider call or real payment. Red-first summary/route tests and flowHealth.goal.test.tsx; focused tests, pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; required CI green on the exact head; live admin readback and 1280/390 captures."
     }
   ]
 }
