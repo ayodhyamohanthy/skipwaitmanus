@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { companies, companyDomains, companyJobSources, companySuggestions, operationalActivityLogs } from "../drizzle/schema";
 import {
+  JOBS_INDEX_CAP_CEILING,
   JOBS_INDEX_CHECKED_ACTION,
   JOBS_INDEX_DAILY_ADDITION_LIMIT,
   JOBS_INDEX_RUN_ACTION,
@@ -131,11 +132,62 @@ describe("bounded worldwide jobs-index sweep", () => {
   it("does not scan anything once today's verified-source cap is already full", async () => {
     const listReachCandidates = vi.fn(async () => [as(acme, "reach")]);
     const indexCandidate = vi.fn(added);
-    const sweep = sweepOf({ enabled: () => true, store: store({ listReachCandidates, countDailyAdditions: async () => JOBS_INDEX_DAILY_ADDITION_LIMIT }), indexCandidate });
+    const sweep = sweepOf({ enabled: () => true, recordedBoards: new Set(), store: store({ listReachCandidates, countDailyAdditions: async () => JOBS_INDEX_DAILY_ADDITION_LIMIT }), indexCandidate });
 
     await expect(sweep(run)).resolves.toEqual({ processed: 0, added: 0, failed: 0, skipped: "daily_cap" });
     expect(listReachCandidates).not.toHaveBeenCalled();
     expect(indexCandidate).not.toHaveBeenCalled();
+  });
+
+  describe("recorded lane (D-607)", () => {
+    const recorded = new Set([beta.domain, gamma.domain]);
+    it("checks recorded seed boards against the ceiling while the ladder step is full, reading no ladder source", async () => {
+      const listReachCandidates = vi.fn(async () => [as(acme, "reach")]);
+      const limits: [string, number | undefined][] = [];
+      const sweep = sweepOf({
+        enabled: () => true, seed: [beta, gamma, delta], recordedBoards: recorded,
+        store: store({ listReachCandidates, countDailyAdditions: async () => JOBS_INDEX_DAILY_ADDITION_LIMIT }),
+        indexCandidate: async (candidate, _now, context) => { limits.push([candidate.domain, context.dailyLimit]); return { status: "added" }; },
+      });
+      await expect(sweep(run)).resolves.toMatchObject({ processed: 2, added: 2 });
+      expect(listReachCandidates).not.toHaveBeenCalled();
+      // Only the recorded boards, each against the ceiling; the unrecorded seed company keeps the ladder.
+      expect(limits).toEqual([["beta.io", JOBS_INDEX_CAP_CEILING], ["gamma.dev", JOBS_INDEX_CAP_CEILING]]);
+    });
+
+    it("keeps seekers' searched companies on their whole ladder step however many seed boards were admitted today", async () => {
+      const limits: [string, string, number | undefined][] = [];
+      const sweep = sweepOf({
+        enabled: () => true, seed: [beta, delta], recordedBoards: new Set([beta.domain]),
+        store: store({ listReachCandidates: async () => [as(acme, "reach")], countDailyAdditions: async () => 300, countDailySeedAdditions: async () => 250 }),
+        indexCandidate: async (candidate, _now, context) => { limits.push([candidate.domain, context.origin ?? "", context.dailyLimit]); return { status: "not_proven" }; },
+      });
+      await sweep(run);
+      // 50 non-seed additions of 200: the ladder still has room, handed over as 200 + today's 250 seed admissions.
+      expect(limits).toEqual([["acme.com", "reach", 450], ["delta.co", "seed", 450], ["beta.io", "seed", JOBS_INDEX_CAP_CEILING]]);
+    });
+
+    it("stops at its limit, skips recently checked or covered boards, and starts nothing after a throttle", async () => {
+      const seed = Array.from({ length: 6 }, (_, i) => ({ name: `Board ${i}`, domain: `board${i}.com` }));
+      const indexed: string[] = [];
+      const limited = sweepOf({
+        enabled: () => true, seed, recordedBoards: new Set(seed.map(company => company.domain)), recordedLaneLimit: 2, concurrency: 1,
+        store: store({ listRecentlyChecked: async () => new Set(["board0.com"]), listCoveredDomains: async domains => new Set(domains.filter(domain => domain === "board1.com")) }),
+        indexCandidate: async candidate => { indexed.push(candidate.domain); return { status: "not_proven" }; },
+      });
+      await expect(limited(run)).resolves.toMatchObject({ processed: 2 });
+      expect(indexed).toEqual(["board2.com", "board3.com"]);
+
+      const meter = createReadMeter();
+      const throttled: string[] = [];
+      const backoff = sweepOf({
+        enabled: () => true, seed, recordedBoards: new Set(seed.map(company => company.domain)), concurrency: 1, meter,
+        store: store(),
+        indexCandidate: async candidate => { throttled.push(candidate.domain); meter.record("throttled"); return { status: "unavailable" }; },
+      });
+      await expect(backoff(run)).resolves.toMatchObject({ processed: 1 });
+      expect(throttled).toEqual(["board0.com"]);
+    });
   });
 
   it("never runs more checks at once than could still be additions under the cap", async () => {
