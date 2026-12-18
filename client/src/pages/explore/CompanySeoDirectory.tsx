@@ -2,14 +2,14 @@ import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { companySeoLookupSchema, type CompanySeoDocument } from "@shared/companySeo";
 import { GoalAppShell, GoalButton, GoalEmptyState, useOnlineStatus } from "@/components/goal";
-import { CompanyNotFoundError, useCompany, type PublicCompany } from "@/lib/companyDirectory";
+import { CompanyNotFoundError, isOpeningOnlyCompany, useCompany, type PublicCompany } from "@/lib/companyDirectory";
 import { useCompanySeo, useCompanySeoMetadata } from "@/lib/companySeo";
 import { CompanyPageSkeleton } from "./CompanyPageSkeleton";
 
 export type DirectorySeoDocument = Exclude<CompanySeoDocument, { state: "not_found" }>;
 interface Props {
   slug: string;
-  renderPage(company: PublicCompany, document: DirectorySeoDocument, refetch: () => void): ReactNode;
+  renderPage(company: PublicCompany, document: DirectorySeoDocument | undefined, refetch: () => void): ReactNode;
 }
 
 export function CompanySeoDirectory(props: Props) {
@@ -20,20 +20,31 @@ export function CompanySeoDirectory(props: Props) {
 function DirectoryDoor({ slug, renderPage }: Props) {
   const query = useCompanySeo({ version: 1, kind: "directory", slug });
   const directory = useCompany(slug);
-  const notFound = query.document?.state === "not_found" || directory.error instanceof CompanyNotFoundError;
-  const document = notFound && query.document?.state !== "not_found" ? undefined : query.document;
-  useCompanySeoMetadata(document, `/explore/${encodeURIComponent(slug)}`);
-  if (notFound) return <DirectoryProblem notFound />;
-  if (document && document.state !== "not_found" && document.identity.kind === "directory") {
+  const seoNotFound = query.document?.state === "not_found";
+  const seoDocument = query.document && query.document.state !== "not_found" ? query.document : undefined;
+  const directoryNotFound = directory.error instanceof CompanyNotFoundError;
+  // D-536: an unlisted verified domain with a live opening has a factual opening-only company page at
+  // /explore/:slug. The SEO directory correctly has no listing for it, so the company detail read is
+  // what tells it apart from an unknown slug; listed companies are never this factual shape.
+  const openingOnly = directory.data && isOpeningOnlyCompany(directory.data) && directory.data.slug === slug ? directory.data : undefined;
+  useCompanySeoMetadata(seoDocument ?? (seoNotFound && !openingOnly ? query.document : undefined), `/explore/${encodeURIComponent(slug)}`);
+  if (seoDocument && seoDocument.identity.kind === "directory") {
     // SEO carries no optional directory facts. Empty values mean not supplied, not inferred.
     const company: PublicCompany = {
-      industry: "", location: "", functions: [], blurb: "", domains: [document.identity.domain],
+      industry: "", location: "", functions: [], blurb: "", domains: [seoDocument.identity.domain],
       ...directory.data,
-      slug, initials: Array.from(document.name.trim()).slice(0, 2).join("").toUpperCase(),
-      name: document.name,
-      referrerPresence: document.presence === "unknown" ? undefined : document.presence,
+      slug, initials: Array.from(seoDocument.name.trim()).slice(0, 2).join("").toUpperCase(),
+      name: seoDocument.name,
+      referrerPresence: seoDocument.presence === "unknown" ? undefined : seoDocument.presence,
     };
-    return renderPage(company, document, query.refetch);
+    return renderPage(company, seoDocument, query.refetch);
+  }
+  if (openingOnly) return renderPage(openingOnly, undefined, query.refetch);
+  if (seoNotFound || directoryNotFound) {
+    // Wait for the company detail read before answering 404 to an SEO not_found, so an opening-only
+    // page is not replaced by "This door doesn’t lead anywhere." while that read is still pending.
+    if (seoNotFound && directory.isPending && !directory.isError) return <DirectoryProblem pending retry={query.refetch} />;
+    return <DirectoryProblem notFound />;
   }
   return <DirectoryProblem pending={query.isPending} retry={query.refetch} />;
 }
