@@ -170,6 +170,14 @@ describe("group payment settlement", () => {
     expect(mem.rows(groupPlanProviderEvents)).toEqual([]);
   });
 
+  it("accepts a reconcile source without a provider event id and records a synthetic receipt", async () => {
+    const result = await settle(payment(0, { source: "reconcile", event: null }));
+    expect(result).toMatchObject({ status: "settled", orderState: "paid", eventRecorded: true });
+    expect(mem.rows(groupPlanProviderEvents)[0]?.eventId).toMatch(/^settle:reconcile:/);
+    expect(await settle(payment(0, { source: "reconcile", event: null }))).toMatchObject({ status: "duplicate", eventRecorded: false });
+    expect(mem.rows(groupPlanProviderEvents)).toHaveLength(1);
+  });
+
   it("accepts a return bound by a stored hosted page before the invoice id is bound", async () => {
     seed({ component: (_, base) => ({ ...base, providerInvoiceId: null }) });
     const input = payment(0, {
