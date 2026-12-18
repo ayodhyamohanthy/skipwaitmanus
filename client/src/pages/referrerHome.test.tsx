@@ -37,7 +37,7 @@ function stubHome(options: HomeStub = {}) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
     if (path.endsWith("/referrer/home")) return options.serverHome === "down" ? fail(500, { error: "down" }) : ok({ home: { capacity: { total: options.serverHome?.total ?? 3, allocated: options.serverHome?.allocated ?? 0, usedThisMonth: options.serverHome?.usedThisMonth ?? 0, left: options.serverHome?.left ?? 3 }, routing: { state: options.serverHome?.state ?? "active" }, waiting: 0, expiringSoon: 0 } });
-    if (path.endsWith("/access")) return ok(options.verified === false ? { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } : { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+    if (path.split("?")[0].endsWith("/access")) return ok(options.verified === false ? { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } : { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
     if (path.endsWith("/referrer/thank-yous")) return options.thankYousDown ? fail(500, { error: "We could not load your thank-yous" }) : ok(options.wall ?? { thankYous: [], total: 0 });
     if (path.endsWith("/referrer-preferences") && init?.method === "PUT") return ok({ preferences: { referralCapacity: options.capacity ?? 3, paused: JSON.parse(String(init.body)).paused } });
     if (path.endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: options.capacity ?? 3, preferAreas: ["Design"], referrerVisibility: "anon", notifyNewAsk: true, paused: options.paused ?? false } });
@@ -180,7 +180,7 @@ describe("ReferrerHome", () => {
   it("keeps the paused state and says so when the pause change fails", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (String(url).endsWith("/referrer-preferences") && init?.method === "PUT") return fail(500, { error: "We could not save your referrer settings" });
-      if (String(url).endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+      if (String(url).split("?")[0].endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
       if (String(url).endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: 3, paused: true } });
       return ok({ requests: [], summary: { reviewed: 1, approved: 0, introductions: 0, interviews: 0, offers: 0 } });
     }));
@@ -193,7 +193,7 @@ describe("ReferrerHome", () => {
   it("shows a retryable error instead of the verify gate when loading fails", async () => {
     let failing = true;
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (String(url).endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+      if (String(url).split("?")[0].endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
       if (String(url).includes("/inbox") && failing) throw new TypeError("Failed to fetch");
       if (String(url).endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: 3 } });
       return ok({ requests: [] });

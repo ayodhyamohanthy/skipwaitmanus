@@ -3425,6 +3425,114 @@ export const webPushDeliveries = mysqlTable("webPushDeliveries", {
   check("web_push_deliveries_enum_ck", sql`state IN ('pending','leased','submitting','accepted','unknown','rejected','suppressed','expired') AND (providerOutcome IS NULL OR providerOutcome IN ('accepted','unknown','rejected','endpoint_gone','retryable_rejection'))`),
 ]);
 
+// RSEARCH-api (0153, D-460/D-475): the five additive referrer-candidate-search tables. All are
+// written only through server/referrerSearch.ts; consent receipts are append-only, the daily
+// counter is locked per referrer/UTC day and an accepted interest references the ordinary
+// referral request created by the existing creator.
+const referrerSearchAscii = customType<{ data: string; driverData: string; config: { length: number }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+
+export const referrerSearchConsents = mysqlTable("referrerSearchConsents", {
+  id: int("id").autoincrement().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  actorUserId: int("actorUserId").notNull(),
+  operationId: referrerSearchAscii("operationId", { length: 37 }).notNull(),
+  payloadDigest: referrerSearchAscii("payloadDigest", { length: 65 }).notNull(),
+  policyVersion: referrerSearchAscii("policyVersion", { length: 32 }).notNull(),
+  consent: tinyint("consent", { unsigned: true }).notNull(),
+  profileJson: json("profileJson"),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("rsearch_consent_owner_uq").on(table.id, table.canonicalPersonId),
+  uniqueIndex("rsearch_consent_operation_uq").on(table.canonicalPersonId, table.operationId),
+  index("rsearch_consent_person_idx").on(table.canonicalPersonId, table.id),
+  index("rsearch_consent_actor_idx").on(table.actorUserId),
+  foreignKey({ name: "rsearch_consent_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_consent_actor_fk", columns: [table.actorUserId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+]);
+
+export const referrerSearchExclusions = mysqlTable("referrerSearchExclusions", {
+  consentId: int("consentId").notNull(),
+  companyId: int("companyId").notNull(),
+}, table => [
+  primaryKey({ columns: [table.consentId, table.companyId] }),
+  index("rsearch_exclusion_company_idx").on(table.companyId),
+  foreignKey({ name: "rsearch_exclusion_consent_fk", columns: [table.consentId], foreignColumns: [referrerSearchConsents.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_exclusion_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("restrict").onUpdate("restrict"),
+]);
+
+export const referrerSearchCardGrants = mysqlTable("referrerSearchCardGrants", {
+  cardRef: referrerSearchAscii("cardRef", { length: 37 }).notNull().primaryKey(),
+  consentId: int("consentId").notNull(),
+  seekerPersonId: int("seekerPersonId").notNull(),
+  referrerPersonId: int("referrerPersonId").notNull(),
+  companyId: int("companyId").notNull(),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { mode: "date", fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("rsearch_card_binding_uq").on(table.cardRef, table.seekerPersonId, table.referrerPersonId, table.companyId),
+  index("rsearch_card_consent_idx").on(table.consentId, table.seekerPersonId),
+  index("rsearch_card_referrer_idx").on(table.referrerPersonId, table.expiresAt),
+  index("rsearch_card_company_idx").on(table.companyId),
+  foreignKey({ name: "rsearch_card_consent_fk", columns: [table.consentId, table.seekerPersonId], foreignColumns: [referrerSearchConsents.id, referrerSearchConsents.canonicalPersonId] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_card_referrer_fk", columns: [table.referrerPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_card_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("restrict").onUpdate("restrict"),
+]);
+
+export const referrerSearchDailyCounts = mysqlTable("referrerSearchDailyCounts", {
+  referrerPersonId: int("referrerPersonId").notNull(),
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  sentCount: tinyint("sentCount", { unsigned: true }).notNull(),
+}, table => [
+  primaryKey({ columns: [table.referrerPersonId, table.dayUtc] }),
+  foreignKey({ name: "rsearch_daily_person_fk", columns: [table.referrerPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+]);
+
+const referrerSearchInterestState = customType<{ data: "sent" | "accepted" | "declined" | "expired" | "withdrawn"; driverData: string }>({
+  dataType: () => "enum('sent','accepted','declined','expired','withdrawn') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const referrerSearchInterests = mysqlTable("referrerSearchInterests", {
+  interestRef: referrerSearchAscii("interestRef", { length: 37 }).notNull().primaryKey(),
+  cardRef: referrerSearchAscii("cardRef", { length: 37 }).notNull(),
+  seekerPersonId: int("seekerPersonId").notNull(),
+  referrerPersonId: int("referrerPersonId").notNull(),
+  companyId: int("companyId").notNull(),
+  operationId: referrerSearchAscii("operationId", { length: 37 }).notNull(),
+  payloadDigest: referrerSearchAscii("payloadDigest", { length: 65 }).notNull(),
+  jobJson: json("jobJson").notNull(),
+  role: varchar("role", { length: 300 }).notNull(),
+  note: varchar("note", { length: 300 }).notNull(),
+  state: referrerSearchInterestState("state").notNull(),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { mode: "date", fsp: 3 }).notNull(),
+  closedAt: datetime("closedAt", { mode: "date", fsp: 3 }),
+  referralRequestId: int("referralRequestId"),
+  decisionOperationId: referrerSearchAscii("decisionOperationId", { length: 37 }),
+  decisionDigest: referrerSearchAscii("decisionDigest", { length: 65 }),
+  withdrawOperationId: referrerSearchAscii("withdrawOperationId", { length: 37 }),
+  withdrawDigest: referrerSearchAscii("withdrawDigest", { length: 65 }),
+  liveSeekerPersonId: int("liveSeekerPersonId").generatedAlwaysAs(sql`CASE WHEN state = 'sent' THEN seekerPersonId ELSE NULL END`, { mode: "stored" }),
+}, table => [
+  uniqueIndex("rsearch_interest_operation_uq").on(table.referrerPersonId, table.operationId),
+  uniqueIndex("rsearch_interest_live_pair_uq").on(table.referrerPersonId, table.liveSeekerPersonId),
+  uniqueIndex("rsearch_interest_request_uq").on(table.referralRequestId),
+  index("rsearch_interest_card_idx").on(table.cardRef, table.seekerPersonId, table.referrerPersonId, table.companyId),
+  index("rsearch_interest_seeker_idx").on(table.seekerPersonId, table.state, table.createdAt),
+  index("rsearch_interest_company_idx").on(table.companyId),
+  index("rsearch_interest_quiet_idx").on(table.referrerPersonId, table.seekerPersonId, table.state, table.closedAt),
+  index("rsearch_interest_expiry_idx").on(table.state, table.expiresAt),
+  foreignKey({ name: "rsearch_interest_card_fk", columns: [table.cardRef, table.seekerPersonId, table.referrerPersonId, table.companyId], foreignColumns: [referrerSearchCardGrants.cardRef, referrerSearchCardGrants.seekerPersonId, referrerSearchCardGrants.referrerPersonId, referrerSearchCardGrants.companyId] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_interest_seeker_fk", columns: [table.seekerPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_interest_referrer_fk", columns: [table.referrerPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_interest_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_interest_request_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("restrict").onUpdate("restrict"),
+]);
+
+export type ReferrerSearchConsent = typeof referrerSearchConsents.$inferSelect;
+export type ReferrerSearchInterest = typeof referrerSearchInterests.$inferSelect;
+
 // ATS-CONFIRM-backend-ui (D-179, D-475 feature 5, 0163): verified ATS referral-receipt proof bound to one
 // request. Durable fields are the contract's boolean verdict, provider, signed header timestamp and the
 // global SHA-256 replay digest only; no raw email or parsed identity. Dark behind ATS_RECEIPT_PROOF_ENABLED.

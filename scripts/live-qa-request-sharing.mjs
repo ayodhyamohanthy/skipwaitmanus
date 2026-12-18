@@ -51,7 +51,11 @@ async function releaseOf(fetchText) {
   return release;
 }
 
-const header = (response, name) => (response.headers.get(name) ?? "").toLowerCase().replace(/\s+/g, "");
+const header = (response, name) => {
+  const headers = response?.headers;
+  const value = headers && typeof headers.get === "function" ? headers.get(name) : headers?.[name];
+  return (value ?? "").toLowerCase().replace(/\s+/g, "");
+};
 
 /** One demo account's cookie context: reviewer sign-in, then the identity is re-verified. */
 async function signInDemo(playwright, audience, password) {
@@ -141,24 +145,32 @@ async function runEnabledJourney({ passwords, playwright, log, summary, step }) 
     step("owner-create", createdOk, `HTTP ${created.status}${created.body?.state ? ` ${created.body.state}` : ""}`);
     if (!createdOk) return;
     const token = created.body.url.split("/").pop();
-    const landing = await call(anonymous, "GET", `/api/request-shares/${token}`);
+    // D-393 sandbox isolation: a sandbox request never becomes public to an anonymous viewer; the demo
+    // referrer (the sandbox referrer) sees the same minimal public landing.
+    const anonymousLanding = await call(anonymous, "GET", `/api/request-shares/${token}`);
+    step("sandbox-anonymous-hidden", anonymousLanding.status === 404 && anonymousLanding.body?.error === "not_available", `HTTP ${anonymousLanding.status}`);
+    const landing = await call(referrer, "GET", `/api/request-shares/${token}`);
     const landingOk = landing.status === 200 && landing.body?.state === "open" && landing.body?.companyName === preview.body.companyName && landing.body?.roleTitle === preview.body.roleTitle
-      && header(landing.headers, "cache-control") === "private,no-store"
-      && header(landing.headers, "referrer-policy") === "no-referrer"
-      && header(landing.headers, "x-robots-tag") === "noindex,nofollow,noarchive"
+      && header(landing, "cache-control") === "private,no-store"
+      && header(landing, "referrer-policy") === "no-referrer"
+      && header(landing, "x-robots-tag") === "noindex,nofollow,noarchive"
       && !JSON.stringify(landing.body).includes(token);
     step("public-landing", landingOk, `HTTP ${landing.status}`);
     const resolve = await call(referrer, "POST", `/api/request-shares/${token}/resolve`, {});
     const resolveOk = resolve.status === 200 && resolve.body?.state === "review" && resolve.body?.nextHref === `/queue?request=${requestId}`;
     step("referrer-resolve", resolveOk, `HTTP ${resolve.status}${resolve.body?.state ? ` ${resolve.body.state}` : ""}`);
     if (!resolveOk) return;
+    const claim = await call(referrer, "POST", `/api/company-referrals/${requestId}/claim`, {});
+    const claimed = claim.status === 200 && claim.body?.claimed === true && claim.body?.requestId === requestId;
+    step("referrer-claim", claimed, `HTTP ${claim.status}`);
+    if (!claimed) return;
     const review = await call(referrer, "POST", `/api/company-referrals/${requestId}/review`, { decision: "approved", vouchBasis: "known_work" });
     accepted = review.status === 200 && review.body?.status === "approved";
     step("referrer-accept", accepted, `HTTP ${review.status}`);
     const revoke = await call(seeker, "POST", `/api/company-referrals/${requestId}/share-link/revoke`, {});
     const revoked = revoke.status === 200 && revoke.body?.revoked === true;
     step("owner-revoke", revoked, `HTTP ${revoke.status}`);
-    const afterLanding = await call(anonymous, "GET", `/api/request-shares/${token}`);
+    const afterLanding = await call(referrer, "GET", `/api/request-shares/${token}`);
     const afterResolve = await call(referrer, "POST", `/api/request-shares/${token}/resolve`, {});
     const closed = afterLanding.status === 404 && afterLanding.body?.error === "not_available" && afterResolve.status === 200 && afterResolve.body?.state === "not_available";
     step("revoked-link-closed", closed, `landing HTTP ${afterLanding.status}; resolve ${afterResolve.body?.state ?? afterResolve.status}`);
@@ -209,8 +221,10 @@ export async function runRequestSharingQa({
     return { response, body: await response.json().catch(() => null) };
   };
   const offError = (body) => body !== null && typeof body === "object" && body.error === "not_available";
-  // The public token route tells which side of the release this deployment is on: off answers the early 404 gate.
-  const probe = await json(`/api/request-shares/${TOKEN}`, { method: "GET" });
+  // The owner preview route tells which side of the release this deployment is on: off answers the early 404
+  // gate; on answers 401 sign_in_required (the public token route answers 404 not_available for an unknown token
+  // on both sides, so it cannot tell them apart).
+  const probe = await json("/api/company-referrals/1/share-link/preview", { method: "GET" });
   if (!(probe.response.status === 404 && offError(probe.body))) {
     summary.enabledLiveJourney = "running";
     await runEnabledJourney({ passwords, playwright, log, summary, step });

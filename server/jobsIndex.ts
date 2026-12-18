@@ -34,6 +34,7 @@ import { discoveryBoardTargetSchema, readDiscoveryBoard, type DiscoveryBoardTarg
 import { BOARD_DISCOVERY_ENABLED } from "../shared/boardDiscovery";
 import { pacedCareerIo } from "./jobSources/careerRead";
 import { getDb } from "./db";
+import { JOBS_INDEX_SEED_BOARD_BY_DOMAIN, type JobsIndexSeedBoard } from "./jobsIndexSeedBoards";
 
 /** How a board proved it is the company's: its website or job links on the official domain, or its name under the domain label. */
 export type JobsIndexProof = "domain" | "name";
@@ -76,11 +77,24 @@ function indexBoardTargets(candidate: JobsIndexCandidate, discoveryProviders: bo
   return [...existing, ...additional];
 }
 
+const SEED_BOARD_HOST = { greenhouse: "job-boards.greenhouse.io", ashby: "jobs.ashbyhq.com", lever: "jobs.lever.co" } as const;
+
+/**
+ * JOBS-index-seed-boards (D-570): the board the company's own site names, recorded in the seed, as a target.
+ * It is only where the proof reads first; `boardProof` still decides whether it is the company's.
+ */
+export function recordedSeedBoard(candidate: JobsIndexCandidate, boards: ReadonlyMap<string, JobsIndexSeedBoard> = JOBS_INDEX_SEED_BOARD_BY_DOMAIN): DiscoveryBoardTarget | null {
+  const board = boards.get(candidate.domain) ?? boards.get(registrableDomain(candidate.domain));
+  if (!board) return null;
+  const parsed = discoveryBoardTargetSchema.safeParse({ provider: board.provider, token: board.token, boardUrl: `https://${board.region === "eu" ? "jobs.eu.lever.co" : SEED_BOARD_HOST[board.provider]}/${board.token}` });
+  return parsed.success ? parsed.data : null;
+}
+
 /**
  * A candidate's own canonical target can be supplied by discovery; no archive URL is fetched directly.
  * `discoveryProviders` defaults to BOARD_DISCOVERY_ENABLED (D-504); an explicit target is always read.
  */
-export function createBoardProof(deps: { io?: BoardIo; deadlineMs?: number; target?: DiscoveryBoardTarget; discoveryProviders?: boolean } = {}): JobsIndexLookup {
+export function createBoardProof(deps: { io?: BoardIo; deadlineMs?: number; target?: DiscoveryBoardTarget; discoveryProviders?: boolean; recordedBoard?: (candidate: JobsIndexCandidate) => DiscoveryBoardTarget | null } = {}): JobsIndexLookup {
   const io = deps.io ?? guardedBoardIo;
   const discoveryProviders = deps.discoveryProviders ?? BOARD_DISCOVERY_ENABLED;
   // The index sweep supplies robots/backoff-aware I/O; retain it beneath the career reader's one-second pace.
@@ -88,7 +102,9 @@ export function createBoardProof(deps: { io?: BoardIo; deadlineMs?: number; targ
   return async (candidate, { nameTrusted }) => {
     const exact = deps.target === undefined ? null : discoveryBoardTargetSchema.safeParse(deps.target);
     if (exact && !exact.success) return { state: "degraded", source: null };
-    const targets = exact?.success ? [exact.data] : indexBoardTargets(candidate, discoveryProviders);
+    const recorded = exact ? null : (deps.recordedBoard ?? recordedSeedBoard)(candidate);
+    const guesses = exact?.success ? [exact.data] : indexBoardTargets(candidate, discoveryProviders);
+    const targets = recorded ? [recorded, ...guesses.filter(target => target.boardUrl !== recorded.boardUrl)] : guesses;
     let timedOut = false;
     let unsure = false;
     const boundedIo = (transport: BoardIo): BoardIo => ({
