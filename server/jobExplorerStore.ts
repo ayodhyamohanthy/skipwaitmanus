@@ -8,7 +8,7 @@ import {
   jobsResultsSalaryPeriodSchema,
   type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
-import { buildJobTitleTermGroups, buildPhraseCollapsedGroups } from "../shared/jobTitleTerms";
+import { buildJobTitleTermGroups, buildPhraseCollapsedGroups, queryHasJobTitleWords } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
@@ -106,6 +106,15 @@ const source = sql`FROM catalogJobs j
 const cutoff = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000);
 const recent = (now: Date, days: number) => sql`j.publishedAt IS NOT NULL AND j.publishedAt >= ${cutoff(now, days)} AND j.publishedAt <= ${now}`;
 
+/** D-500 follow-up (D-611): a query with no role words may name a company; its own jobs match and rank first. */
+function companyNameSearchSql(rawQuery: string): SQL | undefined {
+  const trimmed = rawQuery.trim();
+  if (!trimmed || queryHasJobTitleWords(trimmed)) return undefined;
+  const normalized = trimmed.toLowerCase();
+  if (normalized.length < 3) return sql`LOWER(TRIM(c.name)) = ${normalized}`;
+  return sql`LOWER(c.name) LIKE ${likeSearchPattern(normalized).slice(1)}`;
+}
+
 function titleExpandedGroupsSql(rawQuery: string): SQL | undefined {
   if (/[%_'\\;]/.test(rawQuery) || /--/.test(rawQuery)) return undefined;
   const groups = buildJobTitleTermGroups(rawQuery);
@@ -138,7 +147,9 @@ function titleSearchPredicate(rawQuery: string): SQL {
 function pageOrderBy(query: JobsResultsQuery): SQL {
   const newestOrder = sql`j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC`;
   const trimmed = query.q.trim();
-  if (query.sort !== "relevant" || !trimmed) return newestOrder;
+  const companyFirst = companyNameSearchSql(trimmed);
+  const withCompanyFirst = (order: SQL) => companyFirst ? sql`(${companyFirst}) DESC, ${order}` : order;
+  if (query.sort !== "relevant" || !trimmed) return withCompanyFirst(newestOrder);
   const pattern = likeSearchPattern(trimmed);
   const prefixPattern = `${pattern.slice(1)}`;
   const fulltext = buildTitleFulltext(trimmed);
@@ -147,11 +158,11 @@ function pageOrderBy(query: JobsResultsQuery): SQL {
     const phraseClause = fulltext.phraseQuery
       ? sql`, MATCH(j.title) AGAINST (${fulltext.phraseQuery} IN BOOLEAN MODE) DESC`
       : sql``;
-    return sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${phraseClause}, MATCH(j.title) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE) DESC, ${newestOrder}`;
+    return withCompanyFirst(sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${phraseClause}, MATCH(j.title) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE) DESC, ${newestOrder}`);
   }
   const expanded = titleExpandedGroupsSql(trimmed);
   const titleTermsClause = expanded ? sql`, (${expanded}) DESC` : sql``;
-  return sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${titleTermsClause}, (LOWER(c.name) = ${trimmed.toLowerCase()}) DESC, ${newestOrder}`;
+  return withCompanyFirst(sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${titleTermsClause}, (LOWER(c.name) = ${trimmed.toLowerCase()}) DESC, ${newestOrder}`);
 }
 
 /** Jobs at companies whose existing referrer-presence verdict is "present"; empty never matches. */
@@ -164,7 +175,9 @@ const hasPostedSalary = sql`(j.salaryMin IS NOT NULL OR j.salaryMax IS NOT NULL)
 function predicates(query: JobsResultsQuery, now: Date, except?: Dimension, locationFilter?: SQL, presentIds?: ReadonlySet<number>): SQL {
   const clauses: SQL[] = [sql`j.closedAt IS NULL`, sql`s.status = 'verified'`, sql`c.status = 'listed'`];
   if (query.q) {
-    clauses.push(titleSearchPredicate(query.q));
+    const titlePredicate = titleSearchPredicate(query.q);
+    const companyPredicate = companyNameSearchSql(query.q);
+    clauses.push(companyPredicate ? sql`(${titlePredicate} OR ${companyPredicate})` : titlePredicate);
   }
   if (query.location && except !== "locations") clauses.push(locationFilter ?? sql`FALSE`);
   if (query.company?.length && except !== "companies") {
