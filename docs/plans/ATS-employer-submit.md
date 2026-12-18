@@ -405,4 +405,4 @@ candidate-facing job-board apply (it is the candidate's own application, not the
 
 ## Status
 
-- ATS-EMPLOYER-store: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 397e — 2026-12-18 — branch agent/queue/ats-employer-store
+- ATS-EMPLOYER-store: built — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 397e — 2026-12-18 — branch agent/queue/ats-employer-store — migration 0174_ats_employer_submit.sql (guarded two tables, real-MySQL apply-twice/drift 5/5), Drizzle/reconcile models, AES-256-GCM vault on ATS_CREDENTIALS_KEY (.env.example + src/worker.ts + config contract), org-scoped connection/credential/consent/receipt/lease store and privacy erasure; vault 13 + store 11 + erasure 36 + config/schema tests green; waiting on ATS-EMPLOYER-contracts (PR #3190) before dependency merge, ready and landing.
