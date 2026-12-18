@@ -38,6 +38,10 @@ parentheses). But the stored catalog rows keep their old parsed `locations` when
   a not-modified sync re-parses a stored row whose `rawLocation` now yields different locations and writes
   it; an unchanged row is not written; a 304 with no stored rows writes nothing; the existing 304 behaviour
   (no close, count/etag/status unchanged) stays; a changed board still re-parses and writes as before.
+- **`e2e/catalog-sync-scale.e2e.ts`**: make the synthetic `job()` fixture parser-consistent (`rawLocation: "Pune"`,
+  `locations: ["Pune"]`, `workMode: "onsite"`, which is what `parseGreenhouseLocation("Pune")` yields) so the 270
+  not-modified boards in the scale run really are unchanged and the existing "270 boards cost no job write at
+  all" expectation holds under the new not-modified re-parse; the file's assertions are unchanged.
 - **This packet**: Status line and evidence.
 - **`docs/plans/assignments.json`**: row state only.
 
@@ -78,4 +82,4 @@ login, identity, privacy, legal, matching, ranking, filter or API-shape change.
 
 ## Status
 
-- JOBS-1930-location-reparse: registered — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-18 — row registered by D-595 (CEO review); live Stripe facets still show `in the US` after the 17:00:26Z sync because a 304 skips re-parsing; re-parse on not-modified, tests and live readback pending.
+- JOBS-1930-location-reparse: done — 8431302ec — DeepSeek V4.1 Flash · 8698 — 2026-12-18 — branch agent/queue/jobs-1930-location-reparse — on a not-modified publication, `applyFetch` re-parses open stored rows' `rawLocation` with `parseGreenhouseLocation`, writes only rows whose places or work mode changed through the existing `writeJobs` chunks, recomputes `dedupeKey` with `computeJobDedupeKey` when places changed, keeps office-derived places when rawLocation names only a work mode, and leaves 304 close/count/etag/status behaviour unchanged; `e2e/catalog-sync-scale.e2e.ts` fixture made parser-consistent (`Pune`/`onsite`, 3/3 local MySQL); red-first 3 failing in `catalogSyncStore.test.ts` and `sync.test.ts`; focused 196 pass; full local vitest 24,010 passed/59 skipped with 7 unrelated flakes (3 known macOS temp-path scripts + 4 load/timing tests that pass alone); check/token audit/migration lint/deploy triggers/build/scope-check green; PR #3362, exact-head CI, landing and live readback follow.

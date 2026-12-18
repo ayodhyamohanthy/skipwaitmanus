@@ -5,9 +5,10 @@ import { normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl } from "../sh
 import { directEmployerDomainFromTargetUrl, isHostedJobPlatform, type EmployerDomainResolution, type EmployerDomainResolver } from "./employerRouting";
 import { isValidTargetRoleUrl } from "../shared/referralUrl";
 import { BoundedTtlCache } from "./boundedTtlCache";
+import type { EmployerSuggestion } from "./employerSuggestion";
 
 export type EmployerConfidence = "verified"|"direct-domain"|"ambiguous"|"unreachable";
-export type JobLinkPreview = { canonicalUrl:string; status:"fresh"|"unreachable"; employerConfidence:EmployerConfidence; companyDomain?:string; companyName?:string; roleTitle?:string; fetched?:boolean; reason:string; recoveryAction:string };
+export type JobLinkPreview = { canonicalUrl:string; status:"fresh"|"unreachable"; employerConfidence:EmployerConfidence; companyDomain?:string; companyName?:string; roleTitle?:string; fetched?:boolean; companySuggestion?:EmployerSuggestion; reason:string; recoveryAction:string };
 const cache=new BoundedTtlCache<string,JobLinkPreview>(5000);
 const pending=new Map<string,Promise<JobLinkPreview>>();
 export function resetJobLinkPreviewCache(){cache.clear();pending.clear()}
