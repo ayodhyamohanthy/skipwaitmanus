@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { stripUnsetAnalyticsPlaceholders } from "../../../vite.config";
 
 const html = readFileSync("client/index.html", "utf8");
-const loader = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g), match => match[1]).find(source => source.includes("%VITE_ANALYTICS_ENDPOINT%"));
+const loader = Array.from(html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi), match => match[1]).find(source => source.includes("%VITE_ANALYTICS_ENDPOINT%"));
 
 function runSource(source: string, pathname: string): Array<Record<string, string>> {
   const appended: Array<Record<string, string>> = [];
@@ -30,7 +30,7 @@ function run(pathname: string, built = true): Array<Record<string, string>> {
 
 /** The inline Umami loader in a built HTML document (its values may already be empty strings). */
 function loaderOf(sourceHtml: string): string {
-  const found = Array.from(sourceHtml.matchAll(/<script>([\s\S]*?)<\/script>/g), match => match[1]).find(source => source.includes("data-exclude-search"));
+  const found = Array.from(sourceHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi), match => match[1]).find(source => source.includes("data-exclude-search"));
   if (!found) throw new Error("analytics loader not found in the built HTML");
   return found;
 }
