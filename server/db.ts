@@ -7018,12 +7018,17 @@ export async function getSubscriptionCheckoutIntent(hostedPageId: string) {
 export async function listPendingSubscriptionCheckoutIntents(olderThan: Date, newerThan: Date, limit: number) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  return db.select().from(subscriptionCheckoutIntents)
+  const rows = await db.select().from(subscriptionCheckoutIntents)
     // An intent parked for human review (failureReason set) is out of the automatic loop:
     // it was already alerted when parked, so re-reading it hourly would only re-alert.
     .where(and(eq(subscriptionCheckoutIntents.status, "pending"), isNull(subscriptionCheckoutIntents.failureReason), lt(subscriptionCheckoutIntents.createdAt, olderThan), gt(subscriptionCheckoutIntents.createdAt, newerThan)))
     .orderBy(asc(subscriptionCheckoutIntents.createdAt), asc(subscriptionCheckoutIntents.id))
     .limit(limit);
+  if (rows.length === 0) return rows;
+  // QA-demo-test-billing-parts (D-393): a TEST-site banded plan intent reconciles only on the TEST
+  // runtime (chargebeePendingReconcile's demo TEST path); live recovery never reads it.
+  const demoTestIds = new Set((await db.select({ checkoutIntentId: bandedCheckoutIntents.checkoutIntentId }).from(bandedCheckoutIntents).where(eq(bandedCheckoutIntents.site, "test"))).map(row => row.checkoutIntentId));
+  return demoTestIds.size === 0 ? rows : rows.filter(row => !demoTestIds.has(row.checkoutIntentId));
 }
 
 /** GO-LIVE-1b (QA #359): park a pending intent for human review; it stops re-alerting and is never reported cancelled. */
