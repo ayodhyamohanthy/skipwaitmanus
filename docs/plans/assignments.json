@@ -27262,6 +27262,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-637 CEO review (money and funnel numbers; D-018, D-050, D-054, D-153): getReferralFlowHealth (server/db.ts:4551-4556) computes requestsClaimed = rows with any referrerId (personal-link/fast-track requests set referrerId at creation while pending, server/db.ts:3137; D-050 says unclaimed until the referrer acts; pass/lapse/step-back reset referrerId to null, :3485,4744,4769,4799,4956 so a real claim is dropped) and decisionsRecorded = status !== pending (counts withdrawn and closed/expired rows; a pass returns status to pending, shared/referral.ts:6). Panel labels are 'Requests claimed - A verified employee chose to review' and 'Decisions recorded - Approved or declined, factually recorded' (GoalAdminFlowHealth.tsx:76-77; GoalAdminOverview.tsx:108). Add pure server/flowHealthFunnel.ts buildFlowHealthFunnel: claimed = distinct non-sandbox requests with claim/approve/pass/decline transition or legacy approved/declined/intro_made/interview/offer status; decisions = distinct with approve/pass/decline transition or that legacy status; requestsCreated and waitingForCoverage unchanged; transitions for ids outside filtered requests ignored. In getReferralFlowHealth select request id and distinct (referralRequestId, action) transitions for those actions, call the builder; keep sandbox filter, admin-only no-store and DB-less zeros. Red-first server/flowHealthFunnel.test.ts; admin readback after deploy; no client, copy, API-shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-queue-signin-intent.md",
+      "syncedTo": "D-641",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REFER-queue-signin-intent",
+      "title": "The referral queue keeps the referrer work-email sign-in: 'Use company email' opens /sign-in with referrer intent returning to /queue, and 'Add work email' opens /verify",
+      "lane": "refer-queue-signin-intent",
+      "branch": "agent/queue/refer-queue-signin-intent",
+      "owns": [
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.goalReview.test.tsx",
+        "docs/plans/REFER-queue-signin-intent.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-641 CEO review (D-030, D-081, D-511, D-153, D-434, D-085): signed-out /queue has one action 'Use company email' at client/src/pages/MyCompanyInbox.tsx:295 that calls go(\"/sign-in\") with no referrer intent; live 1280 /sign-in opens with the seeker Find a referral card selected (aria-pressed true), personal email or Google and placeholder you@example.com, losing returnTo=/queue, and 390 asks What brings you here? again, while /sign-in?intent=referrer&returnTo=%2Fqueue opens Give a referral selected and you@company.com. Line 305 (signed-in unverified queue 'Add work email') also calls go(\"/sign-in\") instead of linking /verify like every other referrer surface. Use referrerSignInHref(\"/queue\") for the signed-out action and /verify for the unverified action; update the pinned assertion in client/src/pages/myCompanyInbox.goalReview.test.tsx:346-353 and add an unverified-queue test; keep copy, layout, login rule (work email only, no personal email or social) and every other surface unchanged. Red-first, pnpm check, focused queue and loginRule/signIn tests, pnpm build, exact-head required CI, live 1280/390 readback with Gauge 8/8 and Human line. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
