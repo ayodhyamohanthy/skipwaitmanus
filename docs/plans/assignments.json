@@ -28937,10 +28937,10 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FINAL-dark-releases-client.md",
       "tier": 1,
-      "syncedTo": "D-766",
+      "syncedTo": "D-768",
       "lane": "share-win-card-release",
       "branch": "agent/queue/share-win-card-release",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         ".github/workflows/deploy-pages.yml",
