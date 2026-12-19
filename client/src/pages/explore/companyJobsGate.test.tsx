@@ -8,7 +8,7 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useCompanyJobs } from "./companyJobsApi";
 
-const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ jobs: [], facets: { locations: {}, levels: {}, functions: {} }, source: null, syncedAt: null, completeness: "unavailable", total: 0, nextOffset: null }), { status: 200, headers: { "content-type": "application/json" } }));
+const fetchSpy = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({ jobs: [], facets: { locations: {}, levels: {}, functions: {} }, source: null, syncedAt: null, completeness: "unavailable", total: 0, nextOffset: null }), { status: 200, headers: { "content-type": "application/json" } }));
 
 function wrapper() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
