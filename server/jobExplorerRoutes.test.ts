@@ -354,7 +354,7 @@ describe("GET /api/jobs/results with an oversized stored row (D-761)", () => {
     const summary = {
       total: "1", location_total: null, updated_at: null, posted_salary: "0", referrer_count: "0",
       posted_day: "0", posted_week: "0", posted_month: "0",
-      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      work_onsite: null, work_hybrid: null, work_remote: null, work_unknown: null,
       employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
       employment_temporary: "0", employment_internship: "0",
     };
