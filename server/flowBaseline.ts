@@ -82,18 +82,20 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   for (const request of requests) {
     createdById.set(request.id, toMs(request.createdAt));
     const domain = request.companyDomain.trim().toLowerCase();
-    const bucket = buckets.get(weekKeyFor(toMs(request.createdAt), weeks) ?? "");
-    if (!bucket) continue;
-    bucket.asks += 1;
-    const outcome = outcomeOf(request, passed.has(request.id));
-    bucket[outcome] += 1;
-    if ((coverageByDomain.get(domain)?.verified ?? 0) === 0) bucket.uncovered += 1;
+    // Waiting demand is current state, not a weekly outcome: a pending unassigned
+    // request counts regardless of the week it was created (D-174/D-624).
     if (request.status === "pending" && request.referrerId === null) {
       const demand = waitingByDomain.get(domain) ?? { waiting: 0, oldestMs: toMs(request.createdAt) };
       demand.waiting += 1;
       demand.oldestMs = Math.min(demand.oldestMs, toMs(request.createdAt));
       waitingByDomain.set(domain, demand);
     }
+    const bucket = buckets.get(weekKeyFor(toMs(request.createdAt), weeks) ?? "");
+    if (!bucket) continue;
+    bucket.asks += 1;
+    const outcome = outcomeOf(request, passed.has(request.id));
+    bucket[outcome] += 1;
+    if ((coverageByDomain.get(domain)?.verified ?? 0) === 0) bucket.uncovered += 1;
   }
 
   // Expiries are the sweep's own events: when the ask actually lapsed, not when it was written.
