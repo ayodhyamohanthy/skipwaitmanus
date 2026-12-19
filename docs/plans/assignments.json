@@ -29407,6 +29407,57 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-784 CEO review (D-166, D-199, D-200, D-611): PR #3660 (branch watchdog-say-which-condition, merged 19 Dec 2026 16:00 UTC as dd9d40ad5) adds a Condition that fired line and the ingestion last-succeeded time to the admin jobs-freshness watchdog email, with its test in server/jobFreshnessWatchdog.test.ts; the branch matched no queue row even at its merge base (scorecard 20 Dec 2026: Product-code merges with no queue row: 1 (#3660)). Registered as the audit trail row (branch agent/owner/watchdog-say-which-condition; the merged PR's own branch was watchdog-say-which-condition), status done, no new build; the done row JOBS-freshness-watchdog (D-611) keeps its own branch and owns. No schema, switch, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "START-sample-role-label",
+      "title": "The /jobs \"Paste a job link\" button marks the seeker's own draft as \"From Sample role\" on /start: remove the false sample-role label and the sample-source flag from the paste handoff",
+      "row": "ROADMAP",
+      "packet": "docs/plans/START-sample-role-label.md",
+      "tier": 2,
+      "syncedTo": "D-785",
+      "lane": "start-sample-role-label",
+      "branch": "agent/queue/start-sample-role-label",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsStates.test.tsx",
+        "client/src/pages/jobs/jobsResultsClient.ts",
+        "client/src/pages/jobs/jobsResultsClient.test.ts",
+        "client/src/pages/goal/start/GoalStart.tsx",
+        "client/src/pages/goal/start/goalStart.prefill.test.tsx",
+        "client/src/pages/goal/discovery/GoalJobs.tsx",
+        "client/src/pages/goal/discovery/discovery.goal.test.tsx",
+        "design/goal-ui/captures/start-sample-role-label/",
+        "docs/plans/START-sample-role-label.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-785 CEO review (D-153, D-086, D-087, D-174, D-437, D-434, D-200, D-085): live 20 Dec 2026 (web 83ca3b8e6, API d9f819dee): the /jobs chunk assets/JobsResultsPage-CvMhUu0k.js sets localStorage skipwait-job-source=sample before navigating to /start, and the /start chunk assets/Onboarding-D8Qg4WU8.js renders 'Draft saved on this device · <age> · From Sample role' whenever that flag is sample and a draft exists; the draft is the seeker's own job link and the sample-role concept was removed by D-174-sample-job-removal (D-193 (6), D-210). Code: client/src/pages/jobs/JobsResultsPage.tsx:131-134 paste() sets the flag for the filter-bar and empty-state Paste a job link buttons; client/src/pages/goal/start/GoalStart.tsx:65 reads skipwait-job-source === sample and :130 renders the label; client/src/pages/goal/discovery/GoalJobs.tsx:117 sets the same flag and :207 renders '· Sample role' for acme.com; client/src/pages/jobs/jobsResultsClient.ts:60 and GoalJobs.tsx:135 clear the flag on a job-detail handoff. Fix: remove the sample write from JobsResultsPage paste() and GoalJobs pasteInstead (paste only navigates to /start), remove fromSampleRole and the '· From Sample role' suffix from GoalStart, remove the acme.com '· Sample role' label from GoalJobs, and update the tests that pin the flag (JobsResultsStates.test.tsx:67, jobsResultsClient.test.ts:67-73, discovery.goal.test.tsx:354-363) to assert the paste action leaves no sample flag and the draft line never says From Sample role; keep the draft age, Clear and start new, and the job-detail handoff flag clearing unchanged. Red-first tests, pnpm check, 1280/390 captures in design/goal-ui/captures/start-sample-role-label/ and a live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "COPY-credit-words-pages",
+      "title": "Public pages still call the buyer unit \"credits\" and the noun \"ask\" on /developers, the /employer crawl snapshot and three guides: replace with referral words (D-173, D-180, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/COPY-credit-words-pages.md",
+      "tier": 3,
+      "lane": "copy-credit-words-pages",
+      "branch": "agent/queue/copy-credit-words-pages",
+      "status": "todo",
+      "syncedTo": "D-787",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/developers/GoalDevelopers.tsx",
+        "client/src/pages/goal/developers/developersGoal.test.tsx",
+        "client/src/components/developers/mcpTools.ts",
+        "client/src/components/developers/mcpTools.test.ts",
+        "client/src/content/guides.ts",
+        "client/src/pages/trustCluster.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "docs/plans/COPY-credit-words-pages.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-787 CEO review (D-173, D-180, D-153, D-554, D-588, D-732, D-434, D-085): live 20 Dec 2026 (web 83ca3b8e6, API 0600b719e): rendered /developers (1280/390) says 'A proposed ask waits in skipwait.me until you approve it, with the credit cost shown first.', 'Same open-request slots and credit costs', 'Quality checks on every ask', 'Bulk or spray asks' and propose_ask 'Create a draft ask - never sends. You approve it in skipwait.me, where the credit cost is shown'; curl https://skipwait.me/employer snapshot says 'unlock anonymized opt-in talent with credits' (and the on-sale branch also 'use credits for more'); live /how-employees-refer-candidates says 'On skipwait.me the credit stays spent' and 'Services that spend a credit only on acceptance'; live /choosing-a-job-referral-platform says 'A credit reserved on submission', 'check whether unused credits expire', 'When is a credit consumed, and what is the refund window?' and 'a credit that costs nothing until a verified employee can see your request'; live /job-referral-platforms says 'Per-referral credit' and 'includes a set number of credits'. Source on main 49f4d239a: client/src/pages/goal/developers/GoalDevelopers.tsx:22,25,26,38; client/src/components/developers/mcpTools.ts:11; client/src/content/guides.ts:127-128,190,222,228,230,304; scripts/prerender-public-pages.tsx:333-334; pins in client/src/pages/trustCluster.test.tsx:117-150, client/src/pages/goal/developers/developersGoal.test.tsx:95-108, client/src/components/developers/mcpTools.test.ts and scripts/prerenderPublicPages.test.ts:162-182. COPY-credit-words-public (D-588, #3358) covered only footer/plans/about and COPY-referral-words (D-554, #3219) covered seeker screens plus mcpTools.ts list_my_resumes; no open row covers these strings. Fix: replace 'credits'/'credit cost' and the noun 'ask' with referral-request words in GoalDevelopers.tsx, mcpTools.ts propose_ask description, guides.ts (keeping the pinned D-034 sentence 'A referral request is used only when a verified employee can see it' verbatim) and the /employer snapshot both branches, with red-first pins in the four test files. Legal pages /terms /refunds /cancellations /shipping and the translated guides (no credit wording) stay untouched; no price, money, legal-text, login, identity, privacy, switch, dependency, route, layout or behaviour change."
     }
   ]
 }

@@ -167,7 +167,7 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     expect(trackEvent).toHaveBeenCalledWith("journey_request_sent_delivered");
   });
 
-  it("closing the drawer and opening the hero clears the catalog job before send", async () => {
+  it("closing the drawer and opening the hero clears the catalog job and quotes the link ask (BUG-3729)", async () => {
     const fetchMock = stub();
     renderDoor();
     const drawer = await pickJob();
@@ -177,11 +177,14 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
     const heroDrawer = await screen.findByTestId("goal-drawer");
     fillLink(heroDrawer);
+    await waitFor(() => expect(quotes(fetchMock)).toHaveLength(2));
+    await new Promise(resolve => setTimeout(resolve, 20));
     await sendFrom(heroDrawer);
     expect(sentBody(fetchMock)).toHaveProperty("targetRoleUrl", "https://careers.wipro.com/jobs/custom-role");
     expect(sentBody(fetchMock)).not.toHaveProperty("catalogJobId");
-    expect(sentBody(fetchMock)).not.toHaveProperty("expectedCost");
-    expect(quotes(fetchMock)).toHaveLength(1);
+    expect(sentBody(fetchMock)).toHaveProperty("expectedCost", acceptedCost);
+    expect(quotes(fetchMock)).toHaveLength(2);
+    expect(new URL(String(quotes(fetchMock)[1][0]), "https://skipwait.me").searchParams.get("catalogJobId")).toBeNull();
   });
 
   it("Change job clears the locked selection and returns an editable link", async () => {

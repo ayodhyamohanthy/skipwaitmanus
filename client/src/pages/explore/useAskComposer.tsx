@@ -598,29 +598,37 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const linkOk = (linkOptional && !url.trim()) || (isValidTargetRoleUrl(url.trim()) && (!linkCompany || jobLinkFitsCompany(url, linkCompany.domains)) && !jobLinkBlocked);
   const words = countWords(composeWhyMe(reasons));
   const tooLong = overLimitReasons(reasons).length > 0;
-  // The retired level-price flag stays off. Its compatibility path still
-  // requires a current quote; directory availability never bypasses pricing.
+  // The retired level-price flag stays off. Every signed-in ask with a valid link reads the server's
+  // current quote (banded pricing is live), so neither the visible price nor expectedCost bypasses it.
   const askLevelCostOn = ASK_LEVEL_COST_CLIENT;
-  // D-174 §6.6: a picked catalog job is always quoted, so the banded quote and
-  // the send price the same job row; the retired level-price flag only gates
-  // the link-only path it used to own.
-  const quoteState = useAskQuote(url, !discoveredCompany && ((askLevelCostOn && linkOk) || Boolean(jobSelection)), {
+  // D-174 §6.6: a picked catalog job is always quoted, so the banded quote and the send price the
+  // same job row. BUG-3729: the link-only path is quoted too, never gated on the retired level-price flag.
+  // An employee post keeps its old rule (quoted only when the legacy level-price flag is on).
+  const quoteState = useAskQuote(url, !discoveredCompany && (Boolean(jobSelection) || (linkOk && (askLevelCostOn || !postSelection))), {
     catalogJobId: jobSelection?.id,
     opportunityId: postSelection?.opportunityId,
   });
   const quote = !discoveredCompany && quoteState.status === "ready" ? quoteState.quote : null;
   const quoteFailed = !discoveredCompany && quoteState.status === "error" ? quoteState : null;
-  // The price check, not the balance, holds Send while it is pending or failed (BUG-2030).
-  const priceBlocked = !discoveredCompany && (quoteState.status === "pending" || quoteState.status === "error");
+  // A required price check (a picked job, or the legacy level-price flag on), not the balance, holds Send
+  // while it is pending or failed (BUG-2030). BUG-3729: a link ask under the flag-off live banded pricing
+  // still loads the quote, but a pending or failed read keeps the flat line and never blocks Send.
+  const quoteRequired = Boolean(jobSelection) || askLevelCostOn;
+  const priceBlocked = quoteRequired && !discoveredCompany && (quoteState.status === "pending" || quoteState.status === "error");
   // D-176: the same charge condition applies before every send. The server
   // decides delivery and any shortfall at commit, preserving the draft on refusal.
+  const quoteLine = askCostLine({ open: null, balance: quote ? quote.totalAvailable : isSignedIn && balance?.state === "ready" ? balance.count : null, cost: quote?.cost ?? (askLevelCostOn ? undefined : 1) });
   const cost: AskCostLine = discoveredCompany
     ? askCostLine({ open: false, balance: null })
     : quoteState.status === "pending" || quoteFailed?.retrying
-    ? { line: "Pricing this ask…", detail: "Send unlocks when the price is in.", blockedReason: "Pricing this ask…" }
+    ? quoteRequired
+      ? { line: "Pricing this ask…", detail: "Send unlocks when the price is in.", blockedReason: "Pricing this ask…" }
+      : quoteLine
     : quoteFailed
-      ? { line: "We could not price this ask", detail: askPriceFailureDetail(quoteFailed.failure, !jobSelection && !postSelection), blockedReason: "We could not price this ask" }
-      : askCostLine({ open: null, balance: quote ? quote.totalAvailable : isSignedIn && balance?.state === "ready" ? balance.count : null, cost: quote?.cost ?? (askLevelCostOn ? undefined : 1) });
+      ? quoteRequired
+        ? { line: "We could not price this ask", detail: askPriceFailureDetail(quoteFailed.failure, !jobSelection && !postSelection), blockedReason: "We could not price this ask" }
+        : quoteLine
+      : quoteLine;
   // Retain the dormant recovery callback and its destination for saved returns.
   // With the flag off the composer still makes no billing-catalog request.
   const catalogQuery = usePlansCatalog(Boolean(isSignedIn) && askLevelCostOn && !discoveredCompany);

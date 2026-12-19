@@ -3,8 +3,9 @@
 // explore drawer and the company door. The composer owns the fetch (one per
 // validated link, signed-in only), the cost line goes by-level from the
 // server's numbers, and a shortfall swaps Send for the one-tap top-up the
-// bridge page already proves. Flag off or a pending/failed quote keeps the
-// flat one-credit line exactly as before.
+// bridge page already proves. BUG-3729: this quote is required for the live
+// banded pricing even while the retired level-price flag is off; a pending or
+// failed quote keeps Send blocked instead of showing a flat 1-referral line.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -94,7 +95,14 @@ const ALL_OPEN = directoryOf(LAUNCH_COMPANY_SEED.map(seed => company(seed.slug))
 const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, url: "", json: async () => body });
 const setup = { goal: "Actively looking", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "No sponsorship needed", resume: { id: 77, fileName: "ada-resume.pdf" } };
 const LINK = "https://careers.wipro.com/jobs/1234567-product-designer";
-type QuoteBody = { level: number; cost: number; totalAvailable: number; shortfall: number };
+type QuoteBody = {
+  level: number;
+  cost: number;
+  totalAvailable: number;
+  shortfall: number;
+  coverageStatus?: "covered" | "waiting_for_company_coverage";
+  acceptedCost?: { units: number; band: string; source: Array<{ bucket: string; units: number; cycleKey: string | null }> };
+};
 
 const defaultCatalog = (packsAvailable = true) => planCatalogResponse({
   region: "IN",
@@ -343,13 +351,33 @@ describe("shared composer quote (D-132 item 3)", () => {
     await waitFor(() => expect(quoteCalls(fetchMock).length).toBeGreaterThan(before));
   });
 
-  it("flag off: no quote fetch and the flat one-credit line stays", async () => {
+  // BUG-3729: the retired level-price flag must not switch off live pricing. With banded sales on, a
+  // signed-in link ask reads the server's quote like a picked catalog job does, so the visible price and
+  // the send's expectedCost come from the same quote.
+  it("BUG-3729: flag off, the signed-in link ask reads the live quote and shows its cost", async () => {
     vi.stubEnv("VITE_ASK_LEVEL_COST", "false");
     const fetchMock = stub({ quote: { status: 200, body: { level: 5, cost: 5, totalAvailable: 3, shortfall: 2 } } });
     renderPage(<Ask />);
     await typeLink();
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 5 from your balance when a verified employee can see it"));
+    expect(quoteCalls(fetchMock).length).toBeGreaterThan(0);
+  });
+
+  it("BUG-3729: flag off, a free-allowance banded quote sends its acceptedCost as expectedCost", async () => {
+    vi.stubEnv("VITE_ASK_LEVEL_COST", "false");
+    const acceptedCost = { units: 1, band: "early", source: [{ bucket: "free", units: 1, cycleKey: "2026-12" }] };
+    const fetchMock = stub({ quote: { status: 200, body: { level: 3, cost: 1, totalAvailable: 3, shortfall: 0, coverageStatus: "covered", acceptedCost } } });
+    renderPage(<Ask />);
+    await typeLink();
     await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
-    expect(quoteCalls(fetchMock)).toHaveLength(0);
+    await waitFor(() => expect(recoveryComposer?.costQuote?.acceptedCost).toEqual(acceptedCost));
+    fireEvent.change(screen.getByPlaceholderText(/One result/), { target: { value: "Led a checkout redesign that cut drop-off 18%." } });
+    fireEvent.change(screen.getByPlaceholderText(/Another result/), { target: { value: "Shipped a design system used by 40 teams." } });
+    fireEvent.change(screen.getByPlaceholderText(/A third reason/), { target: { value: "Built the onboarding flow end to end." } });
+    fireEvent.click(screen.getByRole("button", { name: /send referral request/i }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => String(u) === "/api/company-referrals" && (i as RequestInit | undefined)?.method === "POST")).toBe(true));
+    const post = fetchMock.mock.calls.find(([u, i]) => String(u) === "/api/company-referrals" && (i as RequestInit | undefined)?.method === "POST");
+    expect(JSON.parse(String((post![1] as RequestInit).body)).expectedCost).toEqual(acceptedCost);
   });
 
   // Review F2 (55e5aa3a): expectedCoverage belongs to the by-level contract.
@@ -666,6 +694,7 @@ describe("slot-cap nudge once per session", () => {
     stub({ send: CAPPED, workItems });
     renderPage(<Ask />);
     await typeLink();
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
     await pickNonDefaultWork();
     fireEvent.change(screen.getByPlaceholderText(/One result/), { target: { value: "Led a checkout redesign that cut drop-off 18%." } });
     fireEvent.change(screen.getByPlaceholderText(/Another result/), { target: { value: "Shipped a design system used by 40 teams." } });
@@ -681,6 +710,7 @@ describe("slot-cap nudge once per session", () => {
     stub({ send: CAPPED, workItems });
     renderPage(<Ask />);
     await typeLink();
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
     await pickNonDefaultWork();
     fireEvent.change(screen.getByPlaceholderText(/One result/), { target: { value: "Led a checkout redesign that cut drop-off 18%." } });
     fireEvent.change(screen.getByPlaceholderText(/Another result/), { target: { value: "Shipped a design system used by 40 teams." } });
@@ -695,6 +725,7 @@ describe("slot-cap nudge once per session", () => {
     stub({ send: CAPPED, workItems });
     renderPage(<Ask />);
     await typeLink();
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
     await pickNonDefaultWork();
     fireEvent.change(screen.getByPlaceholderText(/One result/), { target: { value: "Led a checkout redesign that cut drop-off 18%." } });
     fireEvent.change(screen.getByPlaceholderText(/Another result/), { target: { value: "Shipped a design system used by 40 teams." } });
