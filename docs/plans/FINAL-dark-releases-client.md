@@ -62,7 +62,7 @@ legal text, schema, migration, dependency or API shape.
 
 ## Status
 
-- SHARE-win-card-release: todo — registered by D-766 (CEO review).
+- SHARE-win-card-release: in progress — new-provider-19/deepseekv4.1-flash-1214 · f89d — 2026-12-19 — branch agent/queue/share-win-card-release
 - AUTH-one-tap-pay-release: todo — registered by D-766 (CEO review).
 
 ## Sources
