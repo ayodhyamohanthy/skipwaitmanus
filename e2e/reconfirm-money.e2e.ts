@@ -12,7 +12,8 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { test, expect } from "playwright/test";
-import { jobs, notifications, profiles, referralRequests, referralTransitionEvents, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
+import { askReconfirmEmailOutbox, jobs, notifications, profiles, referralRequests, referralTransitionEvents, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
+import { createAskReconfirmEmailSweep } from "../server/askReconfirmEmail";
 import { ASK_RECONFIRM_ENABLED } from "../shared/askReconfirm";
 import { ASK_NO_EXPIRY_ENABLED } from "../shared/askNoExpiry";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
@@ -55,6 +56,25 @@ test("a 31-day-old waiting request is charged only after the seeker confirms, th
   expect(await events("reconfirm_requested")).toHaveLength(1);
   expect(await fx.select().from(notifications).where(and(eq(notifications.userId, seeker.id), eq(notifications.kind, "ask_reconfirm")))).toHaveLength(1);
   expect(await request()).toMatchObject({ status: "pending", waitingForCoverage: true, debitTransactionId: null });
+  const emailRows = () => fx.select().from(askReconfirmEmailOutbox).where(eq(askReconfirmEmailOutbox.requestId, ask.id));
+  expect(await emailRows()).toEqual([expect.objectContaining({ recipientUserId: seeker.id, status: "pending", attemptCount: 0 })]);
+
+  // 1b. The hourly sweep sends one pending-action email through the injected transport (no real send) and never
+  // a second one: the request's single outbox row is the only dedupe and its body carries the direct link only.
+  const sentEmails: Array<{ to: string; subject: string; text?: string }> = [];
+  const sweep = createAskReconfirmEmailSweep(fx as never, {
+    publicOrigin: () => "https://skipwait.me",
+    newLeaseOwner: () => "e2e-reconfirm-email",
+    sendEmail: async input => { sentEmails.push(input); return { sent: true, reason: "sent", requestId: "e2e-msg-1" }; },
+  });
+  expect(await sweep({ now, leaseOwner: "e2e-reconfirm-email" })).toMatchObject({ claimed: 1, sent: 1, skipped: 0, deferred: 0, failed: 0 });
+  expect(sentEmails).toHaveLength(1);
+  expect(sentEmails[0]?.to).toBe(`qa-seeker-${suffix}@example.invalid`);
+  expect(sentEmails[0]?.text).toContain("https://skipwait.me/requests");
+  expect(sentEmails[0]?.text).not.toContain("Fictional QA request.");
+  expect(await sweep({ now: new Date(now.getTime() + 3_600_000), leaseOwner: "e2e-reconfirm-email" })).toMatchObject({ claimed: 0, sent: 0 });
+  expect(sentEmails).toHaveLength(1);
+  expect(await emailRows()).toEqual([expect.objectContaining({ status: "sent", providerMessageId: "e2e-msg-1", attemptCount: 1 })]);
 
   // 2. The seeker confirms: the request is delivered and charged once, under the existing delivery key.
   expect(await db.reconfirmWaitingAsk(seeker.id, ask.id, now.getTime())).toEqual({ requestId: ask.id, confirmed: true });
@@ -73,5 +93,6 @@ test("a 31-day-old waiting request is charged only after the seeker confirms, th
   expect(await spends()).toHaveLength(1);
   expect(await events("reconfirmed")).toHaveLength(1);
   expect((await wallet()).monthlyCreditsRemaining).toBe(0);
+  expect(await emailRows()).toHaveLength(1);
   test.info().annotations.push({ type: "D-411 QA preview", description: `request ${ask.id}: 0 debits before consent, 1 after (${charged[0].idempotencyKey}), 1 after retries` });
 });
