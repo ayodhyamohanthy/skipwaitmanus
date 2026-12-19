@@ -27559,7 +27559,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-demand-eligibility.md",
       "syncedTo": "D-710",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
