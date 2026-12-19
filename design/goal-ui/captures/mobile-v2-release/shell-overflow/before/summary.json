@@ -1,0 +1,529 @@
+{
+  "source": "53ef32d64caad24f5b6a0e47279a6c3c72816f92",
+  "shellSHA256": "c1d5c2fb6c90683fe1f6f9f1bdcb30eae2d6c4959ae95f0988a6836b0eecf9d4",
+  "cases": [
+    {
+      "name": "320-seeker-ready",
+      "width": 320,
+      "scrollWidth": 364,
+      "headerWidth": 363.53125,
+      "controls": [
+        {
+          "label": "Account menu",
+          "x": 12,
+          "right": 56,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Give a referralWork email only",
+          "x": 64,
+          "right": 157,
+          "width": 93,
+          "height": 44
+        },
+        {
+          "label": "3 referrals left. Open plan details",
+          "x": 216.296875,
+          "right": 307.53125,
+          "width": 91.234375,
+          "height": 36
+        },
+        {
+          "label": "Alerts",
+          "x": 315.53125,
+          "right": 359.53125,
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "fits": false,
+      "pageErrors": []
+    },
+    {
+      "name": "320-seeker-loading",
+      "width": 320,
+      "scrollWidth": 362,
+      "headerWidth": 362.296875,
+      "controls": [
+        {
+          "label": "Account menu",
+          "x": 12,
+          "right": 56,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Give a referralWork email only",
+          "x": 64,
+          "right": 157,
+          "width": 93,
+          "height": 44
+        },
+        {
+          "label": "Alerts",
+          "x": 314.296875,
+          "right": 358.296875,
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "fits": false,
+      "pageErrors": []
+    },
+    {
+      "name": "320-seeker-error",
+      "width": 320,
+      "scrollWidth": 388,
+      "headerWidth": 387.75,
+      "controls": [
+        {
+          "label": "Account menu",
+          "x": 12,
+          "right": 56,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Give a referralWork email only",
+          "x": 64,
+          "right": 157,
+          "width": 93,
+          "height": 44
+        },
+        {
+          "label": "Retry",
+          "x": 216.296875,
+          "right": 274.546875,
+          "width": 58.25,
+          "height": 44
+        },
+        {
+          "label": "Alerts",
+          "x": 339.75,
+          "right": 383.75,
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "fits": false,
+      "pageErrors": []
+    },
+    {
+      "name": "320-referrer-ready",
+      "width": 320,
+      "scrollWidth": 320,
+      "headerWidth": 320,
+      "controls": [
+        {
+          "label": "Account menu",
+          "x": 12,
+          "right": 56,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "3 referrals left. Open plan details",
+          "x": 172.765625,
+          "right": 264,
+          "width": 91.234375,
+          "height": 36
+        },
+        {
+          "label": "Alerts",
+          "x": 272,
+          "right": 316,
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "320-referrer-loading",
+      "width": 320,
+      "scrollWidth": 320,
+      "headerWidth": 320,
+      "controls": [
+        {
+          "label": "Account menu",
+          "x": 12,
+          "right": 56,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Alerts",
+          "x": 272,
+          "right": 316,
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "320-referrer-error",
+      "width": 320,
+      "scrollWidth": 320,
+      "headerWidth": 320,
+      "controls": [
+        {
+          "label": "Account menu",
+          "x": 12,
+          "right": 56,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Retry",
+          "x": 148.546875,
+          "right": 206.796875,
+          "width": 58.25,
+          "height": 44
+        },
+        {
+          "label": "Alerts",
+          "x": 272,
+          "right": 316,
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "390-seeker-ready",
+      "width": 390,
+      "scrollWidth": 390,
+      "headerWidth": 390,
+      "controls": [
+        {
+          "label": "Account menu",
+          "x": 12,
+          "right": 56,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Give a referralWork email only",
+          "x": 64,
+          "right": 157,
+          "width": 93,
+          "height": 44
+        },
+        {
+          "label": "3 referrals left. Open plan details",
+          "x": 242.765625,
+          "right": 334,
+          "width": 91.234375,
+          "height": 36
+        },
+        {
+          "label": "Alerts",
+          "x": 342,
+          "right": 386,
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "390-seeker-loading",
+      "width": 390,
+      "scrollWidth": 390,
+      "headerWidth": 390,
+      "controls": [
+        {
+          "label": "Account menu",
+          "x": 12,
+          "right": 56,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Give a referralWork email only",
+          "x": 64,
+          "right": 157,
+          "width": 93,
+          "height": 44
+        },
+        {
+          "label": "Alerts",
+          "x": 342,
+          "right": 386,
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "390-seeker-error",
+      "width": 390,
+      "scrollWidth": 390,
+      "headerWidth": 390,
+      "controls": [
+        {
+          "label": "Account menu",
+          "x": 12,
+          "right": 56,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Give a referralWork email only",
+          "x": 64,
+          "right": 157,
+          "width": 93,
+          "height": 44
+        },
+        {
+          "label": "Retry",
+          "x": 218.546875,
+          "right": 276.796875,
+          "width": 58.25,
+          "height": 44
+        },
+        {
+          "label": "Alerts",
+          "x": 342,
+          "right": 386,
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "390-referrer-ready",
+      "width": 390,
+      "scrollWidth": 390,
+      "headerWidth": 390,
+      "controls": [
+        {
+          "label": "Account menu",
+          "x": 12,
+          "right": 56,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "3 referrals left. Open plan details",
+          "x": 242.765625,
+          "right": 334,
+          "width": 91.234375,
+          "height": 36
+        },
+        {
+          "label": "Alerts",
+          "x": 342,
+          "right": 386,
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "390-referrer-loading",
+      "width": 390,
+      "scrollWidth": 390,
+      "headerWidth": 390,
+      "controls": [
+        {
+          "label": "Account menu",
+          "x": 12,
+          "right": 56,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Alerts",
+          "x": 342,
+          "right": 386,
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "390-referrer-error",
+      "width": 390,
+      "scrollWidth": 390,
+      "headerWidth": 390,
+      "controls": [
+        {
+          "label": "Account menu",
+          "x": 12,
+          "right": 56,
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Retry",
+          "x": 218.546875,
+          "right": 276.796875,
+          "width": 58.25,
+          "height": 44
+        },
+        {
+          "label": "Alerts",
+          "x": 342,
+          "right": 386,
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "1280-seeker-ready",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "headerWidth": 1176,
+      "controls": [
+        {
+          "label": "3 referrals left. Open plan details",
+          "x": 1109.09375,
+          "right": 1224,
+          "width": 114.90625,
+          "height": 32
+        },
+        {
+          "label": "Alerts",
+          "x": 1232,
+          "right": 1268,
+          "width": 36,
+          "height": 36
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "1280-seeker-loading",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "headerWidth": 1176,
+      "controls": [
+        {
+          "label": "Alerts",
+          "x": 1232,
+          "right": 1268,
+          "width": 36,
+          "height": 36
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "1280-seeker-error",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "headerWidth": 1176,
+      "controls": [
+        {
+          "label": "Retry",
+          "x": 1165.75,
+          "right": 1224,
+          "width": 58.25,
+          "height": 32
+        },
+        {
+          "label": "Alerts",
+          "x": 1232,
+          "right": 1268,
+          "width": 36,
+          "height": 36
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "1280-referrer-ready",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "headerWidth": 1176,
+      "controls": [
+        {
+          "label": "3 referrals left. Open plan details",
+          "x": 1109.09375,
+          "right": 1224,
+          "width": 114.90625,
+          "height": 32
+        },
+        {
+          "label": "Alerts",
+          "x": 1232,
+          "right": 1268,
+          "width": 36,
+          "height": 36
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "1280-referrer-loading",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "headerWidth": 1176,
+      "controls": [
+        {
+          "label": "Alerts",
+          "x": 1232,
+          "right": 1268,
+          "width": 36,
+          "height": 36
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    },
+    {
+      "name": "1280-referrer-error",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "headerWidth": 1176,
+      "controls": [
+        {
+          "label": "Retry",
+          "x": 1165.75,
+          "right": 1224,
+          "width": 58.25,
+          "height": 32
+        },
+        {
+          "label": "Alerts",
+          "x": 1232,
+          "right": 1268,
+          "width": 36,
+          "height": 36
+        }
+      ],
+      "fits": true,
+      "pageErrors": []
+    }
+  ],
+  "failures": [
+    "320-seeker-ready",
+    "320-seeker-loading",
+    "320-seeker-error"
+  ],
+  "simulated": "presentation props only; real GoalShell and CSS",
+  "activationProof": false
+}

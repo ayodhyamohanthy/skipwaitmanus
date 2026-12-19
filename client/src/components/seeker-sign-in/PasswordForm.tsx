@@ -1,7 +1,9 @@
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link } from "wouter";
-import { Button } from "@/components/kit/button";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { GoalField, GoalFieldError, GoalTextInput } from "@/components/goal/GoalField";
+import { GoalIconButton } from "@/components/goal/GoalIconButton";
 import { passwordStepSchema } from "@shared/passwordAuth";
 import { postPasswordAuth } from "@/lib/passwordAuthClient";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
@@ -22,8 +24,8 @@ type PasswordFormProps = {
 };
 
 /**
- * Seeker email + password on skipwait.me (D-049), in the kit's sign-in form layout (app/src/components/
- * sign-in-page.tsx). Sign-in sends the email and password and never applies the password rules (older WorkOS
+ * Seeker email + password on skipwait.me (D-049), using the Goal sign-in fields.
+ * Sign-in sends the email and password and never applies the password rules (older WorkOS
  * passwords may be shorter). Creating an account asks only for the email (D-078 ruling 2): the emailed link sets
  * the password, with the rules, on /reset-password. Errors come back in plain words from the server.
  */
@@ -60,13 +62,15 @@ export function PasswordForm({ mode, email, onEmailChange, returnTo, onCheckEmai
     onCheckEmail(normalized, mode);
   }
 
-  return <form className="auth-form" data-testid="seeker-sign-in" onSubmit={event => { void submit(event); }} noValidate>
-    <label htmlFor="seeker-email">Email address</label>
-    <div className="auth-input"><Mail /><input id="seeker-email" name="email" type="email" inputMode="email" placeholder="you@example.com" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={email} onChange={event => { onEmailChange(event.target.value); setError(""); setWorkEmail(false); }} /></div>
+  return <form className="g-scope grid gap-3 font-g-sans text-g-ink" data-testid="seeker-sign-in" onSubmit={event => { void submit(event); }} noValidate>
+    <GoalField label="Email address" htmlFor="seeker-email" help={creating ? "We'll email you a link to set your password. It's how we know the address is yours." : undefined}>
+      <GoalTextInput id="seeker-email" name="email" type="email" inputMode="email" placeholder="you@example.com" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={email} onChange={event => { onEmailChange(event.target.value); setError(""); setWorkEmail(false); }} />
+    </GoalField>
     {remembered ? (
-      <button
+      <GoalButton
         type="button"
-        className="self-start text-xs font-semibold underline underline-offset-2"
+        variant="ghost"
+        className="justify-self-start px-0 text-g-meta text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink"
         onClick={() => {
           forgetSignInEmail("seeker");
           setRemembered(false);
@@ -75,29 +79,28 @@ export function PasswordForm({ mode, email, onEmailChange, returnTo, onCheckEmai
         }}
       >
         Not you? Forget this email
-      </button>
+      </GoalButton>
     ) : null}
     {creating
       ? <>
-          <p className="text-xs leading-relaxed text-muted-foreground">We&apos;ll email you a link to set your password. It&apos;s how we know the address is yours.</p>
           {/* D-081: one static line for every address; it never says whether a given address has an account. */}
-          <p className="text-xs leading-relaxed text-muted-foreground">Use a personal email address. Work emails at companies on skipwait.me sign in with a work-email code under Give a referral.</p>
+          <p className="text-g-meta leading-relaxed text-g-ink-3">Use a personal email address. Work emails at companies on skipwait.me sign in with a work-email code under Give a referral.</p>
         </>
-      : <>
-          <label htmlFor="seeker-password">Password</label>
-          <div className="auth-input">
-            <LockKeyhole />
-            <input id="seeker-password" name="password" type={show ? "text" : "password"} placeholder="Enter your password" autoComplete="current-password" required value={password} onChange={event => { setPassword(event.target.value); setError(""); setWorkEmail(false); }} />
-            <Button type="button" variant="ghost" size="icon" aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} onClick={() => setShow(value => !value)}>{show ? <EyeOff /> : <Eye />}</Button>
+      : <GoalField label="Password" htmlFor="seeker-password">
+          <div className="relative flex items-center">
+            <GoalTextInput id="seeker-password" name="password" type={show ? "text" : "password"} placeholder="Enter your password" autoComplete="current-password" required value={password} onChange={event => { setPassword(event.target.value); setError(""); setWorkEmail(false); }} className="pr-12" />
+            <span className="absolute right-1 flex items-center">
+              <GoalIconButton icon={show ? EyeOff : Eye} iconSize={16} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} onClick={() => setShow(value => !value)} />
+            </span>
           </div>
-          <div className="auth-form-meta"><Button type="button" variant="link" asChild><Link href="/forgot-password">Forgot password?</Link></Button></div>
-        </>}
-    {error ? <p role="alert" className="text-sm text-[#B91C1C]">{error}</p> : null}
+          <div className="-mt-1"><GoalButton type="button" variant="ghost" className="justify-start px-0 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" asChild><Link href="/forgot-password">Forgot password?</Link></GoalButton></div>
+        </GoalField>}
+    {error ? <GoalFieldError role="alert">{error}</GoalFieldError> : null}
     {/* A full page load, so /sign-in really opens on the referrer side (this form lives on /sign-in itself). */}
-    {workEmail ? <p className="text-sm"><a href={referrerSignInHref()} className="py-2 font-semibold text-primary underline underline-offset-2">Sign in with your work-email code</a></p> : null}
-    <Button type="submit" disabled={busy || !ready}>{busy ? (creating ? "Creating account…" : "Signing in…") : (creating ? "Create account" : "Sign in")} <ArrowRight /></Button>
+    {workEmail ? <p className="text-g-meta"><a href={referrerSignInHref()} className="inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Sign in with your work-email code</a></p> : null}
+    <GoalButton type="submit" variant="primary" className="w-full" busy={busy} busyLabel={creating ? "Creating account…" : "Signing in…"} disabledReason={!ready ? (creating ? "Enter your email" : "Enter your email and password") : undefined}>{creating ? "Create account" : "Sign in"} <ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
     {/* D-078 ruling 8: the email code is retired; a code-only seeker sets a password through Forgot password. */}
-    {creating ? null : <p className="text-xs leading-relaxed text-muted-foreground">Signed in with a code before? Use Forgot password to set one. It&apos;s the same account.</p>}
-    <Button type="button" variant="ghost" onClick={onBack}>Use another method</Button>
+    {creating ? null : <p className="text-g-meta leading-relaxed text-g-ink-3">Signed in with a code before? Use Forgot password to set one. It&apos;s the same account.</p>}
+    <GoalButton type="button" variant="ghost" className="w-full" onClick={onBack}>Use another method</GoalButton>
   </form>;
 }

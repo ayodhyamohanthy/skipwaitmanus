@@ -17,7 +17,11 @@ Contract, enforced by `shared/i18n/catalog.test.ts` and `scripts/i18n-coverage.m
 - `_meta` in content.json is design-deck metadata and is never translated.
 - English is the source of truth and has no file here.
 
-Adding a language is its own row: the file, one registration line in
-`shared/i18n/catalog.ts` (`LOCALE_TREES`), `reviewed: true` in `shared/languages.ts`,
-a human review of the money, credit, legal and trust strings recorded in the PR,
-and captures at 390px with real strings. Today only English exists and is visible.
+Adding a language is its own row. Its file and registration in
+`shared/i18n/catalog.ts` (`LOCALE_TREES`) may be prepared and land hidden while
+`reviewed: false` remains in `shared/languages.ts`. `hi.json` now exists as a
+complete hidden Hindi catalogue; only English is currently visible. Final
+visibility requires a human review of the money, credit, legal and trust strings
+recorded in the PR, captures at 390px with real strings and any additional
+task-specific acceptance, before setting `reviewed: true`. Catalogue preparation
+alone does not establish a translated production Hindi journey.

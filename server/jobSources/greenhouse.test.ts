@@ -8,6 +8,23 @@ import {
 } from "./greenhouse";
 
 describe("greenhouse source fetch (D-174-job-catalog)", () => {
+  it("forwards a stored validator only to board JSON and propagates 200 / 304 distinctly", async () => {
+    const etag = 'W/"greenhouse-v1"';
+    const urls: string[] = [];
+    const responses = [new Response('{"jobs":[]}', { headers: { etag } }), new Response(null, { status: 304 })];
+    const fetchImpl: NonNullable<NonNullable<Parameters<typeof fetchJobBoard>[1]>["fetchImpl"]> = async (url, options) => {
+      urls.push(String(url));
+      expect(options?.headers).toMatchObject({ "if-none-match": etag });
+      const response = responses.shift();
+      if (!response) throw new Error("unexpected request");
+      return response;
+    };
+    const source = { provider: "greenhouse", boardToken: "acme", etag };
+    expect(await fetchJobBoard(source, { fetchImpl })).toMatchObject({ ok: true, notModified: false, etag, jobs: [] });
+    expect(await fetchJobBoard(source, { fetchImpl })).toEqual({ ok: true, notModified: true, etag, bytes: 0 });
+    expect(urls).toEqual(Array(2).fill("https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true"));
+  });
+
   it("allows exactly the Greenhouse board API host", () => {
     expect(GREENHOUSE_API_HOST).toBe("boards-api.greenhouse.io");
   });
@@ -30,11 +47,30 @@ describe("greenhouse source fetch (D-174-job-catalog)", () => {
     }
   });
 
-  it("a response over the 25 MB cap is over_cap, never a truncated list", async () => {
-    const big = new Response(new Uint8Array(25 * 1024 * 1024 + 1), { status: 200 });
+  it("re-reads a board without descriptions when the full one is over the 25 MB cap", async () => {
+    const urls: string[] = [];
+    const board = { jobs: [{ id: 8643277002, title: "Accountant", absolute_url: "https://boards.greenhouse.io/spacex/jobs/8643277002", location: { name: "Hawthorne, CA" } }] };
+    const fetchImpl = async (url: string) => {
+      urls.push(String(url));
+      if (String(url).endsWith("content=true")) return new Response(new Uint8Array(25 * 1024 * 1024 + 1), { status: 200 });
+      return new Response(JSON.stringify(board), { status: 200 });
+    };
+    const result = await fetchJobBoard({ provider: "greenhouse", boardToken: "spacex", etag: 'W/"full"' }, { fetchImpl });
+    expect(urls).toEqual([
+      "https://boards-api.greenhouse.io/v1/boards/spacex/jobs?content=true",
+      "https://boards-api.greenhouse.io/v1/boards/spacex/jobs?content=false",
+    ]);
+    expect(result.ok).toBe(true);
+    if (result.ok && !result.notModified) {
+      expect(result.jobs.map(job => job.title)).toEqual(["Accountant"]);
+      expect(result.jobs[0].snippet).toBe("");
+    }
+  });
+
+  it("is over_cap, never a truncated list, when the board without descriptions is over the cap too", async () => {
     const result = await fetchJobBoard(
       { provider: "greenhouse", boardToken: "stripe" },
-      { fetchImpl: async () => big }
+      { fetchImpl: async () => new Response(new Uint8Array(25 * 1024 * 1024 + 1), { status: 200 }) }
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe("over_cap");
@@ -87,9 +123,104 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     expect(parseGreenhouseLocation("Remote")).toEqual({ locations: ["Remote"], workMode: "remote" });
   });
 
+  it.each([
+    ["Chicago or Remote", ["Chicago"]],
+    ["New York, NY or Remote", ["New York"]],
+    ["Dublin or Germany (Berlin or Remote)", ["Dublin", "Germany (Berlin)"]],
+    ["South San Francisco, New York City, or Remote ", ["South San Francisco", "New York"]],
+    ["Seattle and Remote", ["Seattle"]],
+    ["New York City, Toronto, Chicago, EMEA, or Remote", ["New York", "Toronto", "Chicago", "EMEA"]],
+    ["Remote, US", ["US"]],
+    ["Chicago or Remote or Seattle", ["Chicago", "Seattle"]],
+    ["Remote or Chicago", ["Chicago"]],
+    ["Portland, OR; Remote", ["Portland, OR"]],
+    ["Trinidad and Tobago; Remote", ["Trinidad and Tobago"]],
+  ])("keeps whole places around work-mode alternatives: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations, workMode: "remote" });
+  });
+
+  it("preserves hybrid precedence and grouped places", () => {
+    expect(parseGreenhouseLocation("Germany (Berlin or Hybrid); Remote")).toEqual({
+      locations: ["Germany (Berlin)"], workMode: "hybrid",
+    });
+  });
+
+  it.each([
+    ["Remote in the US", ["US"], "remote"],
+    ["Remote in Canada", ["Canada"], "remote"],
+    ["Remote in the US, Canada", ["US", "Canada"], "remote"],
+    ["San Francisco, New York, Seattle, Chicago, Atlanta, Remote in the US", ["San Francisco", "New York", "Seattle", "Chicago", "Atlanta", "US"], "remote"],
+    ["Seattle, San Francisco, New York, Chicago, Atlanta, Remote in the US, Canada", ["Seattle", "San Francisco", "New York", "Chicago", "Atlanta", "US", "Canada"], "remote"],
+    ["Hybrid in the US, Canada", ["US", "Canada"], "hybrid"],
+    ["Remote from the UK", ["UK"], "remote"],
+    ["Remote in the United Kingdom", ["United Kingdom"], "remote"],
+    ["Remote in the USA", ["USA"], "remote"],
+  ] as const)("drops the qualifier after a work-mode word: %s", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
+  });
+
+  it("never leaves a qualifier or stray separator on a live remote label", () => {
+    const live = [
+      "Remote in the US",
+      "Remote in the US, Canada",
+      "Seattle, San Francisco, New York, Chicago, Atlanta, Remote in the US, Canada",
+      "Remote from the UK",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/^(?:in|from|the)\s/i);
+        expect(label, raw).not.toMatch(/^[,;/–-]+|[,;/–-]+$/);
+      }
+    }
+  });
+
+  it.each([
+    ["San Francisco, CA | New York City, NY", ["San Francisco", "New York"], "onsite"],
+    ["San Francisco, CA | New York City, NY | Seattle, WA", ["San Francisco", "New York", "Seattle"], "onsite"],
+    ["Remote-Friendly (Travel Required), United States", ["United States"], "remote"],
+    ["Remote-Friendly, United States", ["United States"], "remote"],
+    ["Victoria, Australia | Remote-Friendly, Australia", ["Victoria", "Australia"], "remote"],
+    ["Remote-Friendly (Travel-Required) | San Francisco, CA", ["San Francisco"], "remote"],
+    ["Canada - (ON, AB, BC, NS Only)", ["Canada"], "onsite"],
+    ["United States |", ["United States"], "onsite"],
+    ["(United States | Canada)", ["United States", "Canada"], "onsite"],
+    ["UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)", ["UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)"], "onsite"],
+    ["UK: London Remote Worker", ["UK: London"], "remote"],
+  ] as const)("cleans live location fragments: %s", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
+  });
+
+  it("leaves no pipe, Friendly, broken bracket fragment or unbalanced parenthesis on live labels", () => {
+    const live = [
+      "San Francisco, CA | New York City, NY",
+      "San Francisco, CA | New York City, NY | Seattle, WA",
+      "Remote-Friendly (Travel Required), United States",
+      "Remote-Friendly, United States",
+      "Victoria, Australia | Remote-Friendly, Australia",
+      "Remote-Friendly (Travel-Required) | San Francisco, CA",
+      "Canada - (ON, AB, BC, NS Only)",
+      "United States |",
+      "(United States | Canada)",
+      "UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)",
+      "UK: London Remote Worker",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toContain("|");
+        expect(label, raw).not.toContain("Friendly");
+        expect(label, raw).not.toMatch(/^(?:ON|AB|BC|NS)\b/i);
+        expect((label.match(/\(/g) ?? []).length, label).toBe((label.match(/\)/g) ?? []).length);
+      }
+    }
+  });
+
   it("aliases known names", () => {
     expect(parseGreenhouseLocation("Bangalore")).toEqual({ locations: ["Bengaluru"], workMode: "onsite" });
     expect(parseGreenhouseLocation("NYC")).toEqual({ locations: ["New York"], workMode: "onsite" });
+  });
+
+  it.each(["N/A", "n/a", "NA", "tBd", "NONE", "-"])("treats %s as an unknown location", (raw) => {
+    expect(parseGreenhouseLocation(` ${raw} `)).toEqual({ locations: [], workMode: "unknown" });
   });
 
   it("empty or missing location is unknown, never invented", () => {
@@ -99,6 +230,19 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
 });
 
 describe("greenhouse job payload parsing", () => {
+  it("does not reintroduce placeholders from the offices fallback", () => {
+    const jobs = parseGreenhouseJobs({
+      jobs: [
+        { id: 1, title: "Engineer", absolute_url: "https://example.com/jobs/1", location: { name: "N/A" }, offices: [{ name: "TBD" }] },
+        { id: 2, title: "Engineer", absolute_url: "https://example.com/jobs/2", location: { name: "Hybrid" }, offices: [{ name: "N/A" }, { name: "Bangalore" }] },
+      ],
+    });
+    expect(jobs[0].locations).toEqual([]);
+    expect(jobs[0].workMode).toBe("unknown");
+    expect(jobs[1].locations).toEqual(["Bengaluru"]);
+    expect(jobs[1].workMode).toBe("hybrid");
+  });
+
   it("normalizes a real board response shape and strips HTML from content", () => {
     const payload = {
       jobs: [
@@ -160,15 +304,15 @@ describe("greenhouse real-board hardening (PR #650 review findings)", () => {
 describe("city-state labels (PR #650 re-review regression)", () => {
   it("honors semicolons between city-state labels", () => {
     expect(parseGreenhouseLocation("New York, NY; Pittsburgh, PA")).toEqual({
-      locations: ["New York, NY", "Pittsburgh, PA"],
+      locations: ["New York", "Pittsburgh, PA"],
       workMode: "onsite",
     });
     expect(parseGreenhouseLocation("San Francisco, CA; Chicago, IL; Seattle, WA; New York, NY")).toEqual({
-      locations: ["San Francisco, CA", "Chicago, IL", "Seattle, WA", "New York, NY"],
+      locations: ["San Francisco", "Chicago", "Seattle", "New York"],
       workMode: "onsite",
     });
     expect(parseGreenhouseLocation("Los Angeles, CA; San Francisco, CA")).toEqual({
-      locations: ["Los Angeles, CA", "San Francisco, CA"],
+      locations: ["Los Angeles, CA", "San Francisco"],
       workMode: "onsite",
     });
   });
@@ -193,5 +337,154 @@ describe("city-state labels (PR #650 re-review regression)", () => {
     const jobs = parseGreenhouseJobs({ jobs: [{ id: 9, title: "Renewals Specialist", absolute_url: "https://boards.greenhouse.io/stripe/jobs/9", location: { name: "Dublin" }, content: "&lt;h2&gt;&lt;strong&gt;Who we are&lt;/strong&gt;&lt;/h2&gt; &lt;p&gt;Stripe is a financial infrastructure platform.&lt;/p&gt;", updated_at: "2026-11-25T00:00:00.000Z", departments: [] }] });
     expect(jobs[0].snippet).toBe("Who we are Stripe is a financial infrastructure platform.");
     expect(jobs[0].snippet).not.toMatch(/[<>]/);
+  });
+});
+
+describe("the posted date is the first publication, not the last edit (JOBS-catalog-sync-scale, D-503 (5))", () => {
+  const job = (dates: Record<string, string | null>) => parseGreenhouseJobs({ jobs: [{
+    id: 11, title: "Data Analyst", absolute_url: "https://boards.greenhouse.io/stripe/jobs/11", location: { name: "Pune" }, content: "", ...dates,
+  }] })[0];
+
+  it("uses first_published when the board gives it, in the shared Z-only shape", () => {
+    expect(job({ first_published: "2026-11-06T10:32:55-05:00", updated_at: "2026-11-19T12:12:30-05:00" }).publishedAt).toBe("2026-11-06T15:32:55.000Z");
+  });
+
+  it("falls back to updated_at when first_published is missing, null or unreadable", () => {
+    expect(job({ updated_at: "2026-11-19T12:12:30-05:00" }).publishedAt).toBe("2026-11-19T17:12:30.000Z");
+    expect(job({ first_published: null, updated_at: "2026-11-19T12:12:30-05:00" }).publishedAt).toBe("2026-11-19T17:12:30.000Z");
+    expect(job({ first_published: "not a date", updated_at: "2026-11-19T12:12:30-05:00" }).publishedAt).toBe("2026-11-19T17:12:30.000Z");
+  });
+
+  it("has no date when the board gives neither", () => {
+    expect(job({}).publishedAt).toBeNull();
+  });
+});
+
+describe("structured employment type (JOBS-search-scale, section 4.4)", () => {
+  const parse = (metadata?: Array<{ name: string; value: string }>) => parseGreenhouseJobs({ jobs: [{ id: 12, title: "Data Analyst", absolute_url: "https://boards.greenhouse.io/stripe/jobs/12", location: { name: "Pune" }, content: "", ...(metadata ? { metadata } : {}) }] })[0];
+  it("reads the posting's own Employment Type metadata field", () => {
+    expect(parse([{ name: "Employment Type", value: "Full-time" }])).toMatchObject({ employmentType: "full_time" });
+    expect(parse([{ name: "Employment Type", value: "Intern" }])).toMatchObject({ employmentType: "internship" });
+  });
+  it("leaves absent or unrecognised metadata null and never guesses a salary from text", () => {
+    expect(parse()).not.toHaveProperty("employmentType");
+    expect(parse([{ name: "Employment Type", value: "Other" }])).not.toHaveProperty("employmentType");
+    expect(parse([{ name: "Salary", value: "$100,000" }])).not.toHaveProperty("salaryMin");
+  });
+});
+
+describe("Greenhouse second route: the public board page (D-609)", () => {
+  const pageJob = (id: number, title: string, location: string, page: number, total: number, totalPages: number) => ({
+    id, title, internal_job_id: id, updated_at: "2026-12-18T15:33:22-05:00", requisition_id: "",
+    location, absolute_url: `https://job-boards.greenhouse.io/acme/jobs/${id}`,
+    published_at: "2026-04-09T20:28:23-04:00", department: { name: "Engineering", id: 1, path: [] },
+    is_featured: false, total, totalPages, page,
+  });
+  const page = (jobs: ReturnType<typeof pageJob>[], total: number, totalPages: number, pageNumber = 1) => {
+    const data = jobs.map(({ total: _total, totalPages: _totalPages, page: _page, ...job }) => job);
+    const jobPosts = { count: data.length, page: pageNumber, total, total_pages: totalPages, data };
+    return `<html><script>window.__remixContext = ${JSON.stringify({ state: { loaderData: { "routes/$url_token": { jobPosts } } } })};</script></html>`;
+  };
+  const routingFetch = (pageFor: (pageNumber: number) => string | null, apiStatus = 503) => {
+    const calls: string[] = [];
+    const fetchImpl: NonNullable<NonNullable<Parameters<typeof fetchJobBoard>[1]>["fetchImpl"]> = async url => {
+      const parsed = new URL(String(url));
+      calls.push(parsed.href);
+      if (parsed.hostname === "boards-api.greenhouse.io") return new Response("api down", { status: apiStatus });
+      if (parsed.pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\n");
+      if (parsed.hostname === "job-boards.greenhouse.io" && parsed.pathname === "/acme") {
+        const html = pageFor(Number(parsed.searchParams.get("page") ?? 1));
+        return html === null ? new Response("page missing", { status: 404 }) : new Response(html);
+      }
+      return new Response("missing", { status: 404 });
+    };
+    return { fetchImpl, calls };
+  };
+
+  it("reads the complete public board page JobPosting data when the board API fails", async () => {
+    const { fetchImpl, calls } = routingFetch(() => page([pageJob(5183044008, "Engineer", "Remote in the US", 1, 1, 1)], 1, 1));
+    const result = await fetchJobBoard({ provider: "greenhouse", boardToken: "acme" }, { fetchImpl });
+    expect(result).toMatchObject({
+      ok: true, notModified: false, etag: null,
+      jobs: [{ externalId: "5183044008", title: "Engineer", locations: ["US"], workMode: "remote", department: "Engineering",
+        applyUrl: "https://job-boards.greenhouse.io/acme/jobs/5183044008" }],
+    });
+    expect(calls.some(url => url.startsWith("https://job-boards.greenhouse.io/acme"))).toBe(true);
+  });
+
+  it("reads every page and rejects a partial page set instead of replacing the list", async () => {
+    const complete = routingFetch(pageNumber => pageNumber === 1
+      ? page([pageJob(1, "Engineer", "San Francisco, CA", 1, 3, 2), pageJob(2, "Designer", "New York, NY", 1, 3, 2)], 3, 2, 1)
+      : page([pageJob(3, "Analyst", "London, UK", 2, 3, 2)], 3, 2, 2));
+    const result = await fetchJobBoard({ provider: "greenhouse", boardToken: "acme" }, { fetchImpl: complete.fetchImpl });
+    expect(result.ok).toBe(true);
+    if (result.ok && !result.notModified) expect(result.jobs.map(job => job.externalId)).toEqual(["1", "2", "3"]);
+
+    const partial = routingFetch(pageNumber => pageNumber === 1
+      ? page([pageJob(1, "Engineer", "San Francisco, CA", 1, 3, 2)], 3, 2, 1)
+      : null);
+    const failed = await fetchJobBoard({ provider: "greenhouse", boardToken: "acme" }, { fetchImpl: partial.fetchImpl });
+    expect(failed).toMatchObject({ ok: false, reason: "http_error", status: 503 });
+  });
+});
+
+describe("array and object metadata values (issue #2912 follow-up)", () => {
+  const board = (metadata: unknown) => ({
+    jobs: [{
+      id: 42,
+      title: "Staff Engineer",
+      absolute_url: "https://boards.greenhouse.io/cloudflare/jobs/42",
+      location: { name: "Remote in the US" },
+      content: "<p>Build things.</p>",
+      metadata,
+    }],
+  });
+
+  it("parses a board whose metadata values are arrays and objects", async () => {
+    const payload = board([
+      { name: "Employment Type", value: "Full-time" },
+      { name: "Currency", value: { unit: "USD", amount: 1000 } },
+      { name: "Currency Range", value: { unit: "USD", min_value: 1000, max_value: 2000 } },
+      { name: "Locations", value: ["Remote in the US", "Canada"] },
+      { name: "Tags", value: [{ name: "Engineering" }] },
+    ]);
+    const result = await fetchJobBoard(
+      { provider: "greenhouse", boardToken: "cloudflare" },
+      { fetchImpl: async () => new Response(JSON.stringify(payload), { status: 200 }) },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.notModified) throw new Error("expected a parsed board");
+    expect(result.jobs).toHaveLength(1);
+    expect(result.jobs[0]).toMatchObject({
+      externalId: "42",
+      title: "Staff Engineer",
+      applyUrl: "https://boards.greenhouse.io/cloudflare/jobs/42",
+      employmentType: "full_time",
+    });
+    expect(() => parseGreenhouseJobs(payload)).not.toThrow();
+  });
+
+  it("keeps scalar metadata parsing unchanged", () => {
+    const jobs = parseGreenhouseJobs(board([
+      { name: "Employment Type", value: "Intern" },
+      { name: "Salary", value: 120000 },
+      { name: "Note", value: null },
+    ]));
+    expect(jobs[0]).toMatchObject({ employmentType: "internship" });
+  });
+
+  it("still rejects a malformed required field as invalid_payload", async () => {
+    for (const bad of [
+      { jobs: [{ id: 1, absolute_url: "https://boards.greenhouse.io/acme/jobs/1" }] },
+      { jobs: [{ id: 1, title: "Engineer", absolute_url: "not-a-url" }] },
+      { jobs: [{ title: "Engineer", absolute_url: "https://boards.greenhouse.io/acme/jobs/1" }] },
+    ]) {
+      const result = await fetchJobBoard(
+        { provider: "greenhouse", boardToken: "acme" },
+        { fetchImpl: async () => new Response(JSON.stringify(bad), { status: 200 }) },
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.reason).toBe("invalid_payload");
+    }
   });
 });

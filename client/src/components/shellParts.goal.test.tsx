@@ -88,6 +88,7 @@ const fetchMock = vi.fn(async (url: string) => {
     return json({ notifications: Array.from({ length: bellState.unread }, (_, index) => ({ id: index + 1, readAt: index % 2 ? "2026-10-01T00:00:00.000Z" : null })) });
   }
   if (target === ACCESS_PATH) return json(accessReply);
+  if (target === "/api/employer/account") return json({ account: { id: 1, companyName: "Acme", billingEmail: "avery@example.com", credits: 0, budgetMonthlyUsdCents: 0 } });
   return json({});
 });
 
@@ -231,7 +232,7 @@ describe("NotificationBell on the goal system", () => {
     expect(bellButton()?.querySelector("[data-skipwait-notification-count]")).toBeNull();
   });
 
-  it("caps the numeral at 9+ while the label and the attribute keep the real count", async () => {
+  it("keeps the visible capped count in the accessible name and exact count attribute", async () => {
     bellState.unread = 11;
     render(<NotificationBell />);
     await waitForBell("Notifications, 6 unread");
@@ -240,7 +241,7 @@ describe("NotificationBell on the goal system", () => {
     bellState.unread = 21;
     cleanup();
     render(<NotificationBell />);
-    await waitForBell("Notifications, 11 unread");
+    await waitForBell("Notifications, 9+ unread");
     const capped = bellButton()?.querySelector('[data-skipwait-notification-count="11"]');
     expect(capped?.textContent).toBe("9+");
   });

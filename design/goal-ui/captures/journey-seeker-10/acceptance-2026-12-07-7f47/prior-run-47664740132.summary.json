@@ -1,0 +1,99 @@
+{
+  "origin": "https://skipwait.me",
+  "mode": "seeker-journey",
+  "release": {
+    "api": "5175a3c816986d837e4cc8c39fc352482b21ac81",
+    "web": "97a0d350592c030559a39b673c564f94d4fc3dd5"
+  },
+  "stableRelease": true,
+  "roles": [
+    {
+      "role": "seeker-journey",
+      "signIn": {
+        "ok": false,
+        "status": 200,
+        "attempts": [
+          {
+            "audience": "seeker",
+            "status": 200,
+            "identityVerified": true,
+            "failureCode": null
+          },
+          {
+            "audience": "referrer",
+            "status": 200,
+            "identityVerified": true,
+            "failureCode": null
+          }
+        ]
+      },
+      "routes": [
+        {
+          "route": "/setup#seeker-journey",
+          "width": 0,
+          "fails": [
+            "The seeker journey could not complete; missing UI steps remain failures"
+          ],
+          "captures": [],
+          "snapshots": []
+        },
+        {
+          "route": "/teardown#cleanup",
+          "width": 0,
+          "captures": [],
+          "snapshots": [],
+          "fails": [
+            "Run-owned cleanup was not proved"
+          ]
+        }
+      ],
+      "complete": false
+    }
+  ],
+  "network": [],
+  "cleanup": null,
+  "failureCode": "sandbox_referrer_unverified",
+  "certification": "Attempted UI proof only; no received-referral or hired outcome is asserted.",
+  "failures": [
+    "The exact demo identities were not verified",
+    "Missing complete home evidence at 320px",
+    "Missing complete company-search evidence at 320px",
+    "Missing complete title-location-search evidence at 320px",
+    "Missing complete covered-company evidence at 320px",
+    "Missing complete uncovered-company evidence at 320px",
+    "Missing complete shared-entry evidence at 320px",
+    "Missing complete quote evidence at 320px",
+    "Missing complete offline-draft evidence at 320px",
+    "Missing complete sent evidence at 320px",
+    "Missing complete my-requests evidence at 320px",
+    "Missing complete accepted evidence at 320px",
+    "Missing complete withdrawn evidence at 320px",
+    "Missing complete home evidence at 390px",
+    "Missing complete company-search evidence at 390px",
+    "Missing complete title-location-search evidence at 390px",
+    "Missing complete covered-company evidence at 390px",
+    "Missing complete uncovered-company evidence at 390px",
+    "Missing complete shared-entry evidence at 390px",
+    "Missing complete quote evidence at 390px",
+    "Missing complete offline-draft evidence at 390px",
+    "Missing complete sent evidence at 390px",
+    "Missing complete my-requests evidence at 390px",
+    "Missing complete accepted evidence at 390px",
+    "Missing complete withdrawn evidence at 390px",
+    "Missing complete home evidence at 1280px",
+    "Missing complete company-search evidence at 1280px",
+    "Missing complete title-location-search evidence at 1280px",
+    "Missing complete covered-company evidence at 1280px",
+    "Missing complete uncovered-company evidence at 1280px",
+    "Missing complete shared-entry evidence at 1280px",
+    "Missing complete quote evidence at 1280px",
+    "Missing complete offline-draft evidence at 1280px",
+    "Missing complete sent evidence at 1280px",
+    "Missing complete my-requests evidence at 1280px",
+    "Missing complete accepted evidence at 1280px",
+    "Missing complete withdrawn evidence at 1280px",
+    "A journey step failed",
+    "Run-owned cleanup and keyed ledger are unproven",
+    "Slow-4G budgets were not proved"
+  ]
+}

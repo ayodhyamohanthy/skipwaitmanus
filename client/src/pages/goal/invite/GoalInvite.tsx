@@ -14,6 +14,7 @@ import { findListedCompanyByName, useCompanyDirectory } from "@/lib/companyDirec
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { JOB_FUNCTIONS, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
 import { fetchPersonalInviteCode, requestCompany, type TokenSource } from "@/components/referrer-home/referrerData";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type Mode = "request" | "invite";
 
@@ -106,6 +107,8 @@ function InvitePanel({ fetchToken, userId }: { fetchToken: TokenSource; userId: 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const origin = typeof window !== "undefined" ? window.location.origin : "";
+  // FIRSTVISIT-invite-links (D-561): every signed-in account gets an attributed link; never
+  // fall back to the generic /verify with no invite code.
   const link = invite.data ? `${origin}/verify?invite=${encodeURIComponent(invite.data)}` : "";
   const flash = () => { setCopied(true); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setCopied(false), 1500); };
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
@@ -131,7 +134,7 @@ function InvitePanel({ fetchToken, userId }: { fetchToken: TokenSource; userId: 
       ) : (
         <div className="mt-4 grid gap-4">
           <div className="flex min-w-0 items-center gap-2 overflow-hidden rounded-g-control border border-g-control-edge px-3 py-2">
-            <span className="min-w-0 flex-1 truncate font-g-mono text-[13px] text-g-ink">{link.replace(/^https?:\/\//, "")}</span>
+            <span className="min-w-0 flex-1 break-all font-g-mono text-[13px] text-g-ink">{link.replace(/^https?:\/\//, "")}</span>
             <GoalButton variant="ghost" size="xs" aria-label={canShare ? "Share invitation link" : "Copy invitation link"} onClick={() => { void shareOrCopy(); }}>{copied ? <Check className="h-4 w-4" aria-hidden="true" /> : canShare ? <Share2 className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}</GoalButton>
           </div>
           {copied ? <p role="status" className="text-g-meta text-g-ink-3">Copied</p> : null}
@@ -143,6 +146,7 @@ function InvitePanel({ fetchToken, userId }: { fetchToken: TokenSource; userId: 
 }
 
 export default function GoalInvite() {
+  useGoalPageTitle("invite");
   const { isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const fromReferrer = new URLSearchParams(useSearch()).get("mode") === "invite";

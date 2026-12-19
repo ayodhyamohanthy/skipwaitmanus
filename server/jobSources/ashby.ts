@@ -4,8 +4,9 @@
 
 import { z } from "zod";
 import { plainTextSnippet } from "./plainText";
-import { fetchGuardedJson, type GuardedFetchFailure, ALLOWED_JOB_SOURCE_HOSTS } from "./fetch";
-import { parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
+import { fetchGuardedJobBoardJson, ALLOWED_JOB_SOURCE_HOSTS } from "./fetch";
+import { secondRouteBoardIo } from "./secondRoute";
+import { catalogEmploymentTypeFromSource, catalogSalaryFields, parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
 import type { fetch as undiciFetch } from "undici";
 
 export const ASHBY_API_HOST = "api.ashbyhq.com";
@@ -35,6 +36,19 @@ const ashbyBoardResponseSchema = z.object({
       publishedAt: z.string().nullable().optional(),
       descriptionPlain: z.string().nullable().optional(),
       descriptionHtml: z.string().nullable().optional(),
+      // JOBS-search-scale: the board's own structured employment type and salary components, when published.
+      employmentType: z.string().nullable().optional(),
+      compensation: z.object({
+        compensationTiers: z.array(z.object({
+          components: z.array(z.object({
+            compensationType: z.string().nullable().optional(),
+            interval: z.string().nullable().optional(),
+            currencyCode: z.string().nullable().optional(),
+            minValue: z.number().nullable().optional(),
+            maxValue: z.number().nullable().optional(),
+          })).nullable().optional(),
+        })).nullable().optional(),
+      }).nullable().optional(),
     })
   ),
 });
@@ -46,7 +60,7 @@ export function stripHtml(html: string): string {
 
 export function parseAshbyJobs(payload: unknown): NormalizedCatalogJob[] {
   const parsed = ashbyBoardResponseSchema.parse(payload);
-  return parsed.jobs.map((job) => {
+  return parsed.jobs.filter(job => job.isListed !== false).map((job) => {
     const rawLocation = job.location ?? null;
     const parsedPrimary = parseGreenhouseLocation(rawLocation);
 
@@ -60,8 +74,6 @@ export function parseAshbyJobs(payload: unknown): NormalizedCatalogJob[] {
       workMode = "onsite";
     } else if (parsedPrimary.workMode !== "unknown") {
       workMode = parsedPrimary.workMode;
-    } else if (rawLocation) {
-      workMode = "onsite";
     }
 
     const locations = [...parsedPrimary.locations];
@@ -90,6 +102,17 @@ export function parseAshbyJobs(payload: unknown): NormalizedCatalogJob[] {
       ? job.descriptionPlain
       : stripHtml(job.descriptionHtml ?? "");
 
+    // Only a structured salary component is read; equity/bonus and an unstated interval or currency stay null.
+    const salaryComponent = (job.compensation?.compensationTiers ?? [])
+      .flatMap(tier => tier.components ?? [])
+      .find(component => /salary/i.test(component.compensationType ?? "") && (component.minValue != null || component.maxValue != null));
+    const salary = catalogSalaryFields({
+      min: salaryComponent?.minValue, max: salaryComponent?.maxValue,
+      currency: salaryComponent?.currencyCode, period: salaryComponent?.interval,
+    });
+
+    const employmentType = catalogEmploymentTypeFromSource(job.employmentType);
+    const hasSalary = salary.salaryMin !== null || salary.salaryMax !== null;
     return {
       externalId: job.id,
       title: job.title,
@@ -97,15 +120,18 @@ export function parseAshbyJobs(payload: unknown): NormalizedCatalogJob[] {
       locations,
       workMode,
       department: job.department ?? job.team ?? null,
-      applyUrl: job.applyUrl ?? job.jobUrl ?? "",
+      // The posting page carries the full description; the form is the fallback (issue #3054, D-562).
+      applyUrl: job.jobUrl ?? job.applyUrl ?? "",
       snippet: snippetSource.slice(0, 400),
       publishedAt,
+      ...(employmentType ? { employmentType } : {}),
+      ...(hasSalary ? salary : {}),
     };
   });
 }
 
 export async function fetchAshbyJobBoard(
-  source: { provider: string; boardToken: string },
+  source: { provider: string; boardToken: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch; host?: string } = {}
 ): Promise<FetchJobBoardResult> {
   if (source.provider !== "ashby") return { ok: false, reason: "invalid_input" };
@@ -120,11 +146,18 @@ export async function fetchAshbyJobBoard(
   }
 
   const url = `https://${host}/posting-api/job-board/${encodeURIComponent(source.boardToken)}`;
-  const res = await fetchGuardedJson(url, { allowedHost: host, fetchImpl: opts.fetchImpl });
-  if (!res.ok) return res;
+  const res = await fetchGuardedJobBoardJson(url, { allowedHost: host, etag: source.etag, fetchImpl: opts.fetchImpl });
+  if (!res.ok) {
+    const { isThrottleOrRefusal, readAshbyPageBoard, toFetchFailure } = await import("./providerPageFallback");
+    const page = await readAshbyPageBoard(secondRouteBoardIo(opts.fetchImpl), source.boardToken);
+    if (page.ok) return { ok: true, notModified: false, jobs: page.jobs, bytes: page.bytes, etag: null };
+    if (isThrottleOrRefusal(page)) return toFetchFailure(page);
+    return res;
+  }
+  if (res.notModified) return res;
 
   const parsed = ashbyBoardResponseSchema.safeParse(res.payload);
   if (!parsed.success) return { ok: false, reason: "invalid_payload" };
 
-  return { ok: true, jobs: parseAshbyJobs(parsed.data), bytes: res.bytes };
+  return { ok: true, notModified: false, jobs: parseAshbyJobs(parsed.data), bytes: res.bytes, etag: res.etag };
 }

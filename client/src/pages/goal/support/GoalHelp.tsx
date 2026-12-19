@@ -9,10 +9,12 @@ import { ChevronDown } from "lucide-react";
 import { GoalButton, GoalFilterChip, GoalNextStep, GoalSearchInput } from "@/components/goal";
 import { cn } from "@/lib/utils";
 import { HELP_ANSWERS, HELP_CATEGORIES, HELP_POLICY_LINKS, type HelpCategory } from "./supportContent";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Get help." } as const;
 
 export default function GoalHelp() {
+  useGoalPageTitle("help");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<HelpCategory | "All">("All");
   const [open, setOpen] = useState<string | null>(HELP_ANSWERS[0]?.question ?? null);
@@ -20,7 +22,7 @@ export default function GoalHelp() {
   const list = HELP_ANSWERS.filter(item => (category === "All" || item.category === category) && (item.question + item.answer).toLowerCase().includes(needle));
 
   return (
-    <main data-skipwait-screen="help" data-goal-page="help" className="g-scope mx-auto flex w-full max-w-2xl flex-col bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-5 gdesk:py-7">
+    <div data-skipwait-screen="help" data-goal-page="help" className="g-scope mx-auto flex w-full max-w-2xl flex-col bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-5 gdesk:py-7">
       <p className="text-g-meta text-g-ink-3">Help centre</p>
       <h1 className="mt-2 text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
       <p className="mt-2 text-g-body text-g-ink-2">Find the answer, or contact support.</p>
@@ -78,6 +80,6 @@ export default function GoalHelp() {
           ))}
         </ul>
       </nav>
-    </main>
+    </div>
   );
 }

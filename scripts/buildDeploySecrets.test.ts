@@ -197,5 +197,124 @@ describe("build-deploy-secrets", () => {
       expect(JSON.parse(r.body ?? "")).toEqual({});
       neverPrinted(r, SEEKER_PLAIN, REFERRER_PLAIN);
     });
+
+    describe("optional employer password", () => {
+      const employerPassword = "employer-synthetic-pass-0003";
+
+      it.each([plain, { REVIEWER_RESET: "true", REVIEWER_SEEKER_PASSWORD_HASH: SEEKER, REVIEWER_REFERRER_PASSWORD_HASH: REFERRER }])("derives a private employer hash alongside either supported reset pair", pair => {
+        const r = run({ ...pair, REVIEWER_EMPLOYER_PASSWORD: employerPassword });
+        expect(r.status).toBe(0);
+        const body = JSON.parse(r.body ?? "");
+        expect(body.REVIEWER_EMPLOYER_PASSWORD_HASH).toMatch(/^scrypt\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
+        expect(verifyReviewerPassword(employerPassword, body.REVIEWER_EMPLOYER_PASSWORD_HASH)).toBe(true);
+        expect(verifyReviewerPassword("wrong-employer-password", body.REVIEWER_EMPLOYER_PASSWORD_HASH)).toBe(false);
+        expect(r.mode).toBe(0o600);
+        expect(body).not.toHaveProperty("REVIEWER_EMPLOYER_PASSWORD");
+        neverPrinted(r, employerPassword, body.REVIEWER_EMPLOYER_PASSWORD_HASH);
+      });
+
+      it.each(["short-password", "employer-password\nsecond-line", "employer-password\rsecond-line"])("refuses invalid employer material before a file or preflight succeeds", bad => {
+        for (const validateOnly of [false, true]) {
+          const r = run({ ...plain, REVIEWER_EMPLOYER_PASSWORD: bad }, validateOnly);
+          expect(r.status).toBe(3);
+          expect(r.files).toEqual([]);
+          expect(r.stderr).toContain("REVIEWER_EMPLOYER_PASSWORD");
+          neverPrinted(r, bad, SEEKER_PLAIN, REFERRER_PLAIN);
+        }
+      });
+
+      it("keeps an existing employer binding untouched when the optional password is empty", () => {
+        const r = run({ REVIEWER_RESET: "true", REVIEWER_SEEKER_PASSWORD_HASH: SEEKER, REVIEWER_REFERRER_PASSWORD_HASH: REFERRER, REVIEWER_EMPLOYER_PASSWORD: "", REVIEWER_EMPLOYER_PASSWORD_HASH: "existing-employer-binding" });
+        expect(r.status).toBe(0);
+        expect(JSON.parse(r.body ?? "")).toEqual({ REVIEWER_SEEKER_PASSWORD_HASH: SEEKER, REVIEWER_REFERRER_PASSWORD_HASH: REFERRER });
+        neverPrinted(r, "existing-employer-binding");
+      });
+
+      it.each(["", "false"])("does not rotate the employer binding on an ordinary deploy with reset=%s", reset => {
+        const r = run({ ...plain, REVIEWER_RESET: reset, REVIEWER_EMPLOYER_PASSWORD: "short" });
+        expect(r.status).toBe(0);
+        expect(JSON.parse(r.body ?? "")).toEqual({});
+        neverPrinted(r, "short", SEEKER_PLAIN, REFERRER_PLAIN);
+      });
+    });
+
+    // QA-admin-demo-access (D-542, owner Dec 17 2026): the protected reset derives the hash of the
+    // owner's REVIEWER_ADMIN_PASSWORD secret for the fixed admin@reviewer.skipwait.me demo. Without the
+    // secret the existing binding stays and the demo refuses; the plaintext is never printed.
+    describe("optional admin demo password", () => {
+      const adminPassword = "admin-synthetic-pass-0004";
+
+      it("derives a private admin hash alongside the reset pair", () => {
+        const r = run({ ...plain, REVIEWER_ADMIN_PASSWORD: adminPassword });
+        expect(r.status).toBe(0);
+        const body = JSON.parse(r.body ?? "");
+        expect(Object.keys(body).sort()).toEqual(["REVIEWER_ADMIN_PASSWORD_HASH", "REVIEWER_REFERRER_PASSWORD_HASH", "REVIEWER_SEEKER_PASSWORD_HASH"]);
+        expect(body.REVIEWER_ADMIN_PASSWORD_HASH).toMatch(/^scrypt\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
+        expect(verifyReviewerPassword(adminPassword, body.REVIEWER_ADMIN_PASSWORD_HASH)).toBe(true);
+        expect(verifyReviewerPassword("wrong-admin-password", body.REVIEWER_ADMIN_PASSWORD_HASH)).toBe(false);
+        expect(r.mode).toBe(0o600);
+        expect(r.stdout).toContain("REVIEWER_ADMIN_PASSWORD_HASH");
+        neverPrinted(r, adminPassword, body.REVIEWER_ADMIN_PASSWORD_HASH);
+      });
+
+      it("derives the admin hash on the stored-hash reset path too", () => {
+        const r = run({ REVIEWER_RESET: "true", REVIEWER_SEEKER_PASSWORD_HASH: SEEKER, REVIEWER_REFERRER_PASSWORD_HASH: REFERRER, REVIEWER_ADMIN_PASSWORD: adminPassword });
+        expect(r.status).toBe(0);
+        const body = JSON.parse(r.body ?? "");
+        expect(verifyReviewerPassword(adminPassword, body.REVIEWER_ADMIN_PASSWORD_HASH)).toBe(true);
+      });
+
+      it.each(["short-admin-pw", "admin-password\nsecond-line", "admin-password\rsecond-line"])("refuses invalid admin material before a file or preflight succeeds", bad => {
+        for (const validateOnly of [false, true]) {
+          const r = run({ ...plain, REVIEWER_ADMIN_PASSWORD: bad }, validateOnly);
+          expect(r.status).toBe(3);
+          expect(r.files).toEqual([]);
+          expect(r.stderr).toContain("REVIEWER_ADMIN_PASSWORD");
+          neverPrinted(r, bad, SEEKER_PLAIN, REFERRER_PLAIN);
+        }
+      });
+
+      it("keeps an existing admin binding untouched when the password is empty", () => {
+        const r = run({ REVIEWER_RESET: "true", REVIEWER_SEEKER_PASSWORD_HASH: SEEKER, REVIEWER_REFERRER_PASSWORD_HASH: REFERRER, REVIEWER_ADMIN_PASSWORD: "", REVIEWER_ADMIN_PASSWORD_HASH: "existing-admin-binding" });
+        expect(r.status).toBe(0);
+        expect(JSON.parse(r.body ?? "")).toEqual({ REVIEWER_SEEKER_PASSWORD_HASH: SEEKER, REVIEWER_REFERRER_PASSWORD_HASH: REFERRER });
+        neverPrinted(r, "existing-admin-binding");
+      });
+
+      it.each(["", "false"])("does not rotate the admin binding on an ordinary deploy with reset=%s", reset => {
+        const r = run({ ...plain, REVIEWER_RESET: reset, REVIEWER_ADMIN_PASSWORD: adminPassword });
+        expect(r.status).toBe(0);
+        expect(JSON.parse(r.body ?? "")).toEqual({});
+        neverPrinted(r, adminPassword, SEEKER_PLAIN, REFERRER_PLAIN);
+      });
+    });
   });
+});
+
+// QA-sandbox-email-transport (D-516/D-482): the protected Testmail namespace is server routing configuration;
+// the API key is Actions-only and is never uploaded with the Worker.
+describe("build-deploy-secrets Testmail namespace (D-516)", () => {
+  it("uploads the valid namespace and never the Actions-only Testmail API key", () => {
+    const r = run({ TESTMAIL_NAMESPACE: "skipwaitqa", TESTMAIL_API_KEY: "tm-secret-key-value" });
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.body ?? "")).toEqual({ TESTMAIL_NAMESPACE: "skipwaitqa" });
+    expect(r.body).not.toContain("TESTMAIL_API_KEY");
+    expect(r.stdout + r.stderr).not.toContain("skipwaitqa");
+    expect(r.stdout + r.stderr).not.toContain("tm-secret-key-value");
+  });
+
+  it("omits a blank namespace so the existing binding stays", () => {
+    const r = run({ TESTMAIL_NAMESPACE: "" });
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.body ?? "")).toEqual({});
+  });
+
+  it.each(["SkipWaitQA", "skipwait.qa", "skipwait-qa", "ab", "a".repeat(49), "ns\r\nX: y", " ", "ns tag"])(
+    "refuses the invalid namespace %j without writing a file or printing it", bad => {
+      const r = run({ TESTMAIL_NAMESPACE: bad });
+      expect(r.status).toBe(3);
+      expect(r.files).toEqual([]);
+      expect(r.stderr).toContain("TESTMAIL_NAMESPACE");
+      if (bad.trim().length > 1) expect(r.stdout + r.stderr).not.toContain(bad);
+    });
 });

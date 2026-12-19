@@ -117,7 +117,7 @@ describe("pinned work on the ask (task 13)", () => {
     await waitFor(() => expect(chips(document.body)).toHaveLength(2));
     expect(pressed(document.body)).toEqual(["Checkout redesign · Case study"]);
     // The count is honest about what travels, not about how many exist.
-    expect(screen.getByRole("group", { name: "Pinned work" }).textContent).toContain("travel with this ask");
+    expect(screen.getByRole("group", { name: "Pinned work" }).textContent).toContain("travel with this referral request");
 
     fireEvent.change(screen.getByLabelText("Job link"), { target: { value: LINK } });
     fireEvent.blur(screen.getByLabelText("Job link"));
@@ -238,7 +238,7 @@ describe("pinned work on the ask (task 13)", () => {
     // Then the drawer, opened from the company row, with the same inputs.
     const drawerFetch = stub();
     renderPage(<Explore />);
-    fireEvent.click(await screen.findByRole("link", { name: "Wipro" }));
+    fireEvent.click(await screen.findByRole("link", { name: /^Wipro / }));
     const drawer = await screen.findByTestId("goal-drawer");
     await waitFor(() => expect(chips(drawer)).toHaveLength(2));
     expect(pressed(drawer)).toEqual(["Checkout redesign · Case study"]);

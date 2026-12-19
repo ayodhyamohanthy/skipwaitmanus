@@ -1,0 +1,46 @@
+{
+  "source": {
+    "head": "6039439abe7f04308aa85a73b13870bc69d64e2a",
+    "diffSha256": "9d7e7f0b519fea9e4531b229299329c235f2f60870099845cc6560dea554a8d6"
+  },
+  "manifestHash": "22ed4160a537209efec2da0d2662a747dde76bed0cbe4388988de1ce0b4125a6",
+  "mode": "signed-in",
+  "summary": {
+    "landing": {
+      "samples": 4,
+      "green": 4,
+      "lcpMs": [
+        3792,
+        3540,
+        3516,
+        3528
+      ],
+      "meanLcpMs": 3594,
+      "reviewMs": [
+        4304,
+        4063,
+        4055,
+        4044
+      ],
+      "meanReviewMs": 4117
+    },
+    "shell": {
+      "samples": 4,
+      "green": 4,
+      "lcpMs": [
+        3156,
+        3088,
+        3144,
+        3028
+      ],
+      "meanLcpMs": 3104,
+      "reviewMs": [
+        3799,
+        3713,
+        3773,
+        3658
+      ],
+      "meanReviewMs": 3736
+    }
+  }
+}

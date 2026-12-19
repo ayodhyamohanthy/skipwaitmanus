@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, render as rtlRender, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CREDIT_PACKS_ON_SALE } from "@shared/planCatalog";
@@ -18,19 +18,20 @@ const openChargebeeCheckout = vi.hoisted(() => vi.fn());
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: vi.fn(async () => null), openSignIn: vi.fn() }) }));
 vi.mock("@/lib/chargebeeCheckout", () => ({ openChargebeeCheckout }));
 
-// Oct 25 2026 freeze (shared/planCatalog.ts): new pack purchases are paused ahead of the
-// banded-plans replacement. The pre-pause on-sale behavior is still exercised under
-// deps/mocks in premium.promo, premium.totalLabel and premium.localPrice tests.
+beforeAll(async () => { await import("./goal/premium/GoalPremium"); });
+
+// D-219 / D-366: legacy pack sales remain paused on the released referral-request page.
 describe("credit packs are paused", () => {
   afterEach(() => { cleanup(); window.history.replaceState({}, "", "/"); vi.unstubAllGlobals(); });
 
   it("ships with the flag off", () => { expect(CREDIT_PACKS_ON_SALE).toBe(false); });
 
-  it("/premium shows the paused state: no quantity picker, no pay button, support link", async () => {
+  it("/premium sends seekers to /plans while legacy packs are paused: no quantity picker, no pay button, support link", async () => {
     window.history.pushState({}, "", "/premium?role=job_seeker");
     vi.stubGlobal("fetch", vi.fn(async (_url: string) => ({ ok: true, json: async () => ({ summary: { totalAvailable: 3 } }) })));
     render(<Premium />);
-    expect(await screen.findByText("Credit packs are paused.")).toBeTruthy();
+    expect(await screen.findByText("Extra referrals come with a plan.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See plans and prices" }).getAttribute("href")).toBe("/plans");
     expect(screen.queryByLabelText("Number of credits to add")).toBeNull();
     expect(screen.queryAllByRole("button", { name: /pay/i })).toHaveLength(0);
     expect(screen.getByRole("link", { name: "Contact Support" })).toBeTruthy();

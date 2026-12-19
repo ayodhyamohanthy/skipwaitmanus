@@ -1,0 +1,1143 @@
+{
+ "shell": {
+  "brand": "SkipWait",
+  "unverifiedEntry": {
+   "label": "Da un referido",
+   "hint": "Solo correo de trabajo",
+   "icon": "building-2",
+   "href": "/sign-in?intent=referrer&returnTo=/referrer-setup",
+   "visibleTo": "Todos los que no son referentes verificados. Ocupa el lugar del selector de modo. Nunca se combina con inicio de sesión social."
+  },
+  "nav": {
+   "seeking": [
+    {
+     "id": "find",
+     "label": "Encontrar un referido",
+     "railLabel": "Encontrar",
+     "icon": "search",
+     "href": "/explore"
+    },
+    {
+     "id": "asks",
+     "label": "Mis solicitudes",
+     "railLabel": "Mis solicitudes",
+     "icon": "send",
+     "href": "/requests"
+    },
+    {
+     "id": "inbox",
+     "label": "Bandeja de entrada",
+     "railLabel": "Bandeja",
+     "icon": "messages-square",
+     "href": "/inbox"
+    }
+   ],
+   "giving": [
+    {
+     "id": "queue",
+     "label": "Cola de referidos",
+     "railLabel": "Cola",
+     "icon": "inbox",
+     "href": "/queue"
+    },
+    {
+     "id": "inbox",
+     "label": "Bandeja de entrada",
+     "railLabel": "Bandeja",
+     "icon": "messages-square",
+     "href": "/inbox"
+    },
+    {
+     "id": "impact",
+     "label": "Impacto",
+     "railLabel": "Impacto",
+     "icon": "hand-helping",
+     "href": "/referrer/impact"
+    }
+   ]
+  },
+  "creditsPill": {
+   "value": 2,
+   "label": "2 créditos",
+   "shortLabel": "2",
+   "ariaLabel": "2 créditos disponibles. Abrir detalles de créditos",
+   "icon": "coins",
+   "visibleIn": "Solo en el modo de búsqueda. Los referentes nunca pagan, así que el modo de dar no tiene píldora de créditos.",
+   "fixtureMath": "Los 3 créditos mensuales gratis de octubre están usados (5 solicitudes enviadas, 2 créditos devueltos). Los 2 créditos mostrados se compraron y no caducan nunca. Los créditos gratis se renuevan el 1 nov."
+  },
+  "alerts": {
+   "ariaLabel": "Alertas",
+   "icon": "bell"
+  },
+  "account": {
+   "ariaLabel": "Menú de la cuenta",
+   "seekerInitials": "AR",
+   "referrerInitials": "MK"
+  }
+ },
+ "screenA": {
+  "id": "find",
+  "mode": "seeking",
+  "persona": "Persona que busca empleo en el plan Free con 2 créditos y 2 de 3 solicitudes abiertas en uso. No es un referente verificado, así que la barra superior muestra la entrada Da un referido y no hay selector de modo.",
+  "route": "/explore",
+  "navActive": "find",
+  "pageTitle": "Encontrar un referido",
+  "heading": "¿Dónde quieres un referido?",
+  "subheading": "Pídeselo a un empleado verificado. Tu nombre y tu currículum siguen privados hasta que acepte.",
+  "search": {
+   "label": "Buscar empresas",
+   "placeholder": "Empresa, función o sector…",
+   "value": ""
+  },
+  "filters": {
+   "ariaLabel": "Filtrar empresas",
+   "chips": [
+    {
+     "id": "all",
+     "label": "Todas las empresas",
+     "selected": true,
+     "kind": "reset"
+    },
+    {
+     "id": "open",
+     "label": "Abiertas a solicitudes",
+     "selected": false,
+     "kind": "toggle",
+     "matches": "openToReferrals is true"
+    },
+    {
+     "id": "engineering",
+     "label": "Ingeniería",
+     "selected": false,
+     "kind": "function",
+     "matches": [
+      "Engineering"
+     ]
+    },
+    {
+     "id": "product-design",
+     "label": "Producto y diseño",
+     "selected": false,
+     "kind": "function",
+     "matches": [
+      "Product",
+      "Design"
+     ]
+    }
+   ]
+  },
+  "results": {
+   "summary": "7 empresas · 2 abiertas a solicitudes",
+   "total": 7,
+   "open": 2,
+   "notOpen": 5
+  },
+  "readout": {
+   "value": "2",
+   "label": "abiertas a solicitudes ahora",
+   "context": "de 7 empresas mostradas",
+   "usedBy": "Solo señal. Triage Desk y Ledger muestran el mismo dato que results.summary."
+  },
+  "availability": {
+   "open": {
+    "label": "Abierta a solicitudes",
+    "marker": "solid dot",
+    "meaning": "Al menos un empleado verificado y no pausado tiene espacio para una solicitud nueva."
+   },
+   "notOpen": {
+    "label": "Aún no abierta",
+    "marker": "ring",
+    "meaning": "Ningún empleado verificado puede aceptar una solicitud nueva ahora mismo."
+   },
+   "colourRule": "La disponibilidad es tinta (abierta) frente a tinta atenuada (aún no abierta). Nunca verde, nunca azul."
+  },
+  "rowDisplays": [
+   "initials",
+   "name",
+   "functions",
+   "availability"
+  ],
+  "functionsSeparator": " · ",
+  "sort": "Alfabético, para que las empresas abiertas no se destaquen al principio.",
+  "companies": [
+   {
+    "slug": "fernhill-bank",
+    "initials": "FB",
+    "name": "Fernhill Bank",
+    "industry": "Banca",
+    "location": "Global",
+    "functions": [
+     "Finanzas",
+     "Operaciones",
+     "RR. HH."
+    ],
+    "open": false
+   },
+   {
+    "slug": "kestrel-pay",
+    "initials": "KP",
+    "name": "Kestrel Pay",
+    "industry": "Fintech",
+    "location": "Bengaluru",
+    "functions": [
+     "Ingeniería",
+     "Producto",
+     "Datos"
+    ],
+    "open": true,
+    "selected": true,
+    "domain": "kestrelpay.com"
+   },
+   {
+    "slug": "larkspur-retail",
+    "initials": "LR",
+    "name": "Larkspur Retail",
+    "industry": "Retail",
+    "location": "Mumbai",
+    "functions": [
+     "Marketing",
+     "Diseño",
+     "Operaciones"
+    ],
+    "open": false
+   },
+   {
+    "slug": "monsoon-analytics",
+    "initials": "MA",
+    "name": "Monsoon Analytics",
+    "industry": "Plataforma de datos",
+    "location": "Hyderabad",
+    "functions": [
+     "Datos",
+     "Ingeniería",
+     "Ventas"
+    ],
+    "open": false
+   },
+   {
+    "slug": "orbit-freight",
+    "initials": "OF",
+    "name": "Orbit Freight",
+    "industry": "Logística",
+    "location": "Pune",
+    "functions": [
+     "Operaciones",
+     "Datos",
+     "Ingeniería"
+    ],
+    "open": false
+   },
+   {
+    "slug": "quillmint",
+    "initials": "Q",
+    "name": "Quillmint",
+    "industry": "Herramientas para desarrolladores",
+    "location": "Global · Remoto",
+    "functions": [
+     "Ingeniería",
+     "Producto",
+     "Diseño"
+    ],
+    "open": true
+   },
+   {
+    "slug": "tidewell-health",
+    "initials": "TH",
+    "name": "Tidewell Health",
+    "industry": "Tecnología sanitaria",
+    "location": "India · Remoto",
+    "functions": [
+     "Ingeniería",
+     "Diseño",
+     "Operaciones"
+    ],
+    "open": false
+   }
+  ],
+  "notOpenAction": {
+   "rendered": false,
+   "label": "Avísame cuando se una un referente",
+   "icon": "bell",
+   "note": "Una alerta no es un referido.",
+   "where": "En el detalle de una empresa no abierta. No en las filas de la lista."
+  },
+  "footnote": "La disponibilidad puede cambiar. Ningún referido está garantizado.",
+  "askDrawer": {
+   "title": "Pedir un referido",
+   "context": "Kestrel Pay · Ingeniero backend sénior, Pagos",
+   "verifiedLine": {
+    "icon": "badge-check",
+    "text": "Va a empleados verificados de Kestrel Pay",
+    "tone": "trust"
+   },
+   "privacyNote": "Los referentes ven tu enlace de empleo y tus motivos. Tu nombre y tu currículum solo se comparten si uno acepta.",
+   "jobLink": {
+    "label": "Enlace de la oferta",
+    "value": "https://kestrelpay.com/careers/senior-backend-engineer-payments",
+    "display": "kestrelpay.com/careers/senior-backend-engineer-payments",
+    "placeholder": "Pega el enlace de la oferta…",
+    "matchHint": {
+     "icon": "check",
+     "text": "Coincide con el sitio de empleo de Kestrel Pay",
+     "tone": "ink"
+    },
+    "inputAttributes": "type=url inputmode=url autocapitalize=none spellcheck=false"
+   },
+   "resume": {
+    "label": "Currículum",
+    "fileName": "Resume_Backend_2026.pdf",
+    "updated": "Actualizado el 12 oct",
+    "action": "Cambiar",
+    "hint": "Se comparte cuando un referente acepta",
+    "icons": {
+     "file": "file-text",
+     "hint": "lock"
+    }
+   },
+   "whyMe": {
+    "label": "Por qué yo",
+    "helper": "Tres motivos, de hasta 140 caracteres cada uno. Un resultado concreto vale más que una lista de habilidades.",
+    "maxChars": 140,
+    "counterFormat": "{count}/140",
+    "bullets": [
+     {
+      "n": 1,
+      "state": "filled",
+      "text": "Construí el servicio de conciliación de pagos en un prestamista Serie B; las diferencias de liquidación bajaron del 1,2% al 0,3% en 6 meses.",
+      "count": 120,
+      "counter": "120/140"
+     },
+     {
+      "n": 2,
+      "state": "partial",
+      "text": "Hago guardias de 14 servicios en Go que mueven ₹40 crore al día; reduje la latencia p99 un 41% usando",
+      "count": 86,
+      "counter": "86/140",
+      "focused": true,
+      "caret": "Cursor de texto tras el último carácter. Mostrar el anillo de foco en este campo."
+     },
+     {
+      "n": 3,
+      "state": "empty",
+      "text": "",
+      "placeholder": "Un tercer motivo: una habilidad que pide la oferta, o por qué este equipo…",
+      "count": 0,
+      "counter": "0/140"
+     }
+    ]
+   },
+   "cost": {
+    "line": "Usa 1 de tus 2 créditos",
+    "detail": "Vuelve si la retiras antes de que alguien la tome, o si nadie la toma en 7 días. Una vez tomada, queda gastada, aunque pasen.",
+    "receipt": [
+     {
+      "label": "Tu saldo",
+      "value": "2 créditos"
+     },
+     {
+      "label": "Esta solicitud",
+      "value": "−1 crédito"
+     },
+     {
+      "label": "Después de enviar",
+      "value": "1 crédito"
+     }
+    ],
+    "usedBy": "Ledger muestra el recibo más el detalle. Triage Desk y Signal muestran la línea más el detalle. Los mismos datos en ambos casos.",
+    "placement": "Pie del drawer, visible desde que se abre, justo al lado o encima de Enviar solicitud.",
+    "source": "Help.tsx línea 13 (regla en vivo). Plan Free: 3 créditos por mes natural, 3 solicitudes abiertas a la vez (shared/planCatalog.ts)."
+   },
+   "primaryAction": {
+    "label": "Enviar solicitud",
+    "busyLabel": "Enviando tu solicitud…"
+   },
+   "secondaryAction": {
+    "label": "Guardar borrador",
+    "doneLabel": "Borrador guardado"
+   },
+   "closeLabel": "Cerrar",
+   "shortcut": {
+    "action": "Enviar solicitud",
+    "keys": [
+     "command",
+     "corner-down-left"
+    ],
+    "windowsKeys": [
+     "Ctrl",
+     "corner-down-left"
+    ],
+    "note": "Solo en escritorio, y solo cuando el enlace y los motivos pasan sus comprobaciones. Se muestra como teclas solo en Triage Desk."
+   }
+  }
+ },
+ "screenB": {
+  "id": "queue",
+  "mode": "giving",
+  "persona": "Referente verificado en Kestrel Pay (correo de trabajo confirmado para kestrelpay.com). La barra superior muestra el selector de modo con Dar referidos activado. Sin píldora de créditos: los referentes nunca pagan.",
+  "route": "/queue",
+  "navActive": "queue",
+  "pageTitle": "Cola de referidos",
+  "heading": "Cola de referidos",
+  "subheading": "Solicitudes para puestos de Kestrel Pay. Los nombres y currículums siguen ocultos hasta que aceptes.",
+  "verifiedMark": {
+   "icon": "badge-check",
+   "label": "Verificado · Kestrel Pay",
+   "tone": "trust"
+  },
+  "summary": "5 en espera",
+  "neverCharged": "Los referentes nunca pagan.",
+  "position": {
+   "text": "1 / 5",
+   "ariaLabel": "Solicitud 1 de 5",
+   "previous": {
+    "label": "Solicitud anterior",
+    "icon": "chevron-up"
+   },
+   "next": {
+    "label": "Solicitud siguiente",
+    "icon": "chevron-down"
+   },
+   "usedBy": "Firma de Triage Desk. Opcional en los otros dos."
+  },
+  "states": {
+   "New": {
+    "tone": "neutral-strong",
+    "meaning": "Aún no la has abierto."
+   },
+   "Under review": {
+    "tone": "neutral",
+    "meaning": "La abriste y estás decidiendo. Privado para ti."
+   }
+  },
+  "sort": "Primero las que cierran antes, para que las solicitudes más antiguas se vean primero.",
+  "closingSoonRule": "2 días restantes o menos: texto ámbar. Nada en la cola del referente es nunca carmesí.",
+  "rows": [
+   {
+    "id": "r1",
+    "ref": "R-8F3K2",
+    "role": "Diseñador de producto, Incorporación de comercios",
+    "function": "Diseño",
+    "daysLeft": 2,
+    "timeLeft": "Quedan 2 días",
+    "closes": "20 Oct",
+    "received": "13 Oct",
+    "state": "New",
+    "closingSoon": true,
+    "selected": true
+   },
+   {
+    "id": "r2",
+    "ref": "R-2M7QD",
+    "role": "Ingeniero Android, App de comercios",
+    "function": "Ingeniería",
+    "daysLeft": 3,
+    "timeLeft": "Quedan 3 días",
+    "closes": "21 Oct",
+    "received": "14 Oct",
+    "state": "Under review",
+    "closingSoon": false
+   },
+   {
+    "id": "r3",
+    "ref": "R-K4T9X",
+    "role": "Analista de datos, Riesgo",
+    "function": "Datos",
+    "daysLeft": 4,
+    "timeLeft": "Quedan 4 días",
+    "closes": "22 Oct",
+    "received": "15 Oct",
+    "state": "New",
+    "closingSoon": false
+   },
+   {
+    "id": "r4",
+    "ref": "R-5HW2C",
+    "role": "Product manager, Pagos",
+    "function": "Producto",
+    "daysLeft": 6,
+    "timeLeft": "Quedan 6 días",
+    "closes": "24 Oct",
+    "received": "17 Oct",
+    "state": "New",
+    "closingSoon": false
+   },
+   {
+    "id": "r5",
+    "ref": "R-Q8N3V",
+    "role": "Ingeniero de fiabilidad de sitio (SRE)",
+    "function": "Ingeniería",
+    "daysLeft": 6,
+    "timeLeft": "Quedan 6 días",
+    "closes": "24 Oct",
+    "received": "17 Oct",
+    "state": "Under review",
+    "closingSoon": false
+   }
+  ],
+  "detail": {
+   "rowId": "r1",
+   "eyebrow": "Diseño · Kestrel Pay",
+   "role": "Diseñador de producto, Incorporación de comercios",
+   "ref": "R-8F3K2",
+   "timeLeft": {
+    "text": "Quedan 2 días",
+    "icon": "clock",
+    "tone": "amber"
+   },
+   "closes": "Cierra el 20 oct",
+   "received": "Recibida el 13 oct",
+   "jobLink": {
+    "label": "Oferta de empleo",
+    "display": "kestrelpay.com/careers/product-designer-merchant-onboarding",
+    "value": "https://kestrelpay.com/careers/product-designer-merchant-onboarding",
+    "icon": "external-link"
+   },
+   "compensation": {
+    "label": "Compensación",
+    "value": "₹28–34 LPA",
+    "note": "Compartida por el solicitante"
+   },
+   "whyMe": {
+    "label": "Por qué yo",
+    "bullets": [
+     "Rediseñé la incorporación KYC para 2 millones de pequeños comercios en una startup de pagos; la finalización subió del 61% al 78%.",
+     "Hice 40 entrevistas a comercios en hindi y tamil y las convertí en un blueprint de servicio que el equipo de operaciones aún usa.",
+     "Tu oferta pide trabajo de sistemas: mantengo una librería de Figma de 300 componentes que usan 5 squads de producto."
+    ]
+   },
+   "quality": {
+    "label": "Calidad de la solicitud",
+    "icon": "check",
+    "chips": [
+     "Enlace de empleo oficial",
+     "Prueba concreta de ajuste",
+     "Currículum adjunto",
+     "Fuerza de la solicitud: Alta"
+    ],
+    "note": "Comprobaciones sobre la solicitud, nunca una puntuación de la persona.",
+    "source": "Comprobaciones de shared/askQuality.ts y el campo askStrength de la bandeja"
+   },
+   "locked": {
+    "icon": "lock",
+    "title": "La identidad y el currículum se comparten cuando aceptas",
+    "documents": "2 documentos",
+    "documentsIcon": "file-text",
+    "rule": "Solo un conteo. Sin nombres de archivo, sin vistas previas, sin enlaces."
+   },
+   "acceptNote": "Aceptar comparte los nombres en ambos sentidos y su currículum. Referir llega después, por el proceso propio de Kestrel Pay.",
+   "primaryAction": {
+    "label": "Aceptar y conectar",
+    "key": "A",
+    "busyLabel": "Aceptando…"
+   },
+   "secondaryAction": {
+    "label": "Pasar en privado",
+    "key": "P"
+   },
+   "acceptConfirm": {
+    "rendered": false,
+    "title": "¿Aceptar esta solicitud?",
+    "body": "Ambos verán los nombres, y recibirás el currículum.",
+    "checkbox": "Referiré solo por el proceso oficial de Kestrel Pay y no aceptaré nada a cambio.",
+    "cancel": "Cancelar",
+    "confirm": "Aceptar"
+   },
+   "pass": {
+    "title": "Pasar en privado",
+    "description": "El solicitante ve una nota amable con tu motivo. Nunca tu nombre.",
+    "reasons": [
+     {
+      "code": "not_my_team",
+      "label": "No es mi equipo ni mi función",
+      "key": "1"
+     },
+     {
+      "code": "needs_experience",
+      "label": "El puesto requiere más experiencia",
+      "key": "2"
+     },
+     {
+      "code": "not_enough_context",
+      "label": "Falta contexto",
+      "key": "3"
+     },
+     {
+      "code": "at_capacity",
+      "label": "Ahora mismo estoy al límite",
+      "key": "4"
+     },
+     {
+      "code": "role_closed",
+      "label": "El puesto está cerrado",
+      "key": "5"
+     },
+     {
+      "code": "only_refer_known",
+      "label": "Solo refiero a personas que conozco",
+      "key": "6"
+     },
+     {
+      "code": "prefer_not_to_say",
+      "label": "Prefiero no decirlo",
+      "key": "7"
+     }
+    ],
+    "defaultSelected": null,
+    "preferNotToSayNote": "Con Prefiero no decirlo, el solicitante no ve ningún motivo.",
+    "cancel": "Cancelar",
+    "confirm": "Pasar",
+    "confirmStyle": "Contorno tinta, nunca negro sólido: Aceptar y conectar sigue siendo la única acción negra. Activo solo tras elegir un motivo.",
+    "source": "shared/passReasons.ts (etiquetas exactas, orden exacto)",
+    "after": {
+     "rendered": false,
+     "title": "Pasaste en privado.",
+     "body": "La solicitud sigue activa para otros empleados verificados. Tu identidad nunca se reveló."
+    }
+   }
+  },
+  "keyboard": {
+   "desktopOnly": true,
+   "shownAsKeycapsIn": "Solo en Triage Desk. Las teclas funcionan en todas las direcciones.",
+   "keys": [
+    {
+     "keys": [
+      "J",
+      "K"
+     ],
+     "icons": [
+      "arrow-down",
+      "arrow-up"
+     ],
+     "does": "Solicitud siguiente o anterior"
+    },
+    {
+     "keys": [
+      "A"
+     ],
+     "does": "Abre la confirmación de aceptación. Nunca acepta por sí sola."
+    },
+    {
+     "keys": [
+      "P"
+     ],
+     "does": "Abre los motivos para pasar. Nunca pasa por sí sola."
+    },
+    {
+     "keys": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+     ],
+     "does": "Elige un motivo para pasar mientras los motivos están abiertos"
+    },
+    {
+     "keys": [
+      "Esc"
+     ],
+     "does": "Cierra el menú o panel abierto"
+    }
+   ]
+  }
+ },
+ "screenC": {
+  "id": "asks",
+  "mode": "seeking",
+  "persona": "La misma persona que busca empleo de la pantalla A: plan Free, 2 créditos, no es referente verificada.",
+  "route": "/requests",
+  "navActive": "asks",
+  "pageTitle": "Mis referidos",
+  "heading": "Mis referidos",
+  "subheading": "En qué punto está cada solicitud y qué pasa después.",
+  "slots": {
+   "text": "Solicitudes abiertas 2 de 3 · Plan Free",
+   "open": 2,
+   "cap": 3,
+   "plan": "Free"
+  },
+  "primaryAction": {
+   "label": "Pedir un referido",
+   "icon": "plus",
+   "href": "/explore"
+  },
+  "sections": [
+   {
+    "id": "active",
+    "label": "Activas",
+    "count": 4
+   },
+   {
+    "id": "closed",
+    "label": "Cerradas",
+    "count": 2
+   }
+  ],
+  "stepper": {
+   "steps": [
+    "Enviada",
+    "En revisión",
+    "Aceptada",
+    "Referida"
+   ],
+   "ariaLabel": "Progreso",
+   "nodeIcons": {
+    "done": "circle-check",
+    "current": "circle-dot",
+    "upcoming": "circle-dashed",
+    "expired": "circle-x",
+    "withdrawn": "circle-minus"
+   },
+   "rules": "Los pasos anteriores a la etapa están hechos, el paso de la etapa es el actual y los posteriores son próximos. Una solicitud Referida muestra los cuatro hechos y el nodo Referida es el único esmeralda. Una solicitud terminada conserva sus pasos alcanzados y luego muestra su marca terminal (Expirada en carmesí, Retirada en tinta atenuada) en lugar del paso siguiente; los pasos posteriores quedan próximos y atenuados."
+  },
+  "statuses": [
+   {
+    "label": "En espera",
+    "tone": "amber",
+    "glyph": "circle-dashed",
+    "meaning": "Enviada; esperando a que un empleado verificado la tome."
+   },
+   {
+    "label": "En revisión",
+    "tone": "amber",
+    "glyph": "circle-ellipsis",
+    "meaning": "Un empleado verificado la tomó y está decidiendo."
+   },
+   {
+    "label": "Aceptada",
+    "tone": "neutral",
+    "glyph": "circle-dot",
+    "meaning": "Aceptada, aún no referida. Los nombres se comparten en ambos sentidos."
+   },
+   {
+    "label": "Referida",
+    "tone": "emerald",
+    "glyph": "circle-check",
+    "meaning": "Enviada por el proceso propio de la empresa."
+   },
+   {
+    "label": "Expirada",
+    "tone": "crimson",
+    "glyph": "circle-x",
+    "meaning": "Nadie la tomó en 7 días."
+   },
+   {
+    "label": "Retirada",
+    "tone": "neutral-muted",
+    "glyph": "circle-minus",
+    "meaning": "El solicitante la retiró."
+   }
+  ],
+  "readout": {
+   "askId": "ask-quillmint",
+   "value": "6 días",
+   "label": "para que un empleado verificado de Quillmint tome tu solicitud",
+   "context": "Si nadie lo hace, se cierra el 24 oct y tu crédito vuelve.",
+   "usedBy": "Solo Signal. Los otros dos muestran los mismos datos en la fila y el detalle de Quillmint."
+  },
+  "focusedAskId": "ask-quillmint",
+  "asks": [
+   {
+    "id": "ask-quillmint",
+    "ref": "R-7KD2M",
+    "section": "active",
+    "focused": true,
+    "company": "Quillmint",
+    "initials": "Q",
+    "role": "Ingeniero backend, Sync",
+    "status": "Waiting",
+    "statusLine": "Esperando a un empleado verificado",
+    "stage": 0,
+    "terminal": null,
+    "date": {
+     "label": "Enviada",
+     "value": "17 Oct"
+    },
+    "closes": "24 Oct",
+    "daysLeft": 6,
+    "nextStep": "Nada que hacer aún. Si nadie la toma antes del 24 oct, se cierra y tu crédito vuelve.",
+    "credit": {
+     "state": "spent-returnable",
+     "label": "1 crédito gastado",
+     "detail": "Vuelve si nadie la toma antes del 24 oct"
+    },
+    "action": {
+     "label": "Retirar",
+     "style": "secondary",
+     "confirm": {
+      "rendered": false,
+      "title": "¿Retirar esta solicitud?",
+      "body": "Sale de la cola de referentes, libera tu espacio y devuelve tu crédito.",
+      "keep": "Conservarla",
+      "withdraw": "Retirar"
+     }
+    },
+    "events": [
+     {
+      "date": "17 Oct",
+      "text": "Enviada a empleados verificados de Quillmint",
+      "credit": "1 crédito gastado",
+      "state": "past"
+     },
+     {
+      "date": "18 Oct",
+      "text": "Esperando a que un empleado verificado la tome",
+      "state": "current"
+     },
+     {
+      "date": "24 Oct",
+      "text": "Se cierra si nadie la toma, y tu crédito vuelve",
+      "state": "future"
+     }
+    ]
+   },
+   {
+    "id": "ask-monsoon",
+    "ref": "R-3PX8T",
+    "section": "active",
+    "company": "Monsoon Analytics",
+    "initials": "MA",
+    "role": "Ingeniero de plataforma, Pipelines",
+    "status": "Under review",
+    "statusLine": "Un empleado verificado la está revisando",
+    "stage": 1,
+    "terminal": null,
+    "date": {
+     "label": "Tomada",
+     "value": "15 Oct"
+    },
+    "nextStep": "Nada que hacer aún. Te avisaremos cuando decidan.",
+    "credit": {
+     "state": "spent",
+     "label": "1 crédito gastado",
+     "detail": "Queda gastado ahora que la tomaron, aunque pasen"
+    },
+    "action": null,
+    "events": [
+     {
+      "date": "14 Oct",
+      "text": "Enviada a empleados verificados de Monsoon Analytics",
+      "credit": "1 crédito gastado",
+      "state": "past"
+     },
+     {
+      "date": "15 Oct",
+      "text": "Tomada por un empleado verificado",
+      "credit": "Gastado desde aquí, aunque pasen",
+      "state": "past"
+     }
+    ]
+   },
+   {
+    "id": "ask-tidewell",
+    "ref": "R-9WQ4F",
+    "section": "active",
+    "company": "Tidewell Health",
+    "initials": "TH",
+    "role": "Ingeniero backend, Claims",
+    "status": "Accepted",
+    "statusLine": "Aceptada, aún no referida",
+    "stage": 2,
+    "terminal": null,
+    "date": {
+     "label": "Aceptada",
+     "value": "16 Oct"
+    },
+    "nextStep": "Tu referente la envía por el proceso de Tidewell Health y luego la marca como Referida.",
+    "credit": {
+     "state": "spent",
+     "label": "1 crédito gastado"
+    },
+    "action": {
+     "label": "Enviar mensaje a tu referente",
+     "icon": "messages-square",
+     "style": "secondary"
+    },
+    "events": [
+     {
+      "date": "12 Oct",
+      "text": "Enviada a empleados verificados de Tidewell Health",
+      "credit": "1 crédito gastado",
+      "state": "past"
+     },
+     {
+      "date": "14 Oct",
+      "text": "Tomada por un empleado verificado",
+      "state": "past"
+     },
+     {
+      "date": "16 Oct",
+      "text": "Aceptada · nombres compartidos en ambos sentidos",
+      "state": "past"
+     }
+    ]
+   },
+   {
+    "id": "ask-orbit",
+    "ref": "R-6TN5B",
+    "section": "active",
+    "company": "Orbit Freight",
+    "initials": "OF",
+    "role": "Ingeniero de software sénior, Routing",
+    "status": "Referred",
+    "statusLine": "Referida por el proceso de Orbit Freight",
+    "stage": 3,
+    "terminal": null,
+    "date": {
+     "label": "Referida",
+     "value": "27 Sep"
+    },
+    "portalReference": {
+     "label": "Referencia",
+     "value": "JR-48213",
+     "note": "Añadida por tu referente"
+    },
+    "nextStep": "Revisa tu correo por los reclutadores de Orbit Freight. Las empresas deciden la contratación; añade una novedad cuando sepas algo.",
+    "credit": {
+     "state": "spent",
+     "label": "1 crédito gastado"
+    },
+    "action": {
+     "label": "Añadir una novedad",
+     "style": "secondary"
+    },
+    "events": [
+     {
+      "date": "22 Sep",
+      "text": "Enviada a empleados verificados de Orbit Freight",
+      "credit": "1 crédito gastado",
+      "state": "past"
+     },
+     {
+      "date": "23 Sep",
+      "text": "Tomada por un empleado verificado",
+      "state": "past"
+     },
+     {
+      "date": "24 Sep",
+      "text": "Aceptada · nombres compartidos en ambos sentidos",
+      "state": "past"
+     },
+     {
+      "date": "27 Sep",
+      "text": "Marcada como referida · referencia JR-48213",
+      "state": "past"
+     }
+    ]
+   },
+   {
+    "id": "ask-larkspur",
+    "ref": "R-4CJ7R",
+    "section": "closed",
+    "company": "Larkspur Retail",
+    "initials": "LR",
+    "role": "Ingeniero backend, Checkout",
+    "status": "Expired",
+    "statusLine": "Nadie la tomó en 7 días",
+    "stage": 0,
+    "terminal": "expired",
+    "date": {
+     "label": "Expirada",
+     "value": "10 Oct"
+    },
+    "nextStep": "Repasa tus motivos y pide de nuevo, o prueba una empresa abierta a solicitudes.",
+    "credit": {
+     "state": "returned",
+     "label": "1 crédito devuelto",
+     "detail": "Devuelto el 10 oct"
+    },
+    "action": {
+     "label": "Pedir de nuevo",
+     "style": "secondary"
+    },
+    "events": [
+     {
+      "date": "3 Oct",
+      "text": "Enviada a Larkspur Retail · sin empleado verificado disponible",
+      "credit": "1 crédito gastado",
+      "state": "past"
+     },
+     {
+      "date": "10 Oct",
+      "text": "Cerrada tras 7 días sin que nadie la tomara",
+      "credit": "1 crédito devuelto",
+      "state": "past"
+     }
+    ]
+   },
+   {
+    "id": "ask-fernhill",
+    "ref": "R-2VH9K",
+    "section": "closed",
+    "company": "Fernhill Bank",
+    "initials": "FB",
+    "role": "Ingeniero de software, Banca central",
+    "status": "Withdrawn",
+    "statusLine": "La retiraste antes de que nadie la tomara",
+    "stage": 0,
+    "terminal": "withdrawn",
+    "date": {
+     "label": "Retirada",
+     "value": "7 Oct"
+    },
+    "nextStep": "Nada más que hacer. Tu espacio y tu crédito volvieron el mismo día.",
+    "credit": {
+     "state": "returned",
+     "label": "1 crédito devuelto",
+     "detail": "Devuelto el 7 oct"
+    },
+    "action": null,
+    "events": [
+     {
+      "date": "6 Oct",
+      "text": "Enviada a Fernhill Bank",
+      "credit": "1 crédito gastado",
+      "state": "past"
+     },
+     {
+      "date": "7 Oct",
+      "text": "Retirada antes de que la tomaran",
+      "credit": "1 crédito devuelto",
+      "state": "past"
+     }
+    ]
+   }
+  ],
+  "rowDisplays": [
+   "company",
+   "role",
+   "status",
+   "fecha (etiqueta + valor mono)",
+   "stepper",
+   "nextStep",
+   "crédito cuando se devuelve (Ledger muestra cada estado de crédito)"
+  ]
+ },
+ "otherStates": {
+  "rendered": false,
+  "note": "Texto en vivo guardado para la fase de build. No dibujado en las tres comps.",
+  "queueEmpty": {
+   "title": "No hay solicitudes ahora mismo.",
+   "body": "Disfruta de la calma."
+  },
+  "asksEmpty": {
+   "title": "Aún no hay solicitudes de referido.",
+   "body": "Elige una empresa, encuentra un referente verificado y escribe una solicitud de referido."
+  },
+  "directoryNoResults": {
+   "title": "Aún no hay empresas que coincidan",
+   "body": "Prueba una búsqueda más amplia.",
+   "action": "Limpiar filtros"
+  },
+  "directoryError": {
+   "title": "No pudimos cargar las empresas.",
+   "action": "Intentar de nuevo"
+  },
+  "asksError": {
+   "title": "No pudimos cargar tus solicitudes",
+   "body": "Tus solicitudes siguen activas y nada se perdió.",
+   "action": "Intentar de nuevo"
+  },
+  "balanceError": {
+   "text": "El saldo no se cargó",
+   "action": "Reintentar",
+   "rule": "Nunca mostrar 0 cuando el saldo no se cargó."
+  }
+ },
+ "shareImpact": {
+  "heading": "Tu impacto, para compartir",
+  "intro": "Una tarjeta para tu bio o tu próxima publicación. Solo tu nombre de pantalla: ningún solicitante aparece jamás.",
+  "verifiedLine": "{screenName} · Verificado en {company}",
+  "referredBig": "{count} referidos",
+  "referredBigOne": "{count} referido",
+  "referredBigZero": "Sin referidos",
+  "referredLine": "hacia {company} este mes.",
+  "medianReplyValue": "{hours}h",
+  "medianReplyLabel": "mediana de primera respuesta, total",
+  "acceptRateValue": "{pct}%",
+  "acceptRateLabel": "solicitudes aceptadas, total",
+  "copyText": "Copiar tarjeta como texto",
+  "copyLinkedIn": "Copiar para LinkedIn",
+  "copied": "Copiado.",
+  "note": "Tus números son reales y tuyos. Los nombres de los solicitantes nunca aparecen, y compartir siempre es tu elección."
+ },
+ "shareWin": {
+  "heading": "¿Compartir el logro?",
+  "intro": "Tu solicitud fue aceptada en {company}. Cuéntalo si quieres: siempre es tu elección.",
+  "badgeAccepted": "Aceptada",
+  "badgeReferred": "Referida",
+  "quote": "Alguien que trabaja allí me avala. Lo pedí por skipwait.me: mi nombre siguió privado hasta que dijeron que sí.",
+  "footer": "skipwait.me · Una forma más cálida de entrar",
+  "copyText": "Copiar tarjeta como texto",
+  "copyLinkedIn": "Copiar para LinkedIn",
+  "copied": "Copiado.",
+  "note": "Nada se publica solo. La tarjeta nunca nombra a tu referente: su ayuda queda entre los dos a menos que digan lo contrario."
+ },
+ "companySignal": {
+  "intro": "Lo que pueden esperar quienes piden aquí, de actividad real y actualizado cada mes.",
+  "usualFirstReply": "primera respuesta habitual",
+  "answeredThisMonth": "solicitudes respondidas este mes",
+  "referrersInside": "referentes dentro",
+  "source": "skipwait.me · Promedios de actividad real",
+  "disclaimer": "Solo promedios, nunca un ranking, nunca en venta. Los números salen de lo que los referentes hacen de verdad: una empresa no puede comprar uno mejor. Si hay muy poca actividad para ser honestos, mostramos “Aún no hay datos suficientes”.",
+  "insufficient": "Aún no hay datos suficientes",
+  "day": "día",
+  "days": "días"
+ },
+ "claimCompany": {
+  "label": "Para empresas",
+  "title": "Reclama tu empresa",
+  "intro": "Mira cómo avanzan de verdad las solicitudes de referido para tu empresa, y da a tus empleados una forma más cálida de ayudar a la gente a entrar.",
+  "benefitsTitle": "Qué obtienes",
+  "benefits": [
+   {
+    "title": "Actividad agregada",
+    "body": "Solicitudes respondidas, tiempo habitual de primera respuesta, referentes dentro: solo totales de la empresa, este mes."
+   },
+   {
+    "title": "Tu gente, verificada",
+    "body": "Los empleados se unen con su correo de trabajo. Ves un conteo, nunca sus chats."
+   },
+   {
+    "title": "Una señal pública que te ganas",
+    "body": "Tu capacidad de respuesta aparece en la página de tu empresa cuando 3+ empleados y 3+ solicitudes respondidas la habilitan. Nunca en venta, nunca un ranking."
+   }
+  ],
+  "privacyTitle": "Lo que nunca te mostramos",
+  "privacy": "Sin nombres de solicitantes. Sin currículums. Sin estadísticas de referentes individuales. Las empresas ven agregados: las personas siguen siendo personas, no leads.",
+  "verify": "Verifica tu dominio",
+  "fine": "Enviamos un enlace de verificación a tu correo de trabajo. Reclamar es gratis. No hay nada que comprar aquí.",
+  "emailLabel": "Correo de trabajo",
+  "send": "Envíame un enlace de verificación",
+  "sent": "Revisa tu correo de trabajo. El enlace caduca en 10 minutos. Ábrelo con la sesión de esta cuenta iniciada.",
+  "confirm": "Confirmar acceso de empresa",
+  "confirmNote": "Esto confirma el acceso a un buzón de trabajo, no la propiedad de la empresa. Solo abre agregados a nivel de empresa.",
+  "dashboard": "Panel de empresa",
+  "period": "Este mes · solo agregados",
+  "answered": "Solicitudes respondidas",
+  "reply": "Primera respuesta habitual",
+  "employees": "Empleados verificados",
+  "publicTitle": "Tu señal pública: lo que ven los solicitantes",
+  "insufficient": "Aún no hay datos suficientes",
+  "thin": "Por debajo de 3 referentes verificados o 3 solicitudes respondidas este mes, cada número sigue oculto. La señal se gana con respuestas reales: no se puede comprar y nunca es un ranking.",
+  "peopleTitle": "Tu gente",
+  "people": "Sus nombres, solicitudes y chats siguen privados para ellos: las empresas ven el conteo, no las personas.",
+  "footer": "Los solicitantes nunca se muestran a las empresas: sin nombres, sin currículums, sin datos de contacto. Reclamar es gratis.",
+  "signin": "Inicia sesión para el acceso de empresa. Esto no te registra como referente. Si llegaste desde un correo, vuelve a abrir ese enlace tras iniciar sesión.",
+  "view": "Ver panel de empresa",
+  "back": "Volver a la página de empresa",
+  "error": "No pudimos completar la verificación de la empresa. Inténtalo de nuevo.",
+  "loading": "Cargando agregados de empresa…",
+  "open": "Abierta a solicitudes",
+  "closed": "No abierta a solicitudes ahora mismo"
+ },
+ "answerTime": {
+  "shown": "En los últimos {windowDays} días, la mediana de la primera respuesta en {company} fue de {duration} después de que una solicitud llegó a empleados verificados. Una respuesta puede ser una aceptación o un rechazo; no es un plazo.",
+  "insufficient": "Todavía no hay suficientes datos de tiempo de respuesta para esta empresa. Una solicitud puede esperar hasta que un empleado verificado pueda revisarla.",
+  "unavailable": "La información de tiempo de respuesta no está disponible. Los datos de tu solicitud siguen aquí.",
+  "startsAfterDelivery": "La estimación del tiempo de respuesta empieza solo después de que una solicitud llega a empleados verificados.",
+  "loading": "Consultando la información de tiempo de respuesta…",
+  "retry": "Intentar de nuevo",
+  "retrying": "Intentando de nuevo…"
+ }
+}

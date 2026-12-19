@@ -1,0 +1,2236 @@
+{
+  "synthetic": true,
+  "task": "D-048-K-premium",
+  "baselineMain": "aff68119b29ea1b3c937fd4e8f37391d619fbebf",
+  "candidate": "60cfe1143f7c956a5be4dccb48e3dde74fbf5b03; the build ran on its resolved merge tree before commit, with 5ad68448d build metadata",
+  "verification": {
+    "focusedTests": { "files": 7, "passed": 93 },
+    "typecheck": "passed",
+    "productionBuild": "passed",
+    "designTokenAudit": "passed",
+    "migrationLint": "passed",
+    "deployTriggerAudit": "passed",
+    "ci": "https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46412551010",
+    "nativeVisualSamples": ["candidate/credited-390.png", "candidate/recovery-timeout-390.png", "candidate/signed-out-referrer-pending-390.png", "candidate/balance-error-1280.png"],
+    "sentry": { "project": "skipwait/skipwait-webapp", "observedOn": "2026-11-30", "queries": ["environment:production transaction:/premium", "environment:production transaction:/premium lastSeen:-24h"], "issues": 0 },
+    "preLandingLive": { "webSha": "5f39925c57bd62bf8c69b8112c87a33d024c23f3", "viewports": [1280, 390], "horizontalOverflowPx": 0, "font": "Instrument Sans", "status": "signed-out paused page rendered; not retirement deployment proof" },
+    "fixtureBoundary": "Loopback only. The app-wide signup-language POST was refused with 404; no external request, new checkout, provider call or real payment occurred.",
+    "postDeployAcceptance": "unverified at capture time"
+  },
+  "captures": [
+    {
+      "source": "baseline",
+      "scenario": "paused",
+      "width": 1280,
+      "file": "baseline/paused-1280.png",
+      "sha256": "b7485704b6cf29914801c0e32b74df2ba800adc6d5fb4af6914feacef60cd7a7",
+      "text": "BackGet more referral requests.Extra referral requests are paused.Your next stepWe are not selling extra referral requests right now. Referral requests already in your account still work.Back to my referral requestYour referral requests8 referral requests left5 from purchases, included in your total.3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Back to my referral request",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "GET /api/credits/summary"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "paused",
+      "width": 390,
+      "file": "baseline/paused-390.png",
+      "sha256": "d8d6b63ae82ad2778ed4e56bf90ccdfdb71629a78f613123e594c425bfd912d9",
+      "text": "BackGet more referral requests.Extra referral requests are paused.Your next stepWe are not selling extra referral requests right now. Referral requests already in your account still work.Back to my referral requestYour referral requests8 referral requests left5 from purchases, included in your total.3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Back to my referral request",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "GET /api/credits/summary"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "signed-out",
+      "width": 1280,
+      "file": "baseline/signed-out-1280.png",
+      "sha256": "226c61f5a68491d422f6d2fd21efc76e2941fb0282c437bf28deab8784994c50",
+      "text": "BackGet more referral requests.Extra referral requests are paused.Your next stepWe are not selling extra referral requests right now. Referral requests already in your account still work.Back to my referral request3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Back to my referral request",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "signed-out",
+      "width": 390,
+      "file": "baseline/signed-out-390.png",
+      "sha256": "a0eb7e27768e082ac496372b573e64c6d3e2dbc9e23839c255465cd1982b10f1",
+      "text": "BackGet more referral requests.Extra referral requests are paused.Your next stepWe are not selling extra referral requests right now. Referral requests already in your account still work.Back to my referral request3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Back to my referral request",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "balance-error",
+      "width": 1280,
+      "file": "baseline/balance-error-1280.png",
+      "sha256": "cea54c573c7aa707e03e23ad957043ddfb38f81a2b6103a7733bed997feb144b",
+      "text": "BackGet more referral requests.Extra referral requests are paused.Your next stepWe are not selling extra referral requests right now. Referral requests already in your account still work.Back to my referral requestYour referral requestsYour balance did not load.Retry balance3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Back to my referral request",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "GET /api/credits/summary"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "balance-error",
+      "width": 390,
+      "file": "baseline/balance-error-390.png",
+      "sha256": "464c645fa0064e61faa89dba07e0e6df2b8e0bf43f6035d408bcf862689ca95c",
+      "text": "BackGet more referral requests.Extra referral requests are paused.Your next stepWe are not selling extra referral requests right now. Referral requests already in your account still work.Back to my referral requestYour referral requestsYour balance did not load.Retry balance3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Back to my referral request",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "GET /api/credits/summary"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "referrer",
+      "width": 1280,
+      "file": "baseline/referrer-1280.png",
+      "sha256": "777023d02ccf95469a88b65d5a0685f4bf4a47745a4b658b3cab5b60325ea3b5",
+      "text": "BackGet more referral requests.Referrers never pay on skipwait.me.Your next stepReview referral requests and refer through your company’s process, with nothing to buy.Back to referring3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/referrer"
+        },
+        {
+          "text": "Back to referring",
+          "href": "/referrer"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "referrer",
+      "width": 390,
+      "file": "baseline/referrer-390.png",
+      "sha256": "ced9690a55acd34dea2961a7694345acb5b58c3ebd13677b277ae8dc06f0d186",
+      "text": "BackGet more referral requests.Referrers never pay on skipwait.me.Your next stepReview referral requests and refer through your company’s process, with nothing to buy.Back to referring3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/referrer"
+        },
+        {
+          "text": "Back to referring",
+          "href": "/referrer"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "pending",
+      "width": 1280,
+      "file": "baseline/pending-1280.png",
+      "sha256": "8a417cc2604b4980717695432ab5080b8a1f16b6226252a3bbe5acdbe9a0de8b",
+      "text": "BackGet more referral requests.We’re confirming your payment.Your next stepWe will update your balance only after the server confirms the provider’s payment record. Do not pay again.Continue3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Continue",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "pending",
+      "width": 390,
+      "file": "baseline/pending-390.png",
+      "sha256": "9e3fa9989d5615d0cf6236945be0e2c83ab04aa7aae7965270d16bf5d174674b",
+      "text": "BackGet more referral requests.We’re confirming your payment.Your next stepWe will update your balance only after the server confirms the provider’s payment record. Do not pay again.Continue3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Continue",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "credited",
+      "width": 1280,
+      "file": "baseline/credited-1280.png",
+      "sha256": "013ae303d377be3b5f9ef2072f2ac162121eda45c634a086cb7f2a1463b850b9",
+      "text": "BackGet more referral requests.5 referral requests are ready.Your next stepYour verified payment is complete. Your available referral requests are updated.Use my referral requests3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Use my referral requests",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "credited",
+      "width": 390,
+      "file": "baseline/credited-390.png",
+      "sha256": "4ae071a886d64d964b4544e340595603298bb61a956a07fc703bdfcd87f179b4",
+      "text": "BackGet more referral requests.5 referral requests are ready.Your next stepYour verified payment is complete. Your available referral requests are updated.Use my referral requests3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Use my referral requests",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "review",
+      "width": 1280,
+      "file": "baseline/review-1280.png",
+      "sha256": "16ba6a013b97a6363e846662172350cda56407472e493a0092bdf288d5791f83",
+      "text": "BackGet more referral requests.This payment needs a review.Your next stepSupport can check the provider record. Do not pay again for this purchase.Get help with this payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Get help with this payment",
+          "href": "/support"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "review",
+      "width": 390,
+      "file": "baseline/review-390.png",
+      "sha256": "ea32613c27eb9ff16b17f1f59d4559367ad4c963a7e2e951d1882b8f2f87e4a7",
+      "text": "BackGet more referral requests.This payment needs a review.Your next stepSupport can check the provider record. Do not pay again for this purchase.Get help with this payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Get help with this payment",
+          "href": "/support"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "recovery-error",
+      "width": 1280,
+      "file": "baseline/recovery-error-1280.png",
+      "sha256": "2c86bc77708627eff6c57dc07ddc314794f98c886201827e6f0dbd0956327f22",
+      "text": "BackGet more referral requests.We could not confirm this payment.Your next stepYour payment is not confirmed here. Keep your receipt and contact Support; do not pay again.Get help with this payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Get help with this payment",
+          "href": "/support"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "recovery-error",
+      "width": 390,
+      "file": "baseline/recovery-error-390.png",
+      "sha256": "abe233cb1b37e0964b96465468d34fe04dfe05873283ad48e5711212408449ca",
+      "text": "BackGet more referral requests.We could not confirm this payment.Your next stepYour payment is not confirmed here. Keep your receipt and contact Support; do not pay again.Get help with this payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Get help with this payment",
+          "href": "/support"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "recovery-timeout",
+      "width": 1280,
+      "file": "baseline/recovery-timeout-1280.png",
+      "sha256": "2c86bc77708627eff6c57dc07ddc314794f98c886201827e6f0dbd0956327f22",
+      "text": "BackGet more referral requests.We could not confirm this payment.Your next stepYour payment is not confirmed here. Keep your receipt and contact Support; do not pay again.Get help with this payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Get help with this payment",
+          "href": "/support"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "recovery-timeout",
+      "width": 390,
+      "file": "baseline/recovery-timeout-390.png",
+      "sha256": "abe233cb1b37e0964b96465468d34fe04dfe05873283ad48e5711212408449ca",
+      "text": "BackGet more referral requests.We could not confirm this payment.Your next stepYour payment is not confirmed here. Keep your receipt and contact Support; do not pay again.Get help with this payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Get help with this payment",
+          "href": "/support"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "referrer-pending",
+      "width": 1280,
+      "file": "baseline/referrer-pending-1280.png",
+      "sha256": "8a417cc2604b4980717695432ab5080b8a1f16b6226252a3bbe5acdbe9a0de8b",
+      "text": "BackGet more referral requests.We’re confirming your payment.Your next stepWe will update your balance only after the server confirms the provider’s payment record. Do not pay again.Continue3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/referrer"
+        },
+        {
+          "text": "Continue",
+          "href": "/referrer"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "referrer-pending",
+      "width": 390,
+      "file": "baseline/referrer-pending-390.png",
+      "sha256": "9e3fa9989d5615d0cf6236945be0e2c83ab04aa7aae7965270d16bf5d174674b",
+      "text": "BackGet more referral requests.We’re confirming your payment.Your next stepWe will update your balance only after the server confirms the provider’s payment record. Do not pay again.Continue3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/referrer"
+        },
+        {
+          "text": "Continue",
+          "href": "/referrer"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "signed-out-pending",
+      "width": 1280,
+      "file": "baseline/signed-out-pending-1280.png",
+      "sha256": "5d2b9557f3ced0637f4b62eb4d6ef547cc862abf216f59c59bc7672e8d82220e",
+      "text": "BackGet more referral requests.Sign in to confirm your payment.Your next stepUse the account that started checkout. Signing in does not start another purchase.Sign in to confirm payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "signed-out-pending",
+      "width": 390,
+      "file": "baseline/signed-out-pending-390.png",
+      "sha256": "2df2bc7ded052b14746c35aed28a58e6efbc6338f52ba817d35440db08807e1e",
+      "text": "BackGet more referral requests.Sign in to confirm your payment.Your next stepUse the account that started checkout. Signing in does not start another purchase.Sign in to confirm payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "signed-out-referrer-pending",
+      "width": 1280,
+      "file": "baseline/signed-out-referrer-pending-1280.png",
+      "sha256": "5d2b9557f3ced0637f4b62eb4d6ef547cc862abf216f59c59bc7672e8d82220e",
+      "text": "BackGet more referral requests.Sign in to confirm your payment.Your next stepUse the account that started checkout. Signing in does not start another purchase.Sign in to confirm payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/referrer"
+        },
+        {
+          "text": "Sign in to confirm payment",
+          "href": "/sign-in?intent=referrer&returnTo=%2Fpremium%3Fproof%3Dsigned-out-referrer-pending%26payment%3Dpending%26role%3Dreferrer"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "baseline",
+      "scenario": "signed-out-referrer-pending",
+      "width": 390,
+      "file": "baseline/signed-out-referrer-pending-390.png",
+      "sha256": "2df2bc7ded052b14746c35aed28a58e6efbc6338f52ba817d35440db08807e1e",
+      "text": "BackGet more referral requests.Sign in to confirm your payment.Your next stepUse the account that started checkout. Signing in does not start another purchase.Sign in to confirm payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/referrer"
+        },
+        {
+          "text": "Sign in to confirm payment",
+          "href": "/sign-in?intent=referrer&returnTo=%2Fpremium%3Fproof%3Dsigned-out-referrer-pending%26payment%3Dpending%26role%3Dreferrer"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "paused",
+      "width": 1280,
+      "file": "candidate/paused-1280.png",
+      "sha256": "b7485704b6cf29914801c0e32b74df2ba800adc6d5fb4af6914feacef60cd7a7",
+      "text": "BackGet more referral requests.Extra referral requests are paused.Your next stepWe are not selling extra referral requests right now. Referral requests already in your account still work.Back to my referral requestYour referral requests8 referral requests left5 from purchases, included in your total.3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Back to my referral request",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "GET /api/credits/summary"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "paused",
+      "width": 390,
+      "file": "candidate/paused-390.png",
+      "sha256": "d8d6b63ae82ad2778ed4e56bf90ccdfdb71629a78f613123e594c425bfd912d9",
+      "text": "BackGet more referral requests.Extra referral requests are paused.Your next stepWe are not selling extra referral requests right now. Referral requests already in your account still work.Back to my referral requestYour referral requests8 referral requests left5 from purchases, included in your total.3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Back to my referral request",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "GET /api/credits/summary"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "signed-out",
+      "width": 1280,
+      "file": "candidate/signed-out-1280.png",
+      "sha256": "226c61f5a68491d422f6d2fd21efc76e2941fb0282c437bf28deab8784994c50",
+      "text": "BackGet more referral requests.Extra referral requests are paused.Your next stepWe are not selling extra referral requests right now. Referral requests already in your account still work.Back to my referral request3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Back to my referral request",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "signed-out",
+      "width": 390,
+      "file": "candidate/signed-out-390.png",
+      "sha256": "a0eb7e27768e082ac496372b573e64c6d3e2dbc9e23839c255465cd1982b10f1",
+      "text": "BackGet more referral requests.Extra referral requests are paused.Your next stepWe are not selling extra referral requests right now. Referral requests already in your account still work.Back to my referral request3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Back to my referral request",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "balance-error",
+      "width": 1280,
+      "file": "candidate/balance-error-1280.png",
+      "sha256": "cea54c573c7aa707e03e23ad957043ddfb38f81a2b6103a7733bed997feb144b",
+      "text": "BackGet more referral requests.Extra referral requests are paused.Your next stepWe are not selling extra referral requests right now. Referral requests already in your account still work.Back to my referral requestYour referral requestsYour balance did not load.Retry balance3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Back to my referral request",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "GET /api/credits/summary"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "balance-error",
+      "width": 390,
+      "file": "candidate/balance-error-390.png",
+      "sha256": "464c645fa0064e61faa89dba07e0e6df2b8e0bf43f6035d408bcf862689ca95c",
+      "text": "BackGet more referral requests.Extra referral requests are paused.Your next stepWe are not selling extra referral requests right now. Referral requests already in your account still work.Back to my referral requestYour referral requestsYour balance did not load.Retry balance3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Back to my referral request",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "GET /api/credits/summary"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "referrer",
+      "width": 1280,
+      "file": "candidate/referrer-1280.png",
+      "sha256": "777023d02ccf95469a88b65d5a0685f4bf4a47745a4b658b3cab5b60325ea3b5",
+      "text": "BackGet more referral requests.Referrers never pay on skipwait.me.Your next stepReview referral requests and refer through your company’s process, with nothing to buy.Back to referring3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/referrer"
+        },
+        {
+          "text": "Back to referring",
+          "href": "/referrer"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "referrer",
+      "width": 390,
+      "file": "candidate/referrer-390.png",
+      "sha256": "ced9690a55acd34dea2961a7694345acb5b58c3ebd13677b277ae8dc06f0d186",
+      "text": "BackGet more referral requests.Referrers never pay on skipwait.me.Your next stepReview referral requests and refer through your company’s process, with nothing to buy.Back to referring3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/referrer"
+        },
+        {
+          "text": "Back to referring",
+          "href": "/referrer"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "pending",
+      "width": 1280,
+      "file": "candidate/pending-1280.png",
+      "sha256": "8a417cc2604b4980717695432ab5080b8a1f16b6226252a3bbe5acdbe9a0de8b",
+      "text": "BackGet more referral requests.We’re confirming your payment.Your next stepWe will update your balance only after the server confirms the provider’s payment record. Do not pay again.Continue3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Continue",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "pending",
+      "width": 390,
+      "file": "candidate/pending-390.png",
+      "sha256": "9e3fa9989d5615d0cf6236945be0e2c83ab04aa7aae7965270d16bf5d174674b",
+      "text": "BackGet more referral requests.We’re confirming your payment.Your next stepWe will update your balance only after the server confirms the provider’s payment record. Do not pay again.Continue3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Continue",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "credited",
+      "width": 1280,
+      "file": "candidate/credited-1280.png",
+      "sha256": "013ae303d377be3b5f9ef2072f2ac162121eda45c634a086cb7f2a1463b850b9",
+      "text": "BackGet more referral requests.5 referral requests are ready.Your next stepYour verified payment is complete. Your available referral requests are updated.Use my referral requests3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Use my referral requests",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "credited",
+      "width": 390,
+      "file": "candidate/credited-390.png",
+      "sha256": "4ae071a886d64d964b4544e340595603298bb61a956a07fc703bdfcd87f179b4",
+      "text": "BackGet more referral requests.5 referral requests are ready.Your next stepYour verified payment is complete. Your available referral requests are updated.Use my referral requests3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Use my referral requests",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": false,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "review",
+      "width": 1280,
+      "file": "candidate/review-1280.png",
+      "sha256": "16ba6a013b97a6363e846662172350cda56407472e493a0092bdf288d5791f83",
+      "text": "BackGet more referral requests.This payment needs a review.Your next stepSupport can check the provider record. Do not pay again for this purchase.Get help with this payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Get help with this payment",
+          "href": "/support"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "review",
+      "width": 390,
+      "file": "candidate/review-390.png",
+      "sha256": "ea32613c27eb9ff16b17f1f59d4559367ad4c963a7e2e951d1882b8f2f87e4a7",
+      "text": "BackGet more referral requests.This payment needs a review.Your next stepSupport can check the provider record. Do not pay again for this purchase.Get help with this payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Get help with this payment",
+          "href": "/support"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "recovery-error",
+      "width": 1280,
+      "file": "candidate/recovery-error-1280.png",
+      "sha256": "2c86bc77708627eff6c57dc07ddc314794f98c886201827e6f0dbd0956327f22",
+      "text": "BackGet more referral requests.We could not confirm this payment.Your next stepYour payment is not confirmed here. Keep your receipt and contact Support; do not pay again.Get help with this payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Get help with this payment",
+          "href": "/support"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "recovery-error",
+      "width": 390,
+      "file": "candidate/recovery-error-390.png",
+      "sha256": "abe233cb1b37e0964b96465468d34fe04dfe05873283ad48e5711212408449ca",
+      "text": "BackGet more referral requests.We could not confirm this payment.Your next stepYour payment is not confirmed here. Keep your receipt and contact Support; do not pay again.Get help with this payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Get help with this payment",
+          "href": "/support"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "recovery-timeout",
+      "width": 1280,
+      "file": "candidate/recovery-timeout-1280.png",
+      "sha256": "2c86bc77708627eff6c57dc07ddc314794f98c886201827e6f0dbd0956327f22",
+      "text": "BackGet more referral requests.We could not confirm this payment.Your next stepYour payment is not confirmed here. Keep your receipt and contact Support; do not pay again.Get help with this payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Get help with this payment",
+          "href": "/support"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "recovery-timeout",
+      "width": 390,
+      "file": "candidate/recovery-timeout-390.png",
+      "sha256": "abe233cb1b37e0964b96465468d34fe04dfe05873283ad48e5711212408449ca",
+      "text": "BackGet more referral requests.We could not confirm this payment.Your next stepYour payment is not confirmed here. Keep your receipt and contact Support; do not pay again.Get help with this payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Get help with this payment",
+          "href": "/support"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "referrer-pending",
+      "width": 1280,
+      "file": "candidate/referrer-pending-1280.png",
+      "sha256": "8a417cc2604b4980717695432ab5080b8a1f16b6226252a3bbe5acdbe9a0de8b",
+      "text": "BackGet more referral requests.We’re confirming your payment.Your next stepWe will update your balance only after the server confirms the provider’s payment record. Do not pay again.Continue3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/referrer"
+        },
+        {
+          "text": "Continue",
+          "href": "/referrer"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "referrer-pending",
+      "width": 390,
+      "file": "candidate/referrer-pending-390.png",
+      "sha256": "9e3fa9989d5615d0cf6236945be0e2c83ab04aa7aae7965270d16bf5d174674b",
+      "text": "BackGet more referral requests.We’re confirming your payment.Your next stepWe will update your balance only after the server confirms the provider’s payment record. Do not pay again.Continue3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/referrer"
+        },
+        {
+          "text": "Continue",
+          "href": "/referrer"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me",
+        "GET /api/account/preferences",
+        "GET /api/account/preferences",
+        "POST /api/account/signup-language",
+        "POST /api/chargebee/credit-recovery"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "signed-out-pending",
+      "width": 1280,
+      "file": "candidate/signed-out-pending-1280.png",
+      "sha256": "5d2b9557f3ced0637f4b62eb4d6ef547cc862abf216f59c59bc7672e8d82220e",
+      "text": "BackGet more referral requests.Sign in to confirm your payment.Your next stepUse the account that started checkout. Signing in does not start another purchase.Sign in to confirm payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "signed-out-pending",
+      "width": 390,
+      "file": "candidate/signed-out-pending-390.png",
+      "sha256": "2df2bc7ded052b14746c35aed28a58e6efbc6338f52ba817d35440db08807e1e",
+      "text": "BackGet more referral requests.Sign in to confirm your payment.Your next stepUse the account that started checkout. Signing in does not start another purchase.Sign in to confirm payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/request"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "signed-out-referrer-pending",
+      "width": 1280,
+      "file": "candidate/signed-out-referrer-pending-1280.png",
+      "sha256": "5d2b9557f3ced0637f4b62eb4d6ef547cc862abf216f59c59bc7672e8d82220e",
+      "text": "BackGet more referral requests.Sign in to confirm your payment.Your next stepUse the account that started checkout. Signing in does not start another purchase.Sign in to confirm payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/referrer"
+        },
+        {
+          "text": "Sign in to confirm payment",
+          "href": "/sign-in?intent=referrer&returnTo=%2Fpremium%3Fproof%3Dsigned-out-referrer-pending%26payment%3Dpending%26role%3Dreferrer"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me"
+      ],
+      "pageErrors": [],
+      "outside": []
+    },
+    {
+      "source": "candidate",
+      "scenario": "signed-out-referrer-pending",
+      "width": 390,
+      "file": "candidate/signed-out-referrer-pending-390.png",
+      "sha256": "2df2bc7ded052b14746c35aed28a58e6efbc6338f52ba817d35440db08807e1e",
+      "text": "BackGet more referral requests.Sign in to confirm your payment.Your next stepUse the account that started checkout. Signing in does not start another purchase.Sign in to confirm payment3 free referrals every month; extra referral requests use your balance. Referrers are never paid.Contact SupportRefund policyTerms",
+      "links": [
+        {
+          "text": "Back",
+          "href": "/referrer"
+        },
+        {
+          "text": "Sign in to confirm payment",
+          "href": "/sign-in?intent=referrer&returnTo=%2Fpremium%3Fproof%3Dsigned-out-referrer-pending%26payment%3Dpending%26role%3Dreferrer"
+        },
+        {
+          "text": "Contact Support",
+          "href": "/support"
+        },
+        {
+          "text": "Refund policy",
+          "href": "/refunds"
+        },
+        {
+          "text": "Terms",
+          "href": "/terms"
+        }
+      ],
+      "primaryCount": 1,
+      "horizontalOverflowPx": 0,
+      "font": "\"Instrument Sans\", system-ui, sans-serif",
+      "pendingReference": true,
+      "apiCalls": [
+        "GET /api/trpc/auth.me"
+      ],
+      "pageErrors": [],
+      "outside": []
+    }
+  ],
+  "comparisons": [
+    {
+      "scenario": "paused",
+      "width": 1280,
+      "baseline": "baseline/paused-1280.png",
+      "candidate": "candidate/paused-1280.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "paused",
+      "width": 390,
+      "baseline": "baseline/paused-390.png",
+      "candidate": "candidate/paused-390.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "signed-out",
+      "width": 1280,
+      "baseline": "baseline/signed-out-1280.png",
+      "candidate": "candidate/signed-out-1280.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "signed-out",
+      "width": 390,
+      "baseline": "baseline/signed-out-390.png",
+      "candidate": "candidate/signed-out-390.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "balance-error",
+      "width": 1280,
+      "baseline": "baseline/balance-error-1280.png",
+      "candidate": "candidate/balance-error-1280.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "balance-error",
+      "width": 390,
+      "baseline": "baseline/balance-error-390.png",
+      "candidate": "candidate/balance-error-390.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "referrer",
+      "width": 1280,
+      "baseline": "baseline/referrer-1280.png",
+      "candidate": "candidate/referrer-1280.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "referrer",
+      "width": 390,
+      "baseline": "baseline/referrer-390.png",
+      "candidate": "candidate/referrer-390.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "pending",
+      "width": 1280,
+      "baseline": "baseline/pending-1280.png",
+      "candidate": "candidate/pending-1280.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "pending",
+      "width": 390,
+      "baseline": "baseline/pending-390.png",
+      "candidate": "candidate/pending-390.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "credited",
+      "width": 1280,
+      "baseline": "baseline/credited-1280.png",
+      "candidate": "candidate/credited-1280.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "credited",
+      "width": 390,
+      "baseline": "baseline/credited-390.png",
+      "candidate": "candidate/credited-390.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "review",
+      "width": 1280,
+      "baseline": "baseline/review-1280.png",
+      "candidate": "candidate/review-1280.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "review",
+      "width": 390,
+      "baseline": "baseline/review-390.png",
+      "candidate": "candidate/review-390.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "recovery-error",
+      "width": 1280,
+      "baseline": "baseline/recovery-error-1280.png",
+      "candidate": "candidate/recovery-error-1280.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "recovery-error",
+      "width": 390,
+      "baseline": "baseline/recovery-error-390.png",
+      "candidate": "candidate/recovery-error-390.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "recovery-timeout",
+      "width": 1280,
+      "baseline": "baseline/recovery-timeout-1280.png",
+      "candidate": "candidate/recovery-timeout-1280.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "recovery-timeout",
+      "width": 390,
+      "baseline": "baseline/recovery-timeout-390.png",
+      "candidate": "candidate/recovery-timeout-390.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "referrer-pending",
+      "width": 1280,
+      "baseline": "baseline/referrer-pending-1280.png",
+      "candidate": "candidate/referrer-pending-1280.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "referrer-pending",
+      "width": 390,
+      "baseline": "baseline/referrer-pending-390.png",
+      "candidate": "candidate/referrer-pending-390.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "signed-out-pending",
+      "width": 1280,
+      "baseline": "baseline/signed-out-pending-1280.png",
+      "candidate": "candidate/signed-out-pending-1280.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "signed-out-pending",
+      "width": 390,
+      "baseline": "baseline/signed-out-pending-390.png",
+      "candidate": "candidate/signed-out-pending-390.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "signed-out-referrer-pending",
+      "width": 1280,
+      "baseline": "baseline/signed-out-referrer-pending-1280.png",
+      "candidate": "candidate/signed-out-referrer-pending-1280.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    },
+    {
+      "scenario": "signed-out-referrer-pending",
+      "width": 390,
+      "baseline": "baseline/signed-out-referrer-pending-390.png",
+      "candidate": "candidate/signed-out-referrer-pending-390.png",
+      "pngByteIdentical": true,
+      "differingChannels": 0,
+      "semanticParity": true
+    }
+  ]
+}

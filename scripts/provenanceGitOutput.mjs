@@ -31,6 +31,8 @@ export const GIT_OUTPUT_LIMIT_BYTES = 64 * 1024 * 1024;
  * @param {{ cwd?: string, env?: NodeJS.ProcessEnv, limitBytes?: number, trim?: boolean }} [options]
  * @returns {string}
  * @throws when Git cannot start, exits non-zero, or writes more than the bound.
+ * Non-zero exit errors retain `status` so callers can distinguish a Git predicate's
+ * false result (for example `diff --quiet` exiting 1) from an unreadable command.
  */
 export function readGitOutput(args, options = {}) {
   const { cwd, env = process.env, limitBytes = GIT_OUTPUT_LIMIT_BYTES, trim = true } = options;
@@ -46,7 +48,10 @@ export function readGitOutput(args, options = {}) {
   if (result.error) throw result.error;
   if (result.status !== 0) {
     const detail = String(result.stderr ?? "").trim();
-    throw new Error(`git ${args[0]} failed with status ${result.status}${detail ? `: ${detail}` : ""}`);
+    throw Object.assign(
+      new Error(`git ${args[0]} failed with status ${result.status}${detail ? `: ${detail}` : ""}`),
+      { status: result.status },
+    );
   }
   const output = result.stdout ?? "";
   return trim ? output.trim() : output;

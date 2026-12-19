@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("./askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("./askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS } from "./referral";
-import { askCostLanding, askCostLine, CREDIT_RULE, CREDIT_RULE_V2, topUpHref } from "./moneyCopy";
+import { LANDING_REFERRAL_COST, askCostLine, CREDIT_RULE, CREDIT_RULE_V2, topUpHref } from "./moneyCopy";
 
 /*
  * D-038-reconcile F3 (R-2, D-042): the credit rule may promise the reopen path
@@ -94,12 +100,15 @@ describe("level-aware ask cost (D-132 item 7)", () => {
     expect(topUpHref(false)).toBe("/premium?role=job_seeker");
     expect(topUpHref()).toBe("/plans#packs");
   });
-  it("landing copy: flat wording with the flag off, level wording with it on, never 'costs the same' under levels", () => {
-    expect(askCostLanding(false).fairRule).toContain("1 from your balance");
-    expect(askCostLanding(false).stepBody).toContain("Every ask costs the same");
-    const on = askCostLanding(true);
-    for (const text of [on.stepBody, on.waitBody, on.fairRule]) { expect(text).not.toMatch(/costs the same|\b1 credit only\b/); }
-    expect(on.fairRule).toContain("its job level");
+  it("landing copy explains eligible allowances without retired price models or outcome promises", () => {
+    const { stepBody, waitBody, fairRule } = LANDING_REFERRAL_COST;
+    expect(stepBody).toMatch(/cost before you send.*role.s level.*included.*monthly free.*purchased/i);
+    expect(fairRule).toMatch(/only when a verified employee can see.*nothing while it waits/i);
+    expect(fairRule).toMatch(/outside.*band.*only.*free allowance/i);
+    expect(waitBody).toMatch(/refunded if you withdraw before pickup, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund/);
+    for (const text of [stepBody, waitBody, fairRule]) {
+      expect(text).not.toMatch(/\basks?\b|\bcredits?\b|costs the same|same amount|from 1 to 10|guarantee|completed referral/i);
+    }
   });
 });
 

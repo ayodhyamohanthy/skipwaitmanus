@@ -1,17 +1,15 @@
 // @vitest-environment jsdom
 // D-048-p3-plans: with credit packs off sale (D-067/D-042, CREDIT_PACKS_ON_SALE
 // false) a seeker with no referral requests left is never pointed at the paused
-// purchase page. creditPacksOffSale.test.tsx pins the same rule for the kit page.
+// purchase page.
 import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { goalSurfaceOn } from "@/lib/goalSurfaces";
 
 vi.mock("@shared/planCatalog", async importOriginal => ({
   ...(await importOriginal<typeof import("@shared/planCatalog")>()),
   CREDIT_PACKS_ON_SALE: false,
 }));
-vi.mock("@/lib/goalSurfaces", () => ({ goalSurfaceOn: () => true }));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: async () => "test-token", openSignIn: vi.fn() }),
 }));
@@ -57,6 +55,5 @@ describe("Goal /billing with packs off sale", () => {
     const primary = await screen.findByRole("link", { name: "See plans and prices" });
     expect(primary.getAttribute("href")).toBe("/plans");
     expect(document.querySelector('a[href^="/premium"]')).toBeNull();
-    expect(goalSurfaceOn("plans")).toBe(true);
   });
 });

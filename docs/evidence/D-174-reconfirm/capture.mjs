@@ -14,7 +14,9 @@ const cssName = readdirSync(join(root, "dist/public/assets")).find(name => /^ind
 if (!cssName) throw new Error("Run pnpm build first: production CSS is required");
 const css = readFileSync(join(root, "dist/public/assets", cssName));
 const flagSource = readFileSync(join(root, "shared/askReconfirm.ts"), "utf8");
-if (!flagSource.includes("export const ASK_RECONFIRM_ENABLED = false;")) throw new Error("The production switch must remain off");
+// D-174-no-expiry-release (D-411): the switch shipped on, together with ASK_NO_EXPIRY_ENABLED (D-193 (5)).
+const noExpirySource = readFileSync(join(root, "shared/askNoExpiry.ts"), "utf8");
+if (!flagSource.includes("export const ASK_RECONFIRM_ENABLED = true;") || !noExpirySource.includes("export const ASK_NO_EXPIRY_ENABLED = true;")) throw new Error("The released switches must be on together (D-411, D-193 (5))");
 const auth = `export const useAuth=()=>({isLoaded:true,isSignedIn:true,userId:'synthetic-capture',getToken:async()=>null,openSignIn:()=>{}});
 export const useUser=()=>({user:{fullName:'Example Person',primaryEmailAddress:{emailAddress:'person@example.com'},emailAddresses:[]}});
 export const SignInButton=({children})=>children;`;
@@ -23,6 +25,8 @@ const app = await build({
   stdin: { contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {QueryClient,QueryClientProvider} from '@tanstack/react-query';import MyRequests from './client/src/pages/MyRequests';
     createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MyRequests/></QueryClientProvider>);`, resolveDir: root, loader: "tsx" },
   bundle: true, write: false, format: "esm", platform: "browser", jsx: "automatic",
+  outfile: join(root, "app.js"),
+  loader: { ".woff": "dataurl", ".woff2": "dataurl" },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": JSON.stringify({ PROD: true, DEV: false }) },
   plugins: [{ name: "synthetic-only", setup(bundle) {
     bundle.onResolve({ filter: /^@\/_core\/auth$/ }, () => ({ path: "auth", namespace: "fixture" }));
@@ -37,6 +41,10 @@ const app = await build({
     });
   } }],
 });
+const appJs = app.outputFiles.find(file => file.path === join(root, "app.js"));
+const appCss = app.outputFiles.find(file => file.path === join(root, "app.css"));
+if (!appJs) throw new Error("Capture bundle did not emit app.js");
+const appStylesheet = appCss ? '<link rel="stylesheet" href="/app.css">' : "";
 let nativeAwaiting = true;
 let nativeAttempt = 0;
 const server = createServer((req, res) => {
@@ -60,7 +68,11 @@ const server = createServer((req, res) => {
     else body = { notifications: [], preferences: {} };
     res.end(JSON.stringify(body));
   }
-  else if (req.url === "/app.js") { res.setHeader("Content-Type", "text/javascript"); res.end(app.outputFiles[0].contents); }
+  else if (url.pathname === "/app.js") { res.setHeader("Content-Type", "text/javascript"); res.end(appJs.contents); }
+  else if (url.pathname === "/app.css") {
+    if (!appCss) { res.writeHead(404); res.end(); return; }
+    res.setHeader("Content-Type", "text/css"); res.end(appCss.contents);
+  }
   else if (req.url === "/style.css") { res.setHeader("Content-Type", "text/css"); res.end(css); }
   else if (req.url?.startsWith("/assets/")) {
     const file = resolve(root, "dist/public", `.${req.url}`);
@@ -73,7 +85,7 @@ const server = createServer((req, res) => {
     res.setHeader("Content-Type", "font/woff2"); res.end(readFileSync(file));
   } else {
     if (url.pathname === "/requests") { nativeAwaiting = true; nativeAttempt = 0; }
-    res.setHeader("Content-Type", "text/html"); res.end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><div id="root"></div><script type="module" src="/app.js"></script>');
+    res.setHeader("Content-Type", "text/html"); res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css">${appStylesheet}<div id="root"></div><script type="module" src="/app.js"></script>`);
   }
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
