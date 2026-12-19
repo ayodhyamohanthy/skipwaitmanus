@@ -33,8 +33,14 @@ export function bugsFromSummary(summary) {
       bugs.push({ key: keyOf(role.role, "sign-in"), title: `Live QA: ${role.role} sign-in fails (${role.signIn?.status ?? "no answer"})`, body: `The demo ${role.role} could not sign in: ${role.signIn?.message ?? "no answer"}.\n\nRelease: ${release}` });
       continue;
     }
+    // BUG-3630 (D-409): a run that aborted before measuring (for example the network QA could not read a stable
+    // release) marks every expected route "Required network check did not run". That is one run-level failure, not a
+    // defect on each route: keep the /run and /release entries and skip the per-route cascade so the board is not
+    // flooded with false route bugs.
+    const routes = role.routes ?? [];
+    const aborted = routes.some(r => r.route === "/run" && problemsOf(r).some(problem => /could not complete/i.test(problem)));
     const byRoute = new Map();
-    for (const r of role.routes ?? []) {
+    for (const r of aborted ? routes.filter(r => r.route === "/run" || r.route === "/release") : routes) {
       const problems = problemsOf(r);
       if (!problems.length) continue;
       const entry = byRoute.get(r.route) ?? [];

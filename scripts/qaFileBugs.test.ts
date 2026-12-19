@@ -34,6 +34,30 @@ describe("bugsFromSummary", () => {
   it("files a run-level bug when no summary was written", () => {
     expect(bugsFromSummary(null).map(b => b.key)).toEqual([keyOf("run", "no-summary")]);
   });
+
+  it("files the /run and /release bugs but no per-route cascade when the network run aborted before measuring (BUG-3630)", () => {
+    const bugs = bugsFromSummary(summary([{
+      role: "network-public", signIn: { ok: true }, routes: [
+        { route: "/run", width: 390, status: null, fails: ["Network QA could not complete; no passing proof"] },
+        { route: "/release", width: 390, status: null, fails: ["Exact ready releases were missing or changed during QA"] },
+        { route: "/", width: 390, status: null, fails: ["Required network check did not run"] },
+        { route: "/explore", width: 390, status: null, fails: ["Required network check did not run"] },
+        { route: "/offline", width: 390, status: null, fails: ["Required network check did not run"] },
+      ],
+    }]));
+    expect(bugs.map(b => b.key)).toEqual([keyOf("network-public", "/run"), keyOf("network-public", "/release")]);
+    expect(bugs.some(b => b.title.includes("Required network check did not run"))).toBe(false);
+  });
+
+  it("still files a per-route bug when a measured route fails without a run abort", () => {
+    const bugs = bugsFromSummary(summary([{
+      role: "network-public", signIn: { ok: true }, routes: [
+        { route: "/", width: 390, status: 200, fails: ["LCP 5200 ms exceeds 4000 ms"] },
+        { route: "/explore", width: 390, status: 200, fails: [] },
+      ],
+    }]));
+    expect(bugs.map(b => b.key)).toEqual([keyOf("network-public", "/")]);
+  });
 });
 
 describe("planIssueActions", () => {
