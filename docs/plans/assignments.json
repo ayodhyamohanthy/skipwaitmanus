@@ -28822,7 +28822,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/LOC-typeahead-new-york.md",
       "syncedTo": "D-762",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
