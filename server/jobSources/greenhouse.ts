@@ -768,6 +768,23 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
   return { locations: Array.from(new Set(parts)), workMode };
 }
 
+/**
+ * JOBS-1930-location-leftovers (D-769): a raw label that names only a work mode ("Hybrid", "Remote",
+ * "In-Office", "Onsite"), so a stored row's office-derived places stay when the parser yields no place.
+ */
+export function isWorkModeOnlyLocation(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  const text = raw.trim()
+    .replace(/\(\s*(?:remote|hybrid)\s*\)/gi, " ")
+    .replace(MODE_FRIENDLY_PHRASE, " ")
+    .replace(MODE_WORKER_PHRASE, " ")
+    .replace(/\b(?:remote|hybrid)\s+(?:or|and)\s+/gi, "")
+    .replace(/\s+(?:or|and)\s+\b(?:remote|hybrid)\b/gi, "")
+    .replace(/\b(?:remote|hybrid)\b/gi, " ")
+    .replace(/[\s,;|/–—-]+/g, " ")
+    .trim();
+  return text === "" || WORK_MODE_ONLY_LABEL.test(text);
+}
 
 export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
   const parsed = greenhouseBoardResponseSchema.parse(payload);
