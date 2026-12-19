@@ -27935,7 +27935,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-flow-no-transition-window.md",
       "syncedTo": "D-727",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
