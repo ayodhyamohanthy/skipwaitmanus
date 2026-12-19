@@ -27522,7 +27522,8 @@
         "shared/landingContentEs.test.ts",
         "shared/landingContentPtBr.test.ts",
         "docs/plans/REGISTRATION-door.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "design/goal-ui/captures/registration-door/**"
       ],
       "note": "D-709 CEO review (growth funnel, D-434/D-153/D-494): live signed-out GET https://skipwait.me/ shows Fair rules 6, Give a referral 5, How it goes 4, I can refer at my company 2, Sign in 2, Create a free account 0, New here 0; the header's only account control is Sign in (client/src/pages/goal/home/GlobalLandingHero.tsx:82) and the hero helper row (:215) carries only LandingReferrerLink (:88-93); GoalSeekerEmailCode.tsx:131 drops the help sentence when compact, which GoalSeekerForm.tsx:106,135 renders on the phone layout; shared/landingContent.ts:314,407 and the es/pt-BR twins (:159) hold referrerLink. Add createAccountLink (New here? Create a free account, with es and pt-BR equivalents) to all three locales; add LandingCreateAccountLink beside LandingReferrerLink in the hero helper row pointing at /sign-in (one signup flow, header unchanged, plain accessible link); keep the short New here? This creates your free account. sentence on the compact phone layout; pin the door, the phone line and all three locale strings red-first in globalLanding.test.tsx, signInGoal.test.tsx and the landingContent tests; 1280/390 captures for en/es/pt-BR landing and phone sign-in with Gauge: and Human: lines; live readback after deploy. Reference branch landing-signup-door (75b909ee0) is not landable under D-166 (wrong branch shape and no PR); do not push to it. No server, route, API, schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change."
     },
