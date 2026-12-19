@@ -98,4 +98,4 @@ or `/jobs` change.
 
 ## Status
 
-- LOC-typeahead-new-york: todo — registered by CEO review (D-762), 2026-12-19.
+- LOC-typeahead-new-york: done — 1936ff700 — Claude Code · ec9f — 2026-12-19 — branch agent/queue/loc-typeahead-new-york. `findLocationSuggestions` now adds one bare-name suggestion first when a bare query exactly matches places whose kinds include a region and another kind (`New York` -> city and region, `Washington` -> city and state, `Georgia` -> country and state), labelled with the query's canonical name (`name:new york`, `name:washington`, `name:georgia`); the D-756 ambiguous-city rule, unique single-kind places (`Seattle`, `Bengaluru`, `Karnataka`, `India`), qualified queries, `Remote` and prefix queries are unchanged and the response stays within `LOCATION_SEARCH_LIMIT`. Red-first: the new D-762 test failed before the fix and all 28 cases pass after; the 9 location/job-explorer suites pass 242/242; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; scope-check: 4 owned paths. Full gate and live readback follow on the exact head.
