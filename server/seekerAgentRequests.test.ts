@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP } from "../shared/seekerAgents";
 import { PRE_ACCEPT_QUESTION_ERRORS } from "../shared/preAcceptQuestion";
 import { AskReconfirmError } from "./db";
+import { RequestShareStoreError } from "./requestShareStore";
 import { registerSeekerAgentRoutes, resetAgentCallWindowsForTest, type GrantRow, type SeekerAgentRouteDeps } from "./seekerAgentRoutes";
 
 const NOW = new Date("2026-11-24T09:00:00.000Z");
@@ -59,6 +60,15 @@ const answeredExchange = (overrides: Record<string, unknown> = {}) => ({
 });
 const replyBody = (overrides: Record<string, unknown> = {}) => ({ questionId: QUESTION_ID, idempotencyKey: REPLY_KEY, reply: "Yes, I can relocate in March.", ...overrides });
 
+const SHARE_OPERATION = "33333333-3333-4333-8333-333333333333";
+const SHARE_DIGEST = "a".repeat(64);
+const SHARE_URL = `https://skipwait.me/request-share/${"A".repeat(43)}`;
+const SHARE_EXPIRES = "2026-12-01T09:00:00.000Z";
+const SHARE_TEXT = "Anyone at Wipro who can refer me for Senior Designer? I'm on SkipWait.";
+const sharePreviewFixture = { companyName: "Wipro", roleTitle: "Senior Designer", text: SHARE_TEXT, publicationDigest: SHARE_DIGEST };
+const shareCreatedFixture = { state: "created", companyName: "Wipro", roleTitle: "Senior Designer", text: SHARE_TEXT, url: SHARE_URL, expiresAt: SHARE_EXPIRES };
+const shareMetadataFixture = { state: "none", expiresAt: null, canCreate: true };
+
 type Deps = {
   listRequests: ReturnType<typeof vi.fn>;
   recordEvent: ReturnType<typeof vi.fn>;
@@ -86,6 +96,14 @@ function makeApp(options: {
   recordProgress?: ReturnType<typeof vi.fn> | false;
   blockedIds?: number[];
   blockCheckError?: boolean;
+  sharingEnabled?: boolean;
+  shareLinks?: {
+    enabled?: () => boolean;
+    preview?: ReturnType<typeof vi.fn>;
+    metadata?: ReturnType<typeof vi.fn>;
+    create?: ReturnType<typeof vi.fn>;
+    revoke?: ReturnType<typeof vi.fn>;
+  } | false;
 } = {}) {
   const deps: Deps = {
     listRequests: vi.fn(async () => options.rows ?? [sourceRow()]),
@@ -115,11 +133,18 @@ function makeApp(options: {
   };
   const grant = "grant" in options ? options.grant : grantFor();
   const store = {
-    findGrantByKeyHash: async () => grant,
-    touchLastUsed: async () => undefined,
-    isPaused: async () => options.paused ?? false,
+    findGrantByKeyHash: vi.fn(async () => grant),
+    touchLastUsed: vi.fn(async () => undefined),
+    isPaused: vi.fn(async () => options.paused ?? false),
     recordEvent: deps.recordEvent,
   } as unknown as SeekerAgentRouteDeps["store"];
+  const shareLinks = options.shareLinks === false ? undefined : {
+    enabled: () => (options.shareLinks && options.shareLinks.enabled ? options.shareLinks.enabled() : options.sharingEnabled ?? true),
+    preview: (options.shareLinks && options.shareLinks.preview) || vi.fn(async () => sharePreviewFixture),
+    metadata: (options.shareLinks && options.shareLinks.metadata) || vi.fn(async () => shareMetadataFixture),
+    create: (options.shareLinks && options.shareLinks.create) || vi.fn(async () => shareCreatedFixture),
+    revoke: (options.shareLinks && options.shareLinks.revoke) || vi.fn(async () => ({ revoked: true })),
+  };
   const app = express();
   app.use(express.json());
   registerSeekerAgentRoutes(app, {
@@ -127,6 +152,7 @@ function makeApp(options: {
     allowedUser: userId => userId === 7,
     resolveIdentity: async () => ({ account: { id: 7 } }),
     store,
+    ...(shareLinks ? { shareLinks: shareLinks as unknown as SeekerAgentRouteDeps["shareLinks"] } : {}),
     listCompanies: async () => [],
     prices: async () => ({}) as never,
     quoteCost: () => ({ level: 1, cost: 1 }),
@@ -145,7 +171,7 @@ function makeApp(options: {
     getBlockedRequestIds: deps.getBlockedRequestIds as unknown as NonNullable<SeekerAgentRouteDeps["getBlockedRequestIds"]>,
     now: () => NOW.getTime(),
   });
-  return { app, deps };
+  return { app, deps, store, shareLinks };
 }
 
 afterEach(() => resetAgentCallWindowsForTest());
@@ -1019,5 +1045,172 @@ describe("POST /api/agent/v1/requests/:requestId/progress (D-443, D-635)", () =>
 
     const unwired = makeApp({ recordProgress: false });
     expect((await post(unwired.app, 31)).status).toBe(503);
+  });
+});
+
+// ---- AGENT-ACT-share-link (D-443 (2), D-725): the waiting request's public share link ----
+describe("AGENT-ACT-share-link: waiting-request share link through the agent API", () => {
+  const base = "/api/agent/v1/requests/31/share-link";
+  const createBody = { operationId: SHARE_OPERATION, publicationDigest: SHARE_DIGEST };
+  const get = (app: express.Express, path: string) => request(app).get(path).set("Authorization", `Bearer ${KEY}`);
+  const post = (app: express.Express, path: string, body: unknown = {}) => request(app).post(path).set("Authorization", `Bearer ${KEY}`).send(body);
+
+  it("previews, creates, reads and revokes the grant owner's own waiting request share link", async () => {
+    const { app, deps, shareLinks } = makeApp();
+    const preview = await get(app, `${base}/preview`);
+    expect(preview.status).toBe(200);
+    expect(preview.body).toEqual(sharePreviewFixture);
+    expect(shareLinks!.preview).toHaveBeenCalledTimes(1);
+    expect(shareLinks!.preview).toHaveBeenCalledWith({ userId: 7, requestId: 31 });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "success", detail: "request 31" }));
+
+    const created = await post(app, base, createBody);
+    expect(created.status).toBe(201);
+    expect(created.body).toEqual(shareCreatedFixture);
+    expect(shareLinks!.create).toHaveBeenCalledTimes(1);
+    expect(shareLinks!.create).toHaveBeenCalledWith({ userId: 7, requestId: 31, ...createBody });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "success", detail: "request 31" }));
+
+    const metadata = await get(app, base);
+    expect(metadata.status).toBe(200);
+    expect(metadata.body).toEqual(shareMetadataFixture);
+    expect(shareLinks!.metadata).toHaveBeenCalledWith({ userId: 7, requestId: 31 });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_read", outcome: "success", detail: "request 31" }));
+
+    const revoked = await post(app, `${base}/revoke`, {});
+    expect(revoked.status).toBe(200);
+    expect(revoked.body).toEqual({ revoked: true });
+    expect(shareLinks!.revoke).toHaveBeenCalledWith({ userId: 7, requestId: 31 });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_revoke", outcome: "success", detail: "request 31" }));
+
+    // Audit detail carries only the request id: never the token, URL, company, role or note.
+    expect(JSON.stringify(deps.recordEvent.mock.calls)).not.toMatch(/request-share|Wipro|Senior Designer|Anyone at/i);
+  });
+
+  it("returns already_created on an idempotent retry without creating a second link", async () => {
+    const create = vi.fn(async () => ({ state: "already_created" as const, expiresAt: SHARE_EXPIRES }));
+    const { app, deps, shareLinks } = makeApp({ shareLinks: { create } });
+    const res = await post(app, base, createBody);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ state: "already_created", expiresAt: SHARE_EXPIRES });
+    expect(shareLinks!.create).toHaveBeenCalledTimes(1);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "success", detail: "request 31" }));
+  });
+
+  it("needs the send scope to create or revoke, while any live grant may preview and read metadata", async () => {
+    const { app, deps, shareLinks } = makeApp({ grant: grantFor({ canSend: false }) });
+    expect((await get(app, `${base}/preview`)).status).toBe(200);
+    expect((await get(app, base)).status).toBe(200);
+    const created = await post(app, base, createBody);
+    expect(created.status).toBe(403);
+    expect(created.body).toEqual({ error: AGENT_ERROR.shareLinkScope });
+    expect(shareLinks!.create).not.toHaveBeenCalled();
+    const revoked = await post(app, `${base}/revoke`, {});
+    expect(revoked.status).toBe(403);
+    expect(revoked.body).toEqual({ error: AGENT_ERROR.shareLinkScope });
+    expect(shareLinks!.revoke).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "denied", detail: AGENT_ERROR.shareLinkScope }));
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_revoke", outcome: "denied", detail: AGENT_ERROR.shareLinkScope }));
+  });
+
+  it("answers 404 not_available for another account's request", async () => {
+    const notOwned = () => vi.fn(async () => { throw new RequestShareStoreError({ error: "not_available" }); });
+    const preview = notOwned();
+    const { app, deps, shareLinks } = makeApp({ shareLinks: { preview, metadata: notOwned(), create: notOwned(), revoke: notOwned() } });
+    for (const res of [await get(app, `${base}/preview`), await get(app, base), await post(app, base, createBody), await post(app, `${base}/revoke`, {})]) {
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ error: "not_available" });
+    }
+    expect(shareLinks!.preview).toHaveBeenCalledTimes(1);
+    expect(preview).toHaveBeenCalledWith({ userId: 7, requestId: 31 });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "denied", detail: "request 31" }));
+  });
+
+  it("answers 400 invalid_input for a malformed body or request id without touching the store", async () => {
+    const { app, deps, shareLinks } = makeApp();
+    const badCreate = await post(app, base, { operationId: SHARE_OPERATION });
+    expect(badCreate.status).toBe(400);
+    expect(badCreate.body).toEqual({ error: "invalid_input" });
+    const badRevoke = await post(app, `${base}/revoke`, { extra: true });
+    expect(badRevoke.status).toBe(400);
+    expect(badRevoke.body).toEqual({ error: "invalid_input" });
+    const badId = await post(app, "/api/agent/v1/requests/abc/share-link", createBody);
+    expect(badId.status).toBe(400);
+    const badIdPreview = await get(app, "/api/agent/v1/requests/0/share-link/preview");
+    expect(badIdPreview.status).toBe(400);
+    expect(shareLinks!.create).not.toHaveBeenCalled();
+    expect(shareLinks!.revoke).not.toHaveBeenCalled();
+    expect(shareLinks!.preview).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "denied" }));
+  });
+
+  it("answers 429 weekly_link_cap with Retry-After", async () => {
+    const nextSlotAt = "2026-11-24T10:00:00.000Z";
+    const capped = vi.fn(async () => { throw new RequestShareStoreError({ error: "weekly_link_cap", nextSlotAt }); });
+    const { app, deps } = makeApp({ shareLinks: { create: capped } });
+    const res = await post(app, base, createBody);
+    expect(res.status).toBe(429);
+    expect(res.headers["retry-after"]).toBe("3600");
+    expect(res.body).toEqual({ error: "weekly_link_cap", nextSlotAt });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "denied", detail: "request 31" }));
+  });
+
+  it("refuses revoked, expired and paused grants and a call over the per-grant cap", async () => {
+    const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
+    const revokedRes = await get(revoked.app, `${base}/preview`);
+    expect(revokedRes.status).toBe(401);
+    expect(revokedRes.body.error).toBe(AGENT_ERROR.revoked);
+    expect(revoked.shareLinks!.preview).not.toHaveBeenCalled();
+
+    const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - HOUR) }) });
+    expect((await get(expired.app, `${base}/preview`)).status).toBe(401);
+    expect(expired.shareLinks!.preview).not.toHaveBeenCalled();
+
+    const paused = makeApp({ paused: true });
+    const pausedRes = await get(paused.app, `${base}/preview`);
+    expect(pausedRes.status).toBe(403);
+    expect(pausedRes.body.error).toBe(AGENT_ERROR.paused);
+    expect(paused.shareLinks!.preview).not.toHaveBeenCalled();
+
+    resetAgentCallWindowsForTest();
+    const limited = makeApp();
+    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await get(limited.app, `${base}/preview`)).status).toBe(200);
+    const over = await get(limited.app, `${base}/preview`);
+    expect(over.status).toBe(429);
+    expect(over.body.error).toBe(AGENT_ERROR.rateLimited);
+    expect(limited.shareLinks!.preview).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
+  });
+
+  it("answers 404 while the agent switch or request sharing is off, before identity or store work", async () => {
+    const agentOff = makeApp({ enabled: false });
+    expect((await get(agentOff.app, `${base}/preview`)).status).toBe(404);
+    expect((await post(agentOff.app, base, createBody)).status).toBe(404);
+    expect(agentOff.shareLinks!.preview).not.toHaveBeenCalled();
+    expect(agentOff.store.findGrantByKeyHash).not.toHaveBeenCalled();
+
+    const sharingOff = makeApp({ sharingEnabled: false });
+    expect((await get(sharingOff.app, `${base}/preview`)).status).toBe(404);
+    expect((await get(sharingOff.app, base)).status).toBe(404);
+    expect((await post(sharingOff.app, base, createBody)).status).toBe(404);
+    expect((await post(sharingOff.app, `${base}/revoke`, {})).status).toBe(404);
+    expect(sharingOff.shareLinks!.preview).not.toHaveBeenCalled();
+    expect(sharingOff.shareLinks!.create).not.toHaveBeenCalled();
+    expect(sharingOff.store.findGrantByKeyHash).not.toHaveBeenCalled();
+    expect(sharingOff.deps.recordEvent).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 temporarily_unavailable when the store is unwired or unavailable and records a failure", async () => {
+    const unwired = makeApp({ shareLinks: false });
+    const unwiredRes = await get(unwired.app, `${base}/preview`);
+    expect(unwiredRes.status).toBe(503);
+    expect(unwiredRes.body).toEqual({ error: "temporarily_unavailable" });
+    expect(unwired.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "failure", detail: "request 31" }));
+
+    const downPreview = vi.fn(async () => { throw new RequestShareStoreError({ error: "temporarily_unavailable" }); });
+    const down = makeApp({ shareLinks: { preview: downPreview } });
+    const downRes = await get(down.app, `${base}/preview`);
+    expect(downRes.status).toBe(503);
+    expect(downRes.body).toEqual({ error: "temporarily_unavailable" });
+    expect(down.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "failure", detail: "request 31" }));
   });
 });

@@ -91,3 +91,39 @@ D-494 is a live owner-approved rule (PASSWORD_EVERYONE_ENABLED=true) whose "noth
 30 days" promise is not enforced in routing, and the one built enforcement (`REVERIFY_ENFORCE`) is switched
 off with no finishing row, invisible to both D-481 recounts because it is a string env switch. Finishing it
 closes the gap between the owner's rule, the routing supply count and the D-393 qa.
+
+## Status
+
+- REVERIFY-enforce-release: done — DeepSeek V4.1 Flash 1214 · c3d2 — 2026-12-19 — branch agent/queue/reverify-enforce-release
+
+## Release evidence (2026-12-19)
+
+- **Code:** `shared/reverify.ts` now sets `REVERIFY_DAYS = 30` and exports `isReferrerWorkEmailFresh` /
+  `isReferrerReverifyCurrent` (bounced `workEmailBouncedAt` is stale at once, switch off restores today's rule;
+  grandfathering epoch unchanged). `server/referrerAvailability.ts` `isOpenReferrer` uses the same predicate;
+  `server/flowBaseline.ts` `isVerifiedReferrerProfile` maps rows through it; `server/companyDirectory.ts`
+  passes `nowMs`; `server/db.ts` passes `workEmailBouncedAt` from its profile selects into routing,
+  coverage and flow-health checks; `server/workEmailReverifySweep.ts` uses the shared 30-day cutoff.
+- **Switch:** `wrangler.jsonc` vars `"REVERIFY_ENFORCE": "true"`; `.env.example` stays `false` and setting
+  it `false` is the one-line rollback (dry run and today's routing return). `server/configContract.test.ts`
+  pins the example false, wrangler true and `src/worker.ts` passthrough.
+- **Deterministic tests:** `server/workEmailReverify.test.ts` (23), `shared/flowBaseline.test.ts`,
+  `server/companyDirectory.test.ts`, `server/companyDomainRouting.test.ts`,
+  `server/referrerAvailability.test.ts`, `server/similarCompanies.test.ts`, `server/flowHealth.test.ts`,
+  `server/configContract.test.ts` — 173 passed.
+- **Composed real-MySQL journey:** `e2e/reverify-enforce.e2e.ts` (2 passed on local MySQL): a referrer
+  verified 31 days ago is held waiting (0 `ask_new`), the sweep sends exactly one notice and marks
+  `workEmailConfirmSentAt`, a second sweep run sends none, `renewVerifiedWorkEmail` makes the next request
+  route with 1 `ask_new`; with `REVERIFY_ENFORCE=false` a stale referrer still routes (rollback).
+- **Build/gates:** `pnpm check`, `pnpm build`, `bash scripts/lint-deploy-migrations.sh`,
+  `node scripts/check-deploy-triggers.mjs` — all pass.
+- **Captures:** `design/goal-ui/captures/reverify-enforce-release/` (`PROOF.md`, `manifest.json`) —
+  1280/390 synthetic captures of the real `/queue` app showing the D-494 renewal step "Confirm you still
+  work at Example Works." and its one-click sent state; no page errors, no horizontal overflow.
+- **Still to verify live (reported separately):** exact-head required CI, deployed container switch readback
+  and enforced sweep log, D-393 sandbox journey and 24 h Sentry watch.
+- **Gauge:** intent 2 · win 2 · trust 2 · return 2 = 8/8 (stale referrer is no longer counted as supply or
+  emailed requests they cannot review; one honest confirm link restores routing; rollback is one line).
+  Evidence: `e2e/reverify-enforce.e2e.ts` and focused suites above.
+- **Human:** a person whose work email is stale stops receiving requests and is told how to confirm, instead
+  of being counted as supply they cannot act on.

@@ -6,6 +6,7 @@ import {
   REFERRAL_CIRCLES_ENABLED, referralCircleSummariesResponseSchema, type ReferralCircleSummary,
 } from "@shared/referralCircles";
 import { warmFirstCircleCountLabel, warmFirstCircleCoverage, warmFirstCircleMessage } from "@shared/warmFirst";
+import { useAuth } from "@/_core/auth";
 import { readApiJson } from "@/lib/apiResponse";
 import { WarmButton } from "./WarmButton";
 import { WarmMessageDraft } from "./WarmMessageDraft";
@@ -26,17 +27,32 @@ async function fetchCircles(): Promise<readonly ReferralCircleSummary[]> {
   return parsed.data.circles;
 }
 
+// D-735: read the existing auth state. An isolated component render without an AuthProvider (some
+// company-page tests mount the library directly) is treated as signed out, so no authenticated read
+// is ever sent and the public page renders unchanged; the app always wraps routes in AuthProvider.
+function useCircleAuthState(): { isLoaded: boolean; isSignedIn: boolean } {
+  try {
+    const { isLoaded, isSignedIn } = useAuth();
+    return { isLoaded, isSignedIn };
+  } catch {
+    return { isLoaded: false, isSignedIn: false };
+  }
+}
+
 export function CircleCoverage({ company, roleTitle }: { company: WarmFirstCompany; roleTitle?: string | null }) {
   const online = useWarmOnline();
+  const { isLoaded, isSignedIn } = useCircleAuthState();
   const enabled = REFERRAL_CIRCLES_ENABLED;
+  // D-735: the circles API is authenticated, so a signed-out visitor (or one whose auth is still loading)
+  // makes no request at all. Company pages are public and must not log a 401 /api/circles on every view.
   const query = useQuery({
     queryKey: ["warm-first", "circles"],
     queryFn: fetchCircles,
-    enabled: enabled && online,
+    enabled: enabled && online && isLoaded && isSignedIn,
     retry: false,
     staleTime: 60_000,
   });
-  if (!enabled) return null;
+  if (!enabled || !isLoaded || !isSignedIn) return null;
   if (query.isError) {
     return (
       <p role="status" className="mt-3 text-g-meta text-g-ink-2">

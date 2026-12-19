@@ -1,5 +1,5 @@
 // Scheduled job "work-email-reverify-sweep" (queue task 6). Dry run by default.
-// It lists verified referrers whose 90-day window has lapsed (grandfathered to
+// It lists verified referrers whose 30-day window has lapsed (D-494; grandfathered to
 // shared/reverify.ts REVERIFY_EPOCH_MS) and logs how many would be affected.
 // With REVERIFY_ENFORCE="true" (FIRSTVISIT-reverify-enforce) it sends each due
 // referrer one code-link notice (at most once per lapsed window) and db.ts stops

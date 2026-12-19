@@ -121,3 +121,44 @@ describe("SearchJobsPaged address page (D-720)", () => {
     expect(within(screen.getByRole("navigation", { name: "Job results pages" })).getByRole("button", { name: "Page 1" }).getAttribute("aria-current")).toBe("page");
   });
 });
+
+describe("SearchJobsPaged location split and truthful count (D-441, D-728)", () => {
+  it("says no matching jobs in the place and shows other locations when none on the page match", async () => {
+    const jobs = Array.from({ length: 36 }, (_, index) => resultJob(index + 1, { locations: ["McGregor, TX"], locationMatch: false }));
+    stubJobs(() => resultPage({ jobs, total: 36, locationTotal: 0, nextOffset: null }));
+    render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }), { query: "welder", location: "India" }));
+    const notice = await screen.findByTestId("universal-search-no-location-jobs");
+    expect(notice.textContent).toBe("No matching jobs in India right now. Here are jobs in other locations.");
+    expect(screen.getByRole("list", { name: "Matching jobs in other locations" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Matching jobs in India" })).toBeNull();
+  });
+
+  it("shows the location count beside the worldwide count and splits the page", async () => {
+    const jobs = [
+      resultJob(1, { locations: ["Bengaluru"], locationMatch: true }),
+      resultJob(2, { locations: ["London"], locationMatch: false }),
+    ];
+    stubJobs(() => resultPage({ jobs, total: 11565, locationTotal: 505, nextOffset: null }));
+    render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }), { query: "dev", location: "India" }));
+    await screen.findByRole("list", { name: "Matching jobs in India" });
+    const count = screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"));
+    expect(count).toBe("505 in India · 11,565 across all locations");
+    expect(within(screen.getByRole("list", { name: "Matching jobs in India" })).getByText("Platform Engineer 1")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Matching jobs in other locations" })).getByText("Platform Engineer 2")).toBeTruthy();
+  });
+
+  it("without a location keeps the single list and the worldwide count", async () => {
+    stubJobs(() => resultPage({ jobs: [resultJob(1)], total: 120, nextOffset: null }));
+    render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }), { query: "dev", location: "" }));
+    expect(await screen.findByRole("list", { name: "Matching jobs" })).toBeTruthy();
+    expect(screen.getByText(/120/)).toBeTruthy();
+    expect(screen.queryByRole("list", { name: /in other locations/ })).toBeNull();
+  });
+
+  it("keeps the single list when an older API omits locationTotal", async () => {
+    stubJobs(() => resultPage({ jobs: [resultJob(1, { locations: ["London"] })], total: 120, nextOffset: null }));
+    render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }), { query: "dev", location: "India" }));
+    expect(await screen.findByRole("list", { name: "Matching jobs" })).toBeTruthy();
+    expect(screen.queryByTestId("universal-search-no-location-jobs")).toBeNull();
+  });
+});

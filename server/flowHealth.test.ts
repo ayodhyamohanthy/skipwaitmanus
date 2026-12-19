@@ -90,6 +90,18 @@ describe("D-610 verified referrer rule", () => {
     ]);
   });
 
+  it("D-710: ignores waiting asks from admin and suspended seekers in coverage gaps", () => {
+    const requests = [
+      { companyDomain: "admin.example", status: "pending", referrerId: null, role: "admin", userSuspended: false, personSuspended: false },
+      { companyDomain: "suspended-user.example", status: "pending", referrerId: null, role: "user", userSuspended: true, personSuspended: false },
+      { companyDomain: "suspended-person.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: true },
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false },
+    ];
+    expect(computeCoverageGaps([], requests, [])).toEqual([
+      { companyDomain: "gap.example", waitingRequests: 1, verifiedCoverage: 0 },
+    ]);
+  });
+
   it("excludes operator-domain waiting requests from coverage gaps (D-704)", () => {
     const operator = operatorDomains("ops@skipwait.me");
     const referrers: CoverageReferrerCandidate[] = [referrer(1, "covered.example"), referrer(2, "skipwait.me"), referrer(3, "reviewer.skipwait.me")];

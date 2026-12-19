@@ -12,8 +12,8 @@ import type { getDb } from "./db";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
-export type BaselineRequestRow = { id: number; companyDomain: string; status: string; referrerId: number | null; createdAt: Date | string; coverageVisibleAt?: Date | string | null };
-export type BaselineReferrerRow = { userId: number; accountType: string | null; workEmailDomain: string | null; workEmailVerifiedAt: Date | null; paused: boolean; referralCapacity: number | null; userSuspended: boolean; personSuspended: boolean | null };
+export type BaselineRequestRow = { id: number; companyDomain: string; status: string; referrerId: number | null; createdAt: Date | string; coverageVisibleAt?: Date | string | null; role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null };
+export type BaselineReferrerRow = { userId: number; accountType: string | null; workEmailDomain: string | null; workEmailVerifiedAt: Date | null; workEmailBouncedAt?: Date | null; paused: boolean; referralCapacity: number | null; userSuspended: boolean; personSuspended: boolean | null };
 export type BaselineTransitionRow = { requestId: number; actorUserId: number; action: string; createdAt: Date | string; resultingStatus?: string | null };
 export type BaselineWalletRow = { plan: string; trialEndsAt: Date | null; subscriptionCurrentTermEnd: Date | null };
 
@@ -25,7 +25,7 @@ export type FlowBaselineSource = {
   loadAllocatedSlotCounts(userIds: readonly number[]): Promise<ReadonlyMap<number, number>>;
   loadCompanyDomains(): Promise<Array<{ companyId: number; domain: string }>>;
   loadSubscriberWallets(): Promise<BaselineWalletRow[]>;
-  countRequestsWithoutTransitions(): Promise<number>;
+  countRequestsWithoutTransitions(sinceMs: number): Promise<number>;
 };
 
 export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
@@ -34,8 +34,8 @@ export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
     // D-393 (a): a sandbox request is invisible to the weekly baseline's real totals.
     loadRequests: async () => {
       const sandboxSeekerId = (await db.select({ id: users.id }).from(users).where(eq(users.email, SANDBOX_SEEKER_EMAIL)).limit(1))[0]?.id ?? null;
-      const base = db.select({ id: referralRequests.id, companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId, createdAt: referralRequests.createdAt, coverageVisibleAt: referralRequests.coverageVisibleAt })
-        .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id));
+      const base = db.select({ id: referralRequests.id, companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId, createdAt: referralRequests.createdAt, coverageVisibleAt: referralRequests.coverageVisibleAt, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+        .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId));
       return sandboxSeekerId === null ? base : base.where(ne(referralRequests.jobSeekerId, sandboxSeekerId));
     },
     // D-038-A/B (§4.2): a lapse writes a pass row so every exclusion applies, but it is not a pass the
@@ -46,7 +46,7 @@ export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
     // Accept is `approve` or `review` and pass is the voluntary decline; claim only marks activity.
     loadTransitionsSince: sinceMs => db.select({ requestId: referralTransitionEvents.referralRequestId, actorUserId: referralTransitionEvents.actorUserId, action: referralTransitionEvents.action, createdAt: referralTransitionEvents.createdAt, resultingStatus: referralTransitionEvents.resultingStatus })
       .from(referralTransitionEvents).where(gte(referralTransitionEvents.createdAt, new Date(sinceMs))),
-    loadReferrerProfiles: () => db.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+    loadReferrerProfiles: () => db.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
       .from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.accountType, "referrer")),
     loadAllocatedSlotCounts: async userIds => {
       if (userIds.length === 0) return new Map<number, number>();
@@ -62,10 +62,17 @@ export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
       .leftJoin(users, eq(users.id, tokenBalances.userId))
       .where(or(isNull(users.email), and(ne(users.email, SANDBOX_SEEKER_EMAIL), ne(users.email, SANDBOX_REFERRER_EMAIL)))),
     // An ask with no transition at all means the state machine never recorded it: a data-quality row, not a guess.
-    countRequestsWithoutTransitions: async () => {
+    // D-727: the count is cut to the baseline's own window and the D-393 (a) sandbox exclusion, matching loadRequests,
+    // so the row means "asks in this window" rather than every request row ever written.
+    countRequestsWithoutTransitions: async (sinceMs: number) => {
+      const sandboxSeekerId = (await db.select({ id: users.id }).from(users).where(eq(users.email, SANDBOX_SEEKER_EMAIL)).limit(1))[0]?.id ?? null;
       const rows = await db.select({ id: referralRequests.id }).from(referralRequests)
         .leftJoin(referralTransitionEvents, eq(referralTransitionEvents.referralRequestId, referralRequests.id))
-        .where(isNull(referralTransitionEvents.id));
+        .where(and(
+          isNull(referralTransitionEvents.id),
+          gte(referralRequests.createdAt, new Date(sinceMs)),
+          ...(sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)]),
+        ));
       return rows.length;
     },
   };

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { jobsIndexCandidateSchema } from "../shared/jobsIndex";
 import { registrableDomain } from "./discoveredCompanyJobs";
@@ -27,6 +28,14 @@ describe("JOBS_INDEX_SEED_BOARD_ENTRIES", () => {
     }
   });
 
+  it("credits the StoreSignal ATS job boards directory (CC BY 4.0) where its list is used", () => {
+    const source = readFileSync(new URL("./jobsIndexSeedBoards.ts", import.meta.url), "utf8");
+    expect(source).toContain("StoreSignal ATS job boards directory");
+    expect(source).toContain("https://github.com/storesignalhq/ats-job-boards");
+    expect(source).toContain("CC BY 4.0");
+    expect(source).toContain("https://creativecommons.org/licenses/by/4.0/");
+  });
+
   it("records a readable board as its canonical target for every entry", () => {
     for (const entry of JOBS_INDEX_SEED_BOARD_ENTRIES) {
       expect(["greenhouse", "ashby", "lever"]).toContain(entry.board.provider);
@@ -45,6 +54,12 @@ describe("JOBS_INDEX_SEED_BOARD_ENTRIES", () => {
 
   it("never records a job-board vendor's own domain", () => {
     for (const { domain } of JOBS_INDEX_SEED_BOARD_ENTRIES) expect(BOARD_VENDORS).not.toContain(registrableDomain(domain));
+  });
+
+  it("puts the Indian recorded boards first so the recorded lane admits them before the pending batches", () => {
+    const india = JOBS_INDEX_SEED_BOARD_ENTRIES.slice(0, 3);
+    expect(india.map(entry => entry.domain)).toEqual(["famapp.in", "athenaeducation.co.in", "playpowerlabs.com"]);
+    for (const entry of india) expect(entry.country).toBe("IN");
   });
 
   it("names each employer once, and none already in the earlier seed", () => {
