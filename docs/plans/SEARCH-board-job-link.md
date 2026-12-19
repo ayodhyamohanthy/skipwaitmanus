@@ -51,3 +51,4 @@ Owns: `server/search.ts`, `server/search.test.ts`, `server/jobLinkCatalogLookup.
 ## Status
 
 - 19 Dec 2026: registered by CEO review D-763 under D-200; docs-only carrier.
+- SEARCH-board-job-link: in progress — Claude Code · 7b00 — 2026-12-19 — branch agent/queue/search-board-job-link
