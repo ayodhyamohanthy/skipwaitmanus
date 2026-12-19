@@ -117,6 +117,8 @@ export const searchResponseSchema = z
     ...companyTypoFields,
     /** SEARCH-api-paging: the full count of matching open jobs; present only when `offset` was sent. */
     total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    /** SEARCH-location-total (D-788): the count of matching open jobs in the ranked location; present only when `offset` was sent with a location. */
+    locationTotal: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
     /** SEARCH-api-paging: the next page's offset, or null on the last page; present only when `offset` was sent. */
     nextOffset: z.number().int().min(0).max(SEARCH_MAX_OFFSET).nullable().optional(),
     /** D-755/D-452 (8): the newest catalog source fetch time behind the job hits, ISO datetime; absent when none. */
@@ -126,6 +128,12 @@ export const searchResponseSchema = z
   .superRefine((value, ctx) => {
     if (value.total !== undefined && value.jobs.length > value.total) {
       ctx.addIssue({ code: "custom", path: ["total"], message: "Total includes every job on this page" });
+    }
+    if (value.locationTotal !== undefined && value.total === undefined) {
+      ctx.addIssue({ code: "custom", path: ["locationTotal"], message: "A location total needs the total" });
+    }
+    if (value.locationTotal !== undefined && value.total !== undefined && value.locationTotal > value.total) {
+      ctx.addIssue({ code: "custom", path: ["locationTotal"], message: "A location total stays inside the total" });
     }
     if (value.nextOffset !== undefined && value.total === undefined) {
       ctx.addIssue({ code: "custom", path: ["nextOffset"], message: "A next offset needs the total" });
