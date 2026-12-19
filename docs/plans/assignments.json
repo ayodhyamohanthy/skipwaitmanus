@@ -26801,7 +26801,7 @@
       "tier": 1,
       "lane": "firstvisit-email-steps-release",
       "branch": "agent/queue/firstvisit-email-steps-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-619",
       "dependsOn": [
         "FIRSTVISIT-seeker-email-steps",
@@ -26951,7 +26951,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-places.md",
       "syncedTo": "D-626",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27036,7 +27036,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-interests.md",
       "syncedTo": "D-629",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27132,6 +27132,71 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-632 CEO review (issue #1930, D-625): live GET /api/jobs/results (36,702 jobs) facets.locations includes work-mode labels as places: In-Office 82 (Cloudflare), San Francisco - In Office 82 (Hedge), Onsite 11; parseGreenhouseLocation keeps them as-is and the in-progress JOBS-1930-location-places row (D-625) covers country prefixes, > hierarchies, parenthesised qualifiers and trailing HQ/Office words but not In-Office/Onsite. Normalize: strip a trailing \"- In Office\"/\"- In-Office\"/\"In Office\"/\"In-Office\" phrase to the place (San Francisco - In Office -> San Francisco), drop a label that is only a work-mode word (In-Office, Onsite) while keeping workMode onsite, keep every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets before issue #1930 closes. Shares server/jobSources/greenhouse.ts and its test with the in-progress JOBS-1930-location-places row; land after it. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-verify-fixed-bug-issues.md",
+      "syncedTo": "D-633",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "QA-verify-fixed-bug-issues",
+      "title": "Verify and close the open bug issues already fixed in code on live: #3329, #3328, #3177, #3054, #3031, #2387, #2382, #1760, #1731, #1996, #2935, #2914, #2890, #2850 (reopen a fix row for any that still reproduces)",
+      "lane": "qa-verify-fixed-bug-issues",
+      "branch": "agent/queue/qa-verify-fixed-bug-issues",
+      "owns": [
+        "docs/qa/fixed-bug-issues-verification.md",
+        "docs/plans/QA-verify-fixed-bug-issues.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-633 CEO review (focus: open GitHub issues labelled bug or incident that no queue row covers yet; D-591, D-409, D-434, D-085): every remaining open bug issue is covered by an open PR/row, an auto-closing live-QA issue, or already fixed in code on main but still open because nobody verified the fix on the live canonical release and closed it. Evidence on main 51bcc2a80 and live (API 1341d952c, 2026-12-19): #3328 fixed in server/companyDirectoryRoutes.ts (live /api/companies/search?q=zscaler answers companies:[] with discovered Zscaler, not Scaler); #3054 fixed in server/jobSources/ashby.ts and lever.ts (live /api/companies/openai/jobs returns posting URLs, not /application); #3329 fixed in server/jobLinkPreviewRoutes.ts + server/employerSuggestion.ts (da2de9af5; live preview returns companySuggestion when the tenant resolves, NVIDIA depends on discovery which was degraded/unavailable at check time); #3177 fixed in server/creditLedger.ts ledgerIdempotencyKey (hashes long keys to h:<sha256>#<n> <=64 chars); #2387/#2382 fixed in client/src/components/CookieConsent.tsx (live Playwright at 1366x768, 1280x800, 390x664, 320x568: notice clear of the primary commit, 84px tall on phones); #1760 live /plans at 390x664 shows Claim Mid to Senior at y=441 within the first screen (page height 2,284 px, down from 3,756); #1731 live /explore/stripe shows 'Request now · goes to Stripe employees as they join' and no 'can't start an ask'; #1996 live /api/companies/stripe/jobs has 76 location facets (down from 204) with one Chicago entry; #3031 fixed in client/src/pages/explore/UniversalSearchResults.tsx; #2935/#2914/#2890/#2850 fixed in server/_core/googleOneTapIdentity.ts, DeviceAutoPrompt.tsx and e2e/one-tap-session.e2e.ts. Covered elsewhere: #3449 (PR #3451), #3396 (JOBS-numbered-pages), #2671/#2908 (PR #2906), #2879/#2661 (PERF-explore-lcp), #2823 (FIX-red-main-install-bar-outcomes), #2240 (PROCESS-git-stdout-bounds), #2239 (GROWTH-perf-budget), #2184/#2888 (auto-closing live-QA, D-409), #3404/#2912 (P0-seo-failing-source-reread), #102 (owner-provisioned analytics). Task: for each of the 14 issues record the exact live check (URL/command, response or measurement, release SHA, date), the fixing commit and the outcome in docs/qa/fixed-bug-issues-verification.md; close verified-fixed issues with an evidence comment; leave any that still reproduces open with the exact failing check and report blocked so a fix row can be registered. No code, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; no issue closed on code reading alone; docs-only, focused script tests and required CI."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-conversation.md",
+      "syncedTo": "D-634",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-conversation",
+      "title": "An agent acting for a seeker cannot read or reply in the accepted referral conversation: the conversation routes are session-only and the agent API has no conversation route (D-443)",
+      "lane": "agent-act-conversation",
+      "branch": "agent/queue/agent-act-conversation",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/db.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentConversation.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-conversation.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-634 CEO review (D-434/D-443): live GET/POST /api/company-referrals/1/conversation with a well-formed swa_ grant bearer answer 401 Sign in to open/send while GET/POST /api/agent/v1/requests/1/conversation answer 404; GET /api/agent/v1/requests exposes unreadMessageCount (server/seekerAgentRoutes.ts:170) but no conversation route; conversation routes are session-only (server/privateReferralRoutes.ts:1900,1928), participants-only after approval (server/db.ts:5366), 30/hour and 1-3,000 chars, block check and money guard preserved; messages table already has idempotencyKey and requestFingerprint with unique (senderId, idempotencyKey) (drizzle/schema.ts:1906; dmRoutes.ts:94-95 pattern). Add GET /api/agent/v1/requests/:requestId/conversation (any live grant; same view and rules, isMine relative to grant, marks read) and POST /api/agent/v1/requests/:requestId/conversation (existing send scope, required Idempotency-Key header, trimmed 1-3,000 chars, same block/30-hour/money-request rules) behind the existing switch and agentGuard; extend sendReferralConversationMessage to dedupe on the existing columns with a requestFingerprint (same body replays 200 without a second notice, different body/request 409), message and notification in one transaction; audit events carry only request id, message count, body length and replayed; llms.txt and its pinned test updated; red-first server/seekerAgentConversation.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-index-deadlock-retry-backoff.md",
+      "syncedTo": "D-636",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-index-deadlock-retry-backoff",
+      "title": "Jobs-index admission deadlock retry can exhaust three immediate attempts under the sweep's 3-way concurrency, making e2e/jobs-index.e2e.ts:328 (switched on) flaky and blocking release PRs: add bounded jittered backoff",
+      "lane": "jobs-index-deadlock-retry-backoff",
+      "branch": "agent/queue/jobs-index-deadlock-retry-backoff",
+      "owns": [
+        "server/jobsIndex.ts",
+        "server/jobsIndex.test.ts",
+        "e2e/jobs-index.e2e.ts",
+        "docs/plans/JOBS-index-deadlock-retry-backoff.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-636 CEO review (D-547, D-520, D-434, D-085): PR #3433 FIRSTVISIT-email-steps-release e2e journeys attempt 1 failed e2e/jobs-index.e2e.ts:328 in 19.1s: sweep(context) returned processed 5, added 2, failed 1 with firstError Failed query: select count(*) from operationalActivityLogs FORCE INDEX (operational_activity_action_idx) where action/outcome/createdAt between 2031-03-01 and 2031-03-02 for update, params jobs_index.source_added,success,...; same code passed full e2e on main runs 50418913164 and 50420521200 and passed rerun attempt 2 of the same head a5927de15 (success). server/jobsIndex.ts:269-281 registerSource retries isDuplicateKeyError||isRolledBackLockError only while attempt < 2 (three total) with no delay/jitter; countIndexAdditions (:226-234, lock true) runs SELECT count(*) ... FORCE INDEX (operational_activity_action_idx) ... FOR UPDATE; createJobsIndexSweep (server/jobsIndexSweep.ts:351,498) runs JOBS_INDEX_CONCURRENCY = 3 (shared/jobsIndex.ts:23) admissions concurrently and each locks the same action gap before its audit insert, so a 3-way collision can exhaust the immediate retries. Existing coverage tests one deadlock then success (server/jobsIndex.test.ts:405-430) and a 3-way race with cap 1 (e2e/jobs-index.e2e.ts:115), not three distinct admissions with room (:328). Fix: add bounded jittered backoff (for example 4-5 total attempts with 10-80ms jitter) or an equally bounded deterministic serialization for rolled-back lock errors (errno 1213/1205 including nested causes), keep duplicate-key retry bounded, preserve daily cap, atomic admission and returned outcomes; keep JOBS_INDEX_CONCURRENCY, limits, seed, predicates and schema unchanged; red-first server/jobsIndex.test.ts: three consecutive deadlocks then success adds once, exhaustion after final attempt rethrows, existing cases stay green; prove e2e/jobs-index.e2e.ts:328 strictly ({processed:5, added:3, failed:0}) over at least 3 runs. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal change; never weaken the test expectation."
     }
   ]
 }
