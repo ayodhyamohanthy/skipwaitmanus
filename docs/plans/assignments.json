@@ -27075,7 +27075,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-confirm-referred.md",
       "syncedTo": "D-630",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27408,6 +27408,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-704 CEO review (D-515 stand-in, D-064 supply focus; D-018, D-593, D-610, D-153): buildFlowBaseline accumulates waitingByDomain from every pending unassigned request without operatorDomains(), so demand and coverage.waitingAsks count operator domains (skipwait.me, reviewer.skipwait.me, admin mailbox); computeCoverageGaps (shared/flowBaseline.ts:176-190) reports an operator-domain waiting request as an uncovered gap with verifiedCoverage 0 while countVerifiedCoverageByDomain excludes operator referrers. Fixture run on main 2f889486a: a pending skipwait.me request with one verified skipwait.me referrer gives demand [{companyDomain:skipwait.me,waitingAsks:1,oldestWaitingDays:2,verifiedReferrers:0}], coverage [], gaps [{companyDomain:skipwait.me,waitingRequests:1,verifiedCoverage:0}]; server/flowHealth.test.ts:80-90 pins reviewer.skipwait.me as a gap. Skip operator domains in waitingByDomain and computeCoverageGaps; keep weekly asks, outcomes, uncovered and all other metrics. Red-first server/flowBaseline.test.ts and server/flowHealth.test.ts. Shares server/flowBaseline.ts with ADMIN-north-star-pct. No schema, migration, API shape, copy, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-activation-signin-plane.md",
+      "syncedTo": "D-644",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-activation-signin-plane",
+      "title": "Admin activation funnel 'Signed in' counts referrer work-email code, password and passkey sign-ins as seeker sign-ins: count only seeker-plane events",
+      "lane": "admin-activation-signin-plane",
+      "branch": "agent/queue/admin-activation-signin-plane",
+      "owns": [
+        "shared/activationFunnel.ts",
+        "shared/activationFunnel.test.ts",
+        "docs/plans/ADMIN-activation-signin-plane.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-644 CEO review (money and funnel numbers; D-054, D-393, D-153): shared/activationFunnel.ts ACTIVATION_SIGN_IN_ACTIONS includes auth.work_email_code_verified and auth.password_sign_in/passkey_sign_in; parseMetadata (:101-112) drops metadata.plane (recorded by server/authEvents.ts:180-184) and buildActivationFunnel (:136-152) counts every successful event of those actions. Referrer sign-ins record plane referrer (otpLogin.ts:70-72, referrerPassword.ts:78-80, passkeyReferrer.ts:174); seeker sign-ins record plane seeker (passwordResponses.ts:151, seekerEmailCode.ts:61, passkeyLogin.ts:143, workosAuth.ts:626). The activation funnel is seeker activation (D-054); referrer sign-ins inflate sign_in and understate conversion to request sent. Parse plane; count only plane === seeker; other recorded planes never count; when plane is absent count only seeker-only actions (auth.social_sign_in, auth.seeker_email_code not check_email, auth.password_sign_up), never work_email_code_verified or ambiguous password/passkey without plane. Keep person key, action set, window, schema and other steps unchanged. Red-first shared/activationFunnel.test.ts; admin readback after deploy; no client, copy, API-shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
     }
   ]
 }

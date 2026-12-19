@@ -134,6 +134,20 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("never acts as a referrer");
   });
 
+  it("documents the agent confirm-referred route on the grant REST surface and the corrected acting sentence (D-443, D-630)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/confirm-referred"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/confirm-referred`");
+    expect(line).toContain("the confirm-referred route needs the `send` scope and follows the same rules as the person's own confirm");
+    expect(line).toContain("moves it to `intro_made` and stops the 5-day Referred clock");
+    expect(line).toContain("an idempotent retry reports a replay without a second event");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("only under that person's own live grant");
+    expect(acting).toContain("confirming the referral email on that person's accepted request");
+    expect(acting).toContain("never acts as a referrer");
+  });
+
   it("documents the live public location lookup and its explicit failure responses (D-443, D-628)", () => {
     const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
     expect(locationRead).toBeDefined();
