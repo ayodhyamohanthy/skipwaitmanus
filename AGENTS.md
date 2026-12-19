@@ -678,7 +678,7 @@ real-server/MySQL journey `e2e/pre-accept-question.e2e.ts` and 1280/390/320 capt
 `design/goal-ui/captures/pre-accept-question/PROOF.md`.
 
 ## Skippy (in-product assistant)
-The build brief, rules, step-by-step tests and proof, name decision and pre-launch checklist live in `docs/SKIPPY.md` (decisions D-136 to D-143, D-201 and D-540 in `docs/DECISIONS.md`, product summary in `docs/PRD.md`). Read it before touching anything named Skippy or Skippie. Code name Skippie; user-facing name Skippy. **D-540 (Dec 17 2026, SKIPPY-surface):** the D-201 gates passed (`OPS-ai-model-on` set `AI_MODEL=gpt-5.4-mini`, `OPS-ai-durable-caps`, `SKIPPY-fix`, and the `skippy` goal surface is released), so seeker Skippy is open to every signed-in seeker: `SKIPPIE_SEEKER_ENABLED=true` and `SKIPPIE_SEEKER_USER_IDS=all` in `wrangler.jsonc` vars, with `.env.example` blank and setting the switch false or removing it as the rollback (the API answers 404 and every entry hides). Explore, Ask, My referrals and the account menu show a real `/skippy` link only when `GET /api/skippie/access` returns `{ "available": true }` (D-153 zero dead links). `SKIPPIE_PURCHASE_ENABLED` stays off; money, privacy, identity, the sign-in rule and D-201's red-team rules are unchanged. Skippy work comes only from the picker; packets `docs/plans/SKIPPY-fix.md`, `docs/plans/SKIPPY-next.md` and `docs/plans/FIRSTVISIT-fixes.md` §2.29.
+The build brief, rules, step-by-step tests and proof, name decision and pre-launch checklist live in `docs/SKIPPY.md` (decisions D-136 to D-143, D-201 and D-540 in `docs/DECISIONS.md`, product summary in `docs/PRD.md`). Read it before touching anything named Skippy or Skippie. Code name Skippie; user-facing name Skippy. **D-540 (Dec 17 2026, SKIPPY-surface):** the D-201 gates passed (`OPS-ai-model-on` set `AI_MODEL=gpt-5.4-mini`, `OPS-ai-durable-caps`, `SKIPPY-fix`, and the `skippy` goal surface is released), so seeker Skippy is open to every signed-in seeker: `SKIPPIE_SEEKER_ENABLED=true` and `SKIPPIE_SEEKER_USER_IDS=all` in `wrangler.jsonc` vars, with `.env.example` blank and setting the switch false or removing it as the rollback (the API answers 404 and every entry hides). Explore, Ask, My referrals and the account menu show a real `/skippy` link only when `GET /api/skippie/access` returns `{ "available": true }` (D-153 zero dead links). `SKIPPIE_PURCHASE_ENABLED` stays off; money, privacy, identity, the sign-in rule and D-201's red-team rules are unchanged. Skippy work comes only from the picker; packets `docs/plans/SKIPPY-fix.md`, `docs/plans/SKIPPY-next.md` and `docs/plans/FIRSTVISIT-fixes.md` §2.29. **ADMIN-skippy-release (Dec 19 2026, D-619):** read-only admin Skippy and its low-risk approval cards are released: `SKIPPIE_ADMIN_ENABLED=true` in `wrangler.jsonc` vars, `.env.example` blank, and setting it false or removing it is the rollback (both `/api/admin/skippie/*` routes answer 404). `SKIPPIE_PURCHASE_ENABLED` stays off; no money card exists. Sandbox proof and captures: `docs/qa/admin-skippy.md` and `design/goal-ui/captures/admin-skippy/release-20261219/`.
 
 ## Claim-your-company (D-107, released)
 Free aggregate-only company dashboard, live behind `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM`: `"true"` in `wrangler.jsonc` vars and the Pages build env (`COMPANY-claim-release`, D-481); `.env.example` keeps both false, and setting both back to false is the rollback. No per-person data or account-role changes. Same-account, single-use email link. Current-month aggregates hidden below 3 referrers or answered asks. See docs/DECISIONS.md D-107. Sandbox proof, 1280/390 captures and the contract pin are in `design/goal-ui/captures/claim-company/release-20261216/PROOF.md` and `server/configContract.test.ts`.
@@ -736,12 +736,12 @@ logs. The manual `request-sharing` Live QA mode runs the D-393 demo-only enabled
 public landing -> work-email-code resolve -> accept -> owner revoke -> cleanup) once sharing is on;
 no delivery, charging, claim or notification path changes.
 
-## Seeker answer-time context (D-438, SEEKER-wait-backend; built behind the off switch)
+## Seeker answer-time context (D-438; released by SEEKER-wait-expectation)
 
-`COMPANY_RESPONSE_TIME_ENABLED = false` in `shared/companyResponseTime.ts`. While it is false,
-`GET /api/company-response-time` and `GET /api/admin/company-response-time` answer 404 before body
-parsing, identity or storage work, the client makes no optional read and renders nothing. The
-backend is in place for the release row: `server/companyResponseTimeSource.ts` reads one consistent
+`COMPANY_RESPONSE_TIME_ENABLED = true` in `shared/companyResponseTime.ts` (setting it `false` is the
+one-line rollback: `GET /api/company-response-time` and `GET /api/admin/company-response-time`
+answer 404 before body parsing, identity or storage work, the client makes no optional read and
+renders nothing). The backend: `server/companyResponseTimeSource.ts` reads one consistent
 read-only MySQL snapshot inside the 0166 reporting indexes, resolves directory domain aliases to one
 stable company, maps deciding accounts to canonical people and excludes sandbox, operator, admin and
 suspended accounts and operator companies through `isOutcomeCountsExcludedAccount` /
@@ -755,8 +755,11 @@ only: no request lifecycle, wallet, provider, document or notification path is c
 `server/companyResponseTimeSource.test.ts` and `server/companyResponseTimeRoutes.test.ts` (38 new
 tests), the unchanged pure builder suite (48), and `e2e/company-response-time.e2e.ts` on real MySQL
 (34 deterministic fictional requests, both privacy floors, canonical aliases, exact 90-day/72-hour/now
-boundaries, owner/admin isolation and zero lifecycle/money/notification delta). Rollback is the
-existing shared switch; the release row still owns the switch flip, signed-in journeys and captures.
+boundaries, owner/admin isolation and zero lifecycle/money/notification delta). Release proof:
+`e2e/company-response-time.e2e.ts` passed with the switch on (34 fictional requests, 31.5s), 9
+focused suites / 370 tests passed, and `design/goal-ui/captures/seeker-wait/` holds 21 fictional
+1280/390/320 captures (0 overflow, 0 clipped, 0 serious axe); `docs/qa/seeker-wait-expectation.md`
+records the proof and the remaining live acceptance. Rollback is the existing shared switch.
 
 ## Public proof (D-088, D-426 floors, PROOF-public; on)
 
@@ -866,3 +869,7 @@ Behind the existing `REFERRAL_PACKET_ENABLED = false` source switch (D-456, unch
 ## Preference-first routing (D-619, D-481, D-220; released by FIRSTVISIT-preference-routing-release)
 
 `REFERRER_PREFERENCE_ROUTING_ENABLED: "true"` in `wrangler.jsonc` vars only (`.env.example` stays `false`; the key is forwarded through `src/worker.ts`; setting it back to `false` is the one-line rollback: creation notifies everyone and waiting hand-off returns to most-remaining-capacity order). When on, creation notifies only verified employees whose saved `preferAreas`/`preferLevels` match the request's `jobFunction` and level band when any match, and notifies everyone as before when none match (no request becomes undeliverable); a blocked matching referrer is never notified and a reachable colleague receives it; the poster's 24 h first look (D-220) is unchanged; `tryDeliverWaitingAsk` sorts matching referrer candidates before remaining capacity and falls back to capacity order when none match. No paid priority: D-196/D-219 (7) stays unimplemented and unsold; no price, plan, money, legal, login, identity or dependency change. Proof: `server/db.preferenceRouting.test.ts` (12 flag-on tests), `server/configContract.test.ts` release pin and `docs/qa/firstvisit-preference-routing.md`; live verification and the 24 h Sentry watch follow the deploy.
+
+## Admin unmatched work domains (D-101, released by ADMIN-unmatched-domains-release)
+
+`UNMATCHED_DOMAINS_ENABLED: "true"` in `wrangler.jsonc` vars (`.env.example` stays blank; the key is forwarded through `src/worker.ts`; setting it back to `false` or removing it is the one-line rollback: the route answers 404 and the panel renders nothing). The admin-only `GET /api/admin/companies/unmatched-domains` on `/admin/flow-health` (`UnmatchedCompanyDomains`) lists verified work domains that no company owns, each once, with only the domain, verified-referrer count and first-verified date — no ids, names or emails; a suggested company whose suffix matches is a reason to check, never proof. Non-admins get 401/403 before any read; the off switch answers 404. Attaching is an explicit `PATCH /api/admin/companies/:id` with `{ addDomains: [domain] }` only, maps the domain once and removes the row on reload (duplicate 409, unknown company 404). Proof: `docs/qa/unmatched-domains.md`, `design/goal-ui/captures/unmatched-domains/`, `server/companyDirectoryRoutes.test.ts`, `server/unmatchedWorkDomains.test.ts` and `client/src/pages/goal/admin-ops/unmatchedCompanyDomains.test.tsx`.
