@@ -110,6 +110,8 @@ const companyFilterInputSchema = z.union([
 export const jobsResultsQuerySchema = z.strictObject({
   q: z.string().trim().max(SEARCH_QUERY_MAX).default(""),
   location: z.string().trim().max(200).optional().transform(value => value || undefined),
+  /** D-441: rank jobs in this place first without filtering the rest out (the /explore search box). */
+  loc: z.string().trim().max(200).transform(value => value || undefined).optional(),
   company: companyFilterInputSchema.optional(),
   workMode: workModeSchema.optional(),
   level: z.union([jobLevelSchema, levelKeySchema.transform(Number).pipe(jobLevelSchema)]).optional(),
