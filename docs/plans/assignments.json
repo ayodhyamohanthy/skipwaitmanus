@@ -29277,6 +29277,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-776 CEO review (D-515 stand-in, seeker journey search/request/pay; D-010, D-457, D-437, D-367, D-219, D-494, D-434, D-200, D-085): live 20 Dec 2026 on web 86a2fcbe7, API 106450a5e, signed out at 390 and 1280 on /plans, pressing Claim Mid to Senior navigates to https://skipwait.me/sign-in?returnTo=%2Fplans (no plan in the target); Claim Early to Mid on /plans?offer=early-bird navigates to https://skipwait.me/sign-in?returnTo=%2Fplans%3Foffer%3Dearly-bird (offer query kept, plan lost); GET /api/chargebee/banded/offer answers onSale true, memberPlan null, early_to_mid 500, mid_to_senior 250, senior_to_executive byApplication 100; the sign-in return lands on /plans, which shows the same Claim buttons and starts no checkout. Code: bandedSales.ts:133 calls input.openSignIn() with no returnTo when signed out (type at :111 takes no options; 401 branch at :159 does the same); auth.tsx:83-88 openSignIn falls back to window.location.href; shared/authReturnTo.ts:47-50 keeps same-origin path and query; PlansV2Connected.tsx:16-24 reads no claim marker; PlansV2.tsx:92 renders BandedPlanAction from the offer only; contrast /jobs alert action passes returnTo=/jobs?q=engineer&location=India. Fix: widen openSignIn to accept returnTo; buyPlan (signed out or 401) passes claimReturnTo(window.location.href, planId) (valid PlanFamilyId only, same-origin /plans, keeps offer and role, adds claim=<planId>); PlansV2Connected resumes the plan's hosted checkout once when signed in, offer ready and onSale, memberPlan null, plan buyable with places left, strips claim with history.replaceState before the POST; malformed/off-sale/cap-full/by-application/member/referrer claims strip with no POST and no loop; loading waits and decides once. Packet docs/plans/PLANS-claim-signin-return.md."
+    },
+    {
+      "id": "AGENT-mcp-llms-truth",
+      "title": "The public MCP how_it_works says no agent acting API is open while /llms.txt documents the live OAuth grant surface, and llms.txt still says referrers sign in only by one-time code and names grant scopes read, draft and send: make the agent-facing facts true (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-mcp-llms-truth.md",
+      "tier": 2,
+      "lane": "agent-mcp-llms-truth",
+      "branch": "agent/queue/agent-mcp-llms-truth",
+      "status": "todo",
+      "syncedTo": "D-780",
+      "dependsOn": [],
+      "owns": [
+        "server/publicMcp.ts",
+        "server/publicMcp.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "server/oauthRoutes.ts",
+        "server/oauthRoutes.test.ts",
+        "docs/plans/AGENT-mcp-llms-truth.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-780 CEO review (D-443, D-153, D-178, D-444, D-494, D-408, D-406, D-030, D-141, D-434, D-085): live 20 Dec 2026 (main 187afcc59, web c4fc4ce79, API 367d3d4c1), POST /api/mcp/public tools/call how_it_works answers assistants: 'This public server only reads. Acting for a person (sending, withdrawing or paying) happens only inside that person's own signed-in account. A public agent API for acting is not open yet.' and steps[1] 'Sign in (email or a social sign-in) and send one private request'; GET /llms.txt line 9 says 'Employees (\"referrers\") sign in only with a one-time code sent to their work email. Referring is free.' and line 67 says 'A grant has scopes (read, draft and send)'; live /sign-in?intent=referrer (1280/390 rendered) offers Use a passkey, Send sign-in code and Sign in with password instead; live /.well-known/oauth-authorization-server and /.well-known/oauth-protected-resource answer scopes_supported ['read','draft'] and POST /api/oauth/token scope 'read draft'. Code on main 187afcc59: server/publicMcp.ts:101-115 (HOW_IT_WORKS.assistants is the retired D-178/D-444 sentence; INSTRUCTIONS line 101); server/publicMcp.test.ts:304 pins 'only inside that person's own signed-in account'; scripts/llmsTxt.test.ts:57-65 requires llms.txt NOT contain that retired sentence; client/public/llms.txt:9 (one-time code only), :67 (read, draft and send); shared/seekerAgents.ts:28 AGENT_SCOPES = [lookup,draft,send], :75-80 createAgentGrantInputSchema; server/seekerAgentRoutes.ts:2111-2127; server/seekerAgentDeps.ts:187-212 (createOAuthAgentGrant canSend false); server/oauthRoutes.ts:55,60,136 (scopes_supported read/draft; token scope read draft). Fix: rewrite HOW_IT_WORKS.assistants/steps[1]/INSTRUCTIONS in server/publicMcp.ts to the live grant acting surface, the real seeker sign-in ways and /llms.txt as the source; replace server/publicMcp.test.ts:304 pin with live-surface pins; fix client/public/llms.txt line 9 to the founder-locked referrer sign-in rule (work email only: one-time code + one-click link, work-email passkey, work-email password from the second sign-in; never personal email/social; D-030/D-406/D-408/D-494) and line 67 to lookup, draft and send (OAuth-connected grants start lookup+draft; personal keys at /agents can include send); make server/oauthRoutes.ts metadata scopes_supported [lookup,draft] and token scope lookup draft; red-first tests in server/publicMcp.test.ts, scripts/llmsTxt.test.ts and server/oauthRoutes.test.ts. Shares client/public/llms.txt with the todo AGENT-ACT-data-export and AGENT-ACT-job-alerts rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or authorization change."
     }
   ]
 }
