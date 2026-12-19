@@ -238,6 +238,9 @@ const TRAILING_IN_OFFICE = /\s*[-–—]?\s*\bin[\s-]?office\s*$/i;
 // suffix, not a place; a label that is only an office word or "Multiple Locations" names no place.
 const TRAILING_OFFICE_SUFFIX = /(?:^|[\s\-–—]+)(?:office(?:\s+optional)?|hq|headquarters)\s*$/i;
 const NO_PLACE_OFFICE_LABEL = /^(?:office(?:\s+location)?|hq|headquarters|multiple\s+locations)$/i;
+// JOBS-1930-location-apac-uganda (D-741): a bare region code (AMER, EMEA, NAMER, S.AMER, APAC, LATAM) names
+// no place; it is dropped as a label, never offered as a place in the Location filter.
+const REGION_CODE_LABEL = /^(?:AMER|APAC|EMEA|LATAM|NAMER|S\.AMER)$/i;
 
 /** Strip a trailing office/HQ word and collapse a repeated "X - X" label left behind ("Singapore - Singapore Office"). */
 function stripOfficeSuffix(value: string): string {
@@ -420,7 +423,7 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     if (!segment) continue;
     const commaParts = splitTopLevel(segment, "comma")
       .map(stripOfficeSuffix)
-      .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part));
+      .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part));
     if (commaParts.length === 0) continue;
     if (qualifierRemoved) {
       rawParts.push(...commaParts);
@@ -452,7 +455,7 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     .filter(Boolean)
     .map(part => part.replace(TRAILING_IN_OFFICE, "").trim())
     .map(stripOfficeSuffix)
-    .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part))
+    .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part))
     .map(canonicalOfficeLocation);
   return { locations: Array.from(new Set(parts)), workMode };
 }
