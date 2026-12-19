@@ -1,6 +1,6 @@
 # REFER-queue-signin-intent: the referral queue keeps the referrer work-email sign-in
 
-Status: registered by CEO review D-707 (D-085, D-434) from the live referrer journey review, 2026-12-19.
+Status: registered by CEO review D-708 (D-085, D-434) from the live referrer journey review, 2026-12-19.
 Focus: the referrer journey (sign-in, review, accept) on desktop and phone, starting at the referral queue.
 
 ## Finding (live, 19 Dec 2026; live web and API `e57f015d5957204503d55dc3de16c2491cfe1bec`)

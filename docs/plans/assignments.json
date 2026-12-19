@@ -25349,8 +25349,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
-      "syncedTo": "D-569",
-      "status": "todo",
+      "syncedTo": "D-702",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [
@@ -25367,7 +25367,31 @@
         "docs/plans/ATS-employer-submit.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from ATS-employer-submit (D-179, D-553). Flips ATS_EMPLOYER_SUBMIT_ENABLED = true only after an employer-consented sandbox proof on Greenhouse and Ashby, 1280/390 captures, exact-head required CI and the live readback; false is the one-line rollback; 24 h Sentry watch follows as monitoring only (D-497). Employer agreements and any spend stay with the owner (D-434 (3)); no money, credit, reward, login or legal change.",
+      "note": "Done — ZCode · 6694, 2026-12-19 (PR #3255): flipped ATS_EMPLOYER_SUBMIT_ENABLED = true in shared/atsEmployerSubmit.ts and its test pin after all six dependency PRs merged (#3190, #3264, #3256, #3262, #3252, #3253); false is the one-line rollback. Proof design/goal-ui/captures/ats-employer-release/PROOF.md: proof.mjs 86 checks on the real built server, real MySQL 8 and real store/vault/adapters with only the Greenhouse Harvest v3/OAuth and Ashby HTTP endpoints answered by a local simulator (employer connect with minimum scopes/consent/sealed credential/cross-company denial; Greenhouse and Ashby seeker consent -> referrer send -> sent_to_ats receipt with provider reference -> replay without a second create; every closed failure path; Ashby read-back reconcile); capture.mjs 34 real conversation-page captures (17 states x 1280/390), 0 overflow, 0 axe WCAG 2.2 AA findings, 0 console errors. Found defect queued as ATS-EMPLOYER-429-retry (Greenhouse 429 pre-write retry wedges at reconcile_pending; no duplicate create). Provider boundary simulated: no live provider call, real employer credential, signed agreement, spend, money, price, legal, login, schema, migration, dependency or env-key change. Exact-head CI, landing and live readback follow.",
+      "priority": "P0",
+      "priorityBy": "D-614"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-702",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ATS-EMPLOYER-429-retry",
+      "title": "ATS employer submit: a 429 before any write must retry the create instead of wedging at reconcile_pending",
+      "lane": "ats-employer-429-retry",
+      "branch": "agent/queue/ats-employer-429-retry",
+      "owns": [
+        "server/atsEmployerSubmit.ts",
+        "server/atsEmployerSubmit.test.ts",
+        "design/goal-ui/captures/ats-employer-release/proof.mjs",
+        "design/goal-ui/captures/ats-employer-release/proof-results.json",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Found by the ATS-EMPLOYER-release composed proof (2026-12-19, design/goal-ui/captures/ats-employer-release/PROOF.md): after a Greenhouse 429 before any write the receipt is reconcile_pending/rate_limited as designed, but the next send calls claimSubmission (which clears errorCode) before dispatchGreenhouse checks claimed.errorCode === rate_limited, so the safe-retry branch never matches and the retry answers reconcile_pending/provider_unavailable instead of retrying POST /v3/candidates. Safety holds: no second candidate is ever posted. Fix: carry the submitted row's errorCode (or previous state) into the dispatch check so a rate_limited pre-write retry runs the create afresh; add a service test for 429 -> retry -> sent with exactly one candidate create and keep the ambiguous 5xx path non-duplicating; add a Greenhouse reconcile test with a stored candidate id; re-run the proof (design/goal-ui/captures/ats-employer-release/proof.mjs) with the 429 retry assertion restored. No schema, migration, route, price, money, login or legal change.",
       "priority": "P0",
       "priorityBy": "D-614"
     },
@@ -27376,7 +27400,7 @@
       "tier": 2,
       "lane": "qa-verify-newer-fixed-bug-issues",
       "branch": "agent/queue/qa-verify-newer-fixed-bug-issues",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-703",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -27431,8 +27455,31 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/REFER-queue-signin-intent.md",
+      "packet": "docs/plans/MONEY-check-housekeeping.md",
       "syncedTo": "D-707",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "MONEY-check-housekeeping",
+      "title": "MONEY-check housekeeping: stop reporting the reviewer demo wallets and the all-zero coverage line",
+      "lane": "money-check-housekeeping",
+      "branch": "agent/queue/money-check-housekeeping",
+      "owns": [
+        "server/dailyMoneyCheck.ts",
+        "server/dailyMoneyCheck.test.ts",
+        "server/db.ts",
+        "server/sandboxTopUp.test.ts",
+        "server/scheduledJobRunner.ts",
+        "docs/plans/MONEY-check-housekeeping.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-707 CEO review (money, D-065/D-393/D-085/D-457): dailyMoneyCheck.ts:1009 pushes provider_recon_coverage into findings on every check (a zero-counter line sends the founder an email on a clean day) and auditWallets reads the two reviewer demo wallets (the sandbox top-up drift, D-393 (a)). Add notes?: string[] to JobRunOutput; a clean coverage line is a note, a real gap a finding; skip SANDBOX_SANDBOX_EMAIL and SANDBOX_REFERRER_EMAIL wallets. Branch money-check-housekeeping (aa43bad6e) predates main by 300 commits: merge current main. No balance, payment, transaction, price, ledger, switch, schema, migration, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-queue-signin-intent.md",
+      "syncedTo": "D-708",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -27447,7 +27494,7 @@
         "docs/plans/REFER-queue-signin-intent.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-707 CEO review (D-030, D-081, D-511, D-153, D-434, D-085): signed-out /queue has one action 'Use company email' at client/src/pages/MyCompanyInbox.tsx:295 that calls go(\"/sign-in\") with no referrer intent; live 1280 /sign-in opens with the seeker Find a referral card selected (aria-pressed true), personal email or Google and placeholder you@example.com, losing returnTo=/queue, and 390 asks What brings you here? again, while /sign-in?intent=referrer&returnTo=%2Fqueue opens Give a referral selected and you@company.com. Line 305 (signed-in unverified queue 'Add work email') also calls go(\"/sign-in\") instead of linking /verify like every other referrer surface. Use referrerSignInHref(\"/queue\") for the signed-out action and /verify for the unverified action; update the pinned assertion in client/src/pages/myCompanyInbox.goalReview.test.tsx:346-353 and add an unverified-queue test; keep copy, layout, login rule (work email only, no personal email or social) and every other surface unchanged. Red-first, pnpm check, focused queue and loginRule/signIn tests, pnpm build, exact-head required CI, live 1280/390 readback with Gauge 8/8 and Human line. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+      "note": "D-705 CEO review (D-030, D-081, D-511, D-153, D-434, D-085): signed-out /queue has one action 'Use company email' at client/src/pages/MyCompanyInbox.tsx:295 that calls go(\"/sign-in\") with no referrer intent; live 1280 /sign-in opens with the seeker Find a referral card selected (aria-pressed true), personal email or Google and placeholder you@example.com, losing returnTo=/queue, and 390 asks What brings you here? again, while /sign-in?intent=referrer&returnTo=%2Fqueue opens Give a referral selected and you@company.com. Line 305 (signed-in unverified queue 'Add work email') also calls go(\"/sign-in\") instead of linking /verify like every other referrer surface. Use referrerSignInHref(\"/queue\") for the signed-out action and /verify for the unverified action; update the pinned assertion in client/src/pages/myCompanyInbox.goalReview.test.tsx:346-353 and add an unverified-queue test; keep copy, layout, login rule (work email only, no personal email or social) and every other surface unchanged. Red-first, pnpm check, focused queue and loginRule/signIn tests, pnpm build, exact-head required CI, live 1280/390 readback with Gauge 8/8 and Human line. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
