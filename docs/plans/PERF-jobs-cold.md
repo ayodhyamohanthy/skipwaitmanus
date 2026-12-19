@@ -90,3 +90,4 @@ Owns: `functions/api/[[path]].ts`, `server/edgeJobsCache.test.ts`,
 - 19 Dec 2026: registered by CEO review D-751 (Claude Code · 8972) under D-200; docs-only
   carrier. The fixes already sit on the three open PRs; this row is their queue order,
   landing and live proof.
+- PERF-jobs-cold: owns widened — DeepSeek V4.1 Flash 1214 · b0f0 — 2026-12-19 — added `client/src/pages/explore.test.tsx`, `client/src/components/shellParts.goal.test.tsx` and `client/src/components/accountMenu.test.tsx` to owns: the company-page single fetch and the after-first-paint notification read change the timing these existing tests assert, so the landing PR must update them; no runtime change.
