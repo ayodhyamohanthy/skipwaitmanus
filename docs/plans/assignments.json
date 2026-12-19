@@ -27887,6 +27887,33 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-725 CEO review (D-443, D-427, D-507, D-178, D-141, D-434, D-085): live API cf8a46954 with a well-formed unknown swa_ key answers 401 This agent key is not valid on GET /api/agent/v1/requests, 401 sign_in_required on GET /api/company-referrals/1/share-link/preview, GET /api/company-referrals/1/share-link, POST /api/company-referrals/1/share-link and POST /api/company-referrals/1/share-link/revoke (with Origin https://skipwait.me), and 404 Not found on GET/POST /api/agent/v1/requests/1/share-link and POST /api/agent/v1/requests/1/share-link/revoke. shared/requestSharing.ts:4 has REQUEST_SHARING_ENABLED = true, :87-97 the strict create input (operationId, publicationDigest) and response (created with url/expiresAt, or already_created), :99-105 owner metadata, :106-107 strict empty revoke input and { revoked }, :117-125 the closed error union including weekly_link_cap with nextSlotAt. server/requestShareRoutes.ts:143,158,173,205 are session-only (signedInUserId at :127-141), :72-86 the early gate, :104-114 the error mapping with Retry-After. server/requestShareStore.ts:197,206,276,311 are preview, create, metadata and revoke taking { userId, requestId }. Add GET /api/agent/v1/requests/:requestId/share-link/preview, GET /api/agent/v1/requests/:requestId/share-link, POST /api/agent/v1/requests/:requestId/share-link and POST /api/agent/v1/requests/:requestId/share-link/revoke behind the existing agent switch, agentGuard and REQUEST_SHARING_ENABLED; preview/metadata for any live grant, create/revoke need the send scope (403 AGENT_ERROR.shareLinkScope); call the same requestShareStore methods with userId: grant.userId through new optional deps in server/seekerAgentDeps.ts; map RequestShareStoreError to its own status and closed body (weekly_link_cap 429 with Retry-After), 400 malformed input, 404 missing/foreign, 503 unavailable; one audit event per call naming only the request id; list the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-paged-location.md",
+      "syncedTo": "D-728",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "EXPLORE-paged-location",
+      "title": "The /explore paged search results drop the D-441 location split and show the worldwide count as the location count: /explore?q=dev says 11,565 jobs match while /jobs?q=dev&location=India says 505, and /explore?q=welder shows 36 jobs with no no-jobs-at-location line",
+      "lane": "explore-paged-location",
+      "branch": "agent/queue/explore-paged-location",
+      "owns": [
+        "client/src/pages/explore/SearchJobsPaged.tsx",
+        "client/src/pages/explore/SearchJobList.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore/SearchJobsPaged.test.tsx",
+        "shared/jobsResults.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "docs/plans/EXPLORE-paged-location.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-728 CEO review (D-441, D-153, D-720, D-639, D-434, D-085): live web/API 3665fafca signed-out 1280 and 390 /explore?q=dev (location India) shows 11,565 jobs match this search with pages 1 2 3 ... 232 and heading Matching jobs, while the See all jobs link /jobs?q=dev&location=India shows 505 jobs match this search; /explore?q=welder shows 36 jobs match this search with Matching jobs Welder SpaceX McGregor TX and no No matching jobs in India right now line, while /explore?q=plumber (6 matches) shows it (SearchJobsPaged.tsx:30-38 passes location undefined and loc, :60 prints worldwide data.total, :62 renders one JobList bypassing LocatedJobs; UniversalSearchResults.tsx:92-106 uses it for every job-title search with 20+ matches; SearchJobList.tsx:34-45 LocatedJobs splits locationMatch and prints the no-jobs line; shared/jobsResults.ts:112-114 loc is a ranking hint and location is the strict filter; server/jobExplorerStore.ts:166-172,411-414 uses loc only in pageOrderBy so total is worldwide). Restore D-441 location split and No matching jobs in <place> right now. Here are jobs in other locations. in the paged results and make the count truthful (location-filtered count beside or instead of the worldwide total), keeping the first-20 fallback, alert, See all jobs link, Ask drawer and pager; if a server field is needed add it to shared/jobsResults.ts and server/jobExplorerStore.ts with route and store tests. Shares SearchJobsPaged.tsx, UniversalSearchResults.tsx, universalSearch.test.tsx and SearchJobsPaged.test.tsx with EXPLORE-pager-url (PR #3538 open); merge main and keep both changes. No schema, migration, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
