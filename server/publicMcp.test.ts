@@ -227,6 +227,11 @@ describe("public MCP protocol", () => {
     expect(init.headers["cache-control"]).toBe("no-store");
     expect(init.body.result).toMatchObject({ serverInfo: { name: "skipwait-public" }, capabilities: { tools: {} } });
     expect(init.body.result.instructions).toContain("Nothing here sends, spends or signs anyone in");
+    // D-780: the read-only promise stays, and acting points at the person's own live grant.
+    expect(init.body.result.instructions).toContain("only under that person's own live grant");
+    expect(init.body.result.instructions).toContain("https://skipwait.me/llms.txt");
+    expect(init.body.result.instructions).not.toContain("not open yet");
+    expect(init.body.result.instructions).not.toContain("only inside that person's own signed-in account");
     const list = await rpc(app, "tools/list");
     const tools = list.body.result.tools as Array<{ name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }>;
     expect(tools.map(tool => tool.name)).toEqual(["search_referrals", "get_company", "how_it_works"]);
@@ -296,13 +301,31 @@ describe("public MCP tools", () => {
     expect(deps.getCompany).not.toHaveBeenCalled();
   });
 
-  it("how_it_works states privacy, cost location and the agent limits, with no price", async () => {
+  it("how_it_works states privacy, cost location and the live grant acting surface, with no price (D-780)", async () => {
     const { app } = appWith();
     const text = (await call(app, "how_it_works")).text;
+    const body = JSON.parse(text);
     expect(text).toContain("stay hidden until an employee accepts");
     expect(text).toContain("https://skipwait.me/pricing");
-    expect(text).toContain("only inside that person's own signed-in account");
+    expect(text).toContain("No referral or interview is guaranteed.");
     expect(text).not.toMatch(/₹|Rs\.?\s?\d|\$\s?\d/);
+    // D-780: the public MCP must not say acting is closed; it points at the live grant surface.
+    expect(text).not.toContain("not open yet");
+    expect(text).not.toContain("only inside that person's own signed-in account");
+    expect(body.assistants).toContain("only under that person's own live grant");
+    expect(body.assistants).toContain("OAuth 2.0 authorization code + PKCE");
+    expect(body.assistants).toContain("/connect-assistant");
+    expect(body.assistants).toContain("POST https://skipwait.me/api/mcp");
+    expect(body.assistants).toContain("/api/agent/v1/*");
+    expect(body.assistants).toContain("approval by default");
+    expect(body.assistants).toContain("auto-send inside the grant's limits");
+    expect(body.assistants).toContain("never as a referrer");
+    expect(body.assistants).toContain("https://skipwait.me/llms.txt");
+    // D-780: the seeker sign-in step names the real ways in.
+    expect(body.steps[1]).toContain("email");
+    expect(body.steps[1]).toContain("one-click link and code");
+    expect(body.steps[1]).toContain("password");
+    expect(body.steps[1]).toContain("social");
   });
 
   it("a failing data source becomes a plain tool error, never a stack trace", async () => {

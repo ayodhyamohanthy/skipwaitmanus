@@ -64,6 +64,27 @@ describe("llms.txt (D-443)", () => {
     expect(text).not.toContain("only inside that person's own signed-in account");
   });
 
+  it("states the founder-locked referrer sign-in rule and the real grant scope names (D-780)", () => {
+    const referrer = text.split("\n").find(entry => entry.includes('Employees ("referrers")'));
+    expect(referrer).toBeDefined();
+    expect(referrer).toContain("sign in only with their work email");
+    expect(referrer).toContain("one-time code");
+    expect(referrer).toContain("one-click sign-in link");
+    expect(referrer).toContain("work-email passkey");
+    expect(referrer).toContain("work-email password set after the first sign-in");
+    expect(referrer).toContain("never a personal email or a social login");
+    expect(referrer).toContain("Referring is free");
+    expect(text).not.toContain("sign in only with a one-time code sent to their work email");
+    const grant = text.split("\n").find(entry => entry.includes("A grant has scopes"));
+    expect(grant).toBeDefined();
+    expect(grant).toContain("`lookup`, `draft` and `send`");
+    expect(grant).toContain("OAuth-connected assistant starts with `lookup` and `draft`");
+    expect(grant).toContain("personal grant key created under `/agents` can include `send`");
+    expect(grant).toContain("expiry (7 days by default, 30 at most)");
+    expect(grant).toContain("call caps and per-grant limits");
+    expect(text).not.toContain("read, draft and send");
+  });
+
   it("documents the agent withdraw route on the grant REST surface and the corrected acting sentence (D-443, D-620)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
