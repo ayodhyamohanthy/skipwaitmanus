@@ -18,6 +18,11 @@ vi.mock("@shared/reasonsCoach", async importOriginal => ({
   get REASONS_COACH_ENABLED() { return feature.enabled; },
 }));
 vi.mock("@/lib/sentry", () => ({ captureClientError: vi.fn() }));
+// SEEKER-wait-expectation (D-438) ships the answer-time switch on; these journeys keep the composer isolated from its optional read.
+vi.mock("@shared/companyResponseTime", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companyResponseTime")>(),
+  COMPANY_RESPONSE_TIME_ENABLED: false,
+}));
 
 const { go, searchState, authState, signIn } = vi.hoisted(() => ({
   go: vi.fn(),

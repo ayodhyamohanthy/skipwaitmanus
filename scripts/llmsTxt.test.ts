@@ -123,6 +123,17 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("saving, pausing/resuming or removing one needs the `draft` scope");
   });
 
+  it("documents the agent progress route on the grant REST surface and its scope and milestone rules (D-443, D-635)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/progress"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/progress`");
+    expect(line).toContain("The progress route needs the `send` scope and records the same milestone order and idempotency as the person's own conversation");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("only under that person's own live grant");
+    expect(acting).toContain("never acts as a referrer");
+  });
+
   it("documents the live public location lookup and its explicit failure responses (D-443, D-628)", () => {
     const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
     expect(locationRead).toBeDefined();
