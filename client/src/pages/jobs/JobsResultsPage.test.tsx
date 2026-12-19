@@ -393,3 +393,15 @@ describe("SEARCH-remote-prefix-query (D-772): a leading remote becomes the Remot
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("locDefault=1"))).toBe(true));
   });
 });
+
+describe("D-770 inline place split", () => {
+  it("applies the split to the search box, the Location filter and the URL", async () => {
+    respond(resultPage({ splitQuery: "Engineer", splitLocation: "Bengaluru" }));
+    mount();
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("location")).toBe("Bengaluru"));
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("q")).toBe("Engineer");
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("Engineer");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("Bengaluru");
+  });
+});
