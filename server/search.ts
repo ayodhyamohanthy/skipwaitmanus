@@ -33,6 +33,7 @@ import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
+import { createJobLinkCatalogJobLookup, type JobLinkCatalogLookupInput } from "./jobLinkCatalogLookup";
 import { loadJobPlaceResolver } from "./jobPlaces";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { captureServerError } from "./sentry";
@@ -244,6 +245,12 @@ export type UniversalSearchDeps = {
   catalogEnabled: () => boolean;
   /** JOBS-url-any: exact open catalog job on its canonical apply URL, when one exists. */
   findCatalogJobByUrl?: (canonicalUrl: string) => Promise<CatalogJobRow | undefined>;
+  /**
+   * SEARCH-board-job-link (D-763): the open catalog row for a permitted board job URL by
+   * (provider, boardToken, externalId) — the lookup the preview route uses. Absent, the exact
+   * applyUrl match and the posting read decide as before.
+   */
+  findCatalogJobByBoard?: (input: JobLinkCatalogLookupInput) => Promise<CatalogJobCandidateRow | null>;
   /** JOBS-url-any: read the single JobPosting on a permitted board's job URL or a company's own page. */
   readJobPosting?: (canonicalUrl: string) => Promise<JobPostingRead | undefined>;
   /** JOBS-url-any: queue a permitted board for jobs-index admission (best effort; never fails the answer). */
@@ -456,6 +463,20 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       if (deps.findCatalogJobByUrl && deps.catalogEnabled()) {
         try {
           exact = await deps.findCatalogJobByUrl(canonicalUrl);
+        } catch (error) {
+          catalogState = "unavailable";
+          if (!(error instanceof SearchRecoveryError && error.reported)) {
+            reportSearchFailure(error instanceof SearchRecoveryError ? error.failure : "catalog_read");
+          }
+        }
+      }
+      // SEARCH-board-job-link (D-763): a permitted board job URL with a provider, board token and job id
+      // answers from the open catalog row by that identity (the lookup the preview route uses) before the
+      // posting read, which a board's cross-site redirect defeats. The exact applyUrl match stays first.
+      if (!exact && catalogState === "ok" && board?.isJobUrl && board.externalId && deps.findCatalogJobByBoard) {
+        try {
+          const row = await deps.findCatalogJobByBoard({ provider: board.provider, boardToken: board.boardToken, externalId: board.externalId });
+          if (row) [exact] = createCatalogRowValidator().validate([row]);
         } catch (error) {
           catalogState = "unavailable";
           if (!(error instanceof SearchRecoveryError && error.reported)) {
@@ -1211,6 +1232,7 @@ export function createUniversalSearchDeps(resolveEmployerDomainFromTargetUrl: (u
     searchJobsPage: searchCatalogJobPage,
     catalogEnabled: () => JOB_CATALOG_ENABLED,
     findCatalogJobByUrl: findCatalogJobByApplyUrl,
+    findCatalogJobByBoard: createJobLinkCatalogJobLookup(),
     readJobPosting: readJobPostingFromPage,
     queueJobBoard: queueJobBoardForIndex,
   };

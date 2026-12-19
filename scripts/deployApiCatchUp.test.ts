@@ -33,6 +33,16 @@ describe("the owed-deploy decision", () => {
   it.each(["refused", "replaced", "success", "none"])("deploys after a newest finished run that is %s", newestFinished => {
     expect(decideApiCatchUp({ ...base, newestFinished })).toMatchObject({ deploy: true });
   });
+  it("skips inside the ten-minute deploy window, so a burst of merges is one container restart", () => {
+    const now = Date.parse("2026-12-19T18:00:00Z");
+    const lastDeployCompletedAt = new Date(now - 3 * 60_000).toISOString();
+    expect(decideApiCatchUp({ ...base, now, lastDeployCompletedAt })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/finished 3 min ago/) });
+  });
+  it("deploys again once the window has passed", () => {
+    const now = Date.parse("2026-12-19T18:00:00Z");
+    const lastDeployCompletedAt = new Date(now - 11 * 60_000).toISOString();
+    expect(decideApiCatchUp({ ...base, now, lastDeployCompletedAt })).toMatchObject({ deploy: true });
+  });
   it.each([
     [{ ciConclusion: "failure" }, /concluded failure/],
     [{ ciConclusion: "cancelled" }, /concluded cancelled/],
