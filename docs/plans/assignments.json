@@ -19948,8 +19948,8 @@
       "tier": 1,
       "lane": "group-release",
       "branch": "agent/queue/group-release",
-      "status": "todo",
-      "syncedTo": "D-542",
+      "status": "owner",
+      "syncedTo": "D-759",
       "dependsOn": [
         "GROUP-qa",
         "GROUP-terms",
