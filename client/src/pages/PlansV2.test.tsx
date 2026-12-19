@@ -7,7 +7,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { planCatalogResponse } from "@shared/billingCatalog";
-import { BAND_LEVELS, LEVEL_DISPLAY_NAME, PLAN_FAMILY } from "@shared/planFamily";
+import { BAND_LEVELS, LEVEL_DISPLAY_NAME, PLAN_FAMILY, planFeeMinor } from "@shared/planFamily";
+import { money } from "@/components/plans/format";
 import PlansV2 from "./PlansV2";
 import PlansV2Connected from "./PlansV2Connected";
 
@@ -92,27 +93,27 @@ describe("PlansV2 frozen banded render", () => {
   });
 });
 
-describe("PlansV2 on a phone (BUG-1760, D-414 rules 1 and 5)", () => {
-  it("shows one plan at a time, the recommended one first, and switches with the plan picker", () => {
+describe("PlansV2 on a phone: every price in one glimpse (owner, Dec 19 2026)", () => {
+  it("shows all four plan prices together without a plan picker", () => {
     render(<PlansV2 book="INR" />);
-    const picker = screen.getByRole("group", { name: "Show plan" });
-    const radios = screen.getAllByRole("radio");
-    expect(radios.map(radio => (radio as HTMLInputElement).value)).toEqual(PLAN_FAMILY.map(plan => plan.id));
-    expect(picker.className).toContain("gdesk:hidden");
-    const hidden = () => PLAN_FAMILY.filter(plan => screen.getByRole("region", { name: plan.label }).className.includes("max-gdesk:hidden")).map(plan => plan.id);
-    expect((screen.getByRole("radio", { name: "Mid to Senior" }) as HTMLInputElement).checked).toBe(true);
-    expect(hidden()).toEqual(["early_to_mid", "senior_to_executive"]);
-    fireEvent.click(screen.getByRole("radio", { name: "Early to Mid" }));
-    expect(hidden()).toEqual(["mid_to_senior", "senior_to_executive"]);
+    expect(screen.queryByRole("group", { name: "Show plan" })).toBeNull();
+    expect(screen.queryAllByRole("radio")).toEqual([]);
+    for (const plan of PLAN_FAMILY) {
+      const card = screen.getByRole("region", { name: plan.label });
+      expect(card.className).not.toContain("max-gdesk:hidden");
+      expect(card.textContent).toContain(money(planFeeMinor(plan.id, "INR"), "INR"));
+    }
+    expect(screen.getByRole("region", { name: "Free" }).textContent).toContain("₹0");
+    expect(screen.getByRole("region", { name: "Extra referrals" }).textContent).toContain("₹49");
   });
 
-  it("puts each card's price and action right under its name on a phone, details after", () => {
+  it("keeps each card's price, action and details together", () => {
     render(<PlansV2 book="INR" />);
     const card = screen.getByRole("region", { name: "Mid to Senior" });
-    const action = within(card).getByText("Checkout not switched on yet").closest("div.mt-auto");
-    expect(action?.className).toContain("max-gdesk:order-1");
-    expect(within(card).getByTestId("band-mid_to_senior").parentElement?.className).toContain("max-gdesk:order-2");
-    expect(within(card).getByRole("heading", { level: 2 }).className).toContain("max-gdesk:order-2");
+    expect(within(card).getByRole("heading", { level: 2 }).textContent).toBe("Mid to Senior");
+    expect(within(card).getByText("₹899")).toBeTruthy();
+    expect(within(card).getByText("Checkout not switched on yet")).toBeTruthy();
+    expect(within(card).getByTestId("band-mid_to_senior").textContent).toContain("Mid + Senior");
   });
 
   it("keeps every explanation line, word for word, behind 'How plans work' on a phone", () => {
@@ -204,7 +205,7 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     const terms = screen.getByRole("region", { name: "Beta early bird offer" }).querySelector("details");
     expect(terms?.open).toBe(false);
     expect(screen.getByRole("region", { name: "Beta early bird offer" }).textContent).toContain("A lapse ends the rate lock.");
-    expect(screen.getByRole("region", { name: "Free" }).className).toContain("max-gdesk:order-1");
+    expect(screen.getByRole("region", { name: "Free" })).toBeTruthy();
   });
 
   it("keeps all early-bird promotion off when disabled, including a carried offer link", () => {
@@ -260,7 +261,7 @@ describe("PlansV2 narrow desktop (FIRSTVISIT-speed-a11y §2.28)", () => {
   it("uses two columns from 641px until the 1024px four-column layout", () => {
     render(<PlansV2 book="INR" />);
     const planGrid = screen.getByRole("region", { name: "Free" }).parentElement;
-    expect(planGrid?.className).toContain("gdesk:grid-cols-2");
+    expect(planGrid?.className).toContain("grid-cols-2");
     expect(planGrid?.className).toContain("min-[1024px]:grid-cols-4");
     expect(planGrid?.className).not.toContain("gdesk:grid-cols-4");
     const topUpGrid = screen.getByRole("region", { name: "Extra referrals" }).querySelector("div.grid");
