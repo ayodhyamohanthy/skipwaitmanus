@@ -5,7 +5,7 @@
 | Task / tier | `ASK-drawer-refund-phone` / Tier 2 (copy + layout on the phone peer of the request composer) |
 | Lane / branch | `ask-drawer-refund-phone` / `agent/queue/ask-drawer-refund-phone` |
 | Depends on | none |
-| Checked | main `3a94900da`, D-737 |
+| Checked | main `3089ebd43`, D-737 |
 
 ## Why
 
@@ -87,7 +87,7 @@ a shorter phone line changes. Phone copy changes so the build PR carries the D-5
 - Live web `235d56ee9`, 19 Dec 2026: 390×844 span 268/426 px clipped; 320×640 span 198/426 px
   clipped; `[data-testid="goal-refund-collapsed"]` text "Refunded if you withdraw before
   pickup; after pickup it stays charged."
-- Main `3a94900da` (same lines on `1f9a271f5`): `client/src/pages/explore/AskDrawer.tsx:183-186`;
+- Main `3089ebd43` (same lines on `1f9a271f5`): `client/src/pages/explore/AskDrawer.tsx:183-186`;
   `client/src/pages/explore/askDrawer.refundCollapse.test.tsx:36-45`;
   `shared/moneyCopy.ts:180`.
 - D-147, D-038, D-153, D-437, D-528, D-085.
