@@ -135,11 +135,14 @@ describe("createJobsCoverage", () => {
     });
   });
 
-  it("keeps telemetry disabled by default and performs no reach read", async () => {
-    expect(REACH_TELEMETRY_ENABLED).toBe(false);
+  it("reads reach by default now that collection ships on, and the off switch performs no reach read", async () => {
+    expect(REACH_TELEMETRY_ENABLED).toBe(true);
     const { reachEnabled: _enabled, ...deps } = dependencies();
-    expect((await createJobsCoverage(deps)(now)).topSearched).toEqual({ state: "disabled" });
-    expect(deps.readReach).not.toHaveBeenCalled();
+    expect((await createJobsCoverage(deps)(now)).topSearched.state).not.toBe("disabled");
+    expect(deps.readReach).toHaveBeenCalledOnce();
+    const off = { ...dependencies(), reachEnabled: () => false };
+    expect((await createJobsCoverage(off)(now)).topSearched).toEqual({ state: "disabled" });
+    expect(off.readReach).not.toHaveBeenCalled();
   });
 
   it.each(["missing", "late", "incomplete"])("requires the full collection baseline: %s", async state => {

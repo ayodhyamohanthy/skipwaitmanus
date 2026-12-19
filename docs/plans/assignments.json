@@ -6745,7 +6745,7 @@
       "tier": 2,
       "lane": "reach-ui",
       "branch": "agent/queue/reach-ui-completion",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-519",
       "dependsOn": [
         "REACH-backend"

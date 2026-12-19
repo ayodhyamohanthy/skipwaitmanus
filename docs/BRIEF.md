@@ -44,7 +44,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - [Job coverage](plans/JOBS-global-search.md) (D-501, L1) uses dated catalog counts for admins and the Monday ops email. Search collection off; live verification pending.
 - [Best bets](plans/TOP-features.md) (D-456): on (`BEST_BETS_ENABLED=true`; false=rollback).
 - [Prep](plans/NETWORK-growth-and-zero-begging.md) off.
-- [Reach](plans/REACH-dashboard.md): client off; proof pending.
+- [Reach](plans/REACH-dashboard.md): proven; awaits Privacy yes.
 - D-074/D-235: push commits; preflight/pick next. D-370/D-373: auto-merge on green CI; no review/model gate. QA secrets: Actions.
 - [Candidate contracts](plans/REFERRER-search.md): released.
 - [Inbox](plans/FINAL-open-all.md): D-516, off/unverified.
