@@ -41,6 +41,7 @@ import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { splitWhyMe } from "@shared/whyMe";
 import { formatDay } from "@/lib/displayPrefs";
 import { readApiJson } from "@/lib/apiResponse";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { notifyInstallSuccess } from "@/lib/appBadge";
 import { hapticTick } from "@/lib/deviceNative";
 import { acceptedNotice, countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance, type ConfirmedAcceptance } from "@/lib/vouchAcceptance";
@@ -292,7 +293,7 @@ export default function MyCompanyInbox() {
     </GoalAppShell>
   );
 
-  if (!isSignedIn) return shell(<GoalEmptyState title="Give referrals with control." body="Use a company email to see only matching private requests. Your identity stays hidden." action={{ label: "Use company email", onClick: () => go("/sign-in") }} />);
+  if (!isSignedIn) return shell(<GoalEmptyState title="Give referrals with control." body="Use a company email to see only matching private requests. Your identity stays hidden." action={{ label: "Use company email", href: referrerSignInHref("/queue") }} />);
   if (access.status === "checking") return shell(
     <section aria-busy="true" className="p-4">
       <p className="mb-2 text-g-meta text-g-ink-3">Checking your verification.</p>
@@ -302,7 +303,7 @@ export default function MyCompanyInbox() {
   if (access.status === "error") return shell(<GoalErrorState title="We couldn’t check your verification" body={`${access.error.message || "Check your connection and try again."} Nothing changed on your account. Try again in a moment.`} retry={{ label: "Try again", onClick: access.retry }} />);
   // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
   if (access.status === "code_required") return shell(<GoalWorkEmailStepUp access={access.access} />);
-  if (!verified) return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go("/sign-in") }} />);
+  if (!verified) return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", href: "/verify" }} />);
 
   const nowMs = Date.now();
   // D-393: the queue names the viewer's own verified company, never the first request's company. A sandbox request
