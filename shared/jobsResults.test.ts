@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { JOB_CATALOG_MAX_LOCATIONS } from "./jobCatalog";
 import { JOB_FUNCTIONS } from "./jobFunctions";
 import { JOB_LEVEL_LABELS } from "./jobLevel";
 import {
@@ -157,6 +158,12 @@ describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
     { offset: String(JOBS_RESULTS_MAX_OFFSET + 1) },
   ])("refuses malformed or unsupported query: %j", input => {
     expect(jobsResultsQuerySchema.safeParse(input).success).toBe(false);
+  });
+
+  it("D-761: keeps the 20-location contract cap shared with the catalog clamp", () => {
+    const places = Array.from({ length: JOB_CATALOG_MAX_LOCATIONS }, (_, index) => `City ${index}`);
+    expect(jobsResultsJobSchema.parse({ ...job, locations: places }).locations).toEqual(places);
+    expect(jobsResultsJobSchema.safeParse({ ...job, locations: [...places, "One more"] }).success).toBe(false);
   });
 
   it("serves catalog data, deduplicates locations and preserves honest nullable fields", () => {
