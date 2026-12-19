@@ -28482,6 +28482,7 @@
         "client/src/components/accountMenu.test.tsx",
         "src/worker.ts",
         "shared/edgeJobsCache.ts",
+        "shared/countryLabels.ts",
         "server/jobCatalogRoutes.ts",
         "server/jobCatalogRoutes.test.ts",
         "shared/jobCatalog.ts",
