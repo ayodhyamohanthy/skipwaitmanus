@@ -25277,8 +25277,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
-      "syncedTo": "D-569",
-      "status": "todo",
+      "syncedTo": "D-629",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 1,
       "dependsOn": [
