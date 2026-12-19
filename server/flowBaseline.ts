@@ -13,6 +13,7 @@
 //    inferred from a missing value.
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { BASELINE_WINDOW_DAYS, baselineWeekStarts, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
+import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import { SANDBOX_DOMAIN } from "../shared/sandboxRequests";
 import { isReferrerReverifyCurrent } from "../shared/reverify";
 import { isOpenReferrer } from "./companyDirectory";
@@ -22,7 +23,7 @@ import { drizzleFlowBaselineSource, type BaselineReferrerRow, type BaselineReque
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
 const MAX_COMPANY_ROWS = 12;
-const DECISION_ACTIONS = new Set(["approve", "pass"]);
+const DECISION_ACTIONS: ReadonlySet<string> = new Set(REFERRAL_DECISION_ACTIONS);
 const ACTIVITY_ACTIONS = new Set(["claim", "approve", "pass", "review"]);
 
 /** skipwait.me's own domains: the launch seed's own page, the sandbox demo domain (D-393) and the admin mailbox domain. */
