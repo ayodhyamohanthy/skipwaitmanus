@@ -71,3 +71,7 @@ dependency, price, money, login, identity, privacy or legal-text change.
 10/10 target: the referrer reads a true sentence with no money term they do not have, the
 page's own "Referrers are never charged." line and the alert agree, and the race path still
 keeps the queue in view.
+
+## Status
+
+- REFER-queue-race-credit-copy: done — 4406e84d6 — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 8260 — 2026-12-19 — branch agent/queue/refer-queue-race-credit-copy
