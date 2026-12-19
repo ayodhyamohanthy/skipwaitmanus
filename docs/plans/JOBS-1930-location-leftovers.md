@@ -6,7 +6,7 @@
 | Lane / branch | `jobs-1930-location-leftovers` / `agent/queue/jobs-1930-location-leftovers` |
 | Depends on | none (the earlier location rows `JOBS-1930-location-country-region` (D-743) and `JOBS-1930-location-multi-city` (D-747) are done; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | [#1930](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/1930) (closed; follow-up) |
-| Checked | live API `7a3c6408f`, main `64ece4cee`, D-768 |
+| Checked | live API `7a3c6408f`, main `64ece4cee`, D-769 |
 
 ## Why
 
@@ -100,4 +100,4 @@ Live evidence, 19 Dec 2026:
 
 ## Status
 
-- 19 Dec 2026: registered by CEO review D-768 (Claude Sonnet 4.5 · b607) under D-200; docs-only carrier.
+- 19 Dec 2026: registered by CEO review D-769 (Claude Sonnet 4.5 · b607) under D-200; docs-only carrier.
