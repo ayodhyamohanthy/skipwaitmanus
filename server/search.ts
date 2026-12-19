@@ -17,7 +17,7 @@ import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { isRemoteJobsQuery, splitLeadingRemote } from "../shared/jobsResults";
+import { isRemoteJobsQuery, splitLeadingRemote, stripJobSearchWord } from "../shared/jobsResults";
 import { splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
@@ -468,8 +468,10 @@ function typedPlace(query: string, folded: string): string {
  * `locationDefault` (D-514/D-441, BUG-2671; GET /api/search?locDefault=1): `location` is only the connection's
  * country default, never a place the seeker chose, so a place typed in the words still splits from the phrase
  * and wins; an explicit location keeps precedence over an inline city (D-463).
+ * `exact` (D-773 "Search instead", GET /api/search?exact=1): search the typed words exactly, with no
+ * company-name typo correction and no job-search word strip (D-783).
  */
-export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string, location?: string, locationDetails = false, correctTypos = false, locationDefault = false, offset?: number): Promise<SearchResponse> {
+export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string, location?: string, locationDetails = false, correctTypos = false, locationDefault = false, offset?: number, exact = false): Promise<SearchResponse> {
   const query = rawQuery.trim();
   const shape = classifySearchInput(query);
   const snapshot = await deps.loadDirectory();
@@ -740,6 +742,37 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       }
     }
   }
+  // D-783: "engineer jobs", "data analyst roles", "nurse job" — a job-search word beside a role is not a
+  // required title word. Strip it when the whole query names no company and the kept words name none (a
+  // company's own name is never stripped); "Remote roles"/"remote jobs" stay for the leading-remote split
+  // and exact=1 ("Search instead") searches the typed words. Kept words pass through the inline-place
+  // reading, so "engineer jobs in india" searches "engineer" in India.
+  let splitQuery: string | undefined;
+  if (remoteJobsLocation === undefined && matched.length === 0 && !exact) {
+    const stripped = stripJobSearchWord(searchText);
+    const kept = stripped?.query.trim() ?? "";
+    if (stripped && kept.toLowerCase() !== "remote" && matchedFor(kept).length === 0) {
+      let keptQuery = kept;
+      let keptInline: { query: string; location: string } | null = inline;
+      if (!keptInline && (!location || locationDefault)) {
+        let keptSplit: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
+        try {
+          keptSplit = await splitTrailingLocation(keptQuery);
+        } catch {
+          catalogState = "unavailable";
+          reportSearchFailure("location_split");
+        }
+        if (keptSplit && matchedFor(keptSplit.query).length === 0) {
+          keptQuery = keptSplit.query;
+          keptInline = keptSplit;
+          effectiveLocation = typedPlace(kept, keptSplit.location);
+        }
+      }
+      searchText = keptQuery;
+      splitQuery = keptQuery;
+      if (keptInline) inline = { query: keptQuery, location: keptInline.location };
+    }
+  }
   // A failed optional source is attempted only once per request, including the typo pre-read.
   const validator = createCatalogRowValidator();
   const offsetRequested = offset !== undefined;
@@ -851,6 +884,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     catalogState,
     ...(updatedAt ? { updatedAt } : {}),
     ...(locationResult ? { locationResult } : {}),
+    ...(splitQuery ? { splitQuery } : {}),
     ...typo,
     ...(offsetRequested ? { total: pageTotal, nextOffset: searchNextOffset(pageOffset, rankedJobs.length, pageTotal) } : {}),
     ...(offsetRequested && effectiveLocation && pageLocalTotal !== undefined ? { locationTotal: pageLocalTotal } : {}),
@@ -1418,5 +1452,5 @@ export function createUniversalSearchDeps(resolveEmployerDomainFromTargetUrl: (u
 
 export function createUniversalSearch(resolveEmployerDomainFromTargetUrl: (url: string) => Promise<string | undefined>) {
   const deps = createUniversalSearchDeps(resolveEmployerDomainFromTargetUrl);
-  return (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean, locationDefault?: boolean, offset?: number) => runUniversalSearch(query, deps, clientKey, location, locationDetails, correctTypos, locationDefault, offset);
+  return (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean, locationDefault?: boolean, offset?: number, exact?: boolean) => runUniversalSearch(query, deps, clientKey, location, locationDetails, correctTypos, locationDefault, offset, exact);
 }

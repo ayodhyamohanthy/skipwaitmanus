@@ -5,7 +5,7 @@ import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/sch
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema, splitLeadingRemoteQuery,
+  jobsResultsSalaryPeriodSchema, splitLeadingRemoteQuery, stripJobSearchWord,
   type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
@@ -458,6 +458,17 @@ async function resolveCompanySearchWordQuery(snapshot: JobExplorerSnapshot, quer
 
 const listedCompanyNameRow = z.strictObject({ slug: z.string(), name: z.string() });
 
+/** D-783: whether the words name a listed company, read the way correctedCompanyName reads it. */
+function namesListedCompany(companies: readonly { slug: string; name: string }[], text: string): boolean {
+  const normalized = normalizeCompanyName(text);
+  if (!normalized) return false;
+  return companies.some(company => {
+    const name = normalizeCompanyName(company.name);
+    if (name.startsWith(normalized) || name.includes(normalized)) return true;
+    return (COMPANY_NAME_ALIASES[company.slug] ?? []).some(alias => normalizeCompanyName(alias).includes(normalized));
+  });
+}
+
 /**
  * D-773: the listed company a misspelled query clearly meant, using the same D-498 typo index as
  * /api/search; null when the query already names a company or no single company is clearly meant.
@@ -469,11 +480,7 @@ async function correctedCompanyName(snapshot: JobExplorerSnapshot, q: string): P
   const normalized = normalizeCompanyName(q);
   if (!normalized) return null;
   // Same first pass as searchCompaniesForgiving: an exact, prefix, alias or contains match is not a typo.
-  const named = companies.some(company => {
-    const name = normalizeCompanyName(company.name);
-    if (name.startsWith(normalized) || name.includes(normalized)) return true;
-    return (COMPANY_NAME_ALIASES[company.slug] ?? []).some(alias => normalizeCompanyName(alias).includes(normalized));
-  });
+  const named = namesListedCompany(companies, q);
   if (named) return null;
   const index = buildCompanyTypoIndex(companies.map(company => ({
     value: company,
@@ -678,6 +685,21 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
             const place = typedSplitPlace(query.q, placeCandidate.location);
             query = jobsResultsQuerySchema.parse({ ...query, q: placeCandidate.query, location: place });
             splitValues = { ...splitValues, splitQuery: placeCandidate.query, splitLocation: place };
+          }
+        }
+        // D-783: "engineer jobs", "data analyst roles" — strip a job-search word when the whole query and
+        // the kept words name no listed company (a company's own name is never stripped); exact=1 searches
+        // the typed words, and "Remote roles"/"remote jobs" stay for the leading-remote split.
+        if (query.q && query.exact !== "1") {
+          const stripped = stripJobSearchWord(query.q);
+          const kept = stripped?.query.trim() ?? "";
+          if (stripped && kept.toLowerCase() !== "remote") {
+            const listed = rows(listedCompanyNameRow, await snapshot.execute(sql`
+              SELECT c.slug AS slug, c.name AS name FROM companies c WHERE c.status = 'listed' ORDER BY c.sortOrder ASC, c.id ASC`));
+            if (!namesListedCompany(listed, query.q) && !namesListedCompany(listed, kept)) {
+              query = jobsResultsQuerySchema.parse({ ...query, q: stripped.query });
+              splitValues = { ...splitValues, splitQuery: stripped.query };
+            }
           }
         }
         const response = await readJobResults(snapshot, query, now, places, facetCache, splitValues);
