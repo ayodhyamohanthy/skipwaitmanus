@@ -5,7 +5,7 @@
 | Task / tier | `ASK-drawer-refund-phone` / Tier 2 (copy + layout on the phone peer of the request composer) |
 | Lane / branch | `ask-drawer-refund-phone` / `agent/queue/ask-drawer-refund-phone` |
 | Depends on | none |
-| Checked | main `f13d1ede8`, D-736 |
+| Checked | main `3a94900da`, D-737 |
 
 ## Why
 
@@ -87,11 +87,11 @@ a shorter phone line changes. Phone copy changes so the build PR carries the D-5
 - Live web `235d56ee9`, 19 Dec 2026: 390×844 span 268/426 px clipped; 320×640 span 198/426 px
   clipped; `[data-testid="goal-refund-collapsed"]` text "Refunded if you withdraw before
   pickup; after pickup it stays charged."
-- Main `f13d1ede8` (same lines on `1f9a271f5`): `client/src/pages/explore/AskDrawer.tsx:183-186`;
+- Main `3a94900da` (same lines on `1f9a271f5`): `client/src/pages/explore/AskDrawer.tsx:183-186`;
   `client/src/pages/explore/askDrawer.refundCollapse.test.tsx:36-45`;
   `shared/moneyCopy.ts:180`.
 - D-147, D-038, D-153, D-437, D-528, D-085.
 
 ## Status
 
-- ASK-drawer-refund-phone: registered — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · cada — 2026-12-19 — CEO review (D-736); build, red-first test and 390/320 captures pending.
+- ASK-drawer-refund-phone: registered — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · cada — 2026-12-19 — CEO review (D-737); build, red-first test and 390/320 captures pending.

@@ -28116,8 +28116,28 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/ASK-drawer-refund-phone.md",
+      "packet": "docs/plans/ADMIN-baseline-hired-outcome.md",
       "syncedTo": "D-736",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-hired-outcome",
+      "title": "D-018 baseline weekly outcome counts a Hired (closed-by-progress) ask as Expired, not Accepted: classify closed asks by their closing transition",
+      "lane": "admin-baseline-hired-outcome",
+      "branch": "agent/queue/admin-baseline-hired-outcome",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-hired-outcome.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-736 CEO review (money and funnel numbers; D-018, D-174, D-434, D-085): server/flowBaseline.ts:40-45 outcomeOf maps status closed to expired, but an accepted request reaches closed through progress only at the Hired milestone (server/db.ts:5423-5427, :5441 action progress toStatus closed; shared/referrerRecord.ts:80 maps closed to hired; getPublicReferralImpact server/db.ts:4511 counts closed only with an acceptance transition). Fixture on main eee280ce3: a Hired ask (approve -> progress intro_made -> interview -> closed), an expired ask (expire) and a legacy closed ask give latest week accepted 0, expired 3 while expiries.total 1 and referredWithin7Days 1. Build hiredClosedIds from transitions where action progress and resultingStatus closed in buildFlowBaseline, pass wasHired to outcomeOf so closed + progress-closed counts accepted and closed otherwise stays expired; update server/flowBaseline.test.ts red-first (hired closed accepted; expire closed expired; legacy closed no transition expired). No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity or privacy change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-drawer-refund-phone.md",
+      "syncedTo": "D-737",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -28132,7 +28152,7 @@
         "docs/plans/ASK-drawer-refund-phone.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-736 CEO review (D-147, D-038, D-153, D-437, D-085): live web 235d56ee9 at 390x844 and 320x640 signed-out /explore?q=product+designer, Ask drawer: [data-testid=goal-refund-collapsed] span.min-w-0.truncate shows 'Refunded if you withdraw before pickup; after pickup it stays charged.' beside the Refund policy link; span.clientWidth 268 (390) and 198 (320) against scrollWidth 426, text-overflow ellipsis, so the rendered line stops around '...before pickup; a...' and the post-pickup charge term never appears. Main f13d1ede8: client/src/pages/explore/AskDrawer.tsx:183-186 (span :184) uses truncate; askDrawer.refundCollapse.test.tsx:36-45 pins .truncate at :45; desktop gdesk:block shows the full paragraph from shared/moneyCopy.ts:180. Fix: on phones show the whole rule without truncation beside Refund policy (wrap: drop truncate, keep link shrink-0; or shorten to fit at 320 with no ellipsis), keep desktop paragraph, gdesk:hidden phone line and /refunds link unchanged; update askDrawer.refundCollapse.test.tsx red-first (truncate pin fails; complete sentence with 'after pickup it stays charged.' pinned; link href stays /refunds); prove 1280, 390 and 320 with captures. No schema, migration, route, API, switch, env, dependency, price, money logic, login, identity, privacy or legal-text change."
+      "note": "D-737 CEO review (D-147, D-038, D-153, D-437, D-085): live web 235d56ee9 at 390x844 and 320x640 signed-out /explore?q=product+designer, Ask drawer: [data-testid=goal-refund-collapsed] span.min-w-0.truncate shows 'Refunded if you withdraw before pickup; after pickup it stays charged.' beside the Refund policy link; span.clientWidth 268 (390) and 198 (320) against scrollWidth 426, text-overflow ellipsis, so the rendered line stops around '...before pickup; a...' and the post-pickup charge term never appears. Main f13d1ede8: client/src/pages/explore/AskDrawer.tsx:183-186 (span :184) uses truncate; askDrawer.refundCollapse.test.tsx:36-45 pins .truncate at :45; desktop gdesk:block shows the full paragraph from shared/moneyCopy.ts:180. Fix: on phones show the whole rule without truncation beside Refund policy (wrap: drop truncate, keep link shrink-0; or shorten to fit at 320 with no ellipsis), keep desktop paragraph, gdesk:hidden phone line and /refunds link unchanged; update askDrawer.refundCollapse.test.tsx red-first (truncate pin fails; complete sentence with 'after pickup it stays charged.' pinned; link href stays /refunds); prove 1280, 390 and 320 with captures. No schema, migration, route, API, switch, env, dependency, price, money logic, login, identity, privacy or legal-text change."
     }
   ]
 }
