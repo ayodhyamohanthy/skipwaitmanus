@@ -128,4 +128,4 @@ ranking-order change.
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-796 under D-200; docs-only carrier.
+- SEARCH-work-from-home-query: in progress — new-provider-19/deepseekv4.1-flash-1214 · 8d1f — 2026-12-20 — branch agent/queue/search-work-from-home-query
