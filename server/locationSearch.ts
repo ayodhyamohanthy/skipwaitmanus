@@ -21,6 +21,17 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
   const matches = places.search(query, { limit: LOCATION_SEARCH_LIMIT });
   const folded = foldLocation(query);
   const items: LocationSuggestion[] = folded.length > 0 && "remote".startsWith(folded) ? [remote] : [];
+  // D-756: a bare ambiguous city name ("San Francisco", "SF", "Dublin") gets one bare-name
+  // suggestion first, matching every spelling the facet groups under that name; the specific
+  // City, Region, Country suggestions stay after it, and a qualified query stays precise.
+  const exactCity = !query.includes(",")
+    ? matches.find(match => match.place.kind === "city"
+      && [match.place.name, match.place.asciiName, ...match.place.aliases].some(term => foldLocation(term) === folded))
+    : undefined;
+  if (exactCity) {
+    const sameName = places.search(exactCity.place.name, { exact: true, kinds: ["city"], limit: 2 });
+    if (sameName.length > 1) items.push({ id: `name:${foldLocation(exactCity.place.name)}`, kind: "city", label: exactCity.place.name });
+  }
   for (const match of matches) {
     items.push(suggestion(match));
     if (match.place.kind === "country") items.push(remoteCountry(match));
