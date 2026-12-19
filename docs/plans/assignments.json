@@ -29067,6 +29067,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-766 review of the 19 Dec 2026 merge block: e2e/group-plan.e2e.ts:446 asserted the absence of a numeric referral request id with JSON.stringify(body).includes(String(id)), which matches the same digits inside any generated UUID or ISO timestamp. Main failed this line on 26c4178b and 8cff7b7c (1 failed, 863 passed, 10.7m), and both open pull requests failed on it too, so no merge could land. The buyer proposal view was clean: id, groupId, state, createdAt, updatedAt, no request id. Replace the substring with a walk (e2e/privacyLeak.ts) that reports a leaf equal to the id as a number or string at any depth, inside arrays, or a requestId/requestIds key, and pin it with scripts/privacyLeak.test.ts, which requires the check to fail on each kind of planted leak and to pass the real body that broke the substring check. The distinctive-string check stays. No product, price, money-rule, login-rule, identity, privacy, legal, schema, migration, dependency or API-shape change."
+    },
+    {
+      "id": "JOBS-company-careers-query",
+      "title": "The /jobs search box answers 0 jobs for \"stripe careers\" or \"google jobs\" while \"stripe\" finds 725: strip a company-search word for company matching on /api/jobs/results",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-company-careers-query.md",
+      "tier": 2,
+      "lane": "jobs-company-careers-query",
+      "branch": "agent/queue/jobs-company-careers-query",
+      "status": "todo",
+      "syncedTo": "D-771",
+      "dependsOn": [],
+      "owns": [
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "docs/plans/JOBS-company-careers-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-771 CEO review (D-503, D-765, D-770, D-758, D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main 106450a5e (API 65f91bf0f), GET /api/jobs/results?q=stripe%20careers answers total 0; ?q=stripe%20jobs 0; ?q=google%20careers 0; ?q=amazon%20jobs 0; ?q=microsoft%20careers 0; ?q=openai%20careers 0; ?q=stripe answers total 725; ?q=openai 909; ?q=amazon 5; ?q=microsoft 7; ?q=google 4; GET /jobs?q=stripe%20careers renders 0 jobs match this search and No jobs match this search. Code: server/jobExplorerStore.ts:111-122 companyNameSearchSql matches the whole trimmed query against c.name; :152-164 titleSearchPredicate and :197-221 predicates match every word against title, snippet, company and locations, so careers matches nothing; server/locationSearch.ts:61 JOB_SEARCH_WORDS exists for the D-758 split guard and is never used for company matching; client/src/pages/jobs/JobsResultsFilters.tsx:249-251 submits q as typed; client/src/pages/jobs/JobsResultsPage.tsx:149 is the empty state. D-765 (SEARCH-company-careers-query, in progress, PR #3701) owns server/search.ts, server/companySearch.ts and client/src/pages/Explore.tsx for /explore; JOBS-inline-place-query (D-770, todo) is the inline-place split on /jobs; no open row or PR covers company-search words on /jobs. In server/jobExplorerStore.ts, when the whole q names no company and no job title, try the query with a company-search word removed — a trailing careers, jobs, openings, hiring, vacancies, positions (the same JOB_SEARCH_WORDS list from D-758/D-765) or a leading jobs at/careers at — and when the remaining words name a company (companyNameSearchSql), search those words so the company own jobs lead (companyFirst), newest first; keep the whole-query match first, never strip when the whole query already names a company or a job title, never strip a word that is part of a company own name, and keep Remote roles (D-758), the inline-place split (D-770) and every filter, sort, page and facet unchanged; reuse the D-765 helper (stripCompanySearchWord in server/companySearch.ts) if it has landed, otherwise keep the word list local and note it for the merge. Red-first tests in server/jobExplorerStore.test.ts and server/jobExplorerRoutes.test.ts; keep every existing fixture unchanged. Shares server/jobExplorerStore.ts and server/jobExplorerRoutes.ts with the todo JOBS-inline-place-query and EXPLORE-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
