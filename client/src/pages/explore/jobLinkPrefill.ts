@@ -25,6 +25,10 @@ export const jobLinkPreviewSchema = z.object({
   companyName: z.string().optional(),
   roleTitle: z.string().optional(),
   fetched: z.boolean().optional(),
+  /** START-catalog-preview (D-754): verified from SkipWait's own job catalog, not a fetched page. */
+  catalogListed: z.boolean().optional(),
+  /** BUG-3329: the exact directory/discovery company named by a hosted link's tenant (never routed). */
+  companySuggestion: z.object({ name: z.string().min(1), domain: z.string().min(1) }).optional(),
   reason: z.string().optional(),
   recoveryAction: z.string().optional(),
 });
@@ -35,8 +39,9 @@ const SAFE_CONFIDENCE: ReadonlySet<string> = new Set(["verified", "direct-domain
 export function isSafePreview(preview: JobLinkPreview | null): preview is JobLinkPreview & { companyDomain: string } {
   return preview !== null && SAFE_CONFIDENCE.has(preview.employerConfidence) && typeof preview.companyDomain === "string" && preview.companyDomain.trim().length > 0;
 }
-/** `fetched: false` means the body was never requested, so we must not narrate a reachability failure (§15 F2). */
-function isUsablePreview(preview: JobLinkPreview): boolean { return preview.fetched !== false; }
+/** `fetched: false` means the body was never requested, so we must not narrate a reachability failure (§15 F2).
+ * START-catalog-preview (D-754): a catalog-listed preview is verified by the catalog even though no page was fetched. */
+function isUsablePreview(preview: JobLinkPreview): boolean { return preview.fetched !== false || preview.catalogListed === true; }
 
 const normalizedHost = (value: string) => value.trim().toLowerCase().replace(/^www\./, "");
 export function domainBelongsToCompany(domain: string, companyDomains: readonly string[]): boolean {
@@ -71,6 +76,12 @@ export function jobLinkLine(input: { url: string; preview: JobLinkPreview | null
   if (preview !== null && isSafePreview(preview)) {
     const belongsToTarget = company !== null && domainBelongsToCompany(preview.companyDomain, company.domains);
     if (company !== null && !belongsToTarget) return jobLinkMismatch(preview, company, companies);
+    // START-catalog-preview (D-754): a closed catalog job says so plainly; the seeker can still send it.
+    if (preview.catalogListed === true && preview.status === "unreachable") {
+      const reason = preview.reason?.trim();
+      const fallback = "You can still send it; we check the company when you send.";
+      return reason ? `${reason} ${fallback}` : fallback;
+    }
     const owner = belongsToTarget ? company : companies.find(item => domainBelongsToCompany(preview.companyDomain, item.domains)) ?? null;
     const name = owner?.name ?? preview.companyName?.trim() ?? preview.companyDomain;
     return preview.roleTitle ? `From the posting: ${preview.roleTitle} at ${name}` : `From the posting: a role at ${name}`;

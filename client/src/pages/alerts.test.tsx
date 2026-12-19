@@ -177,6 +177,18 @@ describe("Alerts center", () => {
     expect(screen.queryByText("No notifications yet.")).toBeNull();
   });
 
+  it("opens a stale alert for a withdrawn request as a plain withdrawn state, never an empty page", async () => {
+    const stale = { id: 6, category: "referral", kind: "ask_new", refId: 77, requestWithdrawn: true, title: "A private referral request is available", body: "Review it", readAt: null, createdAt: new Date(now - 60000).toISOString() };
+    const fetchMock = vi.fn(async (url: string) => String(url).endsWith("/read") ? ok({ success: true }) : list([stale]));
+    vi.stubGlobal("fetch", fetchMock);
+    renderAlerts();
+    fireEvent.click(await screen.findByRole("button", { name: /A private referral request is available, unread/ }));
+    expect(await screen.findByRole("heading", { name: "This request was withdrawn" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Explore companies" })).toBeNull();
+    expect(go).not.toHaveBeenCalled();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/api/notifications/6/read"))).toBe(true));
+  });
+
   it("shows an honest empty Saved alerts tab from the live watch list, never sample companies", async () => {
     const fetchMock = vi.fn(async (url: string) => {
       if (String(url) === "/api/seeker-alerts") return ok({ alerts: [] });

@@ -1,0 +1,101 @@
+{
+  "origin": "https://skipwait.me",
+  "release": {
+    "api": "4461798d78dc155f257bc646f51469d9a34d0aaf",
+    "web": "4461798d78dc155f257bc646f51469d9a34d0aaf"
+  },
+  "roles": [
+    {
+      "role": "network-public",
+      "signIn": {
+        "ok": true
+      },
+      "routes": [
+        {
+          "route": "/",
+          "width": 390,
+          "status": 200,
+          "capture": "slow---390.png",
+          "fails": [],
+          "lcpMs": 2184,
+          "commitMs": 4412
+        },
+        {
+          "route": "/explore",
+          "width": 390,
+          "status": 200,
+          "capture": "slow--explore-390.png",
+          "fails": [],
+          "lcpMs": 2092,
+          "commitMs": 4296
+        },
+        {
+          "route": "/explore/wipro",
+          "width": 390,
+          "status": 200,
+          "capture": "slow--explore-wipro-390.png",
+          "fails": [
+            "Commit usable 6147 ms exceeds 5000 ms"
+          ],
+          "lcpMs": 3876,
+          "commitMs": 6147
+        },
+        {
+          "route": "/jobs",
+          "width": 390,
+          "status": 200,
+          "capture": "slow--jobs-390.png",
+          "fails": [],
+          "lcpMs": 1472,
+          "commitMs": 3757
+        },
+        {
+          "route": "/sign-in",
+          "width": 390,
+          "status": 200,
+          "capture": "slow--sign-in-390.png",
+          "fails": [],
+          "lcpMs": 3888,
+          "commitMs": 4109
+        },
+        {
+          "route": "/offline",
+          "width": 390,
+          "status": 200,
+          "capture": "offline-cold-start-390.png",
+          "fails": []
+        }
+      ]
+    },
+    {
+      "role": "network-seeker",
+      "signIn": {
+        "ok": true,
+        "status": 200
+      },
+      "routes": [
+        {
+          "route": "/requests",
+          "width": 390,
+          "status": 200,
+          "capture": "slow--requests-390.png",
+          "fails": [
+            "LCP 6172 ms exceeds 4000 ms",
+            "Commit usable 5715 ms exceeds 5000 ms"
+          ],
+          "lcpMs": 6172,
+          "commitMs": 5715
+        },
+        {
+          "route": "/ask",
+          "width": 390,
+          "status": null,
+          "capture": "online-retry-sent-390.png",
+          "fails": [],
+          "requestId": 176,
+          "cleanedUp": true
+        }
+      ]
+    }
+  ]
+}

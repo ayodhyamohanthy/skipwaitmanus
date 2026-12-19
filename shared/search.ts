@@ -1,6 +1,6 @@
 // SEARCH-universal (D-394): one search box takes a job title, a job link, a
 // company name or a company website and answers with careers job links,
-// referrer presence, "Apply on the careers site" and "Ask for a referral".
+// (each job's applyUrl, the original posting), referrer presence and "Ask for a referral".
 // These contracts are shared by GET /api/search and every client reader;
 // nothing else defines these shapes.
 //
@@ -9,6 +9,8 @@
 // a count, an id or a name, and it is never availability (D-176).
 import { z } from "zod";
 import { discoveredCompanySchema, publicCompanySchema } from "./companies";
+import { companyTypoFields } from "./companyTypos";
+import { preferredLocationSchema } from "./jobLocation";
 
 /** The route's length cap: longer input is refused, never truncated. */
 export const SEARCH_QUERY_MAX = 200;
@@ -18,9 +20,32 @@ export const SEARCH_COMPANY_LIMIT = 10;
 export const SEARCH_JOB_LIMIT = 20;
 /** One client's requests per minute; a person typing stays far below it. */
 export const SEARCH_RATE_LIMIT = 60;
+/** SEARCH-api-paging: the `/api/jobs/results` offset bounds (0 to 1,000,000), never a catalog size. */
+export const SEARCH_MAX_OFFSET = 1_000_000;
+/** A requested job offset: an integer or a decimal HTTP string, never broad coercion. */
+export const searchOffsetSchema = z.union([
+  z.number().int().min(0).max(SEARCH_MAX_OFFSET),
+  z.string().regex(/^(?:0|[1-9]\d{0,6})$/).transform(Number).pipe(z.number().int().min(0).max(SEARCH_MAX_OFFSET)),
+]);
+export type SearchOffset = z.infer<typeof searchOffsetSchema>;
 
-/** One `q`, no other keys; the route refuses anything else. */
-export const searchQuerySchema = z.strictObject({ q: z.string().trim().min(1).max(SEARCH_QUERY_MAX) });
+/** Public query, optional preferred location, and explicit hierarchy-verdict representation. */
+export const searchQuerySchema = z.strictObject({
+  q: z.string().trim().min(1).max(SEARCH_QUERY_MAX), loc: preferredLocationSchema.optional(),
+  /** Opt-in representation: older strict clients must not receive new job fields. */
+  locationDetails: z.literal("1").optional(),
+  /**
+   * D-514/D-441 (BUG-2671): `loc` is only the connection's country default, never a place the seeker chose,
+   * so a place typed in `q` still splits from the phrase and wins (an explicit location keeps precedence).
+   */
+  locDefault: z.literal("1").optional(),
+  /** SEARCH-company-typos (D-498), opt-in for the same reason: forgive a company-name typo (correctedQuery, suggestions). */
+  typos: z.literal("1").optional(),
+  /** "Search instead for …": the typed words exactly, no correction. */
+  exact: z.literal("1").optional(),
+  /** SEARCH-api-paging: opt-in paging; a plain answer keeps today's 7 keys and 20 jobs. */
+  offset: searchOffsetSchema.optional(),
+});
 
 /** What the server decided the input is. */
 export const searchInputKindSchema = z.enum(["job-link", "company-website", "company-name", "job-title"]);
@@ -45,6 +70,8 @@ export const searchJobHitSchema = z
     publishedAt: z.string().datetime().nullable(),
     level: z.number().int().min(1).max(10),
     referrerPresence: z.enum(["present", "none"]),
+    /** Present only when locationDetails=1 requested the server's hierarchy verdict. */
+    locationMatch: z.boolean().optional(),
   })
   .strict();
 export type SearchJobHit = z.infer<typeof searchJobHitSchema>;
@@ -62,6 +89,15 @@ export const searchJobLinkSchema = z
   .strict();
 export type SearchJobLink = z.infer<typeof searchJobLinkSchema>;
 
+/** The catalog's verdict for an effective text-search location, only when locationDetails=1. */
+export const searchLocationResultSchema = z.strictObject({
+  location: preferredLocationSchema,
+  state: z.enum(["matched", "none", "unavailable"]),
+  /** D-759: the words the server actually searched when it split an inline place from the query; absent when no split. */
+  query: z.string().trim().min(1).max(SEARCH_QUERY_MAX).optional(),
+});
+export type SearchLocationResult = z.infer<typeof searchLocationResultSchema>;
+
 export const searchResponseSchema = z
   .object({
     kind: searchInputKindSchema,
@@ -75,6 +111,56 @@ export const searchResponseSchema = z
     jobs: z.array(searchJobHitSchema).max(SEARCH_JOB_LIMIT),
     /** "unavailable" when no job source is live: an empty jobs list then says nothing about the query. */
     catalogState: z.enum(["ok", "unavailable"]),
+    /** Opt-in location verdict; absent for searches without a location and URL inputs. */
+    locationResult: searchLocationResultSchema.optional(),
+    /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */
+    ...companyTypoFields,
+    /** SEARCH-api-paging: the full count of matching open jobs; present only when `offset` was sent. */
+    total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    /** SEARCH-api-paging: the next page's offset, or null on the last page; present only when `offset` was sent. */
+    nextOffset: z.number().int().min(0).max(SEARCH_MAX_OFFSET).nullable().optional(),
+    /** D-755/D-452 (8): the newest catalog source fetch time behind the job hits, ISO datetime; absent when none. */
+    updatedAt: z.string().datetime().optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.total !== undefined && value.jobs.length > value.total) {
+      ctx.addIssue({ code: "custom", path: ["total"], message: "Total includes every job on this page" });
+    }
+    if (value.nextOffset !== undefined && value.total === undefined) {
+      ctx.addIssue({ code: "custom", path: ["nextOffset"], message: "A next offset needs the total" });
+    }
+    if (value.nextOffset !== undefined && value.nextOffset !== null
+      && (value.nextOffset <= 0 || (value.total !== undefined && value.nextOffset >= value.total))) {
+      ctx.addIssue({ code: "custom", path: ["nextOffset"], message: "A next offset stays inside the matches" });
+    }
+  });
 export type SearchResponse = z.infer<typeof searchResponseSchema>;
+
+/**
+ * SEARCH-api-paging: the next page's offset when more matches exist, else null. It is the requested offset
+ * plus the jobs actually returned, so a page never skips a job the answer did not return, and it stays
+ * inside the offset bound the route accepts.
+ */
+export function searchNextOffset(offset: number, returned: number, total: number): number | null {
+  const next = offset + returned;
+  return returned > 0 && next < total && next <= SEARCH_MAX_OFFSET ? next : null;
+}
+
+/**
+ * D-452 (8) / D-755: "Updated 12 min ago" for a result list's newest source fetch time. Null when the time
+ * is absent or unreadable; never guesses a fresher copy than the value says.
+ */
+export function searchListUpdatedLabel(updatedAt: string | null | undefined, now: Date = new Date()): string | null {
+  if (!updatedAt) return null;
+  const time = Date.parse(updatedAt);
+  const current = now.getTime();
+  if (!Number.isFinite(time) || !Number.isFinite(current)) return null;
+  const minutes = Math.max(0, Math.floor((current - time) / 60_000));
+  if (minutes < 1) return "Updated just now";
+  if (minutes < 60) return `Updated ${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Updated ${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  const days = Math.floor(hours / 24);
+  return `Updated ${days} ${days === 1 ? "day" : "days"} ago`;
+}

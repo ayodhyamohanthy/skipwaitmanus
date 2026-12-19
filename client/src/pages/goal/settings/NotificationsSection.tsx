@@ -1,13 +1,15 @@
-// Goal /settings > Notifications. Per-event notification choices need a
-// preferences store that does not exist yet, so this section shows the channels
-// skipwait.me really uses: email (always on), Alerts in the app, and the opt-in
-// referrer email and Slack channels for verified referrers.
+// Goal /settings > Notifications. Shows the channels skipwait.me really uses:
+// email (always on), Alerts in the app, the optional device push row (PUSH-web,
+// D-427/D-435/D-489) and the opt-in referrer email and Slack channels for
+// verified referrers. Push consent is device-bound and separate from email.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GoalButton, GoalErrorState, GoalNextStep } from "@/components/goal";
+import { WebPushSettings } from "@/components/push/WebPushControls";
 import { fetchReferrerPreferences, saveReferrerPreferences } from "@/components/referrer-home/referrerData";
 import { hasVerifiedWorkEmail, type TokenSource } from "@/components/settings/settingsApi";
 import { useCompanyAccess } from "@/components/settings/settingsQueries";
 import { Link } from "wouter";
+import AlertChannelsSettings from "./alertChannels";
 import { InlineError, Row, Section, Switch } from "./settingsParts";
 import SlackAlerts from "./slackAlerts";
 
@@ -37,7 +39,7 @@ export default function NotificationsSection({ getToken, online }: { getToken: T
   const access = useCompanyAccess(getToken);
   return (
     <>
-      <GoalNextStep reason="Email keeps a record of every referral request and reply. Alerts collect everything that needs you inside skipwait.me.">
+      <GoalNextStep reason="Email sends your referral updates — accepts, declines and Referred. Alerts collect everything that needs you inside skipwait.me.">
         <GoalButton className="mt-4" variant="primary" touch="large" asChild>
           <Link href="/alerts">Open Alerts</Link>
         </GoalButton>
@@ -45,10 +47,14 @@ export default function NotificationsSection({ getToken, online }: { getToken: T
 
       <Section title="How we reach you">
         <div className="mt-2">
-          <Row label="Email" hint="Accepts and replies"><span className="text-g-meta text-g-ink-3">Always on</span></Row>
+          <Row label="Email" hint="Accepts, declines and Referred"><span className="text-g-meta text-g-ink-3">Always on</span></Row>
           <Row label="Alerts" hint="Your notifications inside skipwait.me"><span className="text-g-meta text-g-ink-3">In the app</span></Row>
         </div>
       </Section>
+
+      <WebPushSettings getToken={getToken} online={online} />
+
+      <AlertChannelsSettings getToken={getToken} online={online} />
 
       {access.isError ? (
         <Section title="Referrer alerts">

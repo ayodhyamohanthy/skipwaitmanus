@@ -12,6 +12,7 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalAuthFrame, NETWORK_MESSAGE, serverWords } from "./GoalAuthFrame";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Review SkipWait with a demo account." } as const;
 
@@ -23,6 +24,7 @@ function landingOf(body: unknown): string {
 }
 
 export default function GoalReviewerSignIn() {
+  useGoalPageTitle("reviewerSignIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");

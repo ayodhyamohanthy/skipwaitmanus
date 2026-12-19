@@ -55,7 +55,7 @@ export default function Guidelines() {
     </PolicySection>
 
     <PolicySection number="06" title="What happens if rules are broken">
-      <p>Depending on severity: a warning, a temporary restriction, or a ban. Every decision is reviewed by a person and can be appealed within 14 days.</p>
+      <p>Depending on severity: a warning, a temporary restriction, or a ban. Every decision is reviewed by a person and can be appealed within 14 days. The notice we send you includes a private, single-use &quot;Appeal this decision&quot; link; it works even while your account is restricted or suspended, and you get one answer by email.</p>
     </PolicySection>
   </PolicyPageShell>;
 }

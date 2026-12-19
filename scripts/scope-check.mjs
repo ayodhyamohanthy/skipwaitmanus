@@ -13,9 +13,9 @@
  * an unreadable task list — never on a definite violation: a check that cannot run must
  * not silently pass a real breach, but it also must not block a branch for a broken tool.
  */
-import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { ownsEntry, ownsMatches, slugOf } from "./nextTaskCore.mjs";
+import { bugIssueTaskFromBranch, ownsEntry, ownsMatches, slugOf } from "./nextTaskCore.mjs";
+import { readGitOutput } from "./provenanceGitOutput.mjs";
 import { runQueueGate } from "./queue-gate.mjs";
 // D-370 switch; a standalone copy without scripts/sessionPolicy.mjs reads the same test-only variable.
 let MODEL_ROUTES_ENFORCED = globalThis.process?.env?.SKIPWAIT_LEGACY_REVIEW_RULES === "on";
@@ -27,7 +27,7 @@ const SWITCH_ONLY_LINE_LIMIT = 12;
 const TEST_FILE = /\.test\.tsx?$/;
 const SERVER_OR_SHARED = /^(shared|server)\//;
 
-const git = args => execFileSync("git", args, { encoding: "utf8" }).trim();
+const git = args => readGitOutput(args);
 
 // D-356 named GPT-6.1 Sol, D-357 added GPT-6 Sol, and D-359 (owner, Nov 18 2026) widened it to every model name that
 // contains GPT or Claude, in any case. A session name is "<model>" or "<model> · <tag>"; the model part never holds "·".
@@ -38,11 +38,13 @@ const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /**
  * D-356 (owner, Nov 17 2026): "let the gpt 6.1 sol have full rights to edit anything"; D-357 (Nov 18): "not only 6.1";
  * D-359 (Nov 18): "let all gpt models have full access", "claude ,gpt models can have full access". Returns the model
- * name when one of the branch's commit subjects is this task's `Claim`, `Takeover` or `Fix claim` marker by a session
- * whose model name contains GPT or Claude, else null.
+ * name when one of the branch's commit subjects is this task's `Claim`, `Takeover`, `Fix claim` or `Unblock` marker by a
+ * session whose model name contains GPT or Claude, else null. An `Unblock` marker holds the task's architect lock exactly
+ * as a claim does (the board reads it as the holder), and its ruling is register and packet text by nature
+ * (PICKER-scope-unblock-holder).
  */
 export function solSessionOf(taskId, subjects) {
-  const marker = new RegExp(`^(?:Claim|Takeover|Fix claim) ${escapeRegExp(taskId)}: ([^·]+?)(?: · \\S+)?$`);
+  const marker = new RegExp(`^(?:Claim|Takeover|Fix claim|Unblock) ${escapeRegExp(taskId)}: ([^·]+?)(?: · \\S+)?$`);
   for (const subject of subjects) {
     const match = marker.exec(subject.trim());
     if (match && FULL_EDIT_MODEL.test(match[1])) return match[1];
@@ -85,7 +87,9 @@ export function checkBranch(taskId) {
   const tasks = doc.tasks ?? [];
   // CI has no task id in hand, only the branch: match it by the slug the picker already uses.
   const branch = process.env.GITHUB_HEAD_REF || git(["rev-parse", "--abbrev-ref", "HEAD"]);
-  const task = taskId === "--branch" ? tasks.find(t => slugOf(t.branch) === slugOf(branch)) : tasks.find(t => t.id === taskId);
+  const task = taskId === "--branch"
+    ? tasks.find(t => slugOf(t.branch) === slugOf(branch)) ?? bugIssueTaskFromBranch(branch)
+    : tasks.find(t => t.id === taskId);
   if (!task) throw new Error(taskId === "--branch" ? `no task in origin/main uses the branch ${branch}` : `task ${taskId} is not in origin/main's task list`);
   const owns = Array.isArray(task.owns) ? task.owns : [];
   if (!owns.length) return { owns, violations: [], skipped: `task ${task.id} declares no owns` };

@@ -32,9 +32,11 @@ gh workflow run deploy-pages.yml --ref main
 
 Re-running an existing workflow retains its original SHA; a new `--ref main` dispatch selects the current tip. Pages has no dispatch inputs. API exposes only the optional boolean `reset_reviewer_passwords` (default false), not credential values, a target SHA or a bypass. For an authorized reset, the provisioning owner must first supply both `REVIEWER_SEEKER_PASSWORD_HASH` and `REVIEWER_REFERRER_PASSWORD_HASH` through protected repository secrets. Then dispatch Deploy API on main with `reset_reviewer_passwords=true`, or `reviewer-qa-passwords.yml` with `confirm=reset`, which dispatches the same gated release. Ordinary deploys omit reviewer material and retain current bindings. Never put passwords or hashes in workflow inputs, command arguments, logs or artifacts. Implementation is merged, but a dispatch is only a request: follow the actual release through its gates and exact readiness, then record both demo sign-ins on that release. Live reset acceptance remains unverified until that evidence exists. Existing approved demo sessions may continue only their bounded no-money QA.
 
-**Web catch-up (DEPLOY-web-catch-up, D-388):** after every CI run on `main` completes, `deploy-web-catch-up.yml` runs `scripts/deployWebCatchUp.mjs`. When that CI was a green push to `main`, its head is still `main`'s tip, the live web's `git-commit` is an ancestor of it, no Deploy Web run for it is already queued or running, and a commit since the live one touches Deploy Web's own push paths, it dispatches `deploy-pages.yml` on `main`. That is the manual recovery above, run for you; every Deploy Web gate still applies in the dispatched run. A refused web deploy therefore ships once `main` is green again. It skips with a warning when the live commit cannot be read or is not an ancestor (a rollback), and never overrides a rollback. Manual dispatch remains the fallback.
+**Web catch-up (DEPLOY-web-catch-up, D-388):** after every CI run on `main` completes, `deploy-web-catch-up.yml` runs `scripts/deployWebCatchUp.mjs`. When that CI was a green push to `main`, its head is still `main`'s tip, the live web's `git-commit` is an ancestor of it, no Deploy Web run for it is already queued or running, and a commit since the live one touches Deploy Web's own push paths, it dispatches `deploy-pages.yml` on `main`. That is the manual recovery above, run for you; every Deploy Web gate still applies in the dispatched run. A refused web deploy therefore ships once `main` is green again. It skips with a warning when the live commit cannot be read or is not an ancestor. It relies on ancestry alone, and every `rollback.yml` target is a commit on `main`, so it cannot see a web rollback to an older `main` commit: the next green main CI with a web-path change since that target redeploys over it (D-541 (4); the API twin below reads the rollback history instead). Manual dispatch remains the fallback.
 
-**Remaining liveness limitation (API):** `ci.yml` cancels in-progress runs by ref. A later docs-only push can cancel the exact CI an earlier deploy needs while matching neither deploy's path filters. Passing later CI does not automatically retry a refused API deploy or catch up a missed runtime change (the web catch-up above covers the web only). Reconcile the actual source delta, get the intended SHA's own CI green and explicitly rerun/dispatch the affected workflow. Do not treat the earlier candidate as verified because the previous release stayed healthy.
+**API catch-up (DEPLOY-api-catch-up, D-541):** after every CI run on `main` completes, `deploy-api-catch-up.yml` runs `scripts/deployApiCatchUp.mjs`. It dispatches `deploy-api.yml` on `main`, with no inputs, only when every check holds, in this order: that CI was a green push to `main` and its head is still `main`'s tip; the live API commit (`/api/health` `commitSha`) is readable, differs from the head and is its ancestor; a commit since the live one touches Deploy API's own push paths; no `rollback.yml` run is queued or running, and none whose `recover-api` job ran was created after the live commit's newest successful Deploy API run; no Deploy API run is queued or running; and the newest finished Deploy API run did not fail after its release gate passed. Every Deploy API gate still applies in the dispatched run (green CI on that exact commit, the superseded refusal, the `deploy-api` queue, migration-first, the `--once` rechecks, canonical exact-SHA verification). So a Deploy API run refused because its CI was red or cancelled, or replaced in the `deploy-api` queue, ships once a later `main` CI is green, even when the newer commits touch no API path (since #2804, CI on `main` is no longer cancelled by a later push; a red CI still refuses). A rollback in force or under way, a real deploy failure, and an unreadable or non-ancestor live commit each skip with a warning in the run's annotations and summary; a GitHub read error turns the catch-up run red and dispatches nothing. Manual dispatch remains the fallback, and it is how a person ends an API rollback. A dispatched run always classifies as `runtime`, so after a pipeline-only change the catch-up makes a full runtime release of unchanged code, as a manual dispatch would. Do not treat an earlier candidate as verified because the previous release stayed healthy.
+
+**Release verify catch-up (REL-release-verify-settle, D-551):** `release-verify.yml` verifies the live release after every deploy completion, but its planner supersedes an automatic verification while any deploy run is active (never smoke a moving site, D-240), so a busy `main` could leave the live release unverified with every "Release not verified" incident still open. After every Deploy API, Deploy Web or CI run on `main` completes, `release-verify-catch-up.yml` runs `scripts/releaseVerifyCatchUp.mjs`. It skips while any Deploy API or Deploy Web run is queued or running, or a Release verify run is already queued or running (one verification at a time). Otherwise, when the live web SHA (the newest successful Deploy Web head on `main`) or the `api-runtime` commit has no green `release/verified` status, it dispatches `release-verify.yml` on `main` with that SHA as `sha`. A dispatched run is also superseded (`action=superseded`, no status, no incident) if a deploy run starts before its plan step, and a skipped or superseded run never sets a status or closes an incident; the next deploy or CI completion decides again. A passing dispatched verification sets `release/verified` on the exact live SHA and closes every open "Release not verified" incident (D-409). The catch-up workflow never smokes, marks or closes anything itself.
 
 ### Deliberate older-target recovery
 
@@ -118,6 +120,48 @@ A changed checksum or failed SQL blocks code deployment. Earlier statements or
 files may already have applied; the gate does not undo them. Inspect the actual
 target, ledger and partial state before an authorized forward fix. Keep applied
 files immutable and new migrations idempotent; never bypass the ledger.
+
+### Company SEO snapshot storage (0133)
+
+`0133_company_seo_snapshots.sql` adds only the domain-keyed public cache described
+in `docs/plans/SEO-company-pages.md`. It creates no company, source, job or
+historical snapshot, and does not enable SEO collection or delivery. The nullable
+company foreign key uses `SET NULL`, retaining the cache and refresh counter on
+company deletion; runtime must still recheck current identity/visibility.
+
+The SQL refuses an incompatible existing column, engine, key or foreign key.
+Missing later secondary indexes/FK resume through independent guards; no existing
+definition is modified. A refusal remains a failed migration, with no checksum
+receipt. Inspect the actual target and repair forward through a new reviewed
+migration, never force the ledger or rewrite this file after application.
+
+Acceptance requires the exact SQL checksum in the normal runner's receipt,
+successful apply/replay and drift journeys on real MySQL, and the production
+migration/readiness run. Keep the table and its data on rollback; the SEO backend
+must not land schema-dependent code before that production proof. A source
+reservation or green PR alone does not establish application or activation.
+
+### Company SEO edge delivery and sitemap consumers (SEO-company-edge, D-430)
+
+`wrangler.jsonc` routes only `skipwait.me/explore/*` and `skipwait.me/companies/*`
+to the API Worker; the Worker guard admits them only on `https://skipwait.me`.
+`COMPANY_SEO_ENABLED` is `true` (SEO-company-pages, D-430/D-497); setting it
+`false` is the rollback: `src/companySeoEdge.ts` then passes directory traffic to
+Pages unchanged and `/api/*`, `/sitemap.xml` and skipwait.tech routes behave as
+before. While on, the Worker reads the strict public document from the container
+binding (`/api/company-seo/directory/:slug`, `/api/company-seo/worldwide/:domain`),
+rewrites the current Pages shell metadata and `#root` through native HTMLRewriter
+while keeping CSP/security headers and asset URLs, bounds shared-cache lifetime to
+60 s and the document's validity, and serves explicit 308/404/503/HEAD/ETag
+semantics with credentials stripped. Both sitemaps use the typed publication
+predicate: the container reads `companySeoSnapshots` directly with current
+directory visibility and reports omissions; the Pages fallback reads
+`GET /api/company-seo/publications` (optionally `?cursor=<nextCursor>`) under an
+8 s deadline and strict validation with visible degraded live notes. Local smoke:
+`pnpm exec tsx server/companySeoEdge.smoke.ts`; composed server/browser proof:
+`e2e/company-seo.e2e.ts`; Cloudflare route-to-origin delivery remains a deployed
+verification.
+
 
 A new non-production environment only, once after its first deploy:
 

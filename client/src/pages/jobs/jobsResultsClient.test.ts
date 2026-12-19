@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
+import { buildJobsResultsSearch, fetchJobById, fetchJobsResultsPage, prepareJobsResultsReferral, readJobsResultsUrl } from "./jobsResultsClient";
+import { jsonResponse, resultPage } from "./jobsResults.fixtures";
+
+afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe("jobs-results client boundary", () => {
+  it("carries legacy query/location, multi-select company slugs, sort and every job filter, then serializes canonical validated filter names", () => {
+    const state = readJobsResultsUrl("?query=工程師&location=London&company=stripe&company=openai&workMode=hybrid&level=5&function=Engineering&posted=week&employmentType=full_time&postedSalary=posted&referrer=verified&industry=Technology&sort=relevant&job=2");
+    expect(state.error).toBeNull();
+    expect(state.filters).toEqual({ q: "工程師", location: "London", company: ["stripe", "openai"], workMode: "hybrid", level: 5, function: "Engineering", posted: "week", employmentType: "full_time", postedSalary: "posted", referrer: "verified", industry: "Technology", sort: "relevant" });
+    const params = new URLSearchParams(buildJobsResultsSearch(state.filters, state.selectedId));
+    expect(params.get("q")).toBe("工程師");
+    expect(params.getAll("company")).toEqual(["stripe", "openai"]);
+    expect(params.get("employmentType")).toBe("full_time");
+    expect(params.get("postedSalary")).toBe("posted");
+    expect(params.get("referrer")).toBe("verified");
+    expect(params.get("industry")).toBe("Technology");
+    expect(params.get("sort")).toBe("relevant");
+    expect(params.has("query")).toBe(false);
+    expect(params.get("job")).toBe("2");
+  });
+
+  it.each(["?level=11", "?level=1e0", "?posted=yesterday", "?workMode=office", "?employmentType=unknown", "?employmentType=freelance", "?employmentType=full_time&employmentType=contract", "?postedSalary=yes", "?referrer=present", "?sort=oldest", "?sort=newest&sort=relevant", "?company=BAD_SLUG", "?job=-1", "?job=9007199254740992", "?q=a&q=b", "?location=a&location=b"])("does not silently broaden malformed URL %s", search => {
+    expect(readJobsResultsUrl(search).error).toBeTruthy();
+  });
+
+  it("uses q over legacy query and does not send selection, legacy or tracking parameters to the API", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(resultPage()));
+    vi.stubGlobal("fetch", fetchMock);
+    const controller = new AbortController();
+    const state = readJobsResultsUrl("?q=Engineer&query=ignored&job=1&utm_source=test");
+    await fetchJobsResultsPage({ ...state.filters, offset: 0 }, controller.signal);
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(String(url)).toBe("/api/jobs/results?q=Engineer&offset=0");
+    expect(init).toEqual({ signal: controller.signal });
+  });
+
+  it("sends the location-first ranking place to the API without turning it into a location filter (D-441)", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(resultPage()));
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchJobsResultsPage({ q: "dev", location: undefined, industry: undefined, loc: "India", sort: "relevant", offset: 0 }, new AbortController().signal);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/jobs/results?q=dev&sort=relevant&loc=India&offset=0");
+  });
+
+  it.each([
+    { ...resultPage(), total: "2" },
+    { ...resultPage(), invented: true },
+    { ...resultPage(), facets: { locations: {} } },
+    { ...resultPage(), jobs: [{ ...resultPage().jobs[0], applyUrl: "javascript:alert(1)" }] },
+  ])("refuses malformed server data instead of inventing zero matches", async payload => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(payload)));
+    await expect(fetchJobsResultsPage({ q: "", offset: 0 }, new AbortController().signal)).rejects.toThrow(/load the job results/i);
+  });
+
+  it("rejects a non-advancing or skipped next offset", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ jobs: Array.from({ length: 50 }, (_, i) => ({ ...resultPage().jobs[0], id: i + 1 })), total: 500, nextOffset: 100 }))));
+    await expect(fetchJobsResultsPage({ q: "", offset: 0 }, new AbortController().signal)).rejects.toThrow();
+  });
+
+  it("hands off the exact careers link and name, clearing only changed-target context", () => {
+    saveReferralDraft({ name: "Fixture seeker", targetUrl: "https://old.example/jobs/1" });
+    localStorage.setItem("bridge-target-compensation", "old");
+    localStorage.setItem("bridge-company-confirmation", "old");
+    localStorage.setItem("skipwait-job-source", "sample");
+    prepareJobsResultsReferral("https://careers.synthetic.example/jobs/2");
+    expect(readReferralDraft()).toMatchObject({ name: "Fixture seeker", targetUrl: "https://careers.synthetic.example/jobs/2" });
+    expect(localStorage.getItem("bridge-target-url")).toBe("https://careers.synthetic.example/jobs/2");
+    expect(localStorage.getItem("bridge-target-compensation")).toBeNull();
+    expect(localStorage.getItem("bridge-company-confirmation")).toBeNull();
+    expect(localStorage.getItem("skipwait-job-source")).toBeNull();
+  });
+
+  it("preserves same-target compensation and confirmation", () => {
+    const targetUrl = "https://careers.synthetic.example/jobs/1";
+    saveReferralDraft({ name: "Fixture seeker", targetUrl });
+    localStorage.setItem("bridge-target-compensation", "keep");
+    localStorage.setItem("bridge-company-confirmation", "keep");
+    prepareJobsResultsReferral(targetUrl);
+    expect(localStorage.getItem("bridge-target-compensation")).toBe("keep");
+    expect(localStorage.getItem("bridge-company-confirmation")).toBe("keep");
+  });
+
+  it("makes even a swallowed draft-storage failure visible to the caller", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation((key: string) => { if (key === "skipwait-pwa-referral-draft") throw new Error("blocked"); });
+    expect(() => prepareJobsResultsReferral("https://careers.synthetic.example/jobs/1")).toThrow(/device/);
+  });
+
+  it.each(["javascript:alert(1)", "mailto:jobs@synthetic.example", "https://user:password@synthetic.example/job"])("does not hand off unsafe link %s", url => {
+    expect(() => prepareJobsResultsReferral(url)).toThrow(/job link/);
+    expect(readReferralDraft()).toBeNull();
+  });
+});
+
+describe("fetchJobById", () => {
+  it("reads one role by id so a shared link renders that role", async () => {
+    const job = { id: 91, companySlug: "acme", companyName: "Acme", title: "Engineer", locations: ["London"], workMode: "remote",
+      department: null, jobFunction: null, level: 5, applyUrl: "https://acme.example/careers/engineer", snippet: "s", publishedAt: null, referrerPresence: "none",
+      employmentType: "full_time", postedSalary: { min: 1000, max: 2000, currency: "USD", period: "month" } };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ job }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(fetchJobById(91, new AbortController().signal)).resolves.toEqual(job);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/jobs/91");
+    vi.unstubAllGlobals();
+  });
+
+  it("returns null for a closed, unlisted or unverified role", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Unknown job" }), { status: 404 })));
+    await expect(fetchJobById(92, new AbortController().signal)).resolves.toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("throws rather than showing a role the API did not return", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ job: { id: "91" } }), { status: 200 })));
+    await expect(fetchJobById(91, new AbortController().signal)).rejects.toThrow();
+    vi.unstubAllGlobals();
+  });
+});

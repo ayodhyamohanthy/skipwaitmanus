@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Premium from "./Premium";
-// Load the lazy page graph before DOM waits; the tests still render the real switch.
+// Load the lazy page graph before DOM waits; route cases render the public entrypoint.
 import GoalPremium from "./goal/premium/GoalPremium";
 import { assertGoalPage } from "@/test/goalPageContract";
 import type { Mock } from "vitest";
@@ -15,7 +15,6 @@ const auth = vi.hoisted(() => ({ isLoaded: true, isSignedIn: true, userId: "seek
 const flags = vi.hoisted(() => ({ sales: false, oneTap: false }));
 const catalog = vi.hoisted(() => ({ data: { packs: [{ available: false }] }, isPending: false, isError: false, refetch: vi.fn() }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => auth }));
-vi.mock("@/lib/goalSurfaces", () => ({ goalSurfaceOn: () => true }));
 vi.mock("@shared/planCatalog", async original => ({ ...(await original<typeof PlanCatalog>()), get CREDIT_PACKS_ON_SALE() { return flags.sales; } }));
 vi.mock("@/lib/oneTap", () => ({ get ONE_TAP_PAY_SIGNIN() { return flags.oneTap; } }));
 vi.mock("@/components/plans/plansCatalogApi", () => ({ usePlansCatalog: () => catalog }));
@@ -39,11 +38,16 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); window.sessionStorage.clear(); });
 
-describe("goal premium sale pause", () => {
-  it("shows the paused state in the goal frame without any payable action", async () => {
+describe("goal premium next step while legacy packs are paused", () => {
+  it("sends extra referrals to /plans (banded sales are on) without any legacy pack purchase", async () => {
     const view = mount();
-    await screen.findByText("Extra referral requests are paused.");
+    await screen.findByText("Extra referrals come with a plan.");
     assertGoalPage(view.container, { goalLine: "Get more referral requests." });
+    const next = screen.getByRole("link", { name: "See plans and prices" });
+    expect(next.getAttribute("href")).toBe("/plans");
+    expect(next.hasAttribute("data-g-primary")).toBe(true);
+    expect(document.body.textContent).toContain("Choose a plan, then get extra referrals for the referral levels it covers on the plans page.");
+    expect(document.body.textContent).not.toMatch(/are paused|extras are paused/i);
     expect(screen.queryByRole("spinbutton")).toBeNull();
     expect(screen.queryByRole("button", { name: /pay/i })).toBeNull();
     expect(screen.getByRole("link", { name: "Contact Support" }).getAttribute("href")).toBe("/support");
@@ -62,17 +66,17 @@ describe("goal premium sale pause", () => {
   it("keeps an available legacy pack informational instead of offering its checkout", async () => {
     flags.sales = true; catalog.data = { packs: [{ available: true }] };
     mount();
-    await screen.findByText("Extra referral requests are paused.");
+    await screen.findByText("Extra referrals come with a plan.");
     expect(screen.queryByRole("spinbutton")).toBeNull();
     expect(document.querySelector("a[href='/plans#packs']")).toBeNull();
-    expect(screen.getByRole("link", { name: "Back to my referral request" }).getAttribute("href")).toBe("/request");
+    expect(screen.getByRole("link", { name: "See plans and prices" }).getAttribute("href")).toBe("/plans");
     expect(request.mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
   });
 
   it.each([["USD", 1], ["USD", 10], ["INR", 1], ["INR", 10]])("never quotes or sells the legacy %s quantity %s", async (currency, quantity) => {
     flags.sales = true; window.history.replaceState({}, "", `/premium?currency=${currency}&quantity=${quantity}`);
     const view = mount();
-    await screen.findByText("Extra referral requests are paused.");
+    await screen.findByText("Extra referrals come with a plan.");
     expect(screen.queryByRole("spinbutton")).toBeNull();
     expect(document.body.textContent).not.toMatch(/Pay \$|Pay ₹|Continue to pay|Sign in to pay|Different billing country/);
     expect(request.mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
@@ -82,8 +86,8 @@ describe("goal premium sale pause", () => {
   it.each([true, false])("does not start sign-in or checkout for a guest with one-tap enabled %s", async oneTap => {
     flags.sales = true; flags.oneTap = oneTap; auth.isSignedIn = false;
     window.history.replaceState({}, "", "/premium?currency=INR&quantity=7&source=balance&returnTo=/plans#packs");
-    mount(); await screen.findByText("Extra referral requests are paused.");
-    expect(screen.getByRole("link", { name: "Back to my referral request" }).getAttribute("href")).toBe("/request");
+    mount(); await screen.findByText("Extra referrals come with a plan.");
+    expect(screen.getByRole("link", { name: "See plans and prices" }).getAttribute("href")).toBe("/plans");
     expect(screen.queryByRole("button", { name: /pay/i })).toBeNull();
     expect(auth.openSignIn).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
@@ -93,7 +97,7 @@ describe("goal premium sale pause", () => {
   it("does not mutate while auth loads or after it resolves", async () => {
     flags.sales = true; auth.isLoaded = false;
     const view = mount();
-    await screen.findByText("Extra referral requests are paused.");
+    await screen.findByText("Extra referrals come with a plan.");
     expect(screen.queryByRole("button", { name: /pay/i })).toBeNull();
     expect(request).not.toHaveBeenCalled();
     auth.isLoaded = true; view.rerender(<QueryClientProvider client={view.client}><Premium /></QueryClientProvider>);
@@ -114,7 +118,7 @@ describe("goal premium sale pause", () => {
 
   it.each(["loading", "error"])("keeps sales paused during a catalog %s", async state => {
     flags.sales = true; catalog.isError = state === "error"; catalog.isPending = state === "loading";
-    mount(); await screen.findByText("Extra referral requests are paused.");
+    mount(); await screen.findByText("Extra referrals come with a plan.");
     expect(screen.queryByRole("spinbutton")).toBeNull();
     expect(screen.queryByRole("button", { name: /pay/i })).toBeNull();
     expect(request.mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
@@ -133,8 +137,9 @@ describe("goal premium sale pause", () => {
     flags.sales = true;
     const stored = JSON.stringify({ hostedPageId: "hp-existing", role: "job_seeker" });
     window.sessionStorage.setItem("skipwait.pending-chargebee-checkout", stored);
-    mount(); await screen.findByText("Extra referral requests are paused.");
-    const back = screen.getByRole("link", { name: "Back to my referral request" });
+    mount(); await screen.findByText("Extra referrals come with a plan.");
+    const back = screen.getByRole("link", { name: "See plans and prices" });
+    expect(back.getAttribute("href")).toBe("/plans");
     fireEvent.click(back); fireEvent.click(back);
     expect(request.mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
     expect(window.sessionStorage.getItem("skipwait.pending-chargebee-checkout")).toBe(stored);

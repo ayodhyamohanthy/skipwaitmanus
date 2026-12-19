@@ -1,0 +1,1693 @@
+{
+  "task": "SEARCH-careers-site-release",
+  "session": "GPT-6.1 Sol · c794",
+  "startedAt": "2026-12-04T15:59:15.784Z",
+  "savedAt": "2026-12-04T16:00:25.572Z",
+  "mode": "local Express route; injected enabled dependency; public read-only guarded sources",
+  "productionSwitch": false,
+  "userAgent": "skipwait.me job catalog (+https://skipwait.me/contact)",
+  "worldwideTimeoutRetry": "PENDING: the full worldwide lookup timeout/retry journey is NOT demonstrated by this local careers route",
+  "sourceStart": {
+    "head": "f304efef67e1e4175ba9de5644f0a31fc6e4d709",
+    "codeSha256": "0f52ac1c872da72c18835c87042708eb09722c55ea3e876dab6931459032082d",
+    "auditSha256": "d14e0703c4d54aebf6507b54e78518236e47439664c9ddc0537cc32b74f0b529",
+    "codeFiles": 947,
+    "dirtyTrackedCode": [],
+    "untrackedCode": [
+      "design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts",
+      "design/goal-ui/captures/search-careers-site-release/sandbox-audit.ts"
+    ]
+  },
+  "sourceEnd": {
+    "head": "f304efef67e1e4175ba9de5644f0a31fc6e4d709",
+    "codeSha256": "0f52ac1c872da72c18835c87042708eb09722c55ea3e876dab6931459032082d",
+    "auditSha256": "d14e0703c4d54aebf6507b54e78518236e47439664c9ddc0537cc32b74f0b529",
+    "codeFiles": 947,
+    "dirtyTrackedCode": [],
+    "untrackedCode": [
+      "design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts",
+      "design/goal-ui/captures/search-careers-site-release/sandbox-audit.ts"
+    ]
+  },
+  "completed": true,
+  "guardedReadAttempts": 80,
+  "policyErrors": [],
+  "assertionErrors": [],
+  "coverage": {
+    "classicProviders": [],
+    "extendedProviders": [],
+    "completeJobPostingDomains": [],
+    "restrictedLinkedUnreadDomains": [],
+    "noneDomains": [
+      "example.com"
+    ],
+    "missing": [
+      "classic-board-group",
+      "extended-board-group",
+      "complete-jobposting",
+      "restricted-linked-unread"
+    ]
+  },
+  "results": [
+    {
+      "name": "Stripe",
+      "domain": "stripe.com",
+      "intendedExample": "greenhouse",
+      "state": "degraded",
+      "careersUrl": null,
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": null,
+      "elapsedMs": 9654,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Stripe",
+            "domain": "stripe.com"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 8178,
+        "completedReadAttempts": 9
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Stripe",
+            "domain": "stripe.com"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 5,
+        "completedReadAttempts": 11
+      },
+      "cacheRepeat": "skipped-degraded",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "stripe.com",
+          "host": "stripe.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:20.081Z",
+          "elapsedMs": 606,
+          "bytes": 643,
+          "responseSha256": "23166bdd2477d69a2fbd405ae5901154a36f5de79876de4616494458fb340002"
+        },
+        {
+          "company": "stripe.com",
+          "host": "stripe.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "23166bdd2477d69a2fbd405ae5901154a36f5de79876de4616494458fb340002",
+          "outcome": "redirect_refused",
+          "status": 307,
+          "guardedCallAt": "2026-12-04T15:59:20.691Z",
+          "elapsedMs": 824,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "stripe.com",
+          "host": "www.stripe.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T15:59:21.516Z",
+          "elapsedMs": 230,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "stripe.com",
+          "host": "stripe.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "23166bdd2477d69a2fbd405ae5901154a36f5de79876de4616494458fb340002",
+          "outcome": "redirect_refused",
+          "status": 307,
+          "guardedCallAt": "2026-12-04T15:59:21.763Z",
+          "elapsedMs": 752,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "stripe.com",
+          "host": "stripe.com",
+          "path": "/jobs",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "23166bdd2477d69a2fbd405ae5901154a36f5de79876de4616494458fb340002",
+          "outcome": "redirect_refused",
+          "status": 307,
+          "guardedCallAt": "2026-12-04T15:59:22.516Z",
+          "elapsedMs": 970,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "stripe.com",
+          "host": "careers.stripe.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "unsafe_destination",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:23.486Z",
+          "elapsedMs": 803,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "stripe.com",
+          "host": "jobs.stripe.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "unsafe_destination",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:24.289Z",
+          "elapsedMs": 40,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "stripe.com",
+          "host": "stripe.com",
+          "path": "/sitemap/sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "23166bdd2477d69a2fbd405ae5901154a36f5de79876de4616494458fb340002",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:24.330Z",
+          "elapsedMs": 536,
+          "bytes": 805,
+          "responseSha256": "562365467fcc78b55e20502670dadc832a756b08badcae1922246ca249de9672"
+        },
+        {
+          "company": "stripe.com",
+          "host": "stripe.com",
+          "path": "/sitemap/partition-0.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "23166bdd2477d69a2fbd405ae5901154a36f5de79876de4616494458fb340002",
+          "outcome": "over_cap",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:24.868Z",
+          "elapsedMs": 1924,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "stripe.com",
+          "host": "stripe.com",
+          "path": "/sitemap/partition-1.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "23166bdd2477d69a2fbd405ae5901154a36f5de79876de4616494458fb340002",
+          "outcome": "over_cap",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:26.793Z",
+          "elapsedMs": 1440,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "stripe.com",
+          "host": "stripe.com",
+          "path": "/sitemap/partition-2.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "23166bdd2477d69a2fbd405ae5901154a36f5de79876de4616494458fb340002",
+          "outcome": "over_cap",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:28.234Z",
+          "elapsedMs": 1387,
+          "bytes": null,
+          "responseSha256": null
+        }
+      ]
+    },
+    {
+      "name": "Netflix",
+      "domain": "netflix.com",
+      "intendedExample": "lever",
+      "state": "found",
+      "careersUrl": "https://jobs.netflix.com/",
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": null,
+      "elapsedMs": 5003,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Netflix",
+            "domain": "netflix.com"
+          },
+          "careersUrl": "https://jobs.netflix.com/",
+          "checkedAt": "2026-12-04T15:59:29.724Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 4979,
+        "completedReadAttempts": 6
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Netflix",
+            "domain": "netflix.com"
+          },
+          "careersUrl": "https://jobs.netflix.com/",
+          "checkedAt": "2026-12-04T15:59:29.724Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 22,
+        "completedReadAttempts": 6
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "netflix.com",
+          "host": "netflix.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T15:59:29.724Z",
+          "elapsedMs": 664,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "netflix.com",
+          "host": "www.netflix.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:30.388Z",
+          "elapsedMs": 578,
+          "bytes": 3773,
+          "responseSha256": "d4e7c6ec614acde274b88f75f37b0c90e678b5a1d53c1a9b6013ec4f3634167a"
+        },
+        {
+          "company": "netflix.com",
+          "host": "careers.netflix.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "unsafe_destination",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:30.967Z",
+          "elapsedMs": 47,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "netflix.com",
+          "host": "jobs.netflix.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T15:59:31.014Z",
+          "elapsedMs": 805,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "netflix.com",
+          "host": "jobs.netflix.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:31.820Z",
+          "elapsedMs": 1210,
+          "bytes": 135384,
+          "responseSha256": "4ca8be4843d303acacf6b5de41e0852015a945021f90626634e29f80681f7c7e"
+        },
+        {
+          "company": "netflix.com",
+          "host": "jobs.netflix.com",
+          "path": "/candidate-privacy",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:33.069Z",
+          "elapsedMs": 1611,
+          "bytes": 682079,
+          "responseSha256": "ce1d138afd9332b2b378ad41fc775cf81c5ffd6e7b5705550683cb844c8e7d69"
+        }
+      ]
+    },
+    {
+      "name": "Notion",
+      "domain": "notion.so",
+      "intendedExample": "ashby",
+      "state": "degraded",
+      "careersUrl": null,
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": null,
+      "elapsedMs": 4605,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Notion",
+            "domain": "notion.so"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 4593,
+        "completedReadAttempts": 7
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Notion",
+            "domain": "notion.so"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 10,
+        "completedReadAttempts": 7
+      },
+      "cacheRepeat": "skipped-degraded",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "notion.so",
+          "host": "notion.so",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T15:59:34.727Z",
+          "elapsedMs": 188,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "notion.so",
+          "host": "www.notion.so",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:34.915Z",
+          "elapsedMs": 401,
+          "bytes": 1136,
+          "responseSha256": "f4a0f8257adb7d21c0ca560855d756d848f87eab9091fadb45005910f893f113"
+        },
+        {
+          "company": "notion.so",
+          "host": "www.notion.so",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "f4a0f8257adb7d21c0ca560855d756d848f87eab9091fadb45005910f893f113",
+          "outcome": "redirect_refused",
+          "status": 307,
+          "guardedCallAt": "2026-12-04T15:59:35.317Z",
+          "elapsedMs": 764,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "notion.so",
+          "host": "www.notion.so",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "f4a0f8257adb7d21c0ca560855d756d848f87eab9091fadb45005910f893f113",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T15:59:36.082Z",
+          "elapsedMs": 1709,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "notion.so",
+          "host": "www.notion.so",
+          "path": "/jobs",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "f4a0f8257adb7d21c0ca560855d756d848f87eab9091fadb45005910f893f113",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T15:59:37.791Z",
+          "elapsedMs": 626,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "notion.so",
+          "host": "careers.notion.so",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "unsafe_destination",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:38.417Z",
+          "elapsedMs": 798,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "notion.so",
+          "host": "jobs.notion.so",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "unsafe_destination",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:39.215Z",
+          "elapsedMs": 80,
+          "bytes": null,
+          "responseSha256": null
+        }
+      ]
+    },
+    {
+      "name": "Workable",
+      "domain": "workable.com",
+      "intendedExample": "workable",
+      "state": "found",
+      "careersUrl": "https://jobs.workable.com/",
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": null,
+      "elapsedMs": 5702,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Workable",
+            "domain": "workable.com"
+          },
+          "careersUrl": "https://jobs.workable.com/",
+          "checkedAt": "2026-12-04T15:59:39.337Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 5695,
+        "completedReadAttempts": 7
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Workable",
+            "domain": "workable.com"
+          },
+          "careersUrl": "https://jobs.workable.com/",
+          "checkedAt": "2026-12-04T15:59:39.337Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 4,
+        "completedReadAttempts": 7
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "workable.com",
+          "host": "workable.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:39.337Z",
+          "elapsedMs": 431,
+          "bytes": 698,
+          "responseSha256": "f0c9e4c2b69c8c18391d23d221c91dae5f6031dffec7808a0d7749128fdbf53e"
+        },
+        {
+          "company": "workable.com",
+          "host": "workable.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "f0c9e4c2b69c8c18391d23d221c91dae5f6031dffec7808a0d7749128fdbf53e",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T15:59:39.769Z",
+          "elapsedMs": 996,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "workable.com",
+          "host": "www.workable.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:40.765Z",
+          "elapsedMs": 371,
+          "bytes": 698,
+          "responseSha256": "f0c9e4c2b69c8c18391d23d221c91dae5f6031dffec7808a0d7749128fdbf53e"
+        },
+        {
+          "company": "workable.com",
+          "host": "www.workable.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "f0c9e4c2b69c8c18391d23d221c91dae5f6031dffec7808a0d7749128fdbf53e",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:41.136Z",
+          "elapsedMs": 1805,
+          "bytes": 171929,
+          "responseSha256": "69ecf8d145f416009c5295af6cc45e891db1bbb4e027d19fd901d7bc14c8990a"
+        },
+        {
+          "company": "workable.com",
+          "host": "jobs.workable.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:42.966Z",
+          "elapsedMs": 361,
+          "bytes": 250,
+          "responseSha256": "66273243696f6dfd44c4fe39e36f108289aec8666a262c66bd6edc2199bcd86a"
+        },
+        {
+          "company": "workable.com",
+          "host": "jobs.workable.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "66273243696f6dfd44c4fe39e36f108289aec8666a262c66bd6edc2199bcd86a",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:43.327Z",
+          "elapsedMs": 1109,
+          "bytes": 46400,
+          "responseSha256": "d850857f05b0f0ba04874afed8d3aba4256d9d29770f26b9bc410cbc4b1a57e0"
+        },
+        {
+          "company": "workable.com",
+          "host": "www.workable.com",
+          "path": "/sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "f0c9e4c2b69c8c18391d23d221c91dae5f6031dffec7808a0d7749128fdbf53e",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:44.438Z",
+          "elapsedMs": 579,
+          "bytes": 3796,
+          "responseSha256": "f2f48178a63ee7786f82a03d49cefd56cad84a2ad4f94413e930654731faf4c4"
+        }
+      ]
+    },
+    {
+      "name": "Personio",
+      "domain": "personio.com",
+      "intendedExample": "personio",
+      "state": "degraded",
+      "careersUrl": null,
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": null,
+      "elapsedMs": 1438,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Personio",
+            "domain": "personio.com"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 1431,
+        "completedReadAttempts": 4
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Personio",
+            "domain": "personio.com"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 5,
+        "completedReadAttempts": 4
+      },
+      "cacheRepeat": "skipped-degraded",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "personio.com",
+          "host": "personio.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 429,
+          "guardedCallAt": "2026-12-04T15:59:45.045Z",
+          "elapsedMs": 271,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "personio.com",
+          "host": "www.personio.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 429,
+          "guardedCallAt": "2026-12-04T15:59:45.316Z",
+          "elapsedMs": 205,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "personio.com",
+          "host": "careers.personio.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 302,
+          "guardedCallAt": "2026-12-04T15:59:45.521Z",
+          "elapsedMs": 504,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "personio.com",
+          "host": "jobs.personio.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "unsafe_destination",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:46.025Z",
+          "elapsedMs": 443,
+          "bytes": null,
+          "responseSha256": null
+        }
+      ]
+    },
+    {
+      "name": "Teamtailor",
+      "domain": "teamtailor.com",
+      "intendedExample": "teamtailor",
+      "state": "degraded",
+      "careersUrl": null,
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": null,
+      "elapsedMs": 7261,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Teamtailor",
+            "domain": "teamtailor.com"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 7258,
+        "completedReadAttempts": 9
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Teamtailor",
+            "domain": "teamtailor.com"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 3,
+        "completedReadAttempts": 9
+      },
+      "cacheRepeat": "skipped-degraded",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "teamtailor.com",
+          "host": "teamtailor.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T15:59:46.484Z",
+          "elapsedMs": 782,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "teamtailor.com",
+          "host": "www.teamtailor.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:47.266Z",
+          "elapsedMs": 519,
+          "bytes": 860,
+          "responseSha256": "cac1d241e6ee190dca64e5c42d3d253e3221b43e7f84a172e01f5f876cd7c45e"
+        },
+        {
+          "company": "teamtailor.com",
+          "host": "www.teamtailor.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "cac1d241e6ee190dca64e5c42d3d253e3221b43e7f84a172e01f5f876cd7c45e",
+          "outcome": "redirect_refused",
+          "status": 302,
+          "guardedCallAt": "2026-12-04T15:59:47.786Z",
+          "elapsedMs": 679,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "teamtailor.com",
+          "host": "www.teamtailor.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "cac1d241e6ee190dca64e5c42d3d253e3221b43e7f84a172e01f5f876cd7c45e",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T15:59:48.465Z",
+          "elapsedMs": 1205,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "teamtailor.com",
+          "host": "www.teamtailor.com",
+          "path": "/jobs",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "cac1d241e6ee190dca64e5c42d3d253e3221b43e7f84a172e01f5f876cd7c45e",
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T15:59:49.670Z",
+          "elapsedMs": 1002,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "teamtailor.com",
+          "host": "careers.teamtailor.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T15:59:50.672Z",
+          "elapsedMs": 842,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "teamtailor.com",
+          "host": "careers.teamtailor.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T15:59:51.514Z",
+          "elapsedMs": 701,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "teamtailor.com",
+          "host": "jobs.teamtailor.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T15:59:52.215Z",
+          "elapsedMs": 750,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "teamtailor.com",
+          "host": "jobs.teamtailor.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T15:59:52.965Z",
+          "elapsedMs": 771,
+          "bytes": null,
+          "responseSha256": null
+        }
+      ]
+    },
+    {
+      "name": "Recruitee",
+      "domain": "recruitee.com",
+      "intendedExample": "recruitee",
+      "state": "degraded",
+      "careersUrl": null,
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": null,
+      "elapsedMs": 8121,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Recruitee",
+            "domain": "recruitee.com"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 8004,
+        "completedReadAttempts": 7
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Recruitee",
+            "domain": "recruitee.com"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 23,
+        "completedReadAttempts": 8
+      },
+      "cacheRepeat": "skipped-degraded",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "recruitee.com",
+          "host": "recruitee.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:53.766Z",
+          "elapsedMs": 628,
+          "bytes": 3385,
+          "responseSha256": "d9f1f6e78cee38721ce81fc3e6de8290e93ad5993602a9c0adb5fe345d776798"
+        },
+        {
+          "company": "recruitee.com",
+          "host": "recruitee.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "d9f1f6e78cee38721ce81fc3e6de8290e93ad5993602a9c0adb5fe345d776798",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T15:59:54.395Z",
+          "elapsedMs": 551,
+          "bytes": 245154,
+          "responseSha256": "2cff4e73d798ab791f6326b5fa69acb0c82902339fe18c78322a0faea3de0d9e"
+        },
+        {
+          "company": "recruitee.com",
+          "host": "recruitee.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "d9f1f6e78cee38721ce81fc3e6de8290e93ad5993602a9c0adb5fe345d776798",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T15:59:54.973Z",
+          "elapsedMs": 1942,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "recruitee.com",
+          "host": "www.recruitee.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T15:59:56.915Z",
+          "elapsedMs": 952,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "recruitee.com",
+          "host": "recruitee.com",
+          "path": "/jobs",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "d9f1f6e78cee38721ce81fc3e6de8290e93ad5993602a9c0adb5fe345d776798",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T15:59:57.867Z",
+          "elapsedMs": 848,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "recruitee.com",
+          "host": "careers.recruitee.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T15:59:58.715Z",
+          "elapsedMs": 600,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "recruitee.com",
+          "host": "jobs.recruitee.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 302,
+          "guardedCallAt": "2026-12-04T15:59:59.315Z",
+          "elapsedMs": 1700,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "recruitee.com",
+          "host": "recruitee.com",
+          "path": "/sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "d9f1f6e78cee38721ce81fc3e6de8290e93ad5993602a9c0adb5fe345d776798",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:01.016Z",
+          "elapsedMs": 800,
+          "bytes": 121274,
+          "responseSha256": "f5e6a6dc14f30007dd3f4cc24e790b429229145d3c99f528bd69e62e0654e5d1"
+        }
+      ]
+    },
+    {
+      "name": "Zalando",
+      "domain": "zalando.de",
+      "intendedExample": "complete JobPosting",
+      "state": "degraded",
+      "careersUrl": null,
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": null,
+      "elapsedMs": 6200,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Zalando",
+            "domain": "zalando.de"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 6194,
+        "completedReadAttempts": 8
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Zalando",
+            "domain": "zalando.de"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 4,
+        "completedReadAttempts": 8
+      },
+      "cacheRepeat": "skipped-degraded",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "zalando.de",
+          "host": "zalando.de",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 302,
+          "guardedCallAt": "2026-12-04T16:00:01.890Z",
+          "elapsedMs": 295,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "zalando.de",
+          "host": "www.zalando.de",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:02.185Z",
+          "elapsedMs": 895,
+          "bytes": 419,
+          "responseSha256": "84de4a7af003c952e7e39e7bad63a425b6ee241dd6b1e2a9dc65c395a21bcb88"
+        },
+        {
+          "company": "zalando.de",
+          "host": "www.zalando.de",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "84de4a7af003c952e7e39e7bad63a425b6ee241dd6b1e2a9dc65c395a21bcb88",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:03.082Z",
+          "elapsedMs": 1240,
+          "bytes": 557502,
+          "responseSha256": "e4a062f392f98468dd039e36919ea2148d3ffc0f55c7c0a0474e072f6016cb05"
+        },
+        {
+          "company": "zalando.de",
+          "host": "www.zalando.de",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "84de4a7af003c952e7e39e7bad63a425b6ee241dd6b1e2a9dc65c395a21bcb88",
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T16:00:04.337Z",
+          "elapsedMs": 793,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "zalando.de",
+          "host": "www.zalando.de",
+          "path": "/jobs",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "84de4a7af003c952e7e39e7bad63a425b6ee241dd6b1e2a9dc65c395a21bcb88",
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T16:00:05.130Z",
+          "elapsedMs": 1044,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "zalando.de",
+          "host": "careers.zalando.de",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T16:00:06.174Z",
+          "elapsedMs": 615,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "zalando.de",
+          "host": "jobs.zalando.de",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T16:00:06.789Z",
+          "elapsedMs": 542,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "zalando.de",
+          "host": "www.zalando.de",
+          "path": "/sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "84de4a7af003c952e7e39e7bad63a425b6ee241dd6b1e2a9dc65c395a21bcb88",
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T16:00:07.331Z",
+          "elapsedMs": 749,
+          "bytes": null,
+          "responseSha256": null
+        }
+      ]
+    },
+    {
+      "name": "IKEA",
+      "domain": "ikea.com",
+      "intendedExample": "restricted board linked-unread",
+      "state": "found",
+      "careersUrl": "https://www.ikea.com/global/en/jobs/",
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": null,
+      "elapsedMs": 8882,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "IKEA",
+            "domain": "ikea.com"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 8022,
+        "completedReadAttempts": 9
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "IKEA",
+            "domain": "ikea.com"
+          },
+          "careersUrl": "https://www.ikea.com/global/en/jobs/",
+          "checkedAt": "2026-12-04T16:00:08.116Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 6,
+        "completedReadAttempts": 10
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "ikea.com",
+          "host": "ikea.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-04T16:00:08.116Z",
+          "elapsedMs": 200,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "ikea.com",
+          "host": "www.ikea.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:08.316Z",
+          "elapsedMs": 220,
+          "bytes": 4089,
+          "responseSha256": "ff55236561f62d1f549ac8daee172cef3dedc4cdce3b44d0816b04617485e747"
+        },
+        {
+          "company": "ikea.com",
+          "host": "www.ikea.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ff55236561f62d1f549ac8daee172cef3dedc4cdce3b44d0816b04617485e747",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:08.542Z",
+          "elapsedMs": 1139,
+          "bytes": 144231,
+          "responseSha256": "f001aed98ad1605f60ce244c4e33049395dcd08faa553faf92b8b049da0c7da3"
+        },
+        {
+          "company": "ikea.com",
+          "host": "www.ikea.com",
+          "path": "/global/en/jobs/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ff55236561f62d1f549ac8daee172cef3dedc4cdce3b44d0816b04617485e747",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:09.718Z",
+          "elapsedMs": 926,
+          "bytes": 71919,
+          "responseSha256": "e6131f419d004ee6b45fc35d95faaea3b83217a603737b37bb48da4573fd766e"
+        },
+        {
+          "company": "ikea.com",
+          "host": "jobs.ikea.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:10.647Z",
+          "elapsedMs": 1430,
+          "bytes": 39,
+          "responseSha256": "ec23d75d4379fc1226f6ef6d925165e7438fb40261265b6be428f5a28c91ee03"
+        },
+        {
+          "company": "ikea.com",
+          "host": "jobs.ikea.com",
+          "path": "/en",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ec23d75d4379fc1226f6ef6d925165e7438fb40261265b6be428f5a28c91ee03",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:12.077Z",
+          "elapsedMs": 203,
+          "bytes": 67921,
+          "responseSha256": "7a3bade3c0a9ec9e1fb23aaf8fbb50db35e339c217dc403da9afe8d837c4f607"
+        },
+        {
+          "company": "ikea.com",
+          "host": "www.ikea.com",
+          "path": "/sitemaps/sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ff55236561f62d1f549ac8daee172cef3dedc4cdce3b44d0816b04617485e747",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:12.284Z",
+          "elapsedMs": 156,
+          "bytes": 118334,
+          "responseSha256": "ea8eb52106c33fedffd66913697a5779ba4c6c76e5dab169203e45b6ae900b66"
+        },
+        {
+          "company": "ikea.com",
+          "host": "www.ikea.com",
+          "path": "/sitemaps/prod-et-EE_1.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ff55236561f62d1f549ac8daee172cef3dedc4cdce3b44d0816b04617485e747",
+          "outcome": "over_cap",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:12.487Z",
+          "elapsedMs": 1742,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "ikea.com",
+          "host": "www.ikea.com",
+          "path": "/sitemaps/prod-et-EE_2.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ff55236561f62d1f549ac8daee172cef3dedc4cdce3b44d0816b04617485e747",
+          "outcome": "over_cap",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:14.230Z",
+          "elapsedMs": 1346,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "ikea.com",
+          "host": "www.ikea.com",
+          "path": "/sitemaps/prod-et-EE_3.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ff55236561f62d1f549ac8daee172cef3dedc4cdce3b44d0816b04617485e747",
+          "outcome": "over_cap",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:15.578Z",
+          "elapsedMs": 1390,
+          "bytes": null,
+          "responseSha256": null
+        }
+      ]
+    },
+    {
+      "name": "Example",
+      "domain": "example.com",
+      "intendedExample": "none",
+      "state": "none",
+      "careersUrl": null,
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": null,
+      "elapsedMs": 5962,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Example",
+            "domain": "example.com"
+          },
+          "careersUrl": null,
+          "checkedAt": "2026-12-04T16:00:16.990Z"
+        },
+        "cacheControl": "public, max-age=300",
+        "elapsedMs": 5954,
+        "completedReadAttempts": 10
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Example",
+            "domain": "example.com"
+          },
+          "careersUrl": null,
+          "checkedAt": "2026-12-04T16:00:16.990Z"
+        },
+        "cacheControl": "public, max-age=300",
+        "elapsedMs": 4,
+        "completedReadAttempts": 10
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "example.com",
+          "host": "example.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T16:00:16.990Z",
+          "elapsedMs": 551,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "example.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:17.541Z",
+          "elapsedMs": 1178,
+          "bytes": 577,
+          "responseSha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484"
+        },
+        {
+          "company": "example.com",
+          "host": "example.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T16:00:18.720Z",
+          "elapsedMs": 546,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "www.example.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T16:00:19.266Z",
+          "elapsedMs": 751,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "www.example.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T16:00:20.017Z",
+          "elapsedMs": 950,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "example.com",
+          "path": "/jobs",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T16:00:20.967Z",
+          "elapsedMs": 222,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "www.example.com",
+          "path": "/jobs",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T16:00:21.189Z",
+          "elapsedMs": 828,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "careers.example.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "unsafe_destination",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:22.017Z",
+          "elapsedMs": 349,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "jobs.example.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "unsafe_destination",
+          "status": null,
+          "guardedCallAt": "2026-12-04T16:00:22.366Z",
+          "elapsedMs": 49,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "example.com",
+          "path": "/sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-04T16:00:22.416Z",
+          "elapsedMs": 519,
+          "bytes": null,
+          "responseSha256": null
+        }
+      ]
+    }
+  ]
+}

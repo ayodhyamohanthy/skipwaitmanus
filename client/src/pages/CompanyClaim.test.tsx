@@ -3,7 +3,6 @@ import React from "react";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ signed: true, dashboard: false, go: vi.fn() }));
-vi.mock("@/components/SeekerSignIn", () => ({ SeekerSignIn: () => <div>Company account sign-in</div> }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isSignedIn: state.signed }) }));
 vi.mock("wouter", () => ({ Link: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>, useLocation: () => ["/company/claim", state.go], useRoute: () => [state.dashboard, state.dashboard ? { slug: "quillmint" } : undefined] }));
 import CompanyClaim from "./CompanyClaim";
@@ -12,9 +11,19 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 describe("company access UI", () => {
   it("company sign-in never uses the referrer enrollment funnel", () => {
     state.signed = false;
+    const fetcher = vi.fn(); vi.stubGlobal("fetch", fetcher);
     render(<CompanyClaim />);
-    expect(screen.getByText("Company account sign-in")).toBeTruthy();
+    expect(screen.getByTestId("seeker-sign-in").closest(".g-scope")).toBeTruthy();
+    for (const provider of ["Google", "Microsoft", "GitHub", "LinkedIn", "Slack"]) {
+      expect(screen.getByRole("button", { name: `Continue with ${provider}` })).toBeTruthy();
+    }
+    expect(screen.getByRole("button", { name: "Create a free account" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Continue with email" }));
+    expect(screen.getByLabelText("Email address")).toBeTruthy();
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+    expect(screen.queryByLabelText(/code/i)).toBeNull();
     expect(document.querySelector('a[href*="intent=referrer"]')).toBeNull();
+    expect(fetcher).not.toHaveBeenCalled();
   });
   it("flag off never reads or exposes company stats", () => {
     vi.stubEnv("VITE_COMPANY_CLAIM", "false");

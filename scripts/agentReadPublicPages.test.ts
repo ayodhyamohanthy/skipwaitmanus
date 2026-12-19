@@ -1,0 +1,130 @@
+// @vitest-environment node
+// QUALITY-public-agent-read (D-528, D-443): the 15 public URLs that served the
+// home shell get their own plain HTML — title, description, canonical, h1, facts
+// and matching JSON-LD — and /status gets its matching JSON-LD on its dynamic
+// plain-HTML response. Plain HTTP fetches (no JavaScript) are the measure.
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { main } from "./prerender-public-pages";
+import { escapeHtml } from "./prerenderSeo";
+import { ENTRY_ROUTES, PUBLIC_ROUTES, publicRoute, type PublicRoute } from "../shared/publicRoutes";
+import { SITEMAP_STATIC_ROUTES } from "../shared/sitemap";
+import { renderStatusHtml } from "../functions/status";
+import { HELP_ANSWERS, SAFETY_ANSWERS } from "../client/src/pages/goal/support/supportContent";
+
+const SHELL = [
+  "<!doctype html><html lang=\"en\"><head>",
+  "<title>shell</title>",
+  '<meta name="description" content="shell" />',
+  '<link rel="canonical" href="https://skipwait.me/" />',
+  '<meta property="og:title" content="shell" />',
+  '<meta property="og:description" content="shell" />',
+  '<meta property="og:url" content="https://skipwait.me/" />',
+  '<meta name="twitter:title" content="shell" />',
+  '<meta name="twitter:description" content="shell" />',
+  "</head><body><div id=\"root\"></div></body></html>",
+].join("");
+
+const INFO = ["/help", "/guidelines", "/safety", "/report", "/suggest-company", "/for-companies", "/developers", "/app-states", "/emails"];
+const ENTRY = ["/sign-in", "/verify", "/reviewer-sign-in", "/forgot-password", "/reset-password", "/offline"];
+const fileFor = (routePath: string): string => (routePath === "/" ? "index.html" : `${routePath.slice(1)}.html`);
+const routeFor = (routePath: string): PublicRoute => publicRoute(routePath) ?? ENTRY_ROUTES.find(entry => entry.route === routePath)!;
+
+let dist: string;
+beforeAll(async () => {
+  dist = mkdtempSync(path.join(tmpdir(), "skipwait-agent-read-"));
+  writeFileSync(path.join(dist, "index.html"), SHELL);
+  await main(dist);
+}, 60_000);
+afterAll(() => { if (dist) rmSync(dist, { recursive: true, force: true }); });
+
+function jsonLd(html: string): Record<string, unknown>[] {
+  return [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].flatMap(match => {
+    const parsed = JSON.parse(match[1]!) as Record<string, unknown> | Record<string, unknown>[];
+    return Array.isArray(parsed) ? parsed : [parsed];
+  });
+}
+
+describe("the 15 public URLs that served the home shell get their own plain HTML (QUALITY-public-agent-read)", () => {
+  it("declares each one with its own title and description", () => {
+    expect(PUBLIC_ROUTES.map(route => route.route)).toEqual(expect.arrayContaining(INFO));
+    expect(ENTRY_ROUTES.map(route => route.route)).toEqual(expect.arrayContaining(ENTRY));
+    for (const routePath of [...INFO, ...ENTRY]) {
+      const route = routeFor(routePath);
+      expect(route, routePath).toBeDefined();
+      expect(route.title.trim().length, `${routePath} title`).toBeGreaterThan(0);
+      expect(route.description.length, `${routePath} description`).toBeLessThanOrEqual(160);
+    }
+  });
+
+  it.each([...INFO, ...ENTRY])("serves %s with its own title, canonical, h1, facts and matching JSON-LD", routePath => {
+    const route = routeFor(routePath);
+    const html = readFileSync(path.join(dist, fileFor(routePath)), "utf8");
+    const title = route.seoTitle ?? `${route.title} — skipwait.me`;
+    expect(html).toContain(`<title>${title}</title>`);
+    expect(html).not.toContain("<title>shell</title>");
+    expect(html).toContain(`<link rel="canonical" href="https://skipwait.me${routePath}" />`);
+    expect(html).toContain("<h1");
+    expect(html).not.toContain('data-skipwait-snapshot="landing"');
+    expect(html).toContain('data-skipwait-snapshot=');
+    const blocks = jsonLd(html);
+    expect(blocks.find(block => block["@type"] === "WebPage"), `${routePath} WebPage JSON-LD`).toMatchObject({
+      "@context": "https://schema.org", "@type": "WebPage",
+      "@id": `https://skipwait.me${routePath}#webpage`, url: `https://skipwait.me${routePath}`,
+      name: route.title, description: route.description,
+    });
+    expect(blocks.some(block => block["@type"] === "BreadcrumbList"), `${routePath} breadcrumb JSON-LD`).toBe(true);
+    expect(html).toContain(`<meta name="description" content="${route.description}" />`);
+  });
+
+  it("keeps the private entry pages out of the index and out of the sitemap", () => {
+    for (const routePath of ENTRY) {
+      const html = readFileSync(path.join(dist, fileFor(routePath)), "utf8");
+      expect(html, `${routePath} must not be indexed`).toContain('<meta name="robots" content="noindex, follow" />');
+    }
+    for (const routePath of INFO) {
+      const html = readFileSync(path.join(dist, fileFor(routePath)), "utf8");
+      expect(html, `${routePath} is a public info page`).not.toContain('name="robots" content="noindex');
+    }
+    const sitemapPaths = SITEMAP_STATIC_ROUTES.map(entry => entry.path);
+    for (const routePath of INFO) expect(sitemapPaths, `${routePath} in the sitemap`).toContain(routePath);
+    for (const routePath of ENTRY) expect(sitemapPaths, `${routePath} stays out of the sitemap`).not.toContain(routePath);
+  });
+
+  it("links every new public info page from the three landing pages", () => {
+    for (const routePath of INFO) {
+      for (const home of ["/", "/es", "/pt-br"]) {
+        const html = readFileSync(path.join(dist, fileFor(home)), "utf8");
+        expect(html, `${home} links ${routePath}`).toContain(`href="${routePath}"`);
+      }
+    }
+  });
+
+  it("carries the largest answer the React page paints on /help and /safety, so mounting adds no later LCP", () => {
+    // A local slow-4G A/B (390x844) recorded a second LCP at about 7.7 s on these two pages
+    // when the mounted page painted its first answer, larger than anything in the snapshot.
+    const help = readFileSync(path.join(dist, fileFor("/help")), "utf8");
+    const safety = readFileSync(path.join(dist, fileFor("/safety")), "utf8");
+    expect(help).toContain(`<p>${escapeHtml(HELP_ANSWERS[0]!.answer)}</p>`);
+    expect(safety).toContain(`<p>${escapeHtml(SAFETY_ANSWERS[0]![1])}</p>`);
+  });
+
+  it("gives /status matching JSON-LD on its dynamic plain HTML", () => {
+    const route = routeFor("/status");
+    const html = renderStatusHtml({
+      checkedAt: "2026-12-17T00:00:00.000Z",
+      services: [{ name: "Search", state: "up", lastCheckedAt: "2026-12-17T00:00:00.000Z" }],
+      incidents: [],
+    }, Date.parse("2026-12-17T00:00:00Z"));
+    const blocks = jsonLd(html);
+    expect(blocks.find(block => block["@type"] === "WebPage"), "/status WebPage JSON-LD").toMatchObject({
+      "@context": "https://schema.org", "@type": "WebPage",
+      "@id": "https://skipwait.me/status#webpage", url: "https://skipwait.me/status",
+      name: route.title, description: route.description,
+    });
+    expect(html).toContain('<link rel="canonical" href="https://skipwait.me/status" />');
+    expect(html).toContain("<h1>Service status</h1>");
+  });
+});

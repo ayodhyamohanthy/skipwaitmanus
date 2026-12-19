@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       reset_reviewer_passwords:
-        description: "Reset the two demo reviewer passwords from protected repository secrets"
+        description: "Reset demo reviewer passwords from protected secrets (employer optional)"
         required: false
         type: boolean
         default: false
@@ -83,6 +83,8 @@ jobs:
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
+          REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
+          REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
 
   # Source retirement: read-only, after unchanged exact-head CI gate.
@@ -114,6 +116,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install pinned migration application dependencies
+        run: pnpm install --frozen-lockfile
       # A re-run of this job alone skips release-gate, so it checks again itself.
       - name: Re-check green CI before migrating
         env:
@@ -126,6 +135,8 @@ jobs:
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
+          REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
+          REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
       - name: Apply pending production migrations
         env:
@@ -204,6 +215,8 @@ jobs:
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
+          REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
+          REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
         run: node scripts/build-deploy-secrets.mjs --validate-reviewer-reset
 
       - name: Ensure admin smoke signing secret exists
@@ -245,11 +258,14 @@ jobs:
           NEWDB_HOST: ${{ vars.SKIPWAIT_NEWDB_HOST }}
           NEWDB_USER: ${{ vars.SKIPWAIT_NEWDB_USER }}
           NEWDB_PASSWORD: ${{ secrets.SKIPWAIT_NEWDB_PASSWORD }}
+          TESTMAIL_NAMESPACE: ${{ secrets.TESTMAIL_NAMESPACE }}
           REVIEWER_RESET: ${{ inputs.reset_reviewer_passwords == true }}
           REVIEWER_SEEKER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD_HASH || '' }}
           REVIEWER_REFERRER_PASSWORD_HASH: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD_HASH || '' }}
           REVIEWER_SEEKER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_SEEKER_PASSWORD || '' }}
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
+          REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
+          REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
           EXPECTED_SHA: ${{ github.sha }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -310,7 +326,12 @@ jobs:
             const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
             try {
               const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: 'open', labels: 'incident', per_page: 100 });
-              const existing = open.find(issue => issue.title === title && !issue.pull_request);
+              // A person may retitle the incident to name the bug (#2509 was): it is still this workflow's
+              // incident while its body opens with this workflow's marker, so the next success still closes it.
+              const marker = `— workflow: ${{ github.workflow }}, commit: `;
+              const ours = issue => !issue.pull_request && (issue.title === title
+                || (/^Deploy [a-z]+ — workflow: /.test(issue.body ?? '') && (issue.body ?? '').split('\n')[0].includes(marker)));
+              const existing = open.find(ours);
               if (status === 'success') {
                 if (existing) {
                   await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });

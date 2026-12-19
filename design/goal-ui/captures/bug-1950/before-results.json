@@ -1,0 +1,31 @@
+[
+  {
+    "route": "/explore (composer open)",
+    "width": 1280,
+    "mismatches": [
+      {
+        "target": ".text-left",
+        "html": "<a data-loc=\"client/src/component...\" aria-label=\"Wipro\" href=\"/explore/wipro\" class=\"relative grid w-full...\" aria-current=\"true\">"
+      }
+    ],
+    "writes": []
+  },
+  {
+    "route": "/inbox",
+    "width": 1280,
+    "mismatches": [],
+    "writes": []
+  },
+  {
+    "route": "/explore (composer open)",
+    "width": 390,
+    "mismatches": [],
+    "writes": []
+  },
+  {
+    "route": "/inbox",
+    "width": 390,
+    "mismatches": [],
+    "writes": []
+  }
+]

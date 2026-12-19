@@ -1,0 +1,32 @@
+PASS  phone 390x664: a direct visit to /#how-it-goes opens on the section  4 of 4 
+PASS  phone 390x664: a direct visit to /#fair-rules opens on the section  4 of 4 
+PASS  phone 390x664: a direct visit to /es#how-it-goes opens on the section  4 of 4 
+PASS  phone 320x568: a direct visit to /#how-it-goes opens on the section  4 of 4 
+PASS  phone 320x568: a direct visit to /#fair-rules opens on the section  4 of 4 
+PASS  phone 320x568: a direct visit to /es#how-it-goes opens on the section  4 of 4 
+PASS  desktop 1280x800: a direct visit to /#how-it-goes opens on the section  4 of 4 
+PASS  desktop 1280x800: a direct visit to /#fair-rules opens on the section  4 of 4 
+PASS  desktop 1280x800: a direct visit to /es#how-it-goes opens on the section  4 of 4 
+PASS  phone 390x664: /#fair-rules opens on the section, scripts 1.5 s late  3 of 3 
+PASS  phone 390x664: /#fair-rules opens on the section, app mounts 150 ms late  3 of 3 
+PASS  phone 390x664: /#fair-rules opens on the section, app mounts 400 ms late  3 of 3 
+PASS  desktop 1280x800: /#fair-rules opens on the section, scripts 1.5 s late  3 of 3 
+PASS  desktop 1280x800: /#fair-rules opens on the section, app mounts 150 ms late  3 of 3 
+PASS  desktop 1280x800: /#fair-rules opens on the section, app mounts 400 ms late  3 of 3 
+PASS  phone 390x664: / keeps a scroll made before the app arrived  scrolled to 1500 on the prerendered page, 1500 after the app mounted
+PASS  phone 390x664: /#how-it-goes keeps a scroll made before the app arrived  scrolled to 1500 on the prerendered page, 1500 after the app mounted
+PASS  desktop 1280x800: / keeps a scroll made before the app arrived  scrolled to 1500 on the prerendered page, 1500 after the app mounted
+PASS  desktop 1280x800: /#how-it-goes keeps a scroll made before the app arrived  scrolled to 1500 on the prerendered page, 1500 after the app mounted
+PASS  phone 390x664: a reload at /#how-it-goes after scrolling to 300 comes back to 300  opened on the section at 1056, after the reload at 300
+PASS  desktop 1280x800: a reload at /#how-it-goes after scrolling to 300 comes back to 300  opened on the section at 833, after the reload at 300
+PASS  phone 390x664: / stays at the top  y=0 errors=0
+PASS  phone 390x664: /#no-such-section stays at the top  y=0 errors=0
+PASS  phone 390x664: /#code=123456 stays at the top  y=0 errors=0
+PASS  desktop 1280x800: / stays at the top  y=0 errors=0
+PASS  desktop 1280x800: /#no-such-section stays at the top  y=0 errors=0
+PASS  desktop 1280x800: /#code=123456 stays at the top  y=0 errors=0
+PASS  turning the phone (390 to 900 wide and back) with the section still in the address does not move the page  opened top=0; after widening y=0; after narrowing y=0
+PASS  phone 390x664: after a direct visit the How it goes link goes to its section and Back returns to Fair rules  link top=0 (#fair-rules), back top=0, errors=0
+PASS  desktop 1280x800: after a direct visit the How it goes link goes to its section and Back returns to Fair rules  link top=0 (#fair-rules), back top=0, errors=0
+
+30 of 30 checks passed

@@ -1,0 +1,20 @@
+[
+  {
+    "width": 1280,
+    "backgroundError": false,
+    "explicitError": "Your device could not start passkey sign-in. Try again or use another sign-in option.",
+    "emailUsable": true,
+    "retryable": true,
+    "overflow": false,
+    "pageErrors": []
+  },
+  {
+    "width": 390,
+    "backgroundError": false,
+    "explicitError": "Your device could not start passkey sign-in. Try again or use another sign-in option.",
+    "emailUsable": true,
+    "retryable": true,
+    "overflow": false,
+    "pageErrors": []
+  }
+]

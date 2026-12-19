@@ -10,11 +10,14 @@ import type { Express, Request, Response as ExpressResponse } from "express";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { JOB_CATALOG_ENABLED, JOB_CATALOG_PAGE_SIZE, companyJobsResponseSchema, jobCatalogProviderSchema } from "../shared/jobCatalog";
+import { jobMatchesLocation } from "../shared/jobLocation";
 import { catalogJobs, companies, companyJobSources } from "../drizzle/schema";
 import { getDb } from "./db";
 import { seedJobSourcesIfMissing } from "./jobSources/seed";
 import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
 import { captureServerError } from "./sentry";
+import { jobPlaceFacets } from "./jobPlaceFacets";
+import { loadJobPlaceResolver } from "./jobPlaces";
 
 export type StoredCatalogJob = {
   id: number;
@@ -42,6 +45,8 @@ export type StoredJobSource = {
   evidenceUrl: string;
   status: "verified" | "unverified" | "failing";
   lastFetchedAt: Date | null;
+  etag?: string | null;
+  lastCount?: number | null;
 };
 
 export type JobCatalogStore = {
@@ -117,38 +122,62 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         const last = lastRefreshAt.get(source.id) ?? 0;
         if (now().getTime() - last > REFRESH_CACHE_MS) {
           lastRefreshAt.set(source.id, now().getTime());
-          deps.maybeRefresh({ id: source.id, companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, status: source.status });
+          deps.maybeRefresh({ ...source });
         }
       }
       const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase().slice(0, 120) : "";
       const location = typeof req.query.location === "string" ? req.query.location.trim().toLowerCase().slice(0, 120) : "";
+      const preferLocation = typeof req.query.preferLocation === "string" ? req.query.preferLocation.trim().slice(0, 200) : "";
       const levelParam = typeof req.query.level === "string" ? Number(req.query.level) : NaN;
       const fn = typeof req.query.function === "string" ? req.query.function.trim().toLowerCase().slice(0, 60) : "";
       const offset = typeof req.query.cursor === "string" && /^\d+$/.test(req.query.cursor) ? Number(req.query.cursor) : 0;
 
       const open = (await deps.store.listCatalogJobs(company.id)).filter((job) => !job.closedAt).sort(newestFirst);
       const queried = q ? open.filter((job) => job.title.toLowerCase().includes(q) || job.snippet.toLowerCase().includes(q)) : open;
-      const filtered = queried.filter(
-        (job) =>
-          (!location || job.locations.some((l) => l.toLowerCase() === location)) &&
-          (!Number.isInteger(levelParam) || job.level === levelParam) &&
-          (!fn || (job.jobFunction ?? "").toLowerCase() === fn)
-      );
-      const facets = { locations: {} as Record<string, number>, levels: {} as Record<string, number>, functions: {} as Record<string, number> };
+      const places = await loadJobPlaceResolver();
+      // One location option per place, counted the way choosing it filters (FIRSTVISIT-location-facets).
+      const facets = {
+        locations: jobPlaceFacets(queried.map(job => ({ locations: job.locations, workMode: job.workMode, count: 1 })), places),
+        levels: {} as Record<string, number>, functions: {} as Record<string, number>,
+      };
       for (const job of queried) {
-        for (const l of job.locations) facets.locations[l] = (facets.locations[l] ?? 0) + 1;
         facets.levels[String(job.level)] = (facets.levels[String(job.level)] ?? 0) + 1;
         if (job.jobFunction) facets.functions[job.jobFunction] = (facets.functions[job.jobFunction] ?? 0) + 1;
       }
+      // D-753: apply the seeker's preferred location on the first request by picking the busiest matching
+      // facet place with the same shared matcher the client used, so the page makes one request. An
+      // explicit `location` filter wins and never reports an applied preference.
+      const matchingPlaces = preferLocation && !location
+        ? Object.entries(facets.locations).filter(([place]) => jobMatchesLocation([place], preferLocation)).sort(([, a], [, b]) => b - a)
+        : [];
+      const appliedLocation = matchingPlaces[0]?.[0] ?? "";
+      const preferredLocation = preferLocation && !location
+        ? { place: appliedLocation || null, others: Math.max(0, matchingPlaces.length - 1) }
+        : undefined;
+      const effectiveLocation = location || appliedLocation;
+      const matchesLocation = effectiveLocation ? places.matcher(effectiveLocation) : null;
+      const filtered = queried.filter(
+        (job) =>
+          (!matchesLocation || matchesLocation(job.locations, job.workMode)) &&
+          (!Number.isInteger(levelParam) || job.level === levelParam) &&
+          (!fn || (job.jobFunction ?? "").toLowerCase() === fn)
+      );
       const page = filtered.slice(offset, offset + JOB_CATALOG_PAGE_SIZE);
       const nextCursor = offset + JOB_CATALOG_PAGE_SIZE < filtered.length ? String(offset + JOB_CATALOG_PAGE_SIZE) : null;
       const body = {
-        jobs: page.map(({ closedAt: _closed, ...job }) => job),
+        // The public API contract carries only these fields; storage-only catalog columns stay out.
+        jobs: page.map((job) => ({
+          id: job.id, companyId: job.companyId, sourceId: job.sourceId, externalId: job.externalId,
+          title: job.title, rawLocation: job.rawLocation, locations: job.locations, workMode: job.workMode,
+          department: job.department, jobFunction: job.jobFunction, level: job.level, applyUrl: job.applyUrl,
+          snippet: job.snippet, publishedAt: job.publishedAt,
+        })),
         nextCursor,
         facets,
         source: { companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl, status: source.status },
         syncedAt: source.lastFetchedAt ? source.lastFetchedAt.toISOString() : null,
         completeness: (source.status === "verified" ? "complete" : "partial") as "complete" | "partial",
+        ...(preferredLocation ? { preferredLocation } : {}),
       };
       companyJobsResponseSchema.parse(body);
       res.set("Cache-Control", "public, max-age=60");
@@ -189,7 +218,7 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.companyId, companyId)).limit(1);
       const row = rows[0];
       if (!row) return null;
-      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt };
+      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
     },
     async listCatalogJobs(companyId) {
       const rows = await db.select().from(catalogJobs).where(eq(catalogJobs.companyId, companyId));
@@ -242,6 +271,38 @@ export function sourceLookupWithSeed<T>(getSource: (companyId: number) => Promis
     if (found) return found;
     seeded ??= seed().then(() => true, (error: unknown) => { seeded = null; captureServerError(error, { lane: "job-catalog-seed-on-read" }); return false; });
     return (await seeded) ? getSource(companyId) : null;
+  };
+}
+
+/** One open job as the public MCP shows it (AGENT-PUBLIC-mcp, D-448): public fields only. */
+export type PublicCompanyJob = { title: string; locations: string[]; applyUrl: string; publishedAt: string | null };
+export type PublicCompanyJobs = { state: "listed"; jobs: PublicCompanyJob[] } | { state: "unavailable" | "unknown_company" };
+
+/**
+ * AGENT-PUBLIC-mcp (D-448): a company's newest open jobs, read through the same store and seeded-source lookup the
+ * public /api/companies/:slug/jobs route uses, so an assistant sees exactly what the company page shows. Read only:
+ * it never triggers a refresh, and an unverified source or a switched-off catalog answers "unavailable".
+ */
+export function createPublicCompanyJobsReader(deps: { store?: Pick<JobCatalogStore, "findCompanyBySlug" | "getSourceForCompany" | "listCatalogJobs">; enabled?: boolean } = {}) {
+  let storePromise: Promise<JobCatalogStore> | null = null;
+  const lazy = () => (storePromise ??= createDrizzleJobCatalogStore());
+  const store = deps.store ?? {
+    findCompanyBySlug: async (slug: string) => (await lazy()).findCompanyBySlug(slug),
+    getSourceForCompany: sourceLookupWithSeed(
+      async (companyId: number) => (await lazy()).getSourceForCompany(companyId),
+      async () => { const db = await getDb(); if (db) await seedJobSourcesIfMissing(db); },
+    ),
+    listCatalogJobs: async (companyId: number) => (await lazy()).listCatalogJobs(companyId),
+  };
+  const enabled = deps.enabled ?? JOB_CATALOG_ENABLED;
+  return async (slug: string, limit: number): Promise<PublicCompanyJobs> => {
+    const company = await store.findCompanyBySlug(slug.slice(0, 48));
+    if (!company) return { state: "unknown_company" };
+    if (!enabled) return { state: "unavailable" };
+    const source = await store.getSourceForCompany(company.id);
+    if (!source || source.status === "unverified") return { state: "unavailable" };
+    const open = (await store.listCatalogJobs(company.id)).filter(job => !job.closedAt).sort(newestFirst);
+    return { state: "listed", jobs: open.slice(0, Math.max(0, limit)).map(job => ({ title: job.title, locations: job.locations, applyUrl: job.applyUrl, publishedAt: job.publishedAt })) };
   };
 }
 

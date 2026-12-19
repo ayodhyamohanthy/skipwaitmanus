@@ -1,0 +1,167 @@
+{
+  "phase": "before",
+  "synthetic": true,
+  "sourceHead": "84a0d9bf16d7cdd5e23a6eb36b812c1c7d884d0b",
+  "preflightMain": "7ea5c5b89",
+  "priorClaimOnly": "4bebc915a",
+  "protectedRefusal": {
+    "status": 403,
+    "error": "Confirm your work email with a code to continue.",
+    "code": "work_email_code_required"
+  },
+  "evidence": [
+    {
+      "scenario": "seeker",
+      "width": 1280,
+      "sourceHead": "84a0d9bf16d7cdd5e23a6eb36b812c1c7d884d0b",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "protected-request",
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "beforeAccess": true
+        },
+        {
+          "event": "protected-request",
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "beforeAccess": true
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [
+        {
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "method": "GET",
+          "beforeAccess": true,
+          "status": 403
+        },
+        {
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "method": "GET",
+          "beforeAccess": true,
+          "status": 403
+        }
+      ],
+      "files": [
+        "before-seeker-1280-checking.png",
+        "before-seeker-1280.png",
+        "before-seeker-1280-offline.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 1280,
+      "document": 1280,
+      "ownVisible": true,
+      "keyboard": true,
+      "loadedRowsSurviveOffline": true
+    },
+    {
+      "scenario": "seeker",
+      "width": 390,
+      "sourceHead": "84a0d9bf16d7cdd5e23a6eb36b812c1c7d884d0b",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "protected-request",
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "beforeAccess": true
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        },
+        {
+          "event": "protected-request",
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "beforeAccess": false
+        }
+      ],
+      "protectedCalls": [
+        {
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "method": "GET",
+          "beforeAccess": true,
+          "status": 403
+        },
+        {
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "method": "GET",
+          "beforeAccess": false,
+          "status": 403
+        }
+      ],
+      "files": [
+        "before-seeker-390-checking.png",
+        "before-seeker-390.png",
+        "before-seeker-390-offline.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 390,
+      "document": 390,
+      "ownVisible": true,
+      "keyboard": true,
+      "loadedRowsSurviveOffline": true
+    },
+    {
+      "scenario": "seeker",
+      "width": 320,
+      "sourceHead": "84a0d9bf16d7cdd5e23a6eb36b812c1c7d884d0b",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "protected-request",
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "beforeAccess": true
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        },
+        {
+          "event": "protected-request",
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "beforeAccess": false
+        }
+      ],
+      "protectedCalls": [
+        {
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "method": "GET",
+          "beforeAccess": true,
+          "status": 403
+        },
+        {
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "method": "GET",
+          "beforeAccess": false,
+          "status": 403
+        }
+      ],
+      "files": [
+        "before-seeker-320-checking.png",
+        "before-seeker-320.png",
+        "before-seeker-320-offline.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 320,
+      "document": 320,
+      "ownVisible": true,
+      "keyboard": true,
+      "loadedRowsSurviveOffline": true
+    }
+  ]
+}

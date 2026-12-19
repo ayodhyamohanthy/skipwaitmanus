@@ -1,0 +1,118 @@
+// SEO-company-backend: the scheduled company SEO refresh stays bounded (25 identities, 4 at once, 12 s each),
+// keeps failures per item, rotates hidden/unknown rows behind older work and does nothing while off.
+import { describe, expect, it, vi } from "vitest";
+import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySource";
+import { buildCompanySeoDirectory } from "./companySeoDirectory";
+import { COMPANY_SEO_REFRESH_BATCH, createCompanySeoRefresh, type CompanySeoRefreshDeps } from "./companySeoRefresh";
+import type { CompanySeoRefreshResult, CompanySeoTarget } from "./companySeoService";
+
+vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
+
+const T0 = Date.parse("2026-12-17T08:00:00.000Z");
+const company = (id: number, slug: string, status: "listed" | "hidden" = "listed"): CompanyRecord =>
+  ({ id, slug, name: slug, initials: "XX", industry: "", location: "", functions: "[]", blurb: "", status, sortOrder: id, updatedAt: new Date(T0) });
+const view = () => buildCompanySeoDirectory(
+  [company(1, "cedar-labs"), company(2, "hush-co", "hidden")],
+  [{ companyId: 1, domain: "cedar-labs.com", isPrimary: true }, { companyId: 1, domain: "cedarlabs.io", isPrimary: false }, { companyId: 2, domain: "hush.com", isPrimary: true }] satisfies CompanyDomainRecord[],
+);
+
+function harness(options: { due?: string[]; missing?: string[]; result?: (target: CompanySeoTarget) => Promise<CompanySeoRefreshResult>; enabled?: boolean; itemMs?: number } = {}) {
+  const listRefreshDue = vi.fn(async () => options.due ?? []);
+  const reserveRefresh = vi.fn(async () => "1");
+  const listUninventoried = vi.fn(async () => options.missing ?? []);
+  let running = 0, peak = 0;
+  const refresh = vi.fn(async (target: CompanySeoTarget) => {
+    running += 1; peak = Math.max(peak, running);
+    try { return await (options.result ? options.result(target) : Promise.resolve("published" as const)); } finally { running -= 1; }
+  });
+  const loadDirectory = vi.fn(async () => view());
+  const deps: CompanySeoRefreshDeps = {
+    enabled: () => options.enabled ?? true,
+    store: () => ({ listRefreshDue, reserveRefresh }),
+    service: () => ({ refresh }) as never,
+    loadDirectory, listUninventoried, itemMs: options.itemMs,
+  };
+  return { run: createCompanySeoRefresh(deps), listRefreshDue, reserveRefresh, listUninventoried, refresh, loadDirectory, peak: () => peak };
+}
+const ctx = { nowMs: T0, windowKey: "2026-12-17T08:00Z" };
+
+describe("company-seo-refresh", () => {
+  it("off: reads and writes nothing", async () => {
+    const h = harness({ enabled: false, due: ["cedar-labs.com"] });
+    expect(await h.run(ctx)).toEqual({ processed: 0, failed: 0, skipped: "company SEO off" });
+    expect(h.listRefreshDue).not.toHaveBeenCalled();
+    expect(h.loadDirectory).not.toHaveBeenCalled();
+    expect(h.refresh).not.toHaveBeenCalled();
+  });
+
+  it("takes due rows first, then uninventoried listed companies, never more than 25", async () => {
+    const due = Array.from({ length: 20 }, (_, index) => `firm${index}.com`);
+    const h = harness({ due, missing: ["cedar-labs.com", "firm1.com", "z1.com", "z2.com", "z3.com"] });
+    await h.run(ctx);
+    expect(h.listRefreshDue).toHaveBeenCalledWith(COMPANY_SEO_REFRESH_BATCH, T0);
+    expect(h.listUninventoried).toHaveBeenCalledWith(5);
+    expect(h.refresh).toHaveBeenCalledTimes(24);
+    const full = harness({ due: Array.from({ length: 25 }, (_, index) => `firm${index}.com`) });
+    await full.run(ctx);
+    expect(full.listUninventoried).not.toHaveBeenCalled();
+    expect(full.refresh).toHaveBeenCalledTimes(25);
+  });
+
+  it("refreshes a directory primary as its directory identity and a candidate as worldwide, reading boards afresh", async () => {
+    const h = harness({ due: ["cedar-labs.com", "northwind.com"] });
+    await h.run(ctx);
+    const targets = h.refresh.mock.calls.map(call => call[0]);
+    expect(targets).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "directory", identity: { kind: "directory", slug: "cedar-labs", domain: "cedar-labs.com" } }),
+      { kind: "worldwide", identity: { kind: "worldwide", domain: "northwind.com" } },
+    ]));
+    for (const call of h.refresh.mock.calls) expect(call[1]).toEqual({ reserveFirst: true, maxAgeMs: 0 });
+  });
+
+  it("never refreshes a hidden, alias-only or ambiguous row; it rotates the row behind older work", async () => {
+    const h = harness({ due: ["hush.com", "cedarlabs.io"] });
+    expect(await h.run(ctx)).toMatchObject({ processed: 2, failed: 0 });
+    expect(h.refresh).not.toHaveBeenCalled();
+    expect(h.reserveRefresh.mock.calls.map(call => call[0])).toEqual(["hush.com", "cedarlabs.io"]);
+  });
+
+  it("at most four at once; a failed or slow item is an item failure, never the run's verdict", async () => {
+    const due = Array.from({ length: 10 }, (_, index) => `firm${index}.com`);
+    const h = harness({
+      due, itemMs: 20,
+      result: async target => {
+        await new Promise(resolve => setTimeout(resolve, 5));
+        if (target.identity.domain === "firm1.com") return "unavailable:read_failed";
+        if (target.identity.domain === "firm2.com") return new Promise(() => undefined);
+        if (target.identity.domain === "firm3.com") throw new Error("ECONNRESET");
+        return "published";
+      },
+    });
+    const output = await h.run(ctx);
+    expect(h.peak()).toBeLessThanOrEqual(4);
+    expect(output).toMatchObject({ processed: 7, failed: 0, itemFailures: 3 });
+  });
+
+  it("a store failure listing due work fails the run so the scheduler retries it", async () => {
+    const h = harness();
+    h.listRefreshDue.mockRejectedValueOnce(new Error("Company SEO storage unavailable"));
+    await expect(h.run(ctx)).rejects.toThrow("Company SEO storage unavailable");
+  });
+
+  it("nothing due: one bounded read and no directory load", async () => {
+    const h = harness();
+    expect(await h.run(ctx)).toEqual({ processed: 0, failed: 0 });
+    expect(h.loadDirectory).not.toHaveBeenCalled();
+  });
+});
+
+describe("company-seo-refresh registration", () => {
+  it("runs hourly after careers-site-refresh", async () => {
+    const { SCHEDULED_JOBS } = await import("./scheduledJobRegistry");
+    const names = SCHEDULED_JOBS.map(job => job.name);
+    expect(names.indexOf("company-seo-refresh")).toBe(names.indexOf("careers-site-refresh") + 1);
+    const job = SCHEDULED_JOBS.find(entry => entry.name === "company-seo-refresh");
+    expect(job).toMatchObject({ windowMs: 60 * 60_000, leaseMs: 10 * 60_000 });
+    expect(job?.description.length).toBeLessThanOrEqual(200);
+  });
+});

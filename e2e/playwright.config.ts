@@ -4,6 +4,10 @@
 // run here by the webServer block). Vitest never collects these files: its
 // include list is explicit and they end in .e2e.ts.
 import { defineConfig, devices } from "playwright/test";
+import { prepareE2eWorkerEnvironment } from "../scripts/e2eWorkerEnvironment.mjs";
+
+// The child web server's test environment does not initialize this runner.
+prepareE2eWorkerEnvironment();
 
 const port = Number(process.env.E2E_PORT || 3100);
 

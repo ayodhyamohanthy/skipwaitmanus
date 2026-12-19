@@ -2,6 +2,8 @@ import { Link } from "wouter";
 import { ArrowRight, CreditCard, LifeBuoy, LockKeyhole, Mail, MailQuestion, UserRoundCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/components/PolicyPageShell";
+import { useAuth } from "@/_core/auth";
+import { AppShell } from "@/components/AppShell";
 
 /**
  * /support — Support & contact.
@@ -11,7 +13,10 @@ import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/components/Poli
  * most common questions, so the inbox only receives what a human must do.
  */
 const selfServe: Array<{ icon: LucideIcon; title: string; body: string; href: string; cta: string }> = [
-  { icon: CreditCard, title: "A payment didn’t add credits", body: "Buy credits re-checks the last payment with the provider and shows whether it was credited or is under review.", href: "/premium", cta: "Re-check payment" },
+  // HELP-plan-carryover-truth: /premium confirms a payment with the provider only on the return from
+  // checkout (?payment=pending); on a plain visit it shows the balance, so the card says exactly that
+  // and the link is named after the page's own heading.
+  { icon: CreditCard, title: "A payment didn’t add referrals", body: "Get more referral requests shows your balance, including referral requests from purchases. When you come back from checkout, it confirms that payment with the provider and shows whether it was added or needs a review.", href: "/premium", cta: "Get more referral requests" },
   { icon: MailQuestion, title: "Where is my referral request?", body: "My requests shows every request with its status history — sent, claimed, decided — and lets you withdraw while it is unclaimed.", href: "/requests", cta: "Open My requests" },
   { icon: UserRoundCheck, title: "My work email won’t verify", body: "Referrers verify with a one-time code sent to a company address. Personal domains are not accepted; you can re-send the code from Settings.", href: "/settings", cta: "Open Settings" },
   { icon: LockKeyhole, title: "Export or delete my data", body: "Settings gives you a copy of your personal data and lets you request account deletion review. Requests are actioned by an administrator, not silently.", href: "/settings", cta: "Privacy controls" },
@@ -19,14 +24,21 @@ const selfServe: Array<{ icon: LucideIcon; title: string; body: string; href: st
 
 const mailto = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("skipwait.me support request")}&body=${encodeURIComponent("Account email:\nWhat happened:\nReference (Ref-, payment id, or link), if any:\n")}`;
 
-export default function Support() {
+/** The browser route owns authentication; the public entry remains safe to prerender. */
+export function SupportRoute() {
+  const { isLoaded, isSignedIn } = useAuth();
+  return isLoaded && isSignedIn ? <AppShell><Support embedded /></AppShell> : <Support />;
+}
+
+export default function Support({ embedded = false }: { embedded?: boolean } = {}) {
   return <PolicyPageShell
     screen="support"
+    embedded={embedded}
     icon={LifeBuoy}
     eyebrow="Support"
     title="Contact support."
     intro="Most questions are answered by a screen you already have access to."
-    updated="November 18, 2026"
+    updated="December 18, 2026"
     status="published"
     footnote="We never ask for passwords, one-time codes, or card numbers by email. Anything asking for those is not from us."
   >
@@ -63,7 +75,7 @@ export default function Support() {
     </PolicySection>
 
     <PolicySection number="03" title="Status of an existing request">
-      <p>Privacy requests (data export, deletion) and payment reviews appear with their current status inside <Link href="/settings" className="font-semibold text-black">Settings</Link> and <Link href="/premium" className="font-semibold text-black">Buy credits</Link>.</p>
+      <p>Privacy requests (data export, deletion) show their current status in <Link href="/settings" className="font-semibold text-black">Settings</Link>. After checkout, <Link href="/premium" className="font-semibold text-black">Get more referral requests</Link> shows whether your payment was added or needs a review.</p>
     </PolicySection>
   </PolicyPageShell>;
 }

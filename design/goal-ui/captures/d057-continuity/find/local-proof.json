@@ -1,0 +1,272 @@
+{
+  "note": "Fictional local fixtures over the built production bundle; REFERRER_CONTINUITY_ENABLED temporarily true for capture only (committed value stays false); no account, provider or production write.",
+  "sourceCommit": "cbaa2c35ae3aee720580dbe640ed1de3e0448dbd",
+  "browser": "151.0.7922.34",
+  "captures": [
+    {
+      "name": "explore-nudge-1280.png",
+      "width": 1280,
+      "height": 1290,
+      "horizontalOverflow": 0,
+      "sha256": "c76244cffc34d6378b83554939048fcf4904e2caf0679d9b554a1b20d7eaf354"
+    },
+    {
+      "name": "explore-sheet-1280.png",
+      "width": 1280,
+      "height": 800,
+      "horizontalOverflow": 0,
+      "sha256": "c5ac54e53565e9ef4efb975cd6dad8c5dc0277dba9d4f600a6eecfef54e495f3"
+    },
+    {
+      "name": "explore-dismissed-1280.png",
+      "width": 1280,
+      "height": 1140,
+      "horizontalOverflow": 0,
+      "sha256": "35e795cd3605fac8fc54984e6699a3897c4b9f6d7345ad535513d8ba848c34f5"
+    },
+    {
+      "name": "explore-error-1280.png",
+      "width": 1280,
+      "height": 1290,
+      "horizontalOverflow": 0,
+      "sha256": "204aa027da09ea758cc95acfbfc340153bd312b54bcdf420ca3575b59bc88194"
+    },
+    {
+      "name": "explore-offline-1280.png",
+      "width": 1280,
+      "height": 1178,
+      "horizontalOverflow": 0,
+      "sha256": "51816a3f05adeb2a06eea5f3c03461c3522ce5130f5b440a77a744fc55bdaeca"
+    },
+    {
+      "name": "jobs-nudge-1280.png",
+      "width": 1280,
+      "height": 1228,
+      "horizontalOverflow": 0,
+      "sha256": "66ee470d31e9cdf3597eef0d78ea21fb655c7759c8c9efd90cb0fcb2d2c9c7b9"
+    },
+    {
+      "name": "wall-nudge-1280.png",
+      "width": 1280,
+      "height": 1103,
+      "horizontalOverflow": 0,
+      "sha256": "20a95fc071e3ee9096dfb17a633c7b9a6ebe4a4952aecb0cd03a372df2cb2762"
+    },
+    {
+      "name": "explore-nudge-390.png",
+      "width": 390,
+      "height": 1618,
+      "horizontalOverflow": 0,
+      "sha256": "b1bcb51ab335ffaeb5739bef6a6afd2a2608e4175a2561af0f6e566f6dd3b254"
+    },
+    {
+      "name": "explore-sheet-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "0c9972a4bc135566d75839f51afa08b0f1d777c4e13393903a750194d11f5612"
+    },
+    {
+      "name": "explore-dismissed-390.png",
+      "width": 390,
+      "height": 1401,
+      "horizontalOverflow": 0,
+      "sha256": "26ab31e354f3c5c2c26893c9d4e152b6b388da0106ea58988eda355808ed904c"
+    },
+    {
+      "name": "explore-error-390.png",
+      "width": 390,
+      "height": 1555,
+      "horizontalOverflow": 0,
+      "sha256": "760f7e3019064f51420f4df9d4976d7cad5ff4fddbce6a7e3ed8a7d320e6a9e1"
+    },
+    {
+      "name": "explore-offline-390.png",
+      "width": 390,
+      "height": 1459,
+      "horizontalOverflow": 0,
+      "sha256": "8a04b509c8127f801d9299cc2247762bbf9e0e25a281e27b1214f20c9c3955e1"
+    },
+    {
+      "name": "jobs-nudge-390.png",
+      "width": 390,
+      "height": 1194,
+      "horizontalOverflow": 0,
+      "sha256": "f2a2a039b06454fc0a41ca4990a86cfc39ad230ef1fce90cbdd8fde4056b4292"
+    },
+    {
+      "name": "wall-nudge-390.png",
+      "width": 390,
+      "height": 1678,
+      "horizontalOverflow": 0,
+      "sha256": "9429ba25c3b7d28a048f1e89cb863e8304ffe30149207a589550a77cec280dfe"
+    },
+    {
+      "name": "explore-nudge-320.png",
+      "width": 320,
+      "height": 1825,
+      "horizontalOverflow": 0,
+      "sha256": "fc53c97fbe7cbc6fdfcc0f750a0f3af010a92a5f0ac1f30ee6fc1fea48d7bc00"
+    },
+    {
+      "name": "explore-sheet-320.png",
+      "width": 320,
+      "height": 568,
+      "horizontalOverflow": 0,
+      "sha256": "ed56197880d6e8abbb0fa6a0bcc4efc2a686ac1f17fbe2d171cd70cd62a2894b"
+    },
+    {
+      "name": "explore-dismissed-320.png",
+      "width": 320,
+      "height": 1589,
+      "horizontalOverflow": 0,
+      "sha256": "eb3ffa3572e73ff4d94e45876a51cc2c1c447ee6794ccfb195488ee120b18c47"
+    },
+    {
+      "name": "explore-error-320.png",
+      "width": 320,
+      "height": 1743,
+      "horizontalOverflow": 0,
+      "sha256": "a93efe6027401e554260dc61a7946d6c129744854ee262c9e1bcc8f9da3334a5"
+    },
+    {
+      "name": "explore-offline-320.png",
+      "width": 320,
+      "height": 1647,
+      "horizontalOverflow": 0,
+      "sha256": "ff524676144843461a3d4076bde29a5ccd4dfbed22dd54e292aa823b50bb9e2c"
+    },
+    {
+      "name": "jobs-nudge-320.png",
+      "width": 320,
+      "height": 1325,
+      "horizontalOverflow": 0,
+      "sha256": "6ac846250e88ec9d5db545678709060ce0b9f8f9d59e5ec90a8c34968aa779a0"
+    },
+    {
+      "name": "wall-nudge-320.png",
+      "width": 320,
+      "height": 1793,
+      "horizontalOverflow": 0,
+      "sha256": "fde37b47dd1a5f2807973b5ca20638c899517007efa8d509be82f75975a961cd"
+    },
+    {
+      "name": "explore-linked-1280.png",
+      "width": 1280,
+      "height": 1140,
+      "horizontalOverflow": 0,
+      "sha256": "e0e899822f37ce315812d244be89c103e4c2367f89230a674b0403a422550ea3"
+    },
+    {
+      "name": "explore-seeker-1280.png",
+      "width": 1280,
+      "height": 1140,
+      "horizontalOverflow": 0,
+      "sha256": "a708edeac6838d70496cc65100b515eca4e4cbe98787ddb3b473c81f23d04caf"
+    }
+  ],
+  "cases": [
+    {
+      "label": "explore-nudge-1280",
+      "seriousAxe": [],
+      "overflow": 0
+    },
+    {
+      "label": "explore-sheet-1280",
+      "focusRestored": true,
+      "deepLink": "?q=engineer"
+    },
+    {
+      "label": "explore-dismissed-1280",
+      "dismissed": true
+    },
+    {
+      "label": "explore-error-1280",
+      "retryable": true
+    },
+    {
+      "label": "explore-offline-1280",
+      "linkingAction": false
+    },
+    {
+      "label": "jobs-nudge-1280",
+      "seriousAxe": [],
+      "overflow": 0
+    },
+    {
+      "label": "wall-nudge-1280",
+      "overflow": 0
+    },
+    {
+      "label": "explore-nudge-390",
+      "seriousAxe": [],
+      "overflow": 0
+    },
+    {
+      "label": "explore-sheet-390",
+      "focusRestored": true,
+      "deepLink": "?q=engineer"
+    },
+    {
+      "label": "explore-dismissed-390",
+      "dismissed": true
+    },
+    {
+      "label": "explore-error-390",
+      "retryable": true
+    },
+    {
+      "label": "explore-offline-390",
+      "linkingAction": false
+    },
+    {
+      "label": "jobs-nudge-390",
+      "seriousAxe": [],
+      "overflow": 0
+    },
+    {
+      "label": "wall-nudge-390",
+      "overflow": 0
+    },
+    {
+      "label": "explore-nudge-320",
+      "seriousAxe": [],
+      "overflow": 0
+    },
+    {
+      "label": "explore-sheet-320",
+      "focusRestored": true,
+      "deepLink": "?q=engineer"
+    },
+    {
+      "label": "explore-dismissed-320",
+      "dismissed": true
+    },
+    {
+      "label": "explore-error-320",
+      "retryable": true
+    },
+    {
+      "label": "explore-offline-320",
+      "linkingAction": false
+    },
+    {
+      "label": "jobs-nudge-320",
+      "seriousAxe": [],
+      "overflow": 0
+    },
+    {
+      "label": "wall-nudge-320",
+      "overflow": 0
+    },
+    {
+      "label": "explore-linked-1280",
+      "nudge": 0
+    },
+    {
+      "label": "explore-seeker-1280",
+      "nudge": 0
+    }
+  ],
+  "localProof": true
+}

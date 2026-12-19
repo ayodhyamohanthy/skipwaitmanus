@@ -28,9 +28,18 @@ export function filterCompanies(companies: readonly PublicCompany[], filter: Dir
 
 export const directorySummary = (shown: readonly PublicCompany[]) => ({ total: shown.length });
 
+/** EXPLORE-directory-chunk (D-590): the Find directory renders 24 rows at a time, so a phone page is not 41 screens tall. */
+export const DIRECTORY_CHUNK_SIZE = 24;
+
+/** The first `visibleCount` companies of the filtered directory, in order. Pure; the filtered total stays the caller's. */
+export function visibleDirectoryChunk<T>(companies: readonly T[], visibleCount: number): T[] {
+  return companies.slice(0, Math.max(0, Math.floor(visibleCount)));
+}
+
 export type LinkHint = { tone: "pass" | "muted"; text: string } | { tone: "error"; text: string } | null;
 
 const possessive = (name: string) => `${name}${name.toLowerCase().endsWith("s") ? "’" : "’s"}`;
+const indefiniteArticle = (name: string) => (/^[aeiou]/i.test(name.trim()) ? "an" : "a");
 
 const hostOf = (value: string) => {
   try { return new URL(completeTargetRoleUrl(value).trim()).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; }
@@ -41,25 +50,31 @@ export function linkHint(url: string, company: Pick<PublicCompany, "name" | "dom
   const trimmed = url.trim();
   if (!trimmed) return null;
   if (!isValidTargetRoleUrl(trimmed)) return touched ? { tone: "error", text: TARGET_ROLE_URL_ERROR } : null;
-  if (!company) return { tone: "muted", text: "We’ll confirm the employer when you send." };
+  if (!company) return { tone: "muted", text: "Select the company listed on the job. The link must match it before you can send." };
   if (!jobLinkFitsCompany(trimmed, company.domains)) return { tone: "error", text: `This link isn’t from ${company.name}. Paste a job link from ${possessive(company.name)} own careers page.` };
   const host = hostOf(trimmed);
   const onJobBoard = host !== null && HOSTED_JOB_PLATFORMS.some(domain => host === domain || host.endsWith(`.${domain}`)) && !company.domains.some(domain => host === domain || host.endsWith(`.${domain}`));
-  return onJobBoard ? { tone: "muted", text: `We’ll confirm it’s a ${company.name} role when you send.` } : { tone: "pass", text: `Matches ${possessive(company.name)} careers site` };
+  return onJobBoard
+    ? { tone: "muted", text: `We’ll check whether this job link belongs to ${indefiniteArticle(company.name)} ${company.name} role before creating your request.` }
+    : { tone: "pass", text: `Matches ${possessive(company.name)} careers site` };
 }
 
 const GENERIC_SEGMENTS = new Set(["jobs", "job", "view", "careers", "career", "apply", "application", "positions", "position", "openings", "opening", "detail", "details", "en", "us", "in", "www"]);
+const UUID_SEGMENT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OPAQUE_HEX_SEGMENT = /^[0-9a-f]{16,}$/i;
+const isOpaqueJobId = (segment: string) => UUID_SEGMENT.test(segment) || OPAQUE_HEX_SEGMENT.test(segment);
 
 /**
  * A role title read from the job link the seeker pasted, for the drawer's
  * context line. It never invents one: a link with no readable slug (a numeric
- * job id) returns null, and the line shows the company alone.
+ * job id, a UUID from Ashby/Lever or an opaque long hex token) returns null,
+ * and the line shows the company alone.
  */
 export function roleTitleFromUrl(url: string): string | null {
   let segments: string[];
   try { segments = new URL(completeTargetRoleUrl(url).trim()).pathname.split("/").map(segment => decodeURIComponent(segment)).filter(Boolean); }
   catch { return null; }
-  const candidate = [...segments].reverse().find(segment => /[a-z]{2,}/i.test(segment) && !GENERIC_SEGMENTS.has(segment.toLowerCase()) && !/^\d+$/.test(segment));
+  const candidate = [...segments].reverse().find(segment => /[a-z]{2,}/i.test(segment) && !GENERIC_SEGMENTS.has(segment.toLowerCase()) && !/^\d+$/.test(segment) && !isOpaqueJobId(segment));
   if (!candidate) return null;
   const words = candidate
     .replace(/\.[a-z0-9]{1,5}$/i, "")

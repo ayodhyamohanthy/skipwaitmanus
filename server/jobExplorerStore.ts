@@ -1,0 +1,625 @@
+// Read-only catalog projection. No discovery, provider, refresh, saved-role or billing path.
+import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/schema";
+import {
+  JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
+  jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
+  jobsResultsSalaryPeriodSchema,
+  type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
+} from "../shared/jobsResults";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords } from "../shared/jobTitleTerms";
+import { buildTitleFulltext } from "./jobTitleFulltext";
+import { computePresentCompanyIds } from "./companyDirectory";
+import { getDb, likeSearchPattern } from "./db";
+import { jobPlaceFacets } from "./jobPlaceFacets";
+import { jobPlaceFilter } from "./jobPlaceFilter";
+import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
+
+export class JobExplorerUnavailableError extends Error {
+  constructor() { super("Job search is unavailable right now"); this.name = "JobExplorerUnavailableError"; }
+}
+
+/** The adapter supplies raw mysql2 tuples; Zod validates every row before use. */
+export interface JobExplorerSnapshot {
+  execute(statement: SQL): Promise<object>;
+  presentCompanyIds(companyIds: readonly number[]): Promise<ReadonlySet<number>>;
+  /** Every company with the existing present referrer-presence verdict (JOBS-filters-more), read in this snapshot. */
+  presentCompanyIdsAll(): Promise<ReadonlySet<number>>;
+}
+export interface JobExplorerDatabase {
+  readSnapshot<T>(read: (snapshot: JobExplorerSnapshot) => Promise<T>): Promise<T>;
+}
+/** One sitemap read covers 10,000 job ids; the cap keeps a single sitemap file inside the 50,000-URL limit. */
+export const JOB_SITEMAP_PAGE_SIZE = 10_000;
+export const JOB_SITEMAP_MAX_URLS = 50_000;
+
+export interface JobSitemapPage {
+  total: number;
+  jobs: Array<{ id: number; lastmod: string | null }>;
+}
+
+export interface JobExplorerStore {
+  results(query: JobsResultsQuery): Promise<JobsResultsResponse>;
+  /** One eligible open job by id, or null when it is closed, unlisted or unverified. */
+  job(id: number): Promise<JobsResultsJob | null>;
+  /** A slice of every eligible open job id, newest first, for the sitemap. */
+  sitemapPage(page: number): Promise<JobSitemapPage>;
+}
+export interface JobExplorerStoreOptions {
+  database?: () => Promise<JobExplorerDatabase | null>;
+  now?: () => Date;
+  /** The place resolver behind the location filter and its facet (bundled gazetteer by default). */
+  places?: () => Promise<JobPlaceResolver>;
+}
+// REPEATABLE READ establishes one snapshot at the first SELECT below. Avoid combining
+// WITH CONSISTENT SNAPSHOT with READ ONLY: this Drizzle version omits MySQL's comma.
+export const JOB_EXPLORER_SNAPSHOT_CONFIG = {
+  isolationLevel: "repeatable read", accessMode: "read only",
+} as const;
+/**
+ * JOBS-search-scale (section 4.4): the full-catalog facets cannot meet the 400 ms p95 target on
+ * 1M rows, so a normalized query's total and facets are cached for 60 s. The job page and the
+ * presence verdict are always read fresh; only the aggregates are reused.
+ */
+export const JOB_EXPLORER_FACET_CACHE_TTL_MS = 60_000;
+export const JOB_EXPLORER_FACET_CACHE_MAX = 500;
+
+type CachedFacets = { at: number; total: number; locationTotal?: number; updatedAt?: string; facets: JobsResultsFacets; locationFilter: SQL | undefined; locationFirstFilter?: SQL; presentIds?: ReadonlySet<number> };
+
+/** Cache key: every filter that changes the aggregates, with the company set order-normalized. */
+function facetCacheKey(query: JobsResultsQuery): string {
+  return JSON.stringify([
+    query.q, query.location ?? null, query.loc ?? null, [...(query.company ?? [])].sort(), query.workMode ?? null,
+    query.level ?? null, query.function ?? null, query.posted ?? null,
+    query.employmentType ?? null, query.postedSalary ?? null, query.referrer ?? null, query.industry ?? null,
+  ]);
+}
+
+type Dimension = keyof JobsResultsFacets;
+/**
+ * PERF-jobs-results-latency (D-589): the cold result read used to issue twelve aggregate statements
+ * (total + ten facets) that each repeated the same join and predicate scan. Now:
+ *  - `summary` is ONE scan for the total and every scalar facet whose own filter is not set
+ *    (posted windows, posted salary, referrer presence, work modes, employment types);
+ *  - `locations`, `companies` and `industries` keep their own grouped statement for exact ordering
+ *    and long location text;
+ *  - `facetUnion` is ONE UNION ALL statement for levels, functions and every scalar facet whose own
+ *    filter IS set, so each facet still ignores only its own filter.
+ * Counts use COUNT(*): both joins are 1:1 on primary keys (`companies.id`, `companyJobSources.id`),
+ * so each eligible catalogJobs row contributes exactly once, the same as COUNT(DISTINCT j.id).
+ */
+export interface JobExplorerQueries {
+  summary: SQL;
+  locations: SQL;
+  companies: SQL;
+  industries: SQL;
+  facetUnion: SQL;
+  page: SQL;
+}
+const WORK_MODES = ["onsite", "hybrid", "remote", "unknown"] as const;
+const sqlString = (value: string) => sql.raw(`'${value.replace(/'/g, "''")}'`);
+
+const source = sql`FROM catalogJobs j
+  INNER JOIN companies c ON c.id = j.companyId
+  INNER JOIN companyJobSources s ON s.id = j.sourceId AND s.companyId = j.companyId`;
+const cutoff = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000);
+const recent = (now: Date, days: number) => sql`j.publishedAt IS NOT NULL AND j.publishedAt >= ${cutoff(now, days)} AND j.publishedAt <= ${now}`;
+
+/** D-500 follow-up (D-611): a query that names a company matches its own jobs and ranks them first. */
+function companyNameSearchSql(rawQuery: string): SQL | undefined {
+  const trimmed = rawQuery.trim();
+  if (!trimmed) return undefined;
+  if (!queryHasJobTitleWords(trimmed)) {
+    const normalized = trimmed.toLowerCase();
+    if (normalized.length < 3) return sql`LOWER(TRIM(c.name)) = ${normalized}`;
+    return sql`LOWER(c.name) LIKE ${likeSearchPattern(normalized).slice(1)}`;
+  }
+  // Mixed query ("stripe frontend engineer"): the non-role words may be the company's own name.
+  const companyWords = normalizeTitleText(trimmed).split(" ").filter(word => word && !JOB_TITLE_VOCABULARY.has(word));
+  if (companyWords.length === 0) return undefined;
+  return sql.join(companyWords.map(word => sql`LOWER(c.name) LIKE ${`%${likeSearchPattern(word).slice(1, -1)}%`}`), sql` AND `);
+}
+
+/** The shared D-500 term reading as SQL for a mixed company+title query; every term is in the title or company name. */
+function mixedTitleTermsSql(rawQuery: string, title: SQL, companyName: SQL): SQL | undefined {
+  const sqlAlnum = "[:alnum:]";
+  const patternsOf = (texts: readonly string[], whole: boolean) =>
+    Array.from(new Set(texts.map(text => jobTitleTermPattern(text, sqlAlnum, whole)).filter((pattern): pattern is string => pattern !== null)));
+  const plans = buildJobTitleTermPlans(rawQuery).map(plan => sql`(${sql.join(plan.map(group => {
+    const inTitle = patternsOf(group.alternatives, false).map(pattern => sql`REGEXP_LIKE(${title}, ${pattern}, 'i')`);
+    const inCompany = patternsOf(group.typed, true).map(pattern => sql`REGEXP_LIKE(${companyName}, ${pattern}, 'i')`);
+    return sql`(${sql.join([...inTitle, ...(inCompany.length > 0 ? [sql`(${sql.join(inCompany, sql` AND `)})`] : [])], sql` OR `)})`;
+  }), sql` AND `)})`);
+  return plans.length > 0 ? sql`(${sql.join(plans, sql` OR `)})` : undefined;
+}
+
+function titleExpandedGroupsSql(rawQuery: string): SQL | undefined {
+  if (/[%_'\\;]/.test(rawQuery) || /--/.test(rawQuery)) return undefined;
+  const groups = buildJobTitleTermGroups(rawQuery);
+  const needsExpansion = groups.length > 1 || (groups.length === 1 && (groups[0]!.length > 1 || groups[0]![0] !== rawQuery.trim().toLowerCase()));
+  if (!needsExpansion) return undefined;
+  const renderGroups = (gList: string[][]) => sql`(${sql.join(
+    gList.map(group => sql`(${sql.join(group.map(term => sql`j.title LIKE ${likeSearchPattern(term)}`), sql` OR `)})`),
+    sql` AND `,
+  )})`;
+  const everyWordInTitle = renderGroups(groups);
+  const collapsed = buildPhraseCollapsedGroups(rawQuery);
+  return collapsed ? sql`(${everyWordInTitle} OR ${renderGroups(collapsed)})` : everyWordInTitle;
+}
+
+function titleSearchPredicate(rawQuery: string): SQL {
+  // JOBS-search-scale (section 4.4): MATCH ... AGAINST in boolean mode over the P0-title-search terms and
+  // synonyms on the FULLTEXT index; LIKE is the fallback only for the queries the minimum word length drops.
+  const fulltext = buildTitleFulltext(rawQuery);
+  if (fulltext.mode === "fulltext") {
+    return sql`MATCH(j.title) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE)`;
+  }
+  const pattern = likeSearchPattern(rawQuery);
+  const expanded = titleExpandedGroupsSql(rawQuery);
+  if (!expanded) {
+    return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern})`;
+  }
+  return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern} OR ${expanded})`;
+}
+
+function pageOrderBy(query: JobsResultsQuery, locationFirstFilter?: SQL): SQL {
+  const newestOrder = sql`j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC`;
+  const trimmed = query.q.trim();
+  const companyFirst = companyNameSearchSql(trimmed);
+  const withCompanyFirst = (order: SQL) => companyFirst ? sql`(${companyFirst}) DESC, ${order}` : order;
+  // D-441: jobs in the chosen place come first, then the rest of the matches.
+  const withLocationFirst = (order: SQL) => locationFirstFilter ? sql`CASE WHEN ${locationFirstFilter} THEN 0 ELSE 1 END, ${order}` : order;
+  if (query.sort !== "relevant" || !trimmed) return withLocationFirst(withCompanyFirst(newestOrder));
+  const pattern = likeSearchPattern(trimmed);
+  const prefixPattern = `${pattern.slice(1)}`;
+  const fulltext = buildTitleFulltext(trimmed);
+  if (fulltext.mode === "fulltext") {
+    // Relevance ranking, with phrase matches first (JOBS-search-scale section 4.4).
+    const phraseClause = fulltext.phraseQuery
+      ? sql`, MATCH(j.title) AGAINST (${fulltext.phraseQuery} IN BOOLEAN MODE) DESC`
+      : sql``;
+    return withLocationFirst(withCompanyFirst(sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${phraseClause}, MATCH(j.title) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE) DESC, ${newestOrder}`));
+  }
+  const expanded = titleExpandedGroupsSql(trimmed);
+  const titleTermsClause = expanded ? sql`, (${expanded}) DESC` : sql``;
+  return withLocationFirst(withCompanyFirst(sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${titleTermsClause}, (LOWER(c.name) = ${trimmed.toLowerCase()}) DESC, ${newestOrder}`));
+}
+
+/** Jobs at companies whose existing referrer-presence verdict is "present"; empty never matches. */
+const presentCompanies = (ids?: ReadonlySet<number>): SQL => {
+  if (!ids || ids.size === 0) return sql`FALSE`;
+  return sql`c.id IN (${sql.join(Array.from(ids).map(id => sql`${id}`), sql`, `)})`;
+};
+const hasPostedSalary = sql`(j.salaryMin IS NOT NULL OR j.salaryMax IS NOT NULL)`;
+
+function predicates(query: JobsResultsQuery, now: Date, except?: Dimension, locationFilter?: SQL, presentIds?: ReadonlySet<number>): SQL {
+  const clauses: SQL[] = [sql`j.closedAt IS NULL`, sql`s.status = 'verified'`, sql`c.status = 'listed'`];
+  if (query.q) {
+    const titlePredicate = titleSearchPredicate(query.q);
+    const companyPredicate = companyNameSearchSql(query.q);
+    if (!companyPredicate) clauses.push(titlePredicate);
+    else if (!queryHasJobTitleWords(query.q)) clauses.push(sql`(${titlePredicate} OR ${companyPredicate})`);
+    else {
+      const terms = mixedTitleTermsSql(query.q, sql`j.title`, sql`c.name`);
+      clauses.push(terms ? sql`(${titlePredicate} OR ${terms})` : titlePredicate);
+    }
+  }
+  if (query.location && except !== "locations") clauses.push(locationFilter ?? sql`FALSE`);
+  if (query.company?.length && except !== "companies") {
+    clauses.push(sql`c.slug IN (${sql.join(query.company.map(slug => sql`${slug}`), sql`, `)})`);
+  }
+  if (query.workMode && except !== "workModes") clauses.push(sql`j.workMode = ${query.workMode}`);
+  if (query.level && except !== "levels") clauses.push(sql`j.level = ${query.level}`);
+  if (query.function && except !== "functions") clauses.push(sql`j.jobFunction = ${query.function}`);
+  if (query.posted && except !== "posted") clauses.push(recent(now, JOBS_RESULTS_POSTED[query.posted]));
+  if (query.employmentType && except !== "employmentTypes") clauses.push(sql`j.employmentType = ${query.employmentType}`);
+  if (query.postedSalary && except !== "postedSalary") clauses.push(hasPostedSalary);
+  if (query.referrer && except !== "referrer") clauses.push(presentCompanies(presentIds));
+  if (query.industry && except !== "industries") clauses.push(sql`c.industry = ${query.industry}`);
+  return sql.join(clauses, sql` AND `);
+}
+
+function buildSummaryQuery(query: JobsResultsQuery, now: Date, where: SQL, presentIds?: ReadonlySet<number>, locationFirstFilter?: SQL): SQL {
+  const columns: SQL[] = [sql`COUNT(*) AS total`];
+  // D-441/D-728: the count of matches in the `loc` place, so /explore can show it beside the worldwide total.
+  if (locationFirstFilter) columns.push(sql`COUNT(CASE WHEN ${locationFirstFilter} THEN 1 END) AS ${sql.identifier("location_total")}`);
+  // D-755/D-452 (8): the newest source fetch time behind this list, read in the same summary scan.
+  columns.push(sql`MAX(s.lastFetchedAt) AS ${sql.identifier("updated_at")}`);
+  for (const window of Object.keys(JOBS_RESULTS_POSTED)) {
+    const days = JOBS_RESULTS_POSTED[window as keyof typeof JOBS_RESULTS_POSTED];
+    columns.push(query.posted
+      ? sql`NULL AS ${sql.identifier(`posted_${window}`)}`
+      : sql`COUNT(CASE WHEN ${recent(now, days)} THEN 1 END) AS ${sql.identifier(`posted_${window}`)}`);
+  }
+  columns.push(query.postedSalary
+    ? sql`NULL AS ${sql.identifier("posted_salary")}`
+    : sql`COUNT(CASE WHEN ${hasPostedSalary} THEN 1 END) AS ${sql.identifier("posted_salary")}`);
+  // presentCompanies() renders FALSE for an empty set, so an absent presence verdict counts zero.
+  columns.push(query.referrer
+    ? sql`NULL AS ${sql.identifier("referrer_count")}`
+    : sql`COUNT(CASE WHEN ${presentCompanies(presentIds)} THEN 1 END) AS ${sql.identifier("referrer_count")}`);
+  for (const mode of WORK_MODES) {
+    columns.push(query.workMode
+      ? sql`NULL AS ${sql.identifier(`work_${mode}`)}`
+      : sql`COUNT(CASE WHEN j.workMode = ${mode} THEN 1 END) AS ${sql.identifier(`work_${mode}`)}`);
+  }
+  for (const type of JOBS_RESULTS_EMPLOYMENT_TYPES) {
+    columns.push(query.employmentType
+      ? sql`NULL AS ${sql.identifier(`employment_${type}`)}`
+      : sql`COUNT(CASE WHEN j.employmentType = ${type} THEN 1 END) AS ${sql.identifier(`employment_${type}`)}`);
+  }
+  return sql`SELECT ${sql.join(columns, sql`, `)} ${source} WHERE ${where}`;
+}
+
+/** One UNION ALL statement for the grouped small facets and every scalar facet whose own filter is set. */
+function buildFacetUnion(query: JobsResultsQuery, now: Date, locationFilter?: SQL, presentIds?: ReadonlySet<number>): SQL {
+  const branch = (facet: string, value: SQL, dimension: Dimension, extra: SQL = sql``) => {
+    const grouped = sql`CAST(${value} AS CHAR(255))`;
+    return sql`
+    SELECT ${sqlString(facet)} AS facet, ${grouped} AS a, CAST('' AS CHAR(255)) AS b, COUNT(*) AS count ${source}
+    WHERE ${predicates(query, now, dimension, locationFilter, presentIds)} ${extra} GROUP BY ${grouped}`;
+  };
+  const branches: SQL[] = [
+    branch("levels", sql`j.level`, "levels"),
+    branch("functions", sql`j.jobFunction`, "functions", sql`AND j.jobFunction IS NOT NULL`),
+  ];
+  if (query.workMode) branches.push(branch("workModes", sql`j.workMode`, "workModes"));
+  if (query.employmentType) branches.push(branch("employmentTypes", sql`j.employmentType`, "employmentTypes", sql`AND j.employmentType IS NOT NULL AND j.employmentType <> 'unknown'`));
+  if (query.posted) {
+    for (const [window, days] of Object.entries(JOBS_RESULTS_POSTED)) {
+      branches.push(sql`
+        SELECT 'posted' AS facet, ${sqlString(window)} AS a, CAST('' AS CHAR(255)) AS b, COUNT(*) AS count ${source}
+        WHERE ${predicates(query, now, "posted", locationFilter, presentIds)} AND ${recent(now, days)}`);
+    }
+  }
+  if (query.postedSalary) branches.push(sql`
+    SELECT 'postedSalary' AS facet, 'posted' AS a, CAST('' AS CHAR(255)) AS b, COUNT(*) AS count ${source}
+    WHERE ${predicates(query, now, "postedSalary", locationFilter, presentIds)} AND ${hasPostedSalary}`);
+  if (query.referrer) branches.push(sql`
+    SELECT 'referrer' AS facet, 'verified' AS a, CAST('' AS CHAR(255)) AS b, COUNT(*) AS count ${source}
+    WHERE ${predicates(query, now, "referrer", locationFilter, presentIds)} AND ${presentCompanies(presentIds)}`);
+  return sql.join(branches, sql` UNION ALL `);
+}
+
+/** All aggregates scan eligible matches, never a limited search candidate set or page. */
+export function buildJobExplorerQueries(input: JobsResultsQuery, now: Date, locationFilter?: SQL, presentIds?: ReadonlySet<number>, locationFirstFilter?: SQL): JobExplorerQueries {
+  const query = jobsResultsQuerySchema.parse(input);
+  z.date().parse(now);
+  const where = predicates(query, now, undefined, locationFilter, presentIds);
+  return {
+    summary: buildSummaryQuery(query, now, where, presentIds, locationFirstFilter),
+    // Each distinct stored location list once (FIRSTVISIT-location-facets): the resolver groups them by place.
+    // Hashing the whole TEXT keeps lists apart that a prefix sort would merge.
+    locations: sql`SELECT ANY_VALUE(j.locations) AS locations, j.workMode AS workMode, COUNT(*) AS count ${source}
+      WHERE ${predicates(query, now, "locations", locationFilter, presentIds)} GROUP BY SHA2(j.locations, 256), j.workMode`,
+    companies: sql`SELECT c.slug AS slug, c.name AS name, COUNT(*) AS count ${source}
+      WHERE ${predicates(query, now, "companies", locationFilter, presentIds)}
+      GROUP BY c.id, c.slug, c.name ORDER BY count DESC, c.name ASC`,
+    industries: sql`SELECT c.industry AS value, COUNT(*) AS count ${source}
+      WHERE ${predicates(query, now, "industries", locationFilter, presentIds)} AND c.industry <> ''
+      GROUP BY c.industry ORDER BY count DESC, c.industry ASC`,
+    facetUnion: buildFacetUnion(query, now, locationFilter, presentIds),
+    page: sql`SELECT ${jobColumns}${locationFirstFilter ? sql`, CASE WHEN ${locationFirstFilter} THEN 1 ELSE 0 END AS locationMatch` : sql``} ${source} WHERE ${where}
+      ORDER BY ${pageOrderBy(query, locationFirstFilter)} LIMIT ${JOBS_RESULTS_PAGE_SIZE} OFFSET ${query.offset}`,
+  };
+}
+
+/** One eligible open job by id, read straight from its primary key without the search predicate. */
+export function buildJobByIdQuery(input: number): SQL {
+  const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(input);
+  return sql`SELECT ${jobColumns} ${source}
+    WHERE j.closedAt IS NULL AND s.status = 'verified' AND c.status = 'listed' AND j.id = ${id} LIMIT 1`;
+}
+
+const count = z.union([
+  z.number(), z.string().regex(/^(?:0|[1-9]\d*)$/).transform(Number),
+]).pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER));
+const countRow = z.strictObject({ value: z.string(), count });
+const companyCountRow = z.strictObject({ slug: z.string(), name: z.string(), count });
+const totalRow = z.strictObject({ total: count });
+const storedLocations = z.string().transform((text, ctx) => {
+  try { return JSON.parse(text); }
+  catch { ctx.addIssue({ code: "custom", message: "Invalid stored locations JSON" }); return z.NEVER; }
+});
+const locationFacetRow = z.strictObject({ locations: storedLocations.pipe(z.array(z.string())), workMode: z.string(), count });
+const nullableCount = count.nullable();
+// Raw Drizzle execute() preserves MySQL TIMESTAMP strings rather than mapping Dates.
+const storedUpdatedAt = z.union([
+  z.date().transform(date => date.toISOString()),
+  z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/)
+    .transform(value => `${value.replace(" ", "T")}Z`),
+  z.string().datetime(),
+]).nullable();
+const summaryRow = z.strictObject({
+  total: count,
+  location_total: nullableCount.optional(),
+  updated_at: storedUpdatedAt,
+  posted_salary: nullableCount,
+  referrer_count: nullableCount,
+  ...Object.fromEntries(Object.keys(JOBS_RESULTS_POSTED).map(window => [`posted_${window}`, nullableCount])),
+  ...Object.fromEntries(WORK_MODES.map(mode => [`work_${mode}`, nullableCount])),
+  ...Object.fromEntries(JOBS_RESULTS_EMPLOYMENT_TYPES.map(type => [`employment_${type}`, nullableCount])),
+});
+const facetUnionRow = z.strictObject({ facet: z.string(), a: z.string(), b: z.literal(""), count });
+const salaryAmount = z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)])
+  .pipe(z.number().int().nonnegative().max(2_147_483_647)).nullable();
+const storedEmploymentType = z.enum([...JOBS_RESULTS_EMPLOYMENT_TYPES, "unknown"]).nullable();
+const pageRow = jobsResultsJobSchema.omit({ referrerPresence: true, employmentType: true, postedSalary: true }).extend({
+  companyId: z.number().int().positive(),
+  locations: storedLocations.pipe(jobsResultsJobSchema.shape.locations),
+  // D-441/D-728: the page query's CASE WHEN returns 1/0; absent when no `loc` was sent.
+  locationMatch: z.union([z.boolean(), z.number(), z.string().regex(/^[01]$/).transform(Number)]).transform(value => Boolean(Number(value))).optional(),
+  // Raw Drizzle execute() preserves MySQL TIMESTAMP strings rather than mapping Dates.
+  // Parse that exact UTC storage format at this boundary; malformed dates still fail closed.
+  publishedAt: z.union([
+    z.date().transform(date => date.toISOString()),
+    z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/)
+      .transform(value => `${value.replace(" ", "T")}Z`).pipe(jobsResultsJobSchema.shape.publishedAt.unwrap()),
+    jobsResultsJobSchema.shape.publishedAt,
+  ]),
+  employmentType: storedEmploymentType,
+  salaryMin: salaryAmount,
+  salaryMax: salaryAmount,
+  salaryCurrency: z.string().regex(/^[A-Z]{3}$/).nullable(),
+  salaryPeriod: jobsResultsSalaryPeriodSchema.nullable(),
+}).transform(({ employmentType, salaryMin, salaryMax, salaryCurrency, salaryPeriod, ...row }) => ({
+  ...row,
+  // "unknown" is the provider's own unstated marker; the public projection only states known types.
+  employmentType: employmentType === "unknown" ? null : employmentType,
+  postedSalary: salaryMin === null && salaryMax === null
+    ? null
+    : jobsResultsPostedSalarySchema.parse({ min: salaryMin, max: salaryMax, currency: salaryCurrency, period: salaryPeriod }),
+}));
+
+const sitemapRow = z.strictObject({
+  id: z.number().int().positive(),
+  // Same UTC storage format as publishedAt, kept as a date for <lastmod>; a missing date is allowed.
+  lastmod: z.union([
+    z.date().transform(date => date.toISOString()),
+    z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/).transform(value => `${value.replace(" ", "T")}Z`),
+    z.null(),
+  ]).transform(value => (value === null ? null : value.slice(0, 10))),
+});
+
+function rows<T extends z.ZodType>(schema: T, result: object): z.output<T>[] {
+  return z.tuple([z.array(schema), z.array(z.object({}).passthrough())]).parse(result)[0];
+}
+
+function companyFacetFromRows(values: Array<{ slug: string; name: string; count: number }>): Array<{ slug: string; name: string; count: number }> {
+  if (new Set(values.map(row => row.slug)).size !== values.length) throw new Error("Duplicate job search company facet");
+  return values;
+}
+
+function facetFromRows(values: Array<{ value: string; count: number }>): Record<string, number> {
+  if (new Set(values.map(row => row.value)).size !== values.length) throw new Error("Duplicate job search facet");
+  return Object.fromEntries(values.map(row => [row.value, row.count]));
+}
+
+/** The column list every catalog projection reads; one definition so the page and a single job cannot drift. */
+const jobColumns = sql`j.id AS id, j.companyId AS companyId, c.slug AS companySlug, c.name AS companyName,
+      j.title AS title, j.locations AS locations, j.workMode AS workMode, j.department AS department,
+      j.jobFunction AS jobFunction, j.level AS level, j.applyUrl AS applyUrl, j.snippet AS snippet,
+      j.publishedAt AS publishedAt, j.employmentType AS employmentType, j.salaryMin AS salaryMin,
+      j.salaryMax AS salaryMax, j.salaryCurrency AS salaryCurrency, j.salaryPeriod AS salaryPeriod`;
+
+export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): JobExplorerStore {
+  const facetCache = new Map<string, CachedFacets>();
+  return {
+    async results(input) {
+      const query = jobsResultsQuerySchema.parse(input);
+      const now = (options.now ?? (() => new Date()))();
+      const database = await (options.database ?? productionDatabase)();
+      if (!database) throw new JobExplorerUnavailableError();
+      const places = await (options.places ?? loadJobPlaceResolver)();
+      const cacheKey = facetCacheKey(query);
+      const cached = facetCache.get(cacheKey);
+      const cachedAge = cached === undefined ? -1 : now.getTime() - cached.at;
+      const cachedFresh = cached !== undefined && cachedAge >= 0 && cachedAge < JOB_EXPLORER_FACET_CACHE_TTL_MS;
+      return database.readSnapshot(async snapshot => {
+        let aggregates: CachedFacets;
+        if (cachedFresh && cached) {
+          aggregates = cached;
+        } else {
+          let locationFilter: SQL | undefined;
+          let locationFirstFilter: SQL | undefined;
+          if (query.location || query.loc) {
+            // One vocabulary read in the same snapshot, before counts or pagination.
+            // Only q narrows it: each facet must still be able to remove its own filter.
+            const vocabulary = rows(z.strictObject({ locations: z.string(), workMode: z.string() }), await snapshot.execute(sql`
+              SELECT DISTINCT j.locations AS locations, j.workMode AS workMode ${source}
+              WHERE ${predicates(jobsResultsQuerySchema.parse({ q: query.q }), now)}`));
+            if (query.location) locationFilter = await jobPlaceFilter(query.location, vocabulary, { locations: sql`j.locations`, workMode: sql`j.workMode` }, places);
+            if (query.loc) locationFirstFilter = await jobPlaceFilter(query.loc, vocabulary, { locations: sql`j.locations`, workMode: sql`j.workMode` }, places);
+          }
+          // The referrer facet counts the existing presence verdict; the snapshot is read-only.
+          const presentIds = await snapshot.presentCompanyIdsAll();
+          const aggregatePlan = buildJobExplorerQueries(query, now, locationFilter, presentIds, locationFirstFilter);
+          const summaryRows = rows(summaryRow, await snapshot.execute(aggregatePlan.summary));
+          if (summaryRows.length !== 1 || !summaryRows[0]) throw new Error("Invalid job search total");
+          const summaryValues: Record<string, number | string | null> = Object.fromEntries(Object.entries(summaryRows[0]));
+          const requireCount = (key: string): number => {
+            const value = summaryValues[key];
+            if (typeof value !== "number") throw new Error(`Missing job search aggregate: ${key}`);
+            return value;
+          };
+          const requireNull = (key: string): void => {
+            if (summaryValues[key] !== null) throw new Error(`Unexpected job search aggregate: ${key}`);
+          };
+          const total = count.parse(summaryValues.total);
+          const locationTotal = locationFirstFilter ? requireCount("location_total") : undefined;
+          const updatedAt = summaryRows[0].updated_at ?? undefined;
+          const locationRows = await snapshot.execute(aggregatePlan.locations);
+          const companyRows = await snapshot.execute(aggregatePlan.companies);
+          const industryRows = await snapshot.execute(aggregatePlan.industries);
+          const union = new Map<string, Map<string, number>>();
+          for (const facetRow of rows(facetUnionRow, await snapshot.execute(aggregatePlan.facetUnion))) {
+            const values = union.get(facetRow.facet) ?? new Map<string, number>();
+            if (values.has(facetRow.a)) throw new Error("Duplicate job search facet");
+            values.set(facetRow.a, facetRow.count);
+            union.set(facetRow.facet, values);
+          }
+          // Each filtered scalar facet must arrive from the union; unfiltered ones from the summary.
+          const expectedFacets = new Set<string>(["levels", "functions"]);
+          if (query.workMode) expectedFacets.add("workModes");
+          if (query.employmentType) expectedFacets.add("employmentTypes");
+          if (query.posted) expectedFacets.add("posted");
+          if (query.postedSalary) expectedFacets.add("postedSalary");
+          if (query.referrer) expectedFacets.add("referrer");
+          union.forEach((_values, name) => { if (!expectedFacets.has(name)) throw new Error("Unknown job search facet"); });
+          const groupedObject = (name: string): Record<string, number> => {
+            const result: Record<string, number> = {};
+            union.get(name)?.forEach((value, key) => { result[key] = value; });
+            return result;
+          };
+          const unionSingle = (name: string, key: string): Record<string, number> => {
+            const values = union.get(name);
+            const value = values?.get(key);
+            if (values?.size !== 1 || value === undefined) throw new Error(`Invalid job search facet: ${name}`);
+            return { [key]: value };
+          };
+          const workModes: Record<string, number> = {};
+          const employmentTypes: Record<string, number> = {};
+          if (query.workMode) {
+            union.get("workModes")?.forEach((value, key) => { workModes[key] = value; });
+            for (const mode of WORK_MODES) requireNull(`work_${mode}`);
+          } else {
+            for (const mode of WORK_MODES) {
+              const value = requireCount(`work_${mode}`);
+              if (value > 0) workModes[mode] = value;
+            }
+          }
+          if (query.employmentType) {
+            union.get("employmentTypes")?.forEach((value, key) => { employmentTypes[key] = value; });
+            for (const type of JOBS_RESULTS_EMPLOYMENT_TYPES) requireNull(`employment_${type}`);
+          } else {
+            for (const type of JOBS_RESULTS_EMPLOYMENT_TYPES) {
+              const value = requireCount(`employment_${type}`);
+              if (value > 0) employmentTypes[type] = value;
+            }
+          }
+          const posted: Record<string, number> = {};
+          if (query.posted) {
+            const values = union.get("posted");
+            for (const window of Object.keys(JOBS_RESULTS_POSTED)) {
+              const value = values?.get(window);
+              if (value === undefined) throw new Error("Invalid job search facet: posted");
+              posted[window] = value;
+              requireNull(`posted_${window}`);
+            }
+            if (values?.size !== Object.keys(JOBS_RESULTS_POSTED).length) throw new Error("Invalid job search facet: posted");
+          } else {
+            for (const window of Object.keys(JOBS_RESULTS_POSTED)) posted[window] = requireCount(`posted_${window}`);
+          }
+          if (query.postedSalary) requireNull("posted_salary");
+          if (query.referrer) requireNull("referrer_count");
+          const facets: JobsResultsFacets = {
+            locations: jobPlaceFacets(rows(locationFacetRow, locationRows), places),
+            companies: companyFacetFromRows(rows(companyCountRow, companyRows)),
+            workModes,
+            levels: groupedObject("levels"), functions: groupedObject("functions"),
+            posted,
+            employmentTypes,
+            postedSalary: query.postedSalary ? unionSingle("postedSalary", "posted") : { posted: requireCount("posted_salary") },
+            referrer: query.referrer ? unionSingle("referrer", "verified") : { verified: requireCount("referrer_count") },
+            industries: facetFromRows(rows(countRow, industryRows)),
+          };
+          aggregates = { at: now.getTime(), total, ...(locationTotal === undefined ? {} : { locationTotal }), ...(updatedAt === undefined ? {} : { updatedAt }), facets, locationFilter, locationFirstFilter, presentIds: query.referrer ? presentIds : undefined };
+        }
+        // A cached aggregate keeps the presence set it was counted with, so total and page always agree.
+        const plan = buildJobExplorerQueries(query, now, aggregates.locationFilter, aggregates.presentIds, aggregates.locationFirstFilter);
+        const page = rows(pageRow, await snapshot.execute(plan.page));
+        if (page.length > JOBS_RESULTS_PAGE_SIZE || page.length > Math.max(0, aggregates.total - query.offset)) throw new Error("Invalid job search page");
+        const ids = Array.from(new Set(page.map(job => job.companyId)));
+        const present = ids.length ? await snapshot.presentCompanyIds(ids) : new Set<number>();
+        const jobs = page.map(({ companyId, ...job }) => ({ ...job, referrerPresence: present.has(companyId) ? "present" : "none" }));
+        const next = query.offset + jobs.length;
+        const nextOffset = jobs.length === JOBS_RESULTS_PAGE_SIZE && next < aggregates.total && next <= JOBS_RESULTS_MAX_OFFSET ? next : null;
+        const response = jobsResultsResponseSchema.parse({
+          jobs, total: aggregates.total,
+          ...(aggregates.locationTotal === undefined ? {} : { locationTotal: aggregates.locationTotal }),
+          ...(aggregates.updatedAt === undefined ? {} : { updatedAt: aggregates.updatedAt }),
+          facets: aggregates.facets, nextOffset,
+        });
+        if (!cachedFresh) {
+          facetCache.delete(cacheKey);
+          facetCache.set(cacheKey, aggregates);
+          while (facetCache.size > JOB_EXPLORER_FACET_CACHE_MAX) {
+            const oldest = facetCache.keys().next().value;
+            if (oldest === undefined) break;
+            facetCache.delete(oldest);
+          }
+        }
+        return response;
+      });
+    },
+
+    async job(input) {
+      const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(input);
+      const database = await (options.database ?? productionDatabase)();
+      if (!database) throw new JobExplorerUnavailableError();
+      return database.readSnapshot(async snapshot => {
+        const found = rows(pageRow, await snapshot.execute(buildJobByIdQuery(id)));
+        const row = found[0];
+        if (!row) return null;
+        const { companyId, ...job } = row;
+        const present = await snapshot.presentCompanyIds([companyId]);
+        return jobsResultsJobSchema.parse({ ...job, referrerPresence: present.has(companyId) ? "present" : "none" });
+      });
+    },
+
+    async sitemapPage(input) {
+      const page = z.number().int().nonnegative().parse(input);
+      const now = (options.now ?? (() => new Date()))();
+      const database = await (options.database ?? productionDatabase)();
+      if (!database) throw new JobExplorerUnavailableError();
+      const query = jobsResultsQuerySchema.parse({ q: "" });
+      return database.readSnapshot(async snapshot => {
+        const totals = rows(totalRow, await snapshot.execute(sql`SELECT COUNT(*) AS total ${source} WHERE ${predicates(query, now)}`));
+        if (totals.length !== 1 || !totals[0]) throw new Error("Invalid sitemap total");
+        const total = Math.min(totals[0].total, JOB_SITEMAP_MAX_URLS);
+        const offset = page * JOB_SITEMAP_PAGE_SIZE;
+        if (offset >= total) return { total, jobs: [] };
+        const jobs = rows(sitemapRow, await snapshot.execute(sql`SELECT j.id AS id, j.publishedAt AS lastmod ${source}
+          WHERE ${predicates(query, now)}
+          ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC
+          LIMIT ${JOB_SITEMAP_PAGE_SIZE} OFFSET ${offset}`));
+        if (new Set(jobs.map(job => job.id)).size !== jobs.length) throw new Error("Duplicate sitemap job");
+        return { total, jobs };
+      });
+    },
+  };
+}
+
+/** Only the existing connection is used. All reads, including page-only presence, share its snapshot. */
+async function productionDatabase(): Promise<JobExplorerDatabase | null> {
+  const db = await getDb();
+  if (!db) return null;
+  return {
+    readSnapshot: read => db.transaction(async tx => {
+      const presentIdsFor = async (ids?: readonly number[]): Promise<Set<number>> => {
+        const domains = ids
+          ? await tx.select({ companyId: companyDomains.companyId, domain: companyDomains.domain, isPrimary: companyDomains.isPrimary })
+            .from(companyDomains).where(inArray(companyDomains.companyId, [...ids]))
+          : await tx.select({ companyId: companyDomains.companyId, domain: companyDomains.domain, isPrimary: companyDomains.isPrimary })
+            .from(companyDomains);
+        const names = Array.from(new Set(domains.map(row => row.domain.trim().toLowerCase())));
+        if (!names.length) return new Set<number>();
+        // Same candidate predicate as drizzleCompanySource, without its unbounded directory reads.
+        const candidates = await tx.select({ userId: profiles.userId, accountType: profiles.accountType,
+          workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt,
+          paused: profiles.paused, referralCapacity: profiles.referralCapacity,
+          userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+          .from(profiles).innerJoin(users, eq(users.id, profiles.userId))
+          .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
+          .where(and(eq(profiles.accountType, "referrer"), isNotNull(profiles.workEmailVerifiedAt), inArray(profiles.workEmailDomain, names)));
+        return computePresentCompanyIds(domains, candidates);
+      };
+      return read({
+        execute: statement => tx.execute(statement),
+        presentCompanyIds: async ids => (ids.length ? presentIdsFor(ids) : new Set<number>()),
+        presentCompanyIdsAll: () => presentIdsFor(),
+      });
+    }, JOB_EXPLORER_SNAPSHOT_CONFIG),
+  };
+}

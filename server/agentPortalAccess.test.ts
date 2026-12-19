@@ -36,6 +36,19 @@ describe("agent portal gate (D-178.gate, D-290 R2)", () => {
     }
   });
 
+  it("D-444: the exact value all opens the gate to every account, still only with the switch on", () => {
+    const on = { SKIPPIE_AGENT_ENABLED: "true" };
+    for (const id of [1, 7, 123456]) expect(agentPortalAllowed(id, env({ ...on, SKIPPIE_AGENT_USER_IDS: "all" }))).toBe(true);
+    expect(agentPortalAllowed(7, env({ ...on, SKIPPIE_AGENT_USER_IDS: " all " }))).toBe(true);
+    expect(agentPortalAllowed(7, env({ SKIPPIE_AGENT_ENABLED: "false", SKIPPIE_AGENT_USER_IDS: "all" }))).toBe(false);
+    expect(agentPortalAllowed(0, env({ ...on, SKIPPIE_AGENT_USER_IDS: "all" }))).toBe(false);
+    expect(agentPortalAllowed(-7, env({ ...on, SKIPPIE_AGENT_USER_IDS: "all" }))).toBe(false);
+    // Strict like the switch: anything else is an id list, and junk opens nothing.
+    for (const list of ["ALL", "All", "*", "all,8", "everyone", "true"]) {
+      expect(agentPortalAllowed(7, env({ ...on, SKIPPIE_AGENT_USER_IDS: list }))).toBe(false);
+    }
+  });
+
   it("never reads a plan: the same account is allowed on any wallet", () => {
     // The gate takes only the account id and the environment, so no plan, tier or wallet can open it.
     expect(agentPortalAllowed.length).toBeLessThanOrEqual(2);

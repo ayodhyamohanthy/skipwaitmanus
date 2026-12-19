@@ -151,6 +151,9 @@ describe("F2: goal /admin/catalog-sync shows what apply would do before it can r
     const applyButton = screen.getByRole("button", { name: "Apply the catalog plan" });
     fireEvent.click(applyButton);
     expect(calls.some(call => call.url.includes("/catalog-sync/apply"))).toBe(false);
+    fireEvent.change(screen.getByLabelText("Type the site to confirm"), { target: { value: "wrong-site" } });
+    fireEvent.click(applyButton);
+    expect(calls.some(call => call.url.includes("/catalog-sync/apply"))).toBe(false);
     fireEvent.change(screen.getByLabelText("Type the site to confirm"), { target: { value: "skipwait-test" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply the catalog plan" }));
     await waitFor(() => expect(calls.filter(call => call.url.includes("/catalog-sync/apply")).length).toBe(1));

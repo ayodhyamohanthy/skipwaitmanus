@@ -1,8 +1,5 @@
-// Goal /admin/flow-health (D-048-p3-admin-ops): "See where the referral flow
-// needs work." The surface is read-mostly (D-048-admin.md §3), so the one next
-// step is the re-check that runs the same two GETs the kit page makes; every
-// section, figure and wording below stays as AdminFlowHealth.tsx shows it
-// (guardrail 1). Fixtures in the tests are synthetic.
+// Goal /admin/flow-health (D-048-p3-admin-ops). Re-check only reloads the
+// aggregate reports. Domain review (D-490 A1) has its own read and action.
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, UsersRound } from "lucide-react";
 import { useAuth } from "@/_core/auth";
@@ -11,18 +8,32 @@ import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { GoalStatus } from "@/components/goal/GoalStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
-import { loadFlowHealth } from "./adminOpsApi";
+import { useAdminCompanyResponseTime } from "@/lib/companyResponseTimeApi";
+import { COMPANY_RESPONSE_TIME_ENABLED } from "@shared/companyResponseTime";
+import { PLAN_FAMILY } from "@shared/planFamily";
+import { EMPTY_BANDED_REVENUE, loadFlowHealth } from "./adminOpsApi";
 import { OpsMetric, OpsNote, OpsPanel, OpsTable, formatRevenueTotal } from "./goalOpsParts";
 import { GoalFlowBaselinePanel } from "./GoalFlowBaselinePanel";
+import { GoalResponseTimePanel } from "./GoalResponseTimePanel";
+import { UnmatchedCompanyDomains } from "./UnmatchedCompanyDomains";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
+import { GoalReachPanel, useReachReport } from "./GoalReachPanel";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "See where the referral flow needs work." } as const;
 const BODY = "Requests, claims, decisions and company corridors without verified coverage. No candidate documents, request text, OTPs, or employee identities appear here.";
+// ADMIN-revenue-banded (D-604): plain-word labels for the banded revenue panel.
+const bandedKindLabel = (kind: string) => kind === "plan" ? "plan purchases" : kind === "referral" ? "extra-referral purchases" : `${kind} purchases`;
+const bandedPlanLabel = (planId: string) => PLAN_FAMILY.find(plan => plan.id === planId)?.label ?? planId;
 
 export default function GoalAdminFlowHealth() {
-  const { isSignedIn, getToken, openSignIn } = useAuth();
+  useGoalPageTitle("adminFlowHealth");
+  const { isSignedIn, userId, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
-  const report = useQuery({ queryKey: ["admin-flow-health"], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
+  const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
+  const reach = useReachReport();
+  // D-438 (switch off): its own read, so a failure here never hides or replaces the baseline above it.
+  const responseTime = useAdminCompanyResponseTime();
 
   if (!isSignedIn) {
     return (
@@ -38,14 +49,20 @@ export default function GoalAdminFlowHealth() {
 
   const health = report.data?.health;
   const revenue = report.data?.revenue;
-  const recheck = () => void report.refetch();
+  const banded = revenue?.banded ?? EMPTY_BANDED_REVENUE;
+  const hasBanded = banded.totalsByCurrency.length > 0 || banded.byKind.length > 0 || banded.byPlan.length > 0;
+  const recheck = () => {
+    void report.refetch();
+    if (reach.enabled && reach.online) void reach.query.refetch();
+    if (COMPANY_RESPONSE_TIME_ENABLED) void responseTime.refetch();
+  };
 
   return (
     <AdminGoalFrame screen="admin-flow-health">
       <AdminGoalHeading goalLine={GOAL_PAGE.goalLine} body={BODY} />
 
       <GoalNextStep reason="Nothing here changes a request or a payment. Re-check pulls the same aggregates again, so the picture is current before you act on it.">
-        <GoalButton variant="primary" className="mt-3" busy={report.isFetching} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
+        <GoalButton variant="primary" className="mt-3" busy={report.isFetching || (reach.enabled && reach.query.isFetching) || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching)} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
       </GoalNextStep>
 
       {report.error ? (
@@ -58,7 +75,7 @@ export default function GoalAdminFlowHealth() {
             <OpsMetric label="Requests created" value={String(health.funnel.requestsCreated)} detail="Private Job Seeker requests routed." />
             <OpsMetric label="Requests claimed" value={String(health.funnel.requestsClaimed)} detail="A verified employee chose to review." />
             <OpsMetric label="Decisions recorded" value={String(health.funnel.decisionsRecorded)} detail="Approved or declined, factually recorded." />
-            <OpsMetric label="Waiting for coverage" value={String(health.funnel.waitingForCoverage)} detail="Pending requests with no employee claim." />
+            <OpsMetric label="Waiting for coverage" value={String(health.funnel.waitingForCoverage)} detail="Pending requests at companies with no available verified employee yet." />
           </section>
           <p className="mt-3">
             {health.funnel.waitingForCoverage > 0
@@ -66,34 +83,122 @@ export default function GoalAdminFlowHealth() {
               : <GoalStatus status="accepted" label="No request waiting for coverage" />}
           </p>
 
+          {health.activationFunnel ? (
+            <OpsPanel
+              className="mt-5"
+              title="Activation funnel"
+              subtitle={`Last ${health.activationFunnel.windowDays} days, counted from existing server rows and auth events. Counts only — no person, address or request text. Visit and drafted are not measured server-side.`}
+            >
+              {health.activationFunnel.steps.every(step => !step.measured || step.count === 0) ? (
+                <OpsNote>No sign-in or request was recorded in this window yet. Nothing here is estimated or filled in.</OpsNote>
+              ) : (
+                <>
+                  <OpsTable
+                    label="Activation funnel"
+                    head={["Step", "Count", "Conversion"]}
+                    rows={health.activationFunnel.steps.map(step => [
+                      step.label,
+                      step.measured && step.count !== null ? String(step.count) : "Not measured",
+                      step.measured ? (step.conversionPct === null ? "—" : `${step.conversionPct}%`) : "Not measured server-side",
+                    ])}
+                  />
+                  <p className="mt-2 text-g-meta text-g-ink-2">Conversion is the share of the previous measured step. Visit and drafted have no server-side event today; web analytics is the owner-provisioned step (D-054).</p>
+                </>
+              )}
+            </OpsPanel>
+          ) : null}
+
+          {health.signInCodes ? (
+            <OpsPanel
+              className="mt-5"
+              title="Sign-in code step"
+              subtitle={`Last ${health.signInCodes.windowDays} days, counted from the auth events already recorded. Counts only — no address, code or link.`}
+            >
+              <div className="mt-4 grid gap-4 gdesk:grid-cols-4">
+                <OpsMetric label="Codes sent" value={String(health.signInCodes.sent)} detail="Every successful code email." />
+                <OpsMetric label="Resends" value={String(health.signInCodes.resent)} detail="Another send while the last code was live." />
+                <OpsMetric label="Codes verified" value={String(health.signInCodes.verified)} detail="Successful code checks." />
+                <OpsMetric
+                  label="Finished the step"
+                  value={health.signInCodes.completionPct === null ? "—" : `${health.signInCodes.completionPct}%`}
+                  detail={`${health.signInCodes.peopleFinished} of ${health.signInCodes.peopleSent} people who were sent a code.`}
+                />
+              </div>
+            </OpsPanel>
+          ) : null}
+
+          <UnmatchedCompanyDomains key={userId} />
+
           <GoalFlowBaselinePanel baseline={report.data?.baseline ?? null} />
 
-          <OpsPanel className="mt-5" icon={BarChart3} title="Credit-pack payments" subtitle="Minor-unit totals from the payment ledger, settled in the currency each checkout was billed in.">
-            {revenue.totalsByCurrency.length ? (
-              <div className="mt-4 grid gap-4 gdesk:grid-cols-3">
-                {revenue.totalsByCurrency.map(total => <OpsMetric key={total.currency} label={`${total.currency} settled`} value={formatRevenueTotal(total.totalAmount, total.currency)} detail={`${total.count} payment${total.count === 1 ? "" : "s"}`} />)}
-              </div>
+          {COMPANY_RESPONSE_TIME_ENABLED ? (
+            <GoalResponseTimePanel className="mt-5" status={responseTime.isError ? "error" : responseTime.data ? "ready" : "loading"} report={responseTime.isError ? null : responseTime.data ?? null} />
+          ) : null}
+
+          <OpsPanel className="mt-5" icon={BarChart3} title="Plan and credit-pack payments" subtitle="Fulfilled banded plan and extra-referral purchases beside legacy credit-pack payments, in the currency each checkout was billed in. Banded refunds are reconciled in the daily money check.">
+            {hasBanded || revenue.totalsByCurrency.length > 0 || revenue.byProvider.length > 0 ? (
+              <>
+                {hasBanded ? (
+                  <div className="mt-4">
+                    <h3 className="text-g-label text-g-ink">Banded plans and extra referrals</h3>
+                    {banded.byKind.length ? (
+                      <div className="mt-3 grid gap-4 gdesk:grid-cols-3">
+                        {banded.byKind.map(row => (
+                          <OpsMetric
+                            key={`${row.kind}-${row.currency}`}
+                            label={`${row.currency} ${bandedKindLabel(row.kind)}`}
+                            value={formatRevenueTotal(row.totalAmount, row.currency)}
+                            detail={`${row.count} purchase${row.count === 1 ? "" : "s"}`}
+                          />
+                        ))}
+                      </div>
+                    ) : null}
+                    {banded.byPlan.length ? (
+                      <OpsTable
+                        className="mt-6"
+                        label="Banded plan purchases by plan"
+                        head={["Plan", "Currency", "Settled", "Purchases"]}
+                        rows={banded.byPlan.map(row => [bandedPlanLabel(row.planId), row.currency, formatRevenueTotal(row.totalAmount, row.currency), row.count])}
+                      />
+                    ) : null}
+                  </div>
+                ) : <OpsNote>No banded plan or extra-referral purchases recorded yet</OpsNote>}
+                {revenue.totalsByCurrency.length > 0 || revenue.byProvider.length > 0 ? (
+                  <div className="mt-6">
+                    <h3 className="text-g-label text-g-ink">Legacy credit-pack payments</h3>
+                    {revenue.totalsByCurrency.length ? (
+                      <div className="mt-3 grid gap-4 gdesk:grid-cols-3">
+                        {revenue.totalsByCurrency.map(total => <OpsMetric key={total.currency} label={`${total.currency} settled`} value={formatRevenueTotal(total.totalAmount, total.currency)} detail={`${total.count} payment${total.count === 1 ? "" : "s"}`} />)}
+                      </div>
+                    ) : <OpsNote>No legacy credit-pack payments recorded yet</OpsNote>}
+                    {revenue.byProvider.length ? (
+                      <OpsTable
+                        className="mt-6"
+                        label="Credit-pack payments by provider"
+                        head={["Provider", "Currency", "Settled", "Payments"]}
+                        rows={revenue.byProvider.map(row => [row.provider, row.currency, formatRevenueTotal(row.totalAmount, row.currency), row.count])}
+                      />
+                    ) : null}
+                  </div>
+                ) : <OpsNote>No legacy credit-pack payments recorded yet</OpsNote>}
+              </>
             ) : <OpsNote>No revenue recorded yet</OpsNote>}
-            {revenue.byProvider.length ? (
-              <OpsTable
-                className="mt-6"
-                head={["Provider", "Currency", "Settled", "Payments"]}
-                rows={revenue.byProvider.map(row => [row.provider, row.currency, formatRevenueTotal(row.totalAmount, row.currency), row.count])}
-              />
-            ) : null}
             {revenue.refundedTotalByCurrency.length ? (
-              <ul className="mt-4 grid gap-1">
-                {revenue.refundedTotalByCurrency.map(row => (
-                  <li key={row.currency}><GoalStatus status="expired" label={`Refunded ${formatRevenueTotal(row.totalAmount, row.currency)} · ${row.count} payment${row.count === 1 ? "" : "s"}`} /></li>
-                ))}
-              </ul>
+              <div className="mt-4">
+                <p className="text-g-meta text-g-ink-2">Legacy credit-pack refunds only; banded refunds are reconciled in the daily money check.</p>
+                <ul className="mt-1 grid gap-1">
+                  {revenue.refundedTotalByCurrency.map(row => (
+                    <li key={row.currency}><GoalStatus status="expired" label={`Refunded ${formatRevenueTotal(row.totalAmount, row.currency)} · ${row.count} payment${row.count === 1 ? "" : "s"}`} /></li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
           </OpsPanel>
 
           <div className="mt-5 grid gap-5 gdesk:grid-cols-[1.2fr_.8fr]">
             <OpsPanel icon={UsersRound} title="Company coverage gaps" subtitle="Use this to improve liquidity with a careful, company-specific invitation—not a broadcast or contact scrape.">
               {health.coverageGaps.length ? (
-                <OpsTable head={["Company corridor", "Private requests waiting", "Verified coverage"]} rows={health.coverageGaps.map(gap => [gap.companyDomain, gap.waitingRequests, gap.verifiedCoverage])} />
+                <OpsTable label="Company coverage gaps" head={["Company corridor", "Private requests waiting", "Verified coverage"]} rows={health.coverageGaps.map(gap => [gap.companyDomain, gap.waitingRequests, gap.verifiedCoverage])} />
               ) : (
                 <OpsNote>No uncovered pending company corridors are currently recorded. This does not reveal individual employee availability.</OpsNote>
               )}
@@ -102,6 +207,7 @@ export default function GoalAdminFlowHealth() {
               <div className="mt-4 grid gap-3">
                 <OpsMetric label="Secure document uploads recorded" value={String(health.instrumentation.uploadedDocuments)} />
                 <OpsMetric label="Recent denied or failed metadata events" value={String(health.instrumentation.recordedFailures)} />
+                {health.instrumentation.moneyRequestsDetected !== undefined ? <OpsMetric label="Chat money requests flagged" value={String(health.instrumentation.moneyRequestsDetected)} /> : null}
               </div>
               <GoalButton asChild variant="outline" className="mt-4 w-full">
                 <a href="/admin/activity">Inspect activity metadata</a>
@@ -112,6 +218,7 @@ export default function GoalAdminFlowHealth() {
           <p className="mt-4 text-g-meta text-g-ink-3">Privacy boundary: metrics are aggregated. Company gaps show only the need for coverage—not the people behind a request.</p>
         </>
       ) : null}
+      {reach.enabled ? <GoalReachPanel state={reach} onRetry={recheck} /> : null}
     </AdminGoalFrame>
   );
 }

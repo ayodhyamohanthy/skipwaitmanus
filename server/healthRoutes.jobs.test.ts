@@ -19,7 +19,7 @@ const succeeded = (jobName: string, finishedAt: number): JobRunRecord => ({
   finishedAt: new Date(finishedAt), processedCount: 31, failedCount: 0, error: "private diagnostics",
 });
 const latest = (age: number) => vi.fn(async (name: string) => succeeded(name, NOW - age));
-function appWith(jobStore: Pick<JobRunStore, "latest">, extra: Partial<HealthDeps> = {}) {
+function appWith(jobStore: Pick<JobRunStore, "latest" | "latestSucceededByName">, extra: Partial<HealthDeps> = {}) {
   const app = express();
   registerHealthRoutes(app, {
     commitSha: async () => "private-sha", isReady: () => true, lastError: () => undefined,
@@ -130,6 +130,30 @@ describe("public scheduled-job health", () => {
     clock += 60_000;
     expect((await request(app).get("/api/health/jobs")).body.ok).toBe(true);
     expect(read).toHaveBeenCalledTimes(2 * definitions.length);
+  });
+
+  it("reads every job's last success in one store call when the store offers it (SENTRY-dec3)", async () => {
+    const perJob = vi.fn(async () => undefined);
+    const byName = vi.fn(async () => new Map([["coverage-delivery-retry", new Date(NOW - 3 * HOUR - 1)], ["daily-money-check", new Date(NOW - HOUR)]]));
+    const response = await request(appWith({ latest: perJob, latestSucceededByName: byName })).get("/api/health/jobs");
+    expect(response.body).toEqual({ ok: false, jobs: [
+      { name: "coverage-delivery-retry", overdue: true }, { name: "daily-money-check", overdue: false },
+    ] });
+    expect(byName.mock.calls).toEqual([[definitions.map(job => job.name)]]);
+    expect(perJob).not.toHaveBeenCalled();
+  });
+
+  it("gives a never-run job its startup grace through the one-call read too", async () => {
+    const response = await request(appWith({ latest: vi.fn(), latestSucceededByName: vi.fn(async () => new Map()) }, { processStartMs: NOW - HOUR })).get("/api/health/jobs");
+    expect(response.body.ok).toBe(true);
+  });
+
+  it("answers ok false without diagnostics when the one-call read fails", async () => {
+    const capture = vi.fn();
+    const response = await request(appWith({ latest: vi.fn(), latestSucceededByName: vi.fn(async () => { throw new Error("mysql://private-token@private-db"); }) }, { capture })).get("/api/health/jobs");
+    expect(response.body).toEqual({ ok: false, jobs: definitions.map(job => ({ name: job.name, overdue: true })) });
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(response.body)).not.toMatch(/mysql|private|token/);
   });
 
   it("rejects extra root and row fields, invalid names and mistyped flags at the shared boundary", () => {

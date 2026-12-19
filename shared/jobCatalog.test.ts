@@ -22,7 +22,7 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
     expect(() => companyJobSourceSchema.parse({ ...base, unexpected: true })).toThrow();
   });
 
-  it("companyJobSourceSchema accepts greenhouse, ashby, lever and refuses others", () => {
+  it("companyJobSourceSchema accepts the seven catalog providers and refuses others", () => {
     const base = {
       companyId: 1,
       boardToken: "test",
@@ -32,6 +32,9 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
     expect(companyJobSourceSchema.safeParse({ ...base, provider: "greenhouse" }).success).toBe(true);
     expect(companyJobSourceSchema.safeParse({ ...base, provider: "ashby" }).success).toBe(true);
     expect(companyJobSourceSchema.safeParse({ ...base, provider: "lever" }).success).toBe(true);
+    for (const provider of ["workable", "personio", "teamtailor", "recruitee"]) {
+      expect(companyJobSourceSchema.safeParse({ ...base, provider }).success).toBe(true);
+    }
     expect(companyJobSourceSchema.safeParse({ ...base, provider: "workday" }).success).toBe(false);
   });
 
@@ -86,5 +89,22 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
     expect(companyJobsResponseSchema.parse(page).jobs).toHaveLength(50);
     expect(() => companyJobsResponseSchema.parse({ ...page, jobs: [...page.jobs, job] })).toThrow();
     expect(() => companyJobsResponseSchema.parse({ ...page, completeness: "complete-ish" })).toThrow();
+  });
+
+  it("companyJobsResponseSchema accepts the optional preferredLocation applied place and refuses malformed ones (D-753)", () => {
+    const page = {
+      jobs: [],
+      facets: { locations: {}, levels: {}, functions: {} },
+      source: null,
+      syncedAt: null,
+      completeness: "unavailable",
+    };
+    expect(companyJobsResponseSchema.parse({ ...page, preferredLocation: { place: "Bengaluru, Karnataka, India", others: 2 } }).preferredLocation)
+      .toEqual({ place: "Bengaluru, Karnataka, India", others: 2 });
+    expect(companyJobsResponseSchema.parse({ ...page, preferredLocation: { place: null, others: 0 } }).preferredLocation)
+      .toEqual({ place: null, others: 0 });
+    expect(() => companyJobsResponseSchema.parse({ ...page, preferredLocation: { place: "X", others: -1 } })).toThrow();
+    expect(() => companyJobsResponseSchema.parse({ ...page, preferredLocation: { place: "X", others: 0, extra: true } })).toThrow();
+    expect(() => companyJobsResponseSchema.parse({ ...page, preferredLocation: { place: "", others: 0 } })).toThrow();
   });
 });

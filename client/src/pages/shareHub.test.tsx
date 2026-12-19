@@ -30,14 +30,22 @@ describe("ShareHub personal invites", () => {
     expect(screen.getByText(/Self-invites and duplicate accounts are not eligible/i)).toBeTruthy();
   });
 
-  it("shows the Unavailable state with the exact unlock line before the first paid invoice (D-155)", async () => {
+  it("gives a free account its personal link and share actions with no paid-invoice lock", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ invite: { inviteCode: "r7-abcdef12" }, locked: false }) })));
+    render(<ShareHub />);
+    await waitFor(() => expect(screen.getByText(/start\?invite=r7-abcdef12/i)).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
+    expect(screen.getByLabelText("Friend email")).toBeTruthy();
+    expect(screen.queryByText(/first paid invoice/i)).toBeNull();
+  });
+
+  it("treats a legacy locked payload as a retryable error, never an unavailable dead end", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ invite: null, locked: true }) })));
     render(<ShareHub />);
-    await screen.findByText("Referrals unlock after your first paid invoice. Once you've made a payment, come back here to get your referral link.");
-    expect(screen.getByText("Referrals unlock after your first paid invoice. Once you've made a payment, come back here to get your referral link.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
-    expect(screen.queryByLabelText("Friend email")).toBeNull();
-    expect(screen.queryByRole("button", { name: "X" })).toBeNull();
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByText(/Referrals unlock after your first paid invoice/)).toBeNull();
+    expect(screen.queryByText("Your personal link is unavailable.")).toBeNull();
   });
 
   it("treats a legacy response without the locked flag as unlocked", async () => {

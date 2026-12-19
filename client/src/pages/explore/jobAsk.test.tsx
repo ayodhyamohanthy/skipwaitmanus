@@ -24,6 +24,16 @@ const { catalogJob, authState, routeState, trackEvent } = vi.hoisted(() => ({
   trackEvent: vi.fn(),
 }));
 
+// These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
+vi.mock("@shared/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companySeo")>(),
+  COMPANY_SEO_ENABLED: false,
+}));
+// SEEKER-wait-expectation (D-438) ships the answer-time switch on; these journeys keep their composer isolated from its optional read.
+vi.mock("@shared/companyResponseTime", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companyResponseTime")>(),
+  COMPANY_RESPONSE_TIME_ENABLED: false,
+}));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: authState.isLoaded, isSignedIn: authState.isSignedIn, userId: authState.isSignedIn ? "user-7" : null, getToken: async () => "test-token" }),
   useUser: () => ({ user: authState.isSignedIn ? { fullName: "Ada Byron", primaryEmailAddress: { emailAddress: "ada@example.com" }, emailAddresses: [] } : null }),
@@ -83,6 +93,7 @@ function stub(options: { quote?: QuoteMode; opportunities?: PublicOpportunityPos
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 3 } });
     if (path === "/api/profile/setup") return json(200, setup);
     if (path === "/api/work-items") return json(200, { items: [] });
+    if (path === "/api/seeker/verified-employers") return json(200, { employers: [] });
     if (path === "/api/ask-drafts" && method === "GET") return json(200, { draft: null });
     if (path === "/api/ask-drafts" && method === "PUT") return json(200, { draft: { ...JSON.parse(String(init?.body)), updatedAt: "2026-11-24T00:00:00.000Z" } });
     if (path === "/api/ask-drafts" && method === "DELETE") return json(200, { ok: true });
@@ -217,6 +228,8 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     expect(within(drawer).getByText("Senior")).toBeTruthy();
     expect(within(drawer).getByRole("link", { name: "View posting for Senior Product Designer" }).getAttribute("href")).toBe(catalogJob.applyUrl);
     expect(within(drawer).queryByLabelText("Job link")).toBeNull();
+    expect(within(drawer).getByText("Wipro · Senior Product Designer")).toBeTruthy();
+    expect(drawer.textContent).not.toContain("701 Product Designer");
   });
 
   it.each(["pending", "error", "invalid-cost"] as const)("blocks a job send while its quote is %s", async mode => {
@@ -224,10 +237,36 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     renderDoor();
     const drawer = await pickJob();
     await waitFor(() => expect(quotes(fetchMock).length).toBeGreaterThan(0));
-    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe(mode === "pending" ? "Pricing this ask…" : "We could not price this ask"));
+    // BUG-2030: a 5xx is retried twice (500 ms, then 1 s) before the error shows.
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe(mode === "pending" ? "Pricing this ask…" : "We could not price this ask"), { timeout: 5_000 });
     fillReasons(drawer);
     fireEvent.keyDown(within(drawer).getByPlaceholderText(/One result/), { key: "Enter", metaKey: true });
     expect(posts(fetchMock)).toHaveLength(0);
     expect(within(drawer).getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  // BUG-2030 (#2030): one failed price check left Send disabled for good, and a picked job has no link to edit.
+  it("a failed price check on a picked job offers Try again, never 'Edit the job link', and Try again unblocks Send", async () => {
+    const options: { quote: QuoteMode } = { quote: "error" };
+    const fetchMock = stub(options);
+    renderDoor();
+    const drawer = await pickJob();
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("We could not price this ask"), { timeout: 5_000 });
+    expect(quotes(fetchMock)).toHaveLength(3);
+    expect(drawer.textContent).not.toContain("Edit the job link");
+    // The price failed; nothing says the balance is short.
+    expect(drawer.textContent).not.toContain("Your balance is too low");
+    expect(within(drawer).queryByRole("link", { name: "View referral options" })).toBeNull();
+    expect(within(drawer).getByText(/Try again\. What you wrote stays here\./)).toBeTruthy();
+    expect(within(drawer).getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBe("true");
+
+    options.quote = "ready";
+    fireEvent.click(within(drawer).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
+    expect(quotes(fetchMock)).toHaveLength(4);
+    expect(within(drawer).queryByRole("button", { name: "Try again" })).toBeNull();
+    await sendFrom(drawer);
+    expect(sentBody(fetchMock)).toHaveProperty("catalogJobId", 701);
+    expect(sentBody(fetchMock)).toHaveProperty("expectedCost", acceptedCost);
   });
 });

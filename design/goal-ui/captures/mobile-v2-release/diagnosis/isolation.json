@@ -1,0 +1,55 @@
+{
+  "phase": "signed-out; controlled HTTP503 transport simulation",
+  "results": [
+    {
+      "persistScreenshot": false,
+      "before": {
+        "hasValue": true,
+        "sameInput": true,
+        "alerts": 1,
+        "retryDisabled": null
+      },
+      "after": {
+        "hasValue": true,
+        "sameInput": true,
+        "alerts": 1,
+        "retryDisabled": null
+      },
+      "navigated": false,
+      "events": [
+        {
+          "navigation": true
+        },
+        {
+          "type": "connected",
+          "fullReload": false
+        }
+      ]
+    },
+    {
+      "persistScreenshot": true,
+      "before": {
+        "hasValue": true,
+        "sameInput": true,
+        "alerts": 1,
+        "retryDisabled": null
+      },
+      "after": {
+        "hasValue": false,
+        "sameInput": false,
+        "alerts": 0,
+        "retryDisabled": "true"
+      },
+      "navigated": false,
+      "events": [
+        {
+          "navigation": true
+        },
+        {
+          "type": "connected",
+          "fullReload": false
+        }
+      ]
+    }
+  ]
+}

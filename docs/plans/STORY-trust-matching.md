@@ -45,7 +45,7 @@ Not owned, do not edit: `client/src/pages/Home.tsx` (the kit page signed-in visi
 | Constant | Now | Change to |
 |---|---|---|
 | `LANDING_TITLE` | Private job referrals from verified employees | Request a job referral from a verified employee |
-| `GOAL_LANDING_H1` | Nobody reads the pile. | no change (owner-picked; nothing in it conflicts) |
+| `GOAL_LANDING_H1` | Get referred by people who work there. | changed by D-449 (owner, Dec 2 2026); was "Nobody reads the pile." |
 | `GOAL_LANDING_HERO_LEAD` | Mass applications meet software, not people. Here, one verified employee at the company you want to join reads your ask - and can open a private conversation. No commissions, no outcome promises. | Mass applications meet software, not people. skipwait.me matches your referral request to verified employees at the company you want to join. They read it privately and decide for themselves. Nobody is paid to say yes. |
 | `GOAL_LANDING_BAND_LEAD` | A verified employee inside the company picks your ask and opens a private conversation - so you arrive as a person, not one more application in the pile. | A verified employee inside the company chooses your request and opens a private conversation - so you arrive as a person, not one more application in the pile. |
 | `GOAL_LANDING_EMPLOYEE_LEAD` | Review asks when it feels right and open a door you believe in. Referring is always free - and referrers are never paid, so every yes stays genuine. | Review requests when it feels right, and refer only people you believe in, through your company's own referral process. Referrers are never paid, so every yes stays genuine. |
