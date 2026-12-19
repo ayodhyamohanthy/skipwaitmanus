@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
+import { useAuth } from "@/_core/auth";
+import { jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, type JobsResultsFilters as Filters, type JobsResultsJob } from "@shared/jobsResults";
+import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
+import { JobsResultsFilters } from "./JobsResultsFilters";
+import { JobsResultsDetail } from "./JobsResultsDetail";
+import { JobsResultsList } from "./JobsResultsList";
+import { JobsResultsPagination } from "./JobsResultsPagination";
+import { fetchJobById, fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, prepareJobsResultsReferral } from "./jobsResultsClient";
+import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
+import { applySeo } from "@/lib/seo";
+import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
+import BestBets from "@/components/home/BestBets";
+import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
+import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
+import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
+import { useWallJobMarkers } from "@/lib/wallJobMarkers";
+import { wallJobAskHref } from "@shared/wallJobMarker";
+
+export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
+
+/** ALERTS-ui: the /jobs filters an alert keeps (title, location, work mode) and the ones it names as not kept. */
+export function jobsAlertFilters(filters: Filters) {
+  const omitted = [
+    filters.company?.length ? "company" : null,
+    filters.level ? "level" : null,
+    filters.function ? "function" : null,
+    filters.posted ? "date posted" : null,
+    filters.employmentType ? "employment type" : null,
+    filters.industry ? "industry" : null,
+    filters.postedSalary ? "posted salary" : null,
+    filters.referrer ? "verified referrer" : null,
+    filters.sort && filters.sort !== "newest" ? "sort" : null,
+  ]
+    .filter((name): name is string => name !== null);
+  return { query: filters.q, location: filters.location ?? null, workMode: filters.workMode ?? null, omitted };
+}
+
+export default function JobsResultsPage() {
+  const { isSignedIn, openSignIn } = useAuth();
+  const [, go] = useLocation();
+  const nav = useJobsResultsNavigation();
+  const recordReach = useReachTelemetry();
+  const desktop = useIsDesktop();
+  const online = useOnlineStatus();
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    applySeo({ title: "Browse roles worth a referral", description: "Search published jobs, compare details, and review referral options before sending a request.", path: "/jobs" });
+  }, []);
+  // D-514: a /jobs visit with no location in its link starts in the seeker's saved location, or their
+  // country when they never chose one; a link that names a location, or any filter change, wins.
+  // Results wait for that answer (at most the lookup's timeout), so the first list is never worldwide.
+  const { location: preferred, settling } = useDefaultedPreferredLocationState();
+  const preferredSource = usePreferredLocationSource();
+  const locationTouched = useRef(nav.filters.location !== undefined);
+  const [defaulted, setDefaulted] = useState<string | null>(null);
+  const defaultApplies = !locationTouched.current && !nav.error && nav.selectedId === null && nav.filters.location === undefined;
+  const awaitingDefault = defaultApplies && (settling || Boolean(preferred));
+  useEffect(() => {
+    if (locationTouched.current || !preferred || nav.error || nav.selectedId !== null || nav.filters.location !== undefined) return;
+    locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, location: preferred }, true, nav.page); setDefaulted(preferred); }
+    catch { /* An unusable saved value leaves the search unfiltered. */ }
+  }, [preferred, nav]);
+  // JOBS-numbered-pages (D-612): one server page of 50 roles at a time, with `page=<n>` in the address.
+  const results = useQuery({
+    queryKey: ["jobs-results", nav.filters, nav.page],
+    queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal),
+    enabled: !nav.error && online && !awaitingDefault,
+    retry: false,
+    staleTime: 60_000,
+    gcTime: 30 * 60_000,
+  });
+  const first = results.data;
+  const jobs = first?.jobs ?? [];
+  const pagination = first ? jobsResultsPagination(nav.page, first.total) : null;
+  // A page past the end shows the last page: replace the address with it and load that page.
+  const pastEnd = first !== undefined && nav.page > jobsResultsPageCount(first.total);
+  useEffect(() => {
+    if (pastEnd && first) nav.goToPage(jobsResultsPageCount(first.total), true);
+  }, [pastEnd, first, nav]);
+  // WALL-job-marker (D-568): live verified-employee posts for the listed posting links, matched by link.
+  const jobMarkers = useWallJobMarkers(jobs.map(job => job.applyUrl));
+  // A link to one role carries an id the loaded page may not hold: ask for that role directly rather than telling a
+  // visitor (or a crawler) the job is not here. 404 keeps the existing "not in these results" message.
+  const listedJob = nav.selectedId === null ? undefined : jobs.find(job => job.id === nav.selectedId);
+  const missingId = nav.selectedId !== null && listedJob === undefined ? nav.selectedId : null;
+  const directJob = useQuery({
+    queryKey: ["job-by-id", missingId],
+    queryFn: ({ signal }) => fetchJobById(missingId as number, signal),
+    enabled: missingId !== null && online,
+    retry: false,
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+  });
+  const selected = nav.selectedId === null ? (desktop ? jobs[0] : undefined) : (listedJob ?? directJob.data ?? undefined);
+  const changeFilters = (filters: Filters) => {
+    locationTouched.current = true;
+    try {
+      nav.filter(filters); setNotice("");
+      if (nav.filters.location && !filters.location) savePreferredLocation("");
+    }
+    catch { setNotice("Use up to 200 characters in your search and choose filters from the list."); }
+  };
+  const paste = () => {
+    try { localStorage.setItem("skipwait-job-source", "sample"); go("/start"); }
+    catch { setNotice("We could not save your progress on this device. Open the referral form and paste your job link to continue."); }
+  };
+  const request = (job: JobsResultsJob) => {
+    if (nav.filters.q.trim()) recordReach({ kind: "directory", slug: job.companySlug });
+    // A job with a live post asks through that post (its first look, or the poster alone with rules).
+    const opportunityId = jobMarkers.get(job.applyUrl);
+    if (opportunityId !== undefined) { go(wallJobAskHref(opportunityId, job.applyUrl)); return; }
+    try { prepareJobsResultsReferral(job.applyUrl); go("/start"); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "We could not prepare this referral request. Please try again."); }
+  };
+  const retry = () => { if (online) void results.refetch(); };
+  const reset = () => changeFilters({ q: "", location: undefined, industry: undefined });
+  const paused = !online || results.fetchStatus === "paused";
+  const account = isSignedIn ? <a href={GOAL_NAV.asks.href} className="text-g-ink hover:underline">{GOAL_NAV.asks.label}</a> : <GoalButton size="sm" variant="ghost" onClick={() => openSignIn()}>Sign in</GoalButton>;
+
+  return (
+    <DiscoveryFrame screen="job-explorer" page="discovery-jobs-results" current="/jobs" account={account}>
+      <header className="min-w-0 max-w-2xl">
+        <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
+        <p className="mt-2 text-g-body text-g-ink-2">Compare jobs and referral options.</p>
+      </header>
+      <BestBets />
+      <JobsResultsFilters filters={nav.filters} facets={first?.facets} desktop={desktop} onChange={changeFilters} onPaste={paste} />
+      {defaulted && nav.filters.location === defaulted ? <p data-testid="jobs-location-default" className="mt-3 text-g-meta text-g-ink-2">
+        Showing jobs in {defaulted}, {preferredSource === "network" ? "from your internet connection's country" : "your saved location"}.{" "}
+        <GoalButton variant="ghost" flush onClick={() => changeFilters({ ...nav.filters, location: undefined })}>Show jobs everywhere</GoalButton>
+      </p> : null}
+      {notice && !selected ? <p role="alert" className="mt-3 text-g-meta text-g-ink">{notice}</p> : null}
+      {nav.error ? <GoalEmptyState title={nav.error} action={{ label: "Reset search", onClick: reset }} /> : <>
+        {paused ? <p role="status" className="mt-4 text-g-meta text-g-ink">{first ? "You’re offline. Showing cached results; job details and counts may have changed." : "You’re offline. Connect to load jobs for this search. Your filters are kept."}</p> : null}
+        {!paused && results.isPending ? <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : null}
+        {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{JOBS_RESULTS_LOAD_ERROR}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={JOBS_RESULTS_LOAD_ERROR} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
+        {first ? <>
+          <p role="status" className="my-4 text-g-meta text-g-ink-2"><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "job matches" : "jobs match"} this search.</p>
+          <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} />
+          {first.total === 0 ? <>
+            <GoalEmptyState title="No jobs match this search." body="Try fewer filters, a broader title, or another location." action={{ label: "Reset search", onClick: reset }} />
+            <GoalNextStep reason="Have the employer’s job link? Continue to review your referral request and its cost."><GoalButton variant="primary" touch="large" className="mt-4" onClick={paste}>Paste a job link</GoalButton></GoalNextStep>
+          </> : pastEnd ? <div role="status" aria-label="Loading the last page of job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gdesk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <div className="min-w-0 gdesk:pr-3">
+              <JobsResultsList jobs={jobs} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />
+              {pagination ? <JobsResultsPagination pagination={pagination} filters={nav.filters} selectedId={nav.selectedId} disabled={paused} onGo={page => { setNotice(""); nav.goToPage(page); }} /> : null}
+            </div>
+            {selected ? <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">
+              {/* A link to one role asks the API for that role. A failed read is an outage, not a missing job, so it gets
+                  a retry instead of "not in these results": the same job usually loads on the next try. */}
+              {directJob.isError || !online ? <>
+                <div>We could not load this role. It may still be open.</div>
+                <GoalButton variant="outline" touch="large" className="mt-4" onClick={() => { void directJob.refetch(); }}>Try again</GoalButton>
+              </> : directJob.data === null ? "This job is not in these results. Choose another role or reset your search." : <div role="status" aria-label="Loading this role"><GoalSkeletonRows density="queue" count={2} /></div>}
+            </div> : null}
+          </div>}
+        </> : null}
+      </>}
+    </DiscoveryFrame>
+  );
+}

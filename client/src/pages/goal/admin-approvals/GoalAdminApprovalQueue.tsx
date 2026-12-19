@@ -14,6 +14,7 @@ import { GoalStatus } from "@/components/goal/GoalStatus";
 import { openApprovalStatuses, type AdminApprovalQueueStatus } from "@/lib/adminApproval";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
 import { ACCESS_MESSAGE, adminSignInHref, approvalKey, approvalStatus, approvalTitle, decisionFailureCopy, decisionFailureDetail, decisionFailureOf, holdsDecision, isResolved, KIND_LABEL, loadApprovalQueue, oldestOpen, postApprovalDecision, QUEUE_LOAD_FALLBACK, recordHref, referralCreditFact, rowContext, statusAfter, tokenCountLine, type ApprovalDecision, type ApprovalItem, type ApprovalKind, type DecisionFailure } from "./approvalsData";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Decide this approval." } as const;
 const BODY = "Seeker requests under review, referrer enrollments awaiting a first action, employer access applications and credit-pack payments needing reconciliation — one queue, one status vocabulary, one audit trail.";
@@ -39,6 +40,10 @@ function RecordFacts({ item }: { item: ApprovalItem }) {
   } else if (item.kind === "referrer_enrollment") {
     facts.push({ key: "verified", node: <span>Work email verified</span> });
     if (item.meta.referrerEmail) facts.push({ key: "email", node: <span>{item.meta.referrerEmail}</span> });
+  } else if (item.kind === "moderation_appeal") {
+    if (item.meta.decisionReason) facts.push({ key: "decision", node: <span>Decision: {item.meta.decisionReason}</span> });
+    if (item.meta.userEmail) facts.push({ key: "email", node: <span>{item.meta.userEmail}</span> });
+    if (item.meta.reportId) facts.push({ key: "report", node: <a href={`/admin-review?tab=reports`} className="text-g-ink underline decoration-g-hairline underline-offset-4 hover:decoration-g-ink">Report #{item.meta.reportId}</a> });
   } else {
     facts.push({ key: "tokens", node: <span>{tokenCountLine(item.meta.tokenCount)}</span> });
     facts.push({ key: "reason", node: item.meta.reason ? <span className="text-g-amber">{item.meta.reason}</span> : <span>{item.meta.userEmail || `User #${item.id}`}</span> });
@@ -76,14 +81,21 @@ function QueueRow({ item, working, reloading, error, onDecide, onReload }: { ite
       ) : null}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <GoalButton size="sm" variant="outline" asChild><a href={recordHref(item)}>Open record</a></GoalButton>
-        <GoalButton size="sm" variant="ghost" busy={working} busyLabel="Recording…" disabledReason={held} onClick={() => onDecide("approved")}>Approve</GoalButton>
-        <GoalButton size="sm" variant="ghost" className="text-g-crimson" busy={working} busyLabel="Recording…" disabledReason={held} onClick={() => onDecide("rejected")}>Reject</GoalButton>
+        {item.kind === "moderation_appeal" ? (
+          <span className="text-g-meta text-g-ink-3">Open the record to write the answer emailed to the person.</span>
+        ) : (
+          <>
+            <GoalButton size="sm" variant="ghost" busy={working} busyLabel="Recording…" disabledReason={held} onClick={() => onDecide("approved")}>Approve</GoalButton>
+            <GoalButton size="sm" variant="ghost" className="text-g-crimson" busy={working} busyLabel="Recording…" disabledReason={held} onClick={() => onDecide("rejected")}>Reject</GoalButton>
+          </>
+        )}
       </div>
     </li>
   );
 }
 
 export default function GoalAdminApprovalQueue() {
+  useGoalPageTitle("adminApprovalQueue");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const [items, setItems] = useState<ApprovalItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -186,7 +198,7 @@ export default function GoalAdminApprovalQueue() {
               <option value="all">Status: All</option><option value="pending">Pending</option><option value="under_review">Under review</option><option value="requires_review">Requires review</option><option value="approved">Approved</option><option value="declined">Declined</option>
             </select>
             <select aria-label="Filter by record type" value={kindFilter} onChange={event => setKindFilter(event.target.value as KindFilter)} className={SELECT}>
-              <option value="all">Role: All</option><option value="referral_request">Seeker request</option><option value="referrer_enrollment">Referrer enrollment</option><option value="employer_application">Employer access</option><option value="payment">Credit pack</option>
+              <option value="all">Role: All</option><option value="referral_request">Seeker request</option><option value="referrer_enrollment">Referrer enrollment</option><option value="employer_application">Employer access</option><option value="moderation_appeal">Moderation appeal</option><option value="payment">Credit pack</option>
             </select>
             <select aria-label="Filter by date range" value={rangeFilter} onChange={event => setRangeFilter(event.target.value as RangeFilter)} className={SELECT}>
               <option value="all">Recent: Any time</option><option value="24h">Last 24 hours</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option>

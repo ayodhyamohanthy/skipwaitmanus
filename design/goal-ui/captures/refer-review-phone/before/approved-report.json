@@ -1,0 +1,68 @@
+{
+  "route": "/referrer?request=9",
+  "name": "claimed-review-approved",
+  "viewports": {
+    "web": {
+      "live": "design/goal-ui/captures/refer-review-phone/before/live/web/claimed-review-approved.png",
+      "horizontalOverflowPx": 0,
+      "unmatchedApi": [
+        "GET /api/account/preferences",
+        "GET /api/credits/summary"
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "reference": null,
+      "refHeight": 0,
+      "liveHeight": 900,
+      "slices": [
+        {
+          "file": "design/goal-ui/captures/refer-review-phone/before/compare/web/claimed-review-approved--01.png",
+          "mismatch": 3.3
+        }
+      ]
+    },
+    "mobile": {
+      "live": "design/goal-ui/captures/refer-review-phone/before/live/mobile/claimed-review-approved.png",
+      "horizontalOverflowPx": 0,
+      "unmatchedApi": [
+        "GET /api/account/preferences",
+        "GET /api/credits/summary"
+      ],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "reference": null,
+      "refHeight": 0,
+      "liveHeight": 1864,
+      "slices": [
+        {
+          "file": "design/goal-ui/captures/refer-review-phone/before/compare/mobile/claimed-review-approved--01.png",
+          "mismatch": 6.7
+        },
+        {
+          "file": "design/goal-ui/captures/refer-review-phone/before/compare/mobile/claimed-review-approved--02.png",
+          "mismatch": 0.5
+        }
+      ]
+    }
+  }
+}

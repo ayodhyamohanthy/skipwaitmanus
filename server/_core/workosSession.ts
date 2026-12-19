@@ -5,6 +5,11 @@ import { COOKIE_NAME } from "@shared/const";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
 import { HOSTED_LINK_COOKIE, HOSTED_LINK_MAX_AGE_MS } from "./hostedAccountSwitch";
+import { ZodError } from "zod";
+import type { ContinuityOperationResponse, ContinuityRefusal } from "@shared/referrerContinuity";
+import type { GoogleLinkCallback, PersonalLoginSource } from "../referrerPersonalLogin";
+import { ContinuityRefusalError } from "../referrerContinuityState";
+import { CONTINUITY_LINK_FRAGMENT_PURPOSE, CONTINUITY_LINK_STATE_PREFIX } from "./workosLinkProof";
 
 /**
  * The single place a WorkOS-authenticated user becomes an app session. The
@@ -97,4 +102,55 @@ export async function waitForSessionEpoch(openId: string, sleep: (ms: number) =>
   const validAfter = account?.sessionsValidAfter?.getTime() ?? 0;
   const delay = validAfter - Date.now();
   if (delay > 0) await sleep(Math.min(delay + 1, 2_000));
+}
+
+/**
+ * D-057 (.google-callback): the existing WorkOS callback's linking purpose. A state with the linking prefix is
+ * dispatched here before the sign-in return cookie, the code exchange and ordinary login resolution/session issuance,
+ * so it can never sign anyone in or install a cookie. The proof service (server/referrerPersonalLogin.ts) exchanges
+ * the code only for the matching intent of the server-selected source session; attaching the login is a separate
+ * same-session POST. Without a wired service (the routes row registers it; REFERRER_CONTINUITY_ENABLED is off) the
+ * state is refused as not available. The answer is a fixed in-app page with a closed outcome in its fragment.
+ */
+export type ContinuityGoogleLinkDispatch = {
+  /** The credential-selected source session, never read from the query; null when none can be resolved. */
+  resolveSource(req: Request): Promise<PersonalLoginSource | null>;
+  completeGoogleLinkProof(from: PersonalLoginSource | null, value: GoogleLinkCallback): Promise<ContinuityOperationResponse>;
+};
+export const CONTINUITY_LINK_RESULT_PATH = "/settings";
+export type ContinuityLinkOutcome = { readonly result: ContinuityOperationResponse["state"] } | { readonly refused: ContinuityRefusal };
+
+export const isContinuityLinkCallbackState = (state: string) => state.startsWith(CONTINUITY_LINK_STATE_PREFIX);
+
+export function continuityLinkResultPath(outcome: ContinuityLinkOutcome): string {
+  const fragment = new URLSearchParams({ purpose: CONTINUITY_LINK_FRAGMENT_PURPOSE, ...("result" in outcome ? { result: outcome.result } : { refused: outcome.refused }) });
+  return `${CONTINUITY_LINK_RESULT_PATH}#${fragment.toString()}`;
+}
+
+export async function completeContinuityGoogleLink(
+  req: Request,
+  res: Response,
+  dispatch: ContinuityGoogleLinkDispatch | undefined,
+  callback: { readonly state: string; readonly code: string; readonly error: string | undefined },
+): Promise<void> {
+  res.set("Cache-Control", "no-store");
+  let outcome: ContinuityLinkOutcome;
+  if (!dispatch) outcome = { refused: "not_available" };
+  else {
+    try {
+      const from = await dispatch.resolveSource(req);
+      const answer = await dispatch.completeGoogleLinkProof(from, { state: callback.state, ...(callback.code ? { code: callback.code } : {}), ...(callback.error !== undefined ? { error: callback.error } : {}) });
+      outcome = { result: answer.state };
+    } catch (error) {
+      if (error instanceof ContinuityRefusalError) outcome = { refused: error.code };
+      else if (error instanceof ZodError) outcome = { refused: "proof_invalid" };
+      else {
+        // The error type only: never its message, the code, the state or an address.
+        console.error("[workos-callback]", { stage: "continuity_link", code: error instanceof Error ? error.name : "unknown" });
+        outcome = { refused: "provider_unavailable" };
+      }
+    }
+  }
+  if ("refused" in outcome) console.warn("[workos-callback]", { stage: "continuity_link", code: outcome.refused });
+  res.redirect(302, continuityLinkResultPath(outcome));
 }

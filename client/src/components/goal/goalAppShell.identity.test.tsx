@@ -1,0 +1,97 @@
+// @vitest-environment jsdom
+// SHELL-who-signed-in (D-493): the desktop sidebar shows who is signed in and their role
+// (from the server verdict only) beside the avatar; the first landing shows one quiet
+// welcome line; nothing is guessed while checking or on error.
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { GoalAppShell } from "./GoalAppShell";
+import type { ReferrerAccessState } from "@/hooks/useReferrerAccess";
+
+const { state } = vi.hoisted(() => ({
+  state: {
+    signedIn: true,
+    user: { fullName: "Priya Sharma", imageUrl: null, primaryEmailAddress: { emailAddress: "priya@gmail.com" } } as { fullName: string | null; imageUrl: string | null; primaryEmailAddress: { emailAddress: string } | null; emailAddresses?: Array<{ emailAddress: string }> } | null,
+    access: { status: "unverified" } as ReferrerAccessState,
+  },
+}));
+
+vi.mock("@/_core/auth", () => ({
+  useAuth: () => ({ isLoaded: true, isSignedIn: state.signedIn, userId: state.signedIn ? "12" : null, getToken: async () => "tok", signOut: vi.fn() }),
+  useUser: () => ({ user: state.user }),
+}));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => state.access }));
+vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
+vi.mock("@/lib/logoutPrivacy", () => ({ clearPrivateReferralBrowserData: vi.fn() }));
+vi.mock("wouter", () => ({
+  useLocation: () => ["/explore", () => undefined],
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
+}));
+vi.mock("@/components/NotificationBell", () => ({ NotificationBell: () => <div data-testid="bell" /> }));
+
+const accessOf = (status: ReferrerAccessState["status"], companyName: string | null = null): ReferrerAccessState => {
+  if (status === "error") return { status: "error", error: new Error("x"), retrying: false, retry: () => undefined };
+  if (status === "signed-out" || status === "checking") return { status };
+  return { status, access: { verified: status !== "unverified", domain: "acme.com", companyName, companyInitials: null, codeRequired: status === "code_required" } } as ReferrerAccessState;
+};
+
+function renderShell() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><GoalAppShell active="find" pageTitle="Find"><p>page</p></GoalAppShell></QueryClientProvider>);
+}
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  state.signedIn = true;
+  state.user = { fullName: "Priya Sharma", imageUrl: null, primaryEmailAddress: { emailAddress: "priya@gmail.com" } };
+  state.access = accessOf("unverified");
+});
+afterEach(cleanup);
+
+describe("GoalAppShell identity (D-493)", () => {
+  it("desktop sidebar shows the name and job seeker role beside the avatar", () => {
+    renderShell();
+    const block = screen.getByTestId("signed-in-as");
+    expect(block.textContent).toContain("Priya Sharma");
+    expect(block.textContent).toContain("Job seeker");
+    expect(block.getAttribute("aria-label") ?? screen.getByRole("group").getAttribute("aria-label")).toBe("Signed in as Priya Sharma, job seeker");
+  });
+
+  it("a verified referrer sees both roles with the server's company", () => {
+    state.access = accessOf("verified", "Acme");
+    renderShell();
+    expect(screen.getByTestId("signed-in-as").textContent).toContain("Job seeker and referrer · Acme");
+  });
+
+  it.each(["checking", "error"] as const)("while %s it shows the name with no role line", status => {
+    state.access = accessOf(status);
+    renderShell();
+    expect(screen.getByTestId("signed-in-as").textContent).toContain("Priya Sharma");
+    expect(screen.getByTestId("signed-in-as").textContent).not.toMatch(/job seeker|referrer/i);
+  });
+
+  it("falls back to the email local part when there is no name", () => {
+    state.user = { fullName: null, imageUrl: null, primaryEmailAddress: { emailAddress: "priya@gmail.com" } };
+    renderShell();
+    expect(screen.getByTestId("signed-in-as").textContent).toContain("priya");
+  });
+
+  it("the full email is never permanently on the page", () => {
+    renderShell();
+    expect(screen.queryByText("priya@gmail.com")).toBeNull();
+  });
+
+  it("the first landing shows the welcome line once; a later mount does not", () => {
+    const first = renderShell();
+    expect(screen.getByTestId("signed-in-welcome").textContent).toContain("Welcome, Priya. You're signed in as job seeker.");
+    first.unmount();
+    renderShell();
+    expect(screen.queryByTestId("signed-in-welcome")).toBeNull();
+  });
+
+  it("does not add a second black commit to the page", () => {
+    const { container } = renderShell();
+    expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(0);
+  });
+});

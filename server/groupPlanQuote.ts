@@ -1,7 +1,21 @@
-/** Pure pricing primitives; these do not authorize a quote, discount or purchase. */
+/** Pure pricing and server-authorized Group Plan quote primitives. */
+import { createHash } from "node:crypto";
 import { z } from "zod";
-import { bandedPlanCatalogPrice, bandedReferralCatalogPrice } from "../shared/bandedCatalog";
-import { PLAN_FAMILY_IDS, REFERRAL_LEVELS, type PlanPriceBook } from "../shared/planFamily";
+import { BANDED_CATALOG_CURRENCIES, bandedPlanCatalogPrice, bandedReferralCatalogPrice } from "../shared/bandedCatalog";
+import { groupPlanPolicySchema, groupPlanVersionLabelSchema, type GroupPlanPolicy } from "../shared/groupPlanPolicy";
+import {
+  groupPlanQuoteFingerprintInputSchema, groupPlanQuoteLineSchema, groupPlanQuoteRequestSchema, groupPlanQuoteSchema,
+  serializeGroupPlanQuoteFingerprintInput,
+  type GroupPlanQuote, type GroupPlanQuoteLine,
+} from "../shared/groupPlanQuote";
+import { GROUP_RECIPIENT_LIMIT } from "../shared/groupPlanRecipients";
+import {
+  groupPlanEnvironmentSchema, groupPlanFingerprintSchema, groupPlanIdSchema,
+  groupPlanInstantSchema, groupPlanSiteSchema,
+} from "../shared/groupPlanStates";
+import {
+  PLAN_FAMILY_IDS, REFERRAL_LEVELS, VOLUME_DISCOUNTS, planFamilyEntry, type PlanPriceBook,
+} from "../shared/planFamily";
 
 const safeAmount = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const ZERO = BigInt(0);
@@ -62,4 +76,255 @@ export function allocateGroupPlanDiscount(amounts: readonly number[], discountPc
     subtotal: subtotalMinor, discount: safeMinorUnits(discount), total: safeMinorUnits(subtotal - discount),
     lines: shares.map(share => ({ subtotal: share.amount, discount: safeMinorUnits(share.discount), total: safeMinorUnits(BigInt(share.amount) - share.discount) })),
   };
+}
+// --- Server-owned Group Plan quote (packet §6.4) -------------------------------
+// A quote is authorized only by a server-supplied approved-policy witness: the
+// buyer's request carries selections, never a policy, price, discount, eligibility
+// or catalog version. Quotes are pure and make no provider, database or wallet call.
+
+/** The current approved D-413 policy version recorded on every quote snapshot. */
+export const GROUP_PLAN_POLICY_VERSION = "group-d413-v1" as const;
+/** The current frozen banded catalog label recorded on every quote snapshot. */
+export const GROUP_PLAN_CATALOG_VERSION = "banded-d219-v1" as const;
+/** A quote is short-lived; issuedAt and expiresAt are bound into the fingerprint. */
+export const GROUP_PLAN_QUOTE_TTL_MS = 10 * 60_000;
+
+/** Approved D-413 terms. Fixtures pass an explicit copy; production resolves the current one. */
+export const GROUP_PLAN_APPROVED_POLICY: GroupPlanPolicy = groupPlanPolicySchema.parse({
+  version: 1,
+  policyVersion: GROUP_PLAN_POLICY_VERSION,
+  decision: "D-413",
+  institutionDiscount: {
+    eligibility: "admin_approved_institution_only",
+    percent: 10,
+    combination: "larger_applicable_no_stacking",
+    additions: "same_rule",
+  },
+  payer: "buyer",
+  renewer: "buyer",
+  minimumCandidates: 1,
+  term: {
+    interval: "monthly",
+    startsAt: "candidate_claim",
+    duration: "full",
+    evidence: "provider_confirmed",
+    proration: "none",
+    additions: "independent_existing_seats_unchanged",
+  },
+  unclaimed: "claimable_for_paid_term_existing_refund_policy_only",
+  activePaidPlan: "exclude_before_payment_without_buyer_account_disclosure",
+  founding: {
+    count: "each_issued_membership_once",
+    recycle: false,
+    priceLock: "continuously_active",
+  },
+});
+
+/** Deterministic digest of the frozen plan and referral prices this build quotes from. */
+export function groupPlanCatalogFingerprint(): string {
+  const entries = BANDED_CATALOG_CURRENCIES.flatMap(currency => [
+    ...PLAN_FAMILY_IDS.map(plan => bandedPlanCatalogPrice(plan, currency)),
+    ...REFERRAL_LEVELS.map(level => bandedReferralCatalogPrice(level, currency)),
+  ]);
+  return createHash("sha256").update(JSON.stringify(entries)).digest("hex");
+}
+
+export const GROUP_PLAN_CATALOG_WITNESS = Object.freeze({
+  version: GROUP_PLAN_CATALOG_VERSION,
+  fingerprint: groupPlanCatalogFingerprint(),
+});
+
+/** Server-only witness: an approved policy, current catalog and explicit eligibility decisions. */
+const groupPlanQuoteWitnessSchema = z.strictObject({
+  policy: groupPlanPolicySchema,
+  catalog: z.strictObject({
+    version: groupPlanVersionLabelSchema,
+    fingerprint: groupPlanFingerprintSchema,
+  }).readonly(),
+  /** Set only from the admin institution review, never from buyer input or email domain. */
+  institutionApproved: z.boolean(),
+  /**
+   * Explicit volume-discount basis. "order" pools top-up quantities for the whole
+   * quote, "per_seat" evaluates each recipient's own extras. "unconfirmed" refuses
+   * rather than silently choosing a pooling rule. Top-up volume discounts use the
+   * frozen D-219 ladders; the larger of institution and volume percentages wins.
+   */
+  volumeDiscountBasis: z.enum(["order", "per_seat", "unconfirmed"]),
+  /** Server-approved applications for by-application plans, matched by normalized email. */
+  applicationApprovedEmails: z.array(
+    z.email().max(254).refine(email => email === email.toLowerCase()),
+  ).max(GROUP_RECIPIENT_LIMIT).readonly().optional(),
+}).readonly();
+export type GroupPlanQuoteWitness = z.infer<typeof groupPlanQuoteWitnessSchema>;
+
+const quoteMetadataSchema = z.strictObject({
+  quoteId: groupPlanIdSchema,
+  orderId: groupPlanIdSchema,
+  site: groupPlanSiteSchema,
+  environment: groupPlanEnvironmentSchema,
+  issuedAt: groupPlanInstantSchema,
+  expiresAt: groupPlanInstantSchema.optional(),
+});
+
+export interface QuoteGroupPlanInput {
+  /** Untrusted buyer selection; parsed by groupPlanQuoteRequestSchema. */
+  readonly request: unknown;
+  /** Server-owned identifiers, site/environment and lifetime; never buyer-supplied. */
+  readonly quoteId: string;
+  readonly orderId: string;
+  readonly site: string;
+  readonly environment: "test" | "live";
+  readonly issuedAt: string;
+  readonly expiresAt?: string;
+  /** Server-owned approved-policy witness. Missing or unapproved returns group_terms_unconfirmed. */
+  readonly witness?: unknown;
+}
+
+export type GroupPlanQuoteErrorCode = "group_terms_unconfirmed";
+export type QuoteGroupPlanResult =
+  | { readonly ok: true; readonly quote: GroupPlanQuote }
+  | { readonly ok: false; readonly code: GroupPlanQuoteErrorCode };
+
+const termsUnconfirmed = (): QuoteGroupPlanResult => ({ ok: false, code: "group_terms_unconfirmed" });
+
+type PricedQuoteLine = {
+  readonly email: string;
+  readonly price: GroupPlanQuoteLine["price"];
+  readonly quantity: number;
+  readonly subtotal: number;
+};
+
+type QuoteSeat = {
+  readonly lines: readonly PricedQuoteLine[];
+  readonly extrasQuantity: bigint;
+};
+
+/** Frozen D-219 top-up volume percentage for an exact integer quantity (BigInt-safe). */
+function volumeDiscountPercent(quantity: bigint): number {
+  let pct = 0;
+  for (const rung of VOLUME_DISCOUNTS) {
+    if (quantity >= BigInt(rung.minQuantity)) pct = rung.savePct;
+  }
+  return pct;
+}
+
+function sumMinor(values: readonly number[]): number {
+  return safeMinorUnits(values.reduce((sum, value) => sum + BigInt(value), ZERO));
+}
+
+function discountQuoteLines(lines: readonly PricedQuoteLine[], discountPct: number): GroupPlanQuoteLine[] {
+  const allocated = allocateGroupPlanDiscount(lines.map(line => line.subtotal), discountPct);
+  return lines.map((line, index) => groupPlanQuoteLineSchema.parse({
+    email: line.email,
+    price: line.price,
+    quantity: line.quantity,
+    subtotal: allocated.lines[index]!.subtotal,
+    discount: allocated.lines[index]!.discount,
+    total: allocated.lines[index]!.total,
+  }));
+}
+
+/**
+ * Build a server-authorized immutable quote from the frozen catalog.
+ *
+ * Refusals (no quote, no payable intent, no provider request):
+ * - missing, malformed or stale approved policy/catalog witness;
+ * - missing institution eligibility decision; buyer input cannot assert it;
+ * - unresolved volume-discount basis ("unconfirmed");
+ * - a by-application plan without the server's explicit approved-email witness.
+ *
+ * Only explicit commercial terms are applied: D-413's institution 10% when the
+ * server marks the buyer an approved institution, and the frozen D-219 top-up
+ * volume percentage when the witness declares its basis. The larger applicable
+ * percentage is applied once across the quote subtotal (never stacked), allocated
+ * to lines by allocateGroupPlanDiscount so shares reconcile to the exact total.
+ * No padding, minimum seats, proration, renewal or founding term is invented.
+ */
+export function quoteGroupPlan(input: QuoteGroupPlanInput): QuoteGroupPlanResult {
+  const request = groupPlanQuoteRequestSchema.parse(input.request);
+  const metadata = quoteMetadataSchema.parse({
+    quoteId: input.quoteId,
+    orderId: input.orderId,
+    site: input.site,
+    environment: input.environment,
+    issuedAt: input.issuedAt,
+    expiresAt: input.expiresAt,
+  });
+  const parsedWitness = groupPlanQuoteWitnessSchema.safeParse(input.witness);
+  if (!parsedWitness.success) return termsUnconfirmed();
+  const witness = parsedWitness.data;
+  if (witness.policy.policyVersion !== GROUP_PLAN_POLICY_VERSION) return termsUnconfirmed();
+  if (witness.catalog.version !== GROUP_PLAN_CATALOG_WITNESS.version
+    || witness.catalog.fingerprint !== GROUP_PLAN_CATALOG_WITNESS.fingerprint) return termsUnconfirmed();
+  if (witness.volumeDiscountBasis === "unconfirmed") return termsUnconfirmed();
+
+  const approvedApplications = new Set(witness.applicationApprovedEmails ?? []);
+  for (const recipient of request.recipients) {
+    if (planFamilyEntry(recipient.plan).byApplication && !approvedApplications.has(recipient.email)) {
+      return termsUnconfirmed();
+    }
+  }
+
+  const seats: QuoteSeat[] = request.recipients.map(recipient => {
+    const planPrice = bandedPlanCatalogPrice(recipient.plan, request.currency);
+    const lines: PricedQuoteLine[] = [{
+      email: recipient.email, price: planPrice, quantity: 1, subtotal: planPrice.amount,
+    }];
+    let extrasQuantity = ZERO;
+    for (const extra of recipient.extras) {
+      const price = bandedReferralCatalogPrice(extra.level, request.currency);
+      lines.push({
+        email: recipient.email,
+        price,
+        quantity: extra.quantity,
+        subtotal: safeMinorUnits(BigInt(price.amount) * BigInt(extra.quantity)),
+      });
+      extrasQuantity += BigInt(extra.quantity);
+    }
+    return { lines, extrasQuantity };
+  });
+
+  const institutionPct = witness.institutionApproved ? witness.policy.institutionDiscount.percent : 0;
+  let lines: GroupPlanQuoteLine[];
+  if (witness.volumeDiscountBasis === "order") {
+    const totalExtras = seats.reduce((sum, seat) => sum + seat.extrasQuantity, ZERO);
+    const discountPct = Math.max(institutionPct, volumeDiscountPercent(totalExtras));
+    lines = discountQuoteLines(seats.flatMap(seat => seat.lines), discountPct);
+  } else {
+    lines = seats.flatMap(seat => {
+      const discountPct = Math.max(institutionPct, volumeDiscountPercent(seat.extrasQuantity));
+      return discountQuoteLines(seat.lines, discountPct);
+    });
+  }
+
+  const subtotal = sumMinor(lines.map(line => line.subtotal));
+  const discount = sumMinor(lines.map(line => line.discount));
+  const total = sumMinor(lines.map(line => line.total));
+  const expiresAt = metadata.expiresAt
+    ?? new Date(Date.parse(metadata.issuedAt) + GROUP_PLAN_QUOTE_TTL_MS).toISOString();
+
+  const fingerprintInput = groupPlanQuoteFingerprintInputSchema.parse({
+    version: 1,
+    quoteId: metadata.quoteId,
+    intent: request.kind === "initial"
+      ? { kind: "initial", orderId: metadata.orderId }
+      : { kind: "addition", orderId: metadata.orderId, groupId: request.groupId },
+    site: metadata.site,
+    environment: metadata.environment,
+    catalog: witness.catalog,
+    policy: witness.policy,
+    recipients: request.recipients,
+    currency: request.currency,
+    billingRoute: "chargebee_hosted",
+    lines,
+    subtotal,
+    discount,
+    total,
+    issuedAt: metadata.issuedAt,
+    expiresAt,
+  });
+  const fingerprint = createHash("sha256")
+    .update(serializeGroupPlanQuoteFingerprintInput(fingerprintInput))
+    .digest("hex");
+  return { ok: true, quote: groupPlanQuoteSchema.parse({ version: 1, fingerprintInput, fingerprint }) };
 }

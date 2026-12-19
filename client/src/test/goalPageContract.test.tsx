@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // goalPageContract fixtures: one render that passes, and one failing render
 // per rule - two h1s, a wrong goal line, two black commits, a black commit
-// outside the next-step block, a kit.css class (D-167 (3): tests first).
+// outside the next-step block (D-167 (3): tests first). The kit stylesheet is
+// gone (D-332), so its class check is gone too.
 import React from "react";
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
@@ -57,10 +58,4 @@ describe("assertGoalPage", () => {
     expect(() => assertGoalPage(container, GOAL_PAGE)).toThrow(/exactly one "Your next step" block/);
   });
 
-  it("fails when an element carries a class defined in kit.css", () => {
-    const { container } = render(
-      <div><h1>Get referred.</h1><GoalNextStep><GoalButton variant="primary">Go</GoalButton></GoalNextStep><p className="ask-card">3</p></div>,
-    );
-    expect(() => assertGoalPage(container, GOAL_PAGE)).toThrow(/kit\.css classes present: p\.ask-card/);
-  });
 });

@@ -454,3 +454,105 @@ describe("unlinked kit subscription alert (GO-LIVE-1b ruling 4)", () => {
     expect(quiet).not.toHaveBeenCalled();
   });
 });
+
+// GROUP-payments (§6.5, D-413): the authenticated webhook's group dispatch owns a
+// durably bound group event without falling through to legacy crediting, while
+// existing non-group obligations and the unsigned refusal stay unchanged.
+describe("Chargebee webhook GROUP-payments dispatch", () => {
+  const groupSecret = "test-secret";
+  const groupPaymentPayload = {
+    id: "ev_group_1",
+    event_type: "payment_succeeded",
+    content: {
+      subscription: { id: "sub-group-1", status: "active", subscription_items: [{ item_price_id: "skipwait_early_to_mid_monthly-INR" }] },
+      payment: { amount: 22900, currency_code: "INR", invoice_id: "inv-group-1", hosted_page_id: "hp-group-1" },
+      hosted_page: { id: "hp-group-1", pass_thru_content: "group-intent-1" },
+      invoice: { id: "inv-group-1", subscription_id: "sub-group-1" },
+    },
+  };
+  const groupRefundPayload = {
+    id: "ev_group_refund_1",
+    event_type: "payment_refunded",
+    content: { transaction: { type: "refund", amount: 22900, currency_code: "INR" }, invoice: { id: "inv-group-1" } },
+  };
+  const post = (app: express.Express, payload: unknown) =>
+    request(app).post("/api/chargebee/webhook").set("Authorization", auth(groupSecret)).send(payload);
+
+  beforeEach(() => { vi.stubEnv("CHARGEBEE_WEBHOOK_SECRET", groupSecret); });
+
+  it("owns a bound group payment: skips legacy crediting while the subscription obligation still runs", async () => {
+    const settleGroupPayment = vi.fn(async () => ({ owned: true, result: { status: "settled", orderId: "o1", componentIds: ["c1"], settledAllocationIds: ["a1"], orderState: "paid", eventRecorded: true } }));
+    const fulfillPayment = vi.fn(async () => ({ status: "credited" }));
+    const recordSubscriptionPaymentEvidence = vi.fn(async () => ({ status: "recorded" }));
+    const applySubscriptionEvent = vi.fn(async () => ({ status: "applied" }));
+    const app = express(); app.use(express.json());
+    registerChargebeeRoutes(app, {
+      resolveIdentity: vi.fn(), createPaymentIntent: vi.fn(), fulfillPayment, recordSubscriptionPaymentEvidence,
+      applySubscriptionEvent, settleGroupPayment,
+    });
+    const response = await post(app, groupPaymentPayload);
+    expect(response.status).toBe(200);
+    expect(response.body.obligations.group).toMatchObject({ status: "settled" });
+    expect(settleGroupPayment).toHaveBeenCalledTimes(1);
+    const sent = (settleGroupPayment.mock.calls[0] as unknown as [{ site: string; environment: string; payment: Record<string, unknown> }])[0];
+    expect(sent).toMatchObject({
+      site: "fixture-test", environment: "test",
+      payment: { eventId: "ev_group_1", eventType: "payment_succeeded", invoiceId: "inv-group-1", hostedPageId: "hp-group-1", amount: 22900, currency: "INR" },
+    });
+    expect(Object.keys(sent.payment)).not.toContain("passThruContent");
+    expect(fulfillPayment).not.toHaveBeenCalled();
+    expect(recordSubscriptionPaymentEvidence).not.toHaveBeenCalled();
+    expect(applySubscriptionEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a non-group payment to existing fulfillment unchanged", async () => {
+    const settleGroupPayment = vi.fn(async () => ({ owned: false }));
+    const fulfillPayment = vi.fn(async () => ({ status: "credited" }));
+    const app = express(); app.use(express.json());
+    registerChargebeeRoutes(app, { resolveIdentity: vi.fn(), createPaymentIntent: vi.fn(), fulfillPayment, settleGroupPayment });
+    const response = await post(app, {
+      id: "ev_consumer_1", event_type: "payment_succeeded",
+      content: { payment: { amount: 9900, currency_code: "INR", invoice_id: "inv-consumer-1" }, hosted_page: { pass_thru_content: "intent_consumer_1" } },
+    });
+    expect(response.status).toBe(200);
+    expect(response.body.result.status).toBe("credited");
+    expect(settleGroupPayment).toHaveBeenCalledTimes(1);
+    expect(fulfillPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects an unsigned delivery before any group settlement or legacy work", async () => {
+    const settleGroupPayment = vi.fn(async () => ({ owned: true }));
+    const fulfillPayment = vi.fn(async () => ({ status: "credited" }));
+    const app = express(); app.use(express.json());
+    registerChargebeeRoutes(app, { resolveIdentity: vi.fn(), createPaymentIntent: vi.fn(), fulfillPayment, settleGroupPayment });
+    const response = await request(app).post("/api/chargebee/webhook").send(groupPaymentPayload);
+    expect(response.status).toBe(401);
+    expect(settleGroupPayment).not.toHaveBeenCalled();
+    expect(fulfillPayment).not.toHaveBeenCalled();
+  });
+
+  it("returns a retryable 500 when group settlement fails and never credits through legacy", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const settleGroupPayment = vi.fn(async () => { throw new Error("database unreachable"); });
+    const fulfillPayment = vi.fn(async () => ({ status: "credited" }));
+    const app = express(); app.use(express.json());
+    registerChargebeeRoutes(app, { resolveIdentity: vi.fn(), createPaymentIntent: vi.fn(), fulfillPayment, settleGroupPayment });
+    const response = await post(app, groupPaymentPayload);
+    expect(response.status).toBe(500);
+    expect(response.body.error).toBe("Group payment synchronization retry required");
+    expect(fulfillPayment).not.toHaveBeenCalled();
+  });
+
+  it("owns a bound group refund and skips legacy refund handling", async () => {
+    const settleGroupPayment = vi.fn(async () => ({ owned: true, result: { status: "requires_review", reason: "refund_before_paid", eventRecorded: true } }));
+    const applyPaymentRefund = vi.fn(async () => ({ status: "recovered" }));
+    const app = express(); app.use(express.json());
+    registerChargebeeRoutes(app, { resolveIdentity: vi.fn(), createPaymentIntent: vi.fn(), fulfillPayment: vi.fn(), applyPaymentRefund, settleGroupPayment });
+    const response = await post(app, groupRefundPayload);
+    expect(response.status).toBe(200);
+    expect(settleGroupPayment).toHaveBeenCalledWith(expect.objectContaining({
+      refund: expect.objectContaining({ eventId: "ev_group_refund_1", invoiceId: "inv-group-1", refundAmount: 22900 }),
+    }));
+    expect(applyPaymentRefund).not.toHaveBeenCalled();
+  });
+});

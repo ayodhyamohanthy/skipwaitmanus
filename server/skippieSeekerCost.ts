@@ -15,6 +15,7 @@ export type SkippieQuote = z.infer<typeof skippieQuoteSchema>;
 const SOURCE_LABEL: Record<SpendSource, string> = {
   included: "your included allowance",
   free: "your monthly free allowance",
+  supply_reward: "your supply rewards",
   purchased: "your purchased referrals",
 };
 

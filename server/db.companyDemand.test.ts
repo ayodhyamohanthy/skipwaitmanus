@@ -61,9 +61,17 @@ function chain(run: () => Row[], columns?: Record<string, unknown>) {
   };
 }
 
+function linked(run: () => Row[], columns?: Record<string, unknown>) {
+  const query = chain(run, columns) as ReturnType<typeof chain> & { leftJoin?: () => unknown };
+  // D-535: the admin queue left-joins users for the sandbox marker; this fixture has no user rows,
+  // so every joined email is null and reads as a real seeker.
+  query.leftJoin = () => linked(run, columns);
+  return query;
+}
+
 function fixtureClient() {
   return {
-    select: (columns?: Record<string, unknown>) => ({ from: () => chain(() => rows, columns) }),
+    select: (columns?: Record<string, unknown>) => ({ from: () => linked(() => rows, columns) }),
     insert: () => ({ values: async (row: Row) => { const id = ++sequence; rows.push({ id, createdAt: new Date(), status: "open", ...row }); return [{ insertId: id }]; } }),
     update: () => ({ set: (patch: Row) => ({ where: async (condition: SQLQuery) => { const found = rows.filter(row => matches(condition, row)); for (const row of found) Object.assign(row, patch); return [{ affectedRows: found.length }]; } }) }),
   };

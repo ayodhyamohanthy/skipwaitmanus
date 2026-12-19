@@ -1,7 +1,7 @@
 import { eq, getTableColumns } from "drizzle-orm";
 import type { MySqlTable } from "drizzle-orm/mysql-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canonicalPeople, jobs, notifications, operationalActivityLogs, planCreditGrants, profiles, promoCreditGrants, referralAttachments, referralAvailabilitySlots, referralDocumentAccessGrants, referralRequestPasses, referralRequests, referralTransitionEvents, tokenBalances, tokenTransactions, userBlocks, users } from "../drizzle/schema";
+import { askReconfirmEmailOutbox, canonicalPeople, jobs, notifications, operationalActivityLogs, planCreditGrants, profiles, promoCreditGrants, referralAttachments, referralAvailabilitySlots, referralDocumentAccessGrants, referralRequestPasses, referralRequests, referralTransitionEvents, tokenBalances, tokenTransactions, userBlocks, users } from "../drizzle/schema";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { askReconfirmResponseSchema } from "../shared/askReconfirm";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
@@ -36,7 +36,7 @@ function seed(age = 31, held = true) {
     [jobs, [full(jobs, { id: 11, company: "example.com", title: "Engineer", targetRoleUrl: "https://careers.example.com/job/1" })]],
     [referralRequests, [full(referralRequests, { id: ID, jobId: 11, jobSeekerId: SEEKER, referrerId: null, status: "pending", revision: 0, waitingForCoverage: true, coverageQueuedAt: createdAt, coverageHeldAt: held ? createdAt : null, debitTransactionId: null, createdAt, updatedAt: createdAt })]],
     [tokenBalances, [full(tokenBalances, { id: 81, userId: SEEKER, role: "job_seeker", balance: 0, monthlyCreditsRemaining: 2, monthlyAllowance: 3, monthlyCycleKey: currentMonthlyCycleKey(NOW), plan: "free" })]],
-    ...[tokenTransactions, planCreditGrants, promoCreditGrants, referralAvailabilitySlots, referralDocumentAccessGrants, referralRequestPasses, referralTransitionEvents, notifications, operationalActivityLogs, userBlocks, referralAttachments].map(table => [table, []] as const),
+    ...[tokenTransactions, planCreditGrants, promoCreditGrants, referralAvailabilitySlots, referralDocumentAccessGrants, referralRequestPasses, referralTransitionEvents, notifications, operationalActivityLogs, userBlocks, referralAttachments, askReconfirmEmailOutbox].map(table => [table, []] as const),
   ]);
 }
 const actions = (action: string) => store.rows(referralTransitionEvents).filter(row => row.action === action);
@@ -56,9 +56,10 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 describe("D-193 old waiting request reconfirmation", () => {
-  it("ships off and validates only the confirmation response contract", async () => {
+  it("ships on together with no-expiry (D-411) and validates only the confirmation response contract", async () => {
     const actual = await vi.importActual<typeof import("../shared/askReconfirm")>("../shared/askReconfirm");
-    expect(actual.ASK_RECONFIRM_ENABLED).toBe(false);
+    expect(actual.ASK_RECONFIRM_ENABLED).toBe(true);
+    expect((await vi.importActual<typeof import("../shared/askNoExpiry")>("../shared/askNoExpiry")).ASK_NO_EXPIRY_ENABLED).toBe(true);
     expect(actual.RECONFIRM_AFTER_DAYS).toBe(30);
     expect(askReconfirmResponseSchema.parse({ requestId: ID, confirmed: true })).toEqual({ requestId: ID, confirmed: true });
     for (const value of [{ requestId: 0, confirmed: true }, { requestId: ID, confirmed: false }, { requestId: ID, confirmed: true, extra: 1 }]) {
@@ -74,10 +75,27 @@ describe("D-193 old waiting request reconfirmation", () => {
     expect(await deliver()).toEqual({ outcome: "awaiting_reconfirm", requestId: ID });
     expect(actions("reconfirm_requested")).toHaveLength(1);
     expect(store.rows(notifications)).toEqual([expect.objectContaining({ userId: SEEKER, eventKey: `ask-reconfirm:${ID}` })]);
+    expect(store.rows(askReconfirmEmailOutbox)).toEqual([expect.objectContaining({ requestId: ID, recipientUserId: SEEKER, status: "pending", attemptCount: 0, sentAt: null })]);
+    expect(await deliver()).toEqual({ outcome: "awaiting_reconfirm", requestId: ID });
+    expect(store.rows(askReconfirmEmailOutbox)).toHaveLength(1);
     expect(store.rows(referralRequests)[0]).toMatchObject({ status: "pending", waitingForCoverage: true, referrerId: null, coverageHeldAt: held ? new Date(NOW.getTime() - 31 * DAY) : null });
     expect(store.rows(referralAvailabilitySlots)).toEqual([]);
     expect(store.rows(tokenBalances)[0]).toMatchObject({ monthlyCreditsRemaining: 2 });
     expect(spends()).toEqual([]);
+  });
+
+  it("adds no email outbox row while the switch is off, and none after a confirmation (WAIT-reconfirm-email)", async () => {
+    seed();
+    await store.db.insert(userBlocks).values({ blockerUserId: REFERRER, blockedUserId: SEEKER, createdAt: NOW });
+    mocks.enabled = false;
+    expect(await deliver()).toMatchObject({ outcome: "waiting", requestId: ID });
+    expect(store.rows(askReconfirmEmailOutbox)).toEqual([]);
+    mocks.enabled = true;
+    expect(await deliver()).toEqual({ outcome: "awaiting_reconfirm", requestId: ID });
+    expect(store.rows(askReconfirmEmailOutbox)).toHaveLength(1);
+    await db.reconfirmWaitingAsk(SEEKER, ID, NOW.getTime());
+    expect(await deliver()).toMatchObject({ outcome: "waiting", requestId: ID });
+    expect(store.rows(askReconfirmEmailOutbox)).toHaveLength(1);
   });
 
   it("also gates the enrollment and availability-opening handoff", async () => {

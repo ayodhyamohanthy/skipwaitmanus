@@ -1,0 +1,7 @@
+# LOC-typeahead component browser evidence — a4b9
+
+These captures run the actual `LocationPicker`, React Query hook, Goal controls and compiled repository Goal CSS in an isolated local browser harness. The standard app could not start because its mandated shared dependency symlink contains inaccessible/missing Vitest/Vite/esbuild files. No package install was run. These are component captures, not full-app, signed-in or canonical release proof.
+
+Chromium checked 1280×760, 390×760 and 320×760. All three had no horizontal overflow or page errors; inputs measured 44px on desktop and 48px on phones. Typing `Bangalore` resolved `Bengaluru, Karnataka, India`; ArrowDown/Enter selected the actual option, and Clear emptied it. The screenshots were opened and inspected at desktop and phone widths. `component-browser.json` contains the raw bounded results.
+
+Source checkpoint: `cfb350b1b`; parent runtime implementation `09b023b3d`, integration `38028eb25`, caller/coverage repair `7ae5c1ad6`. Exact CI [48198225509](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48198225509) passed typecheck, production builds and all three unit shards/aggregate. E2E failed before app startup at immutable migration 0137 (`ERROR 3141`, #2366). A subsequent scoped-Remote token-parser fix addresses the CodeQL regex warning; its own exact CI remains mandatory. No release or complete Gauge/Agent score is claimed.

@@ -4,7 +4,8 @@ import { Container, getContainer } from "@cloudflare/containers";
 
 const CONTAINER_ENV_KEYS = [
   "COMPANY_CLAIM_ENABLED",
-  "ADMIN_SMOKE_SECRET", "COMPANY_RESPONSE_SIGNAL_ENABLED", "UNMATCHED_DOMAINS_ENABLED", "BYOR_LINK_ENABLED", "AI_MODEL", "AI_PROVIDER_API_KEY", "AI_PROVIDER_BASE_URL",
+  "GROUP_PLAN_ENABLED", "GROUP_DELEGATED_SEND_ENABLED",
+  "ADMIN_SMOKE_SECRET", "COMPANY_RESPONSE_SIGNAL_ENABLED", "BONUS_PAGES_ENABLED", "UNMATCHED_DOMAINS_ENABLED", "BYOR_LINK_ENABLED", "REFERRER_PREFERENCE_ROUTING_ENABLED", "AI_MODEL", "AI_PROVIDER_API_KEY", "AI_PROVIDER_BASE_URL",
   "BUILT_IN_FORGE_API_KEY", "BUILT_IN_FORGE_API_URL", "BILLING_ENV", "BILLING_LEDGER_READ_TOKEN", "CHARGEBEE_API_KEY",
   "CHARGEBEE_LIVE_API_KEY", "CHARGEBEE_LIVE_DOMAIN", "CHARGEBEE_LIVE_ENABLED",
   "CHARGEBEE_LIVE_SITE", "CHARGEBEE_LIVE_WEBHOOK_SECRET", "CHARGEBEE_SITE",
@@ -21,12 +22,17 @@ const CONTAINER_ENV_KEYS = [
   "EMPLOYER_SPONSORSHIP_ENABLED",
   "FREE_CREDITS_REQUIRE_CARD_VALIDATION",
   "PROMO_GRANTS_ENABLED", "ASK_LEVEL_COST", "PLAN_FAMILY_V2", "BANDED_SALES_ENABLED", "DEMO_TEST_BILLING_ENABLED", "TRUST_CLOUDFLARE_CONNECTING_IP",
-  "VITE_APP_ID", "VITE_APP_TITLE", "WORKOS_API_KEY", "WORKOS_CLIENT_ID",
+  "VITE_APP_ID", "VITE_APP_TITLE", "VITE_GOOGLE_ONE_TAP_CLIENT_ID", "WORKOS_API_KEY", "WORKOS_CLIENT_ID",
   "WORKOS_COOKIE_PASSWORD", "WORKOS_POST_SIGNIN_PATH", "WORKOS_REDIRECT_URI",
   "WORKOS_WEBHOOK_SECRET",
-  "ZEPTOMAIL_API_KEY", "ZEPTOMAIL_FROM_EMAIL", "ZEPTOMAIL_FROM_NAME",
-  "SKIPPIE_AGENT_ENABLED", "SKIPPIE_AGENT_USER_IDS", "SKIPPIE_AGENT_AUTOSEND_ENABLED", "REVIEWER_LOGIN_ENABLED", "PASSKEY_SIGNIN_ENABLED", "PASSKEY_RP_ID", "PASSKEY_ORIGIN", "SKIPPIE_ADMIN_ENABLED", "SKIPPIE_SEEKER_ENABLED", "SKIPPIE_SEEKER_USER_IDS", "SKIPPIE_PURCHASE_ENABLED", "SENTRY_READ_TOKEN", "REVIEWER_ALLOW_ADMIN", "REVIEWER_SEEKER_PASSWORD_HASH", "REVIEWER_REFERRER_PASSWORD_HASH", "REVIEWER_EMPLOYER_PASSWORD_HASH", "REVIEWER_ADMIN_PASSWORD_HASH",
+  "ZEPTOMAIL_API_KEY", "ZEPTOMAIL_FROM_EMAIL", "ZEPTOMAIL_FROM_NAME", "TESTMAIL_NAMESPACE",
+  "SKIPPIE_AGENT_ENABLED", "SKIPPIE_AGENT_USER_IDS", "SKIPPIE_AGENT_AUTOSEND_ENABLED", "REVIEWER_LOGIN_ENABLED", "PASSKEY_SIGNIN_ENABLED", "PASSKEY_RP_ID", "PASSKEY_ORIGIN", "SKIPPIE_ADMIN_ENABLED", "SKIPPIE_SEEKER_ENABLED", "SKIPPIE_SEEKER_USER_IDS", "SKIPPIE_PURCHASE_ENABLED", "REVERIFY_ENFORCE", "FIRSTVISIT_EMAIL_STEPS_ENABLED", "SENTRY_READ_TOKEN", "REVIEWER_ALLOW_ADMIN", "REVIEWER_SEEKER_PASSWORD_HASH", "REVIEWER_REFERRER_PASSWORD_HASH", "REVIEWER_EMPLOYER_PASSWORD_HASH", "REVIEWER_ADMIN_PASSWORD_HASH",
   "WORK_EMAIL_HMAC_KEY",
+  "REASONS_COACH_PROVIDER_URL", "REASONS_COACH_PROVIDER_API_KEY", "REASONS_COACH_MODEL", "REASONS_COACH_FUNDING_POOL_ID", "REASONS_COACH_HMAC_KEY",
+  "PUSH_VAPID_PUBLIC_KEY", "PUSH_VAPID_PRIVATE_KEY", "PUSH_ENDPOINT_ENCRYPTION_KEY", "ERASURE_RECOVERY_KEY_RING",
+  "ATS_CREDENTIALS_KEY",
+  "WHATSAPP_CLOUD_API_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_WEBHOOK_VERIFY_TOKEN",
+  "WHATSAPP_ALERT_TEMPLATE_NAME", "WHATSAPP_VERIFY_TEMPLATE_NAME", "WHATSAPP_MONTHLY_MESSAGE_CAP",
 ] as const;
 
 /**
@@ -56,6 +62,20 @@ export class SkipwaitApi extends Container {
 import { fetchContainerReplayingIdempotent, fetchContainerWithStoppedRecovery } from "./containerRecovery";
 import { buildJobsTickRequest, isInternalApiPath, withoutJobsTickHeader } from "../shared/jobsTick";
 import { withEdgeClientIp } from "../shared/clientIp";
+import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
+import { serveEdgeCachedJobs } from "../shared/edgeJobsCache";
+
+/**
+ * Hosts this Worker answers on. skipwait.tech is the product's public site, so
+ * it reaches the same API; www variants are included because both zones serve
+ * the app on the bare and www hostnames.
+ */
+const PUBLIC_API_HOSTS = new Set([
+  "skipwait.me",
+  "www.skipwait.me",
+  "skipwait.tech",
+  "www.skipwait.tech",
+]);
 
 type WorkerEnv = Record<string, unknown> & { SkipwaitApi: DurableObjectNamespace; API_RELEASE?: string };
 
@@ -73,8 +93,23 @@ export default {
     // forwarded host headers: callers can supply them, while request.url is set
     // by Cloudflare from the matched route.
     const url = new URL(request.url);
-    if (url.protocol !== "https:" || url.hostname !== "skipwait.me" || !(url.pathname.startsWith("/api/") || url.pathname === "/sitemap.xml")) {
+    const companySeoPath = isCompanySeoEdgePath(url.pathname);
+    const allowedHost = companySeoPath ? url.hostname === "skipwait.me" : PUBLIC_API_HOSTS.has(url.hostname);
+    // SEARCH-job-pages-pages: the sitemap index and its two child sitemaps are served by the container.
+    const sitemapPath = url.pathname === "/sitemap.xml" || url.pathname === "/sitemap-pages.xml" || url.pathname === "/sitemap-jobs.xml";
+    const allowedPath = companySeoPath || url.pathname.startsWith("/api/") || sitemapPath;
+    if (url.protocol !== "https:" || !allowedHost || !allowedPath) {
       return new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
+    }
+    // SEO-company-edge (D-430): company doors render at the edge while the feature
+    // is on; while off the handler passes directory traffic to Pages unchanged.
+    // route.fetch() is the container binding; fetch() reaches the configured Pages origin.
+    if (companySeoPath) {
+      const container = getContainer(env.SkipwaitApi, `skipwaitmanus-api-${releaseOf(env)}`);
+      return handleCompanySeoEdge(request, {
+        containerFetch: next => container.fetch(next),
+        originFetch: next => fetch(next),
+      });
     }
     // Internal routes (the scheduled-jobs tick) are reachable only from
     // scheduled() below, never through the public route.
@@ -87,7 +122,13 @@ export default {
     // A public request can never present the cron's tick token to the container.
     // Client-supplied X-Forwarded-For is never trusted: the container sees one
     // forwarding header, set here from Cloudflare's CF-Connecting-IP.
-    return fetchContainerWithStoppedRecovery(container, withEdgeClientIp(withoutJobsTickHeader(request)));
+    const upstream = () => fetchContainerWithStoppedRecovery(container, withEdgeClientIp(withoutJobsTickHeader(request)));
+    // PERF-jobs-cold (D-751): the default first /api/jobs/results page is served from the edge cache;
+    // every other API request goes straight to the container.
+    return serveEdgeCachedJobs(request, {
+      buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
+      waitUntil: promise => ctx.waitUntil(promise),
+    }, upstream);
   },
 
   // Cron trigger (wrangler.jsonc triggers.crons): POST the scheduled-jobs tick

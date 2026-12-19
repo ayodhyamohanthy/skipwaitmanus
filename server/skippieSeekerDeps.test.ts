@@ -11,6 +11,7 @@ const readJob = (deps as unknown as {
   fetchJobText: (url: string, reader?: SafeReader) => Promise<string | null>;
 }).fetchJobText;
 const description = "Build reliable public referral tools with clear ownership and good tests. ".repeat(3);
+const jobPageOptions = { maxBytes: deps.JOB_PAGE_MAX_BYTES, timeoutMs: deps.JOB_PAGE_TIMEOUT_MS };
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
@@ -51,9 +52,44 @@ describe("Skippy job text uses the bounded public fetcher", () => {
       body: `<script>private script</script><style>hidden</style><p>${description}</p>`,
     });
     const result = await readJob("https://careers.example.test/job", safeReader);
-    expect(safeReader).toHaveBeenCalledExactlyOnceWith("https://careers.example.test/job");
+    expect(safeReader).toHaveBeenCalledExactlyOnceWith("https://careers.example.test/job", jobPageOptions);
     expect(result).toBe(description.trim());
     expect(unsafeFetch).not.toHaveBeenCalled();
+  });
+
+  it("asks the safe reader for a larger bounded page and reads text after a large script block", async () => {
+    expect(deps.JOB_PAGE_MAX_BYTES).toBeGreaterThan(512_000);
+    expect(deps.JOB_PAGE_MAX_BYTES).toBeLessThanOrEqual(2_000_000);
+    expect(deps.JOB_PAGE_TIMEOUT_MS).toBeGreaterThan(5_000);
+    const safeReader = vi.fn<SafeReader>().mockResolvedValue({
+      canonicalUrl: "https://www.google.com/about/careers/applications/jobs/results/1",
+      body: `<script>${"x".repeat(600_000)}</script><p>${description}</p>`,
+    });
+    const result = await readJob("https://www.google.com/about/careers/applications/jobs/results/1", safeReader);
+    expect(safeReader).toHaveBeenCalledExactlyOnceWith(
+      "https://www.google.com/about/careers/applications/jobs/results/1",
+      jobPageOptions,
+    );
+    expect(result).toBe(description.trim());
+  });
+
+  it("strips unclosed script tags without rescanning the rest of a large page", async () => {
+    const safeReader = vi.fn<SafeReader>().mockResolvedValue({
+      canonicalUrl: "https://careers.example.test/job",
+      body: `${"<script".repeat(100_000)}<p>${description}</p>`,
+    });
+    const result = await readJob("https://careers.example.test/job", safeReader);
+    expect(result).toContain(description.trim());
+  });
+
+  it("decodes entities once so a double-escaped tag stays literal text", async () => {
+    const safeReader = vi.fn<SafeReader>().mockResolvedValue({
+      canonicalUrl: "https://careers.example.test/job",
+      body: `<p>${description} Write &amp;lt;team&amp;gt; in your note.</p>`,
+    });
+    const result = await readJob("https://careers.example.test/job", safeReader);
+    expect(result).toContain("Write &lt;team&gt; in your note.");
+    expect(result).not.toContain("<team>");
   });
 
   it.each([
@@ -68,7 +104,7 @@ describe("Skippy job text uses the bounded public fetcher", () => {
     vi.stubGlobal("fetch", unsafeFetch);
     const safeReader = vi.fn<SafeReader>().mockRejectedValue(Error(reason));
     expect(await readJob(url, safeReader)).toBeNull();
-    expect(safeReader).toHaveBeenCalledExactlyOnceWith(url);
+    expect(safeReader).toHaveBeenCalledExactlyOnceWith(url, jobPageOptions);
     expect(unsafeFetch).not.toHaveBeenCalled();
   });
 

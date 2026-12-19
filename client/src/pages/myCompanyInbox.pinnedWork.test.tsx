@@ -33,10 +33,12 @@ const WORK_ITEMS = [
   { title: "Scripted link", kind: "other", source: null, url: "javascript:alert(1)" },
 ];
 
-function stubFetch(previewRequest: Record<string, unknown>) {
+function stubFetch(previewRequest: Record<string, unknown>, row: Record<string, unknown> = inboxItem) {
+  const pinnedWork = Array.isArray(previewRequest.workItems) ? previewRequest.workItems : [];
   const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes("/evidence")) return { ok: true, json: async () => ({ requestId: Number(previewRequest.id ?? row.id ?? 7), pinnedWork, pastEmployers: [], aiBrief: { state: "not_requested" } }) };
     if (url.includes("/preview")) return { ok: true, json: async () => ({ request: previewRequest }) };
-    if (url.includes("/inbox?scope=new")) return { ok: true, json: async () => ({ requests: [inboxItem] }) };
+    if (url.includes("/inbox?scope=new")) return { ok: true, json: async () => ({ requests: [row] }) };
     if (url.includes("/inbox")) return { ok: true, json: async () => ({ requests: [] }) };
     return { ok: true, json: async () => ({}) };
   });
@@ -46,7 +48,7 @@ function stubFetch(previewRequest: Record<string, unknown>) {
 
 const openAsk = async () => {
   render(<Queue />);
-  fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
 };
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -71,6 +73,14 @@ describe("referrer queue: pinned work before accepting", () => {
     expect(section.querySelectorAll("a")).toHaveLength(1);
     // The quality list reads the same snapshot.
     expect(screen.getByText(/Work attached/).textContent).toContain("✓");
+  });
+
+  it("shows a complete request and a different-field warning without a strength label", async () => {
+    stubFetch(baseRequest, { ...inboxItem, askStrength: "strong", differentField: true });
+    await openAsk();
+    expect(await screen.findByText(/Request complete/)).toBeTruthy();
+    expect(screen.getByText("Different field")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Strong|Request strength/);
   });
 
   it("reads an older preview without the list as no pinned work, without crashing the pane", async () => {

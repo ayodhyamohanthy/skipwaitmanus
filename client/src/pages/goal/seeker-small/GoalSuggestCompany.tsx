@@ -5,6 +5,7 @@ import { GoalButton, GoalField, GoalFilterChip, GoalTextInput } from "@/componen
 import { findListedCompanyByName, useCompanyDirectory } from "@/lib/companyDirectory";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type SuggestRole = "seeker" | "employee";
 const ROLE_OPTIONS: ReadonlyArray<readonly [SuggestRole, string]> = [["seeker", "Looking to join"], ["employee", "Working there now"]];
@@ -17,6 +18,7 @@ function normalizeCompanyWebsite(input: string): string | undefined {
 }
 
 export default function GoalSuggestCompany() {
+  useGoalPageTitle("suggestCompany");
   const { isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const directory = useCompanyDirectory({ enabled: Boolean(isSignedIn) });

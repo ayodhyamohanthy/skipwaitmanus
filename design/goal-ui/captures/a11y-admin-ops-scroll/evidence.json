@@ -1,0 +1,528 @@
+{
+  "baseURL": "http://127.0.0.1:63505",
+  "head": "249a7498efbcb28f4e156d8a40fdf4b1ad0e57d1",
+  "routes": [
+    {
+      "slug": "flow-health",
+      "route": "/admin/flow-health",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "regions": [
+        {
+          "name": "Baseline by UTC week",
+          "table": "Baseline by UTC week",
+          "tableLabel": "Baseline by UTC week",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 682,
+          "clientWidth": 324,
+          "scrollsSideways": true
+        },
+        {
+          "name": "Verified coverage by company",
+          "table": "Verified coverage by company",
+          "tableLabel": "Verified coverage by company",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 520,
+          "clientWidth": 324,
+          "scrollsSideways": true
+        },
+        {
+          "name": "Waiting demand by company",
+          "table": "Waiting demand by company",
+          "tableLabel": "Waiting demand by company",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 520,
+          "clientWidth": 324,
+          "scrollsSideways": true
+        },
+        {
+          "name": "Credit-pack payments by provider",
+          "table": "Credit-pack payments by provider",
+          "tableLabel": "Credit-pack payments by provider",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 520,
+          "clientWidth": 324,
+          "scrollsSideways": true
+        },
+        {
+          "name": "Company coverage gaps",
+          "table": "Company coverage gaps",
+          "tableLabel": "Company coverage gaps",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 520,
+          "clientWidth": 324,
+          "scrollsSideways": true
+        }
+      ],
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "overflow": {
+        "innerWidth": 390,
+        "documentWidth": 390,
+        "bodyWidth": 390,
+        "offenders": []
+      },
+      "keyboard": {
+        "Baseline by UTC week": {
+          "stop": 9,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 240
+        },
+        "Verified coverage by company": {
+          "stop": 10,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 196
+        },
+        "Waiting demand by company": {
+          "stop": 11,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 196
+        },
+        "Credit-pack payments by provider": {
+          "stop": 12,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 196
+        },
+        "Company coverage gaps": {
+          "stop": 13,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 196
+        }
+      },
+      "pageErrors": [],
+      "unmatched": [],
+      "screenshot": "flow-health-390.png",
+      "focusedScreenshot": "flow-health-390-focus.png"
+    },
+    {
+      "slug": "flow-health",
+      "route": "/admin/flow-health",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "regions": [
+        {
+          "name": "Baseline by UTC week",
+          "table": "Baseline by UTC week",
+          "tableLabel": "Baseline by UTC week",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 1070,
+          "clientWidth": 1070,
+          "scrollsSideways": false
+        },
+        {
+          "name": "Verified coverage by company",
+          "table": "Verified coverage by company",
+          "tableLabel": "Verified coverage by company",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 641,
+          "clientWidth": 641,
+          "scrollsSideways": false
+        },
+        {
+          "name": "Waiting demand by company",
+          "table": "Waiting demand by company",
+          "tableLabel": "Waiting demand by company",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 520,
+          "clientWidth": 504,
+          "scrollsSideways": true
+        },
+        {
+          "name": "Credit-pack payments by provider",
+          "table": "Credit-pack payments by provider",
+          "tableLabel": "Credit-pack payments by provider",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 1070,
+          "clientWidth": 1070,
+          "scrollsSideways": false
+        },
+        {
+          "name": "Company coverage gaps",
+          "table": "Company coverage gaps",
+          "tableLabel": "Company coverage gaps",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 613,
+          "clientWidth": 613,
+          "scrollsSideways": false
+        }
+      ],
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "overflow": {
+        "innerWidth": 1280,
+        "documentWidth": 1280,
+        "bodyWidth": 1280,
+        "offenders": []
+      },
+      "keyboard": {
+        "Baseline by UTC week": {
+          "stop": 9,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 0
+        },
+        "Verified coverage by company": {
+          "stop": 10,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 0
+        },
+        "Waiting demand by company": {
+          "stop": 11,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 16
+        },
+        "Credit-pack payments by provider": {
+          "stop": 12,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 0
+        },
+        "Company coverage gaps": {
+          "stop": 13,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 0
+        }
+      },
+      "pageErrors": [],
+      "unmatched": [],
+      "screenshot": "flow-health-1280.png",
+      "focusedScreenshot": null
+    },
+    {
+      "slug": "activity",
+      "route": "/admin/activity?person=41",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "regions": [
+        {
+          "name": "Operational activity table",
+          "table": "Operational activity",
+          "tableLabel": "Operational activity",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 799,
+          "clientWidth": 356,
+          "scrollsSideways": true
+        },
+        {
+          "name": "Referral request history table",
+          "table": "Referral request history",
+          "tableLabel": "Referral request history",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 640,
+          "clientWidth": 356,
+          "scrollsSideways": true
+        }
+      ],
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "overflow": {
+        "innerWidth": 390,
+        "documentWidth": 390,
+        "bodyWidth": 390,
+        "offenders": []
+      },
+      "keyboard": {
+        "Operational activity table": {
+          "stop": 21,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 240
+        },
+        "Referral request history table": {
+          "stop": 23,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 240
+        }
+      },
+      "pageErrors": [],
+      "unmatched": [],
+      "screenshot": "activity-390.png",
+      "focusedScreenshot": "activity-390-focus.png"
+    },
+    {
+      "slug": "activity",
+      "route": "/admin/activity?person=41",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "regions": [
+        {
+          "name": "Operational activity table",
+          "table": "Operational activity",
+          "tableLabel": "Operational activity",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 1110,
+          "clientWidth": 1110,
+          "scrollsSideways": false
+        },
+        {
+          "name": "Referral request history table",
+          "table": "Referral request history",
+          "tableLabel": "Referral request history",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 1110,
+          "clientWidth": 1110,
+          "scrollsSideways": false
+        }
+      ],
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "overflow": {
+        "innerWidth": 1280,
+        "documentWidth": 1280,
+        "bodyWidth": 1280,
+        "offenders": []
+      },
+      "keyboard": {
+        "Operational activity table": {
+          "stop": 21,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 0
+        },
+        "Referral request history table": {
+          "stop": 23,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 0
+        }
+      },
+      "pageErrors": [],
+      "unmatched": [],
+      "screenshot": "activity-1280.png",
+      "focusedScreenshot": null
+    },
+    {
+      "slug": "user-support",
+      "route": "/admin/users/7/support",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "regions": [
+        {
+          "name": "Wallet and referral ledger table",
+          "table": "Wallet and referral ledger",
+          "tableLabel": "Wallet and referral ledger",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 520,
+          "clientWidth": 356,
+          "scrollsSideways": true
+        },
+        {
+          "name": "Recent activity table",
+          "table": "Last 90 days activity",
+          "tableLabel": "Last 90 days activity",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 606,
+          "clientWidth": 356,
+          "scrollsSideways": true
+        }
+      ],
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "overflow": {
+        "innerWidth": 390,
+        "documentWidth": 390,
+        "bodyWidth": 390,
+        "offenders": []
+      },
+      "keyboard": {
+        "Wallet and referral ledger table": {
+          "stop": 10,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 164
+        },
+        "Recent activity table": {
+          "stop": 12,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 240
+        }
+      },
+      "pageErrors": [],
+      "unmatched": [],
+      "screenshot": "user-support-390.png",
+      "focusedScreenshot": "user-support-390-focus.png"
+    },
+    {
+      "slug": "user-support",
+      "route": "/admin/users/7/support",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "regions": [
+        {
+          "name": "Wallet and referral ledger table",
+          "table": "Wallet and referral ledger",
+          "tableLabel": "Wallet and referral ledger",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 1110,
+          "clientWidth": 1110,
+          "scrollsSideways": false
+        },
+        {
+          "name": "Recent activity table",
+          "table": "Last 90 days activity",
+          "tableLabel": "Last 90 days activity",
+          "tabIndex": "0",
+          "role": "region",
+          "focusRingClass": true,
+          "overflowX": "auto",
+          "scrollWidth": 1110,
+          "clientWidth": 1110,
+          "scrollsSideways": false
+        }
+      ],
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "overflow": {
+        "innerWidth": 1280,
+        "documentWidth": 1280,
+        "bodyWidth": 1280,
+        "offenders": []
+      },
+      "keyboard": {
+        "Wallet and referral ledger table": {
+          "stop": 10,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 0
+        },
+        "Recent activity table": {
+          "stop": 12,
+          "focused": true,
+          "focusVisibleMatches": true,
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "scrollLeftBefore": 0,
+          "scrollLeftAfterArrows": 0
+        }
+      },
+      "pageErrors": [],
+      "unmatched": [],
+      "screenshot": "user-support-1280.png",
+      "focusedScreenshot": null
+    }
+  ]
+}

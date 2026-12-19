@@ -1,0 +1,753 @@
+{
+  "note": "live https://skipwait.me, read-only GET, scripts/liveQaNetwork.mjs slow-4G (150 ms, 200,000 B/s down, 4x CPU), fresh browser per sample",
+  "budgets": {
+    "lcpMs": 4000,
+    "commitMs": 5000
+  },
+  "results": [
+    {
+      "route": "/how-to-ask-for-a-referral",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4468,
+      "lcpEntries": [
+        {
+          "startTime": 2016,
+          "size": 42084,
+          "tag": "p",
+          "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+          "rect": {
+            "x": 20,
+            "y": 715,
+            "width": 350,
+            "height": 144
+          }
+        },
+        {
+          "startTime": 4468,
+          "size": 42545,
+          "tag": "p",
+          "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+          "rect": {
+            "x": 20,
+            "y": 715,
+            "width": 350,
+            "height": 144
+          }
+        }
+      ],
+      "fcpMs": 2016,
+      "title": "How to ask for a referral: steps and examples | skipwait.me",
+      "h1": "How to ask for a referral",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/cancellations",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4648,
+      "lcpEntries": [
+        {
+          "startTime": 1744,
+          "size": 59856,
+          "tag": "li",
+          "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+          "rect": {
+            "x": 20,
+            "y": 487,
+            "width": 350,
+            "height": 182
+          }
+        },
+        {
+          "startTime": 4648,
+          "size": 60896,
+          "tag": "li",
+          "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+          "rect": {
+            "x": 20,
+            "y": 487,
+            "width": 350,
+            "height": 182
+          }
+        }
+      ],
+      "fcpMs": 1744,
+      "title": "Cancellation Policy · skipwait.me",
+      "h1": "Know your rights.",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/contact",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4584,
+      "lcpEntries": [
+        {
+          "startTime": 2436,
+          "size": 22242,
+          "tag": "p",
+          "text": "Questions about a payment, a referral request, or your account? Email us and a person will reply.",
+          "rect": {
+            "x": 20,
+            "y": 253,
+            "width": 350,
+            "height": 72
+          }
+        },
+        {
+          "startTime": 4584,
+          "size": 22984,
+          "tag": "p",
+          "text": "Questions about a payment, a referral request, or your account? Email us and a person will reply.",
+          "rect": {
+            "x": 20,
+            "y": 253,
+            "width": 350,
+            "height": 72
+          }
+        }
+      ],
+      "fcpMs": 2436,
+      "title": "Contact us · skipwait.me",
+      "h1": "Talk to a human.",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/skipwait-vs-job-boards",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4332,
+      "lcpEntries": [
+        {
+          "startTime": 2292,
+          "size": 48300,
+          "tag": "p",
+          "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+          "rect": {
+            "x": 20,
+            "y": 253,
+            "width": 350,
+            "height": 144
+          }
+        },
+        {
+          "startTime": 4332,
+          "size": 48580,
+          "tag": "p",
+          "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+          "rect": {
+            "x": 20,
+            "y": 253,
+            "width": 350,
+            "height": 144
+          }
+        }
+      ],
+      "fcpMs": 2292,
+      "title": "Job referral vs job boards: how they differ | skipwait.me",
+      "h1": "Job referral vs job boards: how they differ and when to use each",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/for-employees",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4536,
+      "lcpEntries": [
+        {
+          "startTime": 2300,
+          "size": 40014,
+          "tag": "p",
+          "text": "If you work at a company, you can review private referral requests from job seekers who want to join",
+          "rect": {
+            "x": 20,
+            "y": 217,
+            "width": 350,
+            "height": 120
+          }
+        },
+        {
+          "startTime": 4536,
+          "size": 40484,
+          "tag": "p",
+          "text": "If you work at a company, you can review private referral requests from job seekers who want to join",
+          "rect": {
+            "x": 20,
+            "y": 217,
+            "width": 350,
+            "height": 120
+          }
+        }
+      ],
+      "fcpMs": 2300,
+      "title": "Refer people at your company (free, verified) | skipwait.me",
+      "h1": "Refer people at your company",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/how-to-get-a-referral-without-knowing-anyone",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4292,
+      "lcpEntries": [
+        {
+          "startTime": 1956,
+          "size": 72240,
+          "tag": "p",
+          "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+          "rect": {
+            "x": 20,
+            "y": 438,
+            "width": 350,
+            "height": 216
+          }
+        },
+        {
+          "startTime": 4292,
+          "size": 72928,
+          "tag": "p",
+          "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+          "rect": {
+            "x": 20,
+            "y": 438,
+            "width": 350,
+            "height": 216
+          }
+        }
+      ],
+      "fcpMs": 1956,
+      "title": "Get a job referral without knowing anyone | skipwait.me",
+      "h1": "How to get a job referral when you know nobody",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/hi/job-referral-kaise-maange",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4564,
+      "lcpEntries": [
+        {
+          "startTime": 2540,
+          "size": 40002,
+          "tag": "p",
+          "text": "ऐसा खुला पद चुनें जिसमें आप सच में काम करना चाहते हैं और जिसके लिए आप वैसे भी अप्लाई करते। नौकरी का ",
+          "rect": {
+            "x": 20,
+            "y": 683,
+            "width": 350,
+            "height": 120
+          }
+        },
+        {
+          "startTime": 4564,
+          "size": 40252,
+          "tag": "p",
+          "text": "ऐसा खुला पद चुनें जिसमें आप सच में काम करना चाहते हैं और जिसके लिए आप वैसे भी अप्लाई करते। नौकरी का ",
+          "rect": {
+            "x": 20,
+            "y": 683,
+            "width": 350,
+            "height": 120
+          }
+        }
+      ],
+      "fcpMs": 2540,
+      "title": "नौकरी के लिए रेफरल कैसे मांगें: आसान तरीका और मैसेज टेम्पलेट",
+      "h1": "नौकरी रेफरल कैसे मांगें",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 2544,
+      "lcpEntries": [
+        {
+          "startTime": 2544,
+          "size": 73290,
+          "tag": "p",
+          "text": "Três abordagens comuns, em ordem decrescente do que provam: um código de uso único enviado a um e-ma",
+          "rect": {
+            "x": 20,
+            "y": 614,
+            "width": 350,
+            "height": 216
+          }
+        }
+      ],
+      "fcpMs": 2544,
+      "title": "O que é uma plataforma de indicações e como escolher",
+      "h1": "Plataforma de indicações",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/referral-request-message-template",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4208,
+      "lcpEntries": [
+        {
+          "startTime": 1892,
+          "size": 31500,
+          "tag": "p",
+          "text": "A good referral request is short, specific and easy to say yes or no to. Below is a template you can",
+          "rect": {
+            "x": 20,
+            "y": 217,
+            "width": 350,
+            "height": 96
+          }
+        },
+        {
+          "startTime": 4208,
+          "size": 32200,
+          "tag": "p",
+          "text": "Line 2: My background in [one specific thing that matches the role] looks like a good fit, and my re",
+          "rect": {
+            "x": 20,
+            "y": 642,
+            "width": 350,
+            "height": 96
+          }
+        }
+      ],
+      "fcpMs": 1892,
+      "title": "Referral request message template | skipwait.me",
+      "h1": "Referral request message template",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/how-to-ask-for-a-referral",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4204,
+      "lcpEntries": [
+        {
+          "startTime": 1688,
+          "size": 46728,
+          "tag": "p",
+          "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+          "rect": {
+            "x": 276,
+            "y": 563,
+            "width": 728,
+            "height": 72
+          }
+        },
+        {
+          "startTime": 4204,
+          "size": 48076,
+          "tag": "p",
+          "text": "Find an open role you actually want and would apply for anyway. Read the posting and note two or thr",
+          "rect": {
+            "x": 276,
+            "y": 563,
+            "width": 728,
+            "height": 72
+          }
+        }
+      ],
+      "fcpMs": 1688,
+      "title": "How to ask for a referral: steps and examples | skipwait.me",
+      "h1": "How to ask for a referral",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/cancellations",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4216,
+      "lcpEntries": [
+        {
+          "startTime": 2228,
+          "size": 69408,
+          "tag": "li",
+          "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+          "rect": {
+            "x": 276,
+            "y": 437,
+            "width": 728,
+            "height": 104
+          }
+        },
+        {
+          "startTime": 4216,
+          "size": 70462,
+          "tag": "li",
+          "text": "If your request has used referral balance, withdrawal before pickup returns it once, only if its ori",
+          "rect": {
+            "x": 276,
+            "y": 437,
+            "width": 728,
+            "height": 104
+          }
+        }
+      ],
+      "fcpMs": 2228,
+      "title": "Cancellation Policy · skipwait.me",
+      "h1": "Know your rights.",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/contact",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4172,
+      "lcpEntries": [
+        {
+          "startTime": 1872,
+          "size": 32040,
+          "tag": "p",
+          "text": "See Support for self-serve help, Refunds & cancellation, and Pricing. Hiring for a company? Start at",
+          "rect": {
+            "x": 276,
+            "y": 787,
+            "width": 728,
+            "height": 52
+          }
+        },
+        {
+          "startTime": 4172,
+          "size": 33350,
+          "tag": "p",
+          "text": "See Support for self-serve help, Refunds & cancellation, and Pricing. Hiring for a company? Start at",
+          "rect": {
+            "x": 276,
+            "y": 787,
+            "width": 728,
+            "height": 52
+          }
+        }
+      ],
+      "fcpMs": 1872,
+      "title": "Contact us · skipwait.me",
+      "h1": "Talk to a human.",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/skipwait-vs-job-boards",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4172,
+      "lcpEntries": [
+        {
+          "startTime": 1868,
+          "size": 47850,
+          "tag": "p",
+          "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+          "rect": {
+            "x": 276,
+            "y": 217,
+            "width": 728,
+            "height": 72
+          }
+        },
+        {
+          "startTime": 4172,
+          "size": 49232,
+          "tag": "p",
+          "text": "A job board lists openings and takes your application. A job referral website like skipwait.me route",
+          "rect": {
+            "x": 276,
+            "y": 217,
+            "width": 728,
+            "height": 72
+          }
+        }
+      ],
+      "fcpMs": 1868,
+      "title": "Job referral vs job boards: how they differ | skipwait.me",
+      "h1": "Job referral vs job boards: how they differ and when to use each",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/for-employees",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4388,
+      "lcpEntries": [
+        {
+          "startTime": 2124,
+          "size": 32625,
+          "tag": "p",
+          "text": "Your employer's referral policy decides, not us. See what reaches you, and the five rules the produc",
+          "rect": {
+            "x": 276,
+            "y": 245,
+            "width": 728,
+            "height": 48
+          }
+        },
+        {
+          "startTime": 4388,
+          "size": 33028,
+          "tag": "p",
+          "text": "Your employer's referral policy decides, not us. See what reaches you, and the five rules the produc",
+          "rect": {
+            "x": 276,
+            "y": 245,
+            "width": 728,
+            "height": 48
+          }
+        }
+      ],
+      "fcpMs": 2124,
+      "title": "Refer people at your company (free, verified) | skipwait.me",
+      "h1": "Refer people at your company",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/how-to-get-a-referral-without-knowing-anyone",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4204,
+      "lcpEntries": [
+        {
+          "startTime": 2008,
+          "size": 65430,
+          "tag": "p",
+          "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+          "rect": {
+            "x": 276,
+            "y": 326,
+            "width": 728,
+            "height": 96
+          }
+        },
+        {
+          "startTime": 4204,
+          "size": 66332,
+          "tag": "p",
+          "text": "You can get a referral without knowing anyone by starting with what you already share with someone w",
+          "rect": {
+            "x": 276,
+            "y": 326,
+            "width": 728,
+            "height": 96
+          }
+        }
+      ],
+      "fcpMs": 2008,
+      "title": "Get a job referral without knowing anyone | skipwait.me",
+      "h1": "How to get a job referral when you know nobody",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/hi/job-referral-kaise-maange",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4512,
+      "lcpEntries": [
+        {
+          "startTime": 2208,
+          "size": 47436,
+          "tag": "p",
+          "text": "ऐसा खुला पद चुनें जिसमें आप सच में काम करना चाहते हैं और जिसके लिए आप वैसे भी अप्लाई करते। नौकरी का ",
+          "rect": {
+            "x": 276,
+            "y": 539,
+            "width": 728,
+            "height": 72
+          }
+        },
+        {
+          "startTime": 4512,
+          "size": 48756,
+          "tag": "p",
+          "text": "ऐसा खुला पद चुनें जिसमें आप सच में काम करना चाहते हैं और जिसके लिए आप वैसे भी अप्लाई करते। नौकरी का ",
+          "rect": {
+            "x": 276,
+            "y": 539,
+            "width": 728,
+            "height": 72
+          }
+        }
+      ],
+      "fcpMs": 2208,
+      "title": "नौकरी के लिए रेफरल कैसे मांगें: आसान तरीका और मैसेज टेम्पलेट",
+      "h1": "नौकरी रेफरल कैसे मांगें",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4224,
+      "lcpEntries": [
+        {
+          "startTime": 1932,
+          "size": 65430,
+          "tag": "p",
+          "text": "Três abordagens comuns, em ordem decrescente do que provam: um código de uso único enviado a um e-ma",
+          "rect": {
+            "x": 276,
+            "y": 442,
+            "width": 728,
+            "height": 96
+          }
+        },
+        {
+          "startTime": 4224,
+          "size": 66884,
+          "tag": "p",
+          "text": "Três abordagens comuns, em ordem decrescente do que provam: um código de uso único enviado a um e-ma",
+          "rect": {
+            "x": 276,
+            "y": 442,
+            "width": 728,
+            "height": 96
+          }
+        }
+      ],
+      "fcpMs": 1932,
+      "title": "O que é uma plataforma de indicações e como escolher",
+      "h1": "Plataforma de indicações",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    },
+    {
+      "route": "/referral-request-message-template",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 4348,
+      "lcpEntries": [
+        {
+          "startTime": 2032,
+          "size": 30282,
+          "tag": "p",
+          "text": "Line 3: Would you be open to referring me? If it is not a fit or you would rather not, no problem at",
+          "rect": {
+            "x": 276,
+            "y": 518,
+            "width": 728,
+            "height": 48
+          }
+        },
+        {
+          "startTime": 4348,
+          "size": 31548,
+          "tag": "p",
+          "text": "Line 3: Would you be open to referring me? If it is not a fit or you would rather not, no problem at",
+          "rect": {
+            "x": 276,
+            "y": 518,
+            "width": 728,
+            "height": 48
+          }
+        }
+      ],
+      "fcpMs": 2032,
+      "title": "Referral request message template | skipwait.me",
+      "h1": "Referral request message template",
+      "release": "8ab29738a53853e99fa77fb4ce761aeae706923d",
+      "verdict": "RED"
+    }
+  ]
+}

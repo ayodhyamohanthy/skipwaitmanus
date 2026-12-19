@@ -14,6 +14,12 @@ describe("readApiJson", () => {
     await expect(readApiJson(new Response("<html></html>", { status: 200 }), "fallback")).rejects.toThrow("fallback");
   });
 
+  it("lets a bounded search caller own its terminal report", async () => {
+    sentry.captureClientError.mockClear();
+    await expect(readApiJson(new Response('{"error":"down"}', { status: 503 }), "fallback", { report: false })).resolves.toEqual({ error: "down" });
+    expect(sentry.captureClientError).not.toHaveBeenCalled();
+  });
+
   it("reports a server failure with the token-free path only (FND-4)", async () => {
     sentry.captureClientError.mockClear();
     const response = new Response(JSON.stringify({ error: "x" }), { status: 502 });

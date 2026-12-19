@@ -1,0 +1,97 @@
+{
+  "phase": "before",
+  "source": "cebba3b3e5d60e0e1390612fc97d8040ed5dec96",
+  "evidence": "Local actual route renders; synthetic API fixtures only. No production, database, money, authentication ceremony or live acceptance proof. Expected missing WorkOS client diagnostic excluded from page errors.",
+  "results": [
+    {
+      "surface": "requests",
+      "width": 1280,
+      "file": "before-requests-1280.png",
+      "overflow": 0,
+      "hasAskNoun": true,
+      "pageErrors": [],
+      "unmatchedApi": []
+    },
+    {
+      "surface": "requests",
+      "width": 390,
+      "file": "before-requests-390.png",
+      "overflow": 0,
+      "hasAskNoun": true,
+      "pageErrors": [],
+      "unmatchedApi": []
+    },
+    {
+      "surface": "queue",
+      "width": 1280,
+      "file": "before-queue-1280.png",
+      "overflow": 0,
+      "hasAskNoun": true,
+      "pageErrors": [],
+      "unmatchedApi": []
+    },
+    {
+      "surface": "queue",
+      "width": 390,
+      "file": "before-queue-390.png",
+      "overflow": 0,
+      "hasAskNoun": true,
+      "pageErrors": [],
+      "unmatchedApi": []
+    },
+    {
+      "surface": "referrer-home",
+      "width": 1280,
+      "file": "before-referrer-home-1280.png",
+      "overflow": 0,
+      "hasAskNoun": false,
+      "pageErrors": [],
+      "unmatchedApi": []
+    },
+    {
+      "surface": "referrer-home",
+      "width": 390,
+      "file": "before-referrer-home-390.png",
+      "overflow": 0,
+      "hasAskNoun": false,
+      "pageErrors": [],
+      "unmatchedApi": []
+    },
+    {
+      "surface": "seeker-conversation",
+      "width": 1280,
+      "file": "before-seeker-conversation-1280.png",
+      "overflow": 0,
+      "hasAskNoun": true,
+      "pageErrors": [],
+      "unmatchedApi": []
+    },
+    {
+      "surface": "seeker-conversation",
+      "width": 390,
+      "file": "before-seeker-conversation-390.png",
+      "overflow": 0,
+      "hasAskNoun": true,
+      "pageErrors": [],
+      "unmatchedApi": []
+    },
+    {
+      "surface": "referrer-conversation",
+      "width": 1280,
+      "file": "before-referrer-conversation-1280.png",
+      "overflow": 0,
+      "hasAskNoun": true,
+      "pageErrors": [],
+      "unmatchedApi": []
+    },
+    {
+      "surface": "referrer-conversation",
+      "width": 390,
+      "file": "before-referrer-conversation-390.png",
+      "overflow": 0,
+      "hasAskNoun": true,
+      "pageErrors": [],
+      "unmatchedApi": []
+    }
+  ]
+}

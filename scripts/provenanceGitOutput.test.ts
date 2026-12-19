@@ -116,6 +116,17 @@ describe("shared bounded Git output reader", () => {
     expect(() => readGitOutput(["definitely-not-a-git-subcommand"], { cwd })).toThrow();
     expect(nullableBoundedGitReader({ cwd })("definitely-not-a-git-subcommand")).toBeNull();
   });
+
+  it("preserves the non-zero exit status for callers distinguishing a differing tree from a failed read", () => {
+    const cwd = repoWithRegistry(registryText(2048));
+    writeFileSync(path.join(cwd, PROVENANCE_PATH), "changed\n");
+    expect(() => readGitOutput(["diff", "--quiet"], { cwd })).toThrowError(
+      expect.objectContaining({ status: 1 }),
+    );
+    expect(() => readGitOutput(["show", "missing-ref"], { cwd })).toThrowError(
+      expect.objectContaining({ status: 128 }),
+    );
+  });
 });
 
 describe("the picker's own git bindings above 1MiB", () => {

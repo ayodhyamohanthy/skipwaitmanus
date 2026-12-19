@@ -1,0 +1,38 @@
+[
+  {
+    "viewportWidth": 1280,
+    "tag": "A",
+    "href": "/settings",
+    "primitive": "goal-button",
+    "primary": false,
+    "type": null,
+    "height": 40,
+    "width": 181.078125,
+    "radius": "6px",
+    "shadow": "none",
+    "horizontalOverflow": 0,
+    "keyboardFocus": {
+      "active": true,
+      "visible": true
+    },
+    "enterDestination": "/settings"
+  },
+  {
+    "viewportWidth": 390,
+    "tag": "A",
+    "href": "/settings",
+    "primitive": "goal-button",
+    "primary": false,
+    "type": null,
+    "height": 44,
+    "width": 181.078125,
+    "radius": "6px",
+    "shadow": "none",
+    "horizontalOverflow": 0,
+    "keyboardFocus": {
+      "active": true,
+      "visible": true
+    },
+    "enterDestination": "/settings"
+  }
+]

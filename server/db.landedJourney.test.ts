@@ -3,6 +3,7 @@ import { SQL, getTableColumns, getTableName } from "drizzle-orm";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { jobs, landedJourney, messages, notifications, referralRequests, userBlocks, users } from "../drizzle/schema";
 import { listReferrerThankYous, recordLandedJourney } from "./db";
+import { referralDisplayTitle } from "./referralTitle";
 
 /*
  * Kit landed journey (queue row 20 slices C+D). These are real calls into
@@ -137,7 +138,10 @@ function fixtureDatabase() {
       const out: Row = {};
       for (const [key, value] of Object.entries(projection)) {
         // count() has no column: with no group by it is the size of the filtered set.
-        if (value instanceof SQL) out[key] = groupSize;
+        if (value === referralDisplayTitle) {
+          const title = flat["jobs.referralRoleTitle"];
+          out[key] = typeof title === "string" && title.trim() ? title.trim() : flat["jobs.title"];
+        } else if (value instanceof SQL) out[key] = groupSize;
         else out[key] = flat[`${tableNameOf((value as { table: unknown }).table)}.${(value as { name: string }).name}`];
       }
       return out;
@@ -421,6 +425,16 @@ describe("a referrer's private thank-you wall", () => {
       roleTitle: "Data Analyst",
       createdAt: new Date("2026-10-10T09:00:00.000Z").toISOString(),
     });
+  });
+
+  it("projects the stored role title on consented notes and keeps the legacy fallback", async () => {
+    rows.landedJourney = [wallRow(501)];
+    const job = rows.jobs[0];
+    if (!job) throw new Error("Missing fictional job fixture");
+    job.referralRoleTitle = "  Staff Platform Engineer  ";
+    expect((await listReferrerThankYous(9)).thankYous[0]?.roleTitle).toBe("Staff Platform Engineer");
+    job.referralRoleTitle = "   ";
+    expect((await listReferrerThankYous(9)).thankYous[0]?.roleTitle).toBe("Data Analyst");
   });
 
   it("shows the newest notes first and never more than asked for", async () => {

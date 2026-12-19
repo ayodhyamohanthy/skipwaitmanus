@@ -20,6 +20,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createBandedPlanPage } from "../server/bandedCheckoutProvider";
 import { chargebeeRequest, idPath } from "../server/chargebeeApi";
+import { chargebeePublicHost } from "../server/chargebeeCheckoutHost";
 import { applyCatalogSync, buildCatalogSyncDryRun } from "../server/catalogSyncApply";
 import { createChargebeeCatalogApi } from "../server/chargebeeCatalogApi";
 import { bandedPlanItemPriceId } from "../shared/bandedCatalog";
@@ -653,7 +654,7 @@ export async function handshake(deps: CardRunDeps, password: string): Promise<Ha
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${PRODUCTION_ORIGIN}/plans`, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
     const card = page.getByRole("region", { name: HANDSHAKE_PLAN_LABEL });
-    const buy = card.getByRole("button", { name: /^Buy / });
+    const buy = card.getByRole("button", { name: /^(?:Buy|Claim) / });
     const buyLabel = (await buy.textContent())?.trim() ?? "";
     if (!buyLabel) throw new Error(`no Buy button inside the ${HANDSHAKE_PLAN_LABEL} card`);
     await buy.click({ timeout: NAV_TIMEOUT_MS });
@@ -661,7 +662,10 @@ export async function handshake(deps: CardRunDeps, password: string): Promise<Ha
     await deps.screenshot(page, "hosted-page-handshake");
     const checkoutUrl = page.url();
     const hostedPageHost = new URL(checkoutUrl).hostname;
-    if (!/\.chargebee\.com$/.test(hostedPageHost)) throw new Error(`Buy opened ${hostedPageHost}, not a Chargebee hosted page`);
+    const expectedHost = chargebeePublicHost();
+    const isPublicHost = hostedPageHost.toLowerCase() === expectedHost.toLowerCase();
+    const isRawChargebee = /\.chargebee\.com$/i.test(hostedPageHost);
+    if (!isPublicHost && !isRawChargebee) throw new Error(`Buy opened ${hostedPageHost}, not a Chargebee hosted page (expected ${expectedHost} or a *.chargebee.com host)`);
     return {
       offerOnSale: true, plansCaptured, sidewaysAt390, buyLabel, checkoutUrl, hostedPageHost,
       hostedPageTitle: await page.title(), paid: false,

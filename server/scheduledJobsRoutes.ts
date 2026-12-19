@@ -15,6 +15,7 @@ import { verifyJobsTickToken } from "./jobsTickAuth";
 import { createMysqlJobRunStore, JobRunStoreUnavailableError, type JobRunRecord, type JobRunStore } from "./jobRunStore";
 import { SCHEDULED_JOBS } from "./scheduledJobRegistry";
 import { runScheduledJobs, type JobCapture, type ScheduledJobDefinition } from "./scheduledJobRunner";
+import { createTickHeartbeat, tickHeartbeatOutcome, type TickHeartbeat } from "./scheduledJobHeartbeat";
 import { captureServerError } from "./sentry";
 import { closeAbandonedCheckouts, type AbandonedCheckoutResult } from "./abandonedCheckouts";
 import { listOperationalActivity } from "./db";
@@ -37,6 +38,8 @@ export type ScheduledJobsRouteDeps = {
   store?: JobRunStore;
   jobs?: readonly ScheduledJobDefinition[];
   capture?: JobCapture;
+  /** Creates a Sentry Crons check-in for one tick; defaults to a fresh Sentry heartbeat. */
+  heartbeat?: () => TickHeartbeat;
   /** On-demand read-only money check; defaults to the real audit. */
   runMoneyCheck?: (nowMs: number) => Promise<MoneyCheckRunResult>;
   /** Sends one fixed test alert through the real alert sender; defaults to sendAdminAlertEmail. */
@@ -82,6 +85,7 @@ export function registerScheduledJobsRoutes(app: Express, deps: ScheduledJobsRou
   const store = deps.store ?? createMysqlJobRunStore();
   const jobs = deps.jobs ?? SCHEDULED_JOBS;
   const capture = deps.capture ?? captureServerError;
+  const heartbeat = deps.heartbeat ?? (() => createTickHeartbeat());
   const record = (input: ActivityInput) => { try { void Promise.resolve(deps.recordActivity?.(input)).catch(() => undefined); } catch { /* logging never breaks the request */ } };
 
   app.post(JOBS_TICK_PATH, async (req: Request, res: Response) => {
@@ -96,10 +100,14 @@ export function registerScheduledJobsRoutes(app: Express, deps: ScheduledJobsRou
       capture(new Error("Scheduled jobs tick rejected: missing, invalid or stale token"), { path: JOBS_TICK_PATH });
       return res.status(401).json({ error: "Unauthorized" });
     }
+    const tick = heartbeat();
+    tick.start();
     try {
       const results = await runScheduledJobs(jobs, { store, now, capture });
+      tick.finish(tickHeartbeatOutcome(results));
       res.json(jobsTickResponseSchema.parse({ tickedAt: new Date(nowMs).toISOString(), results }));
     } catch (error) {
+      tick.finish("error");
       if (error instanceof JobRunStoreUnavailableError) return res.status(503).json({ error: "Scheduled jobs are unavailable" });
       capture(error, { path: JOBS_TICK_PATH });
       res.status(500).json({ error: "The scheduled jobs tick failed" });

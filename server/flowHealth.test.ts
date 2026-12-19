@@ -1,0 +1,195 @@
+import { describe, expect, it } from "vitest";
+import { computeCoverageGaps, countVerifiedCoverageByDomain, isVerifiedReferrerProfile, type CoverageReferrerCandidate } from "../shared/flowBaseline";
+import { buildFlowBaseline, operatorDomains } from "./flowBaseline";
+import type { BaselineReferrerRow, BaselineRequestRow, FlowBaselineSource } from "./flowBaselineSource";
+
+// Fixed clock: Wednesday 2026-12-16 12:00 UTC. All requests below fall in that week.
+const NOW = Date.UTC(2026, 11, 16, 12, 0, 0);
+const DAY = 24 * 60 * 60 * 1000;
+
+const referrer = (userId: number, domain: string | null, overrides: Partial<BaselineReferrerRow> = {}): BaselineReferrerRow => ({
+  userId,
+  accountType: "referrer",
+  workEmailDomain: domain,
+  workEmailVerifiedAt: new Date(NOW - 30 * DAY),
+  paused: false,
+  referralCapacity: 3,
+  userSuspended: false,
+  personSuspended: null,
+  ...overrides,
+});
+
+const waiting = (id: number, companyDomain: string): BaselineRequestRow => ({
+  id,
+  companyDomain,
+  status: "pending",
+  referrerId: null,
+  createdAt: new Date(NOW),
+});
+
+const fixture = (overrides: Partial<FlowBaselineSource> = {}): FlowBaselineSource => ({
+  loadRequests: async () => [],
+  loadPassedRequestIds: async () => [],
+  loadTransitionsSince: async () => [],
+  loadReferrerProfiles: async () => [],
+  loadAllocatedSlotCounts: async () => new Map<number, number>(),
+  loadCompanyDomains: async () => [],
+  loadSubscriberWallets: async () => [],
+  countRequestsWithoutTransitions: async () => 0,
+  ...overrides,
+});
+
+describe("D-610 verified referrer rule", () => {
+  it("counts only referrer profiles with a verified work email and no account or canonical-person suspension", () => {
+    expect(isVerifiedReferrerProfile(referrer(1, "acme.com"))).toBe(true);
+    expect(isVerifiedReferrerProfile(referrer(2, "acme.com", { accountType: "job_seeker" }))).toBe(false);
+    expect(isVerifiedReferrerProfile(referrer(3, "acme.com", { accountType: null }))).toBe(false);
+    expect(isVerifiedReferrerProfile(referrer(4, "acme.com", { workEmailVerifiedAt: null }))).toBe(false);
+    expect(isVerifiedReferrerProfile(referrer(5, "acme.com", { userSuspended: true }))).toBe(false);
+    expect(isVerifiedReferrerProfile(referrer(6, "acme.com", { personSuspended: true }))).toBe(false);
+    // Paused or at-capacity referrers are still verified; the baseline reports them separately.
+    expect(isVerifiedReferrerProfile(referrer(7, "acme.com", { paused: true, referralCapacity: 1 }))).toBe(true);
+  });
+
+  it("excludes demo, operator and admin-mailbox domains, unverified, suspended and non-referrer profiles from coverage", () => {
+    const operator = operatorDomains("security@operator-mail.example");
+    const counts = countVerifiedCoverageByDomain([
+      referrer(1, "acme.com"),
+      referrer(2, "Acme.com "), // case and whitespace normalise to the same company
+      referrer(3, "acme.com", { paused: true }),
+      referrer(4, "acme.com", { workEmailVerifiedAt: null }),
+      referrer(5, "acme.com", { userSuspended: true }),
+      referrer(6, "acme.com", { personSuspended: true }),
+      referrer(7, "acme.com", { accountType: "job_seeker" }),
+      referrer(8, "reviewer.skipwait.me"), // the sandbox demo referrer domain
+      referrer(9, "skipwait.me"), // skipwait.me's own company page
+      referrer(10, "operator-mail.example"), // admin mailbox domain
+    ], operator);
+    expect(Array.from(counts.entries())).toEqual([["acme.com", 3]]);
+  });
+
+  it("reports coverage gaps only for waiting asks at companies with no verified external referrer, largest first", () => {
+    const operator = operatorDomains("security@operator-mail.example");
+    const referrers: CoverageReferrerCandidate[] = [
+      referrer(1, "covered.example"),
+      referrer(2, "reviewer.skipwait.me"),
+      referrer(3, "unverified.example", { workEmailVerifiedAt: null }),
+    ];
+    const requests = [
+      { companyDomain: "covered.example", status: "pending", referrerId: null },
+      { companyDomain: "gap.example", status: "pending", referrerId: null },
+      { companyDomain: "gap.example", status: "pending", referrerId: null },
+      { companyDomain: "reviewer.skipwait.me", status: "pending", referrerId: null }, // only the demo referrer "covers" it
+      { companyDomain: "unverified.example", status: "pending", referrerId: null },
+      { companyDomain: "claimed.example", status: "pending", referrerId: 9 }, // already claimed: not waiting
+      { companyDomain: "decided.example", status: "approved", referrerId: 9 },
+    ];
+    expect(computeCoverageGaps(referrers, requests, operator)).toEqual([
+      { companyDomain: "gap.example", waitingRequests: 2, verifiedCoverage: 0 },
+      { companyDomain: "unverified.example", waitingRequests: 1, verifiedCoverage: 0 },
+    ]);
+  });
+
+  it("D-710: ignores waiting asks from admin and suspended seekers in coverage gaps", () => {
+    const requests = [
+      { companyDomain: "admin.example", status: "pending", referrerId: null, role: "admin", userSuspended: false, personSuspended: false },
+      { companyDomain: "suspended-user.example", status: "pending", referrerId: null, role: "user", userSuspended: true, personSuspended: false },
+      { companyDomain: "suspended-person.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: true },
+      { companyDomain: "gap.example", status: "pending", referrerId: null, role: "user", userSuspended: false, personSuspended: false },
+    ];
+    expect(computeCoverageGaps([], requests, [])).toEqual([
+      { companyDomain: "gap.example", waitingRequests: 1, verifiedCoverage: 0 },
+    ]);
+  });
+
+  it("excludes operator-domain waiting requests from coverage gaps (D-704)", () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const referrers: CoverageReferrerCandidate[] = [referrer(1, "covered.example"), referrer(2, "skipwait.me"), referrer(3, "reviewer.skipwait.me")];
+    const requests = [
+      { companyDomain: "skipwait.me", status: "pending", referrerId: null },
+      { companyDomain: "reviewer.skipwait.me", status: "pending", referrerId: null },
+      { companyDomain: "gap.example", status: "pending", referrerId: null },
+      { companyDomain: "gap.example", status: "pending", referrerId: null },
+      { companyDomain: "covered.example", status: "pending", referrerId: null },
+    ];
+    expect(computeCoverageGaps(referrers, requests, operator)).toEqual([
+      { companyDomain: "gap.example", waitingRequests: 2, verifiedCoverage: 0 },
+    ]);
+    // Largest-first and limit stay unchanged for external companies.
+    const many = Array.from({ length: 14 }, (_, index) => ({ companyDomain: `company${index}.example`, status: "pending", referrerId: null, count: 14 - index }))
+      .flatMap(row => Array.from({ length: row.count }, () => ({ companyDomain: row.companyDomain, status: row.status, referrerId: row.referrerId })));
+    const gaps = computeCoverageGaps([], [...many, { companyDomain: "skipwait.me", status: "pending", referrerId: null }], operator);
+    expect(gaps).toHaveLength(12);
+    expect(gaps[0]).toEqual({ companyDomain: "company0.example", waitingRequests: 14, verifiedCoverage: 0 });
+    expect(gaps.map(gap => gap.companyDomain)).not.toContain("skipwait.me");
+  });
+
+  it("keeps the largest 12 gaps by waiting asks", () => {
+    const requests = Array.from({ length: 14 }, (_, index) => ({ companyDomain: `company${index}.example`, status: "pending", referrerId: null, count: 14 - index }))
+      .flatMap(row => Array.from({ length: row.count }, () => ({ companyDomain: row.companyDomain, status: row.status, referrerId: row.referrerId })));
+    const gaps = computeCoverageGaps([], requests, []);
+    expect(gaps).toHaveLength(12);
+    expect(gaps[0]).toEqual({ companyDomain: "company0.example", waitingRequests: 14, verifiedCoverage: 0 });
+    expect(gaps[11]).toEqual({ companyDomain: "company11.example", waitingRequests: 3, verifiedCoverage: 0 });
+  });
+
+  it("agrees with buildFlowBaseline on one fixture source", async () => {
+    const operator = operatorDomains("security@operator-mail.example");
+    const referrers: BaselineReferrerRow[] = [
+      referrer(1, "acme.com"),
+      referrer(2, "acme.com", { paused: true }), // verified, paused: still coverage
+      referrer(3, "beta.com"),
+      referrer(4, "reviewer.skipwait.me"), // demo referrer
+      referrer(5, "skipwait.me"), // operator domain
+      referrer(6, "operator-mail.example"), // admin mailbox domain
+      referrer(7, "unverified.example", { workEmailVerifiedAt: null }),
+      referrer(8, "suspended-user.example", { userSuspended: true }),
+      referrer(9, "suspended-person.example", { personSuspended: true }),
+      referrer(10, "acme.com", { accountType: "job_seeker" }), // not a referrer profile
+    ];
+    const requests: BaselineRequestRow[] = [
+      waiting(1, "acme.com"),
+      waiting(2, "beta.com"),
+      waiting(3, "reviewer.skipwait.me"),
+      waiting(4, "skipwait.me"),
+      waiting(5, "operator-mail.example"),
+      waiting(6, "unverified.example"),
+      waiting(7, "suspended-user.example"),
+      waiting(8, "suspended-person.example"),
+      waiting(9, "gap-no-profile.example"),
+    ];
+
+    const baseline = await buildFlowBaseline(fixture({ loadRequests: async () => requests, loadReferrerProfiles: async () => referrers }), { nowMs: NOW, operatorDomains: operator });
+    const counts = countVerifiedCoverageByDomain(referrers, operator);
+    const gaps = computeCoverageGaps(referrers, requests, operator);
+
+    // One rule on the same source: coverage counts and the baseline's coverage rows agree.
+    expect(Array.from(counts.entries()).sort()).toEqual([["acme.com", 2], ["beta.com", 1]]);
+    expect(baseline.coverage.map(row => [row.companyDomain, row.verifiedReferrers]).sort()).toEqual([["acme.com", 2], ["beta.com", 1]]);
+
+    // Both readings name the same gaps and never count the demo, operator, unverified or suspended profiles.
+    const gapDomains = ["gap-no-profile.example", "suspended-person.example", "suspended-user.example", "unverified.example"];
+    expect(gaps.map(gap => gap.companyDomain).sort()).toEqual(gapDomains);
+    expect(gaps.every(gap => gap.verifiedCoverage === 0 && gap.waitingRequests === 1)).toBe(true);
+    for (const domain of gapDomains) {
+      expect(baseline.coverage.find(row => row.companyDomain === domain)).toBeUndefined();
+      expect(baseline.demand.find(row => row.companyDomain === domain)?.verifiedReferrers).toBe(0);
+    }
+    // Operator domains are neither coverage gaps nor external waiting demand (D-704).
+    for (const domain of ["operator-mail.example", "reviewer.skipwait.me", "skipwait.me"]) {
+      expect(gaps.map(gap => gap.companyDomain)).not.toContain(domain);
+      expect(baseline.demand.find(row => row.companyDomain === domain)).toBeUndefined();
+    }
+
+    // Covered companies are not gaps, and the baseline agrees they are covered.
+    expect(gaps.map(gap => gap.companyDomain)).not.toContain("acme.com");
+    expect(gaps.map(gap => gap.companyDomain)).not.toContain("beta.com");
+    expect(baseline.demand.find(row => row.companyDomain === "acme.com")?.verifiedReferrers).toBe(2);
+    expect(baseline.demand.find(row => row.companyDomain === "beta.com")?.verifiedReferrers).toBe(1);
+
+    // The weekly uncovered count uses the same verified coverage: 7 of the 9 asks have no verified referrer.
+    const current = baseline.weeks[baseline.weeks.length - 1];
+    expect(current.asks).toBe(9);
+    expect(current.uncovered).toBe(7);
+  });
+});

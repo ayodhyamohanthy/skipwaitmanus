@@ -1,0 +1,133 @@
+{
+  "checkedAt": "2026-12-18T21:25:27.704Z",
+  "scope": "Real built server, real local MySQL, fictional .example fixtures only",
+  "fixtures": {
+    "token": "Kestrel3dce0ba962"
+  },
+  "api": {
+    "defaultNewestIds": [
+      313,
+      314,
+      315,
+      316,
+      317,
+      34
+    ],
+    "companyOrder": [
+      {
+        "id": 314,
+        "company": "kestrel-3dce0ba962",
+        "publishedAt": "2026-12-18T19:25:28Z"
+      },
+      {
+        "id": 315,
+        "company": "kestrel-3dce0ba962",
+        "publishedAt": "2026-12-16T21:24:28Z"
+      },
+      {
+        "id": 316,
+        "company": "kestrel-3dce0ba962",
+        "publishedAt": "2026-11-27T21:24:28Z"
+      },
+      {
+        "id": 317,
+        "company": "kestrel-3dce0ba962",
+        "publishedAt": null
+      },
+      {
+        "id": 313,
+        "company": "other-3dce0ba962",
+        "publishedAt": "2026-12-18T20:25:28Z"
+      }
+    ],
+    "relevantOrder": [
+      {
+        "id": 314,
+        "company": "kestrel-3dce0ba962"
+      },
+      {
+        "id": 315,
+        "company": "kestrel-3dce0ba962"
+      },
+      {
+        "id": 316,
+        "company": "kestrel-3dce0ba962"
+      },
+      {
+        "id": 317,
+        "company": "kestrel-3dce0ba962"
+      },
+      {
+        "id": 313,
+        "company": "other-3dce0ba962"
+      }
+    ],
+    "mixedCompanyTitleIds": [
+      314
+    ]
+  },
+  "viewports": [
+    {
+      "width": 1280,
+      "defaultOrder": [
+        0,
+        1,
+        2
+      ],
+      "companyOrder": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "sortDefault": "newest",
+      "relevantInUrl": true,
+      "pageErrors": []
+    },
+    {
+      "width": 390,
+      "defaultOrder": [
+        0,
+        1,
+        2
+      ],
+      "companyOrder": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "sortDefault": "newest",
+      "relevantInUrl": true,
+      "pageErrors": []
+    }
+  ],
+  "accessibility": [
+    {
+      "state": "newest",
+      "width": 1280,
+      "serious": [],
+      "all": []
+    },
+    {
+      "state": "company",
+      "width": 1280,
+      "serious": [],
+      "all": []
+    },
+    {
+      "state": "newest",
+      "width": 390,
+      "serious": [],
+      "all": []
+    },
+    {
+      "state": "company",
+      "width": 390,
+      "serious": [],
+      "all": []
+    }
+  ]
+}

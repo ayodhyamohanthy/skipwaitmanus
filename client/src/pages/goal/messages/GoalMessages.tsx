@@ -9,12 +9,14 @@ import { Link } from "wouter";
 import { ArrowLeft, CircleAlert, LockKeyhole, Send, UserPlus } from "lucide-react";
 import { DM_REFERRER_ACCEPTANCE_ERROR, parseDmFollowRequired, parseDmSendBlock, type DmFollowRequired, type DmSendBlock } from "@shared/directMessages";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalNextStep, GoalNum, useOnlineStatus } from "@/components/goal";
+import { GoalAppShell, GoalButton, GoalNextStep, GoalNum, useOnlineStatus } from "@/components/goal";
 import { readApiJson } from "@/lib/apiResponse";
 import { DM_SEND_WORKFLOW, beginPendingSend, clearPendingSend, normalizeMessageBody, readPendingSend } from "@/lib/idempotentSend";
+import { ChatMoneyNotice, ChatMoneyReminder } from "@/pages/conversation/ChatMoneyGuard";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type DmThreadSummary = { counterpartUserId: number; counterpartLabel: string; lastMessageBody: string; lastMessageIsMine: boolean; lastMessageAt: string; unreadCount: number };
-type DmThreadMessage = { id: number; body: string; createdAt: string; isMine: boolean };
+type DmThreadMessage = { id: number; body: string; createdAt: string; isMine: boolean; moneyRequest?: true };
 type DmThread = { counterpartUserId: number; counterpartLabel: string; messages: DmThreadMessage[] };
 
 export const GOAL_PAGE = { goalLine: "Your chats." } as const;
@@ -107,6 +109,7 @@ function ChatRow({ item, onOpen }: { item: DmThreadSummary; onOpen: () => void }
 }
 
 export default function GoalMessages() {
+  useGoalPageTitle("messages");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const online = useOnlineStatus();
   const [threads, setThreads] = useState<DmThreadSummary[] | null>(null);
@@ -219,11 +222,15 @@ export default function GoalMessages() {
     finally { inFlightRef.current = false; setSending(false); }
   };
 
-  const shell = (children: React.ReactNode) => (
-    <main data-skipwait-screen="messages" data-goal-page="messages" className="g-scope mx-auto flex w-full max-w-2xl flex-col bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-5 gdesk:py-7">
-      {children}
-    </main>
-  );
+  const shell = (children: React.ReactNode) => {
+    const Content = isSignedIn ? "div" : "main";
+    const content = (
+      <Content data-skipwait-screen="messages" data-goal-page="messages" className="g-scope mx-auto flex w-full max-w-2xl flex-col bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-5 gdesk:py-7">
+        {children}
+      </Content>
+    );
+    return isSignedIn ? <GoalAppShell active="inbox" pageTitle="Messages">{content}</GoalAppShell> : content;
+  };
 
   if (!isSignedIn) {
     return shell(<>
@@ -243,23 +250,27 @@ export default function GoalMessages() {
       {!online ? <OfflineNotice /> : null}
       <ol aria-label="Messages" className="mt-4 grid gap-2 pb-4" data-skipwait-thread="open">
         {thread.messages.map(message => (
-          <li key={message.id} className={`flex ${message.isMine ? "justify-end" : "justify-start"}`}>
+          <li key={message.id} className={`flex flex-col ${message.isMine ? "items-end" : "items-start"}`}>
             <p className={`max-w-[80%] whitespace-pre-wrap break-words rounded-g-tile px-3.5 py-2.5 text-g-body ${message.isMine ? "bg-g-primary text-g-on-primary" : "border border-g-hairline text-g-ink"}`}>
               {message.body}
             </p>
+            {message.moneyRequest && !message.isMine ? <ChatMoneyNotice messageId={message.id} reportedUserId={thread.counterpartUserId} /> : null}
           </li>
         ))}
       </ol>
       {followRule ? <FollowRule rule={followRule} /> : null}
       {threadError ? <p role="alert" className="mb-3 flex items-start gap-2 text-g-meta text-g-crimson"><CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />{threadError}</p> : null}
       {sendBlock ? <AcceptanceRule block={sendBlock} unsent={unsent} /> : (
-        <form className="sticky bottom-0 flex items-center gap-2 border-t border-g-hairline bg-g-canvas pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" onSubmit={event => { event.preventDefault(); void send(); }}>
-          <label className="sr-only" htmlFor="goal-dm-draft">Message</label>
-          <input ref={composerRef} id="goal-dm-draft" value={draft} onChange={event => setDraft(event.target.value)} placeholder="Write a message" maxLength={3000}
-            className="h-12 min-w-0 flex-1 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
-          <GoalButton type="submit" variant="primary" touch="large" aria-label="Send message" busy={sending}
-            disabledReason={!online ? "You're offline" : draft.trim() === "" ? "Write a message first" : undefined}><Send aria-hidden="true" className="size-4" strokeWidth={1.75} /></GoalButton>
-        </form>
+        <>
+          <form className="sticky bottom-0 flex items-center gap-2 border-t border-g-hairline bg-g-canvas pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]" onSubmit={event => { event.preventDefault(); void send(); }}>
+            <label className="sr-only" htmlFor="goal-dm-draft">Message</label>
+            <input ref={composerRef} id="goal-dm-draft" value={draft} onChange={event => setDraft(event.target.value)} placeholder="Write a message" maxLength={3000}
+              className="h-12 min-w-0 flex-1 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
+            <GoalButton type="submit" variant="primary" touch="large" aria-label="Send message" busy={sending}
+              disabledReason={!online ? "You're offline" : draft.trim() === "" ? "Write a message first" : undefined}><Send aria-hidden="true" className="size-4" strokeWidth={1.75} /></GoalButton>
+          </form>
+          <ChatMoneyReminder draft={draft} />
+        </>
       )}
     </>);
   }

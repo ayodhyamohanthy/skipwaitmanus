@@ -56,7 +56,7 @@ export type DeveloperAppScope = (typeof DEVELOPER_APP_SCOPES)[number];
 export const DEVELOPER_APP_REVIEW_SCOPES: readonly string[] = ["asks:send", "profile:read", "credits:spend"];
 
 export type AssistantConnectionStatus = "connected" | "declined" | "expired" | "revoked";
-export type AssistantApprovalKind = "ask_send" | "credit_spend";
+export type AssistantApprovalKind = "ask_send" | "credit_spend" | "checkout_prepare";
 export type AssistantApprovalStatus = "pending" | "approved" | "declined" | "expired";
 export type DeveloperAppStatus = "test" | "in_review" | "live" | "rejected" | "suspended";
 

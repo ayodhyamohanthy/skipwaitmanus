@@ -1,4 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import { SQL, getTableColumns, getTableName, type SQL as SQLQuery } from "drizzle-orm";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import {
@@ -15,7 +21,8 @@ import {
   referralTransitionEvents,
   referrerReviewEmailLinks,
 } from "../drizzle/schema";
-import { claimCompanyReferralRequest, withdrawCompanyReferralRequest, expireStalePendingReferralRequest, getAccessibleReferralAttachment, getUnclaimedCompanyReferralPreview, oneClickReviewReferralRequest, reviewReferralRequest } from "./db";
+import { claimCompanyReferralRequest, withdrawCompanyReferralRequest, expireStalePendingReferralRequest, getAccessibleReferralAttachment, getUnclaimedCompanyReferralPreview, oneClickReviewReferralRequest, reviewReferralRequest, listNotifications } from "./db";
+import { referralDisplayTitle } from "./referralTitle";
 
 /*
  * D-021: a decline by a verified employee reopens the ask for the rest of that
@@ -136,7 +143,10 @@ function fixtureDatabase() {
       for (const [key, value] of Object.entries(projection)) {
         const selectedTable = [...TABLE_BY_NAME.values()].find(table => table === value);
         if (selectedTable) out[key] = structuredClone(combo.find(part => part.table === tableNameOf(selectedTable))?.row ?? null);
-        else out[key] = flat[`${tableNameOf((value as { table: unknown }).table)}.${(value as { name: string }).name}`];
+        else if (value === referralDisplayTitle) {
+          const title = flat["jobs.referralRoleTitle"];
+          out[key] = typeof title === "string" && title.trim() ? title.trim() : flat["jobs.title"];
+        } else out[key] = flat[`${tableNameOf((value as { table: unknown }).table)}.${(value as { name: string }).name}`];
       }
       return out;
     };
@@ -253,7 +263,7 @@ describe("a claimed decline reopens the ask (D-021)", () => {
     expect(rows.referralAvailabilitySlots[0]).toMatchObject({ status: "released", referrerId: 9 });
     // The seeker is told in plain words, in the same transaction as the pass.
     expect(seekerNotice()).toMatchObject({ userId: 7, category: "status", kind: expect.any(String), refId: 501, title: "Update on your referral request — acme.com" });
-    expect(String(seekerNotice().body)).toContain("Your ask is open again to other verified employees at acme.com.");
+    expect(String(seekerNotice().body)).toContain("Your referral request is open again to other verified employees at acme.com.");
     expect(ask().status).not.toBe("declined");
     // One deterministic event records the pass without changing the status.
     const events = rows.referralTransitionEvents.filter(event => event.action === "pass");
@@ -317,7 +327,7 @@ describe("the claimed-review decline is the same pass (D-021)", () => {
     expect(result).toMatchObject({ status: "passed" });
     expect(ask()).toMatchObject({ status: "pending", referrerId: null, referrerMessage: null, revision: 5 });
     expect(rows.referralRequestPasses).toEqual([expect.objectContaining({ referrerId: 9, reason: "Not the team I can help this cycle", reasonCode: null })]);
-    expect(String(seekerNotice().body)).toContain("Your ask is open again to other verified employees at acme.com.");
+    expect(String(seekerNotice().body)).toContain("Your referral request is open again to other verified employees at acme.com.");
     expect(String(seekerNotice().body)).not.toContain("Not the team I can help");
     expect(rows.referralTransitionEvents.some(event => event.resultingStatus === "declined")).toBe(false);
     expect(rows.referralDocumentAccessGrants[0].revokeReason).toBe("passed");
@@ -455,13 +465,13 @@ describe("pickup permanently spends the ask credit", () => {
       await finish(terminal);
       await finish(terminal);
       if (terminal === "withdraw") {
-        expect(String(rows.notifications.at(-1)?.body)).toContain("credit stays spent");
+        expect(String(rows.notifications.at(-1)?.body)).toContain("stays charged");
         expect(rows.referralTransitionEvents.filter(event => event.action === "withdraw")).toHaveLength(1);
       }
       if (terminal === "expiry") {
         expect(ask().status).toBe("closed");
         expect(String(rows.notifications.at(-1)?.body)).not.toContain("No verified employee claimed");
-        expect(String(rows.notifications.at(-1)?.body)).toContain("stays spent");
+        expect(String(rows.notifications.at(-1)?.body)).toContain("stays charged");
       }
       expect(rows.tokenBalances[0].monthlyCreditsRemaining).toBe(2);
       expect(rows.tokenTransactions.filter(row => row.reversesTransactionId != null)).toEqual([]);
@@ -494,11 +504,12 @@ describe("pickup permanently spends the ask credit", () => {
       expect(rows.tokenTransactions).toHaveLength(1);
     });
 
-    it(`still refunds after an unclaimed pass on ${terminal}`, async () => {
+    it(`keeps the charge spent after an unclaimed pass on ${terminal} (D-147)`, async () => {
       await oneClickReviewReferralRequest(9, { requestId: 501, decision: "declined", declineReason: "timing", passReason: "at_capacity" });
       expect(rows.referralTransitionEvents.every(event => event.action !== "claim")).toBe(true);
       await finish(terminal);
-      expect(rows.tokenBalances[0].monthlyCreditsRemaining).toBe(3);
+      expect(rows.tokenBalances[0].monthlyCreditsRemaining).toBe(2);
+      expect(rows.tokenTransactions.filter(row => row.reversesTransactionId != null)).toEqual([]);
     });
 
     it(`honors historical claim evidence on ${terminal} without pretending a claim was executed`, async () => {
@@ -508,4 +519,40 @@ describe("pickup permanently spends the ask credit", () => {
       expect(rows.tokenTransactions.filter(row => row.reversesTransactionId != null)).toEqual([]);
     });
   }
+});
+
+describe("a withdrawn request resolves the referrer's alerts (FIRSTVISIT-inbox-alerts)", () => {
+  beforeEach(() => {
+    ask().referrerId = null;
+    ask().debitTransactionId = null;
+    ask().waitingForCoverage = false;
+    rows.referralDocumentAccessGrants = [];
+    rows.referralAvailabilitySlots = [];
+    rows.referrerReviewEmailLinks = [];
+    rows.notifications = [
+      { id: 1, userId: 9, category: "referral", kind: "ask_new", refId: 501, title: "A private referral request is available", body: "Review it", readAt: null, createdAt: NOW, eventKey: "n1" },
+      { id: 2, userId: 9, category: "referral", kind: "ask_new", refId: 501, title: "Already read", body: "Read", readAt: new Date("2026-10-15T11:00:00.000Z"), createdAt: NOW, eventKey: "n2" },
+      { id: 3, userId: 9, category: "referral", kind: "ask_new", refId: 502, title: "Another request", body: "Still open", readAt: null, createdAt: NOW, eventKey: "n3" },
+      { id: 4, userId: 7, category: "status", kind: "ask_update", refId: 501, title: "Seeker notice", body: "Yours", readAt: null, createdAt: NOW, eventKey: "n4" },
+    ];
+    sequence.notifications = 10;
+  });
+
+  it("marks the referrer's alerts for the withdrawn request read, leaving other requests and the seeker's own alert alone", async () => {
+    await withdrawCompanyReferralRequest(7, 501);
+    expect(ask().status).toBe("withdrawn");
+    expect(rows.notifications.find(row => row.id === 1)?.readAt).toBeInstanceOf(Date);
+    expect(rows.notifications.find(row => row.id === 2)?.readAt).toEqual(new Date("2026-10-15T11:00:00.000Z"));
+    expect(rows.notifications.find(row => row.id === 3)?.readAt).toBeNull();
+    expect(rows.notifications.find(row => row.id === 4)?.readAt).toBeNull();
+  });
+
+  it("marks a referrer's alert as a withdrawn-request state for the reader, never the seeker's own notice", async () => {
+    ask().status = "withdrawn";
+    const referrerAlerts = await listNotifications(9);
+    expect(referrerAlerts.find(row => row.id === 1)).toMatchObject({ requestWithdrawn: true });
+    expect(referrerAlerts.find(row => row.id === 3)).toMatchObject({ requestWithdrawn: false });
+    const seekerAlerts = await listNotifications(7);
+    expect(seekerAlerts.find(row => row.id === 4)).toMatchObject({ requestWithdrawn: false });
+  });
 });

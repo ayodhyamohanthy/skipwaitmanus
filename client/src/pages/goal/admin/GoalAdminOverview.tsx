@@ -1,6 +1,5 @@
 // Goal /admin (D-048-p3-admin): "See what needs a decision." with the oldest
-// open case as the one next step. Same reads as the kit overview through the
-// read-only admin API module; status is dot + text with tokens.
+// open case as the one next step. Operations reports load independently.
 import { useQuery } from "@tanstack/react-query";
 import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
@@ -11,9 +10,12 @@ import { ADMIN_ACCESS_MESSAGE, AdminAccessError, adminKeys, adminRequest, adminR
 import { caseAge, companyCase, enrollmentCase, reportCase, type ReviewCase } from "@/components/admin/reviewCases";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { UnlistedDemandView } from "@/components/admin/UnlistedDemandView";
+import { DiscoveredCompaniesView } from "@/components/admin/DiscoveredCompaniesView";
+import { GoalJobsCoverage } from "../admin-ops/GoalJobsCoverage";
 import { AdminGoalFrame, AdminGoalHeading } from "./AdminGoalFrame";
 import { AdminSupportSignals } from "./AdminSupportSignals";
 import { adminTabFor, plural } from "./adminGoalCopy";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "See what needs a decision." } as const;
 const BODY = "Reports, referrer enrollments and company suggestions that are still open, oldest first.";
@@ -33,6 +35,7 @@ function CountLine({ label, count, detail }: { label: string; count: number; det
 }
 
 export default function GoalAdminOverview() {
+  useGoalPageTitle("adminOverview");
   const { isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const health = useQuery({ queryKey: adminKeys.flowHealth, enabled: Boolean(isSignedIn), retry: adminRetry, queryFn: async () => (await adminRequest("/api/admin/flow-health", flowHealthSchema, fetchToken, "We could not load operations")).health });
@@ -72,10 +75,13 @@ export default function GoalAdminOverview() {
   const retry = () => { for (const query of failed) void query.refetch(); };
 
   const openEnrollments = (enrollments.data ?? []).filter(item => OPEN_ENROLLMENT_STATUSES.has(item.status));
-  const openReports = (reports.data ?? []).filter(item => !TERMINAL_CASE_STATUSES.has(item.status));
+  // D-535/D-393: the fixed QA demo accounts' sandbox rows stay in the review queue, never in real totals.
+  const realReports = (reports.data ?? []).filter(item => !item.sandbox);
+  const realSuggestions = (suggestions.data ?? []).filter(item => !item.sandbox);
+  const openReports = realReports.filter(item => !TERMINAL_CASE_STATUSES.has(item.status));
   const urgent = openReports.filter(item => item.urgent).length;
-  const openSuggestions = (suggestions.data ?? []).filter(item => !TERMINAL_CASE_STATUSES.has(item.status));
-  const oldest = oldestOpenCase([...(reports.data ?? []).map(reportCase), ...(enrollments.data ?? []).map(enrollmentCase), ...(suggestions.data ?? []).map(companyCase)]);
+  const openSuggestions = realSuggestions.filter(item => !TERMINAL_CASE_STATUSES.has(item.status));
+  const oldest = oldestOpenCase([...realReports.map(reportCase), ...(enrollments.data ?? []).map(enrollmentCase), ...realSuggestions.map(companyCase)]);
   const funnel = health.data?.funnel;
 
   return (
@@ -104,6 +110,8 @@ export default function GoalAdminOverview() {
         </div>
       ) : null}
       <UnlistedDemandView />
+      <DiscoveredCompaniesView />
+      <GoalJobsCoverage />
       <AdminSupportSignals />
     </AdminGoalFrame>
   );

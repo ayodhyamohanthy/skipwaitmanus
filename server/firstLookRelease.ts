@@ -21,6 +21,16 @@ export const FIRST_LOOK_RELEASE_BATCH = 200;
 
 export type LapsedFirstLook = { id: number };
 
+/**
+ * D-517 (4): a request written through a post with rules stays with that post's
+ * poster and is never released to colleagues. The request stores the rules
+ * version the seeker answered; the post stores its rules version. Either mark
+ * makes the request poster-only, so the sweep skips it.
+ */
+export function isRulesRequest(askRulesVersion?: string | null): boolean {
+  return typeof askRulesVersion === "string" && askRulesVersion.trim().length > 0;
+}
+
 export type FirstLookReleaseDeps = {
   listLapsed: (now: Date, limit: number) => Promise<LapsedFirstLook[]>;
   release: (requestId: number, nowMs: number) => Promise<{ released: boolean }>;
@@ -47,6 +57,8 @@ export async function listLapsedFirstLooks(now: Date, limit: number): Promise<La
       isNull(referralRequests.referrerId),
       isNotNull(referralRequests.firstLookReferrerId),
       lte(referralRequests.firstLookUntil, now),
+      // D-517 (4): a request that answered a post's rules stays with the poster and is never released to colleagues.
+      isNull(referralRequests.askRulesVersion),
       ...firstLookShelfLifeCondition(now),
     ))
     .orderBy(asc(referralRequests.firstLookUntil), asc(referralRequests.id))

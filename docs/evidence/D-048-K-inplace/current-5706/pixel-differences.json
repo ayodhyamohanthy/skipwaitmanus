@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "task": "D-048-K-inplace",
+  "captureManifest": "capture.json",
+  "parityManifest": "parity.json",
+  "summary": {
+    "captures": 48,
+    "pairs": 24,
+    "textAndAPICountsEqualPairs": 24,
+    "apiSequenceEqualPairs": 18,
+    "pngByteIdenticalPairs": 20,
+    "mobilePairs": 12,
+    "mobilePNGByteIdenticalPairs": 12,
+    "horizontalOverflowCaptures": 0,
+    "pageErrors": 0,
+    "unmatchedAPIRequests": 0,
+    "productionRequests": 0
+  },
+  "method": "Decode non-interlaced 8-bit PNG channels without resizing, registration or perceptual threshold; count a pixel when any decoded channel differs. Bounds are inclusive, zero-based image pixels. Exact measurements were recomputed against actual PNGs by the evidence worker.",
+  "maxChannelValue": 255,
+  "nonidenticalPairs": [
+    {
+      "name": "requests-populated",
+      "viewportWidth": 1280,
+      "imageWidth": 1280,
+      "imageHeight": 900,
+      "differingPixels": 12,
+      "totalPixels": 1152000,
+      "differenceFraction": 1.0416666666666666e-05,
+      "bounds": {
+        "minX": 1111,
+        "minY": 14,
+        "maxX": 1223,
+        "maxY": 43
+      },
+      "maxChannelDelta": 1,
+      "before": "before/requests-populated-1280.png",
+      "after": "after/requests-populated-1280.png",
+      "beforeSHA256": "edcf55049e16f2ff4cdf4768479e57e6bccecc615a584ba444ee69df88bd74e5",
+      "afterSHA256": "f2176ab629a15abd1800f9482c01cb9b4b18e14f7182c51bc84c75141926984a"
+    },
+    {
+      "name": "requests-empty",
+      "viewportWidth": 1280,
+      "imageWidth": 1280,
+      "imageHeight": 900,
+      "differingPixels": 12,
+      "totalPixels": 1152000,
+      "differenceFraction": 1.0416666666666666e-05,
+      "bounds": {
+        "minX": 1111,
+        "minY": 14,
+        "maxX": 1223,
+        "maxY": 43
+      },
+      "maxChannelDelta": 1,
+      "before": "before/requests-empty-1280.png",
+      "after": "after/requests-empty-1280.png",
+      "beforeSHA256": "617e49d88791ad630011d9c49f74f11f2450ec689ceb9fe2ac8b674a15b10cf9",
+      "afterSHA256": "f878fbad0b97a94b02dbcdd604099325ccced6af8e4d271dc2668ee269703b44"
+    },
+    {
+      "name": "requests-error",
+      "viewportWidth": 1280,
+      "imageWidth": 1280,
+      "imageHeight": 900,
+      "differingPixels": 12,
+      "totalPixels": 1152000,
+      "differenceFraction": 1.0416666666666666e-05,
+      "bounds": {
+        "minX": 1111,
+        "minY": 14,
+        "maxX": 1223,
+        "maxY": 43
+      },
+      "maxChannelDelta": 1,
+      "before": "before/requests-error-1280.png",
+      "after": "after/requests-error-1280.png",
+      "beforeSHA256": "d76f6c7dd44a3d8b3b822010a2fcbb737efda8c287a834340f83d8d4628c6ae8",
+      "afterSHA256": "3691651d878dec0428a1936db38075324f63c9012844740dae709572ccf3dd85"
+    },
+    {
+      "name": "conversation-seeker-pending",
+      "viewportWidth": 1280,
+      "imageWidth": 1280,
+      "imageHeight": 900,
+      "differingPixels": 12,
+      "totalPixels": 1152000,
+      "differenceFraction": 1.0416666666666666e-05,
+      "bounds": {
+        "minX": 1111,
+        "minY": 14,
+        "maxX": 1223,
+        "maxY": 43
+      },
+      "maxChannelDelta": 1,
+      "before": "before/conversation-seeker-pending-1280.png",
+      "after": "after/conversation-seeker-pending-1280.png",
+      "beforeSHA256": "6dce3ae6753d8c1dfaeff18ecff61f896190a42c4b877aaa8e27f3d92240c2ac",
+      "afterSHA256": "76e61dba8f42852ccff2f3ac1f39162c7d112265ca96f02e4e774e90f7143c26"
+    }
+  ],
+  "qualification": "20/24 PNG-byte-identical pairs, not 24/24. The four desktop pairs each differ at 12 pixels by at most 1/255; no cause or universal visual identity is inferred. All 12 mobile pairs are PNG-byte-identical."
+}

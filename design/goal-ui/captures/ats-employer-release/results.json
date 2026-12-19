@@ -1,0 +1,336 @@
+{
+  "ranAt": "2026-12-19T03:26:21.356Z",
+  "environment": "real built server + real MySQL 8 + real built client; Greenhouse/Ashby provider HTTP answered by the local proof simulator",
+  "expectedProbesAudited": [
+    "404 GET /api/giving-card/request/1",
+    "404 GET /api/company-referrals/1/outcomes",
+    "404 GET /api/company-referrals/1/preview",
+    "404 GET /api/company-referrals/1/outcomes",
+    "404 GET /api/giving-card/request/1",
+    "404 GET /api/company-referrals/1/outcomes",
+    "404 GET /api/giving-card/request/2",
+    "404 GET /api/company-referrals/2/outcomes",
+    "404 GET /api/company-referrals/3/preview",
+    "404 GET /api/company-referrals/3/outcomes",
+    "404 GET /api/giving-card/request/3",
+    "404 GET /api/company-referrals/3/outcomes",
+    "404 GET /api/company-referrals/4/preview",
+    "404 GET /api/company-referrals/4/outcomes",
+    "404 GET /api/giving-card/request/4",
+    "404 GET /api/company-referrals/4/outcomes",
+    "404 GET /api/company-referrals/5/preview",
+    "404 GET /api/company-referrals/5/outcomes",
+    "404 GET /api/giving-card/request/5",
+    "404 GET /api/company-referrals/5/outcomes",
+    "404 GET /api/company-referrals/6/preview",
+    "404 GET /api/company-referrals/6/outcomes",
+    "404 GET /api/giving-card/request/6",
+    "404 GET /api/company-referrals/6/outcomes",
+    "404 GET /api/company-referrals/7/preview",
+    "404 GET /api/company-referrals/7/outcomes",
+    "404 GET /api/company-referrals/8/preview",
+    "404 GET /api/company-referrals/8/outcomes",
+    "404 GET /api/company-referrals/9/outcomes",
+    "404 GET /api/giving-card/request/9",
+    "404 GET /api/company-referrals/9/preview",
+    "404 GET /api/company-referrals/9/outcomes",
+    "404 GET /api/giving-card/request/9",
+    "404 GET /api/company-referrals/9/outcomes",
+    "404 GET /api/giving-card/request/10",
+    "404 GET /api/company-referrals/10/outcomes",
+    "404 GET /api/company-referrals/11/preview",
+    "404 GET /api/company-referrals/11/outcomes",
+    "404 GET /api/giving-card/request/11",
+    "404 GET /api/company-referrals/11/outcomes",
+    "404 GET /api/company-referrals/12/preview",
+    "404 GET /api/company-referrals/12/outcomes",
+    "404 GET /api/giving-card/request/12",
+    "404 GET /api/company-referrals/12/outcomes",
+    "404 GET /api/company-referrals/13/preview",
+    "404 GET /api/company-referrals/13/outcomes",
+    "404 GET /api/giving-card/request/13",
+    "404 GET /api/company-referrals/13/outcomes",
+    "404 GET /api/company-referrals/14/preview",
+    "404 GET /api/company-referrals/14/outcomes",
+    "404 GET /api/giving-card/request/14",
+    "404 GET /api/company-referrals/14/outcomes",
+    "404 GET /api/company-referrals/15/preview",
+    "404 GET /api/company-referrals/15/outcomes",
+    "404 GET /api/company-referrals/16/preview",
+    "404 GET /api/company-referrals/16/outcomes"
+  ],
+  "states": [
+    {
+      "state": "seeker-awaiting-consent",
+      "width": 1280,
+      "file": "seeker-awaiting-consent-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-consented",
+      "width": 1280,
+      "file": "seeker-consented-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-ready-to-send",
+      "width": 1280,
+      "file": "referrer-ready-to-send-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-sent-to-ats",
+      "width": 1280,
+      "file": "referrer-sent-to-ats-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-sent-to-ats",
+      "width": 1280,
+      "file": "seeker-sent-to-ats-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-withdrawn",
+      "width": 1280,
+      "file": "seeker-withdrawn-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-failed",
+      "width": 1280,
+      "file": "referrer-failed-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-failed",
+      "width": 1280,
+      "file": "seeker-failed-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-reconcile-pending",
+      "width": 1280,
+      "file": "referrer-reconcile-pending-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-reconcile-pending",
+      "width": 1280,
+      "file": "seeker-reconcile-pending-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-ashby-ready-to-send",
+      "width": 1280,
+      "file": "referrer-ashby-ready-to-send-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-ashby-sent-to-ats",
+      "width": 1280,
+      "file": "referrer-ashby-sent-to-ats-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-ashby-sent-to-ats",
+      "width": 1280,
+      "file": "seeker-ashby-sent-to-ats-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-not-connected",
+      "width": 1280,
+      "file": "referrer-not-connected-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-not-connected",
+      "width": 1280,
+      "file": "seeker-not-connected-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-unsupported-provider",
+      "width": 1280,
+      "file": "referrer-unsupported-provider-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-referrer-not-matched",
+      "width": 1280,
+      "file": "referrer-referrer-not-matched-1280.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-awaiting-consent",
+      "width": 390,
+      "file": "seeker-awaiting-consent-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-consented",
+      "width": 390,
+      "file": "seeker-consented-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-ready-to-send",
+      "width": 390,
+      "file": "referrer-ready-to-send-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-sent-to-ats",
+      "width": 390,
+      "file": "referrer-sent-to-ats-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-sent-to-ats",
+      "width": 390,
+      "file": "seeker-sent-to-ats-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-withdrawn",
+      "width": 390,
+      "file": "seeker-withdrawn-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-failed",
+      "width": 390,
+      "file": "referrer-failed-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-failed",
+      "width": 390,
+      "file": "seeker-failed-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-reconcile-pending",
+      "width": 390,
+      "file": "referrer-reconcile-pending-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-reconcile-pending",
+      "width": 390,
+      "file": "seeker-reconcile-pending-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-ashby-ready-to-send",
+      "width": 390,
+      "file": "referrer-ashby-ready-to-send-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-ashby-sent-to-ats",
+      "width": 390,
+      "file": "referrer-ashby-sent-to-ats-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-ashby-sent-to-ats",
+      "width": 390,
+      "file": "seeker-ashby-sent-to-ats-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-not-connected",
+      "width": 390,
+      "file": "referrer-not-connected-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-not-connected",
+      "width": 390,
+      "file": "seeker-not-connected-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-unsupported-provider",
+      "width": 390,
+      "file": "referrer-unsupported-provider-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-referrer-not-matched",
+      "width": 390,
+      "file": "referrer-referrer-not-matched-390.png",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    }
+  ]
+}

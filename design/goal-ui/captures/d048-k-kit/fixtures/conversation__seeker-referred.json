@@ -1,0 +1,65 @@
+{
+  "signedIn": {
+    "id": 12,
+    "name": "Asha R.",
+    "email": "asha.r@example.com",
+    "role": "user"
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/company-referrals/mine",
+      "status": 200,
+      "body": {
+        "requests": [
+          {
+            "id": 601,
+            "title": "Product Designer",
+            "pitch": "I've led two end-to-end redesigns for enterprise workflow products and would value an honest fit check for this role.",
+            "targetRoleUrl": "https://careers.example.com/jobs/product-designer",
+            "companyDomain": "example.com",
+            "jobFunction": "Design",
+            "compensation": null,
+            "status": "intro_made",
+            "referrerId": 77,
+            "referrerName": "Priya N.",
+            "referrerTitle": "Staff Designer",
+            "waitingForCoverage": false,
+            "referrerMessage": null,
+            "createdAt": "2026-10-01T17:00:00.000Z",
+            "updatedAt": "2026-10-06T17:00:00.000Z",
+            "attachmentCount": 1,
+            "queueStatus": null,
+            "unreadMessageCount": 0,
+            "companyName": "Example Co",
+            "companyInitials": "E"
+          }
+        ],
+        "expiredRequestIds": []
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/company-referrals/601/conversation",
+      "status": 200,
+      "body": {
+        "messages": [],
+        "canMessage": true
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications",
+      "status": 200,
+      "body": {
+        "notifications": [],
+        "unreadCount": 0
+      }
+    }
+  ],
+  "actions": [
+    {
+      "waitFor": "text=Mark Interviewing"
+    }
+  ]
+}

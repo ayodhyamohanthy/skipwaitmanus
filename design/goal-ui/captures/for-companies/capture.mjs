@@ -37,26 +37,13 @@ const SAMPLE_COMPANIES = [
   makeCompany("figma", "Figma"),
 ];
 
+// FIRSTVISIT-employer-brands §2.17 (D-323): the page shows one neutral
+// company-pages note; it never lists the sample directory brands.
 const scenarios = [
   {
     name: "default",
     companies: SAMPLE_COMPANIES,
-    waitFor: "text=Quillmint",
-  },
-  {
-    name: "empty",
-    companies: [],
-    waitFor: '[data-testid="goal-empty-state"]',
-  },
-  {
-    name: "error",
-    error: true,
-    waitFor: '[data-testid="goal-error-state"]',
-  },
-  {
-    name: "loading",
-    hang: true,
-    waitFor: '[data-testid="goal-skeleton-rows"]',
+    waitFor: 'h2:has-text("Company pages")',
   },
 ];
 
@@ -162,6 +149,10 @@ try {
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       );
+      const sampleBrandsShown = await page.evaluate(
+        names => names.filter(name => (document.body.innerText || "").includes(name)),
+        SAMPLE_COMPANIES.map(company => company.name)
+      );
       const file = `${scenario.name}-${viewport.width}.png`;
       const outPath = path.join(here, file);
       await page.screenshot({ path: outPath, fullPage: true });
@@ -172,6 +163,7 @@ try {
         route: "/for-companies",
         viewport: { width: viewport.width, height: viewport.height },
         horizontalOverflowPx: overflow,
+        sampleBrandsShown,
         errors,
         warnings,
       });

@@ -27,7 +27,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); go.mockClear(); });
 describe("EmailReviewAction decision safety", () => {
   it("opens through GET and requires the official-process confirmation before accepting", async () => {
     const fetchMock = vi.fn(async (input: string, init?: RequestInit) => String(input).endsWith("/decision")
-      ? ok({ status: "approved" })
+      ? ok({ status: "approved", vouchBasis: "known_work", replayed: false })
       : ok({ review: { ready: true } }));
     vi.stubGlobal("fetch", fetchMock);
     const { container } = render(<EmailReviewAction />);
@@ -42,13 +42,15 @@ describe("EmailReviewAction decision safety", () => {
     fireEvent.click(accept);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByLabelText(/I’ll refer only through my company’s official process/));
+    expect(screen.getByRole("button", { name: "Accept & connect" }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
     fireEvent.click(screen.getByRole("button", { name: "Accept & connect" }));
 
     expect(await screen.findByText("Request accepted.")).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
       method: "POST",
-      body: JSON.stringify({ decision: "approved", ethicsConfirmed: true }),
+      body: JSON.stringify({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" }),
     });
     fireEvent.click(screen.getByRole("button", { name: "Open My Company Inbox" }));
     expect(go).toHaveBeenCalledWith("/inbox");

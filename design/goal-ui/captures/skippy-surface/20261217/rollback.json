@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-17T03:08:39.702Z",
+  "base": "http://127.0.0.1:3211",
+  "results": [
+    {
+      "name": "rollback dev-auth sign-in",
+      "ok": true
+    },
+    {
+      "name": "flag off: /api/skippie/access answers available false",
+      "ok": true,
+      "detail": "{\"available\":false}"
+    },
+    {
+      "name": "flag off: /explore shows no Skippy link (D-153)",
+      "ok": true,
+      "detail": "count=0"
+    },
+    {
+      "name": "flag off: account menu shows no Skippy item",
+      "ok": true,
+      "detail": "count=0"
+    }
+  ]
+}

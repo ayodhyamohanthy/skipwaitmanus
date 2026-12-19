@@ -1,0 +1,747 @@
+{
+  "method": "Paired cold slow-4G A/B on one local production build (Brotli quality 5, 700ms API fixtures, fresh fictional links), landing fallback vs bare shell with route lazy-page preloads and landing headline fonts stripped. LCP and first usable control in main measured separately; budgets LCP <= 4000ms, control <= 5000ms.",
+  "routes": {
+    "fast": {
+      "reproduced": "RED at landing; GREEN with shell",
+      "summary": {
+        "390": {
+          "landing": {
+            "samples": 3,
+            "green": 0,
+            "lcpMs": [
+              4120,
+              4076,
+              4080
+            ],
+            "meanLcpMs": 4092,
+            "controlMs": [
+              4131,
+              4088,
+              4092
+            ],
+            "meanControlMs": 4104
+          },
+          "shell": {
+            "samples": 3,
+            "green": 3,
+            "lcpMs": [
+              3896,
+              3888,
+              3896
+            ],
+            "meanLcpMs": 3893,
+            "controlMs": [
+              3912,
+              3906,
+              3904
+            ],
+            "meanControlMs": 3907
+          }
+        },
+        "1280": {
+          "landing": {
+            "samples": 2,
+            "green": 1,
+            "lcpMs": [
+              4020,
+              4000
+            ],
+            "meanLcpMs": 4010,
+            "controlMs": [
+              4052,
+              3999
+            ],
+            "meanControlMs": 4026
+          },
+          "shell": {
+            "samples": 2,
+            "green": 2,
+            "lcpMs": [
+              3824,
+              3816
+            ],
+            "meanLcpMs": 3820,
+            "controlMs": [
+              3839,
+              3822
+            ],
+            "meanControlMs": 3831
+          }
+        }
+      },
+      "samples": [
+        {
+          "phase": "landing",
+          "width": 390,
+          "sample": 1,
+          "lcpMs": 4120,
+          "headingMs": 4131,
+          "controlMs": 4131,
+          "verdict": "RED",
+          "fails": [
+            "LCP 4120 ms exceeds 4000 ms"
+          ]
+        },
+        {
+          "phase": "shell",
+          "width": 390,
+          "sample": 1,
+          "lcpMs": 3896,
+          "headingMs": 3912,
+          "controlMs": 3912,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 390,
+          "sample": 2,
+          "lcpMs": 4076,
+          "headingMs": 4088,
+          "controlMs": 4088,
+          "verdict": "RED",
+          "fails": [
+            "LCP 4076 ms exceeds 4000 ms"
+          ]
+        },
+        {
+          "phase": "shell",
+          "width": 390,
+          "sample": 2,
+          "lcpMs": 3888,
+          "headingMs": 3906,
+          "controlMs": 3906,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 390,
+          "sample": 3,
+          "lcpMs": 4080,
+          "headingMs": 4093,
+          "controlMs": 4092,
+          "verdict": "RED",
+          "fails": [
+            "LCP 4080 ms exceeds 4000 ms"
+          ]
+        },
+        {
+          "phase": "shell",
+          "width": 390,
+          "sample": 3,
+          "lcpMs": 3896,
+          "headingMs": 3905,
+          "controlMs": 3904,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 1280,
+          "sample": 1,
+          "lcpMs": 4020,
+          "headingMs": 4052,
+          "controlMs": 4052,
+          "verdict": "RED",
+          "fails": [
+            "LCP 4020 ms exceeds 4000 ms"
+          ]
+        },
+        {
+          "phase": "shell",
+          "width": 1280,
+          "sample": 1,
+          "lcpMs": 3824,
+          "headingMs": 3839,
+          "controlMs": 3839,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 1280,
+          "sample": 2,
+          "lcpMs": 4000,
+          "headingMs": 4000,
+          "controlMs": 3999,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "shell",
+          "width": 1280,
+          "sample": 2,
+          "lcpMs": 3816,
+          "headingMs": 3822,
+          "controlMs": 3822,
+          "verdict": "GREEN",
+          "fails": []
+        }
+      ]
+    },
+    "refer": {
+      "reproduced": "RED at landing; GREEN with shell",
+      "summary": {
+        "390": {
+          "landing": {
+            "samples": 3,
+            "green": 0,
+            "lcpMs": [
+              4068,
+              4088,
+              4084
+            ],
+            "meanLcpMs": 4080,
+            "controlMs": [
+              4081,
+              4103,
+              4113
+            ],
+            "meanControlMs": 4099
+          },
+          "shell": {
+            "samples": 3,
+            "green": 3,
+            "lcpMs": [
+              3888,
+              3904,
+              3904
+            ],
+            "meanLcpMs": 3899,
+            "controlMs": [
+              3908,
+              3915,
+              3922
+            ],
+            "meanControlMs": 3915
+          }
+        },
+        "1280": {
+          "landing": {
+            "samples": 2,
+            "green": 0,
+            "lcpMs": [
+              4016,
+              4048
+            ],
+            "meanLcpMs": 4032,
+            "controlMs": [
+              4013,
+              4044
+            ],
+            "meanControlMs": 4029
+          },
+          "shell": {
+            "samples": 2,
+            "green": 2,
+            "lcpMs": [
+              3828,
+              3836
+            ],
+            "meanLcpMs": 3832,
+            "controlMs": [
+              3839,
+              3844
+            ],
+            "meanControlMs": 3842
+          }
+        }
+      },
+      "samples": [
+        {
+          "phase": "landing",
+          "width": 390,
+          "sample": 1,
+          "lcpMs": 4068,
+          "headingMs": 4081,
+          "controlMs": 4081,
+          "verdict": "RED",
+          "fails": [
+            "LCP 4068 ms exceeds 4000 ms"
+          ]
+        },
+        {
+          "phase": "shell",
+          "width": 390,
+          "sample": 1,
+          "lcpMs": 3888,
+          "headingMs": 3908,
+          "controlMs": 3908,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 390,
+          "sample": 2,
+          "lcpMs": 4088,
+          "headingMs": 4103,
+          "controlMs": 4103,
+          "verdict": "RED",
+          "fails": [
+            "LCP 4088 ms exceeds 4000 ms"
+          ]
+        },
+        {
+          "phase": "shell",
+          "width": 390,
+          "sample": 2,
+          "lcpMs": 3904,
+          "headingMs": 3915,
+          "controlMs": 3915,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 390,
+          "sample": 3,
+          "lcpMs": 4084,
+          "headingMs": 4114,
+          "controlMs": 4113,
+          "verdict": "RED",
+          "fails": [
+            "LCP 4084 ms exceeds 4000 ms"
+          ]
+        },
+        {
+          "phase": "shell",
+          "width": 390,
+          "sample": 3,
+          "lcpMs": 3904,
+          "headingMs": 3922,
+          "controlMs": 3922,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 1280,
+          "sample": 1,
+          "lcpMs": 4016,
+          "headingMs": 4014,
+          "controlMs": 4013,
+          "verdict": "RED",
+          "fails": [
+            "LCP 4016 ms exceeds 4000 ms"
+          ]
+        },
+        {
+          "phase": "shell",
+          "width": 1280,
+          "sample": 1,
+          "lcpMs": 3828,
+          "headingMs": 3839,
+          "controlMs": 3839,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 1280,
+          "sample": 2,
+          "lcpMs": 4048,
+          "headingMs": 4044,
+          "controlMs": 4044,
+          "verdict": "RED",
+          "fails": [
+            "LCP 4048 ms exceeds 4000 ms"
+          ]
+        },
+        {
+          "phase": "shell",
+          "width": 1280,
+          "sample": 2,
+          "lcpMs": 3836,
+          "headingMs": 3845,
+          "controlMs": 3844,
+          "verdict": "GREEN",
+          "fails": []
+        }
+      ]
+    },
+    "share-card": {
+      "reproduced": "RED at landing; GREEN with shell",
+      "summary": {
+        "390": {
+          "landing": {
+            "samples": 3,
+            "green": 0,
+            "lcpMs": [
+              4092,
+              4096,
+              4060
+            ],
+            "meanLcpMs": 4083,
+            "controlMs": [
+              4107,
+              4112,
+              4083
+            ],
+            "meanControlMs": 4101
+          },
+          "shell": {
+            "samples": 3,
+            "green": 3,
+            "lcpMs": [
+              3868,
+              3876,
+              3864
+            ],
+            "meanLcpMs": 3869,
+            "controlMs": [
+              3879,
+              3888,
+              3881
+            ],
+            "meanControlMs": 3883
+          }
+        },
+        "1280": {
+          "landing": {
+            "samples": 2,
+            "green": 1,
+            "lcpMs": [
+              4016,
+              3992
+            ],
+            "meanLcpMs": 4004,
+            "controlMs": [
+              4026,
+              4000
+            ],
+            "meanControlMs": 4013
+          },
+          "shell": {
+            "samples": 2,
+            "green": 2,
+            "lcpMs": [
+              3792,
+              3784
+            ],
+            "meanLcpMs": 3788,
+            "controlMs": [
+              3807,
+              3795
+            ],
+            "meanControlMs": 3801
+          }
+        }
+      },
+      "samples": [
+        {
+          "phase": "landing",
+          "width": 390,
+          "sample": 1,
+          "lcpMs": 4092,
+          "headingMs": 4107,
+          "controlMs": 4107,
+          "verdict": "RED",
+          "fails": [
+            "LCP 4092 ms exceeds 4000 ms"
+          ]
+        },
+        {
+          "phase": "shell",
+          "width": 390,
+          "sample": 1,
+          "lcpMs": 3868,
+          "headingMs": 3879,
+          "controlMs": 3879,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 390,
+          "sample": 2,
+          "lcpMs": 4096,
+          "headingMs": 4112,
+          "controlMs": 4112,
+          "verdict": "RED",
+          "fails": [
+            "LCP 4096 ms exceeds 4000 ms"
+          ]
+        },
+        {
+          "phase": "shell",
+          "width": 390,
+          "sample": 2,
+          "lcpMs": 3876,
+          "headingMs": 3888,
+          "controlMs": 3888,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 390,
+          "sample": 3,
+          "lcpMs": 4060,
+          "headingMs": 4083,
+          "controlMs": 4083,
+          "verdict": "RED",
+          "fails": [
+            "LCP 4060 ms exceeds 4000 ms"
+          ]
+        },
+        {
+          "phase": "shell",
+          "width": 390,
+          "sample": 3,
+          "lcpMs": 3864,
+          "headingMs": 3881,
+          "controlMs": 3881,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 1280,
+          "sample": 1,
+          "lcpMs": 4016,
+          "headingMs": 4026,
+          "controlMs": 4026,
+          "verdict": "RED",
+          "fails": [
+            "LCP 4016 ms exceeds 4000 ms"
+          ]
+        },
+        {
+          "phase": "shell",
+          "width": 1280,
+          "sample": 1,
+          "lcpMs": 3792,
+          "headingMs": 3807,
+          "controlMs": 3807,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 1280,
+          "sample": 2,
+          "lcpMs": 3992,
+          "headingMs": 4000,
+          "controlMs": 4000,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "shell",
+          "width": 1280,
+          "sample": 2,
+          "lcpMs": 3784,
+          "headingMs": 3795,
+          "controlMs": 3795,
+          "verdict": "GREEN",
+          "fails": []
+        }
+      ]
+    },
+    "r": {
+      "reproduced": "no (GREEN at landing; no code change)",
+      "summary": {
+        "390": {
+          "landing": {
+            "samples": 1,
+            "green": 1,
+            "lcpMs": [
+              3172
+            ],
+            "meanLcpMs": 3172,
+            "controlMs": [
+              3167
+            ],
+            "meanControlMs": 3167
+          },
+          "shell": {
+            "samples": 1,
+            "green": 1,
+            "lcpMs": [
+              3184
+            ],
+            "meanLcpMs": 3184,
+            "controlMs": [
+              3218
+            ],
+            "meanControlMs": 3218
+          }
+        },
+        "1280": {
+          "landing": {
+            "samples": 1,
+            "green": 1,
+            "lcpMs": [
+              3220
+            ],
+            "meanLcpMs": 3220,
+            "controlMs": [
+              3240
+            ],
+            "meanControlMs": 3240
+          },
+          "shell": {
+            "samples": 1,
+            "green": 1,
+            "lcpMs": [
+              3092
+            ],
+            "meanLcpMs": 3092,
+            "controlMs": [
+              3117
+            ],
+            "meanControlMs": 3117
+          }
+        }
+      },
+      "samples": [
+        {
+          "phase": "landing",
+          "width": 390,
+          "sample": 1,
+          "lcpMs": 3172,
+          "headingMs": 3167,
+          "controlMs": 3167,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "shell",
+          "width": 390,
+          "sample": 1,
+          "lcpMs": 3184,
+          "headingMs": 3218,
+          "controlMs": 3218,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 1280,
+          "sample": 1,
+          "lcpMs": 3220,
+          "headingMs": 3240,
+          "controlMs": 3240,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "shell",
+          "width": 1280,
+          "sample": 1,
+          "lcpMs": 3092,
+          "headingMs": 3117,
+          "controlMs": 3117,
+          "verdict": "GREEN",
+          "fails": []
+        }
+      ]
+    },
+    "appeal": {
+      "reproduced": "no (GREEN at landing; no code change)",
+      "summary": {
+        "390": {
+          "landing": {
+            "samples": 1,
+            "green": 1,
+            "lcpMs": [
+              3820
+            ],
+            "meanLcpMs": 3820,
+            "controlMs": [
+              3108
+            ],
+            "meanControlMs": 3108
+          },
+          "shell": {
+            "samples": 1,
+            "green": 1,
+            "lcpMs": [
+              3852
+            ],
+            "meanLcpMs": 3852,
+            "controlMs": [
+              3144
+            ],
+            "meanControlMs": 3144
+          }
+        },
+        "1280": {
+          "landing": {
+            "samples": 1,
+            "green": 1,
+            "lcpMs": [
+              3724
+            ],
+            "meanLcpMs": 3724,
+            "controlMs": [
+              3069
+            ],
+            "meanControlMs": 3069
+          },
+          "shell": {
+            "samples": 1,
+            "green": 1,
+            "lcpMs": [
+              3764
+            ],
+            "meanLcpMs": 3764,
+            "controlMs": [
+              3060
+            ],
+            "meanControlMs": 3060
+          }
+        }
+      },
+      "samples": [
+        {
+          "phase": "landing",
+          "width": 390,
+          "sample": 1,
+          "lcpMs": 3820,
+          "headingMs": 3108,
+          "controlMs": 3108,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "shell",
+          "width": 390,
+          "sample": 1,
+          "lcpMs": 3852,
+          "headingMs": 3144,
+          "controlMs": 3144,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "landing",
+          "width": 1280,
+          "sample": 1,
+          "lcpMs": 3724,
+          "headingMs": 3069,
+          "controlMs": 3069,
+          "verdict": "GREEN",
+          "fails": []
+        },
+        {
+          "phase": "shell",
+          "width": 1280,
+          "sample": 1,
+          "lcpMs": 3764,
+          "headingMs": 3060,
+          "controlMs": 3060,
+          "verdict": "GREEN",
+          "fails": []
+        }
+      ]
+    }
+  },
+  "source": {
+    "head": "0c2ec300a59a8c261fde542b30fc01960ba8099f",
+    "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "manifestHash": "cd33208ce6be325af0c7de8f7ce1bce5b6c2b8fd387db17c8e2e5350a093758b"
+}
