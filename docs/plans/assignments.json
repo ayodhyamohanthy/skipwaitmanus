@@ -29192,6 +29192,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-166 requires the head branch to match a task in main's docs/plans/assignments.json, so a row had to land before the code needing it could be judged, costing a full CI cycle each time (#3706 for #3703 on 19 Dec 2026: queue gate and typecheck both refused with 'This branch matches no queue row' until the row merged). Founder, 20 Dec 2026: agents are getting WAIT, they should get work, and speed is what we want. Add tasksWithHeadRows to nextTaskCore and read the branch's own assignments.json in queue-gate and scope-check, accepting only rows whose id does not already exist on main so a branch cannot rewrite another row's branch or owns, and refusing a branch name main already assigns. Release gate, deploy gate, ten-gate and decision-id check unchanged. No product, price, money, login, identity, privacy, legal, schema, migration, dependency or API-shape change."
+    },
+    {
+      "id": "COPY-credit-words-pages",
+      "title": "Public pages still call the buyer unit \"credits\" and the noun \"ask\" on /developers, the /employer crawl snapshot and three guides: replace with referral words (D-173, D-180, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/COPY-credit-words-pages.md",
+      "tier": 3,
+      "lane": "copy-credit-words-pages",
+      "branch": "agent/queue/copy-credit-words-pages",
+      "status": "todo",
+      "syncedTo": "D-784",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/developers/GoalDevelopers.tsx",
+        "client/src/pages/goal/developers/developersGoal.test.tsx",
+        "client/src/components/developers/mcpTools.ts",
+        "client/src/components/developers/mcpTools.test.ts",
+        "client/src/content/guides.ts",
+        "client/src/pages/trustCluster.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "docs/plans/COPY-credit-words-pages.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-784 CEO review (D-173, D-180, D-153, D-554, D-588, D-732, D-434, D-085): live 20 Dec 2026 (web 83ca3b8e6, API 0600b719e): rendered /developers (1280/390) says 'A proposed ask waits in skipwait.me until you approve it, with the credit cost shown first.', 'Same open-request slots and credit costs', 'Quality checks on every ask', 'Bulk or spray asks' and propose_ask 'Create a draft ask - never sends. You approve it in skipwait.me, where the credit cost is shown'; curl https://skipwait.me/employer snapshot says 'unlock anonymized opt-in talent with credits' (and the on-sale branch also 'use credits for more'); live /how-employees-refer-candidates says 'On skipwait.me the credit stays spent' and 'Services that spend a credit only on acceptance'; live /choosing-a-job-referral-platform says 'A credit reserved on submission', 'check whether unused credits expire', 'When is a credit consumed, and what is the refund window?' and 'a credit that costs nothing until a verified employee can see your request'; live /job-referral-platforms says 'Per-referral credit' and 'includes a set number of credits'. Source on main 49f4d239a: client/src/pages/goal/developers/GoalDevelopers.tsx:22,25,26,38; client/src/components/developers/mcpTools.ts:11; client/src/content/guides.ts:127-128,190,222,228,230,304; scripts/prerender-public-pages.tsx:333-334; pins in client/src/pages/trustCluster.test.tsx:117-150, client/src/pages/goal/developers/developersGoal.test.tsx:95-108, client/src/components/developers/mcpTools.test.ts and scripts/prerenderPublicPages.test.ts:162-182. COPY-credit-words-public (D-588, #3358) covered only footer/plans/about and COPY-referral-words (D-554, #3219) covered seeker screens plus mcpTools.ts list_my_resumes; no open row covers these strings. Fix: replace 'credits'/'credit cost' and the noun 'ask' with referral-request words in GoalDevelopers.tsx, mcpTools.ts propose_ask description, guides.ts (keeping the pinned D-034 sentence 'A referral request is used only when a verified employee can see it' verbatim) and the /employer snapshot both branches, with red-first pins in the four test files. Legal pages /terms /refunds /cancellations /shipping and the translated guides (no credit wording) stay untouched; no price, money, legal-text, login, identity, privacy, switch, dependency, route, layout or behaviour change."
     }
   ]
 }
