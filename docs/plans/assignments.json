@@ -28333,6 +28333,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-746 CEO review (D-200, D-057, D-245, D-398, D-400, D-406, D-408, D-414, D-415, D-433, D-434, D-547, D-618, D-085): the QA row landed the first composed real-MySQL slice in PR #1835 (9bfd0cffb, 3/3 local pass) and the QA report says the row stays todo with the remaining matrix unfinished, but because PR #1835 merged the picker treats the QA row as done (landed evidence) while its status stays todo, so the remaining QA matrix is not pickable and the blocked D-057-referrer-continuity.release row held the queue. Finish the remaining QA packet journey matrix items 3-12 (two-connection races, response-loss/crash, revocation/suspension, employer change and gap, old-work policy refusal, own-employer, founder protection, Find, flags-off) and the D-433 journeys on a fresh branch agent/queue/d057-continuity-qa-matrix, with signed-in 1280/390 captures and the real-MySQL composed server; update the QA and release packet evidence checklists with exact results and any named gap. Both creation switches stay off; simulated provider attestations stay explicit and are not release proof. No production source, switch, schema, migration, provider, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-api-paging.md",
+      "syncedTo": "D-748",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-api-paging",
+      "title": "The public search API stops at 20 job hits: /api/search answers 20 jobs with no total, nextOffset or offset (400 Invalid search) and MCP search_referrals 10 jobs with no total and refuses offset, while /api/jobs/results pages 50 with total and nextOffset",
+      "lane": "search-api-paging",
+      "branch": "agent/queue/search-api-paging",
+      "owns": [
+        "shared/search.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/searchRoutes.ts",
+        "server/publicMcp.ts",
+        "server/publicMcp.test.ts",
+        "client/public/llms.txt",
+        "docs/plans/SEARCH-api-paging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-748 CEO review (D-612, D-639, D-394, D-434, D-200, D-085): live GET https://skipwait.me/api/search?q=engineer (main ad87dff45, API 2026-12-19) answers 200, kind job-title, 20 jobs and only the keys catalogState, companies, discovered, jobLink, jobs, kind, query — no total, no nextOffset; ?q=engineer&offset=20 and &page=2 answer 400 Invalid search because searchQuerySchema is z.strictObject at shared/search.ts:25 with no offset; searchResponseSchema caps jobs at SEARCH_JOB_LIMIT = 20 (shared/search.ts:20,94); rankedSearchJobs reads SEARCH_JOB_LIMIT * 5 candidates and slices 20 (server/search.ts:127-143) with candidateLimit bounded to 200 (server/search.ts:635). GET /api/jobs/results?q=engineer&offset=0 answers total 11707, 50 jobs, nextOffset 50; offset=50 answers nextOffset 100 (shared/jobsResults.ts:11-13,206-210). Public MCP search_referrals query engineer answers 10 jobs, no total; offset 50 is refused (isError) because searchArgs is strict (server/publicMcp.ts:28,47-50,125); the filtered path returns total but slices jobs to 10 with no nextOffset (server/publicMcp.ts:170-171). llms.txt documents paging only for /api/jobs/results (line 55), offers /api/search?q= with no paging (line 52) and says the MCP gives the same public answers (line 66). Issue #3396 (open) reports the 20-job cap; D-612/D-639 paged /jobs and /explore through /api/jobs/results while the search box keeps the first 20 (UniversalSearchResults.tsx:86-92). No open row or PR covers paging on /api/search. Add opt-in offset (0..1,000,000, integer or numeric string, jobsResults bounds) to strict searchQuerySchema and total/nextOffset to searchResponseSchema only when offset is sent (nextOffset = offset + jobs returned when more match, else null), so plain GET /api/search?q= keeps exactly today's 7 keys and 20 jobs (client parses strictly at client/src/pages/explore/universalSearch.ts:35); answer the 20 jobs at offset in the same ranked order with total the full eligible match count and bounded candidate reads; pass offset as a trailing optional argument through server/searchRoutes.ts; accept optional offset (no default) in strict MCP searchArgs and its input schema, pass it on both paths and return total and nextOffset (10-job steps, no skipped job) only when offset is sent, keeping the plain answer's total undefined (server/publicMcp.test.ts:99-105); document paging in client/public/llms.txt; red-first tests in server/search.test.ts and server/publicMcp.test.ts; keep every existing fixture unchanged. Shares shared/search.ts and server/searchRoutes.ts with SEARCH-universal, server/search.ts and server/search.test.ts with SEARCH-universal, P0-title-search, JOBS-url-any, LOC-typeahead and SEARCH-description-words, and client/public/llms.txt with LOC-typeahead, AUDIT-status-page, OPS-seo-summary, COMPANY-reply-signal-sandbox-exclusion and AGENT-ACT-job-alerts; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking order or /explore or /jobs change."
     }
   ]
 }
