@@ -6,7 +6,7 @@
 | Lane / branch | `admin-baseline-active-reverify` / `agent/queue/admin-baseline-active-reverify` |
 | Depends on | none |
 | Tracked issue | none open |
-| Checked | main `efbf0817f`, D-792 |
+| Checked | main `31f15b737`, D-793 |
 
 ## Why
 
@@ -118,7 +118,7 @@ call, no price, money-rule, login, identity, privacy or legal-text change (aggre
 ## Sources
 
 - Fixture run 20 Dec 2026 on main `efbf0817f` (temporary vitest file, then deleted): clock 2026-12-20 12:00 UTC,
-  `REVERIFY_ENFORCE=true`, referrers verified 40 days ago (acme.com) and bounded yesterday (beta.com) beside a fresh
+  `REVERIFY_ENFORCE=true`, referrers verified 40 days ago (acme.com) and bounced yesterday (beta.com) beside a fresh
   referrer (gamma.com) → coverage `["gamma.com"]`, `externalReferrers` `activeLast7Days: 3`, `activeInWindow: 3`.
 - Code on main `efbf0817f`: `server/flowBaseline.ts:79,171-183,230`; `server/flowBaselineSource.ts:51`;
   `shared/flowBaseline.ts:149-163,167-170`; `shared/reverify.ts:29-31,46-53`;
@@ -130,4 +130,4 @@ call, no price, money-rule, login, identity, privacy or legal-text change (aggre
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-792 under D-200; docs-only carrier.
+- 20 Dec 2026: registered by CEO review D-793 under D-200; docs-only carrier.
