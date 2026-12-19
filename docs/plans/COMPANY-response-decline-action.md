@@ -36,8 +36,10 @@ two-sided scoring (`server/twoSidedScoringService.ts:98`) already count `decline
 - **`shared/referral.ts`**: add `"decline"` to `REFERRAL_DECISION_ACTIONS` and correct the comment.
 - **`server/db.ts`**: replace the direct `["approve", "review", "pass"]` list at `:1702` with the
   shared constant.
-- **`server/openToReferralsMetrics.ts`**, **`server/openToReferralsMetricsReader.ts`**: count
-  `decline` beside approve, review and pass in the activity list and the action normalizer.
+- **`shared/openToReferralsMetrics.ts`**, **`server/openToReferralsMetrics.ts`**,
+  **`server/openToReferralsMetricsReader.ts`**: add `decline` to the snapshot transition action enum
+  (the reader's normalized action must parse), and count `decline` beside approve, review and pass
+  in the activity list and the action normalizer.
 - **Tests**: red-first regressions in `server/flowBaseline.test.ts`,
   `server/companyResponseTime.test.ts`, `server/companyResponseTimeSource.test.ts`,
   `server/companyReplySignal.test.ts`, `server/companyResponseSignal.fixture.test.ts`,
@@ -58,4 +60,5 @@ legal-text change.
 
 ## Status
 
+- COMPANY-response-decline-action: in progress — new-provider-19/deepseekv4.1-flash-1214 · 11ea — 2026-12-19 — branch agent/queue/company-response-decline-action
 - 2026-12-19: registered by CEO review D-757.
