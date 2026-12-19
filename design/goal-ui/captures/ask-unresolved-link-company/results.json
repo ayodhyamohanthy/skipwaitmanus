@@ -1,18 +1,18 @@
 {
   "note": "Fictional local fixtures over the built production bundle; no account, provider or production write; every external request is blocked.",
-  "sourceCommit": "36f63045ca5c699dd04b3b786d745aef68eb734a",
+  "sourceCommit": "563b6d3843a7a22835258d9b2dc5803cb1c3b926",
   "browser": "151.0.7922.34",
   "cases": [
     {
       "name": "signed-out-unreadable-link",
       "width": 1280,
-      "hrefDuring": "http://127.0.0.1:61711/ask",
-      "hrefAfter": "http://127.0.0.1:61711/explore/wipro?open",
+      "hrefDuring": "http://127.0.0.1:63604/ask",
+      "hrefAfter": "http://127.0.0.1:63604/explore/wipro?open",
       "prefill": {
         "companySlug": null,
         "targetRoleUrl": "",
         "note": "Led a checkout redesign that cut drop-off 18%.\nShipped a design system used by 40 teams.\nBuilt the onboarding flow end to end.",
-        "savedAt": 1797717475695
+        "savedAt": 1797717722188
       },
       "drawer": {
         "jobLink": "",
@@ -28,7 +28,7 @@
     {
       "name": "signed-in-company-domain-link",
       "width": 1280,
-      "hrefDuring": "http://127.0.0.1:61711/ask",
+      "hrefDuring": "http://127.0.0.1:63604/ask",
       "answer": "Matches Wipro’s careers site",
       "unmocked": [],
       "pageErrors": []
@@ -36,13 +36,13 @@
     {
       "name": "signed-out-unreadable-link",
       "width": 390,
-      "hrefDuring": "http://127.0.0.1:61711/ask",
-      "hrefAfter": "http://127.0.0.1:61711/explore/wipro?open",
+      "hrefDuring": "http://127.0.0.1:63604/ask",
+      "hrefAfter": "http://127.0.0.1:63604/explore/wipro?open",
       "prefill": {
         "companySlug": null,
         "targetRoleUrl": "",
         "note": "Led a checkout redesign that cut drop-off 18%.\nShipped a design system used by 40 teams.\nBuilt the onboarding flow end to end.",
-        "savedAt": 1797717478381
+        "savedAt": 1797717725283
       },
       "drawer": {
         "jobLink": "",
@@ -58,7 +58,7 @@
     {
       "name": "signed-in-company-domain-link",
       "width": 390,
-      "hrefDuring": "http://127.0.0.1:61711/ask",
+      "hrefDuring": "http://127.0.0.1:63604/ask",
       "answer": "Matches Wipro’s careers site",
       "unmocked": [],
       "pageErrors": []
