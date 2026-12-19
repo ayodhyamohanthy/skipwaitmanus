@@ -888,6 +888,10 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
   const providerReconEnabled = options.providerReconEnabled ?? PROVIDER_RECON_ENABLED;
   return async ({ nowMs }: JobRunContext): Promise<JobRunOutput> => {
     const findings: string[] = [];
+    // Coverage lines say what the provider comparison could see, not what is wrong. They ride along
+    // with a real finding, but they are never counted as one and never make the check email on a
+    // quiet day: a clean coverage line used to arrive every morning as a "finding".
+    const coverage: string[] = [];
 
     const audit = await deps.auditWallets();
     for (const mismatch of audit.mismatches) findings.push(`wallet mismatch: ${JSON.stringify(mismatch)}`);
@@ -1006,7 +1010,11 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
           const scoped = scopedProviderPayments(providerPayments, read, nowMs);
           const siteLabel = providerSite ? `reading Chargebee ${providerSite.environment} site ${providerSite.site}; ` : "";
           const siteMismatchCount = (read.siteMismatches ?? []).length;
-          findings.push(`provider_recon_coverage: ${siteLabel}comparing Chargebee legacy packs, banded plans and extra-referral invoices; skipped ${scoped.skippedPayments} provider payment(s) covering ${scoped.skippedInvoices} invoice(s) (${scoped.unknownInvoices} unknown-kind invoice(s), ${scoped.unusableInvoices} unusable evidence invoice(s)); ${read.unverifiablePacks} pack row(s) lack usable paid evidence; ${read.bandedPlanRows ?? 0} banded plan row(s) and ${read.bandedReferralRows ?? 0} extra-referral row(s) read; ${read.unverifiableBanded ?? 0} banded row(s) lack usable paid evidence; ${siteMismatchCount} site mismatch(es). Outside invoice-level coverage in the receipt window: ${read.employerRows} employer credited row(s), ${read.giftRows} gift row(s) updated, ${read.subscriptionPaidEvents} subscription paid event(s). Banded records carry the checkout site. Pack records have no billing-site stamp; site isolation is unverified`);
+          const coverageLine = `provider_recon_coverage: ${siteLabel}comparing Chargebee legacy packs, banded plans and extra-referral invoices; skipped ${scoped.skippedPayments} provider payment(s) covering ${scoped.skippedInvoices} invoice(s) (${scoped.unknownInvoices} unknown-kind invoice(s), ${scoped.unusableInvoices} unusable evidence invoice(s)); ${read.unverifiablePacks} pack row(s) lack usable paid evidence; ${read.bandedPlanRows ?? 0} banded plan row(s) and ${read.bandedReferralRows ?? 0} extra-referral row(s) read; ${read.unverifiableBanded ?? 0} banded row(s) lack usable paid evidence; ${siteMismatchCount} site mismatch(es). Outside invoice-level coverage in the receipt window: ${read.employerRows} employer credited row(s), ${read.giftRows} gift row(s) updated, ${read.subscriptionPaidEvents} subscription paid event(s). Banded records carry the checkout site. Pack records have no billing-site stamp; site isolation is unverified`;
+          const coverageGaps = scoped.skippedPayments + scoped.unknownInvoices + scoped.unusableInvoices + read.unverifiablePacks + (read.unverifiableBanded ?? 0) + siteMismatchCount;
+          // A clean coverage line is informational and never counted; a real gap is a finding the owner must see.
+          // Either way the day's check no longer emails just to say it ran.
+          (coverageGaps > 0 ? findings : coverage).push(coverageLine);
           for (const mismatch of read.siteMismatches ?? []) {
             findings.push(`provider_recon_site_mismatch: banded ${mismatch.kind} checkout intent #${mismatch.id} (${mismatch.checkoutIntentId}) is stamped ${mismatch.site}, but this check reads the ${providerSite?.environment ?? "configured"} site${providerSite ? ` ${providerSite.site}` : ""}; it was not compared`);
           }
@@ -1028,7 +1036,7 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
       }
     }
 
-    const output: JobRunOutput = { processed: audit.checkedWallets + checkedPayments, failed: 0 };
+    const output: JobRunOutput = { processed: audit.checkedWallets + checkedPayments, failed: 0, ...(coverage.length > 0 ? { notes: coverage } : {}) };
     if (findings.length === 0) return output;
 
     const subject = `skipwait.me daily money check · ${findings.length} finding${findings.length === 1 ? "" : "s"}`;
@@ -1040,6 +1048,7 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
       "",
       ...shown,
       ...(findings.length > shown.length ? [`...and ${findings.length - shown.length} more finding(s) not shown here.`] : []),
+      ...(coverage.length > 0 ? ["", "Coverage (informational, not counted as findings):", ...coverage] : []),
       "",
       "Only ids, amounts, currencies and reasons are listed — no names, emails, or request content.",
     ].join("\n");
