@@ -84,6 +84,10 @@ const GoalVerifiedHistory = lazy(() => import("./pages/goal/verified-history/Goa
 const GoalVerifiedHistoryPublic = lazy(() => import("./pages/goal/verified-history/GoalVerifiedHistoryPublic"));
 // CIRCLE-ui (D-476): Trusted Referral Circles; the app's 404 until REFERRAL_CIRCLES_ENABLED.
 const GoalCircles = lazy(() => import("./pages/goal/circles/GoalCircles"));
+// GROUP-candidate-ui (D-413 §6.10, D-475): the candidate's paid-seat claim and permissions; the API answers
+// 404 while GROUP_PLAN_ENABLED is off, so the pages render no data and no public promise.
+const GoalGroupClaim = lazy(() => import("./pages/goal/groups/candidate/GoalGroupClaim"));
+const GoalGroupPermissions = lazy(() => import("./pages/goal/groups/candidate/GoalGroupPermissions"));
 // GROUP-buyer-ui (§6.10, D-413): the buyer flow; hidden while VITE_GROUP_PLAN is off.
 const GoalGroups = lazy(() => import("./pages/goal/groups/buyer/GoalGroups"));
 // DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
@@ -300,6 +304,9 @@ function Router() {
           <Route path="/circles">
             {REFERRAL_CIRCLES_ENABLED ? <AppShell><GoalCircles /></AppShell> : <NotFound />}
           </Route>
+          <Route path="/groups/claim" component={GoalGroupClaim} />
+          <Route path="/groups/claim/:token" component={GoalGroupClaim} />
+          <Route path="/groups/permissions" component={GoalGroupPermissions} />
           <Route path="/groups">
             {import.meta.env.VITE_GROUP_PLAN === "true" ? <AppShell><GoalGroups /></AppShell> : <NotFound />}
           </Route>
