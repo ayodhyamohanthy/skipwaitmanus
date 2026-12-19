@@ -27310,6 +27310,25 @@
         "AGENTS.md"
       ],
       "note": "D-641 CEO review (D-481 focus: a switched-off feature with no finishing row; D-393, D-387 (4), D-619, D-079, D-042, D-055, D-219, D-540, D-434, D-085): DEMO_TEST_BILLING_ENABLED is built on main (server/demoTestBilling.ts runtime selection by identity, demo checkout/webhook/recovery paths, server/demoTestBilling.test.ts, server/demoTestBillingRoutes.test.ts, config contract at server/configContract.test.ts:172-173; QA-demo-test-billing done) but false in .env.example, absent from wrangler.jsonc vars, and no queue row or open PR flips it. The packet's owner actions are the only missing inputs: set the Chargebee TEST site API key and webhook secret as production secrets through the release-time secrets file path (OPS-deploy-secrets-file; QA_CHARGEBEE_TEST_API_KEY already exists as a repository secret, D-387 (4)); add the webhook endpoint the build names in the Chargebee TEST dashboard; turn DEMO_TEST_BILLING_ENABLED on after QA. Parked at owner with the release condition: owner provisions the TEST site secrets and webhook endpoint -> the row returns to todo for the sandbox QA on the deployed exact SHA (demo seeker buys one plan and one extra referral with test Visa 4012 8888 8888 1881 on the TEST site from skipwait.me, the grant lands, one paid referral is spent on a sandbox request to a real company, a refund settles, the subscription is cancelled; a real account's /plans still reads onSale:false; captures at 1280/390; 24 h Sentry watch) -> flip DEMO_TEST_BILLING_ENABLED: \"true\" in wrangler.jsonc vars only (.env.example stays false; false rollback), update the config pin, verify live. Every other off switch is deliberate or has a row: REFERRER_ACCEPT_REWARDS_ENABLED off for good (D-055), PASS_SALES_ENABLED off (D-219), REFERRER_PURCHASES_ENABLED unimplemented/unsold (D-219 (7)), SKIPPIE_PURCHASE_ENABLED off (D-540), CREDIT_PACKS_ON_SALE false (D-219), COMPANY_RESPONSE_SIGNAL_ENABLED deliberately not registered (D-619), PROMO_GRANTS_ENABLED off until the #35 rebuild (D-079), ENABLE_ADMIN_BOOTSTRAP off by design, and the remaining off switches have their own release rows. No price, plan, legal, login, identity or dependency change; never a real card, never the live site for a demo TEST checkout, never a TEST checkout for a real account."
+    },
+    {
+      "id": "QA-verify-fixed-ai-tester-bugs",
+      "title": "Verify and close the open bug/ai-tester issues already fixed in code on current main and live: #3148, #3150, #3152, #3164 (reopen a fix row for any that still reproduces)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-verify-fixed-ai-tester-bugs.md",
+      "tier": 2,
+      "lane": "qa-verify-fixed-ai-tester-bugs",
+      "branch": "agent/queue/qa-verify-fixed-ai-tester-bugs",
+      "status": "todo",
+      "syncedTo": "D-642",
+      "dependsOn": [],
+      "owns": [
+        "docs/qa/fixed-ai-tester-bugs-verification.md",
+        "docs/plans/QA-verify-fixed-ai-tester-bugs.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-642 CEO review (open bug list, D-409/D-591/D-633): four open bug/ai-tester issues are already fixed in code and tests with no comments, PR or queue row, and outside D-633 QA-verify-fixed-bug-issues. #3148 fixed in client/src/components/auth/DeviceAutoPrompt.tsx with deviceAutoPrompt.test.tsx:196,210; #3150 fixed in scripts/autoLand.mjs:173 (BUG-3150 mergeability re-read) with autoLand.test.ts:182-184; #3152 fixed in client/src/components/push/WebPushControls.tsx:108-119 (same-render quiet fields) with webPushControls.test.tsx:202; #3164 fixed in scripts/nextTaskCore.mjs PICKER-empty-landing with nextTaskEmptyPull.test.ts:49. Verify each on current main and live with exact command/URL, response or measurement, release SHA and date in docs/qa/fixed-ai-tester-bugs-verification.md; close verified-fixed issues with an evidence comment; leave any still reproducing open and report blocked so a fix row can be registered. Docs-only; no code, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change.",
+      "epic": "ROADMAP"
     }
   ]
 }
