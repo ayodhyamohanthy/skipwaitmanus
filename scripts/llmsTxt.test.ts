@@ -284,4 +284,23 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("Neither answers a person");
     expect(text).toContain("Referrals offered");
   });
+
+  it("documents the agent profile, setup and work-item routes and the truthful acting sentence (D-443, D-764)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/profile/setup") && entry.includes("/work-items/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/profile`");
+    expect(line).toContain("`/profile/setup`");
+    expect(line).toContain("`/work-items`");
+    expect(line).toContain("`/work-items/<id>`");
+    expect(line).toContain("any live grant may read the grant owner's own profile, setup answers and work history");
+    expect(line).toContain("no account email, password, passkey, session or another user's row");
+    expect(line).toContain("changing the profile, saving the setup answers or adding, editing or removing a work item needs the `send` scope");
+    expect(line).toContain("answers a 409 when it is reached");
+    expect(line).toContain("a work item that is not the grant owner's answers a 404");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("only under that person's own live grant");
+    expect(acting).toContain("reading and updating that person's own profile, setup answers and work history through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+  });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createGazetteer, gazetteerSchema } from "./gazetteer";
 import { createJobPlaceResolver } from "./jobPlaces";
+import { parseGreenhouseLocation } from "./jobSources/greenhouse";
 
 const source = { file: "cities15000.zip", url: "https://download.geonames.org/export/dump/cities15000.zip", sha256: "a".repeat(64) };
 const country = (id: number, name: string, countryCode: string, population: number) => ({
@@ -92,6 +93,36 @@ const fixture = () => ({
     country(226074, "Uganda", "UG", 51_000_000),
     region(8260674, "Northern Region", "UG.N", "UG"),
     city(235130, "Apac", "Apac", "UG", "UG.N", ["Apach"]),
+    // JOBS-1930-location-leftovers (D-769): the places the newly normalized Ashby and Greenhouse labels name.
+    country(7001, "Israel", "IL", 9_000_000),
+    country(7002, "Poland", "PL", 38_000_000),
+    country(7003, "Sweden", "SE", 10_000_000),
+    country(7004, "China", "CN", 1_400_000_000),
+    country(7005, "New Zealand", "NZ", 5_000_000),
+    country(7006, "Australia", "AU", 26_000_000),
+    region(7010, "New York", "US.NY", "US"),
+    region(7011, "Virginia", "US.VA", "US"),
+    region(7012, "New Jersey", "US.NJ", "US"),
+    region(7013, "West Virginia", "US.WV", "US"),
+    region(7014, "Utah", "US.UT", "US"),
+    region(7015, "Maharashtra", "IN.MH", "IN"),
+    region(7016, "Mazovia", "PL.MZ", "PL"),
+    region(7017, "Bavaria", "DE.BY", "DE"),
+    region(7018, "State of Berlin", "DE.BE", "DE"),
+    city(7020, "Berlin", "Berlin", "DE", "DE.BE"),
+    city(7021, "Munich", "Munich", "DE", "DE.BY"),
+    city(7022, "Tel Aviv", "Tel Aviv", "IL", null),
+    city(7023, "Mumbai", "Mumbai", "IN", "IN.MH"),
+    city(7024, "Warsaw", "Warsaw", "PL", "PL.MZ"),
+    city(7025, "Stockholm", "Stockholm", "SE", null),
+    city(7026, "Beijing", "Beijing", "CN", null),
+    city(7027, "Auckland", "Auckland", "NZ", null),
+    city(7028, "Sydney", "Sydney", "AU", null),
+    city(7029, "New York", "New York", "US", "US.NY"),
+    city(7030, "McLean", "McLean", "US", "US.VA"),
+    city(7031, "Jacksonville", "Jacksonville", "US", "US.FL"),
+    city(7032, "Cottonwood Heights", "Cottonwood Heights", "US", "US.UT"),
+    city(7033, "Frisco", "Frisco", "US", "US.TX"),
   ],
 });
 
@@ -403,5 +434,64 @@ describe("multi-country and region-word labels stay out of the gazetteer (JOBS-1
     expect(places.option("Toronto")?.label).toBe("Toronto, Ontario, Canada");
     expect(places.option("United States")).toEqual({ label: "United States", kind: "place", name: "united states", city: false });
     expect(places.option("Canada")?.label).toBe("Canada");
+  });
+});
+
+// JOBS-1930-location-leftovers (D-769): every normalized label from the last 28 raw Location filter
+// labels resolves to a whole place option, never a text option.
+describe("normalized Ashby and Greenhouse labels resolve to whole places (JOBS-1930-location-leftovers, D-769)", () => {
+  it.each([
+    ["Berlin-Trion Building", ["Berlin, State of Berlin, Germany"]],
+    ["Berlin-Das Center", ["Berlin, State of Berlin, Germany"]],
+    ["Bangalore-MSO", ["Bengaluru, Karnataka, India"]],
+    ["Munich-MSO", ["Munich, Bavaria, Germany"]],
+    ["Tel Aviv-MSO", ["Tel Aviv, Israel"]],
+    ["Mumbai-MSO", ["Mumbai, Maharashtra, India"]],
+    ["PL-Warsaw-Lixa C", ["Warsaw, Mazovia, Poland"]],
+    ["SE-Stockholm-MSO", ["Stockholm, Sweden"]],
+    ["CN-Beijing-MSO", ["Beijing, China"]],
+    ["NZ-Auckland-MSO", ["Auckland, New Zealand"]],
+    ["FutureSite-DE-Berlin", ["Berlin, State of Berlin, Germany"]],
+    ["Fins Only-AU-Sydney", ["Sydney, Australia"]],
+    ["Fins Only-DE-Munich-MSO", ["Munich, Bavaria, Germany"]],
+    ["Ontario-Toronto", ["Toronto, Ontario, Canada"]],
+    ["US-NY-New York", ["New York, United States"]],
+    ["US-VA-McLean", ["McLean, Virginia, United States"]],
+    ["FL-Jacksonville", ["Jacksonville, Florida, United States"]],
+    ["UT-Cottonwood Heights", ["Cottonwood Heights, Utah, United States"]],
+    ["SF-San Francisco. TX-Frisco", ["San Francisco", "Frisco, Texas, United States"]],
+    ["NJ Metro", ["New Jersey, United States"]],
+    ["VA Metro", ["Virginia, United States"]],
+    ["PA Metro", ["Pennsylvania, United States"]],
+    ["WV Metro", ["West Virginia, United States"]],
+    ["East Coast", ["United States"]],
+    ["US East Coast", ["United States"]],
+    ["Berlin, Sweden", ["Berlin, State of Berlin, Germany"]],
+    ["San Francsico", ["San Francisco"]],
+    ["NYC-Privy", ["New York, United States"]],
+    ["New York Privy", ["New York, United States"]],
+    ["IL & New York", ["New York, United States"]],
+  ] as const)("resolves %s to its whole place option", (raw, labels) => {
+    const places = resolver();
+    const normalized = parseGreenhouseLocation(raw).locations;
+    expect(normalized).toHaveLength(labels.length);
+    for (const label of normalized) {
+      const option = places.option(label);
+      expect(option, label).not.toBeNull();
+      expect(option?.kind, label).not.toBe("text");
+    }
+    expect(normalized.map(label => places.option(label)?.label)).toEqual([...labels]);
+  });
+
+  it("drops the placeholder labels and offers no text option for any normalized label", () => {
+    const places = resolver();
+    for (const raw of ["Toro", "Premium", "National", "REM"]) {
+      expect(parseGreenhouseLocation(raw).locations, raw).toEqual([]);
+    }
+    for (const raw of ["Berlin-Trion Building", "Ontario-Toronto", "NJ Metro", "East Coast", "San Francsico", "NYC-Privy"]) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(places.option(label)?.kind, label).not.toBe("text");
+      }
+    }
   });
 });
