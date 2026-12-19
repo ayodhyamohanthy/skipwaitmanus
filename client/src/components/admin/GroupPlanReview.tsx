@@ -47,6 +47,8 @@ export default function GroupPlanReview() {
   const [items, setItems] = useState<GroupPlanReviewItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // GROUP-api mounts the recovery routes; while they are unmounted the panel stays hidden (no dead panel).
+  const [available, setAvailable] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
@@ -60,6 +62,7 @@ export default function GroupPlanReview() {
       const token = await getToken();
       const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
       const response = await fetch(GROUP_PLAN_REVIEW_QUEUE_URL, { headers, credentials: "include" });
+      if (response.status === 404) { setAvailable(false); setItems([]); return; }
       const payload = await readApiJson<{ items?: GroupPlanReviewItem[]; error?: string }>(response, GROUP_PLAN_REVIEW_FALLBACK_ERROR);
       if (!response.ok) throw new Error(payload.error || GROUP_PLAN_REVIEW_FALLBACK_ERROR);
       setItems(Array.isArray(payload.items) ? payload.items : []);
@@ -101,7 +104,7 @@ export default function GroupPlanReview() {
 
   useEffect(() => { void load(); }, [isSignedIn]);
 
-  if (!isSignedIn) return null;
+  if (!isSignedIn || !available) return null;
 
   const status = error
     ? { status: "withdrawn" as const, label: "Queue not loaded" }
@@ -141,7 +144,7 @@ export default function GroupPlanReview() {
         </ul>
       ) : null}
       {notice ? <p role="status" className="p-4 text-g-meta text-g-ink-2">{notice}</p> : null}
-      {actionError ? <p role="alert" className="p-4 text-g-meta text-g-crimson">{actionError}</p> : null}
+      {actionError ? <p role="alert" className="p-4 text-g-meta text-g-ink-2">{actionError}</p> : null}
     </section>
   );
 }

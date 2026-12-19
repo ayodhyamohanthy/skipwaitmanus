@@ -103,6 +103,14 @@ describe("GroupPlanReview panel", () => {
     expect(reads).toBe(2);
   });
 
+  it("stays hidden when the recovery routes are not mounted yet (404)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "Not found" }, false, 404)));
+    const { container } = render(<GroupPlanReview />);
+    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
+    expect(container.innerHTML).toBe("");
+    expect(screen.queryByText(GROUP_PLAN_REVIEW_QUEUE_URL)).toBeNull();
+  });
+
   it("renders nothing when signed out and fetches nothing", () => {
     auth.signedIn = false;
     const { container } = render(<GroupPlanReview />);
