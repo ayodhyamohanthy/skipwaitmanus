@@ -96,8 +96,8 @@ async function initialSheet(page: Page) {
 }
 async function sentState(page: Page, name: string) {
   await expect(page.getByTestId("both-roles-sheet")).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1, name: `Ask sent to ${name}.`, exact: true })).toBeVisible();
-  return [page.getByRole("link", { name: "Ask another company", exact: true }), page.getByRole("link", { name: "See my asks", exact: true })];
+  await expect(page.getByRole("heading", { level: 1, name: `Referral request sent to ${name}.`, exact: true })).toBeVisible();
+  return [page.getByRole("link", { name: "Ask another company", exact: true }), page.getByRole("link", { name: "See my referrals", exact: true })];
 }
 async function withdraw(context: BrowserContext, requestIds: number[]) {
   for (const requestId of requestIds) {
