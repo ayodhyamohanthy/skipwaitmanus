@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-type Sdk = { init: ReturnType<typeof vi.fn>; track: ReturnType<typeof vi.fn>; opt_out_tracking: ReturnType<typeof vi.fn> };
+type Sdk = { init: ReturnType<typeof vi.fn>; track: ReturnType<typeof vi.fn>; opt_out_tracking: ReturnType<typeof vi.fn>; opt_in_tracking: ReturnType<typeof vi.fn> };
 
 function stubSdk(): Sdk {
-  const sdk = { init: vi.fn(), track: vi.fn(), opt_out_tracking: vi.fn() };
+  const sdk = { init: vi.fn(), track: vi.fn(), opt_out_tracking: vi.fn(), opt_in_tracking: vi.fn() };
   (window as unknown as { mixpanel?: Sdk }).mixpanel = sdk;
   return sdk;
 }
@@ -14,7 +14,7 @@ async function load() {
   return import("./mixpanel");
 }
 
-describe("mixpanel sink (D-631)", () => {
+describe("mixpanel sink (D-715)", () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
     delete (window as unknown as { mixpanel?: unknown }).mixpanel;
@@ -82,6 +82,66 @@ describe("mixpanel sink (D-631)", () => {
     document.head.querySelector("script")?.dispatchEvent(new Event("load"));
     optOutMixpanel();
     expect(sdk.opt_out_tracking).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds an event fired after consent while the snippet loads, then sends it when ready", async () => {
+    vi.stubEnv("VITE_MIXPANEL_TOKEN", "tok-123");
+    const { initMixpanel, trackMixpanel } = await load();
+    initMixpanel();
+    const sdk = stubSdk();
+    trackMixpanel("landing_view", { experiment: "guide" });
+    expect(sdk.track).not.toHaveBeenCalled();
+    document.head.querySelector("script")?.dispatchEvent(new Event("load"));
+    expect(sdk.track).toHaveBeenCalledWith("landing_view", { experiment: "guide" });
+  });
+
+  it("stops sending after withdrawal and accepts again only when consent is granted again", async () => {
+    vi.stubEnv("VITE_MIXPANEL_TOKEN", "tok-123");
+    const { initMixpanel, isMixpanelActive, optOutMixpanel, trackMixpanel } = await load();
+    const sdk = stubSdk();
+    initMixpanel();
+    trackMixpanel("landing_view", {});
+    expect(sdk.track).toHaveBeenCalledTimes(1);
+    optOutMixpanel();
+    expect(isMixpanelActive()).toBe(false);
+    trackMixpanel("landing_view", {});
+    expect(sdk.track).toHaveBeenCalledTimes(1);
+    initMixpanel();
+    expect(sdk.opt_in_tracking).toHaveBeenCalledTimes(1);
+    trackMixpanel("landing_view", {});
+    expect(sdk.track).toHaveBeenCalledTimes(2);
+  });
+
+  it("never flushes a held event when consent is withdrawn while the snippet loads", async () => {
+    vi.stubEnv("VITE_MIXPANEL_TOKEN", "tok-123");
+    const { initMixpanel, optOutMixpanel, trackMixpanel } = await load();
+    initMixpanel();
+    const sdk = stubSdk();
+    trackMixpanel("landing_view", {});
+    optOutMixpanel();
+    document.head.querySelector("script")?.dispatchEvent(new Event("load"));
+    trackMixpanel("landing_view", {});
+    expect(sdk.track).not.toHaveBeenCalled();
+    expect(sdk.opt_out_tracking).toHaveBeenCalled();
+  });
+
+  it("drops a crawler's journey event even after consent", async () => {
+    vi.stubEnv("VITE_MIXPANEL_TOKEN", "tok-123");
+    vi.resetModules();
+    const { initMixpanel } = await import("./mixpanel");
+    const { trackLandingView } = await import("./journeyEvents");
+    const sdk = stubSdk();
+    initMixpanel();
+    const original = window.navigator.userAgent;
+    Object.defineProperty(window.navigator, "userAgent", { value: "Googlebot/2.1", configurable: true });
+    try {
+      trackLandingView();
+    } finally {
+      Object.defineProperty(window.navigator, "userAgent", { value: original, configurable: true });
+    }
+    expect(sdk.track).not.toHaveBeenCalled();
+    trackLandingView();
+    expect(sdk.track).toHaveBeenCalledTimes(1);
   });
 });
 

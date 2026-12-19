@@ -1,5 +1,5 @@
 /**
- * D-631: the four journey events the owner asked for, each carrying the experiment and channel
+ * D-715: the four journey events the owner asked for, each carrying the experiment and channel
  * that the landing URL named, plus the source and device class. No identifier, no email, no free
  * text, no token: every property is one of the closed labels in `shared/journeyDimensions.ts`.
  *
@@ -7,7 +7,7 @@
  * a visitor who lands on `?utm_campaign=referral-guide&utm_source=organic` and then reaches
  * /sign-in keeps the same experiment and channel without a cookie or a query string on the link.
  */
-import { classifyDevice, classifySource, readCampaign, NO_LABEL, type JourneyDimensions } from "@shared/journeyDimensions";
+import { classifyDevice, classifySource, isBotUserAgent, readCampaign, NO_LABEL, type JourneyDimensions } from "@shared/journeyDimensions";
 import { trackMixpanel } from "./mixpanel";
 
 export const JOURNEY_EVENTS = {
@@ -52,14 +52,20 @@ export function journeyDimensions(): JourneyDimensions {
   };
 }
 
+/** Obvious crawlers and link-preview fetches are dropped before counting, never sent as a visit. */
+function sendJourneyEvent(eventName: string, properties: Record<string, string | number | boolean>): void {
+  if (typeof navigator !== "undefined" && isBotUserAgent(navigator.userAgent)) return;
+  trackMixpanel(eventName, properties);
+}
+
 /** A visitor opened a landing page. */
 export function trackLandingView(): void {
-  trackMixpanel(JOURNEY_EVENTS.landingView, journeyDimensions());
+  sendJourneyEvent(JOURNEY_EVENTS.landingView, { ...journeyDimensions() });
 }
 
 /** The sign-up screen opened for a signed-out seeker: the start of registration, not a completion. */
 export function trackSignupStart(): void {
-  trackMixpanel(JOURNEY_EVENTS.signupStart, journeyDimensions());
+  sendJourneyEvent(JOURNEY_EVENTS.signupStart, { ...journeyDimensions() });
 }
 
 /**
@@ -68,7 +74,7 @@ export function trackSignupStart(): void {
  * one; this event never carries an account id or an email.
  */
 export function trackSignupComplete(method: string): void {
-  trackMixpanel(JOURNEY_EVENTS.signupComplete, { ...journeyDimensions(), method });
+  sendJourneyEvent(JOURNEY_EVENTS.signupComplete, { ...journeyDimensions(), method });
 }
 
 /**
@@ -77,5 +83,5 @@ export function trackSignupComplete(method: string): void {
  * (visible, not_yet, unknown), because coverage can be decided after the send.
  */
 export function trackFirstQualifiedAction(coverage: "visible" | "not_yet" | "unknown" = "unknown"): void {
-  trackMixpanel(JOURNEY_EVENTS.firstQualifiedAction, { ...journeyDimensions(), coverage });
+  sendJourneyEvent(JOURNEY_EVENTS.firstQualifiedAction, { ...journeyDimensions(), coverage });
 }

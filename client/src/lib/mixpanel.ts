@@ -1,11 +1,13 @@
 /**
- * D-631: Mixpanel, loaded only after the visitor chooses "Accept all" in the cookie notice.
+ * D-715: Mixpanel, loaded only after the visitor chooses "Accept all" in the cookie notice.
  *
  * Rules this module keeps (owner, 19 Dec 2026):
- * - Nothing initialises before consent, and nothing is queued for replay afterwards: an event that
- *   happened before consent is dropped, because a replayed pre-consent event is not consented.
+ * - Nothing initialises before consent, and nothing from before consent is queued or replayed: an
+ *   event that happened before consent is dropped, because a replayed pre-consent event is not
+ *   consented. After consent, an event fired while the snippet is still loading waits for it, so
+ *   a returning visitor's landing view is not lost to the CDN fetch.
  * - "Essential only" (and withdrawing consent later) opts the browser out; Mixpanel's own
- *   opt-out flag then keeps every later track call from sending.
+ *   opt-out flag then keeps every later track call from sending. Accepting again opts back in.
  * - No email, token, free text or person id is ever passed in. The only identity is the one
  *   Mixpanel assigns itself.
  *
@@ -29,16 +31,36 @@ declare global {
 
 export const MIXPANEL_SCRIPT_SRC = "https://cdn.mxpnl.com/libs/mixpanel-2-latest.min.js";
 
+type EventProperties = Record<string, string | number | boolean>;
+
 let initialized = false;
 let loading = false;
+let optedOut = false;
+let pending: Array<[string, EventProperties]> = [];
 
 export function isMixpanelActive(): boolean {
-  return initialized;
+  return initialized && !optedOut;
+}
+
+function flushPending(sdk: MixpanelGlobal): void {
+  const queued = pending;
+  pending = [];
+  for (const [eventName, properties] of queued) {
+    try {
+      sdk.track(eventName, properties);
+    } catch {
+      /* analytics is best-effort */
+    }
+  }
 }
 
 function initialise(token: string): void {
   const sdk = typeof window === "undefined" ? undefined : window.mixpanel;
-  if (!sdk || typeof sdk.init !== "function") return;
+  if (!sdk || typeof sdk.init !== "function") {
+    loading = false;
+    pending = [];
+    return;
+  }
   try {
     sdk.init(token, {
       // No automatic page view: the four journey events are explicit, and a page view of a
@@ -58,8 +80,16 @@ function initialise(token: string): void {
     });
     initialized = true;
     loading = false;
+    if (optedOut) {
+      // Consent was withdrawn while the snippet loaded: never flush, and keep the browser opted out.
+      pending = [];
+      sdk.opt_out_tracking?.();
+      return;
+    }
+    flushPending(sdk);
   } catch {
     loading = false;
+    pending = [];
   }
 }
 
@@ -68,10 +98,22 @@ function initialise(token: string): void {
  * already "all": the consent gate lives in `applyAnalyticsConsent`, not here.
  */
 export function initMixpanel(): boolean {
-  if (initialized || loading) return initialized;
+  if (initialized) {
+    if (optedOut) {
+      optedOut = false;
+      try {
+        (typeof window === "undefined" ? undefined : window.mixpanel)?.opt_in_tracking?.();
+      } catch {
+        /* analytics is best-effort */
+      }
+    }
+    return true;
+  }
+  if (loading) return false;
   if (typeof window === "undefined" || typeof document === "undefined") return false;
   const token = mixpanelToken();
   if (!token) return false;
+  optedOut = false;
   if (window.mixpanel && typeof window.mixpanel.init === "function") {
     initialise(token);
     return initialized;
@@ -82,18 +124,26 @@ export function initMixpanel(): boolean {
     script.src = MIXPANEL_SCRIPT_SRC;
     script.async = true;
     script.onload = () => initialise(token);
-    script.onerror = () => { loading = false; };
+    script.onerror = () => { loading = false; pending = []; };
     document.head.appendChild(script);
   } catch {
     loading = false;
+    pending = [];
     return false;
   }
   return initialized;
 }
 
-/** One journey event. No-op until the sink is active, so consent gates every event. */
-export function trackMixpanel(eventName: string, properties: Record<string, string | number | boolean> = {}): void {
-  if (!initialized) return;
+/**
+ * One journey event. Dropped before consent or after withdrawal; once consent is "all" and the
+ * snippet is still loading it is held and sent when the SDK is ready.
+ */
+export function trackMixpanel(eventName: string, properties: EventProperties = {}): void {
+  if (optedOut) return;
+  if (!initialized) {
+    if (loading) pending.push([eventName, properties]);
+    return;
+  }
   const sdk = typeof window === "undefined" ? undefined : window.mixpanel;
   if (!sdk || typeof sdk.track !== "function") return;
   try {
@@ -103,8 +153,10 @@ export function trackMixpanel(eventName: string, properties: Record<string, stri
   }
 }
 
-/** The visitor chose "Essential only" (or withdrew): stop sending, keep the module inert. */
+/** The visitor chose "Essential only" (or withdrew): stop sending, drop anything still waiting. */
 export function optOutMixpanel(): void {
+  optedOut = true;
+  pending = [];
   if (typeof window === "undefined") return;
   try {
     window.mixpanel?.opt_out_tracking?.();

@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { isClarityActive } from "@/lib/clarity";
 import { initMixpanel, optOutMixpanel } from "@/lib/mixpanel";
 import { isClarityConfigured } from "@/lib/clarityConfig";
+import { isMixpanelConfigured } from "@/lib/mixpanelConfig";
 import { useLandingContent } from "@/lib/landingLocale";
 
 const STORAGE_KEY = "skipwait:cookie-consent";
@@ -47,7 +48,7 @@ export function saveCookieConsent(choice: CookieConsentChoice): void {
  * analytics storage is denied. No-op when Clarity is not configured.
  */
 export function applyAnalyticsConsent(choice: CookieConsentChoice | null): void {
-  // D-631: Mixpanel is the journey sink. It initialises only on "Accept all"; "Essential only"
+  // D-715: Mixpanel is the journey sink. It initialises only on "Accept all"; "Essential only"
   // and a later withdrawal opt the browser out, and no pre-consent event is queued or replayed.
   if (choice === "all") initMixpanel();
   else optOutMixpanel();
@@ -181,8 +182,8 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
   const [visible, setVisible] = useState(() => readCookieConsent() === null);
   const bannerRef = useRef<HTMLDivElement | null>(null);
   const [bannerHeight, setBannerHeight] = useState(0);
-  // D-490 A5: no analytics project id in this build -> an essential-cookies notice, not a choice.
-  const essentialOnly = !isClarityConfigured();
+  // D-490 A5 / D-715: no analytics project id built in (Clarity or Mixpanel) -> an essential-cookies notice, not a choice.
+  const essentialOnly = !isClarityConfigured() && !isMixpanelConfigured();
   const dialogLabel = essentialOnly ? "Cookie notice" : "Cookie choices";
 
   useEffect(() => { applyAnalyticsConsent(readCookieConsent()); }, []);

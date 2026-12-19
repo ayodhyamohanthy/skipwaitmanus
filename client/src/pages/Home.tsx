@@ -42,7 +42,7 @@ export function HomeView({ mobileLandingEnabled }: { mobileLandingEnabled: boole
   const { isLoaded, isSignedIn } = useAuth();
   const phone = useIsPhone();
   const landingVisible = isLoaded ? !isSignedIn : landingShownBeforeMount();
-  // D-631: one landing_view per landing mount, with the experiment and channel the URL named.
+  // D-715: one landing_view per landing mount, with the experiment and channel the URL named.
   useEffect(() => {
     if (landingVisible) trackLandingView();
   }, [landingVisible]);

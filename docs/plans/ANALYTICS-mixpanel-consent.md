@@ -105,3 +105,4 @@ stored on our side, no migration, no server change, so there is nothing to undo 
 ## Status
 
 - ANALYTICS-mixpanel-consent: todo — registered by CEO review (D-715) for the built branch `ba903eb7f`, 2026-12-19.
+- ANALYTICS-mixpanel-consent: takeover — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — merged current `main` (`7ca288e72`), dropped the branch's duplicate D-631/queue edits, renumbered its code comments to D-715, declared blank `VITE_MIXPANEL_TOKEN` in `.env.example` with a config-contract pin; held post-consent events while the snippet loads, re-enabled opt-in on Accept all, dropped crawlers, offered the analytics choice when only Mixpanel is configured, and tracked password sign-in completion; validation pending.

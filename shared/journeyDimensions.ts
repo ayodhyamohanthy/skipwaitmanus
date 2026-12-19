@@ -1,5 +1,5 @@
 /**
- * Journey dimensions shared by the client sink (Mixpanel, D-631) and the server-side aggregate
+ * Journey dimensions shared by the client sink (Mixpanel, D-715) and the server-side aggregate
  * counter (D-054-activation-funnel). Pure functions only: no DOM, no storage, no network.
  *
  * Every value is a closed label. No raw user agent, no raw referrer, no query string and no

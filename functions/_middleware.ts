@@ -204,7 +204,7 @@ const REDIRECTED_HOSTS = new Set([`www.${CANONICAL_HOST}`]);
  */
 const CLARITY_HOSTS = "https://*.clarity.ms https://c.bing.com";
 /**
- * D-631: Mixpanel's documented hosts — the snippet at https://cdn.mxpnl.com and the ingestion
+ * D-715: Mixpanel's documented hosts — the snippet at https://cdn.mxpnl.com and the ingestion
  * endpoints https://api-js.mixpanel.com (track) and https://api.mixpanel.com (batch/pixel). The
  * script is fetched only after the visitor accepts analytics, but the CSP must allow it then.
  */
