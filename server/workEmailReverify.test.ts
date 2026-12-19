@@ -1,7 +1,14 @@
 import express from "express";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { getTableColumns } from "drizzle-orm";
+import type { MySqlTable } from "drizzle-orm/mysql-core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as ReferralTitleModule from "./referralTitle";
+import { notifications, profiles, referralAttachments, tokenBalances, users } from "../drizzle/schema";
 import { REVERIFY_DAYS, REVERIFY_EPOCH_MS, effectiveVerifiedMs, reverifyDaysLeft, reverifyDueCutoff } from "../shared/reverify";
+import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
+import { createCompanyReferralRequest, renewVerifiedWorkEmail } from "./db";
+import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { createWorkEmailReverifySweep, runDay25WorkEmailConfirmations } from "./workEmailReverifySweep";
 import { isFreshReferrerPasswordAccount, passwordEveryoneOn, passwordSessionCredentialOpenId } from "./_core/referrerPassword";
 import { referrerSessionPasses, type GateIdentity, type ReferrerSessionGateDeps } from "./referrerSessionGate";
@@ -11,6 +18,14 @@ import { isHardBounceDelivery } from "./emailDelivery";
 import { startPasswordReset } from "./passwordLinks";
 import { createMemoryDurableLimitStore } from "./_core/memoryDurableLimitStore";
 import { PASSWORD_EVERYONE_ENABLED } from "../shared/emailSignIn";
+
+vi.mock("./referralTitle", async original => ({
+  ...await original<typeof ReferralTitleModule>(),
+  resolveReferralRoleTitle: vi.fn(async () => null),
+}));
+const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
+vi.mock("drizzle-orm/mysql2", () => ({ drizzle: mocks.drizzle }));
+vi.mock("mysql2/promise", () => ({ createPool: mocks.createPool }));
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -268,5 +283,105 @@ describe("D-494 every work-email code verify renews the 30-day window", () => {
     expect(saveVerifiedWorkEmail).toHaveBeenCalledWith(7, "ref@acme.com");
     vi.doUnmock("./db"); vi.doUnmock("./workEmailOtp"); vi.doUnmock("./_core/sdk"); vi.doUnmock("./_core/cookies");
     vi.doUnmock("./authEvents"); vi.doUnmock("./referrerStepUp"); vi.doUnmock("./sentry");
+  });
+});
+
+describe("work-email-reverify-sweep enforcement (REVERIFY_ENFORCE)", () => {
+  const candidate = {
+    userId: 5, email: "ref@acme.com", company: "Acme",
+    workEmailVerifiedAt: new Date(REVERIFY_EPOCH_MS - 10 * DAY), noticeSentAt: null as Date | null,
+  };
+
+  it("sends one code-link notice per due referrer and records it so later runs send none", async () => {
+    const now = REVERIFY_EPOCH_MS + 91 * DAY;
+    let sentAt: Date | null = null;
+    const listDue = vi.fn(async () => [{ ...candidate, noticeSentAt: sentAt }]);
+    const sent: string[] = [];
+    const sendNotice = vi.fn(async (row: { email?: string }) => { sent.push(row.email ?? ""); return { sent: true }; });
+    const markNotified = vi.fn(async (_row: unknown, atMs: number) => { sentAt = new Date(atMs); });
+    const log = vi.fn();
+    const sweep = createWorkEmailReverifySweep({ listDue, log, enforce: () => true, sendNotice, markNotified, passwordEveryone: () => false });
+    expect(await sweep({ nowMs: now, windowKey: "w1" })).toEqual({ processed: 1, failed: 0 });
+    expect(sent).toEqual(["ref@acme.com"]);
+    expect(markNotified).toHaveBeenCalledWith(expect.objectContaining({ userId: 5 }), now);
+    expect(await sweep({ nowMs: now + 60 * 60 * 1000, windowKey: "w2" })).toEqual({ processed: 0, failed: 0 });
+    expect(sent).toEqual(["ref@acme.com"]);
+  });
+
+  it("sends nothing before the grandfathering window closes", async () => {
+    const listDue = vi.fn(async () => [{ ...candidate }]);
+    const sendNotice = vi.fn(async () => ({ sent: true }));
+    const out = await createWorkEmailReverifySweep({ listDue, log: () => {}, enforce: () => true, sendNotice, markNotified: async () => {}, passwordEveryone: () => false })({ nowMs: REVERIFY_EPOCH_MS + 89 * DAY, windowKey: "w" });
+    expect(out).toEqual({ processed: 0, failed: 0 });
+    expect(listDue).not.toHaveBeenCalled();
+    expect(sendNotice).not.toHaveBeenCalled();
+  });
+
+  it("keeps the dry run and sends nothing while the switch is off", async () => {
+    const sendNotice = vi.fn(async () => ({ sent: true }));
+    const markNotified = vi.fn(async () => {});
+    const out = await createWorkEmailReverifySweep({ listDue: async () => [{ ...candidate }], log: () => {}, enforce: () => false, sendNotice, markNotified, passwordEveryone: () => false })({ nowMs: REVERIFY_EPOCH_MS + 91 * DAY, windowKey: "w" });
+    expect(out).toEqual({ processed: 0, failed: 0 });
+    expect(sendNotice).not.toHaveBeenCalled();
+    expect(markNotified).not.toHaveBeenCalled();
+  });
+
+  it("neither marks nor counts a failed notice as sent", async () => {
+    const markNotified = vi.fn(async () => {});
+    const out = await createWorkEmailReverifySweep({ listDue: async () => [{ ...candidate }], log: () => {}, enforce: () => true, sendNotice: async () => ({ sent: false }), markNotified, passwordEveryone: () => false })({ nowMs: REVERIFY_EPOCH_MS + 91 * DAY, windowKey: "w" });
+    expect(out).toEqual({ processed: 0, failed: 1 });
+    expect(markNotified).not.toHaveBeenCalled();
+  });
+});
+
+describe("work-email re-verify enforcement in request routing", () => {
+  const DOMAIN = "fictional.example";
+  const SEEKER = 7;
+  const REFERRER = 8;
+  const store = createInMemoryDrizzle();
+  const CYCLE = currentMonthlyCycleKey(new Date(REVERIFY_EPOCH_MS + 89 * DAY));
+  const full = (table: MySqlTable, values: Row): Row => ({ ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])), ...values });
+  const send = (key: string, attachmentId: number) => createCompanyReferralRequest(SEEKER, {
+    selectedCompany: { name: "Fictional Company", domains: [DOMAIN] },
+    targetRoleUrl: `https://careers.${DOMAIN}/jobs/platform-engineer`,
+    personalPitch: "I build reliable systems and would like to join your engineering team.",
+    attachmentIds: [attachmentId], idempotencyKey: key,
+  });
+  const askNotices = () => store.rows(notifications).filter(row => row.userId === REFERRER && row.kind === "ask_new");
+
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    for (const flag of ["BANDED_SALES_ENABLED", "ASK_LEVEL_COST", "PROMO_GRANTS_ENABLED", "FREE_CREDITS_REQUIRE_CARD_VALIDATION"]) vi.stubEnv(flag, "false");
+    mocks.createPool.mockResolvedValue({});
+    mocks.drizzle.mockReturnValue(store.db);
+    store.reset([
+      [users, [full(users, { id: SEEKER, email: "seeker@example.invalid", suspended: false }), full(users, { id: REFERRER, email: `ref@${DOMAIN}`, suspended: false })]],
+      [profiles, [full(profiles, { id: 1, userId: REFERRER, accountType: "referrer", workEmailDomain: DOMAIN, workEmailVerifiedAt: new Date(REVERIFY_EPOCH_MS - 10 * DAY), referralCapacity: 3, paused: false, notifyNewAsk: true })]],
+      [tokenBalances, [full(tokenBalances, { id: 1, userId: SEEKER, role: "job_seeker", plan: "free", balance: 0, monthlyAllowance: 3, monthlyCreditsRemaining: 3, monthlyCycleKey: CYCLE })]],
+      [referralAttachments, [77, 78, 79].map(id => full(referralAttachments, { id, ownerId: SEEKER, referralRequestId: null, fileName: "fictional-resume.pdf", fileKey: `fictional/resume-${id}`, mimeType: "application/pdf", fileSize: 20 }))],
+    ]);
+  });
+  afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); });
+
+  it("grandfathers an old verification until the epoch window, then stops routing new requests until re-verified", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    vi.useFakeTimers({ now: REVERIFY_EPOCH_MS + 89 * DAY });
+    await send("reverify-request-0001", 77);
+    expect(askNotices()).toHaveLength(1);
+
+    vi.useFakeTimers({ now: REVERIFY_EPOCH_MS + 91 * DAY });
+    await send("reverify-request-0002", 78);
+    expect(askNotices()).toHaveLength(1);
+
+    expect(await renewVerifiedWorkEmail(REFERRER, DOMAIN, REVERIFY_EPOCH_MS + 91 * DAY)).toBe(true);
+    await send("reverify-request-0003", 79);
+    expect(askNotices()).toHaveLength(2);
+  });
+
+  it("leaves routing untouched while the switch is off", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "");
+    vi.useFakeTimers({ now: REVERIFY_EPOCH_MS + 91 * DAY });
+    await send("reverify-off-request-0001", 77);
+    expect(askNotices()).toHaveLength(1);
   });
 });

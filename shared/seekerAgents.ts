@@ -168,6 +168,39 @@ export const agentWithdrawResultSchema = z.strictObject({
 export type AgentWithdrawResultView = z.infer<typeof agentWithdrawResultSchema>;
 
 /**
+ * D-443 (2), D-634: the accepted referral conversation view an agent may read.
+ * A field whitelist matching the person's own route: message id, body, time,
+ * `isMine` relative to the grant owner and the read-time money-request flag;
+ * never a sender or recipient id, name or email.
+ */
+export const agentConversationMessageSchema = z.strictObject({
+  id: z.number().int().positive(),
+  body: z.string(),
+  createdAt: z.string(),
+  isMine: z.boolean(),
+  moneyRequest: z.literal(true).optional(),
+});
+export type AgentConversationMessageView = z.infer<typeof agentConversationMessageSchema>;
+
+export const agentConversationViewSchema = z.strictObject({
+  messages: z.array(agentConversationMessageSchema),
+  progressStatus: z.string().nullable(),
+  referenceId: z.string().nullable(),
+});
+export type AgentConversationView = z.infer<typeof agentConversationViewSchema>;
+
+/**
+ * D-443 (2), D-634: what `POST /api/agent/v1/requests/<id>/conversation`
+ * answers. `replayed` is true when an Idempotency-Key retry returned the same
+ * stored message without sending or notifying again.
+ */
+export const agentConversationSendResultSchema = z.strictObject({
+  message: agentConversationMessageSchema,
+  replayed: z.boolean(),
+});
+export type AgentConversationSendResultView = z.infer<typeof agentConversationSendResultSchema>;
+
+/**
  * D-443 (2), D-629: the agent interest routes speak the person's own strict
  * "Interested in you" schemas unchanged (shared/openToReferrals.ts, the banded
  * quote schema) so an assistant sees the same inbox, quote and result fields.
@@ -238,6 +271,17 @@ export const AGENT_ERROR = {
   interestNotFound: "This interest was not found.",
   interestClosed: "This interest is no longer open.",
   interestUnavailable: "Open to referrals is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-634: replying in the accepted referral conversation needs the `send` scope. */
+  conversationScope: "This agent cannot send messages",
+  /** D-443 (2), D-634: a replay-safe conversation send requires the direct-message Idempotency-Key rule. */
+  conversationKey: "A valid Idempotency-Key header is required",
+  /** D-443 (2), D-634: the same 30-messages-per-hour sender limit as the person's own conversation. */
+  conversationRateLimited: "You're sending messages too quickly. Try again in a few minutes.",
+  /** D-443 (2), D-634: the same Idempotency-Key was already used for another body or request. */
+  conversationConflict: "This message key was already used for different content",
+  conversationUnavailable: "Private conversations are not available yet",
+  conversationBlocked: "This private conversation isn't available",
+  conversationBlockCheckUnavailable: "This private request is unavailable right now",
   /** D-443 (2), D-640: saving, pausing or removing job-search alerts needs the grant's `draft` scope. */
   alertsScope: "This agent cannot manage job alerts",
   /** D-443 (2), D-635: recording a referral milestone needs the same `send` scope a send needs. */

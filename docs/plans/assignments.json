@@ -20729,7 +20729,9 @@
         "docs/plans/MOBILE-app-flow.md",
         "design/goal-ui/captures/d057-continuity/release/**",
         "docs/plans/D-057-referrer-continuity-release.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/referrerEmploymentAccess.test.ts",
+        "server/referrerEmploymentCallers.test.ts"
       ],
       "note": "Parent section 4, release packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change.",
       "priority": "P0",
@@ -27193,7 +27195,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-conversation.md",
       "syncedTo": "D-634",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27415,7 +27417,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-demand-operator-excluded.md",
       "syncedTo": "D-704",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27475,6 +27477,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-707 CEO review (money, D-065/D-393/D-085/D-457): dailyMoneyCheck.ts:1009 pushes provider_recon_coverage into findings on every check (a zero-counter line sends the founder an email on a clean day) and auditWallets reads the two reviewer demo wallets (the sandbox top-up drift, D-393 (a)). Add notes?: string[] to JobRunOutput; a clean coverage line is a note, a real gap a finding; skip SANDBOX_SANDBOX_EMAIL and SANDBOX_REFERRER_EMAIL wallets. Branch money-check-housekeeping (aa43bad6e) predates main by 300 commits: merge current main. No balance, payment, transaction, price, ledger, switch, schema, migration, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-queue-signin-intent.md",
+      "syncedTo": "D-708",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REFER-queue-signin-intent",
+      "title": "The referral queue keeps the referrer work-email sign-in: 'Use company email' opens /sign-in with referrer intent returning to /queue, and 'Add work email' opens /verify",
+      "lane": "refer-queue-signin-intent",
+      "branch": "agent/queue/refer-queue-signin-intent",
+      "owns": [
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.goalReview.test.tsx",
+        "docs/plans/REFER-queue-signin-intent.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-705 CEO review (D-030, D-081, D-511, D-153, D-434, D-085): signed-out /queue has one action 'Use company email' at client/src/pages/MyCompanyInbox.tsx:295 that calls go(\"/sign-in\") with no referrer intent; live 1280 /sign-in opens with the seeker Find a referral card selected (aria-pressed true), personal email or Google and placeholder you@example.com, losing returnTo=/queue, and 390 asks What brings you here? again, while /sign-in?intent=referrer&returnTo=%2Fqueue opens Give a referral selected and you@company.com. Line 305 (signed-in unverified queue 'Add work email') also calls go(\"/sign-in\") instead of linking /verify like every other referrer surface. Use referrerSignInHref(\"/queue\") for the signed-out action and /verify for the unverified action; update the pinned assertion in client/src/pages/myCompanyInbox.goalReview.test.tsx:346-353 and add an unverified-queue test; keep copy, layout, login rule (work email only, no personal email or social) and every other surface unchanged. Red-first, pnpm check, focused queue and loginRule/signIn tests, pnpm build, exact-head required CI, live 1280/390 readback with Gauge 8/8 and Human line. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
