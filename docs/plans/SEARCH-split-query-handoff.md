@@ -88,3 +88,7 @@ Owns: `shared/search.ts`, `server/search.ts`, `server/search.test.ts`,
   pass; 1280/390 captures in `design/goal-ui/captures/search-split-query-handoff/`.
 - No schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy
   or legal-text change.
+
+## Status
+
+- SEARCH-split-query-handoff: in progress — DeepSeek V4.1 Flash 1214 · 39d5 — 2026-12-19 — branch agent/queue/search-split-query-handoff
