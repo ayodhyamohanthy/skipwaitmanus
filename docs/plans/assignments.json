@@ -27650,7 +27650,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-status-probes.md",
       "syncedTo": "D-717",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
