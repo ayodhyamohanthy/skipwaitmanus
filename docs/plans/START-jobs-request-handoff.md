@@ -1,10 +1,10 @@
-# START-jobs-request-handoff: a `Request a referral` on `/jobs` opens the paste screen with the link already filled and leaks the search query into `/ask` (D-797)
+# START-jobs-request-handoff: a `Request a referral` on `/jobs` opens the paste screen with the link already filled and leaks the search query into `/ask` (D-798)
 
 | Field | Value |
 |---|---|
 | Task / tier | `START-jobs-request-handoff` / Tier 2 |
 | Lane / branch | `start-jobs-request-handoff` / `agent/queue/start-jobs-request-handoff` |
-| Checked | main `3c6b54392`, D-797 |
+| Checked | main `3c6b54392`, D-798 |
 
 ## Why
 
@@ -50,4 +50,4 @@ Owns: `client/src/pages/jobs/JobsResultsPage.tsx`, `client/src/pages/jobs/JobsRe
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-797 under D-200; docs-only carrier.
+- 20 Dec 2026: registered by CEO review D-798 under D-200; docs-only carrier.
