@@ -359,6 +359,41 @@ describe("canonical WorkOS callback session", () => {
     } finally { restore(); }
   });
 
+  it("answers 400, not 502, when the authorization code was reused or expired", async () => {
+    const { app, restore } = await buildApp(baseEnv);
+    try {
+      class OauthException extends Error { error = "invalid_grant"; constructor() { super("Error: invalid_grant for founder@skipwait.me"); this.name = "OauthException"; } }
+      authenticate.mockRejectedValueOnce(new OauthException());
+      const callback = await signIn(app);
+      expect(callback.status).toBe(400);
+      expect(callback.text).toContain("expired or was already used");
+      expect(callback.text).not.toMatch(/invalid_grant|@/);
+    } finally { restore(); }
+  });
+
+  it("keeps the 502 for an OAuth error that is not an unusable code", async () => {
+    const { app, restore } = await buildApp(baseEnv);
+    try {
+      class OauthException extends Error { error = "server_error"; constructor() { super("upstream broke"); this.name = "OauthException"; } }
+      authenticate.mockRejectedValueOnce(new OauthException());
+      const callback = await signIn(app);
+      expect(callback.status).toBe(502);
+      expect(callback.text).toContain("Authentication could not be completed (step authenticate, OauthException)");
+    } finally { restore(); }
+  });
+
+  it("caps repeated callback requests from one client with a plain 429", { timeout: 20000 }, async () => {
+    const { app, restore } = await buildApp(baseEnv);
+    try {
+      for (let i = 0; i < 120; i += 1) {
+        expect((await request(app).get("/api/auth/workos/callback")).status).toBe(400);
+      }
+      const limited = await request(app).get("/api/auth/workos/callback");
+      expect(limited.status).toBe(429);
+      expect(limited.text).toContain("Too many sign-in attempts");
+    } finally { restore(); }
+  });
+
   it("mints the session for the canonical account, not the provider openId", async () => {
     const { app, restore } = await buildApp(baseEnv);
     try {

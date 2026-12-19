@@ -122,18 +122,18 @@ describe("companyResponseTimeSource: directory and exclusion mapping", () => {
     expect(isCompanyResponseTimeExcludedDomain("acme-skipwait.me", OPERATOR_DOMAINS)).toBe(false);
   });
 
-  it("keeps only voluntary approve/pass rows and counts an erased or ambiguous first actor as unresolved", () => {
-    const requests = [sourceRequest(1), sourceRequest(2)];
+  it("keeps voluntary approve, review and pass rows and counts an erased or ambiguous first actor as unresolved", () => {
+    const requests = [sourceRequest(1), sourceRequest(2), sourceRequest(3)];
     const decisions = [
       sourceDecision(1, { action: "claim" }),
       sourceDecision(2, { referralRequestId: 1, action: "review" }),
-      sourceDecision(3, { referralRequestId: 1, actorAccountId: null, actorEmail: null, actorRole: null, actorSuspended: null, actorCanonicalPersonId: null }),
-      sourceDecision(4, { referralRequestId: 2 }),
+      sourceDecision(3, { referralRequestId: 2, actorAccountId: null, actorEmail: null, actorRole: null, actorSuspended: null, actorCanonicalPersonId: null }),
+      sourceDecision(4, { referralRequestId: 3 }),
     ];
     const snapshot = snapshotOf(requests, decisions);
-    expect(snapshot.decisions.map(row => row.action)).toEqual(["approve", "approve"]);
+    expect(snapshot.decisions.map(row => row.action)).toEqual(["review", "approve", "approve"]);
     const report = buildCompanyResponseTime(snapshot, NOW, 1);
-    expect(report.admin.answered).toEqual({ sampleSize: 1, medianHours: 24 });
+    expect(report.admin.answered).toEqual({ sampleSize: 2, medianHours: 24 });
     expect(report.admin.excluded.unresolvedActor).toBe(1);
     expect(report.company).toEqual(insufficient);
   });

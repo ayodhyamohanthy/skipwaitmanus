@@ -8,13 +8,14 @@ import {
   computeCompanyReplySignal,
   type CompanyReplySignal,
 } from "../shared/companyReplySignal";
+import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { isOutcomeCountsExcludedAccount, outcomeOperatorDomains } from "./companyOutcomeCounts";
 import { getDb } from "./db";
 import type { OutcomeAccountFact } from "./referralOutcomeEligibility";
 
-/** The voluntary answers a referrer gives: accept writes `approve`, decline writes `pass`. */
-export const COMPANY_REPLY_SIGNAL_DECISION_ACTIONS = ["approve", "pass"] as const;
+/** The voluntary answers a referrer gives: accept writes `approve` or `review`, decline writes `pass`. */
+export const COMPANY_REPLY_SIGNAL_DECISION_ACTIONS = REFERRAL_DECISION_ACTIONS;
 
 /** One-line rollback: COMPANY_REPLY_SIGNAL_ENABLED false answers 404 and renders nothing. */
 export const companyReplySignalEnabled = () => COMPANY_REPLY_SIGNAL_ENABLED;

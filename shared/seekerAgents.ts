@@ -244,6 +244,35 @@ export const agentConfirmReferredResultSchema = z.strictObject({
 });
 export type AgentConfirmReferredResultView = z.infer<typeof agentConfirmReferredResultSchema>;
 
+/**
+ * D-443 (2), D-722 (AGENT-ACT-blocks): what the agent block routes answer. The list entry is a
+ * strict whitelist (id, reason, createdAt only): the agent never learns the other account id,
+ * name or email. Create reports the store's own `created` flag; remove answers `{ unblocked: true }`.
+ */
+export const agentBlockEntrySchema = z.strictObject({
+  id: z.number().int().positive(),
+  reason: z.string().max(255).nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type AgentBlockEntryView = z.infer<typeof agentBlockEntrySchema>;
+
+export const agentBlockListSchema = z.strictObject({
+  blocks: z.array(agentBlockEntrySchema),
+});
+export type AgentBlockListView = z.infer<typeof agentBlockListSchema>;
+
+export const agentBlockCreateResultSchema = z.strictObject({
+  blocked: z.literal(true),
+  created: z.boolean(),
+  id: z.number().int().positive(),
+});
+export type AgentBlockCreateResultView = z.infer<typeof agentBlockCreateResultSchema>;
+
+export const agentBlockRemoveResultSchema = z.strictObject({
+  unblocked: z.literal(true),
+});
+export type AgentBlockRemoveResultView = z.infer<typeof agentBlockRemoveResultSchema>;
+
 export type AgentEventView = {
   id: number;
   agentName: string;
@@ -301,4 +330,6 @@ export const AGENT_ERROR = {
   outcomeSharing: "Sharing an outcome with the referrer or company counts must be changed in the person's own signed-in account.",
   /** D-443 (2), D-630: confirming the referral email needs the same `send` scope a send needs. */
   confirmReferredScope: "This agent cannot confirm referrals",
+  /** D-443 (2), D-722: adding or removing a block needs the same `send` scope a send needs. */
+  blocksScope: "This agent cannot manage blocks",
 } as const;
