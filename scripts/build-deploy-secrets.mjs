@@ -29,7 +29,12 @@ const SCRYPT_HASH = /^scrypt\$[0-9a-fA-F]+\$[0-9a-fA-F]{64}$/;
 const PLAINTEXT_OF = { REVIEWER_SEEKER_PASSWORD_HASH: "REVIEWER_SEEKER_PASSWORD", REVIEWER_REFERRER_PASSWORD_HASH: "REVIEWER_REFERRER_PASSWORD" };
 const MIN_PLAINTEXT = 16;
 // The same algorithm as hashReviewerPassword in server/_core/reviewerLogin.ts: a random hex salt, scrypt, 32 bytes.
-const hashOf = password => {
+const hashOf = name => {
+  const password = env[name];
+  if (!password || password.length < MIN_PLAINTEXT || /[\r\n]/.test(password)) {
+    console.error(`build-deploy-secrets: ${name} must be at least ${MIN_PLAINTEXT} characters on one line`);
+    process.exit(3);
+  }
   const salt = randomBytes(16).toString("hex");
   return `scrypt$${salt}$${scryptSync(password, salt, 32).toString("hex")}`;
 };
@@ -41,12 +46,7 @@ if (reset === "true" && plaintextGiven.length === 1) {
 }
 if (reset === "true" && plaintextGiven.length === 2) {
   for (const name of REVIEWER_NAMES) {
-    const value = env[PLAINTEXT_OF[name]];
-    if (value.length < MIN_PLAINTEXT || /[\r\n]/.test(value)) {
-      console.error(`build-deploy-secrets: ${PLAINTEXT_OF[name]} must be at least ${MIN_PLAINTEXT} characters on one line`);
-      process.exit(3);
-    }
-    secrets[name] = hashOf(value);
+    secrets[name] = hashOf(PLAINTEXT_OF[name]);
   }
 } else if (reset === "true") {
   for (const name of REVIEWER_NAMES) {
@@ -57,6 +57,16 @@ if (reset === "true" && plaintextGiven.length === 2) {
     }
     secrets[name] = value;
   }
+}
+// D-416: optional third account; omitting it preserves the current employer binding.
+if (reset === "true" && env.REVIEWER_EMPLOYER_PASSWORD) {
+  secrets.REVIEWER_EMPLOYER_PASSWORD_HASH = hashOf("REVIEWER_EMPLOYER_PASSWORD");
+}
+// D-542 (owner, Dec 17 2026): the production admin QA demo (option 1) is limited to the fixed
+// admin@reviewer.skipwait.me identity. A protected reset derives its hash from the owner's
+// REVIEWER_ADMIN_PASSWORD secret; without that secret the existing binding stays and the demo refuses.
+if (reset === "true" && env.REVIEWER_ADMIN_PASSWORD) {
+  secrets.REVIEWER_ADMIN_PASSWORD_HASH = hashOf("REVIEWER_ADMIN_PASSWORD");
 }
 
 // A workflow preflight runs before migration/deploy jobs, without database or Cloudflare credentials.
@@ -72,6 +82,17 @@ if (db.some(Boolean)) {
     process.exit(4);
   }
   secrets.DATABASE_URL = `mysql://${env.NEWDB_USER}:${encodeURIComponent(env.NEWDB_PASSWORD)}@${env.NEWDB_HOST}:3306/skipwait`;
+}
+
+// QA-sandbox-email-transport (D-516/D-482): the protected Testmail routing namespace only. Blank keeps the
+// existing binding; TESTMAIL_API_KEY is Actions-only and is never uploaded with the Worker.
+const namespace = env.TESTMAIL_NAMESPACE ?? "";
+if (namespace !== "") {
+  if (!/^[a-z0-9]{3,48}$/.test(namespace)) {
+    console.error("build-deploy-secrets: TESTMAIL_NAMESPACE must be 3-48 lowercase letters or digits");
+    process.exit(3);
+  }
+  secrets.TESTMAIL_NAMESPACE = namespace;
 }
 
 writeFileSync(out, JSON.stringify(secrets), { mode: 0o600 });

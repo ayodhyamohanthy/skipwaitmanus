@@ -17,10 +17,13 @@ const enrolledPayload = z.object({ verified: z.literal(true), workEmailDomain: z
 /** status 0 = the request never got a response (offline, DNS, aborted). */
 export class VerifyRequestError extends Error {
   readonly status: number;
-  constructor(message: string, status: number) {
+  /** The server's Retry-After wait in seconds on a 429, when it named one. */
+  readonly retryAfterSeconds?: number;
+  constructor(message: string, status: number, retryAfterSeconds?: number) {
     super(message);
     this.name = "VerifyRequestError";
     this.status = status;
+    if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -44,7 +47,7 @@ async function post(path: string, body: Record<string, string>, getToken: TokenS
     const parsed = errorPayload.safeParse(payload);
     const retry = parsed.success ? parsed.data.retryAfterSeconds ?? 0 : 0;
     const message = parsed.success && parsed.data.error ? parsed.data.error : fallback + (retry > 0 ? ` Try again in ${Math.ceil(retry / 60)} minutes.` : "");
-    throw new VerifyRequestError(message, response.status);
+    throw new VerifyRequestError(message, response.status, retry > 0 ? Math.ceil(retry) : undefined);
   }
   return payload;
 }

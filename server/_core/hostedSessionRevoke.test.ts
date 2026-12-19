@@ -1,6 +1,57 @@
 import { describe, expect, it, vi } from "vitest";
-import { revokeHostedSessions } from "./hostedSessionRevoke";
+import { revokeHostedSession, revokeHostedSessions } from "./hostedSessionRevoke";
 
+
+describe("revokeHostedSession (this device only)", () => {
+  it("revokes the exact verified session without listing any user's sessions", async () => {
+    const api = { listSessions: vi.fn(), revokeSession: vi.fn(async () => {}) };
+    await revokeHostedSession(api, "session_own123");
+    expect(api.revokeSession).toHaveBeenCalledExactlyOnceWith({ sessionId: "session_own123" });
+    expect(api.listSessions).not.toHaveBeenCalled();
+  });
+
+  it("makes no provider call when the session has no hosted id", async () => {
+    const api = { listSessions: vi.fn(), revokeSession: vi.fn() };
+    await revokeHostedSession(api, undefined);
+    await revokeHostedSession(undefined, undefined);
+    expect(api.revokeSession).not.toHaveBeenCalled();
+    expect(api.listSessions).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "session_", "user_other", "session_bad/value", "session_secret@example.com", "session_x\n"]) ("refuses invalid hosted id %j before provider calls", async sid => {
+    const api = { listSessions: vi.fn(), revokeSession: vi.fn() };
+    await expect(revokeHostedSession(api, sid)).rejects.toThrow("HOSTED_SESSION_REVOKE_INVALID_ID");
+    expect(api.revokeSession).not.toHaveBeenCalled();
+    expect(api.listSessions).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unavailable provider instead of claiming sign-out", async () => {
+    await expect(revokeHostedSession(undefined, "session_own123")).rejects.toThrow("HOSTED_SESSION_REVOKE_UNAVAILABLE");
+  });
+
+  it("sanitizes provider failure and permits the same session to be retried", async () => {
+    const api = { listSessions: vi.fn(), revokeSession: vi.fn(async () => {}) };
+    api.revokeSession.mockRejectedValueOnce(new Error("404 session_own123 secret-token person@example.com"));
+    await expect(revokeHostedSession(api, "session_own123")).rejects.toThrow(/^HOSTED_SESSION_REVOKE_FAILED$/);
+    await expect(revokeHostedSession(api, "session_own123")).resolves.toBeUndefined();
+    expect(api.revokeSession).toHaveBeenCalledTimes(2);
+    expect(api.listSessions).not.toHaveBeenCalled();
+  });
+
+  it("rejects a timeout without blocking a repeated attempt", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = { listSessions: vi.fn(), revokeSession: vi.fn(async () => {}) };
+      api.revokeSession.mockImplementationOnce(() => new Promise<void>(() => {}));
+      const failed = expect(revokeHostedSession(api, "session_own123", { timeoutMs: 50 })).rejects.toThrow(/^HOSTED_SESSION_REVOKE_TIMED_OUT$/);
+      await vi.advanceTimersByTimeAsync(51);
+      await failed;
+      await revokeHostedSession(api, "session_own123", { timeoutMs: 50 });
+      expect(api.revokeSession).toHaveBeenCalledTimes(2);
+      expect(api.listSessions).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
+});
 
 describe("revokeHostedSessions (sign-out ends the hosted AuthKit session)", () => {
   it("revokes only the active hosted sessions of the signed-out user", async () => {

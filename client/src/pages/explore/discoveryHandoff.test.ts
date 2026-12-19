@@ -11,6 +11,12 @@ import { DISCOVERY_HANDOFF_KEY, clearDiscoveryHandoff, readDiscoveryHandoff, sav
 
 const { go, uploadResumeMock } = vi.hoisted(() => ({ go: vi.fn(), uploadResumeMock: vi.fn() }));
 
+// This suite pins the display-only rollback. The released request composer is covered in discoveredRequest.test.tsx.
+vi.mock("@shared/companies", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companies")>(),
+  DISCOVERED_REQUEST_ENABLED: false,
+}));
+
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: "user-7", getToken: async () => "test-token" }),
   useUser: () => ({ user: { fullName: "Ada Byron", primaryEmailAddress: { emailAddress: "ada@example.com" }, emailAddresses: [] } }),
@@ -96,11 +102,21 @@ describe("the discovered-company handoff (display-only context)", () => {
       Object.defineProperty(window.localStorage, "setItem", { configurable: true, value: setter });
     }
   });
+
+  it.each([
+    { name: "Acme Corp", domain: "https://acme.example", at: 1_000 },
+    { name: "Acme Corp", domain: "acme.example", at: 1_000, slug: "forged" },
+    { name: "Acme Corp", domain: "acme.example", at: 2_000 },
+  ])("rejects an invalid, forged or future handoff", pick => {
+    localStorage.setItem(DISCOVERY_HANDOFF_KEY, JSON.stringify(pick));
+    expect(readDiscoveryHandoff(1_500)).toBeNull();
+  });
 });
 
 describe("the composer wiring (Tier 1: one hint line, display only)", () => {
   beforeEach(() => {
     localStorage.clear();
+    window.history.replaceState(null, "", "/ask");
     stubFetch();
   });
   afterEach(() => {
@@ -119,12 +135,12 @@ describe("the composer wiring (Tier 1: one hint line, display only)", () => {
     expect(screen.queryByText(PICK_HINT)).toBeNull();
   });
 
-  it("the pick hint yields to the normal link hint once a link is typed", async () => {
+  it("typing a link replaces the pick hint with the required company-selection message", async () => {
     saveDiscoveryHandoff({ name: "Acme Corp", domain: "acme.example" });
     renderAsk();
     expect(await screen.findByText(PICK_HINT)).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText("Paste the job posting link…"), { target: { value: "https://careers.acme.example/jobs/123" } });
-    expect(await screen.findByText("We’ll confirm the employer when you send.")).toBeTruthy();
+    expect(await screen.findByText("Select the company listed on the job. The link must match it before you can send.")).toBeTruthy();
     expect(screen.queryByText(PICK_HINT)).toBeNull();
   });
 

@@ -3,7 +3,7 @@ import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import MyRequests from "./MyRequests";
+import { MyRequestsView } from "./MyRequests";
 
 const flags = vi.hoisted(() => ({ enabled: true }));
 vi.mock("@shared/askReconfirm", async importOriginal => ({
@@ -51,7 +51,7 @@ function setup(options: { awaiting?: boolean; fail?: boolean; malformed?: boolea
   });
   vi.stubGlobal("fetch", fetch);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MyRequests /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MyRequestsView openToReferralsEnabled={false} /></QueryClientProvider>);
   return fetch;
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); flags.enabled = true; });

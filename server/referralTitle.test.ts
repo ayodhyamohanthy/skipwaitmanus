@@ -1,0 +1,149 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
+import { resolveReferralRoleTitle } from "./referralTitle";
+import { captureServerError } from "./sentry";
+
+vi.mock("./jobLinkPreview", () => ({ previewJobLink: vi.fn() }));
+vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
+
+const input = { targetRoleUrl: "https://careers.example.test/jobs/42", companyDomain: "example.test" };
+const snapshot = (overrides: Partial<JobLinkPreview> = {}): JobLinkPreview => ({
+  canonicalUrl: input.targetRoleUrl,
+  status: "fresh",
+  fetched: true,
+  employerConfidence: "direct-domain",
+  companyDomain: input.companyDomain,
+  roleTitle: "Staff Engineer",
+  reason: "fixture",
+  recoveryAction: "fixture",
+  ...overrides,
+});
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+
+describe("resolveReferralRoleTitle", () => {
+  it("normalizes matching fetched metadata and calls the existing preview once", async () => {
+    const resolve = vi.fn(async () => input.companyDomain);
+    const preview = vi.fn(async () => snapshot({
+      canonicalUrl: "https://www.careers.example.test/jobs/42#posting",
+      companyDomain: " WWW.EXAMPLE.TEST. ",
+      roleTitle: " \u202E<b>Staff</b>\tEngineer\u2069 ",
+    }));
+    const reportFailure = vi.fn();
+    expect(await resolveReferralRoleTitle(input, resolve, { preview, reportFailure })).toBe("Staff Engineer");
+    expect(preview).toHaveBeenCalledExactlyOnceWith(input.targetRoleUrl, resolve);
+    expect(resolve).not.toHaveBeenCalled();
+    expect(reportFailure).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ["url_mismatch", { canonicalUrl: "https://careers.example.test/jobs/99" }],
+    ["url_mismatch", { canonicalUrl: "https://careers.attacker.test/jobs/42" }],
+    ["url_mismatch", { canonicalUrl: "https://careers.example.test/jobs/42?different=1" }],
+    ["not_fresh", { status: "unreachable" }],
+    ["not_fetched", { fetched: false }],
+    ["not_fetched", { fetched: undefined }],
+    ["company_missing", { companyDomain: undefined }],
+    ["company_missing", { companyDomain: "  " }],
+    ["company_mismatch", { companyDomain: "attacker.test" }],
+    ["company_mismatch", { companyDomain: "sub.example.test" }],
+    ["title_missing", { roleTitle: undefined }],
+    ["title_missing", { roleTitle: " <b></b>\u202E " }],
+  ] satisfies [string, Partial<JobLinkPreview>][])("falls back with one closed reason: %s (%j)", async (reason, overrides) => {
+    const preview = vi.fn(async () => snapshot(overrides));
+    const reportFailure = vi.fn();
+    expect(await resolveReferralRoleTitle(input, async () => input.companyDomain, { preview, reportFailure })).toBeNull();
+    expect(preview).toHaveBeenCalledTimes(1);
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith(reason);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("treats preview rejection as optional failure without exposing error contents", async () => {
+    const reportFailure = vi.fn();
+    const preview = vi.fn(async () => { throw new Error("https://secret.test/?email=person@example.test private title"); });
+    expect(await resolveReferralRoleTitle(input, async () => undefined, { preview, reportFailure })).toBeNull();
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith("preview_failed");
+    expect(preview).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("also handles a synchronous preview failure and clears its timer", async () => {
+    const reportFailure = vi.fn();
+    const preview = vi.fn(() => { throw new Error("private details"); });
+    expect(await resolveReferralRoleTitle(input, async () => undefined, { preview, reportFailure })).toBeNull();
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith("preview_failed");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("times out the entire optional preview at five seconds without retrying", async () => {
+    const preview = vi.fn(() => Promise.withResolvers<JobLinkPreview>().promise);
+    const reportFailure = vi.fn();
+    const result = resolveReferralRoleTitle(input, async () => input.companyDomain, { preview, reportFailure });
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(reportFailure).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await result).toBeNull();
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith("timeout");
+    expect(preview).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("handles late rejection after timeout without a second failure or unhandled rejection", async () => {
+    const { promise, reject: rejectPreview } = Promise.withResolvers<JobLinkPreview>();
+    const preview = vi.fn(() => promise);
+    const reportFailure = vi.fn();
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      const result = resolveReferralRoleTitle(input, async () => undefined, { preview, reportFailure });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(await result).toBeNull();
+      rejectPreview(new Error("late private error"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(unhandled).not.toHaveBeenCalled();
+      expect(reportFailure).toHaveBeenCalledExactlyOnceWith("timeout");
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
+  });
+
+  it("does not publish a late successful title after the timeout fallback", async () => {
+    const { promise, resolve: finishPreview } = Promise.withResolvers<JobLinkPreview>();
+    const preview = vi.fn(() => promise);
+    const reportFailure = vi.fn();
+    const result = resolveReferralRoleTitle(input, async () => undefined, { preview, reportFailure });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await result).toBeNull();
+    finishPreview(snapshot());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith("timeout");
+    expect(preview).toHaveBeenCalledTimes(1);
+  });
+
+  it("defaults to the existing preview and emits only a scrubbed countable failure", async () => {
+    vi.mocked(previewJobLink).mockRejectedValue(new Error("https://secret.test/token person@example.test Private role title"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const resolve = vi.fn(async () => undefined);
+    expect(await resolveReferralRoleTitle(input, resolve)).toBeNull();
+    expect(previewJobLink).toHaveBeenCalledExactlyOnceWith(input.targetRoleUrl, resolve);
+    expect(warn).toHaveBeenCalledExactlyOnceWith("[referral-title] optional metadata unavailable", { reason: "preview_failed" });
+    expect(captureServerError).toHaveBeenCalledTimes(1);
+    const [error, context] = vi.mocked(captureServerError).mock.calls[0];
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe("Optional referral title unavailable");
+    expect(context).toEqual({ area: "referral_title", reason: "preview_failed" });
+    expect(JSON.stringify([warn.mock.calls, context])).not.toMatch(/secret|person@|Private role/);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

@@ -8,10 +8,20 @@ export function isWellFormedShareToken(value: string): boolean {
   return OPAQUE_SHARE_TOKEN.test(value);
 }
 
-export const onRequest: PagesFunction = async context => {
+type ShareCardEnv = { ASSETS?: { fetch(input: Request | URL | string, init?: RequestInit): Promise<Response> } };
+
+export const onRequest: PagesFunction<ShareCardEnv> = async context => {
   const token = String(context.params.token ?? "");
+  if (isWellFormedShareToken(token)) {
+    // PERF-tokenised-entry: a well-formed token still renders the app, now from its own preloaded bare
+    // shell (token-share-card.html) instead of the landing fallback. The shell holds no token or link data.
+    const shell = context.env?.ASSETS && context.request
+      ? await context.env.ASSETS.fetch(new URL("/token-share-card", context.request.url)).catch(() => null)
+      : null;
+    if (shell?.ok) return shell;
+    return context.next();
+  }
   const response = await context.next();
-  if (isWellFormedShareToken(token)) return response;
   const headers = new Headers(response.headers);
   headers.set("X-Robots-Tag", "noindex");
   return new Response(response.body, { status: 404, headers });

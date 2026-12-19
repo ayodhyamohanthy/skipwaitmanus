@@ -93,7 +93,8 @@ export const PASSWORD_AUTH_COPY: Readonly<Record<PasswordAuthErrorCode, string>>
 
 /**
  * Where a social sign-in with a referrer's verified work email lands instead of a session (D-078 ruling 4): the
- * referrer side of /sign-in, which shows PASSWORD_AUTH_COPY.use_work_email_code. Referrers sign in with a code only.
+ * referrer side of /sign-in, which shows PASSWORD_AUTH_COPY.use_work_email_code. Referrers sign in with their
+ * work-email account (work-email code first; D-494 password for that work email once released).
  */
 export const USE_WORK_EMAIL_CODE_REASON = "use_work_email_code";
 export const USE_WORK_EMAIL_CODE_PATH = `/sign-in?intent=referrer&reason=${USE_WORK_EMAIL_CODE_REASON}`;

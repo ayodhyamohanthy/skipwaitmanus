@@ -24,7 +24,7 @@ describe("referral operating-system routes", () => {
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }), createCompanyReferralRequest: async () => ({ requestId: 18, companyDomain: "acme.com", notifiedEmployees: 1 }),
       listCompanyReferralInbox: async () => [], listCompanyReferralInboxByState: listInboxByState, listJobSeekerCompanyReferrals: async userId => userId === 1 ? [{ id: 18, companyDomain: "acme.com", status: "pending", referrerId: null, attachmentCount: 1 }] : [],
       saveCompanyReferralRequest: async (_userId, requestId, saved) => { savedRequests.push({ requestId, saved }); return { requestId, saved }; }, claimCompanyReferralRequest: async requestId => ({ requestId, claimed: true }), getClaimedCompanyReferralDetail: async () => undefined,
-      reviewReferralRequest: async (userId, input) => { reviews.push({ userId, requestId: input.requestId, decision: input.decision, message: input.message }); return { status: input.decision }; },
+      reviewReferralRequest: async (userId, input) => { reviews.push({ userId, requestId: input.requestId, decision: input.decision, message: input.message, ...(input.vouchBasis ? { vouchBasis: input.vouchBasis } : {}) }); return { status: input.decision }; },
       listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }),
       getDomainIntegrity: async () => { if (diagnosticFails) throw new Error("diagnostic failed"); return ({ affectedCount: 2, aggregates: { public_suffix_only: 1, malformed_ip_localhost: 1 }, affectedRows: [{ table: "jobs", rowId: "9", storedDomain: "co.uk", classification: "public_suffix_only" }], evidence: { affectedCount: 0, aggregates: {}, affectedRows: [] } }); },
       recordActivity: async input => { activities.push(input); },
@@ -41,8 +41,8 @@ describe("referral operating-system routes", () => {
     const saved = await request(app).post("/api/company-referrals/18/save").set("x-test-user", "employee").send({ saved: true });
     expect(saved.status).toBe(200); expect(savedRequests).toEqual([{ requestId: 18, saved: true }]);
 
-    const reviewed = await request(app).post("/api/company-referrals/18/review").set("x-test-user", "employee").send({ decision: "approved", message: "I can help." });
-    expect(reviewed.status).toBe(200); expect(reviews).toEqual([{ userId: 2, requestId: 18, decision: "approved", message: "I can help." }]);
+    const reviewed = await request(app).post("/api/company-referrals/18/review").set("x-test-user", "employee").send({ decision: "approved", message: "I can help.", vouchBasis: "known_work" });
+    expect(reviewed.status).toBe(200); expect(reviews).toEqual([{ userId: 2, requestId: 18, decision: "approved", message: "I can help.", vouchBasis: "known_work" }]);
     expect((await request(app).post("/api/company-referrals/18/review").set("x-test-user", "employee").send({ decision: "maybe" })).status).toBe(400);
 
     expect((await request(app).get("/api/admin/flow-health").set("x-test-user", "member")).status).toBe(403);

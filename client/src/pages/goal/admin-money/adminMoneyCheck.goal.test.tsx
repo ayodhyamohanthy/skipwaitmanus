@@ -81,6 +81,19 @@ describe("goal /admin/money-check", () => {
     expect(await screen.findByText("The check just ran. Wait 5 minutes before running it again.")).toBeTruthy();
   });
 
+  it("returns to administrator sign-in when the money-check run is forbidden", async () => {
+    const fetchMock = vi.fn(async (url: string) => url.endsWith("/status")
+      ? reply(STATUS)
+      : reply({ error: "Administrator access is required" }, 403));
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage();
+    await screen.findByText("Latest alert delivered or not needed");
+    fireEvent.click(screen.getByRole("button", { name: "Run money check now" }));
+    expect((await screen.findByRole("link", { name: "Sign in as administrator" })).getAttribute("href"))
+      .toBe("/sign-in?returnTo=%2Fadmin%2Fmoney-check");
+    expect(fetchMock).toHaveBeenCalledWith("/api/admin/money-check/run", { method: "POST", credentials: "include" });
+  });
+
   it("sends the fixed test alert through the existing endpoint and reports its response", async () => {
     const fetchMock = vi.fn(async (url: string) => url.endsWith("/status") ? reply(STATUS) : reply({ sentAt: "2026-11-20T08:00:00.000Z", sent: true }));
     vi.stubGlobal("fetch", fetchMock);

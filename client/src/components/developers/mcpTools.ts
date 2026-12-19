@@ -7,6 +7,6 @@ export const DOCUMENTED_MCP_TOOLS: ReadonlyArray<readonly [name: string, descrip
   ["search_jobs", "Roles at companies open to referrals, by words or company"],
   ["list_my_requests", "Your open and closed requests"],
   ["list_my_alerts", "Your company alerts"],
-  ["list_my_resumes", "Your uploaded resumes, to attach to an ask"],
+  ["list_my_resumes", "Your uploaded resumes, to attach to a referral request"],
   ["propose_ask", "Create a draft ask — never sends. You approve it in skipwait.me, where the credit cost is shown"],
 ];

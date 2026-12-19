@@ -1,0 +1,142 @@
+// JOBS-numbered-pages (D-612, D-443): the server-rendered /jobs HTML for crawlers and agents — the same
+// 50-role page, total count and numbered page links the app shows, as real anchors a plain fetch can follow.
+import { jobPath } from "./jobPath";
+import {
+  jobsResultsPagination, jobsResultsPageHref, JOBS_RESULTS_PAGE_SIZE,
+  type JobsResultsFilters, type JobsResultsJob, type JobsResultsResponse,
+} from "./jobsResults";
+
+const SITE = "https://skipwait.me";
+export const JOBS_LIST_TITLE = "Browse roles worth a referral — skipwait.me";
+export const JOBS_LIST_DESCRIPTION = "Search published roles, save the ones you like, and request a private referral from a verified employee at the company.";
+
+const WORK_MODE_LABELS: Record<JobsResultsJob["workMode"], string> = { onsite: "On-site", hybrid: "Hybrid", remote: "Remote", unknown: "Work mode not specified" };
+const EMPLOYMENT_TYPE_LABELS: Record<NonNullable<JobsResultsJob["employmentType"]>, string> = {
+  full_time: "Full-time", part_time: "Part-time", contract: "Contract", temporary: "Temporary", internship: "Internship",
+};
+
+const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character);
+/** JSON inside <script> must not be able to close the tag (same escapes as shared/companySeoHtml.ts). */
+const safeJson = (value: unknown): string => JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, character => ({ "<": "\\u003c", ">": "\\u003e", "&": "\\u0026", "\u2028": "\\u2028", "\u2029": "\\u2029" })[character] ?? character);
+
+function dayOf(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? null : new Date(time).toISOString().slice(0, 10);
+}
+
+/** Self-canonical address for a numbered page: /jobs for page 1, /jobs?page=<n> after it. */
+export function jobsListCanonicalUrl(page: number): string {
+  return page > 1 ? `${SITE}/jobs?page=${page}` : `${SITE}/jobs`;
+}
+
+export function jobsListPaginationMarkup(pagination: ReturnType<typeof jobsResultsPagination>, filters: JobsResultsFilters, selectedId: number | null): string {
+  if (pagination.lastPage <= 1) return "";
+  const href = (page: number) => escapeHtml(jobsResultsPageHref(filters, page, selectedId));
+  const parts: string[] = [];
+  if (pagination.previous !== null) parts.push(`<a href="${href(pagination.previous)}" rel="prev" aria-label="Previous page">Previous</a>`);
+  for (const item of pagination.items) {
+    if (item.kind === "ellipsis") { parts.push(`<span aria-hidden="true">…</span>`); continue; }
+    const current = item.page === pagination.page;
+    parts.push(`<a href="${href(item.page)}" aria-label="Page ${item.page}"${current ? ' aria-current="page"' : ""}>${item.page}</a>`);
+  }
+  if (pagination.next !== null) parts.push(`<a href="${href(pagination.next)}" rel="next" aria-label="Next page">Next</a>`);
+  return `<nav aria-label="Job results pages">${parts.join(" ")}</nav>`;
+}
+
+/** ItemList of this page's roles, each pointing at its server-rendered job page. */
+export function jobsListJsonLd(response: JobsResultsResponse, page: number): Record<string, unknown> {
+  const offset = (page - 1) * JOBS_RESULTS_PAGE_SIZE;
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "Jobs on skipwait.me",
+    url: jobsListCanonicalUrl(page),
+    numberOfItems: response.total,
+    itemListElement: response.jobs.map((job, index) => ({
+      "@type": "ListItem",
+      position: offset + index + 1,
+      url: `${SITE}${jobPath(job)}`,
+      name: `${job.title} at ${job.companyName}`,
+    })),
+  };
+}
+
+export function jobsListMarkup(response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number): string {
+  const pagination = jobsResultsPagination(page, response.total);
+  const count = `<p role="status"><strong>${response.total.toLocaleString("en-US")}</strong> ${response.total === 1 ? "job matches" : "jobs match"} this search.</p>`;
+  const roles = response.jobs.map(job => {
+    const company = `<a href="/explore/${encodeURIComponent(job.companySlug)}">${escapeHtml(job.companyName)}</a>`;
+    const where = job.locations.length ? job.locations.join(" · ") : "Location not specified";
+    const facts = [where, job.workMode !== "unknown" ? WORK_MODE_LABELS[job.workMode] : null, job.employmentType ? EMPLOYMENT_TYPE_LABELS[job.employmentType] : null].filter(Boolean).join(" · ");
+    const posted = dayOf(job.publishedAt);
+    return `<li><a href="${escapeHtml(jobPath(job))}">${escapeHtml(job.title)}</a> — ${company} · ${escapeHtml(facts)}${posted ? ` · Posted <time datetime="${escapeHtml(posted)}">${escapeHtml(posted)}</time>` : ""}</li>`;
+  }).join("");
+  return `<main data-skipwait-snapshot="jobs">`
+    + `<h1>Browse roles worth a referral.</h1>`
+    + `<p>Search published roles, save the ones you like, and request a private referral from a verified employee at the company. Referrers stay anonymous.</p>`
+    + count
+    + (response.total === 0 ? `<p>No jobs match this search.</p>` : `<ul aria-label="Job results">${roles}</ul>`)
+    + jobsListPaginationMarkup(pagination, filters, selectedId)
+    + `<p><a href="/start">Request a referral for a role link you already have</a> · <a href="/explore">Explore companies</a></p>`
+    + `</main>`;
+}
+
+/** Rewrite the app shell head for the /jobs list: title, description, self-canonical and social tags. */
+function rewriteJobsListHead(shell: string, page: number): string | null {
+  if (!/<div id="root">\s*<\/div>/.test(shell) || !/<title>[^<]*<\/title>/.test(shell)) return null;
+  const canonical = jobsListCanonicalUrl(page);
+  const title = escapeHtml(JOBS_LIST_TITLE);
+  const description = escapeHtml(JOBS_LIST_DESCRIPTION);
+  return shell
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
+    .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${description}" />`)
+    .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, () => `<link rel="canonical" href="${escapeHtml(canonical)}" />`)
+    .replace(/<meta property="og:title" content="[^"]*"\s*\/?>/, () => `<meta property="og:title" content="${title}" />`)
+    .replace(/<meta property="og:description" content="[^"]*"\s*\/?>/, () => `<meta property="og:description" content="${description}" />`)
+    .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/, () => `<meta property="og:url" content="${escapeHtml(canonical)}" />`)
+    .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:title" content="${title}" />`)
+    .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${description}" />`);
+}
+
+/** Rewrite the app shell for the /jobs list: title, description, self-canonical, social tags, body and ItemList data. */
+export function renderJobsListPage(shell: string, response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number): string | null {
+  const rewritten = rewriteJobsListHead(shell, page);
+  if (rewritten === null) return null;
+  return rewritten
+    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobsListMarkup(response, filters, selectedId, page)}</div>`)
+    .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script></head>`);
+}
+
+export type JobsListShellParts = { readonly head: string; readonly tail: string };
+export type JobsListStreamParts = { readonly head: string; readonly body: string };
+
+/**
+ * Split the rewritten /jobs shell at the empty #root: the head chunk (through the opening root tag)
+ * can be sent immediately, and the tail closes the document after the list is injected.
+ */
+export function splitJobsListShell(shell: string, page: number): JobsListShellParts | null {
+  const rewritten = rewriteJobsListHead(shell, page);
+  if (rewritten === null) return null;
+  const match = /<div id="root">\s*<\/div>/.exec(rewritten);
+  if (!match) return null;
+  return {
+    head: `${rewritten.slice(0, match.index)}<div id="root">`,
+    tail: rewritten.slice(match.index + match[0].length),
+  };
+}
+
+/**
+ * The streamed /jobs page: the shell head is sent first, then the server-rendered list, the closing
+ * root, the ItemList JSON-LD and the shell tail. The cleanup script removes the injected list if the
+ * app has already mounted into #root (React replaces it when it mounts later).
+ */
+export function renderJobsListStream(shell: string, response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number): JobsListStreamParts | null {
+  const parts = splitJobsListShell(shell, page);
+  if (parts === null) return null;
+  const cleanup = `<script>(function(){var r=document.getElementById("root");var s=r&&r.querySelector('[data-skipwait-snapshot="jobs"]');if(s&&r.childNodes.length>1)s.remove();})();</script>`;
+  return {
+    head: parts.head,
+    body: `${jobsListMarkup(response, filters, selectedId, page)}</div>${cleanup}<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script>${parts.tail}`,
+  };
+}

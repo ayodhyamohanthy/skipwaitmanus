@@ -3,11 +3,13 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PrivacyPanels } from "../components/settings/PrivacyPanels";
+// D-048-K-kit: ported from the deleted kit PrivacyPanels to the released goal
+// Settings > Privacy section; every assertion is unchanged. The other privacy
+// panels are stubbed exactly as the kit test stubbed them.
+import PrivacySection from "./goal/settings/PrivacySection";
 
-vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isSignedIn: true, getToken: vi.fn().mockResolvedValue("t") }) }));
-vi.mock("../components/settings/BlockedPeople", () => ({ default: () => null }));
-vi.mock("../components/settings/TalentConsentPanel", () => ({ TalentConsentPanel: () => null }));
+vi.mock("./goal/settings/privacyPanels", () => ({ BlockedPeoplePanel: () => null, TalentConsentPanel: () => null, CookiePanel: () => null }));
+vi.mock("wouter", () => ({ Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
 
 let latest: unknown = { export: null };
 let posts = 0;
@@ -24,7 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-const renderPanel = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><PrivacyPanels getToken={async () => "t"} /></QueryClientProvider>);
+const renderPanel = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><PrivacySection getToken={async () => "t"} online /></QueryClientProvider>);
 
 describe("Download your data (async)", () => {
   it("offers a request when nothing exists and posts once", async () => {

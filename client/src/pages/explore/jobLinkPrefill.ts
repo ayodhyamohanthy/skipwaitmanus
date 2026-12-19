@@ -25,6 +25,8 @@ export const jobLinkPreviewSchema = z.object({
   companyName: z.string().optional(),
   roleTitle: z.string().optional(),
   fetched: z.boolean().optional(),
+  /** BUG-3329: the exact directory/discovery company named by a hosted link's tenant (never routed). */
+  companySuggestion: z.object({ name: z.string().min(1), domain: z.string().min(1) }).optional(),
   reason: z.string().optional(),
   recoveryAction: z.string().optional(),
 });

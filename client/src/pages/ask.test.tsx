@@ -8,22 +8,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
+// SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
+const waitTime = vi.hoisted(() => ({ on: false }));
+vi.mock("@shared/companyResponseTime", async importOriginal => {
+  const actual = await importOriginal<typeof import("@shared/companyResponseTime")>();
+  return { ...actual, get COMPANY_RESPONSE_TIME_ENABLED() { return waitTime.on; } };
+});
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import Ask from "./Ask";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 
-// The kit-class set, read from the stylesheet exactly as the page-contract
-// helper does (kit classes share no prefix).
-function kitClassNames(): Set<string> {
-  const css = readFileSync(join(__dirname, "..", "styles", "kit.css"), "utf8");
-  const names = new Set<string>();
-  for (const match of Array.from(css.matchAll(/\.([A-Za-z][A-Za-z0-9_-]*)/g))) names.add(match[1]);
-  return names;
-}
 
 const { go, searchState, authState, signIn } = vi.hoisted(() => ({
   go: vi.fn(),
@@ -76,6 +72,21 @@ function stub(options: { send?: () => { status: number; body: unknown } } = {}) 
   return fetchMock;
 }
 
+// Answers only the optional answer-time read; every other request keeps the suite's own stub.
+function answerTime(fetchMock: ReturnType<typeof vi.fn>, answer: () => { status: number; body: unknown }) {
+  const rest = fetchMock.getMockImplementation() as ((input: string, init?: RequestInit) => Promise<ReturnType<typeof json>>) | undefined;
+  fetchMock.mockImplementation(async (input: string, init?: RequestInit) => {
+    if (String(input).startsWith("/api/company-response-time")) { const reply = answer(); return json(reply.status, reply.body); }
+    if (!rest) throw new Error("the suite's own stub is missing");
+    return rest(input, init);
+  });
+  return () => fetchMock.mock.calls.map(call => String(call[0])).filter(url => url.startsWith("/api/company-response-time"));
+}
+const ANSWER_SHOWN = { status: 200, body: { version: 1, windowDays: 90, state: "shown", medianHoursRoundedUp: 5 } };
+const ANSWER_DOWN = { status: 503, body: { error: "unavailable" } };
+const ANSWER_UNAVAILABLE = "Answer-time information is unavailable. Your request details are still here.";
+const ANSWER_SPARSE = "There is not enough answer-time data for this company yet. A request may wait until a verified employee can review it.";
+
 const page = () => within(document.querySelector("[data-skipwait-screen='ask']") as HTMLElement);
 const renderPage = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Ask /></QueryClientProvider>);
 const fillLink = (value = "https://careers.wipro.com/jobs/1234567-product-designer") => {
@@ -101,22 +112,22 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/ask");
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); waitTime.on = false; });
 
 describe("Ask composer page (goal, W2)", () => {
   it("renders the goal composer: one black Send ask, the cost line and the refund rules from the first moment, no kit chrome", async () => {
     stub();
     renderPage();
     await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
-    expect(screen.getByText("Referrers see your job link and reasons. Your name and resume are shared only if one accepts.")).toBeTruthy();
+    expect(screen.getByText("Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts.")).toBeTruthy();
     expect(screen.getByLabelText("Job link")).toBeTruthy();
     expect(screen.getByText("ada-resume.pdf")).toBeTruthy();
     expect(screen.getByText("Shared after a referrer accepts")).toBeTruthy();
     expect(screen.getByText("Why me")).toBeTruthy();
     expect(screen.getAllByText(/\/ 140|\/140/).length).toBe(3);
     await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
-    expect(screen.getByText(/The charge is refunded if you withdraw before anyone picks it up/)).toBeTruthy();
-    expect(screen.getByText(/Once picked up, it stays charged, even if they pass\./)).toBeTruthy();
+    expect(screen.getByText(/The charge is refunded if you withdraw before any verified employee picks it up or passes/)).toBeTruthy();
+    expect(screen.getByText(/Once picked up, it stays charged, even if they pass — unless they step back or don’t confirm the referral in time/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send referral request" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save draft" })).toBeTruthy();
     // No kit composer survives: no strength meter, no function eyebrow, no panels.
@@ -155,6 +166,22 @@ describe("Ask composer page (goal, W2)", () => {
     expect(posts(vi.mocked(globalThis.fetch as never) as never)).toEqual([]);
   });
 
+  it("shows the signed-out evidence line on /ask instead of an endless loading line", async () => {
+    authState.isSignedIn = false;
+    stub();
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    const group = screen.getByRole("group", { name: "Evidence for referrers" });
+    expect(group.textContent).toContain("Sign in to add verified past employers and share them with a request.");
+    expect(group.textContent).not.toContain("Loading your verified employers…");
+    expect(group.textContent).not.toContain("No verified past employers yet");
+    fillLink();
+    fireEvent.click(within(group).getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith("/ask"));
+    const saved = JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null");
+    expect(saved).toMatchObject({ targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer" });
+  });
+
   it("picks up the sign-in handoff prefill for its company and clears it once sent", async () => {
     const fetchMock = stub();
     sessionStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer", note: "Led a checkout redesign that cut drop-off 18%.\nShipped a design system used by 40 teams.", savedAt: Date.now() }));
@@ -181,7 +208,7 @@ describe("Ask composer page (goal, W2)", () => {
     expect(JSON.parse(call[1].body)).toMatchObject({ opportunityId: 91, companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer" });
   });
 
-  it("sends the live contract: idempotency key, composed note, setup resume, and the sent state with See my asks", async () => {
+  it("sends the live contract: idempotency key, composed note, setup resume, and the sent state with See my referrals", async () => {
     const fetchMock = stub();
     renderPage();
     fillLink();
@@ -189,10 +216,10 @@ describe("Ask composer page (goal, W2)", () => {
     await screen.findByTestId("goal-verified-mark");
     fireEvent.click(screen.getByRole("button", { name: "Send referral request" }));
     const status = await screen.findByRole("status");
-    expect(within(status).getByRole("heading", { name: "Ask sent to Wipro." })).toBeTruthy();
+    expect(within(status).getByRole("heading", { name: "Referral request sent to Wipro." })).toBeTruthy();
     expect(within(status).getByTestId("goal-status").textContent).toContain("Waiting");
     expect(within(status).getByText(/It reached verified wipro\.com employees\./)).toBeTruthy();
-    expect(within(status).getByRole("link", { name: "See my asks" }).getAttribute("href")).toBe("/requests");
+    expect(within(status).getByRole("link", { name: "See my referrals" }).getAttribute("href")).toBe("/requests");
     expect(within(status).getByRole("link", { name: "Ask another company" }).getAttribute("href")).toBe("/explore");
     const call = posts(fetchMock as never)[0] as unknown as [string, { headers: Record<string, string>; body: string }];
     expect(call[1].headers["Idempotency-Key"]).toMatch(/^[\x21-\x7E]{16,64}$/);
@@ -244,12 +271,6 @@ describe("Goal redesign of /ask", () => {
     const primaries = Array.from(container.querySelectorAll("[data-g-primary]"));
     expect(primaries).toHaveLength(1);
     expect(regions[0].contains(primaries[0])).toBe(true);
-    const kit = kitClassNames();
-    const offenders: string[] = [];
-    for (const el of Array.from(container.querySelectorAll("*"))) {
-      for (const cls of Array.from(el.classList)) if (kit.has(cls)) { offenders.push(cls); break; }
-    }
-    expect(offenders).toEqual([]);
   };
 
   it("meets the goal contract with no company resolved", async () => {
@@ -288,5 +309,77 @@ describe("Goal redesign of /ask", () => {
     renderPage();
     expect(await screen.findByText("ada-resume.pdf")).toBeTruthy();
     expect(screen.getByText(/Attached resume: ada-resume\.pdf/)).toBeTruthy();
+  });
+
+  it("D-477: frames the composer with numbered 01/02/03 sections and Before-you-send guarantee copy", async () => {
+    stub();
+    renderPage();
+    expect(await screen.findByText("01 · Official job posting")).toBeTruthy();
+    expect(screen.getByText("02 · Resume (locked until accepted)")).toBeTruthy();
+    expect(screen.getByText("03 · Strong-fit note")).toBeTruthy();
+    expect(screen.getByText("Before you send:")).toBeTruthy();
+  });
+});
+
+describe("Ask page answer-time context (D-438, switch off)", () => {
+  it("off: no answer-time call and no answer-time words, with or without a resolved company", async () => {
+    const fetchMock = stub();
+    const reads = answerTime(fetchMock, () => ANSWER_SHOWN);
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    fillLink();
+    await screen.findByTestId("goal-verified-mark");
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toMatch(/^Uses 1/));
+    expect(screen.queryByTestId("answer-time")).toBeNull();
+    expect(reads()).toEqual([]);
+  });
+
+  it("on: before a company is known the page shows the neutral line and reads nothing", async () => {
+    waitTime.on = true;
+    const fetchMock = stub();
+    const reads = answerTime(fetchMock, () => ANSWER_SHOWN);
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    expect(screen.getByTestId("answer-time").textContent).toBe(ANSWER_SPARSE);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(reads()).toEqual([]);
+  });
+
+  it("on: once the job link resolves the company, its answer time is read once and shown after the cost", async () => {
+    waitTime.on = true;
+    const fetchMock = stub();
+    const reads = answerTime(fetchMock, () => ANSWER_SHOWN);
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    fillLink();
+    await waitFor(() => expect(screen.getByTestId("answer-time").getAttribute("data-state")).toBe("shown"));
+    const shown = screen.getByTestId("answer-time");
+    expect(shown.textContent).toContain("the median first answer at Wipro was 5 hours after a request reached verified employees");
+    expect(screen.getByTestId("goal-ask-cost").compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(reads()).toEqual(["/api/company-response-time?companySlug=wipro"]);
+    expect(screen.getAllByRole("button", { name: "Send referral request" })).toHaveLength(1);
+  });
+
+  it("on: a failed answer-time read leaves the send contract untouched", async () => {
+    waitTime.on = true;
+    const fetchMock = stub();
+    answerTime(fetchMock, () => ANSWER_DOWN);
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    fillLink();
+    fillReasons();
+    await screen.findByText("ada-resume.pdf");
+    expect((await screen.findByTestId("answer-time-unavailable")).textContent).toContain(ANSWER_UNAVAILABLE);
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
+    fireEvent.click(screen.getByRole("button", { name: "Send referral request" }));
+    await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
+    const init = posts(fetchMock)[0][1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({
+      targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer",
+      attachmentIds: [77],
+      candidateMessage: "Led a checkout redesign that cut drop-off 18%.\nShipped a design system used by 40 teams.\nBuilt the onboarding flow end to end.",
+      companySlug: "wipro",
+    });
+    expect(init.headers).toMatchObject({ "Idempotency-Key": expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
 });

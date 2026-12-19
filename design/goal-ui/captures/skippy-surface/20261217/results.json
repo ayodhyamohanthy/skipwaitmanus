@@ -1,0 +1,111 @@
+{
+  "at": "2026-12-17T03:10:11.040Z",
+  "base": "http://127.0.0.1:3210",
+  "timings": {
+    "desktopLinkMs": 322,
+    "mobileLinkMs": 201
+  },
+  "results": [
+    {
+      "name": "signed-out /explore shows no Skippy link",
+      "ok": true,
+      "detail": "count=0"
+    },
+    {
+      "name": "signed-out /api/skippie/access is 401",
+      "ok": true,
+      "detail": "status=401"
+    },
+    {
+      "name": "dev-auth sign-in creates the local seeker",
+      "ok": true,
+      "detail": "account=5"
+    },
+    {
+      "name": "signed-in /api/skippie/access returns available true",
+      "ok": true,
+      "detail": "{\"available\":true}"
+    },
+    {
+      "name": "Explore shows the Skippy link at 1280",
+      "ok": true,
+      "detail": "visible in 322 ms"
+    },
+    {
+      "name": "Entry is a real anchor to /skippy (keyboard/screen reader)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Explore has no horizontal overflow at 1280",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Ask shows the Skippy link at 1280",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Ask has no horizontal overflow at 1280",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "My referrals shows the Skippy link at 1280",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Account menu shows the Skippy item at 1280",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Account menu opens /skippy at 1280",
+      "ok": true,
+      "detail": "busy=0"
+    },
+    {
+      "name": "Explore shows the Skippy link at 390",
+      "ok": true,
+      "detail": "visible in 201 ms"
+    },
+    {
+      "name": "Explore has no horizontal overflow at 390",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Ask shows the Skippy link at 390",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Ask has no horizontal overflow at 390",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "My referrals shows the Skippy link at 390",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "My referrals has no horizontal overflow at 390",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Account menu shows the Skippy item at 390",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Account menu opens /skippy at 390",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,11 @@
+{
+  "capturedAt": "2026-12-18",
+  "method": "curl -sS https://skipwait.me/<page> (plain HTML, no JavaScript, Cloudflare edge active)",
+  "pages": {
+    "contact": { "http": 200, "cf_email_occurrences": 1, "plain_support_address_occurrences": 0, "email_decode_script": 1 },
+    "support": { "http": 200, "cf_email_occurrences": 2, "plain_support_address_occurrences": 0, "email_decode_script": 1 },
+    "about": { "http": 200, "cf_email_occurrences": 1, "plain_support_address_occurrences": 0, "email_decode_script": 1 },
+    "privacy": { "http": 200, "cf_email_occurrences": 2, "plain_support_address_occurrences": 0, "email_decode_script": 1 },
+    "terms": { "http": 200, "cf_email_occurrences": 4, "plain_support_address_occurrences": 0, "email_decode_script": 1 }
+  }
+}

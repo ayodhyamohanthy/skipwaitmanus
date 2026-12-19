@@ -1,0 +1,308 @@
+// @vitest-environment jsdom
+import React from "react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { assertGoalPage } from "@/test/goalPageContract";
+import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
+import JobsResultsPage, { GOAL_PAGE, jobsAlertFilters } from "./JobsResultsPage";
+import { fixtureJobs, jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
+
+const { go, openSignIn, auth, alertsFlag } = vi.hoisted(() => ({ go: vi.fn(), openSignIn: vi.fn(), auth: { isSignedIn: false }, alertsFlag: { on: false } }));
+// ALERTS-ui: the digest switch is read live so one file covers off (the shipped value) and on.
+vi.mock("@shared/seekerJobAlerts", async importOriginal => ({
+  ...(await importOriginal<typeof import("@shared/seekerJobAlerts")>()),
+  get ALERTS_DIGEST_ENABLED() { return alertsFlag.on; },
+}));
+vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
+// On a phone /jobs sits in the app shell (MOBILE_APP_SHELL, D-459); its signed-out account reads are stubbed as in jobsAppShell.test.tsx.
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: auth.isSignedIn, openSignIn }), useUser: () => ({ user: null }) }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
+vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
+vi.mock("@/components/goal/GoalLanguagePicker", () => ({ GoalLanguagePicker: () => null }));
+vi.mock("@/components/goal/GoalLanguageConsent", () => ({ GoalLanguageConsent: () => null }));
+
+let client: QueryClient;
+let desktop = true;
+const respond = (page = resultPage()) => {
+  const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => jsonResponse(page));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+};
+function mount() { return render(<QueryClientProvider client={client}><JobsResultsPage /></QueryClientProvider>); }
+
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  desktop = true;
+  auth.isSignedIn = false;
+  alertsFlag.on = false;
+  openSignIn.mockClear();
+  // Width queries answer like a real browser: "(min-width: 641px)" and the phone query "(max-width: 640px)" never both match.
+  vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: query.includes("max-width") ? !desktop : desktop, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+  onlineManager.setOnline(true);
+  window.history.replaceState(null, "", "/jobs");
+  localStorage.clear();
+  // No country default here (D-514): these cases pin the page itself; jobsLocationDefault.test.tsx pins the default.
+  localStorage.setItem("skipwait:preferred-location-source", "cleared");
+});
+afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); });
+
+describe("catalog jobs goal page", () => {
+  it("keeps the existing signed-out sign-in action in the discovery header", async () => {
+    respond(); mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+    expect(openSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the signed-in shortcut to the person's referral requests", async () => {
+    auth.isSignedIn = true;
+    respond(); mount();
+    expect((await screen.findByRole("link", { name: "My referrals" })).getAttribute("href")).toBe("/requests");
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+  });
+
+  it("keeps one goal/commit, a semantic selected list and safe real careers/company links, with no Save or auth reads", async () => {
+    const fetchMock = respond();
+    const { container } = mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    assertGoalPage(container, GOAL_PAGE);
+    const list = screen.getByRole("list", { name: "Job results" });
+    expect(within(list).getAllByRole("button")).toHaveLength(2);
+    expect(within(list).getByRole("button", { name: /^Details for Platform Engineer/ }).getAttribute("aria-current")).toBe("true");
+    expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
+    // D-562 (#3031): the detail title is the link to the original posting; no separate careers-site link.
+    const posting = within(screen.getByRole("heading", { name: "Platform Engineer 1", level: 2 })).getByRole("link", { name: "Platform Engineer 1" });
+    expect(posting.getAttribute("href")).toBe(resultJob().applyUrl);
+    expect(posting.getAttribute("target")).toBe("_blank");
+    expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Synthetic Co" }).getAttribute("href")).toBe("/explore/synthetic");
+    // Only public reads: the results and, since SEARCH-full-description-release, the selected job's description.
+    expect(fetchMock.mock.calls.every(([url]) => /^\/api\/(?:jobs\/(results\?|\d+\/description$)|wall\/job-markers\?)/.test(String(url)))).toBe(true);
+    expect(screen.getByRole("heading", { name: "Summary" })).toBeTruthy();
+    expect(screen.getAllByText(/Request now · goes to .+ employees as they join/).length).toBeGreaterThan(0);
+    expect(container.textContent).not.toMatch(/\d+ referrers|guaranteed referral|free referral/i);
+  });
+
+  it("shows server disjunctive counts and preserves a selected zero-count location without inventing a suggestion count", async () => {
+    window.history.replaceState(null, "", "/jobs?location=Paris&workMode=remote&level=2&function=Design&posted=day");
+    respond(); mount();
+    await screen.findByRole("heading", { name: "Summary" });
+    const location = screen.getByRole("combobox", { name: /^Location/ });
+    expect((location as HTMLInputElement).value).toBe("Paris");
+    expect(location.getAttribute("aria-autocomplete")).toBe("list");
+    fireEvent.focus(location);
+    expect(location.getAttribute("aria-expanded")).toBe("true");
+    await screen.findByText(/suggestions are unavailable/);
+    expect((location as HTMLInputElement).value).toBe("Paris");
+    expect(screen.queryByRole("option", { name: "India (0)" })).toBeNull();
+    expect(within(screen.getByRole("combobox", { name: /^Date posted/ })).getByRole("option", { name: "Past 7 days (12)" })).toBeTruthy();
+    expect(within(screen.getByRole("combobox", { name: /^Work mode/ })).getByRole("option", { name: "Remote (0)" })).toBeTruthy();
+    expect(screen.getAllByText(/other filters applied/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Date windows overlap/)).toBeTruthy();
+    expect(screen.getAllByTestId("goal-num").some(node => node.textContent === "2")).toBe(true);
+    fireEvent.change(location, { target: { value: "" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).has("location")).toBe(false));
+  });
+
+  it("selects the linked catalog job, labels unknown facts honestly and wraps long non-Latin content", async () => {
+    window.history.replaceState(null, "", "/jobs?query=工程師&job=2");
+    respond(); mount();
+    await screen.findByRole("heading", { name: "プロダクト開発エンジニア", level: 2 });
+    expect(new URLSearchParams(window.location.search).get("q")).toBe("工程師");
+    expect(new URLSearchParams(window.location.search).has("query")).toBe(false);
+    expect(screen.queryByText("Posting date unavailable")).toBeNull();
+    expect(screen.getByText("Work mode not specified")).toBeTruthy();
+    expect(screen.getAllByText("Referrers here").length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "プロダクト開発エンジニア" }).closest("article")?.className).toContain("[overflow-wrap:anywhere]");
+  });
+
+  it("shows each job's posting age from its board date and shows none when a job has no date (JOBS-newest-first)", async () => {
+    const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+    const jobs = [
+      resultJob(1, { title: "Today Role", publishedAt: ago(60_000) }),
+      resultJob(2, { title: "Two Days Role", publishedAt: ago(2 * 86_400_000 + 60_000) }),
+      resultJob(3, { title: "Three Weeks Role", publishedAt: ago(21 * 86_400_000 + 60_000) }),
+      resultJob(4, { title: "No Date Role", publishedAt: null }),
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ jobs, total: jobs.length }))));
+    window.history.replaceState(null, "", "/jobs?job=1");
+    mount();
+    await screen.findByRole("heading", { name: "Today Role", level: 2 });
+    expect(screen.getAllByText("today").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("2 days ago").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("3 weeks ago").length).toBeGreaterThan(0);
+    const todayRow = screen.getByRole("button", { name: "Details for Today Role" }).closest("li");
+    expect(todayRow?.textContent).toContain("Posted today");
+    const noDateRow = screen.getByRole("button", { name: "Details for No Date Role" }).closest("li");
+    expect(noDateRow?.querySelector("time")).toBeNull();
+  });
+
+  it("hands the selected URL/name to the existing composer without saving a catalog id", async () => {
+    saveReferralDraft({ name: "Fixture seeker", targetUrl: "https://old.example/job" });
+    respond(); mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Request a referral" }));
+    expect(readReferralDraft()).toMatchObject({ name: "Fixture seeker", targetUrl: resultJob().applyUrl });
+    expect(go).toHaveBeenCalledWith("/start");
+  });
+
+  it("WALL-job-marker (D-568): a job with a live post shows the sentence and its request opens the post link", async () => {
+    const page = resultPage();
+    const marked = page.jobs[0];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (url.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [{ url: marked.applyUrl, opportunityId: 77 }] });
+      return jsonResponse({ error: "not found" }, 404);
+    }));
+    mount();
+    const list = await screen.findByRole("list", { name: "Job results" });
+    await waitFor(() => expect(within(list).getAllByTestId("wall-job-marker")).toHaveLength(1));
+    expect(within(list).getByTestId("wall-job-marker").textContent).toBe("A verified employee refers for this role");
+    fireEvent.click(await screen.findByRole("button", { name: "Request a referral" }));
+    expect(go).toHaveBeenCalledWith(`/ask?post=77&job=${encodeURIComponent(marked.applyUrl)}`);
+  });
+
+  it("shows device-storage failures rather than navigating to an unprepared request", async () => {
+    respond(); mount(); await screen.findByRole("heading", { name: "Summary" });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("blocked"); });
+    fireEvent.click(screen.getByRole("button", { name: "Request a referral" }));
+    expect(screen.getByRole("alert").textContent).toContain("device");
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("pages through server-provided 50-row pages with numbered links and keeps a selected job on its page", async () => {
+    const firstJobs = Array.from({ length: 50 }, (_, i) => resultJob(i + 1));
+    const secondJobs = [resultJob(51), ...Array.from({ length: 49 }, (_, i) => resultJob(i + 52))];
+    window.history.replaceState(null, "", "/jobs?job=51");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/jobs/51")) return jsonResponse({ job: resultJob(51) });
+      return jsonResponse(new URL(url, "https://synthetic.example").searchParams.get("offset") === "50"
+        ? resultPage({ jobs: secondJobs, total: 100 })
+        : resultPage({ jobs: firstJobs, total: 100, nextOffset: 50 }));
+    });
+    vi.stubGlobal("fetch", fetchMock); mount();
+    // A role linked from another page opens directly; page 1 shows its numbered links.
+    await screen.findByRole("heading", { name: "Platform Engineer 51", level: 2 });
+    expect(screen.queryByRole("button", { name: "Load more roles" })).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Job results pages" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("link", { name: "Page 2" }));
+    await waitFor(() => expect(document.getElementById("jobs-result-51")).toBeTruthy());
+    expect(new URLSearchParams(window.location.search).get("page")).toBe("2");
+    expect(new URLSearchParams(window.location.search).get("job")).toBe("51");
+    expect(screen.getByRole("list", { name: "Job results" }).querySelectorAll("button")).toHaveLength(50);
+    expect(screen.getByRole("heading", { name: "Platform Engineer 51", level: 2 })).toBeTruthy();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?offset=50");
+  });
+
+  it("makes the phone detail a full viewport modal with keyboard Escape and focus return", async () => {
+    desktop = false;
+    const user = userEvent.setup();
+    respond(); mount();
+    const row = await screen.findByRole("button", { name: /^Details for Platform Engineer 1/ });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    row.focus(); await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: "Platform Engineer 1" });
+    expect(dialog.className).toContain("inset-0");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(within(dialog).getByRole("button", { name: "Request a referral" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(row));
+    expect(new URLSearchParams(window.location.search).has("job")).toBe(false);
+  });
+
+  it("filters by multi-select companies with live counts and switches between newest and most relevant sort in the URL (JOBS-filters-company-sort)", async () => {
+    const fetchMock = respond();
+    mount();
+    await screen.findByRole("heading", { name: "Summary" });
+    const sortSelect = screen.getByRole("combobox", { name: /^Sort/ }) as HTMLSelectElement;
+    expect(sortSelect.value).toBe("newest");
+    fireEvent.change(sortSelect, { target: { value: "relevant" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("sort")).toBe("relevant"));
+
+    fireEvent.click(screen.getByRole("button", { name: /^Company/ }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Synthetic Co (14)" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).getAll("company")).toEqual(["synthetic"]));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Other Co (3)" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).getAll("company")).toEqual(["synthetic", "other"]));
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company=synthetic&company=other") && String(url).includes("sort=relevant"))).toBe(true);
+  });
+
+  it("restores filters and selection on Back/Forward without re-fetching a different search or losing cached pages", async () => {
+    respond(); mount();
+    await screen.findByRole("heading", { name: "Summary" });
+    fireEvent.click(screen.getByRole("button", { name: /^Details for プロダクト開発/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: /^Work mode/ }), { target: { value: "hybrid" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("workMode")).toBe("hybrid"));
+    window.history.back();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "プロダクト開発エンジニア", level: 2 })).toBeTruthy());
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("");
+    window.history.forward();
+    await waitFor(() => expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("hybrid"));
+  });
+});
+
+describe("ALERTS-ui: save this search as an alert", () => {
+  it("keeps title, location and work mode, and names the filters an alert does not keep", () => {
+    expect(jobsAlertFilters({ q: "Backend Engineer", location: "Bengaluru", workMode: "remote", level: 2, function: "Design", posted: "day", industry: undefined }))
+      .toEqual({ query: "Backend Engineer", location: "Bengaluru", workMode: "remote", omitted: ["level", "function", "date posted"] });
+    expect(jobsAlertFilters({ q: "", location: undefined, industry: undefined })).toEqual({ query: "", location: null, workMode: null, omitted: [] });
+    expect(jobsAlertFilters({ q: "", location: undefined, industry: "Technology", employmentType: "full_time", postedSalary: "posted", referrer: "verified", company: ["stripe"], sort: "relevant" }))
+      .toEqual({ query: "", location: null, workMode: null, omitted: ["company", "employment type", "industry", "posted salary", "verified referrer", "sort"] });
+  });
+
+  it("offers nothing and asks for no alert data while the digest switch is off", async () => {
+    window.history.replaceState(null, "", "/jobs?query=Backend%20Engineer&location=Bengaluru");
+    const fetchMock = respond(); mount();
+    await screen.findByText(/match this search/);
+    expect(screen.queryByTestId("save-search-alert")).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("seeker-job-alerts"))).toBe(false);
+  });
+
+  it("with the switch on, offers this exact search under the count and sends a signed-out person to sign in", async () => {
+    alertsFlag.on = true;
+    window.history.replaceState(null, "", "/jobs?query=Backend%20Engineer&location=Bengaluru&workMode=remote&level=2");
+    const fetchMock = respond(); mount();
+    const offer = await screen.findByTestId("save-search-alert");
+    expect(within(offer).getByText(/Sign in to save “Backend Engineer” in Bengaluru · Remote\./)).toBeTruthy();
+    expect(within(offer).getByText("Your level filter is not part of the alert.")).toBeTruthy();
+    fireEvent.click(within(offer).getByRole("button", { name: "Alert me to new matching jobs" }));
+    expect(openSignIn).toHaveBeenCalledWith({ returnTo: expect.stringContaining("/jobs?") });
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("seeker-job-alerts"))).toBe(false);
+  });
+});
+
+describe("a link to one role", () => {
+  it("offers a retry when the role cannot be loaded, instead of saying it does not exist", async () => {
+    window.history.replaceState(null, "", "/jobs?job=99");
+    let failing = true;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/jobs/99")) return failing ? jsonResponse({ error: "unavailable" }, 503) : jsonResponse({ job: resultJob(99) });
+      return jsonResponse(resultPage());
+    }));
+    mount();
+    await screen.findByText(/We could not load this role/);
+    expect(screen.queryByText(/not in these results/)).toBeNull();
+    failing = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("heading", { name: "Platform Engineer 99", level: 2 });
+  });
+
+  it("keeps the not-in-these-results message for a role the API says is gone", async () => {
+    window.history.replaceState(null, "", "/jobs?job=98");
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/jobs/98")) return jsonResponse({ error: "Unknown job" }, 404);
+      return jsonResponse(resultPage());
+    }));
+    mount();
+    await screen.findByText(/This job is not in these results/);
+    expect(screen.queryByText(/We could not load this role/)).toBeNull();
+  });
+});

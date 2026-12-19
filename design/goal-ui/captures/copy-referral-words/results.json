@@ -1,0 +1,110 @@
+[
+  {
+    "screen": "explore",
+    "width": 1280,
+    "expected": "You see their answer in My referrals.",
+    "text": "How it goes\n01\n\nFind your company\n\nSearch companies where verified employees can review requests.\n\n02\n\nPaste the job link and say why you fit\n\nOne link and three short reasons. Your name and resume stay private until an employee accepts.\n\n03\n\nA verified employee accepts and refers\n\nYou see their answer in My referrals. No referral is guaranteed.",
+    "errors": [],
+    "unmocked": [
+      "GET /api/account/preferences",
+      "GET /api/account/preferences",
+      "GET /api/chargebee/banded/offer"
+    ]
+  },
+  {
+    "screen": "ask",
+    "width": 1280,
+    "expected": "this referral request; travel with this referral request",
+    "text": "Pinned work\n\nWork from your own showcase. A referrer sees it with this referral request before deciding — never your name.\n\n1 of 2 travel with this referral request\nCheckout redesign · Case study\nDesign system · Project",
+    "errors": [],
+    "unmocked": [
+      "GET /api/account/preferences",
+      "GET /api/account/preferences",
+      "GET /api/chargebee/banded/offer"
+    ]
+  },
+  {
+    "screen": "skippy-tailor",
+    "width": 1280,
+    "expected": "Use it for this referral request",
+    "errors": [],
+    "unmocked": [
+      "GET /api/account/preferences",
+      "GET /api/account/preferences"
+    ]
+  },
+  {
+    "screen": "skippy-done",
+    "width": 1280,
+    "expected": "Track it under My referrals",
+    "errors": [],
+    "unmocked": [
+      "GET /api/account/preferences",
+      "GET /api/account/preferences"
+    ]
+  },
+  {
+    "screen": "plans-coverage",
+    "width": 1280,
+    "expected": "A verified employee can see this referral request.",
+    "errors": [],
+    "unmocked": [
+      "GET /api/account/preferences",
+      "GET /api/account/preferences"
+    ]
+  },
+  {
+    "screen": "explore",
+    "width": 390,
+    "expected": "You see their answer in My referrals.",
+    "text": "How it goes\n01\n\nFind your company\n\nSearch companies where verified employees can review requests.\n\n02\n\nPaste the job link and say why you fit\n\nOne link and three short reasons. Your name and resume stay private until an employee accepts.\n\n03\n\nA verified employee accepts and refers\n\nYou see their answer in My referrals. No referral is guaranteed.",
+    "errors": [],
+    "unmocked": [
+      "GET /api/account/preferences",
+      "GET /api/account/preferences",
+      "GET /api/chargebee/banded/offer"
+    ]
+  },
+  {
+    "screen": "ask",
+    "width": 390,
+    "expected": "this referral request; travel with this referral request",
+    "text": "Pinned work\n\nWork from your own showcase. A referrer sees it with this referral request before deciding — never your name.\n\n1 of 2 travel with this referral request\nCheckout redesign · Case study\nDesign system · Project",
+    "errors": [],
+    "unmocked": [
+      "GET /api/account/preferences",
+      "GET /api/account/preferences",
+      "GET /api/chargebee/banded/offer"
+    ]
+  },
+  {
+    "screen": "skippy-tailor",
+    "width": 390,
+    "expected": "Use it for this referral request",
+    "errors": [],
+    "unmocked": [
+      "GET /api/account/preferences",
+      "GET /api/account/preferences"
+    ]
+  },
+  {
+    "screen": "skippy-done",
+    "width": 390,
+    "expected": "Track it under My referrals",
+    "errors": [],
+    "unmocked": [
+      "GET /api/account/preferences",
+      "GET /api/account/preferences"
+    ]
+  },
+  {
+    "screen": "plans-coverage",
+    "width": 390,
+    "expected": "A verified employee can see this referral request.",
+    "errors": [],
+    "unmocked": [
+      "GET /api/account/preferences",
+      "GET /api/account/preferences"
+    ]
+  }
+]

@@ -36,5 +36,7 @@ describe("goal /post-opportunity in a personal-login session", () => {
     expect(await screen.findByText("Confirm you still work at Acme with a code to your work email.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send code" })).toBeTruthy();
     expect(document.querySelector('a[href*="/api/auth/otp"]')).toBeNull();
+    expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1, name: "Post an opportunity" })).toBeTruthy();
   });
 });

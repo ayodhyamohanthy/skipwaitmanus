@@ -14,9 +14,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import MyCompanyInbox from "./MyCompanyInbox";
 import { PASS_REASON_OPTIONS } from "@shared/passReasons";
+import { setDeviceNativeForTests } from "@/lib/deviceNative";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 
-const { go, getToken, authState } = vi.hoisted(() => ({
+const { go, getToken, authState, accessState } = vi.hoisted(() => ({
   authState: { signedIn: true },
+  accessState: {
+    status: "verified" as "verified" | "unverified",
+    access: {
+      verified: true,
+      domain: "quillmint.example",
+      companyName: "Quillmint" as string | null,
+      companyInitials: "Q" as string | null,
+    },
+  },
   go: vi.fn(),
   getToken: vi.fn().mockResolvedValue("quillmint-test-token"),
 }));
@@ -51,15 +62,7 @@ vi.mock("wouter", () => ({
   useSearch: () => "",
 }));
 vi.mock("@/hooks/useReferrerAccess", () => ({
-  useReferrerAccess: () => ({
-    status: "verified",
-    access: {
-      verified: true,
-      domain: "quillmint.example",
-      companyName: "Quillmint",
-      companyInitials: "Q",
-    },
-  }),
+  useReferrerAccess: () => accessState,
 }));
 vi.mock("@/components/AccountMenu", () => ({
   AccountMenu: () => <div>Account</div>,
@@ -119,6 +122,11 @@ function stubFetch(
     ? new Promise<void>(() => {})
     : null;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    // CLARIFY-release: the pre-accept panel is on; this fixture has no clarification.
+    if (url.includes("/pre-accept-question")) return response({ state: "unavailable" });
+    // VOUCH-evidence (D-572) shared evidence read: this fixture has no evidence.
+    const evidenceId = url.match(/\/api\/company-referrals\/(\d+)\/evidence$/)?.[1];
+    if (evidenceId) return response({ requestId: Number(evidenceId), pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } });
     if (url.includes("/one-click-review") && init?.method === "POST") {
       if (options.reviewPromise) return options.reviewPromise;
       if (
@@ -132,7 +140,7 @@ function stubFetch(
         );
       }
       reviewSettled = true;
-      return response(options.review ?? { status: "approved" });
+      return response(options.review ?? { status: "approved", vouchBasis: "known_work", replayed: false });
     }
     if (url.includes("/preview")) {
       if (options.previewAttempts) {
@@ -187,14 +195,44 @@ async function openFirstAsk(waitForPreview = true) {
   if (waitForPreview) await waitFor(() => expect(accept.getAttribute("aria-disabled")).not.toBe("true"));
 }
 
+/** FIRSTVISIT-accept-confirm: accepting is two steps. Open the step, tick the official-process line, press its Accept. */
+function acceptThroughStep(presses = 1) {
+  fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+  const step = screen.getByRole("group", { name: "Accept this request" });
+  fireEvent.click(within(step).getByRole("radio", { name: "I know their work" }));
+  fireEvent.click(within(step).getByRole("checkbox"));
+  const accept = within(step).getByRole("button", { name: "Accept" });
+  for (let press = 0; press < presses; press += 1) fireEvent.click(accept);
+}
+
+const originalVibrate = navigator.vibrate;
+function nativeHaptics(enabled = true, phone = true) {
+  setDeviceNativeForTests(enabled);
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: phone && query === "(max-width: 640px)", addEventListener() {}, removeEventListener() {} }));
+  const vibrate = vi.fn().mockReturnValue(true);
+  Object.defineProperty(navigator, "vibrate", { configurable: true, value: vibrate });
+  return vibrate;
+}
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   authState.signedIn = true;
+  accessState.status = "verified";
+  accessState.access = { verified: true, domain: "quillmint.example", companyName: "Quillmint", companyInitials: "Q" };
+  setDeviceNativeForTests(null);
+  Object.defineProperty(navigator, "vibrate", { configurable: true, value: originalVibrate });
 });
 
 describe("Quillmint company inbox goal review", () => {
+  it("uses referral-request wording throughout the visible queue and preview (D-180)", async () => {
+    stubFetch();
+    await openFirstAsk();
+    expect(document.querySelector("main")?.textContent).not.toMatch(/\basks?\b/i);
+    expect(screen.getByRole("region", { name: "Request detail" })).toBeTruthy();
+  });
+
   it("shows the goal heading and contextual Your next step block once requests load", async () => {
     stubFetch();
     render(<Queue />);
@@ -209,6 +247,7 @@ describe("Quillmint company inbox goal review", () => {
   });
 
   it("allows exactly one primary Accept commit for the selected ask", async () => {
+    const vibrate = nativeHaptics();
     let resolveReview!: (value: unknown) => void;
     const reviewPromise = new Promise(resolve => {
       resolveReview = resolve;
@@ -219,8 +258,10 @@ describe("Quillmint company inbox goal review", () => {
     const accept = screen.getByRole("button", { name: /Accept & connect/ });
     expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
     expect(document.querySelectorAll("#ask-role")).toHaveLength(1);
-    fireEvent.click(accept);
-    fireEvent.click(accept);
+    // Two presses on the accept step's own Accept still decide once; the opener stays the one black commit.
+    acceptThroughStep(2);
+    expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+    expect(vibrate).toHaveBeenCalledExactlyOnceWith(10);
     await waitFor(() => expect(
       fetchMock.mock.calls.filter(
         ([url, init]) =>
@@ -229,7 +270,7 @@ describe("Quillmint company inbox goal review", () => {
     ).toHaveLength(1));
     expect(accept.getAttribute("aria-disabled")).toBe("true");
 
-    resolveReview({ status: "approved" });
+    resolveReview({ status: "approved", vouchBasis: "known_work", replayed: false });
     await waitFor(() =>
       expect(
         fetchMock.mock.calls.filter(([url]) =>
@@ -237,6 +278,15 @@ describe("Quillmint company inbox goal review", () => {
         ).length
       ).toBe(1)
     );
+  });
+
+  it.each([{ enabled: false, phone: true }, { enabled: true, phone: false }])("accepts without a tick when native=$enabled and phone=$phone", async ({ enabled, phone }) => {
+    const vibrate = nativeHaptics(enabled, phone);
+    stubFetch();
+    await openFirstAsk();
+    acceptThroughStep();
+    await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
+    expect(vibrate).not.toHaveBeenCalled();
   });
 
   it("does not let j or k change the selected ask while the pass sheet is open", async () => {
@@ -264,7 +314,7 @@ describe("Quillmint company inbox goal review", () => {
     const fetchMock = stubFetch({ reviewPromise });
     await openFirstAsk();
 
-    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    acceptThroughStep();
     expect(screen.queryByTestId("goal-sheet")).toBeNull();
     fireEvent.keyDown(window, { key: "p" });
     expect(screen.queryByTestId("goal-sheet")).toBeNull();
@@ -274,7 +324,7 @@ describe("Quillmint company inbox goal review", () => {
       )
     ).toHaveLength(1));
 
-    resolveReview({ status: "approved" });
+    resolveReview({ status: "approved", vouchBasis: "known_work", replayed: false });
   });
 
   it("announces a one-click-review error in the selected detail, not only in the hidden mobile list", async () => {
@@ -282,9 +332,9 @@ describe("Quillmint company inbox goal review", () => {
       review: { __error: "Quillmint review service is unavailable" },
     });
     await openFirstAsk();
-    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    acceptThroughStep();
 
-    const detail = screen.getByRole("region", { name: "Ask detail" });
+    const detail = screen.getByRole("region", { name: "Request detail" });
     await waitFor(() =>
       expect(within(detail).getByRole("alert").textContent).toContain(
         "Quillmint review service is unavailable"
@@ -297,26 +347,40 @@ describe("Quillmint company inbox goal review", () => {
     ).toBeNull();
   });
 
-  it("routes signed-out referrers to sign-in without requesting a private inbox", async () => {
+  it("routes signed-out referrers to the referrer work-email sign-in for /queue without requesting a private inbox", async () => {
     authState.signedIn = false;
     const fetchMock = stubFetch();
     render(<Queue />);
-    fireEvent.click(await screen.findByRole("button", { name: "Use company email" }));
-    expect(go).toHaveBeenCalledWith("/sign-in");
+    const action = await screen.findByRole("link", { name: "Use company email" });
+    expect(action.getAttribute("href")).toBe(referrerSignInHref("/queue"));
+    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(go).not.toHaveBeenCalledWith("/sign-in");
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
+  });
+
+  it("sends a signed-in unverified referrer to /verify from the Add work email action", async () => {
+    accessState.status = "unverified";
+    accessState.access = { verified: false, domain: "quillmint.example", companyName: null, companyInitials: null };
+    const fetchMock = stubFetch();
+    render(<Queue />);
+    expect(await screen.findByText("Verify your work email.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add work email" }));
+    expect(go).toHaveBeenCalledWith("/verify");
+    expect(go).not.toHaveBeenCalledWith("/sign-in");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
   });
 
   it("hands a successful acceptance directly to its private conversation", async () => {
     stubFetch();
     await openFirstAsk();
-    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    acceptThroughStep();
     await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
   });
 
   it("hands a successful acceptance to its private conversation even while the inbox refresh is still pending", async () => {
     const fetchMock = stubFetch({ holdInboxRefreshAfterReview: true });
     await openFirstAsk();
-    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    acceptThroughStep();
 
     await waitFor(() =>
       expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox")
@@ -329,6 +393,7 @@ describe("Quillmint company inbox goal review", () => {
   });
 
   it.each(PASS_REASON_OPTIONS)("posts pass code $code without an acceptance attestation or credit request", async option => {
+    const vibrate = nativeHaptics();
     const fetchMock = stubFetch();
     await openFirstAsk();
     expect(document.body.textContent).not.toContain("PRIVATE SEEKER NAME");
@@ -341,9 +406,11 @@ describe("Quillmint company inbox goal review", () => {
     const decision = fetchMock.mock.calls.find(([url]) => String(url).includes("/one-click-review"));
     expect(JSON.parse(String(decision?.[1]?.body))).not.toHaveProperty("ethicsConfirmed");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/credits/"))).toBe(false);
+    expect(vibrate).not.toHaveBeenCalled();
   });
 
   it("offers an explicit retry after a failed preview instead of a blank Why me section", async () => {
+    const vibrate = nativeHaptics();
     stubFetch({
       previewAttempts: {
         first: { __error: "Preview temporarily unavailable" },
@@ -356,6 +423,8 @@ describe("Quillmint company inbox goal review", () => {
       await screen.findByRole("button", { name: "Try preview again" })
     ).toBeTruthy();
     expect(screen.queryByText("Why me")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    expect(vibrate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Try preview again" }));
     await waitFor(() => expect(screen.getByText("Why me")).toBeTruthy());
     expect(screen.getByText(/Quillmint-scale product launches/)).toBeTruthy();

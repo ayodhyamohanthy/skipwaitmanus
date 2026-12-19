@@ -1,9 +1,9 @@
 name: Live QA (signed in)
 
-# OPS-live-qa-runner (D-373 (3), docs/plans/OPS-live-qa-runner.md section 3): signs in as the demo seeker and referrer on
-# https://skipwait.me only, captures their routes at 1280 and 390, and uploads the screenshots and summary. Navigation
-# only: no click, no form, no money, never /admin. The two passwords come from repository secrets the owner sets once
-# (section 4), reach the script only through env, and are masked first. Never runs on push or pull_request.
+# OPS-live-qa-runner (D-373 (3), D-416): signs in as the selected demo seeker, referrer or employer on
+# https://skipwait.me only, captures their routes at 1280 and 390, and uploads the screenshots and summary. Navigate
+# mode opens the account menu and checks Sign out without selecting it; no form, no money, never /admin. Passwords
+# come from repository secrets (section 4), reach the script only through env, and are masked first. Never runs on push or pull_request.
 on:
   workflow_dispatch:
     inputs:
@@ -11,18 +11,22 @@ on:
         description: "Which demo accounts to check"
         required: false
         type: choice
-        options: [both, seeker, referrer]
+        options: [both, seeker, referrer, employer, all]
         default: both
       mode:
-        description: "navigate (default) or journeys (demo accounts only, no money)"
+        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), referral-outcomes (read-only outcome off/on boundary proof on the demo accounts; no activation), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), push (manual canonical push consent/state proof on demo accounts; no provider send), or request-sharing (D-507 dark pre-release probe; reads only)"
         required: false
         type: choice
-        options: [navigate, journeys]
+        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, agent, referral-outcomes, ai, request-sharing, inbox, meanwhile, push]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
     types: [completed]
     branches: [main]
+  # QA-auto-issues (D-409): also every 6 hours, so a break no deploy caused (a provider outage, an expired secret) is
+  # caught before a user meets it. Scheduled runs check navigation and accessibility for both demo accounts.
+  schedule:
+    - cron: "17 */6 * * *"
 
 permissions:
   contents: read
@@ -33,9 +37,15 @@ concurrency:
 
 jobs:
   live-qa:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent' && inputs.mode != 'request-sharing') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    # QA-auto-issues (D-409): each QA job may update only its own keyed bug issues.
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,17 +68,26 @@ jobs:
         env:
           SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          EMPLOYER: ${{ secrets.REVIEWER_EMPLOYER_PASSWORD }}
         shell: bash
         run: |
-          for value in "$SEEKER" "$REFERRER"; do
+          for value in "$SEEKER" "$REFERRER" "$EMPLOYER"; do
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
+      # QA-deploy-settle (D-240, D-409, issue #3278): a Pages rollout replaces the HTML and hashed assets; a run
+      # that overlaps it sees 404 chunks and an unmounted app shell. Wait for active deploy runs on main first.
+      - name: Wait for deploys to settle
+        id: settle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaWaitForDeploys.mjs
       - name: Sign in and capture
         id: qa
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'journeys' }}
+        if: ${{ steps.settle.outputs.settled == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          REVIEWER_EMPLOYER_PASSWORD: ${{ secrets.REVIEWER_EMPLOYER_PASSWORD }}
           LIVE_QA_ROLES: ${{ inputs.roles || 'both' }}
           LIVE_QA_TRIGGER: ${{ github.event_name }}
         run: node scripts/live-qa-signed-in.mjs
@@ -82,10 +101,757 @@ jobs:
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
           LIVE_QA_TRIGGER: ${{ github.event_name }}
         run: node scripts/live-qa-journeys.mjs
+      # DEVICE-SIGNIN-seeker-release (D-437 (3)): the seeker passkey journey on skipwait.me with Chrome's virtual
+      # authenticator, as the demo seeker only. Manual dispatch only; it removes every passkey it adds.
+      - name: Sign in and run the passkey journey
+        id: passkey
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'passkey' }}
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+        run: node scripts/live-qa-passkey.mjs
+      # QA-auto-issues (D-409): one bug issue per failing role and page (labels bug, automated), a comment when it fails
+      # again, closed when a later run of that role passes. Navigate runs only; the summary is already redacted.
+      # Issue #3372: when the settle bound cleanly skipped capture (settled=false), there is no summary by design —
+      # never file the misleading run:no-summary bug for a skipped run; a real crash or timeout keeps filing it.
+      - name: File bugs for failures
+        if: ${{ always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false' && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/qa-file-bugs.mjs live-qa/summary.json
       - name: Upload screenshots and summary
         if: ${{ always() && hashFiles('live-qa/summary.json') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: live-qa-${{ steps.qa.outputs.web_sha || github.run_id }}
           path: live-qa/
+          retention-days: 14
+      - name: Prove referral outcomes live boundary
+        id: outcomes
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'referral-outcomes' }}
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-referral-outcomes.mjs
+      - name: Upload redacted referral outcomes evidence
+        if: ${{ always() && hashFiles('live-qa/referral-outcomes/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-referral-outcomes-${{ steps.outcomes.outputs.web_sha || github.run_id }}
+          path: live-qa/referral-outcomes/
+          retention-days: 14
+
+  # QA-a11y-gate (D-438): keyboard and axe evidence only; no send, decision, payment or administrator.
+  a11y:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'a11y')
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Dispatch can prove this runner on its task branch before protected landing; the site remains canonical.
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Wait for deploys to settle
+        id: settle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaWaitForDeploys.mjs
+      - name: Scan accessibility and walk with the keyboard
+        id: a11y
+        if: ${{ steps.settle.outputs.settled == 'true' }}
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-a11y.mjs
+      - name: File accessibility bugs
+        if: ${{ always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/qa-file-bugs.mjs live-qa/a11y/summary.json
+      - name: Upload accessibility evidence
+        if: ${{ always() && hashFiles('live-qa/a11y/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-a11y-${{ steps.a11y.outputs.web_sha || github.run_id }}
+          path: live-qa/a11y/
+          retention-days: 14
+
+
+  # QA-referrer-journey-live (D-462 G1-G6): the demo referrer's journey through the UI on run-owned sandbox requests;
+  # Mark as referred stops at its confirmation. Dispatch only: each run makes, decides and withdraws demo requests.
+  referrer-journey:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'referrer-journey'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Drive the referrer journey
+        id: referrer_journey
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: pnpm exec tsx scripts/live-qa-referrer-journey.mjs
+      - name: File referrer journey bugs
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/qa-file-bugs.mjs live-qa/referrer-journey/summary.json
+      - name: Upload referrer journey evidence
+        if: ${{ always() && hashFiles('live-qa/referrer-journey/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-referrer-journey-${{ steps.referrer_journey.outputs.web_sha || github.run_id }}
+          path: live-qa/referrer-journey/
+          retention-days: 14
+
+  # QA-seeker-journey-live: exact demo actors, actual UI send/withdraw, run-bound cleanup and keyed ledger.
+  seeker-journey:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'seeker-journey'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Drive the seeker UI journey
+        id: seeker_journey
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: pnpm exec tsx scripts/live-qa-seeker-journey.mjs
+      - name: File seeker journey bugs
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/qa-file-bugs.mjs live-qa/seeker-journey/summary.json
+      - name: Upload seeker journey evidence
+        if: ${{ always() && hashFiles('live-qa/seeker-journey/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-seeker-journey-${{ steps.seeker_journey.outputs.web_sha || github.run_id }}
+          path: live-qa/seeker-journey/
+          retention-days: 14
+
+  # AGENT-release (D-444, D-544; D-178.release section 8): manual dispatch only. Proves OAuth/MCP connect,
+  # propose_ask pending only, demo seeker approval at /approve, the demo referrer /queue assistant label, one
+  # keyed free-allowance debit across an approval retry, decline, revoke mid-flight and opt-in auto-send within
+  # limits, with the two fixed D-393 demo accounts. Withdraws every request and revokes every grant it creates.
+  # The sandbox replenishes the demo seeker's free allowance (D-393/D-458), so no-credit shortfall is not
+  # reachable live without a production data change; the CI tests cover that refusal.
+  agent:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'agent'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Prove the live agent release journey
+        id: agent_release
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-agent.mjs
+      - name: Upload redacted agent proof evidence
+        if: ${{ always() && hashFiles('live-qa/agent/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-agent-${{ steps.agent_release.outputs.web_sha || github.run_id }}
+          path: live-qa/agent/
+          retention-days: 14
+
+  # QA-test-inbox-signin (D-516, packet §4.2.2): focused proof for both fixed D-393 reviewer accounts.
+  # Manual dispatch only; the shared live-qa concurrency group serializes sends across all modes. Secrets are
+  # masked before the runner starts, and only the redacted summary and captures are uploaded.
+  inbox-signin:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'inbox-signin'
+    # Browser proof at 1280 and 390; bounded server rate-limit waits need a longer timeout than navigation.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the testmail and demo secrets
+        env:
+          TESTMAIL_KEY: ${{ secrets.TESTMAIL_API_KEY }}
+          TESTMAIL_NS: ${{ secrets.TESTMAIL_NAMESPACE }}
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$TESTMAIL_KEY" ]; then echo "::add-mask::$TESTMAIL_KEY"; fi
+          if [ -n "$TESTMAIL_NS" ]; then echo "::add-mask::$TESTMAIL_NS"; fi
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Prove focused inbox sign-in
+        id: inbox_signin
+        env:
+          TESTMAIL_API_KEY: ${{ secrets.TESTMAIL_API_KEY }}
+          TESTMAIL_NAMESPACE: ${{ secrets.TESTMAIL_NAMESPACE }}
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-inbox-signin.mjs
+      - name: Upload redacted inbox sign-in evidence
+        if: ${{ always() && hashFiles('live-qa/inbox-signin/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-inbox-signin-${{ steps.inbox_signin.outputs.web_sha || github.run_id }}
+          path: live-qa/inbox-signin/
+          retention-days: 14
+
+  # QA-test-inbox (D-482, packet §4.2): read the D-393 sandbox seeker's real emails through testmail.app.
+  # Manual dispatch only. The secrets are masked; the D-516 sandbox email transport delivers the fixed demo
+  # seeker to its deterministic qa-seeker tag (FIRSTVISIT-email-steps-release, D-619); only a redacted
+  # summary is uploaded: no email body, link, code or address reaches a log or an artifact (D-060).
+  inbox:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'inbox'
+    # No browser is installed here: the reader uses Node's fetch, so it stays on the default runner.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Mask the testmail secrets
+        env:
+          TESTMAIL_KEY: ${{ secrets.TESTMAIL_API_KEY }}
+          TESTMAIL_NS: ${{ secrets.TESTMAIL_NAMESPACE }}
+        shell: bash
+        run: |
+          if [ -n "$TESTMAIL_KEY" ]; then echo "::add-mask::$TESTMAIL_KEY"; fi
+          if [ -n "$TESTMAIL_NS" ]; then echo "::add-mask::$TESTMAIL_NS"; fi
+      - name: Read the sandbox seeker inbox
+        id: inbox
+        env:
+          TESTMAIL_API_KEY: ${{ secrets.TESTMAIL_API_KEY }}
+          TESTMAIL_NAMESPACE: ${{ secrets.TESTMAIL_NAMESPACE }}
+          LIVE_QA_INBOX_TAG: qa-seeker
+        run: node scripts/liveQaInbox.mjs
+      - name: Upload redacted inbox evidence
+        if: ${{ always() && hashFiles('live-qa/inbox/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-inbox-${{ github.run_id }}
+          path: live-qa/inbox/
+          retention-days: 14
+
+  # QA-final-safety (D-481, packet §2.2): manual dispatch only. The fixed D-393 demo seeker and referrer file a
+  # QA-marked report, block/unblock both ways, and file a QA-named company suggestion; administrator dismiss and
+  # reject run only with the optional REVIEWER_ADMIN_PASSWORD admin demo and fail closed without it. Only the
+  # redacted summary and captures are uploaded.
+  safety:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'safety'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          ADMIN: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+          if [ -n "$ADMIN" ]; then echo "::add-mask::$ADMIN"; fi
+      - name: Prove the demo safety journeys
+        id: safety
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          REVIEWER_ADMIN_PASSWORD: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
+        run: node scripts/live-qa-safety.mjs
+      - name: Upload redacted safety evidence
+        if: ${{ always() && hashFiles('live-qa/safety/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-safety-${{ steps.safety.outputs.web_sha || github.run_id }}
+          path: live-qa/safety/
+          retention-days: 14
+
+  # SEEKER-meanwhile-release: real public alternatives only; deliberate error/offline faults are not bug reports.
+  meanwhile:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'meanwhile'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the existing demo seeker password
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+      - name: Prove the canonical Meanwhile UI
+        id: meanwhile
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+        run: pnpm exec tsx scripts/live-qa-meanwhile.mjs
+      - name: Upload Meanwhile UI evidence
+        if: ${{ always() && hashFiles('live-qa/meanwhile/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-meanwhile-${{ steps.meanwhile.outputs.web_sha || github.run_id }}
+          path: live-qa/meanwhile/
+          retention-days: 14
+
+  # PUSH-qa: manual canonical push consent/state proof on the two demo accounts only.
+  # No arbitrary recipient, provider send or subscription registration; fails closed while push is off.
+  push-qa:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'push'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Prove canonical push consent states
+        id: pushqa
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: pnpm exec tsx scripts/live-qa-push.mjs
+      - name: Upload push QA evidence
+        if: ${{ always() && hashFiles('live-qa/push/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-push-${{ steps.pushqa.outputs.web_sha || github.run_id }}
+          path: live-qa/push/
+          retention-days: 14
+
+  # QA-slow-network: phone budgets and a cleaned-up demo-seeker offline retry.
+  network:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'network')
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || 'main' }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo password
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+      - name: Measure slow-network and offline journeys
+        id: network
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+        run: node scripts/live-qa-network.mjs
+      - name: File network bugs
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/qa-file-bugs.mjs live-qa/network/summary.json
+      - name: Upload network evidence
+        if: ${{ always() && hashFiles('live-qa/network/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-network-${{ steps.network.outputs.web_sha || github.run_id }}
+          path: live-qa/network/
+          retention-days: 14
+
+  # QA-final-privacy (D-481, packet §2.1): manual dispatch only. Data export request/sweep/download proof and
+  # account-deletion request states as the fixed D-393 demo seeker at 1280 and 390; never completes erasure.
+  # Waits up to 75 minutes for the hourly export sweep, so the job timeout is 105 minutes. Only the redacted
+  # summary and captures are uploaded.
+  privacy:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'privacy'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 105
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          ADMIN: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$ADMIN" ]; then echo "::add-mask::$ADMIN"; fi
+      - name: Prove the demo privacy journeys
+        id: privacy
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_ADMIN_PASSWORD: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
+        run: node scripts/live-qa-privacy.mjs
+      - name: Upload redacted privacy evidence
+        if: ${{ always() && hashFiles('live-qa/privacy/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-privacy-${{ steps.privacy.outputs.web_sha || github.run_id }}
+          path: live-qa/privacy/
+          retention-days: 14
+
+  # QA-final-employer (D-481, packet §2.3): manual dispatch only. The fixed D-393 demo employer opens
+  # /employer, /employer/talent, /employer/billing (view only: no checkout or payment, D-065) and
+  # /employer/opportunities with every shown number compared with the API; the demo referrer publishes a
+  # QA-marked walk-in opening on /post-opportunity, verifies My openings, the public wall and the company
+  # page when one exists, then closes it. Only the redacted summary and captures are uploaded.
+  employer:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'employer'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          EMPLOYER: ${{ secrets.REVIEWER_EMPLOYER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$EMPLOYER" ]; then echo "::add-mask::$EMPLOYER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Prove the demo employer journeys
+        id: employer
+        env:
+          REVIEWER_EMPLOYER_PASSWORD: ${{ secrets.REVIEWER_EMPLOYER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-employer.mjs
+      - name: Upload redacted employer evidence
+        if: ${{ always() && hashFiles('live-qa/employer/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-employer-${{ steps.employer.outputs.web_sha || github.run_id }}
+          path: live-qa/employer/
+          retention-days: 14
+
+  # OPS-ai-model-on (D-485): manual dispatch only, after the AI_MODEL flip is live on skipwait.me. It signs in as the
+  # two fixed demo accounts through the reviewer route and calls the server/ai.ts helpers; no browser, no Playwright.
+  ai:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'ai'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Check the AI helpers live
+        id: ai-check
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-ai.mjs
+      - name: Upload AI live check summary
+        if: ${{ always() && hashFiles('live-qa/ai/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-ai-${{ github.run_id }}
+          path: live-qa/ai/
+          retention-days: 14
+
+  # SHARE-qa (D-507, packet §6) and SHARE-waiting-request release acceptance (D-427, D-497): manual dispatch only.
+  # While sharing is off, the dark pre-release probe proves all six sharing routes answer the early 404 gate with
+  # safe token headers and the public token shell leaks no facts (reads only). Once sharing is enabled, the same
+  # mode runs the D-393 demo-only enabled journey with the demo accounts: share -> public landing -> work-email-code
+  # resolve -> accept -> owner revoke -> cleanup. No external post, real employee contact or real-money QA.
+  request-sharing:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'request-sharing'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: |
+          for value in "$SEEKER" "$REFERRER"; do
+            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+          done
+      - name: Probe request sharing dark gate or run the enabled demo journey
+        id: request-sharing
+        env:
+          LIVE_QA_TRIGGER: ${{ github.event_name }}
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-request-sharing.mjs
+      - name: Upload request sharing probe summary
+        if: ${{ always() && hashFiles('live-qa/request-sharing/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-request-sharing-${{ steps.request-sharing.outputs.web_sha || github.run_id }}
+          path: live-qa/request-sharing/
           retention-days: 14

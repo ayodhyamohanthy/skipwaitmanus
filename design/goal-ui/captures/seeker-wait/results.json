@@ -1,0 +1,434 @@
+{
+  "note": "Fictional local fixtures with the release switch on in the branch build; not production data, not live acceptance.",
+  "generatedAt": "2026-12-18T21:21:11.769Z",
+  "states": [
+    {
+      "state": "ask-shown",
+      "width": 1280,
+      "file": "ask-shown-1280.png",
+      "answerTimeReads": [
+        "/api/company-response-time?companySlug=kestrel-pay"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "GET /api/work-items",
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-shown",
+      "width": 390,
+      "file": "ask-shown-390.png",
+      "answerTimeReads": [
+        "/api/company-response-time?companySlug=kestrel-pay"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "GET /api/work-items",
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-shown",
+      "width": 320,
+      "file": "ask-shown-320.png",
+      "answerTimeReads": [
+        "/api/company-response-time?companySlug=kestrel-pay"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "GET /api/work-items",
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-sparse",
+      "width": 1280,
+      "file": "ask-sparse-1280.png",
+      "answerTimeReads": [
+        "/api/company-response-time?companySlug=kestrel-pay"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "GET /api/work-items",
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-sparse",
+      "width": 390,
+      "file": "ask-sparse-390.png",
+      "answerTimeReads": [
+        "/api/company-response-time?companySlug=kestrel-pay"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "GET /api/work-items",
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-sparse",
+      "width": 320,
+      "file": "ask-sparse-320.png",
+      "answerTimeReads": [
+        "/api/company-response-time?companySlug=kestrel-pay"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "GET /api/work-items",
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-unavailable",
+      "width": 1280,
+      "file": "ask-unavailable-1280.png",
+      "answerTimeReads": [
+        "/api/company-response-time?companySlug=kestrel-pay"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "GET /api/work-items",
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-unavailable",
+      "width": 390,
+      "file": "ask-unavailable-390.png",
+      "answerTimeReads": [
+        "/api/company-response-time?companySlug=kestrel-pay"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "GET /api/work-items",
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-unavailable",
+      "width": 320,
+      "file": "ask-unavailable-320.png",
+      "answerTimeReads": [
+        "/api/company-response-time?companySlug=kestrel-pay"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "GET /api/work-items",
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-long-name",
+      "width": 1280,
+      "file": "ask-long-name-1280.png",
+      "answerTimeReads": [
+        "/api/company-response-time?companySlug=long-name"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "GET /api/work-items",
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-long-name",
+      "width": 390,
+      "file": "ask-long-name-390.png",
+      "answerTimeReads": [
+        "/api/company-response-time?companySlug=long-name"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "GET /api/work-items",
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-long-name",
+      "width": 320,
+      "file": "ask-long-name-320.png",
+      "answerTimeReads": [
+        "/api/company-response-time?companySlug=long-name"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/seeker/verified-employers",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "GET /api/work-items",
+        "POST /api/account/signup-language",
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-signed-out",
+      "width": 1280,
+      "file": "ask-signed-out-1280.png",
+      "answerTimeReads": [],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-signed-out",
+      "width": 390,
+      "file": "ask-signed-out-390.png",
+      "answerTimeReads": [],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "ask-signed-out",
+      "width": 320,
+      "file": "ask-signed-out-320.png",
+      "answerTimeReads": [],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "POST /api/job-link/preview"
+      ]
+    },
+    {
+      "state": "requests",
+      "width": 1280,
+      "file": "requests-1280.png",
+      "answerTimeReads": [
+        "/api/company-response-time?requestId=42"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/open-referrals/seeker/interests",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "POST /api/account/signup-language"
+      ]
+    },
+    {
+      "state": "requests",
+      "width": 390,
+      "file": "requests-390.png",
+      "answerTimeReads": [
+        "/api/company-response-time?requestId=42",
+        "/api/company-response-time?requestId=43"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/open-referrals/seeker/interests",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "POST /api/account/signup-language"
+      ]
+    },
+    {
+      "state": "requests",
+      "width": 320,
+      "file": "requests-320.png",
+      "answerTimeReads": [
+        "/api/company-response-time?requestId=42",
+        "/api/company-response-time?requestId=43"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/chargebee/banded/offer",
+        "GET /api/company-referrals/access",
+        "GET /api/notifications",
+        "GET /api/open-referrals/seeker/interests",
+        "GET /api/skippie/access",
+        "GET /api/trust/score-summary",
+        "POST /api/account/signup-language"
+      ]
+    },
+    {
+      "state": "admin-flow-health",
+      "width": 1280,
+      "file": "admin-flow-health-1280.png",
+      "answerTimeReads": [
+        "/api/admin/company-response-time"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/admin/companies/unmatched-domains",
+        "POST /api/account/signup-language"
+      ]
+    },
+    {
+      "state": "admin-flow-health",
+      "width": 390,
+      "file": "admin-flow-health-390.png",
+      "answerTimeReads": [
+        "/api/admin/company-response-time"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/admin/companies/unmatched-domains",
+        "POST /api/account/signup-language"
+      ]
+    },
+    {
+      "state": "admin-flow-health",
+      "width": 320,
+      "file": "admin-flow-health-320.png",
+      "answerTimeReads": [
+        "/api/admin/company-response-time"
+      ],
+      "sidewaysOverflowPx": 0,
+      "clippedAnswerTimeBlocks": 0,
+      "seriousAccessibility": [],
+      "pageErrors": [],
+      "unmockedApi": [
+        "GET /api/admin/companies/unmatched-domains",
+        "POST /api/account/signup-language"
+      ]
+    }
+  ]
+}
