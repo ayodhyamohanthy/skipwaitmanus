@@ -4,7 +4,8 @@
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { askLevelCostEnabled, confirmReferredBySeekerForUser, listJobSeekerCompanyReferrals, previewBandedAskCost, reconfirmWaitingAsk, updateReferralProgress, withdrawCompanyReferralRequest } from "./db";
+import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest } from "./db";
+import { getBlockedRequestIds as getBlockedReferralRequestIds } from "./blocksRoutes";
 import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
 import { getSeekerJobAlertsStore } from "./seekerJobAlertsStore";
 import { ALERTS_DIGEST_ENABLED } from "../shared/seekerJobAlerts";
@@ -210,7 +211,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "recordProgress"> {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "recordProgress" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds"> {
   const interestStore = async () => {
     const database = await getDb();
     if (!database) return null;
@@ -266,6 +267,16 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
     readClarification: input => readPreAcceptQuestion(input),
     /** D-443 (2), D-627: the same clarification reply the seeker's own route calls; the store keeps every rule. */
     replyClarification: input => replyPreAcceptQuestion(input),
+    /**
+     * D-443 (2), D-634 (AGENT-ACT-conversation): the person's own accepted
+     * conversation read, progress, idempotent send, 30-per-hour sender count
+     * and two-way block check, always on the grant owner's user id.
+     */
+    listReferralConversation,
+    getApprovedReferralProgressStatus,
+    sendReferralConversationMessage: (userId: number, requestId: number, body: string, idempotencyKey: string) => sendReferralConversationMessage(userId, requestId, body, idempotencyKey),
+    countRecentMessagesBySender,
+    getBlockedReferralRequestIds,
     /**
      * D-443 (2), D-629 (AGENT-ACT-interests): the person's own "Interested in you"
      * store and banded quote, scoped by the grant owner's user id. The agent routes
