@@ -95,4 +95,4 @@ dependency, no provider call, no price, money-rule, login, identity or privacy c
 
 ## Status
 
-- ADMIN-demand-eligibility: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 70cb — 2026-12-19 — branch agent/queue/admin-demand-eligibility.
+- ADMIN-demand-eligibility: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 70cb — 2026-12-19 — branch agent/queue/admin-demand-eligibility — D-086 eligibility rule applied to waiting demand and Company coverage gaps (shared predicate; flowBaseline source/db joins); red-first 2 failed then 72 passed, adjacent 52 passed, pnpm check clean, scope 10 owned paths; PR #3517; landing waits on live release recovery (D-212).
