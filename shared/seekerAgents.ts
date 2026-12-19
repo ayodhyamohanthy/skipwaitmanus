@@ -190,6 +190,18 @@ export const agentProgressResultSchema = z.strictObject({
 });
 export type AgentProgressResultView = z.infer<typeof agentProgressResultSchema>;
 
+/**
+ * D-443 (2), D-630 (AGENT-ACT-confirm-referred): what
+ * `POST /api/agent/v1/requests/<id>/confirm-referred` answers. The store's own
+ * `{ confirmed, replayed }` only: a first confirm is `{ confirmed: true, replayed: false }`
+ * and an idempotent retry is `{ confirmed: false, replayed: true }`.
+ */
+export const agentConfirmReferredResultSchema = z.strictObject({
+  confirmed: z.boolean(),
+  replayed: z.boolean(),
+});
+export type AgentConfirmReferredResultView = z.infer<typeof agentConfirmReferredResultSchema>;
+
 export type AgentEventView = {
   id: number;
   agentName: string;
@@ -228,4 +240,6 @@ export const AGENT_ERROR = {
   interestUnavailable: "Open to referrals is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-635: recording a referral milestone needs the same `send` scope a send needs. */
   progressScope: "This agent cannot record referral progress",
+  /** D-443 (2), D-630: confirming the referral email needs the same `send` scope a send needs. */
+  confirmReferredScope: "This agent cannot confirm referrals",
 } as const;

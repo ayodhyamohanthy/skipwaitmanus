@@ -4,7 +4,7 @@
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { askLevelCostEnabled, listJobSeekerCompanyReferrals, previewBandedAskCost, reconfirmWaitingAsk, updateReferralProgress, withdrawCompanyReferralRequest } from "./db";
+import { askLevelCostEnabled, confirmReferredBySeekerForUser, listJobSeekerCompanyReferrals, previewBandedAskCost, reconfirmWaitingAsk, updateReferralProgress, withdrawCompanyReferralRequest } from "./db";
 import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
 import { bandedAskQuoteSchema } from "../shared/acceptedAskCost";
 import { createOpenReferralInterestStore, OpenReferralInterestError, type OpenReferralInterestDatabase } from "./openToReferralsInterest";
@@ -208,7 +208,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "recordProgress"> {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "recordProgress"> {
   const interestStore = async () => {
     const database = await getDb();
     if (!database) return null;
@@ -258,6 +258,8 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
     recordProgress: (userId, input) => updateReferralProgress(userId, input),
     /** D-443 (2), D-627: the same person-owned reconfirm transaction the seeker's own Confirm control calls. */
     reconfirmRequest: (userId, requestId) => reconfirmWaitingAsk(userId, requestId),
+    /** D-443 (2), D-630 (AGENT-ACT-confirm-referred): the same person-owned confirm-referred transaction the seeker's own Confirm control calls. */
+    confirmReferredRequest: (userId, requestId) => confirmReferredBySeekerForUser(userId, requestId, Date.now()),
     /** D-443 (2), D-627: the same clarification read the seeker's own route calls; the store limits a seeker to their own exchange. */
     readClarification: input => readPreAcceptQuestion(input),
     /** D-443 (2), D-627: the same clarification reply the seeker's own route calls; the store keeps every rule. */
