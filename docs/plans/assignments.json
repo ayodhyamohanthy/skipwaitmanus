@@ -29432,6 +29432,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-785 CEO review (D-153, D-086, D-087, D-174, D-437, D-434, D-200, D-085): live 20 Dec 2026 (web 83ca3b8e6, API d9f819dee): the /jobs chunk assets/JobsResultsPage-CvMhUu0k.js sets localStorage skipwait-job-source=sample before navigating to /start, and the /start chunk assets/Onboarding-D8Qg4WU8.js renders 'Draft saved on this device · <age> · From Sample role' whenever that flag is sample and a draft exists; the draft is the seeker's own job link and the sample-role concept was removed by D-174-sample-job-removal (D-193 (6), D-210). Code: client/src/pages/jobs/JobsResultsPage.tsx:131-134 paste() sets the flag for the filter-bar and empty-state Paste a job link buttons; client/src/pages/goal/start/GoalStart.tsx:65 reads skipwait-job-source === sample and :130 renders the label; client/src/pages/goal/discovery/GoalJobs.tsx:117 sets the same flag and :207 renders '· Sample role' for acme.com; client/src/pages/jobs/jobsResultsClient.ts:60 and GoalJobs.tsx:135 clear the flag on a job-detail handoff. Fix: remove the sample write from JobsResultsPage paste() and GoalJobs pasteInstead (paste only navigates to /start), remove fromSampleRole and the '· From Sample role' suffix from GoalStart, remove the acme.com '· Sample role' label from GoalJobs, and update the tests that pin the flag (JobsResultsStates.test.tsx:67, jobsResultsClient.test.ts:67-73, discovery.goal.test.tsx:354-363) to assert the paste action leaves no sample flag and the draft line never says From Sample role; keep the draft age, Clear and start new, and the job-detail handoff flag clearing unchanged. Red-first tests, pnpm check, 1280/390 captures in design/goal-ui/captures/start-sample-role-label/ and a live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "SEARCH-company-title-query",
+      "title": "The one search box answers 0 jobs for \"openai engineer\" and \"coinbase engineer\" and 4 for \"stripe engineer\" while /jobs answers 407, 85 and 157: let a term group match the company name while the other groups match the title in the fulltext path",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-company-title-query.md",
+      "tier": 2,
+      "syncedTo": "D-786",
+      "lane": "search-company-title-query",
+      "branch": "agent/queue/search-company-title-query",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-company-title-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-786 CEO review (D-503, D-360, D-500, D-783, D-785, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 6fe811bbc, API d9f819dee): GET /api/search?q=openai%20engineer&offset=0 answers kind job-title, jobs [], total 0, catalogState ok; q=coinbase%20engineer 0; q=stripe%20engineer 4; q=microsoft%20engineer 0; q=google%20engineer 1; q=openai answers kind company-name, 20 jobs, total 908; q=engineer answers kind job-title, 20 jobs, total 11,876; q=coinbase 221; q=stripe 725; GET /api/jobs/results?q=openai%20engineer answers total 407; q=coinbase%20engineer 85; q=stripe%20engineer 157; signed-out /explore?q=openai%20engineer at 1280 renders No matching companies yet and no jobs. Code: server/search.ts:1111-1138 fulltext branch of catalogJobQueryParts; titleMatch at :1126; companyTerms/companyIds at :1130-1132 (titleTermsSql(query, NULL, companiesTable.name) at :836-846 ANDs every term group, so no company name matches \"openai engineer\"); matches/queryMatch at :1133-1136; LIKE branch :1140-1164 uses titleTermsSql(query, title, companyName) and matches each group against title or company name; server/search.ts:772-773 titleSearch = queryHasJobTitleWords(searchText); server/jobTitleFulltext.ts:77-90 buildTitleFulltext(\"openai engineer\") returns mode fulltext with booleanQuery +openai* +engineer*; server/jobExplorerStore.ts mixedTitleTermsSql/predicates match each term group against title or company name. Fix: in the fulltext branch, let a term group be satisfied by the company name while the remaining groups match the title (for each term group matching a listed company name whole-word, add inArray(catalogJobs.companyId, idsForThatGroup) AND title matches the other groups); keep titleMatch, the all-terms-in-company-name branch, the location branch when the query has no job-title word, and the LIKE branch unchanged; keep the query bounded (company ids from the small directory table, no full-table REGEXP scan). Red-first server/search.test.ts for openai engineer, coinbase engineer, stripe engineer, microsoft engineer, google engineer and unchanged openai, engineer, stripe, engineer at stripe (D-785), engineer jobs (D-783), remote data analyst (D-772), engineer in bengaluru (D-770), stripe careers (D-765), C++ developer (D-775), stirpe (D-498) and ranking order; live readback after deploy. Packet docs/plans/SEARCH-company-title-query.md."
     }
   ]
 }
