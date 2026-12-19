@@ -27075,7 +27075,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-confirm-referred.md",
       "syncedTo": "D-630",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
