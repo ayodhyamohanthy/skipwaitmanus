@@ -27525,6 +27525,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-709 CEO review (growth funnel, D-434/D-153/D-494): live signed-out GET https://skipwait.me/ shows Fair rules 6, Give a referral 5, How it goes 4, I can refer at my company 2, Sign in 2, Create a free account 0, New here 0; the header's only account control is Sign in (client/src/pages/goal/home/GlobalLandingHero.tsx:82) and the hero helper row (:215) carries only LandingReferrerLink (:88-93); GoalSeekerEmailCode.tsx:131 drops the help sentence when compact, which GoalSeekerForm.tsx:106,135 renders on the phone layout; shared/landingContent.ts:314,407 and the es/pt-BR twins (:159) hold referrerLink. Add createAccountLink (New here? Create a free account, with es and pt-BR equivalents) to all three locales; add LandingCreateAccountLink beside LandingReferrerLink in the hero helper row pointing at /sign-in (one signup flow, header unchanged, plain accessible link); keep the short New here? This creates your free account. sentence on the compact phone layout; pin the door, the phone line and all three locale strings red-first in globalLanding.test.tsx, signInGoal.test.tsx and the landingContent tests; 1280/390 captures for en/es/pt-BR landing and phone sign-in with Gauge: and Human: lines; live readback after deploy. Reference branch landing-signup-door (75b909ee0) is not landable under D-166 (wrong branch shape and no PR); do not push to it. No server, route, API, schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-callback-invalid-grant.md",
+      "syncedTo": "D-713",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "AUTH-callback-invalid-grant",
+      "title": "Auth callback 502s: a reused or expired single-use sign-in code answers a 400 with an honest retry line, not a 502 server error (issue #3459)",
+      "lane": "auth-callback-invalid-grant",
+      "branch": "agent/queue/auth-callback-invalid-grant",
+      "owns": [
+        "server/_core/workosAuth.ts",
+        "server/_core/workosAuth.test.ts",
+        "docs/plans/AUTH-callback-invalid-grant.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-713 CEO review (D-019, D-030, D-153, D-437, D-434, D-085): WorkOS issues a single-use authorization code and answers a reused, expired or forged code with HTTP 400 invalid_grant, which @workos-inc/node raises as OauthException; the callback catch at server/_core/workosAuth.ts:455 wrapped every exchange failure in the 502 at :470, so one person's stale tab or retry read like a server error in Sentry (BACKEND-1Y, four GET /api/auth/workos/callback 502 events, most recently 19 Dec 2026 00:01:58 UTC, issue #3459). The same callback already answers 400 for a missing code (:389) and a bad return-state cookie (:401). Ready unopened branch fix/auth-callback-invalid-grant at de170dd4a (parent 51bcc2a80, only workosAuth.ts +18 and workosAuth.test.ts +23; not on main, no main commit in either file since its base) adds isUnusableAuthorizationCode(error) for OauthException invalid_grant (also from rawData); at the authenticate stage it logs a warning with no code, address or provider message, records the existing auth event as failure/invalid_request, and answers 400 Cache-Control no-store text/plain 'This sign-in link has expired or was already used. Start again.'; every other failure keeps the 502 and its (step, name) diagnostic. Cherry-pick or reproduce the branch, keep the red-first test (invalid_grant answers 400 with no code or address; another OauthException code keeps the 502), run pnpm check, focused server/_core/workosAuth.test.ts, pnpm build and exact-head required CI; live readback after deploy that the callback still answers 400 for a missing code and that the deployed SHA includes the fix; a live expired-code callback needs a real WorkOS code and state cookie and is labelled unverified if no controlled account is available; 24 h Sentry watch that BACKEND-1Y invalid_grant 502s stop. No client, schema, migration, route, API shape, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change."
     }
   ]
 }
