@@ -113,6 +113,8 @@ export const searchResponseSchema = z
     catalogState: z.enum(["ok", "unavailable"]),
     /** Opt-in location verdict; absent for searches without a location and URL inputs. */
     locationResult: searchLocationResultSchema.optional(),
+    /** D-783: the words actually searched when a job-search word ("jobs", "roles") was stripped from a role query; absent when no split. */
+    splitQuery: z.string().trim().min(1).max(SEARCH_QUERY_MAX).optional(),
     /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */
     ...companyTypoFields,
     /** SEARCH-api-paging: the full count of matching open jobs; present only when `offset` was sent. */
