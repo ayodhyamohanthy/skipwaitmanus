@@ -27016,7 +27016,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-llms-location-live.md",
       "syncedTo": "D-628",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 3,
       "dependsOn": [],
