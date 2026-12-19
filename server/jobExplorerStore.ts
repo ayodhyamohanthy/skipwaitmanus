@@ -548,7 +548,8 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           jobs, total: aggregates.total,
           ...(aggregates.locationTotal === undefined ? {} : { locationTotal: aggregates.locationTotal }),
           ...(aggregates.updatedAt === undefined ? {} : { updatedAt: aggregates.updatedAt }),
-          ...(split.splitQuery === undefined ? {} : { splitQuery: split.splitQuery, splitWorkMode: split.splitWorkMode }),
+          ...(split.splitWorkMode === undefined ? {} : { splitWorkMode: split.splitWorkMode }),
+          ...(split.splitQuery === undefined ? {} : { splitQuery: split.splitQuery }),
           facets: aggregates.facets, nextOffset,
         });
         if (!cachedFresh) {

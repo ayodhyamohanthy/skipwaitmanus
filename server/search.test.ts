@@ -648,11 +648,11 @@ describe("SEARCH-company-careers-query (D-765): a company name plus careers or j
     expect(result.jobs).toEqual([]);
   });
 
-  it("keeps Remote roles unchanged (D-758)", async () => {
+  it("answers Remote roles as the Remote work-mode list (D-777; the D-758 preset is unchanged)", async () => {
     const result = await runUniversalSearch("Remote roles", searchDeps());
     expect(result.kind).toBe("job-title");
     expect(result.companies).toEqual([]);
-    expect(result).not.toHaveProperty("locationResult");
+    expect(result).toHaveProperty("locationResult", { location: "Remote", state: "matched" });
   });
 });
 
@@ -698,13 +698,10 @@ describe("SEARCH-remote-prefix-query (D-772): a leading remote is the place Remo
     expect(result.jobs).toEqual([]);
   });
 
-  it("keeps a company named Remote whole and Remote roles unchanged (D-758)", async () => {
+  it("keeps a company named Remote whole for remote alone", async () => {
     const remoteCo = company({ id: 8, slug: "remote", name: "Remote", domains: ["remote.com"] });
     const local = deps({ loadDirectory: async () => ({ companies: [remoteCo, acme], presentIds: new Set<number>() }), searchJobs: async () => [] });
     expect((await runUniversalSearch("remote", local)).companies.map(hit => hit.slug)).toEqual(["remote"]);
-    const roles = await runUniversalSearch("Remote roles", searchDeps());
-    expect(roles.kind).toBe("job-title");
-    expect(roles).not.toHaveProperty("locationResult");
   });
 
   it("leaves a query with no leading remote unchanged", async () => {
@@ -712,6 +709,60 @@ describe("SEARCH-remote-prefix-query (D-772): a leading remote is the place Remo
     const result = await runUniversalSearch("data analyst", searchDeps({ searchJobs: reads }), undefined, undefined, true);
     expect(reads).toHaveBeenCalledWith("data analyst", SEARCH_JOB_LIMIT * 5);
     expect(result).not.toHaveProperty("locationResult");
+  });
+});
+
+describe("SEARCH-remote-jobs-query (D-777): bare remote-job phrases answer the Remote work mode list", () => {
+  const remoteFirst = job({ id: 501, title: "Backend Engineer", locations: ["Remote"], workMode: "remote", publishedAt: "2026-12-02T00:00:00.000Z", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const office = job({ id: 502, title: "Backend Engineer", locations: ["Bengaluru"], workMode: "onsite", publishedAt: "2026-12-03T00:00:00.000Z", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const remoteSecond = job({ id: 503, title: "Product Designer", locations: ["Remote"], workMode: "remote", publishedAt: "2026-12-01T00:00:00.000Z", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const catalog = [remoteFirst, office, remoteSecond];
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({
+    searchJobs: async (_q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: "remote") =>
+      workMode === "remote" ? catalog.filter(row => row.workMode === "remote") : catalog,
+    ...over,
+  });
+
+  it.each(["remote jobs", "remote roles", "remote work", "Remote roles"])("%j answers only the remote jobs newest first with the Remote location result", async query => {
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: "remote") =>
+      workMode === "remote" ? catalog.filter(row => row.workMode === "remote") : catalog);
+    const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, "India", true, false, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, undefined, [], "remote");
+    expect(result.jobs.map(hit => hit.id)).toEqual([501, 503]);
+    const place = query.startsWith("Remote") ? "Remote" : "remote";
+    expect(result).toHaveProperty("locationResult", { location: place, state: "matched" });
+    expect(result.locationResult).not.toHaveProperty("query");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("reads one remote page and counts the matching remote jobs when offset is sent", async () => {
+    const firstPage = Array.from({ length: SEARCH_JOB_LIMIT }, (_, index) => job({ id: 600 + index, title: "Remote Role", locations: ["Remote"], workMode: "remote", companyId: acme.id, companySlug: "acme", companyName: "Acme" }));
+    const searchJobsPage = vi.fn(async () => ({ jobs: firstPage, total: 4708 }));
+    const result = await runUniversalSearch("remote jobs", searchDeps({ searchJobsPage }), undefined, undefined, false, false, false, 0);
+    expect(searchJobsPage).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT, 0, undefined, [], "remote");
+    expect(result.jobs.map(hit => hit.id)).toEqual(firstPage.map(row => row.id));
+    expect(result.total).toBe(4708);
+    expect(result.nextOffset).toBe(SEARCH_JOB_LIMIT);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("keeps an explicit location or work mode the seeker chose", async () => {
+    const reads = vi.fn(async () => catalog);
+    const result = await runUniversalSearch("remote jobs", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
+    expect(reads).toHaveBeenCalledWith("remote jobs", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+    expect(result.jobs).toEqual([]);
+    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "none" });
+  });
+
+  it("keeps plain title queries and remote alone unchanged", async () => {
+    const reads = vi.fn(async () => catalog);
+    const plain = await runUniversalSearch("data analyst", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(reads).toHaveBeenCalledWith("data analyst", SEARCH_JOB_LIMIT * 5);
+    expect(plain).not.toHaveProperty("locationResult");
+    const remoteCo = company({ id: 8, slug: "remote", name: "Remote", domains: ["remote.com"] });
+    const local = deps({ loadDirectory: async () => ({ companies: [remoteCo, acme], presentIds: new Set<number>() }), searchJobs: async () => [] });
+    expect((await runUniversalSearch("remote", local)).companies.map(hit => hit.slug)).toEqual(["remote"]);
   });
 });
 
