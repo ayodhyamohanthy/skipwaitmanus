@@ -27746,6 +27746,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-722 CEO review (D-434/D-443): live GET /api/blocks/mine, POST /api/blocks and DELETE /api/blocks/1 with a well-formed swa_ grant bearer answer 401 session-only messages while GET/POST /api/agent/v1/blocks, DELETE /api/agent/v1/blocks/1 and POST /api/agent/v1/requests/1/block answer 404; blocksRoutes has defaultBlockUser (37, idempotent pair insert under transaction and push gates), defaultUnblockUser (63, own block only), defaultListBlocks (71), defaultFindCounterpart (77-85, caller must be seeker or referrer), BlockCheckUnavailableError 503; person routes 168/202/214 mounted at _core/index.ts:592; settingsApi.ts:191,195 + privacyPanels.tsx:27-44 (list/Unblock) and GoalReport.tsx:154 (POST /api/blocks { referralRequestId }); seekerAgentRoutes.ts has no block route; AGENT_SCOPES lookup/draft/send; MCP stays read+propose_ask. Export the four helpers unchanged; add GET /api/agent/v1/blocks (any live grant, own { blocks: [{ id, reason, createdAt }] } no blockedUserId/identity), POST /api/agent/v1/blocks (existing send scope, strict { referralRequestId, reason? } no raw member id, findCounterpart then same blockUser, 201 new / 200 created:false, audit only ids/created), DELETE /api/agent/v1/blocks/:blockId (send scope, same unblockUser, 200 { unblocked: true }, 404 not owned); AGENT_ERROR.blocksScope; explicit route limiter; llms.txt and pinned test updated; red-first server/seekerAgentBlocks.test.ts. Safety reports stay person-only. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "FIX-red-main-0175-deploy-owned",
+      "title": "Red main: drop the 0175 ask-reconfirm email outbox table from the e2e base so the migration creates it",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-0175-deploy-owned.md",
+      "tier": 2,
+      "lane": "fix-red-main-0175-deploy-owned",
+      "branch": "agent/queue/fix-main-899c764f",
+      "status": "todo",
+      "syncedTo": "D-722",
+      "dependsOn": [],
+      "owns": [
+        "scripts/e2e-server.mjs",
+        "scripts/e2eServerBase.test.ts",
+        "scripts/migrationGateCleanup.test.ts",
+        "docs/plans/FIX-red-main-0175-deploy-owned.md"
+      ],
+      "note": "Red main: e2e journeys migration gate fails at deploy migrations run 1 with 0175_ask_reconfirm_email_outbox.sql ERROR 3141 at line 197, because PR #3505 added the askReconfirmEmailOutbox Drizzle model and the e2e base schema built from the base revision pushes that table with the wrong shape, so 0175 strict preflight refuses. PR #3521 and main CI runs 50446722468 (88c7d146c) and 50445894171 (5e4af62b4) all fail this way. Add askReconfirmEmailOutbox to DEPLOY_OWNED_TABLES (scripts/e2e-server.mjs) so the base drops it and 0175 creates it itself, with the completeness pin in scripts/e2eServerBase.test.ts and the drop-order pin in scripts/migrationGateCleanup.test.ts. Registered like FIX-red-main-0162/0174 because the D-166 queue gate refuses an unregistered branch; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
     }
   ]
 }
