@@ -54,3 +54,4 @@ Owns: `client/src/components/plans/bandedSales.ts`, `client/src/components/plans
 ## Status
 
 - 20 Dec 2026: registered by CEO review D-776 under D-200; docs-only carrier.
+- 20 Dec 2026: row restored to `docs/plans/assignments.json` by D-779 after the PR #3724 merge conflict resolution dropped it; packet unchanged.
