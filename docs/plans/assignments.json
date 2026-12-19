@@ -29192,6 +29192,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-166 requires the head branch to match a task in main's docs/plans/assignments.json, so a row had to land before the code needing it could be judged, costing a full CI cycle each time (#3706 for #3703 on 19 Dec 2026: queue gate and typecheck both refused with 'This branch matches no queue row' until the row merged). Founder, 20 Dec 2026: agents are getting WAIT, they should get work, and speed is what we want. Add tasksWithHeadRows to nextTaskCore and read the branch's own assignments.json in queue-gate and scope-check, accepting only rows whose id does not already exist on main so a branch cannot rewrite another row's branch or owns, and refusing a branch name main already assigns. Release gate, deploy gate, ten-gate and decision-id check unchanged. No product, price, money, login, identity, privacy, legal, schema, migration, dependency or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-freshness-watchdog-condition.md",
+      "syncedTo": "D-783",
+      "status": "done",
+      "epic": "ROADMAP",
+      "tier": 3,
+      "dependsOn": [],
+      "id": "JOBS-freshness-watchdog-condition",
+      "title": "Jobs freshness watchdog email: say which condition fired and when ingestion last succeeded (merged PR #3660 outside the queue; record the audit trail)",
+      "lane": "watchdog-say-which-condition",
+      "branch": "watchdog-say-which-condition",
+      "owns": [
+        "server/jobFreshnessWatchdog.ts",
+        "server/jobFreshnessWatchdog.test.ts",
+        "docs/plans/JOBS-freshness-watchdog-condition.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-783 CEO review (D-166, D-199, D-200, D-611): PR #3660 (branch watchdog-say-which-condition, merged 19 Dec 2026 16:00 UTC as dd9d40ad5) adds a Condition that fired line and the ingestion last-succeeded time to the admin jobs-freshness watchdog email, with its test in server/jobFreshnessWatchdog.test.ts; the branch matched no queue row even at its merge base (scorecard 20 Dec 2026: Product-code merges with no queue row: 1 (#3660)). Registered as the audit trail row with the merged PR's own branch, status done, no new build; the done row JOBS-freshness-watchdog (D-611) keeps its own branch and owns. No schema, switch, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
