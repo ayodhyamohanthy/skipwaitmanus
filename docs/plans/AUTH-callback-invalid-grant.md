@@ -88,3 +88,7 @@ money, login-rule, identity, privacy or legal-text change.
 10/10 target: a person whose code expired, or who refreshed a finished callback tab, sees a plain "This sign-in
 link has expired or was already used. Start again." and can sign in again; an actual provider outage still reads as
 a 502 with its step, and the alert stream stops reporting one person's retry as a server error.
+
+## Status
+
+- AUTH-callback-invalid-grant: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 77e7 — 2026-12-19 — branch agent/queue/auth-callback-invalid-grant
