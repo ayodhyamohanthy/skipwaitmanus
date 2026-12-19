@@ -165,4 +165,4 @@ the weekly cap and the 7-day expiry stay unchanged.
 
 ## Status
 
-- AGENT-ACT-share-link: todo — registered by CEO review (D-725), 2026-12-19.
+- AGENT-ACT-share-link: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 17c3 — 2026-12-19 — branch agent/queue/agent-act-share-link
