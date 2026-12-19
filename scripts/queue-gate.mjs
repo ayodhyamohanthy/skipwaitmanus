@@ -6,13 +6,22 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { bugIssueBranchMatches, eligibleBugIssue, isDocumentPath, parseBugIssueBranch, slugOf } from "./nextTaskCore.mjs";
+import { bugIssueBranchMatches, eligibleBugIssue, isDocumentPath, parseBugIssueBranch, slugOf, tasksWithHeadRows } from "./nextTaskCore.mjs";
 import { readGitOutput } from "./provenanceGitOutput.mjs";
 
 const ASSIGNMENTS = "docs/plans/assignments.json";
 const NO_ROW = "This branch matches no queue row. Nothing merges to main outside the queue (D-166). Register a row in docs/plans/assignments.json with a docs-only pull request (any session may, D-200), or work on the row's own branch.";
 const BUG_ISSUE_UNKNOWN = "queue-gate: the bug issue could not be verified as an open eligible issue; refusing this issue-fix branch.";
 const git = args => readGitOutput(args);
+
+/** The branch's own task list, so a row can travel with its code; an unreadable list is no rows. */
+function headTasks() {
+  try {
+    return JSON.parse(git(["show", `HEAD:${ASSIGNMENTS}`]))?.tasks ?? null;
+  } catch {
+    return null;
+  }
+}
 
 function ensureOriginMainHistory() {
   try {
@@ -135,7 +144,8 @@ export function runQueueGate() {
 
     ensureOriginMainHistory();
     const assignments = JSON.parse(git(["show", `origin/main:${ASSIGNMENTS}`]));
-    const tasks = assignments?.tasks;
+    // QUEUE-row-on-branch: a row may arrive on this branch with its code (see tasksWithHeadRows).
+    const tasks = tasksWithHeadRows(assignments?.tasks, headTasks());
     if (!knownTaskList(tasks)) {
       console.warn("queue-gate: origin/main task list has an unknown structure — not failing the branch.");
       return 0;

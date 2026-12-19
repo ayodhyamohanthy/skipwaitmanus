@@ -14,7 +14,7 @@
  * not silently pass a real breach, but it also must not block a branch for a broken tool.
  */
 import { pathToFileURL } from "node:url";
-import { bugIssueTaskFromBranch, ownsEntry, ownsMatches, slugOf } from "./nextTaskCore.mjs";
+import { bugIssueTaskFromBranch, ownsEntry, ownsMatches, slugOf, tasksWithHeadRows } from "./nextTaskCore.mjs";
 import { readGitOutput } from "./provenanceGitOutput.mjs";
 import { runQueueGate } from "./queue-gate.mjs";
 // D-370 switch; a standalone copy without scripts/sessionPolicy.mjs reads the same test-only variable.
@@ -28,6 +28,15 @@ const TEST_FILE = /\.test\.tsx?$/;
 const SERVER_OR_SHARED = /^(shared|server)\//;
 
 const git = args => readGitOutput(args);
+
+/** The branch's own task list, so a row can travel with its code; an unreadable list is no rows. */
+function headTasks() {
+  try {
+    return JSON.parse(git(["show", `HEAD:${ASSIGNMENTS}`]))?.tasks ?? null;
+  } catch {
+    return null;
+  }
+}
 
 // D-356 named GPT-6.1 Sol, D-357 added GPT-6 Sol, and D-359 (owner, Nov 18 2026) widened it to every model name that
 // contains GPT or Claude, in any case. A session name is "<model>" or "<model> · <tag>"; the model part never holds "·".
@@ -84,7 +93,8 @@ export function scopeViolations({ owns = [], changed = [], packet = null, lineCo
 /** Collect what the branch changed, then judge it. Throws only on its own failure. */
 export function checkBranch(taskId) {
   const doc = JSON.parse(git(["show", `origin/main:${ASSIGNMENTS}`]));
-  const tasks = doc.tasks ?? [];
+  // QUEUE-row-on-branch: judge a row that arrived on this branch, exactly as if it had landed first.
+  const tasks = tasksWithHeadRows(doc.tasks ?? [], headTasks());
   // CI has no task id in hand, only the branch: match it by the slug the picker already uses.
   const branch = process.env.GITHUB_HEAD_REF || git(["rev-parse", "--abbrev-ref", "HEAD"]);
   const task = taskId === "--branch"
