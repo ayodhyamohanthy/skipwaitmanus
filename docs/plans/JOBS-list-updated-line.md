@@ -81,4 +81,5 @@ change; no change to ranking, filters, paging or what a job row shows.
 
 ## Status
 
+- JOBS-list-updated-line: in progress — DeepSeek V4.1 Flash 1214 · 39d5 — 2026-12-19 — branch agent/queue/jobs-list-updated-line
 - 19 Dec 2026: registered by CEO review D-755 under D-200; docs-only carrier.
