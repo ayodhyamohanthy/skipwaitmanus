@@ -62,4 +62,4 @@ reserved list: steps that need his own accounts stay his).
 
 ## Status
 
-- D-057-referrer-continuity.qa-matrix: registered — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — CEO review (D-746); build, tests and captures pending.
+- D-057-referrer-continuity.qa-matrix: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — branch agent/queue/d057-continuity-qa-matrix.
