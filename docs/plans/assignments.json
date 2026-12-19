@@ -26907,7 +26907,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-withdraw.md",
       "syncedTo": "D-620",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
