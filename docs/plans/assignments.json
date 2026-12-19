@@ -27367,6 +27367,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-702 CEO review (D-064 supply focus): live /explore/openai (referrerPresence none) shows Work at OpenAI? Verify your work email -> /sign-in?intent=referrer&returnTo=%2Fexplore%2Fopenai (ExploreCompany.tsx:249); GoalSignIn.tsx:173 assigns returnTo after the work-email code while the default referrer destination is /referrer-setup (:128), and ExploreCompany.tsx has no referrer-aware branch. User surface: Gauge 8/8, Agent 4/4, captures at 1280 and 390 (D-528)."
+    },
+    {
+      "id": "QA-verify-newer-fixed-bug-issues",
+      "title": "Verify and close the newer open bug issues already fixed in code on live: #3402, #3397, #3164, #3152, #3150, #3148, #3041, #3039, #2843, #2804, #2240, #3049 (reopen a fix row for any that still reproduces)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-verify-newer-fixed-bug-issues.md",
+      "tier": 2,
+      "lane": "qa-verify-newer-fixed-bug-issues",
+      "branch": "agent/queue/qa-verify-newer-fixed-bug-issues",
+      "status": "todo",
+      "syncedTo": "D-703",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/qa/fixed-bug-issues-verification-2.md",
+        "docs/plans/QA-verify-newer-fixed-bug-issues.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-703 CEO review (focus: open GitHub issues labelled bug or incident that no queue row covers yet; D-591, D-633, D-409, D-434, D-085): twelve newer open bug issues are already fixed on main but still open because nobody verified the fix on the live canonical release and closed it, and the in-review QA-verify-fixed-bug-issues row neither tracks nor lists them: #3402 fixed by PR #3403 (c881959dc, Explore search bar @container/@3xl stacking), #3397 fixed by PR #3414 (c19013f26, short role words whole-word), #3164 fixed by PR #3212 (7535842b5), #3152 fixed by PR #3153 (53298aa8e), #3150 fixed by PR #3165 (028794960), #3148 fixed by PR #3149 (device-auto-prompt wait and ceremony stub), #3041 fixed by PR #3043 (2b61b9657), #3039 fixed by PR #3040 (ff9953a5a), #2843 fixed on main (f358533c8; PR #2989), #2804 fixed by PR #2805 (c27e00778), #2240 fixed by PR #2365 (b9a58c939), #3049 fixed by PR #3050 (D-567). For each issue: run its exact live check on the canonical release, record URL/command, result, deployed release SHA, date and fixing PR in docs/qa/fixed-bug-issues-verification-2.md, close verified issues with one evidence comment; leave any that still reproduces open with the exact failing check and report blocked so a fix row can be registered; never close on code reading alone. No code, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
