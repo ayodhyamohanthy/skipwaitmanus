@@ -147,6 +147,8 @@ export type AgentRequestView = {
   status: string;
   queueStatus: "available_for_review" | "waiting_for_coverage" | "held_for_credit" | null;
   waitingForCoverage: boolean;
+  /** D-443 (2), D-627: the request waits for its owner's one-tap reconfirm (D-193/D-411); boolean only, no identity. */
+  awaitingReconfirm: boolean;
   referrerMessage: string | null;
   unreadMessageCount: number;
   attachmentCount: number;
@@ -210,6 +212,8 @@ export const AGENT_ERROR = {
   sendScope: "This agent cannot request sends",
   /** D-443 (2), D-620: withdrawing needs the same `send` scope that allowed the send. */
   withdrawScope: "This agent cannot withdraw requests",
+  /** D-443 (2), D-627: confirming a held request and answering its one clarification need the same `send` scope. */
+  confirmScope: "This agent cannot confirm or answer requests",
   /** SKIPPY-7: the grant has no `send` scope, so it cannot turn on auto-send. */
   autoSendScope: "This agent cannot send on its own",
   sendLimit: "This agent reached its send limit. Your seeker can approve more later.",
