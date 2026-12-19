@@ -28530,6 +28530,24 @@
       "note": "19 Dec 2026: the case 'fails open when it cannot run at all, and says so' spawns scripts/scope-check.mjs with GITHUB_EVENT_NAME=push and expects exit 0 plus 'could not run'. Since the sibling gates were added, the spawn also inherits GITHUB_EVENT_PATH, so test-integrity reads the real pull-request event, judges the pull request under test and returns 1 before scope-check reaches its own fail-open path. It failed on #3589, #3663 and #3664 and passed on #3658, #3659, #3665 and #3668. Fix: clear GITHUB_EVENT_PATH, GITHUB_HEAD_REF and GITHUB_BASE_REF in the spawn env so every gate stands aside and the case tests only scope-check's own fail-open, locally and in CI alike. Test-only change."
     },
     {
+      "id": "WARM-jobs-page",
+      "title": "P0: keep the jobs first page and its container warm on a free schedule so the first visitor in a region does not pay the container start",
+      "row": "ROADMAP",
+      "packet": "docs/plans/WARM-jobs-page.md",
+      "tier": 2,
+      "syncedTo": "D-759",
+      "lane": "warm-jobs-page",
+      "branch": "agent/queue/warm-jobs-page",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/warm-jobs-page.yml",
+        "docs/plans/WARM-jobs-page.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "19 Dec 2026: #3668 made the country view cacheable (first 3.02 s miss, then 0.085 s and 0.073 s HIT on the deployed commit b4454422), but the first visitor in a region still pays the container start - 5 to 7 s from Cloudflare Mumbai and Bengaluru probes. A scheduled workflow every 12 minutes opens https://skipwait.me/jobs (the URL a visitor opens) and the API leg the page asks for (location=India, United States, United Kingdom, Germany, Canada), records every TTFB and cache status in the run summary, and keeps the container and that colo warm at no cost on a public repo. It cannot warm another region's colo and the packet says so. Kill condition: if a day of runs shows no measurable effect on first-visitor timings, delete the workflow rather than leave a job that only looks like a fix. No paid service, no change to the app, the cache or any endpoint."
+    },
+    {
       "id": "P0-jobs-sweeps-overdue",
       "title": "P0: the hourly board-discovery-sweep and jobs-index-sweep are overdue on live (light 6 red, /status Requests down, every landing held); find the failing runs and fix them",
       "row": "ROADMAP",
