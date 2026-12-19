@@ -23,11 +23,45 @@ const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingm
 
 /* --- job page fetching (bounded, no private networks) --- */
 
+/** Large career pages (for example Google Careers, ~1.3 MB) keep the description after inline scripts. */
+export const JOB_PAGE_MAX_BYTES = 2_000_000;
+export const JOB_PAGE_TIMEOUT_MS = 10_000;
+
+const RAW_TEXT_TAGS = ["script", "style", "noscript"] as const;
+
+/**
+ * Remove script/style/noscript bodies in one forward pass. A lazy regex rescans to the
+ * end of the page for every unclosed opening tag, which is quadratic on a large page.
+ */
+function stripRawTextBlocks(html: string): string {
+  let out = "";
+  let cursor = 0;
+  while (cursor < html.length) {
+    const open = html.indexOf("<", cursor);
+    if (open < 0) { out += html.slice(cursor); break; }
+    out += html.slice(cursor, open);
+    const tag = RAW_TEXT_TAGS.find(name => {
+      if (html.slice(open, open + name.length + 1).toLowerCase() !== `<${name}`) return false;
+      const next = html[open + name.length + 1] ?? "";
+      return next === ">" || next === "/" || /\s/.test(next);
+    });
+    if (!tag) { out += "<"; cursor = open + 1; continue; }
+    const openEnd = html.indexOf(">", open + 1);
+    if (openEnd < 0) { out += html.slice(open); break; }
+    const closePattern = new RegExp(`</${tag}(?=[\\s/>])`, "gi");
+    closePattern.lastIndex = openEnd + 1;
+    const close = closePattern.exec(html);
+    if (!close) { out += " "; cursor = openEnd + 1; continue; }
+    const closeEnd = html.indexOf(">", close.index);
+    if (closeEnd < 0) { out += " "; cursor = openEnd + 1; continue; }
+    cursor = closeEnd + 1;
+    out += " ";
+  }
+  return out;
+}
+
 function htmlToText(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
+  return stripRawTextBlocks(html)
     .replace(/<\/(p|div|li|h[1-6]|br|tr|section|article)>/gi, "\n")
     .replace(/<li[\s>]/gi, "\n- ")
     .replace(/<[^>]+>/g, " ")
@@ -43,7 +77,7 @@ export async function fetchJobText(
   fetcher: typeof fetchPublicJobLink = fetchPublicJobLink,
 ): Promise<string | null> {
   try {
-    const { body } = await fetcher(url);
+    const { body } = await fetcher(url, { maxBytes: JOB_PAGE_MAX_BYTES, timeoutMs: JOB_PAGE_TIMEOUT_MS });
     if (!body) return null;
     const text = htmlToText(body);
     return text.length >= 80 ? text : null;
