@@ -1,0 +1,73 @@
+name: Warm the jobs first page
+
+# WARM-jobs-page (docs/plans/WARM-jobs-page.md): the edge cache makes the jobs first page cheap for
+# everyone after the first visitor in a region; it cannot help the first one, who pays the container
+# start (5 to 7 s from Indian probes on 19 Dec 2026, 3.02 s from this vantage).
+#
+# This keeps the container warm and keeps this runner's colo entry fresh by asking for the URL a
+# visitor opens and then for the API leg that page itself asks for. It cannot warm another region's
+# colo, and the run summary says what it actually measured rather than implying it did.
+#
+# Kill condition: if a day of runs shows no measurable effect on first-visitor timings, delete this
+# workflow rather than leave a job that only looks like a fix.
+
+on:
+  schedule:
+    - cron: "*/12 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: warm-jobs-page
+  cancel-in-progress: true
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Ask for the page a visitor opens, then the API leg it asks for
+        shell: bash
+        run: |
+          set -uo pipefail
+          summary="${GITHUB_STEP_SUMMARY:?}"
+          failures=0
+
+          {
+            echo "### Warm the jobs first page"
+            echo
+            echo "| request | TTFB (s) | cache | bytes | status |"
+            echo "| --- | --- | --- | --- | --- |"
+          } >> "$summary"
+
+          probe() {
+            local label="$1" url="$2"
+            local headers body ttfb size code cache edge
+            headers=$(mktemp)
+            body=$(curl -sS -o /dev/null -D "$headers" -w '%{time_starttransfer} %{size_download} %{http_code}' --max-time 40 "$url" 2>/dev/null) || body="0 0 000"
+            read -r ttfb size code <<<"$body"
+            cache=$(grep -i '^cf-cache-status:' "$headers" | tr -d '\r' | awk '{print tolower($2)}' || true)
+            edge=$(grep -i '^x-edge-cache:' "$headers" | tr -d '\r' | awk '{print tolower($2)}' || true)
+            echo "| ${label} | ${ttfb} | ${cache:-none}/${edge:-none} | ${size} | HTTP ${code} |" >> "$summary"
+            echo "${label}: ttfb=${ttfb}s bytes=${size} http=${code} cache=${cache:-none} edge=${edge:-none}"
+            rm -f "$headers"
+            if [ "${code}" != "200" ]; then failures=$((failures + 1)); fi
+          }
+
+          # 1. The URL a visitor opens. This is the one that must stay warm; warming the API alone
+          #    would keep a container warm and still serve a cold page.
+          probe "GET /jobs" "https://skipwait.me/jobs"
+
+          # 2. The API leg that page asks for, for the countries the product serves first.
+          for country in "India" "United States" "United Kingdom" "Germany" "Canada"; do
+            encoded=$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$country")
+            probe "api jobs, ${country}" "https://skipwait.me/api/jobs/results?location=${encoded}&offset=0"
+          done
+
+          echo "non-200 responses: ${failures}" >> "$summary"
+          if [ "$failures" -gt 0 ]; then
+            echo "::error::${failures} warm request(s) did not answer 200; this run warmed nothing for them."
+            exit 1
+          fi
