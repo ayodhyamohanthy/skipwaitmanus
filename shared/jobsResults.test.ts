@@ -255,6 +255,20 @@ describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
     }
   });
 
+  it("D-773: carries an optional correctedQuery and accepts exact=1 in the query", () => {
+    const corrected = { ...page, correctedQuery: "Stripe" };
+    expect(jobsResultsResponseSchema.parse(corrected)).toEqual(corrected);
+    expect(jobsResultsResponseSchema.parse(page).correctedQuery).toBeUndefined();
+    for (const correctedQuery of ["", "  ", "x".repeat(161), 7, null]) {
+      expect(jobsResultsResponseSchema.safeParse({ ...page, correctedQuery }).success).toBe(false);
+    }
+    expect(jobsResultsQuerySchema.parse({ q: "stirpe", exact: "1" }).exact).toBe("1");
+    expect(jobsResultsQuerySchema.parse({ q: "stirpe" }).exact).toBeUndefined();
+    for (const exact of ["0", "true", 1, ""]) {
+      expect(jobsResultsQuerySchema.safeParse({ q: "stirpe", exact }).success).toBe(false);
+    }
+  });
+
   it("allows a full next page, final page and an exhausted offset", () => {
     const jobs = Array.from({ length: 50 }, (_, i) => ({ ...job, id: i + 1 }));
     expect(jobsResultsResponseSchema.parse({ ...page, jobs, total: 51, nextOffset: 50 }).nextOffset).toBe(50);
@@ -325,6 +339,13 @@ describe("numbered jobs pages (JOBS-numbered-pages, D-612)", () => {
     for (const malformed of ["?page=0", "?page=-1", "?page=1.5", "?page=01", "?page=two", "?page=2&page=3"]) {
       expect(readJobsResultsUrl(malformed).error, malformed).toBeTruthy();
     }
+  });
+
+  it("D-773: round-trips exact=1 in the /jobs address", () => {
+    const state = readJobsResultsUrl("?q=stirpe&exact=1");
+    expect(state).toEqual({ filters: { q: "stirpe", exact: "1" }, selectedId: null, page: 1, error: null });
+    expect(buildJobsResultsSearch(state.filters)).toBe("?q=stirpe&exact=1");
+    expect(readJobsResultsUrl("?q=stirpe&exact=0").error).toBeTruthy();
   });
 });
 
