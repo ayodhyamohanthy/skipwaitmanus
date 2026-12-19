@@ -509,6 +509,20 @@ describe("job explorer store", () => {
     expect(test.readSnapshot).toHaveBeenCalledTimes(1);
   });
 
+  it("D-441: ranks jobs in the chosen place first without filtering the rest out", async () => {
+    const test = fixture({ vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }], rows: [{ ...row(), locations: '["Bengaluru"]' }] });
+    const result = await test.store.results(query({ q: "engineer", loc: "Karnataka" }));
+    expect(result.total).toBe(1);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("SELECT DISTINCT j.locations");
+    const page = statements.at(-1);
+    expect(page?.sql).toContain("ORDER BY CASE WHEN");
+    expect(page?.sql).toContain("THEN 0 ELSE 1 END");
+    // The place is an ordering key only: the page WHERE keeps every eligible job.
+    expect(page?.sql.split("ORDER BY")[0]).not.toContain("j.locations IN");
+    expect(page?.params).toEqual(expect.arrayContaining(["hybrid", '["Bengaluru"]']));
+  });
+
   it.each(pages)("computes nextOffset at offset %i without a 200-candidate cap", async (offset, total, expected) => {
     const test = fixture({ total, rows: Array.from({ length: 50 }, (_, index) => row(index + 1)) });
     expect((await test.store.results(query({ offset }))).nextOffset).toBe(expected);

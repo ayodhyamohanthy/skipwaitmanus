@@ -11,6 +11,7 @@ import type { SearchJobHit, SearchResponse } from "@shared/search";
 import { UNIVERSAL_SEARCH_DEBOUNCE_MS, fetchUniversalSearch, isUniversalSearchInvalid, useUniversalSearch } from "./universalSearch";
 import { UniversalSearchResults } from "./UniversalSearchResults";
 import type { UniversalSearchState } from "./universalSearch";
+import { jsonResponse, resultJob, resultPage } from "@/pages/jobs/jobsResults.fixtures";
 
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { reachResolutionInputSchema } from "@shared/reach";
@@ -199,6 +200,26 @@ describe("UniversalSearchResults", () => {
     unmount();
     renderResults(<UniversalSearchResults state={ready({ jobs: many.slice(0, 19) })} onOpenJobLink={vi.fn()} />);
     expect(screen.queryByRole("link", { name: /See all jobs/ })).toBeNull();
+  });
+
+  it("shows numbered pages and Next for a full first page, ranked with the chosen place first (#3396 follow-up)", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 120, nextOffset: 50 });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "London" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    const nav = await screen.findByRole("navigation", { name: "Job results pages" });
+    expect(within(nav).getByRole("button", { name: "Next page" })).toBeTruthy();
+    expect(within(nav).getByRole("button", { name: "Page 3" })).toBeTruthy();
+    expect(screen.getByText("120")).toBeTruthy();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=London&offset=0");
+    fireEvent.click(within(nav).getByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=London&offset=50"));
   });
 
   it("says a request goes to the company's employees as they join when it has none (D-439)", () => {

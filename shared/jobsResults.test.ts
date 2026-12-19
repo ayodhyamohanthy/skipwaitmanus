@@ -74,6 +74,12 @@ describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
       .toBe(JOBS_RESULTS_MAX_OFFSET);
   });
 
+  it("accepts an optional location-first ranking place without filtering the rest out (D-441)", () => {
+    expect(jobsResultsQuerySchema.parse({ q: "dev", loc: "  India  " })).toEqual({ q: "dev", loc: "India", offset: 0 });
+    expect(jobsResultsQuerySchema.parse({ q: "dev", loc: "   " })).toEqual({ q: "dev", loc: undefined, offset: 0 });
+    expect(jobsResultsQuerySchema.parse({ q: "dev" })).toEqual({ q: "dev", offset: 0 });
+  });
+
   it("reuses catalog levels and the existing function taxonomy", () => {
     for (const level of Object.keys(JOB_LEVEL_LABELS)) {
       expect(jobsResultsQuerySchema.parse({ level }).level).toBe(Number(level));
