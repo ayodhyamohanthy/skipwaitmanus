@@ -61,6 +61,7 @@ describe("SearchJobsPaged address page (D-720)", () => {
     fireEvent.click(within(nav).getByRole("button", { name: "Page 2" }));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("page")).toBe("2"));
     expect(window.location.pathname).toBe("/explore");
+    await waitFor(() => expect(within(screen.getByRole("navigation", { name: "Job results pages" })).getByRole("button", { name: "Page 2" }).getAttribute("aria-current")).toBe("page"));
     expect(callsTo(fetchMock)).toContain("/api/jobs/results?q=dev&sort=relevant&loc=India&offset=50");
     fireEvent.click(within(screen.getByRole("navigation", { name: "Job results pages" })).getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("page")).toBe("3"));
@@ -81,10 +82,10 @@ describe("SearchJobsPaged address page (D-720)", () => {
 
   it("keeps the page on reload (a fresh mount reads the address)", async () => {
     window.history.replaceState({}, "", "/explore?q=dev&location=India&page=2");
+    const fetchMock = stubJobs();
     const first = render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })));
     await screen.findByRole("navigation", { name: "Job results pages" });
     first.unmount();
-    const fetchMock = stubJobs();
     render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })));
     const nav = await screen.findByRole("navigation", { name: "Job results pages" });
     await waitFor(() => expect(within(nav).getByRole("button", { name: "Page 2" }).getAttribute("aria-current")).toBe("page"));
