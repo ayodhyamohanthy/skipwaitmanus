@@ -444,4 +444,23 @@ describe("TEST-site grants, refunds and cancellations through the banded handler
     expect(tables.tokenTransactions).toHaveLength(0);
     expect(tables.bandedReferralBalances).toHaveLength(0);
   });
+
+  it("the live subscription path never applies a TEST-site plan intent", async () => {
+    tables.bandedCheckoutIntents.push({
+      id: 1, site: "test", checkoutIntentId: "bp_test_1", hostedPageId: "hp_test_1", userId: DEMO_ID, kind: "plan", planId: "early_to_mid",
+      billingRoute: "IN", currency: "INR", expectedTotal: 229900, fingerprint: "fp", cart: {}, status: "pending",
+      createdAt: NOW, updatedAt: NOW, expiresAt: NOW, replayDeadline: NOW, invoiceId: null, subscriptionId: null, fulfilledAt: null,
+    });
+    tables.subscriptionCheckoutIntents.push({
+      id: 1, userId: DEMO_ID, role: "job_seeker", plan: "early_to_mid", hostedPageId: "hp_test_1", checkoutIntentId: "bp_test_1",
+      itemPriceId: "skipwait_early_to_mid_monthly-INR", amount: 229900, currency: "INR", status: "pending", billingPeriod: "monthly", kind: "new", createdAt: NOW,
+    });
+    const live = await applyChargebeeSubscriptionEvent({
+      eventId: "ev_sub_live_path", eventType: "subscription_created", hostedPageId: "hp_test_1", passThruContent: "bp_test_1",
+      subscriptionId: "sub_test_1", status: "active", currency: "INR", currentTermStart: TERM_START, currentTermEnd: TERM_END, resourceVersion: 1,
+    });
+    expect(live).toEqual({ status: "ignored", reason: "demo_test_event_on_live_site" });
+    expect(tables.tokenTransactions).toHaveLength(0);
+    expect(tables.tokenBalances[0].plan).toBe("free");
+  });
 });

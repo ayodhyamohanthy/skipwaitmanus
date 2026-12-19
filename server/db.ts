@@ -7102,6 +7102,17 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
     }
     if (expectedPlan && isBandedPlan(expectedPlan)) {
       const site = input.site ?? resolveBillingEnvironment();
+      // QA-demo-test-billing-parts (D-393): a TEST-site subscription must never grant on the live site,
+      // even if its event is posted to the live route. The checkout intent's site decides it.
+      if (site !== "test") {
+        const identities = [
+          ...(input.passThruContent ? [eq(bandedCheckoutIntents.checkoutIntentId, input.passThruContent)] : []),
+          ...(input.hostedPageId ? [eq(bandedCheckoutIntents.hostedPageId, input.hostedPageId)] : []),
+          eq(bandedCheckoutIntents.subscriptionId, input.subscriptionId),
+        ];
+        const [testIntent] = await tx.select({ id: bandedCheckoutIntents.id }).from(bandedCheckoutIntents).where(and(eq(bandedCheckoutIntents.site, "test"), or(...identities))).limit(1);
+        if (testIntent) return { status: "ignored" as const, reason: "demo_test_event_on_live_site" };
+      }
       // QA-demo-test-billing-parts (D-393): in a live process a TEST-site plan event only ever reaches
       // the fixed demo seeker; another account's TEST event records nothing and grants nothing.
       const bandedUserId = wallet?.userId ?? intent!.userId;
