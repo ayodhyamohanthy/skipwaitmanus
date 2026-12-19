@@ -28511,6 +28511,24 @@
       "note": "Measured 19 Dec 2026: main received merges every few minutes from several lanes while .github/workflows/deploy-api.yml runs with `concurrency: group: deploy-api, cancel-in-progress: false` (lines 33-35), so every push queued its own serial run, each doing typecheck, build, two-phase Cloudflare deploy and release verification of its own commit; /api/health stayed on 9f66257c0 while main was b4454422, and the catch-up runs report success while skipping ('main moved on to ...; that commit's own CI decides'). Fix: a resolve-target job that reads the tip of origin/main and the deployed commit from https://skipwait.me/api/health and stops a run whose commit is no longer the tip before it does any work; the run for the current tip deploys exactly its own verified commit. cancel-in-progress stays false: migrate-db and source-retirement must never be cancelled mid-flight. Manual dispatch bypasses the skip. No change to what is deployed, verified, tagged or migrated."
     },
     {
+      "id": "PROCESS-nextTask-failopen",
+      "title": "Flaky queue test: scripts/nextTask.test.ts fails open case inherits the real CI pull-request event, so test-integrity judges the PR under test and the assertion fails on some branches",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-nextTask-failopen.md",
+      "tier": 2,
+      "syncedTo": "D-759",
+      "lane": "process-nexttask-failopen",
+      "branch": "agent/queue/process-nexttask-failopen",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTask.test.ts",
+        "docs/plans/PROCESS-nextTask-failopen.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "19 Dec 2026: the case 'fails open when it cannot run at all, and says so' spawns scripts/scope-check.mjs with GITHUB_EVENT_NAME=push and expects exit 0 plus 'could not run'. Since the sibling gates were added, the spawn also inherits GITHUB_EVENT_PATH, so test-integrity reads the real pull-request event, judges the pull request under test and returns 1 before scope-check reaches its own fail-open path. It failed on #3589, #3663 and #3664 and passed on #3658, #3659, #3665 and #3668. Fix: clear GITHUB_EVENT_PATH, GITHUB_HEAD_REF and GITHUB_BASE_REF in the spawn env so every gate stands aside and the case tests only scope-check's own fail-open, locally and in CI alike. Test-only change."
+    },
+    {
       "id": "P0-jobs-sweeps-overdue",
       "title": "P0: the hourly board-discovery-sweep and jobs-index-sweep are overdue on live (light 6 red, /status Requests down, every landing held); find the failing runs and fix them",
       "row": "ROADMAP",
