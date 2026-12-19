@@ -10,8 +10,10 @@ import {
   formatBonus,
   isFresh,
   publicBonusSchema,
+  referrerBonusTrackerResponseSchema,
   sourceHostAllowed,
   sourceHostOf,
+  summarizeReferrerTracker,
 } from "./referralBonus";
 
 const bonus = { amountMinor: 5_000_000, currency: "INR", upTo: false, scopeNote: null, sourceUrl: "https://www.wipro.com/careers/referrals", sourceHost: "www.wipro.com", checkedAt: "2026-11-01T00:00:00.000Z" };
@@ -166,5 +168,36 @@ describe("strict schemas (§7 test 1)", () => {
 
   it("accepts a past checked date on the admin upsert", () => {
     expect(adminBonusUpsertSchema.safeParse({ amountMinor: 100, currency: "USD", upTo: false, scopeNote: null, sourceUrl: "https://wipro.com/x", checkedAt: "2026-01-01T00:00:00.000Z" }).success).toBe(true);
+  });
+});
+
+describe("referrer bonus tracker (REFERRER-why-bonus)", () => {
+  it("counts cumulative referred, interview and hired from the referrer's own requests only", () => {
+    const tracker = summarizeReferrerTracker([
+      { status: "approved", acceptedByYou: true },
+      { status: "intro_made", acceptedByYou: true },
+      { status: "interview", acceptedByYou: true },
+      { status: "offer", acceptedByYou: true },
+      { status: "closed", acceptedByYou: true },
+      { status: "closed", acceptedByYou: false },
+      { status: "declined", acceptedByYou: false },
+      { status: "withdrawn", acceptedByYou: false },
+    ]);
+    expect(tracker).toEqual({ referred: 4, interview: 3, hired: 1 });
+  });
+
+  it("counts nothing for a referrer with no own requests", () => {
+    expect(summarizeReferrerTracker([])).toEqual({ referred: 0, interview: 0, hired: 0 });
+  });
+
+  it("rejects negative counts and unknown keys on the tracker response", () => {
+    expect(referrerBonusTrackerResponseSchema.safeParse({ tracker: { referred: -1, interview: 0, hired: 0 }, bonus: null }).success).toBe(false);
+    expect(referrerBonusTrackerResponseSchema.safeParse({ tracker: { referred: 0, interview: 0, hired: 0, extra: 1 }, bonus: null }).success).toBe(false);
+    expect(referrerBonusTrackerResponseSchema.safeParse({ tracker: { referred: 0, interview: 0, hired: 0 }, bonus: null, email: "a@b.c" }).success).toBe(false);
+  });
+
+  it("accepts the tracker with a published employer bonus or with no bonus", () => {
+    expect(referrerBonusTrackerResponseSchema.safeParse({ tracker: { referred: 2, interview: 1, hired: 1 }, bonus }).success).toBe(true);
+    expect(referrerBonusTrackerResponseSchema.safeParse({ tracker: { referred: 0, interview: 0, hired: 0 }, bonus: null }).success).toBe(true);
   });
 });
