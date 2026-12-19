@@ -27748,6 +27748,38 @@
       "note": "D-722 CEO review (D-434/D-443): live GET /api/blocks/mine, POST /api/blocks and DELETE /api/blocks/1 with a well-formed swa_ grant bearer answer 401 session-only messages while GET/POST /api/agent/v1/blocks, DELETE /api/agent/v1/blocks/1 and POST /api/agent/v1/requests/1/block answer 404; blocksRoutes has defaultBlockUser (37, idempotent pair insert under transaction and push gates), defaultUnblockUser (63, own block only), defaultListBlocks (71), defaultFindCounterpart (77-85, caller must be seeker or referrer), BlockCheckUnavailableError 503; person routes 168/202/214 mounted at _core/index.ts:592; settingsApi.ts:191,195 + privacyPanels.tsx:27-44 (list/Unblock) and GoalReport.tsx:154 (POST /api/blocks { referralRequestId }); seekerAgentRoutes.ts has no block route; AGENT_SCOPES lookup/draft/send; MCP stays read+propose_ask. Export the four helpers unchanged; add GET /api/agent/v1/blocks (any live grant, own { blocks: [{ id, reason, createdAt }] } no blockedUserId/identity), POST /api/agent/v1/blocks (existing send scope, strict { referralRequestId, reason? } no raw member id, findCounterpart then same blockUser, 201 new / 200 created:false, audit only ids/created), DELETE /api/agent/v1/blocks/:blockId (send scope, same unblockUser, 200 { unblocked: true }, 404 not owned); AGENT_ERROR.blocksScope; explicit route limiter; llms.txt and pinned test updated; red-first server/seekerAgentBlocks.test.ts. Safety reports stay person-only. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ANALYTICS-mixpanel-consent.md",
+      "syncedTo": "D-715",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ANALYTICS-mixpanel-consent",
+      "title": "Consent-gated Mixpanel journey sink: landing view, signup start, signup complete and first qualified action, each carrying experiment and channel dimensions (D-715)",
+      "lane": "analytics-mixpanel-consent",
+      "branch": "agent/queue/analytics-mixpanel-consent",
+      "owns": [
+        "client/src/lib/mixpanel.ts",
+        "client/src/lib/mixpanelConfig.ts",
+        "client/src/lib/journeyEvents.ts",
+        "client/src/lib/mixpanel.test.ts",
+        "shared/journeyDimensions.ts",
+        "shared/journeyDimensions.test.ts",
+        "client/src/components/CookieConsent.tsx",
+        "client/src/pages/Home.tsx",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/goal/sign-in/GoalSeekerForm.tsx",
+        "client/src/pages/goal/sign-in/GoalSeekerEmailCode.tsx",
+        "functions/_middleware.ts",
+        ".env.example",
+        "server/configContract.test.ts",
+        "docs/plans/ANALYTICS-mixpanel-consent.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-715 CEO review (the money and funnel numbers, D-054 analytics; D-054, D-204 (3), D-466 (4), D-443, D-434, D-085): the owner's 19 Dec 2026 direction (\"Use\", recorded on issue #3462) adopts Mixpanel as the client-side journey sink and asks for an experiments table with Experiment, Channel, Status, Target date, Visits, Qualified, Next step and Conversion. The implementation is already on origin branch agent/queue/analytics-mixpanel-consent (head ba903eb7f, 15 files, +598/-4) with mixpanel.ts consent-gated load after Accept all (no replay, opt-out on Essential only or withdrawal, track_pageview false, ip false, localStorage, ignore_dnt false), journeyEvents.ts (landing_view, signup_start, signup_complete, first_qualified_action with source/device/experiment/channel), shared/journeyDimensions.ts, CSP hosts cdn.mxpnl.com/api-js.mixpanel.com/api.mixpanel.com, and tests client/src/lib/mixpanel.test.ts and shared/journeyDimensions.test.ts; it was never registered on main (its proposed D-631 collides with main's D-631), no row or PR carries it, and live https://skipwait.me/ plus /assets/index-DeGwW3Ua.js have no Mixpanel. Builder: merge current main into the existing branch, drop its duplicate DECISIONS.md/assignments.json edits, renumber D-631 comment references to D-715, declare VITE_MIXPANEL_TOKEN= (blank) in .env.example with a config-contract pin in server/configContract.test.ts, and open the PR on agent/queue/analytics-mixpanel-consent. Keep consent rules, no email/token/free-text/person id, D-054-activation-funnel stays the trusted server-side number; arrival proof in the Mixpanel project waits on the owner adding the project token (no secret in the repo). No server-side tracking, price, money, login, identity, privacy-text, legal, schema or migration change."
+    },
+    {
       "id": "FIX-red-main-0175-deploy-owned",
       "title": "Red main: drop the 0175 ask-reconfirm email outbox table from the e2e base so the migration creates it",
       "row": "ROADMAP",
