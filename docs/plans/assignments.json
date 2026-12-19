@@ -28175,7 +28175,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/PERF-jobs-lcp.md",
-      "syncedTo": "D-738",
+      "syncedTo": "D-742",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -28193,9 +28193,14 @@
         "client/src/pages/jobs/**",
         "docs/plans/PERF-jobs-lcp.md",
         "docs/qa/perf-jobs-lcp.md",
-        "design/goal-ui/captures/perf-jobs-lcp/**"
+        "design/goal-ui/captures/perf-jobs-lcp/**",
+        "functions/jobs/index.ts",
+        "shared/jobsListPageHtml.ts",
+        "shared/jobsListPageHtml.test.ts",
+        "scripts/jobsListPageFunction.test.ts",
+        "docs/plans/assignments.json"
       ],
-      "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass."
+      "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass. D-742 CEO review (D-515 stand-in): blocked report cleared; owns widened with functions/jobs/index.ts, shared/jobsListPageHtml.ts, shared/jobsListPageHtml.test.ts, scripts/jobsListPageFunction.test.ts and docs/plans/assignments.json so the measured streaming fix (send the /jobs shell immediately and inject the server-rendered list when /api/jobs/results answers, keeping the no-JS list and the same visible page) can land; P0-jobs-page-fallback PR #3571 merged so functions/jobs/index.ts is free."
     },
     {
       "row": "ROADMAP",
