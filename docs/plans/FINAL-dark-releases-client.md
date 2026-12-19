@@ -62,8 +62,8 @@ legal text, schema, migration, dependency or API shape.
 
 ## Status
 
-- SHARE-win-card-release: todo — registered by D-766 (CEO review).
-- AUTH-one-tap-pay-release: todo — registered by D-766 (CEO review).
+- SHARE-win-card-release: done — 6d3805f8d — new-provider-19/deepseekv4.1-flash-1214 · f89d — 2026-12-19 — branch agent/queue/share-win-card-release. Flipped `VITE_SHARE_WIN_CARD: "true"` in the Pages build env (`.env.example` stays empty; rollback removes the line or sets `"false"`). Local D-393 sandbox proof at 1280/390 with the flag on (30 checks) and off (11 checks): accepted-only, `Accepted` until `Referred`, exact copy text, blocked clipboard stays selectable, never names the referrer, posts nothing; focused tests 12/12; proof in `docs/qa/share-win-card-release.md`. Canonical live check and the 24 h Sentry watch (monitoring, D-497) follow the deploy.
+- AUTH-one-tap-pay-release: done — b73197e3f — DeepSeek V4.1 Flash 1214 · f67f — 2026-12-20 — branch agent/queue/auth-one-tap-pay-release — `VITE_ONE_TAP_PAY_SIGNIN: "true"` in the `.github/workflows/deploy-pages.yml` build env (`.env.example` stays empty; rollback "false" or removed); red-first config pin + 8 focused files/159 tests pass; sandbox proof on isolated MySQL at 1280/390 (code and Google return to the same `/premium?…` with the pack kept, recovery states credited/requires_review/error/missing, other returns unchanged, off-mode falls back to `/explore`, axe clean, 0 overflow) and captures in [docs/qa/one-tap-pay-signin-release.md](../qa/one-tap-pay-signin-release.md); required CI, landing, live check and 24 h Sentry watch follow.
 
 ## Sources
 

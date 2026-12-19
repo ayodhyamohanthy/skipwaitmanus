@@ -355,7 +355,9 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     ["Iasi Office", ["Iasi"]],
     ["Los Angeles HQ", ["Los Angeles"]],
     ["Nashville Office", ["Nashville"]],
-    ["New York Privy HQ", ["New York Privy"]],
+    // JOBS-1930-location-leftovers (D-769): the live raw behind the "New York Privy" facet is
+    // "New York Privy HQ"; the HQ suffix is stripped and the company word dropped, leaving New York.
+    ["New York Privy HQ", ["New York"]],
     ["Salt Lake City Office", ["Salt Lake City"]],
     ["Singapore - Singapore Office", ["Singapore"]],
     ["Cosmic HQ", ["Cosmic"]],
@@ -871,3 +873,82 @@ describe("array and object metadata values (issue #2912 follow-up)", () => {
     expect(parseGreenhouseLocation("Ontario, Canada")).toEqual({ locations: ["Ontario, Canada"], workMode: "onsite" });
     expect(parseGreenhouseLocation("Trinidad and Tobago; Remote")).toEqual({ locations: ["Trinidad and Tobago"], workMode: "remote" });
   });
+
+// JOBS-1930-location-leftovers (D-769): the last 28 raw Location filter labels from the Ashby and
+// Greenhouse boards normalize to the whole places they name, never an office, building, metro,
+// placeholder or typo label. Every live string below is from GET /api/jobs/results?offset=0.
+describe("Ashby office, metro and placeholder labels (JOBS-1930-location-leftovers, D-769)", () => {
+  it.each([
+    ["Berlin-Trion Building", ["Berlin"]],
+    ["Berlin-Das Center", ["Berlin"]],
+    ["Bangalore-MSO", ["Bengaluru"]],
+    ["Munich-MSO", ["Munich"]],
+    ["Tel Aviv-MSO", ["Tel Aviv"]],
+    ["Mumbai-MSO", ["Mumbai"]],
+    ["PL-Warsaw-Lixa C", ["Warsaw"]],
+    ["SE-Stockholm-MSO", ["Stockholm"]],
+    ["CN-Beijing-MSO", ["Beijing"]],
+    ["NZ-Auckland-MSO", ["Auckland"]],
+    ["FutureSite-DE-Berlin", ["Berlin"]],
+    ["Fins Only-AU-Sydney", ["Sydney"]],
+    ["Fins Only-DE-Munich-MSO", ["Munich"]],
+    ["Ontario-Toronto", ["Toronto"]],
+    ["US-NY-New York", ["New York"]],
+    ["US-VA-McLean", ["McLean"]],
+    ["FL-Jacksonville", ["Jacksonville"]],
+    ["UT-Cottonwood Heights", ["Cottonwood Heights"]],
+    ["SF-San Francisco. TX-Frisco", ["San Francisco", "Frisco"]],
+    ["NJ Metro", ["New Jersey"]],
+    ["VA Metro", ["Virginia"]],
+    ["PA Metro", ["Pennsylvania"]],
+    ["WV Metro", ["West Virginia"]],
+    ["East Coast", ["United States"]],
+    ["US East Coast", ["United States"]],
+    ["Berlin, Sweden", ["Berlin"]],
+    ["San Francsico", ["San Francisco"]],
+    ["Toro", []],
+    ["Premium", []],
+    ["National", []],
+    ["REM", []],
+    ["NYC-Privy", ["New York"]],
+    ["New York Privy", ["New York"]],
+    ["IL & New York", ["New York"]],
+  ] as const)("normalizes the live label %s to its whole place", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  // The live raw strings behind the Stripe facets: the label sits in a comma list or after a dash prefix.
+  it.each([
+    ["US - National", [], "onsite"],
+    ["US - Premium", [], "onsite"],
+    ["US-REM, CHI, ATL", ["Chicago", "Atlanta"], "onsite"],
+    ["US - East Coast, New York, US - Remote", ["United States", "New York", "US"], "remote"],
+    ["Chicago, Atlanta, US-Remote, Toro", ["Chicago", "Atlanta", "US"], "remote"],
+    ["Dublin, London, Paris, Berlin, Sweden (Remote)", ["Dublin", "London", "Paris", "Berlin"], "remote"],
+    ["San Francisco, CA; Chicago, IL & New York, NY", ["San Francisco", "Chicago", "New York"], "onsite"],
+    ["New York Privy HQ", ["New York"], "onsite"],
+  ] as const)("normalizes the live raw shape %s to its whole places", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
+  });
+
+  it("leaves no office, building, metro, placeholder or typo label on the live strings", () => {
+    const live = [
+      "Berlin-Trion Building", "Berlin-Das Center", "Bangalore-MSO", "Munich-MSO", "Tel Aviv-MSO",
+      "Mumbai-MSO", "PL-Warsaw-Lixa C", "SE-Stockholm-MSO", "CN-Beijing-MSO", "NZ-Auckland-MSO",
+      "FutureSite-DE-Berlin", "Fins Only-AU-Sydney", "Fins Only-DE-Munich-MSO", "Ontario-Toronto",
+      "US-NY-New York", "US-VA-McLean", "FL-Jacksonville", "UT-Cottonwood Heights",
+      "SF-San Francisco. TX-Frisco", "NJ Metro", "VA Metro", "PA Metro", "WV Metro", "East Coast",
+      "US East Coast", "Berlin, Sweden", "San Francsico", "Toro", "Premium", "National", "REM",
+      "NYC-Privy", "New York Privy", "IL & New York",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/\b(?:Metro|Privy|MSO|Building|Center|FutureSite|Fins Only|Lixa C)\b/i);
+        expect(label, raw).not.toMatch(/^(?:Toro|Premium|National|REM|East Coast|US East Coast)$/i);
+        expect(label, raw).not.toBe("San Francsico");
+        expect(label, raw).not.toBe("Berlin, Sweden");
+        expect(label, raw).not.toMatch(/^[A-Za-z]{2,3}-/);
+      }
+    }
+  });
+});

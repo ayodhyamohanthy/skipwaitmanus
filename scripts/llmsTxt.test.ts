@@ -284,4 +284,39 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("Neither answers a person");
     expect(text).toContain("Referrals offered");
   });
+
+  it("documents the agent profile, setup and work-item routes and the truthful acting sentence (D-443, D-764)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/profile/setup") && entry.includes("/work-items/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/profile`");
+    expect(line).toContain("`/profile/setup`");
+    expect(line).toContain("`/work-items`");
+    expect(line).toContain("`/work-items/<id>`");
+    expect(line).toContain("any live grant may read the grant owner's own profile, setup answers and work history");
+    expect(line).toContain("no account email, password, passkey, session or another user's row");
+    expect(line).toContain("changing the profile, saving the setup answers or adding, editing or removing a work item needs the `send` scope");
+    expect(line).toContain("answers a 409 when it is reached");
+    expect(line).toContain("a work item that is not the grant owner's answers a 404");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("only under that person's own live grant");
+    expect(acting).toContain("reading and updating that person's own profile, setup answers and work history through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+  });
+
+  it("documents the agent data-export routes and the truthful acting sentence (D-443, D-774)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/data-export/<id>/download"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/data-export`");
+    expect(line).toContain("`/data-export/<id>/download`");
+    expect(line).toContain("returns the grant owner's latest export summary or `null` (any live grant)");
+    expect(line).toContain("follows the person's own 24-hour request rule");
+    expect(line).toContain("201 created, 200 already requested, 429 with `Retry-After` in cooldown");
+    expect(line).toContain("needs the `send` scope and returns the ready ZIP while it is available (7 days)");
+    expect(line).toContain("with a 404 when it is expired, not ready or not the grant owner's");
+    expect(line).toContain("account deletion stays in the person's own signed-in session");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("requesting, checking and downloading that person's own data export through the grant surface");
+  });
 });

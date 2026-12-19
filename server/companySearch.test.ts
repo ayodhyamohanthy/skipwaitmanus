@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCompany } from "../shared/companies";
-import { normalizeCompanyName, searchCompanies, searchCompaniesForgiving } from "./companySearch";
+import { normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
 
 const make = (slug: string, name: string, extra: Partial<PublicCompany> = {}): PublicCompany => ({ slug, name, initials: name.slice(0, 2), industry: "Technology", location: "Global", functions: ["Data"], blurb: "x", domains: [`${slug}.com`], openToReferrals: true, ...extra });
 const tcs = make("tcs", "TCS");
@@ -70,6 +70,29 @@ describe("searchCompanies", () => {
       const results = searchCompanies(companies, query);
       expect(results.map(c => c.slug), `query "${query}" should find "${expectedSlug}"`).toContain(expectedSlug);
     }
+  });
+});
+
+describe("stripCompanySearchWord (SEARCH-company-careers-query, D-765)", () => {
+  it.each([
+    ["stripe careers", "stripe", ["careers"]],
+    ["stripe jobs", "stripe", ["jobs"]],
+    ["stripe openings", "stripe", ["openings"]],
+    ["stripe hiring", "stripe", ["hiring"]],
+    ["stripe vacancies", "stripe", ["vacancies"]],
+    ["stripe positions", "stripe", ["positions"]],
+    ["jobs at stripe", "stripe", ["jobs"]],
+    ["careers at stripe", "stripe", ["careers"]],
+    ["Jobs at Stripe", "Stripe", ["jobs"]],
+    ["stripe careers india", "stripe india", ["careers"]],
+    ["stripe jobs in bengaluru", "stripe in bengaluru", ["jobs"]],
+    ["stripe careers jobs", "stripe", ["careers", "jobs"]],
+  ] as const)("strips the company-search word from %j", (query, expected, words) => {
+    expect(stripCompanySearchWord(query)).toEqual({ query: expected, words });
+  });
+
+  it.each(["stripe", "jobs", "careers", "Remote roles", "stripe roles", "software engineer", "  ", "careers at"])("leaves %j unchanged", query => {
+    expect(stripCompanySearchWord(query)).toBeNull();
   });
 });
 

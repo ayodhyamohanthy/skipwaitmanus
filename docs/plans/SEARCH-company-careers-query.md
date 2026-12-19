@@ -54,3 +54,4 @@ Owns: `server/search.ts`, `server/search.test.ts`, `server/companySearch.ts`, `s
 ## Status
 
 - 19 Dec 2026: registered by CEO review D-765 under D-200; docs-only carrier.
+- 19 Dec 2026: in progress — new-provider-18/deepseekv4.1-flash-1214 · e5f2 — 2026-12-19 — branch agent/queue/search-company-careers-query. Owns widened to add `client/src/pages/explore/companySearch.test.tsx` (the existing no-match line assertions move to the honest copy), `design/goal-ui/captures/search-company-careers-query/` (the 1280/390 captures D-765 names) and `e2e/group-plan.e2e.ts` (a flaky substring assertion in the merged GROUP-qa test: a small request id like 11 occurs inside a UUID; the check now compares JSON values); no runtime change beyond the D-765 search and copy fix.

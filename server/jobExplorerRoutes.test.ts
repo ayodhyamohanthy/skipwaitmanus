@@ -220,6 +220,18 @@ describe("GET /api/jobs/results", () => {
     expect((await request(bad.app).get("/api/jobs/results")).status).toBe(500);
   });
 
+  it("D-773: passes exact=1 to the store and returns correctedQuery through the strict response", async () => {
+    const corrected: JobsResultsResponse = { ...resultsBody, correctedQuery: "Stripe" };
+    const results = vi.fn(async () => corrected);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results?q=stirpe&exact=1");
+    expect(response.status).toBe(200);
+    expect(response.body.correctedQuery).toBe("Stripe");
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "stirpe", exact: "1", offset: 0 });
+    const bad = resultsApp({ store: fullStore({ results: async () => ({ ...resultsBody, correctedQuery: "" }) }) });
+    expect((await request(bad.app).get("/api/jobs/results")).status).toBe(500);
+  });
+
   it("rejects a locationTotal larger than total as an invalid response (D-441, D-728)", async () => {
     const bad = { ...resultsBody, locationTotal: 2 };
     const test = resultsApp({ store: fullStore({ results: async () => bad }) });

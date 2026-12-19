@@ -26,8 +26,8 @@ export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: Abor
   const { offset, loc, ...filters } = parsed;
   const params = new URLSearchParams(buildJobsResultsSearch(filters));
   if (loc) params.set("loc", loc);
-  // D-770/D-514: the connection's country default is not a chosen place, so an inline place in q still wins.
-  if (locationDefault && parsed.location) params.set("locDefault", "1");
+  // D-514/D-772: mark a location that is only the connection's country default, so a typed place wins.
+  if (locationDefault) params.set("locDefault", "1");
   params.set("offset", String(offset));
   const response = await fetch(`/api/jobs/results?${params}`, { signal });
   const payload = await readApiJson(response, JOBS_RESULTS_LOAD_ERROR);
