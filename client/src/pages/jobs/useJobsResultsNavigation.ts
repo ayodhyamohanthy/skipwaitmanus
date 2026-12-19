@@ -22,25 +22,30 @@ export function focusJobResult(id: number) {
   document.getElementById(`jobs-result-details-${id}`)?.focus({ preventScroll: true });
 }
 
-/** URL is the single filter/selection source; Query's per-filter cache retains loaded pages. */
+/** URL is the single filter/selection/page source; Query's per-filter cache retains loaded pages. */
 export function useJobsResultsNavigation() {
   const search = useSyncExternalStore(subscribe, snapshot, () => "");
   const state = useMemo(() => readJobsResultsUrl(search), [search]);
   const modalEntry = useRef<string | null>(null);
   useEffect(() => {
-    if (!state.error) writeUrl(buildJobsResultsSearch(state.filters, state.selectedId), true);
+    if (!state.error) writeUrl(buildJobsResultsSearch(state.filters, state.selectedId, state.page), true);
   }, [state]);
   return {
     ...state,
-    filter: (filters: JobsResultsFilters, replace = false) => { modalEntry.current = null; writeUrl(buildJobsResultsSearch(filters), replace); },
+    // A filter or sort change resets to numbered page 1 (D-612); the default-location update passes the page to keep (issue #3449).
+    filter: (filters: JobsResultsFilters, replace = false, page = 1) => { modalEntry.current = null; writeUrl(buildJobsResultsSearch(filters, null, page), replace); },
     select: (id: number, phone: boolean) => {
-      const next = buildJobsResultsSearch(state.filters, id);
+      const next = buildJobsResultsSearch(state.filters, id, state.page);
       if (phone && next !== search) modalEntry.current = next;
       writeUrl(next);
     },
+    goToPage: (page: number, replace = false) => {
+      modalEntry.current = null;
+      writeUrl(buildJobsResultsSearch(state.filters, state.selectedId, page), replace);
+    },
     close: () => {
       if (modalEntry.current === search) window.history.back();
-      else writeUrl(buildJobsResultsSearch(state.filters), true);
+      else writeUrl(buildJobsResultsSearch(state.filters, null, state.page), true);
     },
   };
 }
