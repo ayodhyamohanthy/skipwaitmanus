@@ -33,6 +33,23 @@ const referrer = (userId: number, domain: string | null, overrides: Partial<{ pa
   personSuspended: overrides.personSuspended ?? null,
 });
 
+describe("asks with no state-machine record (D-612 follow-up)", () => {
+  it("asks the source only for the baseline's own window and labels the number that way", async () => {
+    const seen: number[] = [];
+    const baseline = await buildFlowBaseline(fixture({
+      countRequestsWithoutTransitions: async (sinceMs: number) => { seen.push(sinceMs); return 6; },
+    }), { nowMs: NOW });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toBe(NOW - baseline.windowDays * DAY);
+    const row = baseline.dataQuality.find(entry => entry.id === "asks_without_transition");
+    expect(row?.count).toBe(6);
+    // The number is a window count with the sandbox excluded, and the panel says so rather than implying
+    // it is every ask ever written (the flagged six could not be read as recent real asks before this).
+    expect(row?.hint).toContain("in this window");
+    expect(row?.hint).toContain("sandbox excluded");
+  });
+});
+
 describe("D-018 baseline aggregation", () => {
   it("buckets asks by week and outcome, counts expiries from the sweep, and measures decision latency", async () => {
     const baseline = await buildFlowBaseline(fixture({

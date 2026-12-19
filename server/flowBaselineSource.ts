@@ -25,7 +25,7 @@ export type FlowBaselineSource = {
   loadAllocatedSlotCounts(userIds: readonly number[]): Promise<ReadonlyMap<number, number>>;
   loadCompanyDomains(): Promise<Array<{ companyId: number; domain: string }>>;
   loadSubscriberWallets(): Promise<BaselineWalletRow[]>;
-  countRequestsWithoutTransitions(): Promise<number>;
+  countRequestsWithoutTransitions(sinceMs: number): Promise<number>;
 };
 
 export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
@@ -58,10 +58,15 @@ export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
     loadCompanyDomains: () => db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain }).from(companyDomains),
     loadSubscriberWallets: () => db.select({ plan: tokenBalances.plan, trialEndsAt: tokenBalances.trialEndsAt, subscriptionCurrentTermEnd: tokenBalances.subscriptionCurrentTermEnd }).from(tokenBalances),
     // An ask with no transition at all means the state machine never recorded it: a data-quality row, not a guess.
-    countRequestsWithoutTransitions: async () => {
-      const rows = await db.select({ id: referralRequests.id }).from(referralRequests)
+    // D-612 follow-up: this counted every row ever written, so the panel's number could not be read as recent real
+    // asks — it mixed the sandbox demo seeker and years of old rows into one figure. It now uses the baseline's own
+    // window and the same D-393 (a) sandbox exclusion as loadRequests, so the number means "asks in this window".
+    countRequestsWithoutTransitions: async (sinceMs: number) => {
+      const sandboxSeekerId = (await db.select({ id: users.id }).from(users).where(eq(users.email, SANDBOX_SEEKER_EMAIL)).limit(1))[0]?.id ?? null;
+      const base = db.select({ id: referralRequests.id }).from(referralRequests)
         .leftJoin(referralTransitionEvents, eq(referralTransitionEvents.referralRequestId, referralRequests.id))
-        .where(isNull(referralTransitionEvents.id));
+        .where(and(isNull(referralTransitionEvents.id), gte(referralRequests.createdAt, new Date(sinceMs))));
+      const rows = sandboxSeekerId === null ? base : base.where(ne(referralRequests.jobSeekerId, sandboxSeekerId));
       return rows.length;
     },
   };
