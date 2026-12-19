@@ -43,7 +43,7 @@ export function NotificationBell() {
       } catch { if (active) setUnreadCount(0); }
     })();
     return () => { active = false; };
-  }, [getToken, isSignedIn]);
+  }, [afterFirstPaint, getToken, isSignedIn]);
 
   if (!isSignedIn) return null;
   const countLabel = unreadCount > 9 ? "9+" : String(unreadCount);
