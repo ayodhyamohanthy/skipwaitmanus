@@ -490,7 +490,8 @@ jobs:
     name: e2e journeys
     needs: e2e-shard
     if: always()
-    runs-on: ubuntu-24.04
+    # It installs nothing and runs no Playwright: only the shard job carries the 24.04 pin.
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: read

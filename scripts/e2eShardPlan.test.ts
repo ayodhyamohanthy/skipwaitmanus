@@ -52,7 +52,12 @@ describe("checkPlan", () => {
 
   it("reports a spec that no shard would run", () => {
     const { plan } = built();
-    plan["1"] = plan["1"].filter(file => file !== "e2e/tiny-b.e2e.ts");
+    // Greedy balancing decides which shard holds a file, so the victim is taken from the plan rather than
+    // assumed to sit in shard 1; the guard is that a file dropped from every shard is named.
+    const victim = "e2e/tiny-b.e2e.ts";
+    const holder = Object.keys(plan).find(key => plan[key].includes(victim));
+    expect(holder, "the fixture must plan every spec").toBeTruthy();
+    plan[holder!] = plan[holder!].filter(file => file !== victim);
     expect(checkPlan({ times, plan, files, shards: 3 }).problems.join(" ")).toMatch(/not in any shard: e2e\/tiny-b/);
   });
 
