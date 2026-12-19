@@ -85,6 +85,10 @@ const fixture = () => ({
     city(4140963, "Washington", "Washington", "US", "US.DC"),
     city(2356766, "Pa", "Pa", "BF", "BF.01"),
     city(2294207, "Wa", "Wa", "GH", "GH.11"),
+    // JOBS-1930-location-apac-uganda (D-741): the Ugandan town Apac, its region and country.
+    country(226074, "Uganda", "UG", 51_000_000),
+    region(8260674, "Northern Region", "UG.N", "UG"),
+    city(235130, "Apac", "Apac", "UG", "UG.N", ["Apach"]),
   ],
 });
 
@@ -339,5 +343,36 @@ describe("US state codes (JOBS-1930-location-state-codes, D-628)", () => {
     expect(places.compile("Washington, United States").placeIds).toEqual([2007]);
     expect(places.compile("Georgia, United States").placeIds).toEqual([1003]);
     expect(places.compile("Georgia").placeIds).toEqual([]);
+  });
+});
+
+// JOBS-1930-location-apac-uganda (D-741): a bare region code (AMER, EMEA, NAMER, S.AMER, APAC, LATAM) never
+// resolves to a gazetteer place, so a stored APAC row stops showing Apac, Northern Region, Uganda; the town Apac still
+// resolves to the town.
+describe("region codes stay out of the gazetteer (JOBS-1930-location-apac-uganda, D-741)", () => {
+  it("never resolves a stored APAC label to the Ugandan town, while the town Apac still resolves", () => {
+    const places = resolver();
+    expect(places.resolve(["APAC"])).toEqual({ placeIds: [], remote: false });
+    expect(places.resolve(["APAC"]).placeIds).not.toContain(235130);
+    expect(places.option("APAC")).toEqual({ label: "APAC", kind: "text", name: null, city: false });
+    expect(places.resolve(["Apac"]).placeIds).toEqual(expect.arrayContaining([235130, 8260674, 226074]));
+    expect(places.option("Apac")).toEqual({ label: "Apac, Northern Region, Uganda", kind: "place", name: "apac", city: true });
+  });
+
+  it.each(["AMER", "EMEA", "NAMER", "S.AMER", "LATAM"])("never resolves the bare region code %s to a place", (code) => {
+    const places = resolver();
+    expect(places.resolve([code]).placeIds).toEqual([]);
+    expect(places.option(code)).toEqual({ label: code, kind: "text", name: null, city: false });
+  });
+
+  it("keeps the region-code text searchable and the town's own labels unchanged", () => {
+    const places = resolver();
+    expect(places.matcher("APAC")(["APAC"])).toBe(true);
+    expect(places.matcher("APAC")(["Bengaluru"])).toBe(false);
+    expect(places.matcher("Apac, Northern Region, Uganda")(["APAC"])).toBe(false);
+    expect(places.matcher("Apac, Northern Region, Uganda")(["Apac"])).toBe(true);
+    expect(places.matcher("Northern Region")(["Apac"])).toBe(true);
+    expect(places.compile("Apac").placeIds).toEqual([235130]);
+    expect(places.compile("APAC").placeIds).toEqual([]);
   });
 });
