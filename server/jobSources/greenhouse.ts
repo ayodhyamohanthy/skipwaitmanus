@@ -234,6 +234,21 @@ const MODE_WORKER_PHRASE = /\b(?:remote|hybrid)\s+worker\b/gi;
 // JOBS-1930-location-in-office (D-632): work-mode words are not places in the Location filter.
 const WORK_MODE_ONLY_LABEL = /^(?:in[\s-]?office|on[\s-]?site)$/i;
 const TRAILING_IN_OFFICE = /\s*[-–—]?\s*\bin[\s-]?office\s*$/i;
+// JOBS-1930-location-office-suffix (D-726): a trailing Office/HQ/Headquarters word is an office
+// suffix, not a place; a label that is only an office word or "Multiple Locations" names no place.
+const TRAILING_OFFICE_SUFFIX = /(?:^|[\s\-–—]+)(?:office(?:\s+optional)?|hq|headquarters)\s*$/i;
+const NO_PLACE_OFFICE_LABEL = /^(?:office(?:\s+location)?|hq|headquarters|multiple\s+locations)$/i;
+// JOBS-1930-location-apac-uganda (D-741): a bare region code (AMER, EMEA, NAMER, S.AMER, APAC, LATAM) names
+// no place; it is dropped as a label, never offered as a place in the Location filter.
+const REGION_CODE_LABEL = /^(?:AMER|APAC|EMEA|LATAM|NAMER|S\.AMER)$/i;
+
+/** Strip a trailing office/HQ word and collapse a repeated "X - X" label left behind ("Singapore - Singapore Office"). */
+function stripOfficeSuffix(value: string): string {
+  let text = value.trim().replace(TRAILING_OFFICE_SUFFIX, "").trim();
+  const repeated = /^(.+?)\s*[-–—]\s*\1$/i.exec(text);
+  if (repeated) text = repeated[1]!.trim();
+  return text;
+}
 const REGION_CODE_LIST_PART = /^[A-Za-z]{2,3}(?:\s+Only)?$/i;
 
 function isRegionCodeList(contents: string): boolean {
@@ -273,7 +288,6 @@ function stripOuterParentheses(text: string): string {
 // does not match stays as the board wrote it.
 const LOCATION_COUNTRY_PREFIX = /^[A-Za-z]{2,3}\s*:\s*(.+)$/;
 const LOCATION_NO_PLACE_LABEL = /\b(?:select|all)\s+locations?\b/i;
-const LOCATION_TRAILING_WORD = /\s+(?:HQ|Headquarters|Office)$/i;
 const LOCATION_HIERARCHY_ELLIPSIS = /^[.…]+$/;
 // A single place name such as "Berlin" or "Ontario", never a code, address, region phrase or tag.
 const LOCATION_PLACE_QUALIFIER = /^[A-Z][a-z][A-Za-z'’-]*$/;
@@ -327,8 +341,7 @@ function normalizeLocationSegment(raw: string): string {
   text = dropTrailingParenQualifier(text);
   text = text.replace(TRAILING_IN_OFFICE, "").trim();
   if (!text || WORK_MODE_ONLY_LABEL.test(text)) return "";
-  text = text.replace(LOCATION_TRAILING_WORD, "").trim();
-  return WORK_MODE_ONLY_LABEL.test(text) ? "" : text;
+  return text;
 }
 
 function splitTopLevel(text: string, kind: "list" | "comma"): string[] {
@@ -408,14 +421,17 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
   for (const rawSegment of splitTopLevel(text, "list")) {
     const segment = normalizeLocationSegment(rawSegment);
     if (!segment) continue;
-    const commaParts = splitTopLevel(segment, "comma");
+    const commaParts = splitTopLevel(segment, "comma")
+      .map(stripOfficeSuffix)
+      .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part));
+    if (commaParts.length === 0) continue;
     if (qualifierRemoved) {
       rawParts.push(...commaParts);
       continue;
     }
     if (commaParts.length === 2 && commaParts.some(part => !LOCATION_ALIASES.has(canonicalOfficeLocation(part).toLowerCase()))) {
       if (hasPipe && canonicalOfficeLocation(segment) === segment) rawParts.push(...commaParts);
-      else rawParts.push(segment);
+      else rawParts.push(commaParts.join(", "));
       continue;
     }
     let group = "";
@@ -438,7 +454,8 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     .map((p) => p.trim().replace(/^[,;\/–-]+\s*|\s*[,;\/–-]+$/g, ""))
     .filter(Boolean)
     .map(part => part.replace(TRAILING_IN_OFFICE, "").trim())
-    .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part))
+    .map(stripOfficeSuffix)
+    .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part))
     .map(canonicalOfficeLocation);
   return { locations: Array.from(new Set(parts)), workMode };
 }

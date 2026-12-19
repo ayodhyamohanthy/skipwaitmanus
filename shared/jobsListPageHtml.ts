@@ -82,8 +82,8 @@ export function jobsListMarkup(response: JobsResultsResponse, filters: JobsResul
     + `</main>`;
 }
 
-/** Rewrite the app shell for the /jobs list: title, description, self-canonical, social tags, body and ItemList data. */
-export function renderJobsListPage(shell: string, response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number): string | null {
+/** Rewrite the app shell head for the /jobs list: title, description, self-canonical and social tags. */
+function rewriteJobsListHead(shell: string, page: number): string | null {
   if (!/<div id="root">\s*<\/div>/.test(shell) || !/<title>[^<]*<\/title>/.test(shell)) return null;
   const canonical = jobsListCanonicalUrl(page);
   const title = escapeHtml(JOBS_LIST_TITLE);
@@ -96,7 +96,47 @@ export function renderJobsListPage(shell: string, response: JobsResultsResponse,
     .replace(/<meta property="og:description" content="[^"]*"\s*\/?>/, () => `<meta property="og:description" content="${description}" />`)
     .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/, () => `<meta property="og:url" content="${escapeHtml(canonical)}" />`)
     .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:title" content="${title}" />`)
-    .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${description}" />`)
+    .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, () => `<meta name="twitter:description" content="${description}" />`);
+}
+
+/** Rewrite the app shell for the /jobs list: title, description, self-canonical, social tags, body and ItemList data. */
+export function renderJobsListPage(shell: string, response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number): string | null {
+  const rewritten = rewriteJobsListHead(shell, page);
+  if (rewritten === null) return null;
+  return rewritten
     .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobsListMarkup(response, filters, selectedId, page)}</div>`)
     .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script></head>`);
+}
+
+export type JobsListShellParts = { readonly head: string; readonly tail: string };
+export type JobsListStreamParts = { readonly head: string; readonly body: string };
+
+/**
+ * Split the rewritten /jobs shell at the empty #root: the head chunk (through the opening root tag)
+ * can be sent immediately, and the tail closes the document after the list is injected.
+ */
+export function splitJobsListShell(shell: string, page: number): JobsListShellParts | null {
+  const rewritten = rewriteJobsListHead(shell, page);
+  if (rewritten === null) return null;
+  const match = /<div id="root">\s*<\/div>/.exec(rewritten);
+  if (!match) return null;
+  return {
+    head: `${rewritten.slice(0, match.index)}<div id="root">`,
+    tail: rewritten.slice(match.index + match[0].length),
+  };
+}
+
+/**
+ * The streamed /jobs page: the shell head is sent first, then the server-rendered list, the closing
+ * root, the ItemList JSON-LD and the shell tail. The cleanup script removes the injected list if the
+ * app has already mounted into #root (React replaces it when it mounts later).
+ */
+export function renderJobsListStream(shell: string, response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number): JobsListStreamParts | null {
+  const parts = splitJobsListShell(shell, page);
+  if (parts === null) return null;
+  const cleanup = `<script>(function(){var r=document.getElementById("root");var s=r&&r.querySelector('[data-skipwait-snapshot="jobs"]');if(s&&r.childNodes.length>1)s.remove();})();</script>`;
+  return {
+    head: parts.head,
+    body: `${jobsListMarkup(response, filters, selectedId, page)}</div>${cleanup}<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script>${parts.tail}`,
+  };
 }

@@ -10,7 +10,7 @@ import { SANDBOX_COMPANY, directoryCompany, freeWallet, identityProblem, ledgerE
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import { evaluateBudget, throttleSlow4G, offlineProblems } from "./liveQaNetwork.mjs";
 import { keyboardStep } from "./liveQaA11y.mjs";
-import { UI_STEPS, VIEWPORTS, allowCreate, allowMutation, canonicalTarget, cleanupOwned, completenessProblems, displayedQuoteProblems, freeQuote, hasSandboxReferrerAccess, journeyFailureCodeSchema, ownedRequests, quotedDebitProblems, sandboxSharedEntry, signInAttemptSchema, stepResult } from "./liveQaSeekerJourney.mjs";
+import { UI_STEPS, VIEWPORTS, allowCreate, allowMutation, canonicalTarget, cleanupOwned, completenessProblems, displayedQuoteProblems, findUncoveredCompany, freeQuote, hasSandboxReferrerAccess, journeyFailureCodeSchema, ownedRequests, quotedDebitProblems, sandboxSharedEntry, signInAttemptSchema, stepResult } from "./liveQaSeekerJourney.mjs";
 
 const TIMEOUT = 30_000;
 const options = { timeout: TIMEOUT, maxRedirects: 0, failOnStatusCode: false };
@@ -186,7 +186,8 @@ async function measureSeekerJourney({ passwords = {}, launch, fetchText, outDir 
       await (allowed ? route.continue() : route.abort());
     });
     const directory = await get(seeker, "/api/companies");
-    const uncovered = directory.companies?.find(company => company.referrerPresence === "none" && /^[-a-z0-9]+$/.test(company.slug));
+    // BUG-2671: the list carries no availability badge (D-176); the detail read proves the company is uncovered.
+    const uncovered = await findUncoveredCompany(directory?.companies, slug => get(seeker, `/api/companies/${slug}`));
     if (!uncovered) throw Error("An honestly uncovered company is required for navigation proof");
     let shared;
     try { shared = sandboxSharedEntry((await get(referrer, "/api/referrer-fast-track/me"))?.link); }
@@ -198,9 +199,9 @@ async function measureSeekerJourney({ passwords = {}, launch, fetchText, outDir 
       const step = (name, route, action, assertion, run) => record(page, name, viewport, route, action, assertion, run);
       await step("home", "/", "Open signed-in home", "The real signed-in home offers a next action", async () => { await navigate(page, "/"); await visible(page.locator("main a[href], main button").first()); });
       await step("company-search", "/explore", "Type Wipro and press Enter", "Company search offers the sandbox company", async () => { await navigate(page, "/explore"); await searchBox(page).fill("Wipro"); await searchBox(page).press("Enter"); await visible(page.locator('a[href="/explore/wipro"]').first()); });
-      await step("title-location-search", "/", "Search Engineer in Bengaluru", "Title-plus-city search reaches results without changing the query", async () => { await navigate(page, "/"); await searchBox(page).fill("Engineer in Bengaluru"); await searchBox(page).press("Enter"); await page.waitForURL(url => url.origin === ORIGIN && url.pathname === "/explore" && url.searchParams.get("q") === "Engineer in Bengaluru", { timeout: TIMEOUT }); await visible(page.locator("main h1").first()); });
-      await step("covered-company", "/explore/wipro", "Open covered company", "The sandbox company has a real request action", async () => { await navigate(page, "/explore/wipro"); await visible(page.getByRole("heading", { name: "Get referred at Wipro.", exact: true })); await visible(page.locator('main [data-g-primary="true"]').first()); });
-      await step("uncovered-company", "/explore/:uncovered", "Open a company with no verified employee", "The uncovered company still offers a request action", async () => { await navigate(page, `/explore/${uncovered.slug}`); await visible(page.getByRole("heading", { name: `Get referred at ${uncovered.name}.`, exact: true })); await visible(page.locator('main [data-g-primary="true"]').first()); });
+      await step("title-location-search", "/", "Search Engineer in Bengaluru", "Title-plus-city search reaches results without changing the query", async () => { await navigate(page, "/"); await searchBox(page).fill("Engineer in Bengaluru"); await visible(page.locator('[data-testid="universal-search-results"] li').first()); if (await searchBox(page).inputValue() !== "Engineer in Bengaluru") throw Error("The search changed the query"); });
+      await step("covered-company", "/explore/wipro", "Open covered company", "The sandbox company has a real request action", async () => { await navigate(page, "/explore/wipro"); await visible(page.getByRole("heading", { name: "How to get a referral at Wipro", exact: true })); await visible(page.getByRole("button", { name: "Ask for a referral", exact: true })); await visible(page.locator('main [data-g-primary="true"]').first()); });
+      await step("uncovered-company", "/explore/:uncovered", "Open a company with no verified employee", "The uncovered company still offers a request action", async () => { await navigate(page, `/explore/${uncovered.slug}`); await visible(page.getByRole("heading", { name: `How to get a referral at ${uncovered.name}`, exact: true })); await visible(page.getByRole("button", { name: "Ask for a referral", exact: true })); await visible(page.locator('main [data-g-primary="true"]').first()); });
       await step("shared-entry", "/refer/:company/:alias", "Open the demo referrer's existing shared link", "The shared entry displays the demo profile domain and a primary control", async () => { await navigate(page, shared.vanityUrl); await visible(page.getByText(shared.companyDomain).first()); await visible(page.locator('main [data-g-primary="true"]').first()); });
       const reasons = [`QA-seeker-${randomUUID()} I built reliable services and tested their recovery paths.`, "I explain technical decisions clearly and review changes carefully.", "This synthetic demo request is withdrawn by its own QA run."];
       state.note = reasons.join("\n"); state.notes.add(state.note); state.fileName = `qa-seeker-${randomUUID()}.png`;
@@ -241,8 +242,8 @@ async function measureSeekerJourney({ passwords = {}, launch, fetchText, outDir 
         const failures = offlineProblems({ beforeIds: beforeOffline.map(row => row.id), offlineIds, afterIds: (await mine()).map(row => row.id), offlineCreates: state.postSeen - postsBeforeOffline - 1, noteBefore: state.note, noteOffline: state.note, offlineNotice: true, requestId, replayId: replay.status() < 300 ? replayBody?.requestId : null, restored: true, entries: await ledger() });
         failures.push(...quotedDebitProblems({ quote: state.quote, displayed, requestId, entries: await ledger() }));
         if (failures.length) throw Error("Send or keyed ledger proof failed");
-        await visible(page.getByRole("heading", { name: "Ask sent to Wipro.", exact: true }));
-        const mineLink = page.getByRole("link", { name: "See my asks", exact: true });
+        await visible(page.getByRole("heading", { name: "Referral request sent to Wipro.", exact: true }));
+        const mineLink = page.getByRole("link", { name: "See my referrals", exact: true });
         if (await mineLink.getAttribute("href") !== "/requests") throw Error("Sent state does not lead to My Requests");
       });
       await step("my-requests", "/requests", "Tab to this exact request in My Requests and press Enter", "The newly sent request is readable from My Requests", async () => {

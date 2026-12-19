@@ -26,7 +26,7 @@ const CONTAINER_ENV_KEYS = [
   "WORKOS_COOKIE_PASSWORD", "WORKOS_POST_SIGNIN_PATH", "WORKOS_REDIRECT_URI",
   "WORKOS_WEBHOOK_SECRET",
   "ZEPTOMAIL_API_KEY", "ZEPTOMAIL_FROM_EMAIL", "ZEPTOMAIL_FROM_NAME", "TESTMAIL_NAMESPACE",
-  "SKIPPIE_AGENT_ENABLED", "SKIPPIE_AGENT_USER_IDS", "SKIPPIE_AGENT_AUTOSEND_ENABLED", "REVIEWER_LOGIN_ENABLED", "PASSKEY_SIGNIN_ENABLED", "PASSKEY_RP_ID", "PASSKEY_ORIGIN", "SKIPPIE_ADMIN_ENABLED", "SKIPPIE_SEEKER_ENABLED", "SKIPPIE_SEEKER_USER_IDS", "SKIPPIE_PURCHASE_ENABLED", "FIRSTVISIT_EMAIL_STEPS_ENABLED", "SENTRY_READ_TOKEN", "REVIEWER_ALLOW_ADMIN", "REVIEWER_SEEKER_PASSWORD_HASH", "REVIEWER_REFERRER_PASSWORD_HASH", "REVIEWER_EMPLOYER_PASSWORD_HASH", "REVIEWER_ADMIN_PASSWORD_HASH",
+  "SKIPPIE_AGENT_ENABLED", "SKIPPIE_AGENT_USER_IDS", "SKIPPIE_AGENT_AUTOSEND_ENABLED", "REVIEWER_LOGIN_ENABLED", "PASSKEY_SIGNIN_ENABLED", "PASSKEY_RP_ID", "PASSKEY_ORIGIN", "SKIPPIE_ADMIN_ENABLED", "SKIPPIE_SEEKER_ENABLED", "SKIPPIE_SEEKER_USER_IDS", "SKIPPIE_PURCHASE_ENABLED", "REVERIFY_ENFORCE", "FIRSTVISIT_EMAIL_STEPS_ENABLED", "SENTRY_READ_TOKEN", "REVIEWER_ALLOW_ADMIN", "REVIEWER_SEEKER_PASSWORD_HASH", "REVIEWER_REFERRER_PASSWORD_HASH", "REVIEWER_EMPLOYER_PASSWORD_HASH", "REVIEWER_ADMIN_PASSWORD_HASH",
   "WORK_EMAIL_HMAC_KEY",
   "REASONS_COACH_PROVIDER_URL", "REASONS_COACH_PROVIDER_API_KEY", "REASONS_COACH_MODEL", "REASONS_COACH_FUNDING_POOL_ID", "REASONS_COACH_HMAC_KEY",
   "PUSH_VAPID_PUBLIC_KEY", "PUSH_VAPID_PRIVATE_KEY", "PUSH_ENDPOINT_ENCRYPTION_KEY", "ERASURE_RECOVERY_KEY_RING",
@@ -63,6 +63,7 @@ import { fetchContainerReplayingIdempotent, fetchContainerWithStoppedRecovery } 
 import { buildJobsTickRequest, isInternalApiPath, withoutJobsTickHeader } from "../shared/jobsTick";
 import { withEdgeClientIp } from "../shared/clientIp";
 import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
+import { serveEdgeCachedJobs } from "../shared/edgeJobsCache";
 
 /**
  * Hosts this Worker answers on. skipwait.tech is the product's public site, so
@@ -121,7 +122,13 @@ export default {
     // A public request can never present the cron's tick token to the container.
     // Client-supplied X-Forwarded-For is never trusted: the container sees one
     // forwarding header, set here from Cloudflare's CF-Connecting-IP.
-    return fetchContainerWithStoppedRecovery(container, withEdgeClientIp(withoutJobsTickHeader(request)));
+    const upstream = () => fetchContainerWithStoppedRecovery(container, withEdgeClientIp(withoutJobsTickHeader(request)));
+    // PERF-jobs-cold (D-751): the default first /api/jobs/results page is served from the edge cache;
+    // every other API request goes straight to the container.
+    return serveEdgeCachedJobs(request, {
+      buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
+      waitUntil: promise => ctx.waitUntil(promise),
+    }, upstream);
   },
 
   // Cron trigger (wrangler.jsonc triggers.crons): POST the scheduled-jobs tick

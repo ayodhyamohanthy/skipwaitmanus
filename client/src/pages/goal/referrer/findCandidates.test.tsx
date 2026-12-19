@@ -127,6 +127,15 @@ describe("FindCandidates", () => {
     expect(await screen.findByText("You're offline. Connect to find candidates.")).toBeTruthy();
   });
 
+  it("signed out, the gate links the work-email sign-in returning to find candidates and fetches nothing (D-030, D-721)", () => {
+    auth.isSignedIn = false;
+    render(<FindCandidates />);
+    const link = screen.getByRole("link", { name: "Sign in" });
+    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer%2Ffind-candidates");
+    expect(screen.getByText("Sign in with your work email to find opted-in candidates at your company.")).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("shows the company count and a working Find candidates link on the referrer-home/verify entry", async () => {
     render(<FindCandidatesEntry getToken={async () => "test-token"} />);
     await waitFor(() => expect(screen.getByTestId("find-candidates-entry").textContent).toContain("4 people want to work at your company"));

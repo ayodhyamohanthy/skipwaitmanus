@@ -112,7 +112,7 @@ export function drizzleBestBetsStore(db: BestBetsDb): BestBetsStore {
       if (domainList.length === 0) return new Set<number>();
       const candidates = await db.select({
         userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain,
-        workEmailVerifiedAt: profiles.workEmailVerifiedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity,
+        workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity,
         userSuspended: users.suspended, personSuspended: canonicalPeople.suspended,
       }).from(profiles).innerJoin(users, eq(users.id, profiles.userId))
         .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))

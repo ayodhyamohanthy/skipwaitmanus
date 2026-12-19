@@ -39,7 +39,7 @@ export default function NotificationsSection({ getToken, online }: { getToken: T
   const access = useCompanyAccess(getToken);
   return (
     <>
-      <GoalNextStep reason="Email keeps a record of every referral request and reply. Alerts collect everything that needs you inside skipwait.me.">
+      <GoalNextStep reason="Email sends your referral updates — accepts, declines and Referred. Alerts collect everything that needs you inside skipwait.me.">
         <GoalButton className="mt-4" variant="primary" touch="large" asChild>
           <Link href="/alerts">Open Alerts</Link>
         </GoalButton>
@@ -47,7 +47,7 @@ export default function NotificationsSection({ getToken, online }: { getToken: T
 
       <Section title="How we reach you">
         <div className="mt-2">
-          <Row label="Email" hint="Accepts and replies"><span className="text-g-meta text-g-ink-3">Always on</span></Row>
+          <Row label="Email" hint="Accepts, declines and Referred"><span className="text-g-meta text-g-ink-3">Always on</span></Row>
           <Row label="Alerts" hint="Your notifications inside skipwait.me"><span className="text-g-meta text-g-ink-3">In the app</span></Row>
         </div>
       </Section>

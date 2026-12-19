@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP } from "../shared/seekerAgents";
 import { PRE_ACCEPT_QUESTION_ERRORS } from "../shared/preAcceptQuestion";
 import { AskReconfirmError } from "./db";
+import { RequestShareStoreError } from "./requestShareStore";
 import { registerSeekerAgentRoutes, resetAgentCallWindowsForTest, type GrantRow, type SeekerAgentRouteDeps } from "./seekerAgentRoutes";
 
 const NOW = new Date("2026-11-24T09:00:00.000Z");
@@ -59,13 +60,25 @@ const answeredExchange = (overrides: Record<string, unknown> = {}) => ({
 });
 const replyBody = (overrides: Record<string, unknown> = {}) => ({ questionId: QUESTION_ID, idempotencyKey: REPLY_KEY, reply: "Yes, I can relocate in March.", ...overrides });
 
+const SHARE_OPERATION = "33333333-3333-4333-8333-333333333333";
+const SHARE_DIGEST = "a".repeat(64);
+const SHARE_URL = `https://skipwait.me/request-share/${"A".repeat(43)}`;
+const SHARE_EXPIRES = "2026-12-01T09:00:00.000Z";
+const SHARE_TEXT = "Anyone at Wipro who can refer me for Senior Designer? I'm on SkipWait.";
+const sharePreviewFixture = { companyName: "Wipro", roleTitle: "Senior Designer", text: SHARE_TEXT, publicationDigest: SHARE_DIGEST };
+const shareCreatedFixture = { state: "created", companyName: "Wipro", roleTitle: "Senior Designer", text: SHARE_TEXT, url: SHARE_URL, expiresAt: SHARE_EXPIRES };
+const shareMetadataFixture = { state: "none", expiresAt: null, canCreate: true };
+
 type Deps = {
   listRequests: ReturnType<typeof vi.fn>;
   recordEvent: ReturnType<typeof vi.fn>;
   withdrawRequest: ReturnType<typeof vi.fn> | undefined;
   reconfirmRequest: ReturnType<typeof vi.fn> | undefined;
+  confirmReferredRequest: ReturnType<typeof vi.fn> | undefined;
   readClarification: ReturnType<typeof vi.fn> | undefined;
   replyClarification: ReturnType<typeof vi.fn> | undefined;
+  recordProgress: ReturnType<typeof vi.fn> | undefined;
+  getBlockedRequestIds: ReturnType<typeof vi.fn>;
 };
 
 function makeApp(options: {
@@ -75,9 +88,22 @@ function makeApp(options: {
   paused?: boolean;
   withdrawRequest?: ReturnType<typeof vi.fn> | false;
   reconfirmRequest?: ReturnType<typeof vi.fn> | false;
+  confirmReferredRequest?: ReturnType<typeof vi.fn> | false;
+  referredDeadlineEnabled?: () => boolean;
   readClarification?: ReturnType<typeof vi.fn> | false;
   replyClarification?: ReturnType<typeof vi.fn> | false;
   clarificationEnabled?: () => boolean;
+  recordProgress?: ReturnType<typeof vi.fn> | false;
+  blockedIds?: number[];
+  blockCheckError?: boolean;
+  sharingEnabled?: boolean;
+  shareLinks?: {
+    enabled?: () => boolean;
+    preview?: ReturnType<typeof vi.fn>;
+    metadata?: ReturnType<typeof vi.fn>;
+    create?: ReturnType<typeof vi.fn>;
+    revoke?: ReturnType<typeof vi.fn>;
+  } | false;
 } = {}) {
   const deps: Deps = {
     listRequests: vi.fn(async () => options.rows ?? [sourceRow()]),
@@ -88,20 +114,37 @@ function makeApp(options: {
     reconfirmRequest: options.reconfirmRequest === false
       ? undefined
       : (options.reconfirmRequest ?? vi.fn(async (_userId: number, requestId: number) => ({ requestId, confirmed: true }))),
+    confirmReferredRequest: options.confirmReferredRequest === false
+      ? undefined
+      : (options.confirmReferredRequest ?? vi.fn(async () => ({ confirmed: true }))),
     readClarification: options.readClarification === false
       ? undefined
       : (options.readClarification ?? vi.fn(async () => ({ ok: true, state: { state: "unavailable" } }))),
     replyClarification: options.replyClarification === false
       ? undefined
       : (options.replyClarification ?? vi.fn(async () => ({ ok: true, result: { replayed: false, clarification: answeredExchange() } }))),
+    recordProgress: options.recordProgress === false
+      ? undefined
+      : (options.recordProgress ?? vi.fn(async () => ({ status: "interview", revision: 3, replayed: false, changed: true, jobSeekerId: 7, companyDomain: "wipro.com", roleTitle: "Senior Designer" }))),
+    getBlockedRequestIds: vi.fn(async () => {
+      if (options.blockCheckError) throw new Error("Block checks are temporarily unavailable");
+      return new Set(options.blockedIds ?? []);
+    }),
   };
   const grant = "grant" in options ? options.grant : grantFor();
   const store = {
-    findGrantByKeyHash: async () => grant,
-    touchLastUsed: async () => undefined,
-    isPaused: async () => options.paused ?? false,
+    findGrantByKeyHash: vi.fn(async () => grant),
+    touchLastUsed: vi.fn(async () => undefined),
+    isPaused: vi.fn(async () => options.paused ?? false),
     recordEvent: deps.recordEvent,
   } as unknown as SeekerAgentRouteDeps["store"];
+  const shareLinks = options.shareLinks === false ? undefined : {
+    enabled: () => (options.shareLinks && options.shareLinks.enabled ? options.shareLinks.enabled() : options.sharingEnabled ?? true),
+    preview: (options.shareLinks && options.shareLinks.preview) || vi.fn(async () => sharePreviewFixture),
+    metadata: (options.shareLinks && options.shareLinks.metadata) || vi.fn(async () => shareMetadataFixture),
+    create: (options.shareLinks && options.shareLinks.create) || vi.fn(async () => shareCreatedFixture),
+    revoke: (options.shareLinks && options.shareLinks.revoke) || vi.fn(async () => ({ revoked: true })),
+  };
   const app = express();
   app.use(express.json());
   registerSeekerAgentRoutes(app, {
@@ -109,6 +152,7 @@ function makeApp(options: {
     allowedUser: userId => userId === 7,
     resolveIdentity: async () => ({ account: { id: 7 } }),
     store,
+    ...(shareLinks ? { shareLinks: shareLinks as unknown as SeekerAgentRouteDeps["shareLinks"] } : {}),
     listCompanies: async () => [],
     prices: async () => ({}) as never,
     quoteCost: () => ({ level: 1, cost: 1 }),
@@ -118,12 +162,16 @@ function makeApp(options: {
     notifySendRequest: async () => undefined,
     ...(deps.withdrawRequest ? { withdrawRequest: deps.withdrawRequest as unknown as SeekerAgentRouteDeps["withdrawRequest"] } : {}),
     ...(deps.reconfirmRequest ? { reconfirmRequest: deps.reconfirmRequest as unknown as SeekerAgentRouteDeps["reconfirmRequest"] } : {}),
+    ...(deps.confirmReferredRequest ? { confirmReferredRequest: deps.confirmReferredRequest as unknown as SeekerAgentRouteDeps["confirmReferredRequest"] } : {}),
+    ...(options.referredDeadlineEnabled ? { referredDeadlineEnabled: options.referredDeadlineEnabled } : {}),
     ...(deps.readClarification ? { readClarification: deps.readClarification as unknown as SeekerAgentRouteDeps["readClarification"] } : {}),
     ...(deps.replyClarification ? { replyClarification: deps.replyClarification as unknown as SeekerAgentRouteDeps["replyClarification"] } : {}),
     ...(options.clarificationEnabled ? { clarificationEnabled: options.clarificationEnabled } : {}),
+    ...(deps.recordProgress ? { recordProgress: deps.recordProgress as unknown as SeekerAgentRouteDeps["recordProgress"] } : {}),
+    getBlockedRequestIds: deps.getBlockedRequestIds as unknown as NonNullable<SeekerAgentRouteDeps["getBlockedRequestIds"]>,
     now: () => NOW.getTime(),
   });
-  return { app, deps };
+  return { app, deps, store, shareLinks };
 }
 
 afterEach(() => resetAgentCallWindowsForTest());
@@ -495,6 +543,138 @@ describe("POST /api/agent/v1/requests/:requestId/reconfirm (D-443, D-627)", () =
   });
 });
 
+describe("POST /api/agent/v1/requests/:requestId/confirm-referred (D-443, D-630)", () => {
+  const post = (app: express.Express, id: string | number = 31, key = KEY) =>
+    request(app).post(`/api/agent/v1/requests/${id}/confirm-referred`).set("Authorization", `Bearer ${key}`);
+
+  it("confirms the grant owner's accepted request through the person-owned store function and records one audit event", async () => {
+    const { app, deps } = makeApp();
+    const res = await post(app, 31);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ confirmed: true, replayed: false });
+    expect(deps.confirmReferredRequest).toHaveBeenCalledTimes(1);
+    expect(deps.confirmReferredRequest).toHaveBeenCalledWith(7, 31);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 7, grantId: 1, agentName: "hunt-bot", action: "agent.confirm_referred", outcome: "success", detail: "request 31 confirmed=true replayed=false",
+    }));
+  });
+
+  it("answers 200 with the store's replay on a second confirm and never reports a new event", async () => {
+    const confirmReferredRequest = vi.fn(async () => ({ confirmed: false, replayed: true }));
+    const { app, deps } = makeApp({ confirmReferredRequest });
+    const res = await post(app, 31);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ confirmed: false, replayed: true });
+    expect(confirmReferredRequest).toHaveBeenCalledWith(7, 31);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "success", detail: "request 31 confirmed=false replayed=true" }));
+  });
+
+  it("answers 404 with the store's message for another account's request", async () => {
+    const confirmReferredRequest = vi.fn(async () => { throw new Error("Referral Request not in your account"); });
+    const { app, deps } = makeApp({ confirmReferredRequest });
+    const res = await post(app, 99);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Referral Request not in your account" });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "denied", detail: "request 99" }));
+  });
+
+  it("answers 409 with the store's own message and currentState when the request is not accepted", async () => {
+    const conflict = Object.assign(new Error("This referral request has not been accepted"), { currentState: { status: "pending", revision: 2 } });
+    const { app, deps } = makeApp({ confirmReferredRequest: vi.fn(async () => { throw conflict; }) });
+    const res = await post(app, 31);
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "This referral request has not been accepted", currentState: { status: "pending", revision: 2 } });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "denied", detail: "request 31" }));
+  });
+
+  it("answers 403 without the send scope and never calls the store", async () => {
+    const { app, deps } = makeApp({ grant: grantFor({ canSend: false }) });
+    const res = await post(app, 31);
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: AGENT_ERROR.confirmReferredScope });
+    expect(deps.confirmReferredRequest).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "denied", detail: AGENT_ERROR.confirmReferredScope }));
+  });
+
+  it("refuses an invalid request id with 400 before calling the store", async () => {
+    for (const id of ["abc", "0", "-1", "1.5", "7e2", "01"]) {
+      const { app, deps } = makeApp();
+      const res = await post(app, id);
+      expect(res.status, id).toBe(400);
+      expect(deps.confirmReferredRequest).not.toHaveBeenCalled();
+    }
+  });
+
+  it("answers 404 while the agent switch is off", async () => {
+    const { app, deps } = makeApp({ enabled: false });
+    const res = await post(app, 31);
+    expect(res.status).toBe(404);
+    expect(deps.confirmReferredRequest).not.toHaveBeenCalled();
+  });
+
+  it("answers the person's own not_available_yet refusal while the Referred deadline switch is off", async () => {
+    const { app, deps } = makeApp({ referredDeadlineEnabled: () => false });
+    const res = await post(app, 31);
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ code: "not_available_yet", error: "This option is not available yet. Nothing has changed." });
+    expect(deps.confirmReferredRequest).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "denied", detail: "request 31" }));
+  });
+
+  it("refuses a missing or malformed key without calling the store", async () => {
+    const { app, deps } = makeApp();
+    expect((await request(app).post("/api/agent/v1/requests/31/confirm-referred")).status).toBe(401);
+    expect((await post(app, 31, "nope")).status).toBe(401);
+    expect(deps.confirmReferredRequest).not.toHaveBeenCalled();
+  });
+
+  it("refuses revoked, expired and paused grants exactly as the other agent routes do", async () => {
+    const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
+    const revokedRes = await post(revoked.app, 31);
+    expect(revokedRes.status).toBe(401);
+    expect(revokedRes.body.error).toBe(AGENT_ERROR.revoked);
+    expect(revoked.deps.confirmReferredRequest).not.toHaveBeenCalled();
+
+    const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - HOUR) }) });
+    expect((await post(expired.app, 31)).status).toBe(401);
+    expect(expired.deps.confirmReferredRequest).not.toHaveBeenCalled();
+
+    const paused = makeApp({ paused: true });
+    const pausedRes = await post(paused.app, 31);
+    expect(pausedRes.status).toBe(403);
+    expect(pausedRes.body.error).toBe(AGENT_ERROR.paused);
+    expect(paused.deps.confirmReferredRequest).not.toHaveBeenCalled();
+  });
+
+  it("refuses a call over the per-grant cap with 429 and never reaches the store", async () => {
+    resetAgentCallWindowsForTest();
+    const { app, deps } = makeApp();
+    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await post(app, 31)).status).toBe(200);
+    const over = await post(app, 31);
+    expect(over.status).toBe(429);
+    expect(over.body.error).toBe(AGENT_ERROR.rateLimited);
+    expect(deps.confirmReferredRequest).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
+  });
+
+  it("answers 503 with a plain error and records a failure when the store is unavailable or unwired", async () => {
+    const down = makeApp({ confirmReferredRequest: vi.fn(async () => { throw new Error("Database unavailable"); }) });
+    const res = await post(down.app, 31);
+    expect(res.status).toBe(503);
+    expect(res.body.error).toMatch(/unavailable right now/i);
+    expect(down.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "failure", detail: "request 31" }));
+
+    const unwired = makeApp({ confirmReferredRequest: false });
+    expect((await post(unwired.app, 31)).status).toBe(503);
+  });
+
+  it("records only the request id and the confirmed/replayed booleans in the audit detail", async () => {
+    const { app, deps } = makeApp();
+    await post(app, 31);
+    expect(deps.recordEvent.mock.calls.map(call => call[0].detail)).toEqual(["request 31 confirmed=true replayed=false"]);
+    expect(JSON.stringify(deps.recordEvent.mock.calls)).not.toMatch(/Priya|Sharma|wipro|email/i);
+  });
+});
+
 describe("GET /api/agent/v1/requests/:requestId/pre-accept-question (D-443, D-627)", () => {
   const get = (app: express.Express, id: string | number = 31, key = KEY) =>
     request(app).get(`/api/agent/v1/requests/${id}/pre-accept-question`).set("Authorization", `Bearer ${key}`);
@@ -731,5 +911,306 @@ describe("POST /api/agent/v1/requests/:requestId/pre-accept-question/reply (D-44
 
     const unwired = makeApp({ replyClarification: false });
     expect((await post(unwired.app, 31)).status).toBe(503);
+  });
+});
+
+describe("POST /api/agent/v1/requests/:requestId/progress (D-443, D-635)", () => {
+  const post = (app: express.Express, id: string | number = 31, body: Record<string, unknown> = { status: "interview" }, key = KEY) =>
+    request(app).post(`/api/agent/v1/requests/${id}/progress`).set("Authorization", `Bearer ${key}`).send(body);
+
+  it("records a later milestone on the grant owner's own request through the person-owned function", async () => {
+    const { app, deps } = makeApp();
+    const res = await post(app, 31);
+    expect(res.status).toBe(200);
+    expect(deps.recordProgress).toHaveBeenCalledTimes(1);
+    expect(deps.recordProgress).toHaveBeenCalledWith(7, { requestId: 31, status: "interview", referenceId: null });
+    // The strict view keeps only the progress fields; internal ids/company/role are stripped.
+    expect(res.body).toEqual({ progress: { status: "interview", revision: 3, replayed: false, changed: true } });
+    expect(JSON.stringify(res.body)).not.toMatch(/jobSeekerId|companyDomain|roleTitle|wipro|Senior Designer/i);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 7, grantId: 1, agentName: "hunt-bot", action: "agent.progress", outcome: "success", detail: "request 31 interview",
+    }));
+  });
+
+  it("passes a reference id only with intro_made", async () => {
+    const { app, deps } = makeApp({ recordProgress: vi.fn(async () => ({ status: "intro_made", revision: 2, replayed: false, changed: true, jobSeekerId: 7, companyDomain: "wipro.com", roleTitle: "Senior Designer" })) });
+    const res = await post(app, 31, { status: "intro_made", referenceId: "  REF-42  " });
+    expect(res.status).toBe(200);
+    expect(deps.recordProgress).toHaveBeenCalledWith(7, { requestId: 31, status: "intro_made", referenceId: "REF-42" });
+    expect(deps.recordEvent.mock.calls.map(call => call[0].detail)).toEqual(["request 31 intro_made"]);
+    expect(JSON.stringify(deps.recordEvent.mock.calls)).not.toContain("REF-42");
+  });
+
+  it("answers a replay as replayed true, changed false", async () => {
+    const { app, deps } = makeApp({ recordProgress: vi.fn(async () => ({ status: "interview", revision: 3, replayed: true, changed: false })) });
+    const res = await post(app, 31);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ progress: { status: "interview", revision: 3, replayed: true, changed: false } });
+    expect(deps.recordProgress).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers 409 with the store's currentState for an earlier or same milestone", async () => {
+    const conflict = Object.assign(new Error("Choose a later real progress milestone"), { currentState: { status: "interview", revision: 2 } });
+    const { app, deps } = makeApp({ recordProgress: vi.fn(async () => { throw conflict; }) });
+    const res = await post(app, 31, { status: "offer" });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "Choose a later real progress milestone", currentState: { status: "interview", revision: 2 } });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.progress", outcome: "denied" }));
+  });
+
+  it("refuses invalid status, a non-integer request id or a reference id on a non-intro_made milestone with 400", async () => {
+    const { app, deps } = makeApp();
+    for (const body of [{ status: "hired" }, {}, { status: "interview", referenceId: "REF-1" }, { status: "offer", referenceId: "REF-1" }]) {
+      const res = await post(app, 31, body);
+      expect(res.status).toBe(400);
+      expect([ "Choose a real referral progress milestone", "Use up to 40 letters, numbers, spaces or . _ / # - for the reference ID" ]).toContain(res.body.error);
+    }
+    for (const id of ["abc", "0", "-1", "1.5", "7e2", "01"]) {
+      expect((await post(app, id)).status, id).toBe(400);
+    }
+    expect(deps.recordProgress).not.toHaveBeenCalled();
+  });
+
+  it("answers the store's refusal for an unaccepted or foreign request with 403", async () => {
+    const unaccepted = makeApp({ recordProgress: vi.fn(async () => { throw new Error("Conversation is only available after the referral is accepted"); }) });
+    const first = await post(unaccepted.app, 31);
+    expect(first.status).toBe(403);
+    expect(first.body.error).toBe("Conversation is only available after the referral is accepted");
+    expect(unaccepted.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.progress", outcome: "denied" }));
+
+    const foreign = makeApp({ recordProgress: vi.fn(async () => { throw new Error("This conversation is not available to you"); }) });
+    const second = await post(foreign.app, 31);
+    expect(second.status).toBe(403);
+    expect(second.body.error).toBe("This conversation is not available to you");
+  });
+
+  it("requires the send scope and never calls the store without it", async () => {
+    const recordProgress = vi.fn();
+    const { app, deps } = makeApp({ grant: grantFor({ canSend: false }), recordProgress });
+    const res = await post(app, 31);
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe(AGENT_ERROR.progressScope);
+    expect(recordProgress).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.progress", outcome: "denied" }));
+  });
+
+  it("refuses a blocked pair with the neutral 404 and a block-check failure with 503, never calling the store", async () => {
+    const blocked = makeApp({ blockedIds: [31] });
+    const res = await post(blocked.app, 31);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "This private request is not available" });
+    expect(blocked.deps.recordProgress).not.toHaveBeenCalled();
+    expect(blocked.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.progress", outcome: "denied" }));
+
+    const unavailable = makeApp({ blockCheckError: true });
+    const down = await post(unavailable.app, 31);
+    expect(down.status).toBe(503);
+    expect(unavailable.deps.recordProgress).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 while the agent switch is off, before identity or store work", async () => {
+    const { app, deps } = makeApp({ enabled: false });
+    const res = await post(app, 31);
+    expect(res.status).toBe(404);
+    expect(deps.recordProgress).not.toHaveBeenCalled();
+  });
+
+  it("refuses revoked, expired and paused grants and a call over the per-grant cap", async () => {
+    const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
+    expect((await post(revoked.app, 31)).status).toBe(401);
+    expect(revoked.deps.recordProgress).not.toHaveBeenCalled();
+
+    const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - HOUR) }) });
+    expect((await post(expired.app, 31)).status).toBe(401);
+    expect(expired.deps.recordProgress).not.toHaveBeenCalled();
+
+    const paused = makeApp({ paused: true });
+    expect((await post(paused.app, 31)).status).toBe(403);
+    expect(paused.deps.recordProgress).not.toHaveBeenCalled();
+
+    resetAgentCallWindowsForTest();
+    const capped = makeApp();
+    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await post(capped.app, 31)).status).toBe(200);
+    const over = await post(capped.app, 31);
+    expect(over.status).toBe(429);
+    expect(capped.deps.recordProgress).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
+  });
+
+  it("answers 503 when the store is unavailable or unwired and records a failure", async () => {
+    const down = makeApp({ recordProgress: vi.fn(async () => { throw new Error("Database unavailable"); }) });
+    const res = await post(down.app, 31);
+    expect(res.status).toBe(503);
+    expect(res.body.error).toMatch(/unavailable right now/i);
+    expect(down.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.progress", outcome: "failure", detail: "request 31 interview" }));
+
+    const unwired = makeApp({ recordProgress: false });
+    expect((await post(unwired.app, 31)).status).toBe(503);
+  });
+});
+
+// ---- AGENT-ACT-share-link (D-443 (2), D-725): the waiting request's public share link ----
+describe("AGENT-ACT-share-link: waiting-request share link through the agent API", () => {
+  const base = "/api/agent/v1/requests/31/share-link";
+  const createBody = { operationId: SHARE_OPERATION, publicationDigest: SHARE_DIGEST };
+  const get = (app: express.Express, path: string) => request(app).get(path).set("Authorization", `Bearer ${KEY}`);
+  const post = (app: express.Express, path: string, body: unknown = {}) => request(app).post(path).set("Authorization", `Bearer ${KEY}`).send(body);
+
+  it("previews, creates, reads and revokes the grant owner's own waiting request share link", async () => {
+    const { app, deps, shareLinks } = makeApp();
+    const preview = await get(app, `${base}/preview`);
+    expect(preview.status).toBe(200);
+    expect(preview.body).toEqual(sharePreviewFixture);
+    expect(shareLinks!.preview).toHaveBeenCalledTimes(1);
+    expect(shareLinks!.preview).toHaveBeenCalledWith({ userId: 7, requestId: 31 });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "success", detail: "request 31" }));
+
+    const created = await post(app, base, createBody);
+    expect(created.status).toBe(201);
+    expect(created.body).toEqual(shareCreatedFixture);
+    expect(shareLinks!.create).toHaveBeenCalledTimes(1);
+    expect(shareLinks!.create).toHaveBeenCalledWith({ userId: 7, requestId: 31, ...createBody });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "success", detail: "request 31" }));
+
+    const metadata = await get(app, base);
+    expect(metadata.status).toBe(200);
+    expect(metadata.body).toEqual(shareMetadataFixture);
+    expect(shareLinks!.metadata).toHaveBeenCalledWith({ userId: 7, requestId: 31 });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_read", outcome: "success", detail: "request 31" }));
+
+    const revoked = await post(app, `${base}/revoke`, {});
+    expect(revoked.status).toBe(200);
+    expect(revoked.body).toEqual({ revoked: true });
+    expect(shareLinks!.revoke).toHaveBeenCalledWith({ userId: 7, requestId: 31 });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_revoke", outcome: "success", detail: "request 31" }));
+
+    // Audit detail carries only the request id: never the token, URL, company, role or note.
+    expect(JSON.stringify(deps.recordEvent.mock.calls)).not.toMatch(/request-share|Wipro|Senior Designer|Anyone at/i);
+  });
+
+  it("returns already_created on an idempotent retry without creating a second link", async () => {
+    const create = vi.fn(async () => ({ state: "already_created" as const, expiresAt: SHARE_EXPIRES }));
+    const { app, deps, shareLinks } = makeApp({ shareLinks: { create } });
+    const res = await post(app, base, createBody);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ state: "already_created", expiresAt: SHARE_EXPIRES });
+    expect(shareLinks!.create).toHaveBeenCalledTimes(1);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "success", detail: "request 31" }));
+  });
+
+  it("needs the send scope to create or revoke, while any live grant may preview and read metadata", async () => {
+    const { app, deps, shareLinks } = makeApp({ grant: grantFor({ canSend: false }) });
+    expect((await get(app, `${base}/preview`)).status).toBe(200);
+    expect((await get(app, base)).status).toBe(200);
+    const created = await post(app, base, createBody);
+    expect(created.status).toBe(403);
+    expect(created.body).toEqual({ error: AGENT_ERROR.shareLinkScope });
+    expect(shareLinks!.create).not.toHaveBeenCalled();
+    const revoked = await post(app, `${base}/revoke`, {});
+    expect(revoked.status).toBe(403);
+    expect(revoked.body).toEqual({ error: AGENT_ERROR.shareLinkScope });
+    expect(shareLinks!.revoke).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "denied", detail: AGENT_ERROR.shareLinkScope }));
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_revoke", outcome: "denied", detail: AGENT_ERROR.shareLinkScope }));
+  });
+
+  it("answers 404 not_available for another account's request", async () => {
+    const notOwned = () => vi.fn(async () => { throw new RequestShareStoreError({ error: "not_available" }); });
+    const preview = notOwned();
+    const { app, deps, shareLinks } = makeApp({ shareLinks: { preview, metadata: notOwned(), create: notOwned(), revoke: notOwned() } });
+    for (const res of [await get(app, `${base}/preview`), await get(app, base), await post(app, base, createBody), await post(app, `${base}/revoke`, {})]) {
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual({ error: "not_available" });
+    }
+    expect(shareLinks!.preview).toHaveBeenCalledTimes(1);
+    expect(preview).toHaveBeenCalledWith({ userId: 7, requestId: 31 });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "denied", detail: "request 31" }));
+  });
+
+  it("answers 400 invalid_input for a malformed body or request id without touching the store", async () => {
+    const { app, deps, shareLinks } = makeApp();
+    const badCreate = await post(app, base, { operationId: SHARE_OPERATION });
+    expect(badCreate.status).toBe(400);
+    expect(badCreate.body).toEqual({ error: "invalid_input" });
+    const badRevoke = await post(app, `${base}/revoke`, { extra: true });
+    expect(badRevoke.status).toBe(400);
+    expect(badRevoke.body).toEqual({ error: "invalid_input" });
+    const badId = await post(app, "/api/agent/v1/requests/abc/share-link", createBody);
+    expect(badId.status).toBe(400);
+    const badIdPreview = await get(app, "/api/agent/v1/requests/0/share-link/preview");
+    expect(badIdPreview.status).toBe(400);
+    expect(shareLinks!.create).not.toHaveBeenCalled();
+    expect(shareLinks!.revoke).not.toHaveBeenCalled();
+    expect(shareLinks!.preview).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "denied" }));
+  });
+
+  it("answers 429 weekly_link_cap with Retry-After", async () => {
+    const nextSlotAt = "2026-11-24T10:00:00.000Z";
+    const capped = vi.fn(async () => { throw new RequestShareStoreError({ error: "weekly_link_cap", nextSlotAt }); });
+    const { app, deps } = makeApp({ shareLinks: { create: capped } });
+    const res = await post(app, base, createBody);
+    expect(res.status).toBe(429);
+    expect(res.headers["retry-after"]).toBe("3600");
+    expect(res.body).toEqual({ error: "weekly_link_cap", nextSlotAt });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_create", outcome: "denied", detail: "request 31" }));
+  });
+
+  it("refuses revoked, expired and paused grants and a call over the per-grant cap", async () => {
+    const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
+    const revokedRes = await get(revoked.app, `${base}/preview`);
+    expect(revokedRes.status).toBe(401);
+    expect(revokedRes.body.error).toBe(AGENT_ERROR.revoked);
+    expect(revoked.shareLinks!.preview).not.toHaveBeenCalled();
+
+    const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - HOUR) }) });
+    expect((await get(expired.app, `${base}/preview`)).status).toBe(401);
+    expect(expired.shareLinks!.preview).not.toHaveBeenCalled();
+
+    const paused = makeApp({ paused: true });
+    const pausedRes = await get(paused.app, `${base}/preview`);
+    expect(pausedRes.status).toBe(403);
+    expect(pausedRes.body.error).toBe(AGENT_ERROR.paused);
+    expect(paused.shareLinks!.preview).not.toHaveBeenCalled();
+
+    resetAgentCallWindowsForTest();
+    const limited = makeApp();
+    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await get(limited.app, `${base}/preview`)).status).toBe(200);
+    const over = await get(limited.app, `${base}/preview`);
+    expect(over.status).toBe(429);
+    expect(over.body.error).toBe(AGENT_ERROR.rateLimited);
+    expect(limited.shareLinks!.preview).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
+  });
+
+  it("answers 404 while the agent switch or request sharing is off, before identity or store work", async () => {
+    const agentOff = makeApp({ enabled: false });
+    expect((await get(agentOff.app, `${base}/preview`)).status).toBe(404);
+    expect((await post(agentOff.app, base, createBody)).status).toBe(404);
+    expect(agentOff.shareLinks!.preview).not.toHaveBeenCalled();
+    expect(agentOff.store.findGrantByKeyHash).not.toHaveBeenCalled();
+
+    const sharingOff = makeApp({ sharingEnabled: false });
+    expect((await get(sharingOff.app, `${base}/preview`)).status).toBe(404);
+    expect((await get(sharingOff.app, base)).status).toBe(404);
+    expect((await post(sharingOff.app, base, createBody)).status).toBe(404);
+    expect((await post(sharingOff.app, `${base}/revoke`, {})).status).toBe(404);
+    expect(sharingOff.shareLinks!.preview).not.toHaveBeenCalled();
+    expect(sharingOff.shareLinks!.create).not.toHaveBeenCalled();
+    expect(sharingOff.store.findGrantByKeyHash).not.toHaveBeenCalled();
+    expect(sharingOff.deps.recordEvent).not.toHaveBeenCalled();
+  });
+
+  it("answers 503 temporarily_unavailable when the store is unwired or unavailable and records a failure", async () => {
+    const unwired = makeApp({ shareLinks: false });
+    const unwiredRes = await get(unwired.app, `${base}/preview`);
+    expect(unwiredRes.status).toBe(503);
+    expect(unwiredRes.body).toEqual({ error: "temporarily_unavailable" });
+    expect(unwired.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "failure", detail: "request 31" }));
+
+    const downPreview = vi.fn(async () => { throw new RequestShareStoreError({ error: "temporarily_unavailable" }); });
+    const down = makeApp({ shareLinks: { preview: downPreview } });
+    const downRes = await get(down.app, `${base}/preview`);
+    expect(downRes.status).toBe(503);
+    expect(downRes.body).toEqual({ error: "temporarily_unavailable" });
+    expect(down.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.share_link_preview", outcome: "failure", detail: "request 31" }));
   });
 });

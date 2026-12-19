@@ -22,7 +22,7 @@ function isWebLink(value: string): boolean {
   }
 }
 
-export function useCompanyJobs(slug: string, filters: CompanyJobsFilters, online: boolean) {
+export function useCompanyJobs(slug: string, filters: CompanyJobsFilters, online: boolean, enabled = true) {
   return useInfiniteQuery({
     queryKey: ["company-jobs", slug, filters.location, filters.level, filters.function],
     initialPageParam: "",
@@ -46,7 +46,7 @@ export function useCompanyJobs(slug: string, filters: CompanyJobsFilters, online
     getNextPageParam: page => page.nextCursor || undefined,
     // Keep facets while a new filter loads, never render placeholder jobs as its result.
     placeholderData: keepPreviousData,
-    enabled: Boolean(slug) && online,
+    enabled: Boolean(slug) && online && enabled,
     staleTime: 60_000,
     retry: false,
   });

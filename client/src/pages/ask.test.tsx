@@ -208,7 +208,7 @@ describe("Ask composer page (goal, W2)", () => {
     expect(JSON.parse(call[1].body)).toMatchObject({ opportunityId: 91, companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer" });
   });
 
-  it("sends the live contract: idempotency key, composed note, setup resume, and the sent state with See my asks", async () => {
+  it("sends the live contract: idempotency key, composed note, setup resume, and the sent state with See my referrals", async () => {
     const fetchMock = stub();
     renderPage();
     fillLink();
@@ -216,10 +216,10 @@ describe("Ask composer page (goal, W2)", () => {
     await screen.findByTestId("goal-verified-mark");
     fireEvent.click(screen.getByRole("button", { name: "Send referral request" }));
     const status = await screen.findByRole("status");
-    expect(within(status).getByRole("heading", { name: "Ask sent to Wipro." })).toBeTruthy();
+    expect(within(status).getByRole("heading", { name: "Referral request sent to Wipro." })).toBeTruthy();
     expect(within(status).getByTestId("goal-status").textContent).toContain("Waiting");
     expect(within(status).getByText(/It reached verified wipro\.com employees\./)).toBeTruthy();
-    expect(within(status).getByRole("link", { name: "See my asks" }).getAttribute("href")).toBe("/requests");
+    expect(within(status).getByRole("link", { name: "See my referrals" }).getAttribute("href")).toBe("/requests");
     expect(within(status).getByRole("link", { name: "Ask another company" }).getAttribute("href")).toBe("/explore");
     const call = posts(fetchMock as never)[0] as unknown as [string, { headers: Record<string, string>; body: string }];
     expect(call[1].headers["Idempotency-Key"]).toMatch(/^[\x21-\x7E]{16,64}$/);

@@ -11,6 +11,7 @@ import type { SearchJobHit, SearchResponse } from "@shared/search";
 import { UNIVERSAL_SEARCH_DEBOUNCE_MS, fetchUniversalSearch, isUniversalSearchInvalid, useUniversalSearch } from "./universalSearch";
 import { UniversalSearchResults } from "./UniversalSearchResults";
 import type { UniversalSearchState } from "./universalSearch";
+import { jsonResponse, resultJob, resultPage } from "@/pages/jobs/jobsResults.fixtures";
 
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { reachResolutionInputSchema } from "@shared/reach";
@@ -78,6 +79,7 @@ const renderResults = (ui: React.ReactElement) => {
 };
 
 beforeEach(() => {
+  window.history.replaceState({}, "", "/");
   reach.enabled = false;
   reach.search = "";
   reach.go.mockReset();
@@ -85,7 +87,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState({}, "", "/"); });
 
 describe("fetchUniversalSearch", () => {
   it("parses the route's strict answer", async () => {
@@ -112,6 +114,16 @@ describe("fetchUniversalSearch", () => {
   it("refuses a shape the route would not send", async () => {
     stub(200, { ...answer(), jobs: [{ ...job(), applyUrl: "not a url" }] });
     await expect(fetchUniversalSearch("x")).rejects.toThrow();
+  });
+
+  it("marks locDefault=1 only for the connection's country default (D-514, BUG-2671)", async () => {
+    const fetchMock = stub(200, answer());
+    await fetchUniversalSearch("Engineer in Bengaluru", "United States", "off", undefined, true);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1&locDefault=1");
+    await fetchUniversalSearch("Engineer in Bengaluru", "United States");
+    expect(String(fetchMock.mock.calls[1]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1");
+    await fetchUniversalSearch("Engineer in Bengaluru", "", "off", undefined, true);
+    expect(String(fetchMock.mock.calls[2]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru");
   });
 });
 
@@ -151,10 +163,24 @@ describe("useUniversalSearch", () => {
     expect(result.current.status).toBe("idle");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("reports the place the server ranked when a typed place won over the connection default (D-514, BUG-2671)", async () => {
+    const fetchMock = stub(200, answer({
+      query: "Engineer in Bengaluru",
+      jobs: [job({ title: "Engineering Manager", locations: ["Bengaluru"], locationMatch: true })],
+      locationResult: { location: "Bengaluru", state: "matched" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("Engineer in Bengaluru", true, "United States", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1&locDefault=1");
+    expect(result.current.location).toBe("United States");
+    expect(result.current.rankedLocation).toBe("Bengaluru");
+    expect(result.current.noMatch).toBe(false);
+  });
 });
 
 describe("UniversalSearchResults", () => {
-  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions">> = {}) => ({
+  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation">> = {}) => ({
     status: "ready" as const, query: "product designer", kind: "job-title" as const,
     suggestions: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" as const, noMatch: false,
     retry: () => undefined, ...over,
@@ -199,6 +225,67 @@ describe("UniversalSearchResults", () => {
     unmount();
     renderResults(<UniversalSearchResults state={ready({ jobs: many.slice(0, 19) })} onOpenJobLink={vi.fn()} />);
     expect(screen.queryByRole("link", { name: /See all jobs/ })).toBeNull();
+  });
+
+  it("shows numbered pages and Next for a full first page, ranked with the chosen place first (#3396 follow-up)", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 120, nextOffset: 50 });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "London" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    const nav = await screen.findByRole("navigation", { name: "Job results pages" });
+    expect(within(nav).getByRole("button", { name: "Next page" })).toBeTruthy();
+    expect(within(nav).getByRole("button", { name: "Page 3" })).toBeTruthy();
+    expect(screen.getByText("120")).toBeTruthy();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=London&offset=0");
+    fireEvent.click(within(nav).getByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=London&offset=50"));
+  });
+
+  it("keeps the D-441 location split and truthful count in the paged results (D-728)", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({
+      jobs: [resultJob(1, { locations: ["Bengaluru"], locationMatch: true }), resultJob(2, { locations: ["London"], locationMatch: false })],
+      total: 11565, locationTotal: 505, nextOffset: null,
+    });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "India" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    expect(await screen.findByRole("list", { name: "Matching jobs in India" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Matching jobs in other locations" })).toBeTruthy();
+    expect(screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"))).toBe("505 in India · 11,565 across all locations");
+  });
+
+  it("says the in-location jobs are not on this page on a later paged result (D-750)", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({
+      jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1, { locations: ["London"], locationMatch: false })),
+      total: 11565, locationTotal: 507, nextOffset: null,
+    });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", "/explore?q=product+designer&location=India&page=12");
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "India" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    const notice = await screen.findByTestId("universal-search-no-location-jobs");
+    expect(notice.textContent).toBe("No more jobs in India on this page. Here are jobs in other locations.");
+    expect(notice.textContent).not.toContain("No matching jobs in India right now");
+    expect(screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"))).toBe("507 in India · 11,565 across all locations");
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=India&offset=550");
   });
 
   it("says a request goes to the company's employees as they join when it has none (D-439)", () => {
@@ -294,6 +381,16 @@ describe("UniversalSearchResults", () => {
     expect(screen.getByRole("region", { name: "Search results" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Alert me to new matching jobs" })).toBeTruthy();
     expect(container.textContent).toContain("Saves “product designer”.");
+  });
+
+  it("labels matching jobs with the place the server ranked while the alert keeps the saved place (BUG-2671)", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "Engineer in Bengaluru", location: "United States", rankedLocation: "Bengaluru",
+        jobs: [job({ title: "Engineering Manager", locations: ["Bengaluru"], locationMatch: true })] })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in Bengaluru" })).getByText("Engineering Manager")).toBeTruthy();
+    expect(screen.getByText(/Saves “Engineer in Bengaluru” in United States\./)).toBeTruthy();
   });
 });
 
@@ -438,5 +535,25 @@ describe("Explore resolved-company reach actions", () => {
     await screen.findByRole("textbox", { name: "Job link" });
     expect(recorded(fetchMock)).toEqual([]);
     expect(reach.go).not.toHaveBeenCalled();
+  });
+
+  it("closing the Ask drawer removes only company and keeps q, location and page in the address (D-720)", async () => {
+    reach.search = "?q=product+designer&location=London&page=2&company=wipro";
+    window.history.replaceState({}, "", "/explore?q=product+designer&location=London&page=2&company=wipro");
+    exploreFetch(answer());
+    renderExplore();
+    await screen.findByRole("textbox", { name: "Job link" });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2", { replace: true }));
+  });
+
+  it("opening a result from a paged search keeps q, location and page and adds only company (D-720)", async () => {
+    reach.search = "?q=product+designer&location=London&page=2";
+    window.history.replaceState({}, "", "/explore?q=product+designer&location=London&page=2");
+    exploreFetch(answer({ jobs: [posting] }));
+    renderExplore();
+    const results = await screen.findByTestId("universal-search-results");
+    fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
+    expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2&company=wipro", { replace: true });
   });
 });

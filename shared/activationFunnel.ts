@@ -92,20 +92,30 @@ const STEP_LABELS: Readonly<Record<ActivationFunnelStepKey, string>> = {
 
 const MEASURED_STEPS: ReadonlySet<ActivationFunnelStepKey> = new Set<ActivationFunnelStepKey>(["sign_in", "request_sent", "seen_by_referrer", "accepted", "referred"]);
 const SIGN_IN_ACTION_SET: ReadonlySet<string> = new Set(ACTIVATION_SIGN_IN_ACTIONS);
+/**
+ * D-644: older auth rows have no `plane` metadata. Only actions that are seeker-only by construction
+ * count without a plane; work-email code is referrer-only, and password/passkey sign-ins are shared
+ * by both planes so they are never guessed.
+ */
+const LEGACY_SEEKER_ONLY_SIGN_IN_ACTIONS: ReadonlySet<string> = new Set([
+  "auth.social_sign_in",
+  "auth.seeker_email_code",
+  "auth.password_sign_up",
+]);
 const ACCEPTED_STATUSES: ReadonlySet<string> = new Set(["approved", "intro_made", "interview", "offer"]);
 
 function timeOf(value: Date | string): number {
   return value instanceof Date ? value.getTime() : Date.parse(value);
 }
 
-function parseMetadata(raw: string | null): { reason?: string; emailKey?: string; maskedEmail?: string } | null {
+function parseMetadata(raw: string | null): { reason?: string; emailKey?: string; maskedEmail?: string; plane?: string } | null {
   if (!raw) return null;
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null) return null;
     const record = value as Record<string, unknown>;
     const text = (field: string) => (typeof record[field] === "string" && (record[field] as string).trim() ? (record[field] as string) : undefined);
-    return { reason: text("reason"), emailKey: text("emailKey"), maskedEmail: text("maskedEmail") };
+    return { reason: text("reason"), emailKey: text("emailKey"), maskedEmail: text("maskedEmail"), plane: text("plane") };
   } catch {
     return null;
   }
@@ -133,14 +143,23 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   const requests = input.requests.filter(row => row.jobSeekerId !== input.sandboxSeekerId && inWindow(row.createdAt));
   const requestIds = new Set(requests.map(row => row.id));
 
-  // Sign-in: distinct people from successful auth events in the window. An event with no account
-  // and no hashed/masked email is its own person and is never merged with another anonymous event.
+  // Sign-in: distinct seeker-plane people from successful auth events in the window (D-644). An event
+  // with no account and no hashed/masked email is its own person and is never merged with another
+  // anonymous event.
   const people = new Set<string>();
   input.authEvents.forEach((event, index) => {
     if (event.outcome !== "success" || !SIGN_IN_ACTION_SET.has(event.action) || !inWindow(event.createdAt)) return;
     const meta = parseMetadata(event.metadata);
     // A seeker email code with reason "check_email" is the send, not the verify (server/signInCodeFunnel.ts).
     if (event.action === "auth.seeker_email_code" && meta?.reason === "check_email") return;
+    // D-644: this is the seeker activation funnel. A recorded plane must be "seeker"; referrer, admin
+    // and reviewer sign-ins never count, and a legacy row without a plane counts only when the action
+    // is seeker-only by construction.
+    if (meta?.plane !== undefined) {
+      if (meta.plane !== "seeker") return;
+    } else if (!LEGACY_SEEKER_ONLY_SIGN_IN_ACTIONS.has(event.action)) {
+      return;
+    }
     const key = event.actorUserId != null
       ? `user:${event.actorUserId}`
       : meta?.emailKey
