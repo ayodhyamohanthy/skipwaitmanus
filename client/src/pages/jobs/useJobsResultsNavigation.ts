@@ -32,8 +32,8 @@ export function useJobsResultsNavigation() {
   }, [state]);
   return {
     ...state,
-    // A filter or sort change resets to numbered page 1 (D-612).
-    filter: (filters: JobsResultsFilters, replace = false) => { modalEntry.current = null; writeUrl(buildJobsResultsSearch(filters), replace); },
+    // A filter or sort change resets to numbered page 1 (D-612); the default-location update passes the page to keep (issue #3449).
+    filter: (filters: JobsResultsFilters, replace = false, page = 1) => { modalEntry.current = null; writeUrl(buildJobsResultsSearch(filters, null, page), replace); },
     select: (id: number, phone: boolean) => {
       const next = buildJobsResultsSearch(state.filters, id, state.page);
       if (phone && next !== search) modalEntry.current = next;
