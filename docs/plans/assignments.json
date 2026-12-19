@@ -25374,8 +25374,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
-      "syncedTo": "D-702",
-      "status": "todo",
+      "syncedTo": "D-707",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -25391,7 +25391,7 @@
         "docs/plans/ATS-employer-submit.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Found by the ATS-EMPLOYER-release composed proof (2026-12-19, design/goal-ui/captures/ats-employer-release/PROOF.md): after a Greenhouse 429 before any write the receipt is reconcile_pending/rate_limited as designed, but the next send calls claimSubmission (which clears errorCode) before dispatchGreenhouse checks claimed.errorCode === rate_limited, so the safe-retry branch never matches and the retry answers reconcile_pending/provider_unavailable instead of retrying POST /v3/candidates. Safety holds: no second candidate is ever posted. Fix: carry the submitted row's errorCode (or previous state) into the dispatch check so a rate_limited pre-write retry runs the create afresh; add a service test for 429 -> retry -> sent with exactly one candidate create and keep the ambiguous 5xx path non-duplicating; add a Greenhouse reconcile test with a stored candidate id; re-run the proof (design/goal-ui/captures/ats-employer-release/proof.mjs) with the 429 retry assertion restored. No schema, migration, route, price, money, login or legal change.",
+      "note": "DONE — ATS-EMPLOYER-429-retry (D-179, D-553, D-614): Found by the ATS-EMPLOYER-release composed proof (2026-12-19, design/goal-ui/captures/ats-employer-release/PROOF.md): after a Greenhouse 429 before any write the receipt is reconcile_pending/rate_limited as designed, but the next send calls claimSubmission (which clears errorCode) before dispatchGreenhouse checks claimed.errorCode === rate_limited, so the safe-retry branch never matches and the retry answers reconcile_pending/provider_unavailable instead of retrying POST /v3/candidates. Safety holds: no second candidate is ever posted. Fix: carry the submitted row's errorCode (or previous state) into the dispatch check so a rate_limited pre-write retry runs the create afresh; add a service test for 429 -> retry -> sent with exactly one candidate create and keep the ambiguous 5xx path non-duplicating; add a Greenhouse reconcile test with a stored candidate id; re-run the proof (design/goal-ui/captures/ats-employer-release/proof.mjs) with the 429 retry assertion restored. No schema, migration, route, price, money, login or legal change.",
       "priority": "P0",
       "priorityBy": "D-614"
     },
