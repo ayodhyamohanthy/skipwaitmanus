@@ -12,6 +12,18 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Express, Request, Response } from "express";
 import { rateLimit } from "express-rate-limit";
+import { z } from "zod";
+import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
+import {
+  OPEN_TO_REFERRALS_ENABLED,
+  openReferralDecisionInputSchema,
+  openReferralDecisionResultSchema,
+  openReferralSeekerInboxSchema,
+  type OpenReferralDecisionInput,
+  type OpenReferralDecisionResult,
+  type OpenReferralSeekerInbox,
+} from "../shared/openToReferrals";
+import { OpenReferralInterestError } from "./openToReferralsInterest";
 import {
   AGENT_DAILY_CALL_CAP,
   AGENT_ERROR,
@@ -120,6 +132,18 @@ export type SeekerAgentRouteDeps = {
    * notification rules. Optional so older callers fail honestly (503) until wired.
    */
   withdrawRequest?: (userId: number, requestId: number) => Promise<{ withdrawn: boolean; requestId: number; status: string }>;
+  /**
+   * D-443 (2), D-629 (AGENT-ACT-interests): the same "Interested in you" inbox,
+   * banded quote and store `decide` the person's open-referral routes use, always
+   * scoped by the grant owner's user id. Optional so an older caller answers 503
+   * until wired; `enabled` defaults to OPEN_TO_REFERRALS_ENABLED.
+   */
+  openReferralInterests?: {
+    enabled?: () => boolean;
+    inbox: (userId: number) => Promise<OpenReferralSeekerInbox>;
+    quote: (userId: number, catalogJobId: number) => Promise<BandedAskQuote>;
+    decide: (userId: number, interestRef: string, input: OpenReferralDecisionInput) => Promise<OpenReferralDecisionResult>;
+  };
   /** SKIPPY-6: one in-app notice, plus at most one email a day with a direct link (D-060). */
   notifySendRequest: (input: { userId: number; agentName: string; approvalId: number; companyName: string; cost: number; origin: string }) => Promise<void>;
   /** Optional override for testing auto-send approval execution. Defaults to decideAssistantApprovalWithAgentSend. */
@@ -326,6 +350,168 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "failure", detail: `request ${requestId}` });
       return unavailable();
+    }
+  });
+
+  // ---- D-443 (2), D-629 (AGENT-ACT-interests): the "Interested in you" inbox ----
+  // Same strict inbox, banded quote and `decide` store the person's own routes call,
+  // always scoped by the grant owner's user id. No referrer identity, no foreign
+  // interests, no second creator; accept needs `send` + the grant's auto-send opt-in
+  // and stays inside the grant's existing limits. Off means 404 before identity.
+  const openReferralsOn = () => deps.openReferralInterests?.enabled?.() ?? OPEN_TO_REFERRALS_ENABLED;
+  const interestLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const interestRefOf = (req: Request): string | null => {
+    const parsed = z.uuid().safeParse(req.params.interestRef);
+    return parsed.success ? parsed.data : null;
+  };
+  const interestError = (res: Response, error: unknown): Response => {
+    if (error instanceof OpenReferralInterestError) {
+      if (error.code === "not_found") return noStore(res).status(404).json({ code: error.code, error: error.message });
+      if (error.code === "insufficient_credits") return noStore(res).status(402).json({ code: error.code, error: error.message });
+      if (error.code === "identity_unavailable") return noStore(res).status(403).json({ code: error.code, error: error.message });
+      if (error.code === "storage_unavailable") return noStore(res).status(503).json({ code: error.code, error: error.message || AGENT_ERROR.interestUnavailable });
+      return noStore(res).status(409).json({ code: error.code, error: error.message, ...(error.currentCost ? { currentCost: error.currentCost } : {}) });
+    }
+    return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+  };
+
+  app.get("/api/agent/v1/interests", interestLimit, async (req, res) => {
+    if (!deps.enabled() || !openReferralsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.interests");
+    if (!grant) return;
+    if (!deps.openReferralInterests) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interests", outcome: "failure" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    }
+    try {
+      const inbox = openReferralSeekerInboxSchema.parse(await deps.openReferralInterests.inbox(grant.userId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interests", outcome: "success" });
+      return noStore(res).json(inbox);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interests", outcome: "failure" });
+      return interestError(res, error);
+    }
+  });
+
+  app.get("/api/agent/v1/interests/:interestRef/quote", interestLimit, async (req, res) => {
+    if (!deps.enabled() || !openReferralsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.interest_quote");
+    if (!grant) return;
+    const ref = interestRefOf(req);
+    if (!ref) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_quote", outcome: "denied", detail: "invalid interest reference" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.interestNotFound });
+    }
+    if (!deps.openReferralInterests) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_quote", outcome: "failure", detail: `interest ${ref}` });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    }
+    try {
+      const inbox = openReferralSeekerInboxSchema.parse(await deps.openReferralInterests.inbox(grant.userId));
+      const interest = inbox.interests.find(item => item.interestRef === ref);
+      if (!interest) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_quote", outcome: "denied", detail: `interest ${ref}` });
+        return noStore(res).status(404).json({ error: AGENT_ERROR.interestNotFound });
+      }
+      if (interest.state !== "open") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_quote", outcome: "denied", detail: `interest ${ref}` });
+        return noStore(res).status(409).json({ code: "interest_closed", error: AGENT_ERROR.interestClosed });
+      }
+      const quote = bandedAskQuoteSchema.parse(await deps.openReferralInterests.quote(grant.userId, interest.targetRole.catalogJobId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_quote", outcome: "success", detail: `interest ${ref}` });
+      return noStore(res).json(quote);
+    } catch (error) {
+      if (error instanceof OpenReferralInterestError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_quote", outcome: error.code === "storage_unavailable" ? "failure" : "denied", detail: `interest ${ref}` });
+        return interestError(res, error);
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_quote", outcome: "failure", detail: `interest ${ref}` });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    }
+  });
+
+  app.post("/api/agent/v1/interests/:interestRef/decision", interestLimit, async (req, res) => {
+    if (!deps.enabled() || !openReferralsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.interest_decision");
+    if (!grant) return;
+    const ref = interestRefOf(req);
+    if (!ref) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_decision", outcome: "denied", detail: "invalid interest reference" });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.interestNotFound });
+    }
+    const parsed = openReferralDecisionInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.interest_decision", outcome: "denied", detail: "invalid decision" });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check your choices and try again." });
+    }
+    const input = parsed.data;
+    const action = input.decision === "accept" ? "agent.interest_accepted" : "agent.interest_declined";
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.interestScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.interestScope });
+    }
+    if (!deps.openReferralInterests) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `interest ${ref}` });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    }
+    const interests = deps.openReferralInterests;
+    if (input.decision === "accept") {
+      // Accepting spends a referral: only inside an opted-in auto-send grant and the
+      // grant's existing per-ask, day/week credit and daily request limits.
+      if (!(grant.autoSend && autoSendOn())) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.interestAutoSend });
+        return noStore(res).status(403).json({ error: AGENT_ERROR.interestAutoSend, code: "auto_send_required" });
+      }
+      try {
+        const inbox = openReferralSeekerInboxSchema.parse(await interests.inbox(grant.userId));
+        const interest = inbox.interests.find(item => item.interestRef === ref);
+        if (!interest) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `interest ${ref}` });
+          return noStore(res).status(404).json({ error: AGENT_ERROR.interestNotFound });
+        }
+        if (interest.state !== "open") {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `interest ${ref}` });
+          return noStore(res).status(409).json({ code: "interest_closed", error: AGENT_ERROR.interestClosed });
+        }
+        const quote = await interests.quote(grant.userId, interest.targetRole.catalogJobId);
+        const cost = Number(quote.cost ?? 0);
+        if (cost > grant.maxCreditsPerAsk) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: `cost ${cost} > per-ask limit ${grant.maxCreditsPerAsk}` });
+          return noStore(res).status(400).json({ error: AGENT_ERROR.creditLimit, cost, limit: grant.maxCreditsPerAsk });
+        }
+        const [asksToday, creditsDay, creditsWeek] = await Promise.all([
+          deps.store.countDraftsSince(grant.id, new Date(nowMs() - DAY_MS)),
+          deps.store.sumDraftCreditsSince(grant.id, new Date(nowMs() - DAY_MS)),
+          deps.store.sumDraftCreditsSince(grant.id, new Date(nowMs() - 7 * DAY_MS)),
+        ]);
+        if (asksToday >= grant.maxAsksPerDay) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.askLimit });
+          return noStore(res).status(429).json({ error: AGENT_ERROR.askLimit, limit: grant.maxAsksPerDay });
+        }
+        if (creditsDay + cost > grant.maxCreditsPerDay || creditsWeek + cost > grant.maxCreditsPerWeek) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "over daily/weekly credit limit" });
+          return noStore(res).status(429).json({ error: AGENT_ERROR.creditLimit });
+        }
+      } catch (error) {
+        if (error instanceof OpenReferralInterestError) {
+          event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: error.code === "storage_unavailable" ? "failure" : "denied", detail: `interest ${ref}` });
+          return interestError(res, error);
+        }
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `interest ${ref}` });
+        return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+      }
+    }
+    try {
+      // The same store `decide` the person's own route calls: creator, quote,
+      // price-change, expiry, shortfall, conflict and replay rules stay single-sourced.
+      const result = openReferralDecisionResultSchema.parse(await interests.decide(grant.userId, ref, input));
+      const detail = result.state === "accepted" ? `interest ${ref} request ${result.requestId}` : `interest ${ref}`;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      return noStore(res).status(200).json(result);
+    } catch (error) {
+      const denied = error instanceof OpenReferralInterestError && error.code !== "storage_unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: denied ? "denied" : "failure", detail: `interest ${ref}` });
+      return interestError(res, error);
     }
   });
 
