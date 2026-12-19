@@ -230,6 +230,13 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     expect(plan.write.map(row => row.title)).toEqual(["Last copy"]);
   });
 
+  it("D-761: rewrites a stored row over the 20-location contract when the board returns its clamped list", () => {
+    const places = Array.from({ length: 23 }, (_, index) => `Place ${index + 1}`);
+    const plan = planCatalogPublication([stored(1, { locations: JSON.stringify(places) })], [job(1, "Role 1", { locations: places.slice(0, 20) })]);
+    expect(plan.write.map(row => row.externalId)).toEqual(["1"]);
+    expect(plan.write[0]?.locations).toEqual(places.slice(0, 20));
+  });
+
   it("never closes a row that is already closed, and closes nothing when the board returns every open job", () => {
     const closedAt = new Date("2026-11-30T00:00:00Z");
     expect(planCatalogPublication([stored(1, { closedAt }), stored(2)], [job(2)]).closeIds).toEqual([]);
@@ -421,6 +428,20 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
     const emptyStore = await createDrizzleCatalogSyncStore();
     expect(await emptyStore.applyFetch(source, { notModified: true }, NOW)).toEqual({ applied: true, closed: 0, count: 2 });
     expect(empty.rows(catalogJobs)).toEqual([]);
+  });
+
+  it("D-761: clamps an oversized stored row on a 304 even when rawLocation yields no new places", async () => {
+    const places = Array.from({ length: 23 }, (_, index) => `Place ${index + 1}`);
+    const oversized = storedJob(1, { rawLocation: null, locations: JSON.stringify(places), dedupeKey: "old-key" });
+    const fixture = fixtureWith([oversized]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    await store.applyFetch(source, { notModified: true }, NOW);
+    const row = fixture.rows(catalogJobs).find(entry => entry.id === 1001);
+    expect(row?.locations).toBe(JSON.stringify(places.slice(0, 20)));
+    expect(row?.dedupeKey).toBe(computeJobDedupeKey({
+      companyId: 3, title: "Role 1", locations: places.slice(0, 20), rawLocation: null, applyUrl: "https://careers.example.test/jobs/1",
+    }));
   });
 
   it("keeps office-derived places when rawLocation names only a work mode and still refreshes the mode", async () => {
