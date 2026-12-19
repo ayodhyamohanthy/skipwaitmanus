@@ -1021,6 +1021,26 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       />
     : null;
 
+  // D-626: the evidence block's sign-in button keeps the seeker's draft before sending them to seeker sign-in,
+  // exactly like the signed-out Send button does; nothing is fetched for past employers while signed out.
+  const signInToAddEvidence = () => {
+    const saved = saveAskPrefill({
+      companySlug: company?.slug ?? null,
+      discoveredCompany: discoveredCompany ?? undefined,
+      targetRoleUrl: jobUrl,
+      note: composeWhyMe(reasons),
+      opportunityId: postSelection?.opportunityId,
+      ...draftPrefillFields(resumeDoc),
+    });
+    if (discoveredCompany && !saved) {
+      const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
+      setSendError(message);
+      announceSendProblem(message);
+      return;
+    }
+    goToSeekerSignIn(discoveredCompany ? "/ask" : askSignInReturnTo(window.location.pathname, window.location.search, postSelection, { companyDoor: options?.companyDoor === true }));
+  };
+
   return {
     signedIn: Boolean(isSignedIn),
     url,
@@ -1093,7 +1113,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       toggle: toggleWork,
     },
     evidence: {
-      state: !online ? "offline" : verifiedEmployers.isPending ? "loading" : verifiedEmployers.isError ? "failed" : "ready",
+      state: !online ? "offline" : isLoaded && !isSignedIn ? "signed-out" : verifiedEmployers.isPending ? "loading" : verifiedEmployers.isError ? "failed" : "ready",
       employers: verifiedEmployers.data ?? [],
       selected: selectedPastEmployers,
       aiConsent: aiBriefConsent,
@@ -1101,6 +1121,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       toggleEmployer: togglePastEmployer,
       setAiConsent: setAiBriefConsent,
       reload: () => { void verifiedEmployers.refetch(); },
+      signIn: signInToAddEvidence,
     },
     postSelection,
     postRules: postRuleList,
