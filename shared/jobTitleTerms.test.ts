@@ -7,6 +7,7 @@ import {
   jobTitleTermPattern,
   normalizeTitleText,
   rankJobTitleWithSynonyms,
+  stripRoleAtConnector,
 } from "./jobTitleTerms";
 
 describe("shared/jobTitleTerms (P0-title-search, D-500)", () => {
@@ -366,5 +367,44 @@ describe("SEARCH-tech-skill-queries (D-775): technical skill terms stay distinct
     expect(rank("Senior Product Manager", "sr pm")).toBe(3);
     expect(rank("Frontend Engineer, Link", "stripe frontend engineer", "Stripe")).toBe(3);
     expect(rank("Complaints Analyst III", "coin analyst", "Coinbase")).toBeUndefined();
+  });
+});
+
+describe("SEARCH-role-at-company (D-790): the connector at between a role and a company", () => {
+  const rank = (title: string, query: string, companyName?: string) => rankJobTitleWithSynonyms(title, [], query, companyName);
+
+  it("treats a standalone at between a role word and a company as a separator", () => {
+    expect(stripRoleAtConnector("engineer at stripe")).toBe("engineer stripe");
+    expect(stripRoleAtConnector("designer at stripe")).toBe("designer stripe");
+    expect(stripRoleAtConnector("software engineer at google")).toBe("software engineer google");
+    expect(stripRoleAtConnector("Engineer at Stripe")).toBe("Engineer Stripe");
+    expect(buildJobTitleTermPlans("engineer at stripe").map(plan => plan.map(group => group.typed))).toEqual([[["engineer"], ["stripe"]]]);
+    expect(buildJobTitleTermGroups("designer at stripe").map(group => group[0])).toEqual(["designer", "stripe"]);
+  });
+
+  it("ranks the company's role jobs the same as the query without at", () => {
+    expect(rank("Senior Engineer, Payments", "engineer at stripe", "Stripe")).toBe(3);
+    expect(rank("Product Designer", "designer at stripe", "Stripe")).toBe(3);
+    expect(rank("Software Engineer", "software engineer at google", "Google")).toBe(3);
+    expect(rank("Senior Engineer, Payments", "engineer at stripe", "Stripe")).toBe(rank("Senior Engineer, Payments", "engineer stripe", "Stripe"));
+  });
+
+  it("keeps the whole-query phrase first when a title literally contains at", () => {
+    expect(rank("Engineer at Stripe", "engineer at stripe")).toBe(0);
+    expect(rank("Senior Engineer at Stripe", "engineer at stripe")).toBe(2);
+    expect(rank("Engineer at Stripe", "engineer at stripe")).toBeLessThan(rank("Senior Engineer, Payments", "engineer at stripe", "Stripe")!);
+  });
+
+  it("never strips at when it is part of a company's own name or no role word is present", () => {
+    expect(stripRoleAtConnector("AT&T engineer")).toBe("AT&T engineer");
+    expect(stripRoleAtConnector("engineer at AT&T")).toBe("engineer AT&T");
+    expect(stripRoleAtConnector("jobs at stripe")).toBe("jobs at stripe");
+    expect(stripRoleAtConnector("careers at stripe")).toBe("careers at stripe");
+    expect(stripRoleAtConnector("at stripe")).toBe("at stripe");
+    expect(stripRoleAtConnector("engineer at")).toBe("engineer at");
+    expect(stripRoleAtConnector("engineer stripe")).toBe("engineer stripe");
+    expect(stripRoleAtConnector("engineer in bengaluru")).toBe("engineer in bengaluru");
+    expect(stripRoleAtConnector("remote data analyst")).toBe("remote data analyst");
+    expect(stripRoleAtConnector("engineer jobs")).toBe("engineer jobs");
   });
 });
