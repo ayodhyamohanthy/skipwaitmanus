@@ -182,6 +182,16 @@ describe("crawlable landing and public snapshots", () => {
     expect(developers.markup).not.toContain("drafts referral requests and tracks replies");
   });
 
+  // COPY-credit-words-pages (D-173, D-180, D-787): the /employer no-JS snapshot uses referral words,
+  // never "credit(s)", and keeps its links and the "Employers never buy referrals" truth.
+  it("keeps the /employer snapshot in referral words, never credits", () => {
+    const employer = publicSnapshots().find(snapshot => snapshot.route === "/employer")!;
+    expect(employer.markup).not.toMatch(/\bcredits?\b/i);
+    expect(employer.markup).toContain("Employers never buy referrals");
+    expect(employer.markup).toContain("unlock anonymized opt-in talent, and manage a self-serve promotion budget");
+    for (const link of ["/employer", "/jobs", "/pricing", "/contact"]) expect(employer.markup).toContain(`href="${link}"`);
+  });
+
   // HELP-plan-carryover-truth (D-443): an agent reading /help without JavaScript reads every answer,
   // not only the first. The first stays open and unchanged (the page's largest paint); the rest sit
   // in closed <details>, as the page's own accordion shows them, so the first paint does not grow.
