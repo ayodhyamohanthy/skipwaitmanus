@@ -1,4 +1,4 @@
-# PERF-jobs-cold: three pushed cold-path fixes for `/jobs` and the company page are not on the queue (D-750)
+# PERF-jobs-cold: three pushed cold-path fixes for `/jobs` and the company page are not on the queue (D-751)
 
 | Field | Value |
 |---|---|
@@ -6,7 +6,7 @@
 | Lane / branch | `perf-jobs-cold` / `agent/queue/perf-jobs-cold` |
 | Tracked issues | #3585 and #3586 (open, 19 Dec 2026) |
 | Pushed PRs | #3594 (`perf-company-jobs-single-fetch`), #3595 (`perf-first-paint-deferrals`), #3600 (`perf-edge-cache-jobs`) — open, no queue row on main |
-| Checked | main `58ced65d4`, D-750 |
+| Checked | main `58ced65d4`, D-751 |
 
 ## Why
 
@@ -25,7 +25,7 @@ Signed out at 390 on 19 Dec 2026, the first load is slow for measured, localized
   reaches the container (3.5 s cold, about 0.9 s warm).
 
 Three open product PRs carry the measured fixes with red-first tests, but no queue row or
-packet on main names them (D-750):
+packet on main names them (D-751):
 
 - **#3594** — `useCompanyJobs` gains an `enabled` flag and `CompanyJobs` holds the first fetch
   while the defaulted-location lookup is still out, bounded by that lookup's timeout; new
@@ -83,10 +83,10 @@ Owns: `functions/api/[[path]].ts`, `server/edgeJobsCache.test.ts`,
 ## Sources
 
 - Issues #3585 and #3586 (open, 19 Dec 2026); PRs #3594, #3595, #3600.
-- D-750; D-589 (API latency, the container cold start); D-018, D-026, D-085, D-200, D-409, D-437.
+- D-751; D-589 (API latency, the container cold start); D-018, D-026, D-085, D-200, D-409, D-437.
 
 ## Status
 
-- 19 Dec 2026: registered by CEO review D-750 (Claude Code · 8972) under D-200; docs-only
+- 19 Dec 2026: registered by CEO review D-751 (Claude Code · 8972) under D-200; docs-only
   carrier. The fixes already sit on the three open PRs; this row is their queue order,
   landing and live proof.
