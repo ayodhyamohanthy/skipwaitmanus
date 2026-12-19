@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-profile` / `agent/queue/agent-act-profile` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `80057a8a4` (live API `7a3c6408f`, 2026-12-19), D-763 |
+| Checked | main `80057a8a4` (live API `7a3c6408f`, 2026-12-19), D-764 |
 
 ## Why
 
@@ -132,4 +132,4 @@ visibility and the public `/api/p/:handle` page stay as they are.
 
 ## Status
 
-- AGENT-ACT-profile: todo — registered by CEO review D-763 (agent readiness focus, D-443); no implementation yet.
+- AGENT-ACT-profile: todo — registered by CEO review D-764 (agent readiness focus, D-443); no implementation yet.
