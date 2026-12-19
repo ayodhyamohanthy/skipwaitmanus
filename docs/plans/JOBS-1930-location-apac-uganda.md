@@ -81,3 +81,4 @@ money, login, identity, privacy, legal, matching, ranking, filter or API-shape c
 ## Status
 
 - JOBS-1930-location-apac-uganda: registered — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-19 — row registered by D-741 (CEO review); live facets show `Apac, Northern Region, Uganda` 36 from `APAC` labels and bare region codes `AMER` 117, `EMEA` 38, `NAMER` 5, `S.AMER` 1; parser/resolver normalization, tests and live readback pending.
+- JOBS-1930-location-apac-uganda: in progress — Kimi k3.1 pro · 4000 — 2026-12-19 — branch agent/queue/jobs-1930-location-apac-uganda — D-741: red-first parser and resolver tests, then drop bare region codes in `parseGreenhouseLocation` and stop `parseLocation` resolving them to the town Apac, Uganda.
