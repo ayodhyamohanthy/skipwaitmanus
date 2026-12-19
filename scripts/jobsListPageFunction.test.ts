@@ -14,8 +14,8 @@ const job = (id: number) => ({
 });
 const results = (changes: Partial<JobsResultsResponse> = {}): JobsResultsResponse => ({ jobs: [job(1)], total: 5000, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null, ...changes });
 
-type Answer = Response | "throw" | Error;
-function context(search: string, options: { shell?: Response | "throw"; method?: string; api?: Answer | Answer[] | ((url: string, call: number) => Answer) } = {}) {
+type Answer = Response | "throw" | Error | Promise<Response>;
+function context(search: string, options: { shell?: Response | "throw" | Promise<Response>; method?: string; api?: Answer | Answer[] | ((url: string, call: number) => Answer) } = {}) {
   const next = vi.fn(async () => new Response(LANDING, { status: 200, headers: { "content-type": "text/html" } }));
   const assets = vi.fn(async () => {
     if (options.shell === "throw") throw new Error("no assets");
@@ -175,6 +175,92 @@ describe("functions/jobs (numbered pages)", () => {
     expect(html).toContain("Platform Engineer 101");
     expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
     expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
+  });
+
+  it("streams the /jobs shell before the API answers and injects the whole no-JS list in a later chunk", async () => {
+    let resolveApi!: (value: Response) => void;
+    const apiPromise = new Promise<Response>(resolve => { resolveApi = resolve; });
+    const { ctx, next, fetchMock } = context("", { api: () => apiPromise });
+    const response = await run(ctx);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/html");
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
+    expect(response.headers.get("cache-control")).toBe("public, max-age=30");
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    const first = await reader.read();
+    const firstText = decoder.decode(first.value, { stream: true });
+    expect(firstText).toContain("<title>Browse roles worth a referral — skipwait.me</title>");
+    expect(firstText).toContain('<link rel="canonical" href="https://skipwait.me/jobs" />');
+    expect(firstText.endsWith('<div id="root">')).toBe(true);
+    expect(firstText).not.toContain("Platform Engineer 1");
+    expect(firstText).not.toContain("Job results");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    resolveApi(new Response(JSON.stringify(results({ jobs: [job(1), job(2)], total: 5000 })), { status: 200 }));
+    let rest = "";
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      rest += decoder.decode(chunk.value, { stream: true });
+    }
+    rest += decoder.decode();
+    const html = firstText + rest;
+    expect(html).toContain(`<a href="${jobPath(job(1))}">Platform Engineer 1</a>`);
+    expect(html).toContain(`<a href="${jobPath(job(2))}">Platform Engineer 2</a>`);
+    expect(html).toContain("<strong>5,000</strong> jobs match this search.");
+    expect(html).toContain('aria-label="Page 1" aria-current="page"');
+    expect(html).toContain('aria-label="Page 100"');
+    expect(html).toContain('data-skipwait-jsonld="jobs-list"');
+    expect(html).toContain("</div>");
+    expect(html).toContain("</body></html>");
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("closes the streamed shell without a list when the API fails after the shell is sent", async () => {
+    let resolveApi!: (value: Response) => void;
+    const apiPromise = new Promise<Response>(resolve => { resolveApi = resolve; });
+    const { ctx, next } = context("", { api: () => apiPromise });
+    const response = await run(ctx);
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    const first = await reader.read();
+    const firstText = decoder.decode(first.value, { stream: true });
+    expect(firstText).toContain('<div id="root">');
+    resolveApi(new Response("none", { status: 404 }));
+    let rest = "";
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      rest += decoder.decode(chunk.value, { stream: true });
+    }
+    rest += decoder.decode();
+    const html = firstText + rest;
+    expect(html).toContain("</div></body></html>");
+    expect(html).not.toContain("Platform Engineer 1");
+    expect(html).not.toContain("Job results");
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("falls back when the page-1 shell is unreadable or the API fails before the shell is ready", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = context("", { shell: "throw" });
+    const brokenResponse = await run(broken.ctx);
+    expect(brokenResponse.headers.get("x-skipwait-snapshot-fallback")).toBe("1");
+    expect(broken.next).toHaveBeenCalledTimes(1);
+    expect(await brokenResponse.text()).toBe(LANDING);
+
+    let resolveShell!: (value: Response) => void;
+    const shellPromise = new Promise<Response>(resolve => { resolveShell = resolve; });
+    const earlyFailure = context("", { shell: shellPromise, api: () => new Response("none", { status: 404 }) });
+    const pending = run(earlyFailure.ctx);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    resolveShell(new Response(SHELL, { status: 200 }));
+    const failedResponse = await pending;
+    expect(failedResponse.headers.get("x-skipwait-snapshot-fallback")).toBe("1");
+    expect(failedResponse.headers.get("cache-control")).toBe("no-store");
+    expect(earlyFailure.next).toHaveBeenCalledTimes(1);
+    expect(await failedResponse.text()).toBe(LANDING);
   });
 
   it("marks a real fallback with the fallback header and no-store after a 4xx, an invalid 200, a failed retry or a broken shell", async () => {
