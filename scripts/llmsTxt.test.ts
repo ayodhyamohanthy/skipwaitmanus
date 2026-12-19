@@ -176,6 +176,19 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("never acts as a referrer");
   });
 
+  it("documents the agent share-link routes on the grant REST surface and their scope and rules (D-443, D-725)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/share-link"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/share-link/preview`");
+    expect(line).toContain("`/requests/<id>/share-link`");
+    expect(line).toContain("`/requests/<id>/share-link/revoke`");
+    expect(line).toContain("any live grant may preview and read the owner metadata");
+    expect(line).toContain("creating or revoking the link needs the `send` scope");
+    expect(line).toContain("same eligibility, weekly cap, idempotency and revocation rules as the person's own share link");
+    expect(line).toContain("public link shows only the company and role");
+    expect(line).toContain("never the seeker's name, resume or note");
+  });
+
   it("documents the live public location lookup and its explicit failure responses (D-443, D-628)", () => {
     const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
     expect(locationRead).toBeDefined();

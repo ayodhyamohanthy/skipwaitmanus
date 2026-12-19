@@ -10,6 +10,8 @@ import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuesti
 import { readReferralOutcomes, writeReferralOutcome } from "./referralOutcomeStore";
 import { getSeekerJobAlertsStore } from "./seekerJobAlertsStore";
 import { ALERTS_DIGEST_ENABLED } from "../shared/seekerJobAlerts";
+import { createRequestShareStore, RequestShareStoreError } from "./requestShareStore";
+import { REQUEST_SHARING_ENABLED } from "../shared/requestSharing";
 import { bandedAskQuoteSchema } from "../shared/acceptedAskCost";
 import { createOpenReferralInterestStore, OpenReferralInterestError, type OpenReferralInterestDatabase } from "./openToReferralsInterest";
 import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
@@ -212,7 +214,12 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds"> {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "shareLinks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds"> {
+  const requireRequestShareStore = async () => {
+    const database = await getDb();
+    if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
+    return createRequestShareStore(database);
+  };
   const interestStore = async () => {
     const database = await getDb();
     if (!database) return null;
@@ -302,6 +309,19 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       create: async (userId: number, input: unknown) => (await getSeekerJobAlertsStore()).create(userId, input),
       setPaused: async (userId: number, alertId: number, input: unknown) => (await getSeekerJobAlertsStore()).setPaused(userId, alertId, input),
       remove: async (userId: number, alertId: number) => (await getSeekerJobAlertsStore()).remove(userId, alertId),
+    },
+    /**
+     * D-443 (2), D-725 (AGENT-ACT-share-link): the person's own waiting-request
+     * share-link store (`createRequestShareStore(db)`), always on the grant
+     * owner's user id; eligibility, weekly cap, idempotency and revocation stay
+     * single-sourced in the store.
+     */
+    shareLinks: {
+      enabled: () => REQUEST_SHARING_ENABLED,
+      preview: async input => (await requireRequestShareStore()).preview(input),
+      metadata: async input => (await requireRequestShareStore()).metadata(input),
+      create: async input => (await requireRequestShareStore()).create(input),
+      revoke: async input => (await requireRequestShareStore()).revoke(input),
     },
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a
