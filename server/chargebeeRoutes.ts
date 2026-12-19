@@ -15,6 +15,7 @@ import type { RetiredPlanAlertInput } from "./errorAlerting";
 import { recordWebhookUnauthorized } from "./webhookAuthAlarm";
 import { registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
 import type { GroupPaymentWebhookInput, GroupPaymentWebhookOutcome } from "./groupPlanPayments";
+import { defaultDemoTestWebhookDeps, registerDemoTestBillingWebhookRoute } from "./demoTestBillingWebhook";
 
 export type ChargebeeIdentity = { account: { id: number; email?: string | null; name?: string | null }; primaryEmail?: { emailAddress?: string | null } | null };
 
@@ -25,11 +26,12 @@ type Deps = {
   recordActivity?: (input: { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number; metadata?: Record<string, string | number | boolean | null | undefined> }) => Promise<void>;
   createCheckout?: typeof createChargebeeCheckout;
   createPaymentIntent: (input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: TokenRole; tokenCount: number; amount: number; currency: string }) => Promise<unknown>;
-  fulfillPayment: (input: { eventId: string; hostedPageId?: string; invoiceId?: string; passThruContent?: string; amount: number; currency: string }) => Promise<unknown>;
+  fulfillPayment: (input: { eventId: string; hostedPageId?: string; invoiceId?: string; passThruContent?: string; amount: number; currency: string; site?: "test" | "live" }) => Promise<unknown>;
   createSubscriptionIntent?: (input: { hostedPageId: string; checkoutIntentId: string; userId: number; role: TokenRole; plan: BillablePlanId; itemPriceId: string; amount: number; currency: "INR" | "USD"; billingPeriod?: BillingPeriod; kind?: "new" | "change" }) => Promise<unknown>;
   /** Kit checkout (a 30/90-day pass, Keep warm yearly, a credit pack): availability and provider calls. */
   kitCheckout?: KitCheckoutDeps;
-  applySubscriptionEvent?: (input: NonNullable<ReturnType<typeof parseSubscriptionEvent>>) => Promise<unknown>;
+  /** `site` lets the demo TEST webhook apply a TEST-site event through the same handler (D-393). */
+  applySubscriptionEvent?: (input: NonNullable<ReturnType<typeof parseSubscriptionEvent>> & { site?: "test" | "live" }) => Promise<unknown>;
   recordSubscriptionPaymentEvidence?: (input: { eventId: string; subscriptionId: string; occurredAt?: Date }) => Promise<unknown>;
   getUserSubscription?: (userId: number, role: TokenRole) => Promise<{ subscriptionId: string; status: string; currentTermEnd?: Date } | undefined>;
   markSubscriptionNonRenewing?: (userId: number, role: TokenRole, subscriptionId: string, currentTermEnd?: Date) => Promise<unknown>;
@@ -44,7 +46,7 @@ type Deps = {
   retrieveHostedPage?: typeof retrieveChargebeeHostedPage;
   getCreditSummary?: (userId: number, role: TokenRole) => Promise<unknown>;
   alertPaymentReview?: (input: { paymentId: number; reason: string; expectedAmount: number; expectedCurrency: string; paidAmount: number; paidCurrency: string }) => Promise<unknown>;
-  applyPaymentRefund?: (input: { eventId: string; invoiceId?: string; refundAmount?: number; currency?: string }) => Promise<{ status: string; paymentId?: number; reason?: string }>;
+  applyPaymentRefund?: (input: { eventId: string; invoiceId?: string; refundAmount?: number; currency?: string; site?: "test" | "live" }) => Promise<{ status: string; paymentId?: number; reason?: string }>;
   alertPaymentRefund?: (input: { eventId: string; invoiceId?: string; paymentId?: number; reason: string; refundAmount?: number; currency?: string }) => Promise<unknown>;
   alertUnmatchedPayment?: (input: { eventId: string; invoiceId?: string; hostedPageId?: string; reason: string; paidAmount: number; paidCurrency: string }) => Promise<unknown>;
   /** Durable receipt for a provider gift event (D-067: receipts only; a claimed gift is parked as plan_retired). */
@@ -94,6 +96,15 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
   const record = (input: Parameters<NonNullable<typeof deps.recordActivity>>[0]) => { void deps.recordActivity?.(input).catch(() => undefined); };
   // Always registered, so a switched-off route answers 409 not_on_sale rather than falling through.
   registerBandedCheckoutRoutes(app, { ...deps.banded, resolveIdentity: deps.resolveIdentity, recordActivity: deps.recordActivity });
+  // QA-demo-test-billing-parts (D-393): the TEST-site webhook exists only while the demo switch is on.
+  // It reuses the same parsers and applies TEST grants through the handlers this server already wired.
+  registerDemoTestBillingWebhookRoute(app, {
+    ...defaultDemoTestWebhookDeps,
+    applySubscription: async input => deps.applySubscriptionEvent ? (await deps.applySubscriptionEvent(input)) as { status?: string; reason?: string } | undefined : { status: "ignored", reason: "subscription_unwired" },
+    fulfillPayment: async input => (await deps.fulfillPayment(input)) as { status?: string; reason?: string } | undefined,
+    applyRefund: async input => deps.applyPaymentRefund ? await deps.applyPaymentRefund(input) : { status: "unmatched", reason: "refund_unwired" },
+    recordActivity: deps.recordActivity,
+  });
   // D-055: referrers never pay (shared/referrerPurchases.ts, switched off, not deleted).
   // Answered before any availability probe, provider call or intent row.
   const refuseReferrerPurchase = (res: Response, actorUserId: number, action: "billing.credit_checkout_refused" | "billing.subscription_checkout_refused") => {

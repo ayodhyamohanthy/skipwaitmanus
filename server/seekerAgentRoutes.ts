@@ -24,6 +24,9 @@ import {
   type OpenReferralSeekerInbox,
 } from "../shared/openToReferrals";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
+import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
+import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
+import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import {
   AGENT_DAILY_CALL_CAP,
   AGENT_ERROR,
@@ -40,7 +43,18 @@ import {
   type AgentScope,
   type AgentSendRequestView,
   type AgentWithdrawResultView,
+  type AgentConversationMessageView,
+  type AgentConversationView,
+  type AgentConversationSendResultView,
+  agentConfirmReferredResultSchema,
+  type AgentConfirmReferredResultView,
+  agentBlockCreateResultSchema,
+  agentBlockListSchema,
+  agentBlockRemoveResultSchema,
+  agentProgressResultSchema,
   agentWithdrawResultSchema,
+  agentConversationViewSchema,
+  agentConversationSendResultSchema,
   createAgentGrantInputSchema,
   agentDraftInputSchema,
   setAgentAutoSendInputSchema,
@@ -53,7 +67,9 @@ import type { PublicCompany } from "../shared/companies";
 import { AgentSendRefusal, decideAssistantApprovalWithAgentSend, type AgentSendApprovalDeps } from "./agentSendApproval";
 import { agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
 import { AgentPaymentError, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
-import { AskReconfirmError, getDb } from "./db";
+import { flagMoneyRequestMessages, isGuardedMoneyRequest } from "./chatMoneyGuard";
+import { setRetryAfter } from "./retryAfter";
+import { AskReconfirmError, getDb, ReferralConversationConflictError } from "./db";
 import { askReconfirmResponseSchema, type AskReconfirmResponse } from "../shared/askReconfirm";
 import {
   PRE_ACCEPT_QUESTION_ENABLED, PRE_ACCEPT_QUESTION_ERRORS, preAcceptQuestionErrorSchema,
@@ -61,6 +77,31 @@ import {
   type PreAcceptQuestionErrorCode, type PreAcceptQuestionReply,
 } from "../shared/preAcceptQuestion";
 import type { PreAcceptQuestionMutationStoreResult, PreAcceptQuestionReadStoreResult } from "./preAcceptQuestionStore";
+import {
+  REFERRAL_OUTCOMES_ENABLED, referralOutcomeErrorSchema, referralOutcomeStateSchema,
+  referralOutcomeWriteResultSchema, referralOutcomeWriteSchema,
+  type ReferralOutcomeError, type ReferralOutcomeWrite,
+} from "../shared/referralOutcomes";
+import type { ReferralOutcomeReadStoreResult, ReferralOutcomeWriteStoreResult } from "./referralOutcomeStore";
+import {
+  ALERTS_DIGEST_ENABLED,
+  savedJobAlertDeleteResponseSchema,
+  savedJobAlertInputSchema,
+  savedJobAlertListResponseSchema,
+  savedJobAlertPauseInputSchema,
+  savedJobAlertResponseSchema,
+  type SavedJobAlert,
+} from "../shared/seekerJobAlerts";
+import { SeekerJobAlertsStoreError } from "./seekerJobAlertsStore";
+import {
+  REQUEST_SHARING_ENABLED,
+  requestShareCreateInputSchema,
+  requestShareRevokeInputSchema,
+  type RequestShareCreateResponse,
+  type RequestShareOwnerMetadata,
+  type RequestSharePreview,
+} from "../shared/requestSharing";
+import { requestShareFailure } from "./requestSharing";
 
 export type GrantRow = {
   id: number;
@@ -140,12 +181,33 @@ export type SeekerAgentRouteDeps = {
    */
   withdrawRequest?: (userId: number, requestId: number) => Promise<{ withdrawn: boolean; requestId: number; status: string }>;
   /**
+   * D-443 (2), D-634 (AGENT-ACT-conversation): the grant owner's own accepted
+   * referral conversation, through the same store functions, block check and
+   * 30-per-hour sender limit the person's own routes use. Optional so an older
+   * caller answers 503 honestly until wired.
+   */
+  listReferralConversation?: (userId: number, requestId: number) => Promise<Array<{ id: number; body: string; createdAt: Date; isMine: boolean }>>;
+  getApprovedReferralProgressStatus?: (userId: number, requestId: number) => Promise<{ status: string; referenceId?: string | null }>;
+  sendReferralConversationMessage?: (userId: number, requestId: number, body: string, idempotencyKey: string) => Promise<{ id: number; createdAt: Date; replayed: boolean }>;
+  countRecentMessagesBySender?: (userId: number, since: Date) => Promise<number>;
+  getBlockedReferralRequestIds?: (userId: number, requestIds: number[]) => Promise<Set<number>>;
+  /**
    * D-443 (2), D-627: the person's own reconfirm transaction
    * (`reconfirmWaitingAsk(userId, requestId)` in server/db.ts), so an agent
    * confirms its held request on the exact same ownership, awaiting-state,
    * idempotency and delivery rules. Optional so older callers fail honestly (503).
    */
   reconfirmRequest?: (userId: number, requestId: number) => Promise<AskReconfirmResponse>;
+  /**
+   * D-443 (2), D-630 (AGENT-ACT-confirm-referred): the person's own confirm-referred
+   * transaction (`confirmReferredBySeekerForUser(userId, requestId, nowMs)` in
+   * server/db.ts), so an agent confirms the referral email on the exact same ownership,
+   * accepted-state, idempotency, `intro_made` transition, notification and 5-day
+   * Referred clock rules. Optional so older callers answer 503 until wired.
+   */
+  confirmReferredRequest?: (userId: number, requestId: number) => Promise<{ confirmed: boolean; replayed?: boolean }>;
+  /** D-630: defaults to the live REFERRED_DEADLINE_ENABLED rollback switch. */
+  referredDeadlineEnabled?: () => boolean;
   /**
    * D-443 (2), D-627: the person's own clarification read
    * (`readPreAcceptQuestion`), scoped to the grant owner; the store keeps every
@@ -171,6 +233,76 @@ export type SeekerAgentRouteDeps = {
     inbox: (userId: number) => Promise<OpenReferralSeekerInbox>;
     quote: (userId: number, catalogJobId: number) => Promise<BandedAskQuote>;
     decide: (userId: number, interestRef: string, input: OpenReferralDecisionInput) => Promise<OpenReferralDecisionResult>;
+  };
+  /**
+   * D-443 (2), D-640 (AGENT-ACT-job-alerts): the person's own saved job-search
+   * store (`getSeekerJobAlertsStore()`), scoped by the grant owner's user id.
+   * Optional so an older caller answers 503 until wired; `enabled` defaults to
+   * ALERTS_DIGEST_ENABLED.
+   */
+  jobAlerts?: {
+    enabled?: () => boolean;
+    list: (userId: number) => Promise<SavedJobAlert[]>;
+    create: (userId: number, input: unknown) => Promise<{ alert: SavedJobAlert; replayed: boolean }>;
+    setPaused: (userId: number, alertId: number, input: unknown) => Promise<SavedJobAlert>;
+    remove: (userId: number, alertId: number) => Promise<{ deleted: true; id: number }>;
+  };
+  /**
+   * D-443 (2), D-725 (AGENT-ACT-share-link): the person's own waiting-request
+   * share-link store (`preview`, `metadata`, `create`, `revoke`), always on the
+   * grant owner's user id. Optional so an older caller answers 503 until wired;
+   * `enabled` defaults to REQUEST_SHARING_ENABLED.
+   */
+  shareLinks?: {
+    enabled?: () => boolean;
+    preview: (input: { userId: number; requestId: number }) => Promise<RequestSharePreview>;
+    metadata: (input: { userId: number; requestId: number }) => Promise<RequestShareOwnerMetadata>;
+    create: (input: { userId: number; requestId: number; operationId: string; publicationDigest: string }) => Promise<RequestShareCreateResponse>;
+    revoke: (input: { userId: number; requestId: number }) => Promise<{ revoked: boolean }>;
+  };
+  /**
+   * D-443 (2), D-635 (AGENT-ACT-progress): the person's own progress transaction
+   * (`updateReferralProgress(userId, { requestId, status, referenceId })` in
+   * server/db.ts), so an agent records the same milestone under the same
+   * participant, order and idempotency rules. Optional so older callers answer 503.
+   */
+  recordProgress?: (userId: number, input: { requestId: number; status: ReferralProgressUpdateStatus; referenceId: string | null }) => Promise<{
+    status: string;
+    revision: number;
+    replayed: boolean;
+    changed: boolean;
+    jobSeekerId?: number | null;
+    companyDomain?: string | null;
+    roleTitle?: string | null;
+  }>;
+  /** D-635: the same block lookup the person's progress route uses; defaults to getBlockedRequestIds. */
+  getBlockedRequestIds?: (userId: number, requestIds: number[]) => Promise<Set<number>>;
+  /**
+   * D-443 (2), AGENT-ACT-outcomes: the person's own outcome read
+   * (`readReferralOutcomes({ requestId, actorUserId, referrerSessionFresh })`),
+   * so an agent reads the same strict state the person's own route returns.
+   * Optional so older callers answer 503 until wired.
+   */
+  readOutcome?: (input: { requestId: number; actorUserId: number; referrerSessionFresh: boolean }) => Promise<ReferralOutcomeReadStoreResult>;
+  /**
+   * D-443 (2), AGENT-ACT-outcomes: the person's own outcome write
+   * (`writeReferralOutcome({ requestId, actorUserId, input, referrerSessionFresh })`),
+   * so an agent reports a private outcome on the same operation/revision rules.
+   * Optional so older callers answer 503 until wired.
+   */
+  writeOutcome?: (input: { requestId: number; actorUserId: number; input: ReferralOutcomeWrite; referrerSessionFresh: boolean }) => Promise<ReferralOutcomeWriteStoreResult>;
+  /** AGENT-ACT-outcomes: defaults to the live REFERRAL_OUTCOMES_ENABLED rollback switch. */
+  outcomesEnabled?: () => boolean;
+  /**
+   * D-443 (2), D-722 (AGENT-ACT-blocks): the person's own block list, block, ownership delete
+   * and conversation counterpart check (`server/blocksRoutes.ts` defaults), always on the grant
+   * owner's user id. Optional so an older caller answers 503 until wired.
+   */
+  blocks?: {
+    list: (userId: number) => Promise<BlockEntry[]>;
+    block: (blockerUserId: number, blockedUserId: number, reason: string | null) => Promise<BlockResult>;
+    unblock: (blockerUserId: number, blockId: number) => Promise<{ unblocked: true }>;
+    findCounterpart: (userId: number, referralRequestId: number) => Promise<{ counterpartUserId: number }>;
   };
   /** SKIPPY-6: one in-app notice, plus at most one email a day with a direct link (D-060). */
   notifySendRequest: (input: { userId: number; agentName: string; approvalId: number; companyName: string; cost: number; origin: string }) => Promise<void>;
@@ -226,7 +358,21 @@ const requestView = (row: Record<string, unknown>): AgentRequestView => ({
   updatedAt: isoOf(row.updatedAt) ?? "",
 });
 
-/** D-627: the person's route closed-code status map (`server/preAcceptQuestionRoutes.ts`), shared so an agent gets the same refusal status. */
+/** D-443 (2), D-634: field whitelist for one conversation message; never a sender or recipient id. */
+const conversationMessageView = (message: { id: number; body: string; createdAt: Date; isMine: boolean; moneyRequest?: true }): AgentConversationMessageView => ({
+  id: message.id,
+  body: message.body,
+  createdAt: isoOf(message.createdAt) ?? "",
+  isMine: message.isMine,
+  ...(message.moneyRequest === true ? { moneyRequest: true as const } : {}),
+});
+
+const conversationRequestId = (value: string | undefined): number | null => {
+  if (!value || !/^[1-9]\d*$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+};
+
 const CLARIFICATION_ERROR_STATUS: Record<PreAcceptQuestionErrorCode, number> = {
   not_available_yet: 404, invalid_input: 400, not_found: 404, claim_changed: 409, claim_ended: 409,
   question_already_sent: 409, reply_already_sent: 409, idempotency_conflict: 409, temporarily_unavailable: 503,
@@ -291,9 +437,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const paymentGrantLimit = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   // Explicit route-level limiter on the withdraw handler, beside the per-grant call cap inside agentGuard.
   const withdrawLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  // D-443 (2), D-634: explicit route-level limiters on the conversation handlers, beside the per-grant call cap.
+  const conversationLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   // One shared limiter on the reconfirm and clarification handlers, beside the per-grant call cap inside agentGuard.
   const agentActLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const clarificationOn = () => (deps.clarificationEnabled ? deps.clarificationEnabled() : PRE_ACCEPT_QUESTION_ENABLED);
+  const referredActionsOn = () => (deps.referredDeadlineEnabled ? deps.referredDeadlineEnabled() : REFERRED_DEADLINE_ENABLED);
   const clarificationFail = (res: Response, status: number, code: PreAcceptQuestionErrorCode) =>
     noStore(res).status(status).json(preAcceptQuestionErrorSchema.parse({ error: code, message: PRE_ACCEPT_QUESTION_ERRORS[code] }));
   const event = (input: Parameters<SeekerAgentStore["recordEvent"]>[0]) => { void deps.store.recordEvent(input).catch(() => undefined); };
@@ -394,6 +543,323 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   /**
+   * D-443 (2), D-634 (AGENT-ACT-conversation): the grant owner's own accepted
+   * referral conversation, read on the same participant, block and post-approval
+   * rules as the person's conversation route. Any live grant may read; messages
+   * are whitelisted with isMine relative to the grant owner, reading marks the
+   * recipient's messages read in the store, and the audit event names only the
+   * request id and message count, never a message body, name or email.
+   */
+  app.get("/api/agent/v1/requests/:requestId/conversation", conversationLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.conversation_read");
+    if (!grant) return;
+    const requestId = conversationRequestId(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_read", outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const readDetail = `request ${requestId}`;
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_read", outcome: "failure", detail: readDetail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.conversationUnavailable });
+    };
+    if (!deps.listReferralConversation || !deps.getApprovedReferralProgressStatus || !deps.getBlockedReferralRequestIds) return unavailable();
+    let blocked: boolean;
+    try {
+      blocked = (await deps.getBlockedReferralRequestIds(grant.userId, [requestId])).has(requestId);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_read", outcome: "failure", detail: readDetail });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.conversationBlockCheckUnavailable });
+    }
+    if (blocked) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_read", outcome: "denied", detail: readDetail });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.conversationBlocked });
+    }
+    try {
+      const messages = await deps.listReferralConversation(grant.userId, requestId);
+      const progress = await deps.getApprovedReferralProgressStatus(grant.userId, requestId);
+      const view: AgentConversationView = agentConversationViewSchema.parse({
+        messages: flagMoneyRequestMessages(messages).map(conversationMessageView),
+        progressStatus: progress?.status ?? null,
+        referenceId: progress?.referenceId ?? null,
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_read", outcome: "success", detail: `${readDetail}, messages ${view.messages.length}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/not available to you/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_read", outcome: "denied", detail: readDetail });
+        return noStore(res).status(404).json({ error: message });
+      }
+      if (/only available after the referral is accepted/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_read", outcome: "denied", detail: readDetail });
+        return noStore(res).status(409).json({ error: message });
+      }
+      return unavailable();
+    }
+  });
+
+  /**
+   * D-443 (2), D-634: reply in the grant owner's accepted conversation. Needs the
+   * existing `send` scope, the direct-message Idempotency-Key rule, the person's
+   * 1-3,000-character body, block check and 30-per-hour sender limit; the send
+   * replays the stored message for the same key and body (200, no second notice)
+   * and conflicts for another body or request (409). Audit details name only the
+   * request id, body length and replay flag, never message text.
+   */
+  app.post("/api/agent/v1/requests/:requestId/conversation", conversationLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.conversation_message_sent");
+    if (!grant) return;
+    const requestId = conversationRequestId(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: AGENT_ERROR.conversationScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.conversationScope });
+    }
+    const idempotencyKey = typeof req.get("Idempotency-Key") === "string" ? req.get("Idempotency-Key")!.trim() : "";
+    if (!/^[\x21-\x7E]{16,64}$/.test(idempotencyKey)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: "invalid idempotency key" });
+      return noStore(res).status(428).json({ error: AGENT_ERROR.conversationKey });
+    }
+    const body = typeof req.body?.body === "string" ? req.body.body.trim() : "";
+    if (!body) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: "empty message" });
+      return noStore(res).status(400).json({ error: "Write a message before sending" });
+    }
+    if (body.length > 3000) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: "message too long" });
+      return noStore(res).status(400).json({ error: "Messages can be up to 3,000 characters" });
+    }
+    const detail = (replayed: boolean) => `request ${requestId}, bodyLength ${body.length}, replayed ${replayed}`;
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "failure", detail: detail(false) });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.conversationUnavailable });
+    };
+    if (!deps.getBlockedReferralRequestIds || !deps.countRecentMessagesBySender || !deps.sendReferralConversationMessage) return unavailable();
+    let blocked: boolean;
+    try {
+      blocked = (await deps.getBlockedReferralRequestIds(grant.userId, [requestId])).has(requestId);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "failure", detail: detail(false) });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.conversationBlockCheckUnavailable });
+    }
+    if (blocked) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
+      return noStore(res).status(404).json({ error: AGENT_ERROR.conversationBlocked });
+    }
+    let recentCount: number;
+    try {
+      recentCount = await deps.countRecentMessagesBySender(grant.userId, new Date(nowMs() - 60 * 60 * 1000));
+    } catch {
+      return unavailable();
+    }
+    if (recentCount >= 30) {
+      setRetryAfter(res, 60);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
+      return noStore(res).status(429).json({ error: AGENT_ERROR.conversationRateLimited });
+    }
+    try {
+      const result = await deps.sendReferralConversationMessage(grant.userId, requestId, body, idempotencyKey);
+      const replayed = result.replayed === true;
+      const view: AgentConversationSendResultView = agentConversationSendResultSchema.parse({
+        message: conversationMessageView({ id: result.id, body, createdAt: result.createdAt, isMine: true }),
+        replayed,
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "success", detail: detail(replayed) });
+      if (!replayed && isGuardedMoneyRequest(body)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "chat.money_request_detected", outcome: "success", detail: `bodyLength ${body.length}` });
+      }
+      return noStore(res).status(replayed ? 200 : 201).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (error instanceof ReferralConversationConflictError || (error instanceof Error && error.name === "ReferralConversationConflictError")) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
+        return noStore(res).status(409).json({ error: AGENT_ERROR.conversationConflict });
+      }
+      if (/not available to you/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
+        return noStore(res).status(404).json({ error: message });
+      }
+      if (/only available after the referral is accepted/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
+        return noStore(res).status(409).json({ error: message });
+      }
+      return unavailable();
+    }
+  });
+
+  /**
+   * D-443 (2), D-635 (AGENT-ACT-progress): an agent holding the `send` scope records
+   * a factual milestone on the grant owner's own accepted request through the same
+   * `updateReferralProgress` transaction the person's conversation route calls. The
+   * strict progress view keeps only status, revision and replay flags; the audit
+   * detail names the request id and status only.
+   */
+  const progressLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.post("/api/agent/v1/requests/:requestId/progress", progressLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.progress");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail: AGENT_ERROR.progressScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.progressScope });
+    }
+    const rawId = req.params.requestId ?? "";
+    const requestId = /^[1-9]\d*$/.test(rawId) ? Number(rawId) : NaN;
+    const statusInput: unknown = req.body?.status;
+    const badInput = (detail: string, message: string) => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
+      return noStore(res).status(400).json({ error: message });
+    };
+    if (!Number.isSafeInteger(requestId) || requestId <= 0 || !isReferralProgressUpdateStatus(statusInput)) {
+      return badInput("invalid progress input", "Choose a real referral progress milestone");
+    }
+    const status = statusInput;
+    const referenceId = normalizeReferenceId(req.body?.referenceId);
+    if (referenceId === undefined || (referenceId !== null && status !== "intro_made")) {
+      return badInput(`request ${requestId} ${status}`, REFERENCE_ID_ERROR);
+    }
+    const detail = `request ${requestId} ${status}`;
+    const unavailable = () => noStore(res).status(503).json({ error: "Referral progress updates are unavailable right now" });
+    try {
+      const blocked = await (deps.getBlockedRequestIds ?? defaultGetBlockedRequestIds)(grant.userId, [requestId]);
+      if (blocked.has(requestId)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: "This private request is not available" });
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "failure", detail });
+      return unavailable();
+    }
+    if (!deps.recordProgress) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "failure", detail });
+      return unavailable();
+    }
+    try {
+      const result = await deps.recordProgress(grant.userId, { requestId, status, referenceId });
+      const progress = agentProgressResultSchema.parse({ status: result.status, revision: result.revision, replayed: result.replayed, changed: result.changed });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "success", detail });
+      return noStore(res).status(200).json({ progress });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "We could not record this referral progress";
+      if (/Database unavailable/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "failure", detail });
+        return unavailable();
+      }
+      if (/only available after the referral is accepted|not available to you/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
+        return noStore(res).status(403).json({ error: message });
+      }
+      const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
+      return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
+    }
+  });
+
+  // ---- D-443 (2), AGENT-ACT-outcomes: the person's own referral outcome state ----
+  // Same strict state and write receipt the person's own outcome routes return, through
+  // the same store functions scoped by the grant owner's user id. Sharing an outcome with
+  // the referrer or company counts stays in the person's own signed-in session; an agent
+  // never proves a referrer's work-email session and never gets more access than the person.
+  const outcomesOn = () => (deps.outcomesEnabled ? deps.outcomesEnabled() : REFERRAL_OUTCOMES_ENABLED);
+  const outcomeLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const outcomeFail = (res: Response, status: number, body: ReferralOutcomeError) =>
+    noStore(res).status(status).json(referralOutcomeErrorSchema.parse(body));
+  const outcomeRequestId = (req: Request): number => {
+    const raw = req.params.requestId ?? "";
+    return /^[1-9]\d*$/.test(raw) ? Number(raw) : NaN;
+  };
+
+  app.get("/api/agent/v1/requests/:requestId/outcomes", outcomeLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!outcomesOn()) return outcomeFail(res, 404, { error: "not_available" });
+    const grant = await agentGuard(req, res, "agent.outcome");
+    if (!grant) return;
+    const requestId = outcomeRequestId(req);
+    if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: "denied", detail: "invalid request id" });
+      return outcomeFail(res, 400, { error: "invalid_input" });
+    }
+    const detail = `request ${requestId}`;
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: "failure", detail });
+      return outcomeFail(res, 503, { error: "temporarily_unavailable" });
+    };
+    if (!deps.readOutcome) return unavailable();
+    let result: ReferralOutcomeReadStoreResult;
+    try {
+      result = await deps.readOutcome({ requestId, actorUserId: grant.userId, referrerSessionFresh: false });
+    } catch {
+      return unavailable();
+    }
+    if (!result.ok) {
+      const status = result.error === "not_available" ? 404 : result.error === "work_email_code_required" ? 403 : result.error === "invalid_input" ? 400 : 503;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail });
+      return outcomeFail(res, status, { error: result.error });
+    }
+    const state = referralOutcomeStateSchema.safeParse(result.state);
+    if (!state.success) return unavailable();
+    event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: "success", detail });
+    return noStore(res).status(200).json(state.data);
+  });
+
+  app.put("/api/agent/v1/requests/:requestId/outcomes", outcomeLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    if (!outcomesOn()) return outcomeFail(res, 404, { error: "not_available" });
+    const grant = await agentGuard(req, res, "agent.outcome");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: "denied", detail: AGENT_ERROR.outcomeScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.outcomeScope });
+    }
+    const requestId = outcomeRequestId(req);
+    if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: "denied", detail: "invalid request id" });
+      return outcomeFail(res, 400, { error: "invalid_input" });
+    }
+    const parsed = referralOutcomeWriteSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: "denied", detail: `request ${requestId} invalid input` });
+      return outcomeFail(res, 400, { error: "invalid_input" });
+    }
+    const input = parsed.data;
+    const detail = `request ${requestId} ${input.value ?? "cleared"}`;
+    if (input.shareWithPartner || input.includeInCompanyCounts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: "denied", detail: `${detail} sharing refused` });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.outcomeSharing });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: "failure", detail });
+      return outcomeFail(res, 503, { error: "temporarily_unavailable" });
+    };
+    if (!deps.writeOutcome) return unavailable();
+    let result: ReferralOutcomeWriteStoreResult;
+    try {
+      result = await deps.writeOutcome({ requestId, actorUserId: grant.userId, input, referrerSessionFresh: false });
+    } catch {
+      return unavailable();
+    }
+    if (!result.ok) {
+      if (result.error === "revision_conflict") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: "denied", detail: `${detail} revision conflict ${result.revision}` });
+        return outcomeFail(res, 409, { error: "revision_conflict", revision: result.revision });
+      }
+      const status = result.error === "not_available" ? 404 : result.error === "work_email_code_required" ? 403 : result.error === "invalid_input" ? 400 : result.error === "temporarily_unavailable" ? 503 : 409;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail });
+      return outcomeFail(res, status, { error: result.error });
+    }
+    const receipt = referralOutcomeWriteResultSchema.safeParse(result.result);
+    if (!receipt.success) return unavailable();
+    event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.outcome", outcome: "success", detail: `${detail} revision ${receipt.data.revision} replayed ${receipt.data.replayed}` });
+    return noStore(res).status(200).json(receipt.data);
+  });
+
+  /**
    * D-443 (2), D-627: an agent holding the `send` scope confirms the grant
    * owner's waiting request through the same person-owned transaction as the
    * person's own Confirm control (`reconfirmWaitingAsk`): the same ownership,
@@ -438,6 +904,60 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.reconfirm", outcome: "failure", detail: `request ${requestId}` });
       return unavailable();
+    }
+  });
+
+  /**
+   * D-443 (2), D-630 (AGENT-ACT-confirm-referred): an agent holding the `send`
+   * scope confirms the grant owner's referral email through the same person-owned
+   * transaction as the person's own Confirm control (`confirmReferredBySeekerForUser`):
+   * the same ownership, accepted-state, idempotency, `intro_made` transition,
+   * notification and 5-day Referred clock rules. Answers 200 `{ confirmed, replayed }`
+   * on success and on the store's idempotent replay; a missing request is 404 and a
+   * not-accepted/state conflict is 409 with the store's own message and currentState.
+   * Audit detail names only the request id and the confirmed/replayed booleans.
+   */
+  app.post("/api/agent/v1/requests/:requestId/confirm-referred", agentActLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.confirm_referred");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: AGENT_ERROR.confirmReferredScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.confirmReferredScope });
+    }
+    const rawRequestId = req.params.requestId ?? "";
+    const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
+    if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    if (!referredActionsOn()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: `request ${requestId}` });
+      return noStore(res).status(409).json({ code: "not_available_yet", error: "This option is not available yet. Nothing has changed." });
+    }
+    const unavailable = () => noStore(res).status(503).json({ error: "Confirming this referral email is unavailable right now. Try again in a moment." });
+    if (!deps.confirmReferredRequest) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "failure", detail: `request ${requestId}` });
+      return unavailable();
+    }
+    try {
+      const result = await deps.confirmReferredRequest(grant.userId, requestId);
+      const view: AgentConfirmReferredResultView = agentConfirmReferredResultSchema.parse({ confirmed: result.confirmed === true, replayed: result.replayed === true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "success", detail: `request ${requestId} confirmed=${view.confirmed} replayed=${view.replayed}` });
+      return noStore(res).status(200).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "We could not confirm this referral email";
+      if (/Database unavailable/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "failure", detail: `request ${requestId}` });
+        return unavailable();
+      }
+      if (/not in your account|not found|no longer exists/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(404).json({ error: message });
+      }
+      const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: `request ${requestId}` });
+      return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
     }
   });
 
@@ -703,6 +1223,410 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof OpenReferralInterestError && error.code !== "storage_unavailable";
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: denied ? "denied" : "failure", detail: `interest ${ref}` });
       return interestError(res, error);
+    }
+  });
+
+  // ---- AGENT-ACT-job-alerts (D-443 (2), D-640): the person's own saved job searches ----
+  // Same store the person's /api/seeker-job-alerts routes call: canonical-person scope, idempotency
+  // replay, duplicate search, saved-search cap and pause/delete ownership stay single-sourced.
+  const jobAlertsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const jobAlertsOn = () => (deps.jobAlerts?.enabled ? deps.jobAlerts.enabled() : ALERTS_DIGEST_ENABLED);
+  const alertIdOf = (req: Request): number | undefined => {
+    const raw = req.params.alertId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const jobAlertsError = (res: Response, error: unknown, fallback: string): Response => {
+    if (error instanceof SeekerJobAlertsStoreError) return noStore(res).status(error.status).json({ error: error.message });
+    return noStore(res).status(503).json({ error: fallback });
+  };
+
+  app.get("/api/agent/v1/job-alerts", jobAlertsLimit, async (req, res) => {
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.job_alerts_list");
+    if (!grant) return;
+    if (!deps.jobAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alerts_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not load your saved job searches." });
+    }
+    try {
+      const alerts = await deps.jobAlerts.list(grant.userId);
+      const view = savedJobAlertListResponseSchema.parse({ alerts });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alerts_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alerts_list", outcome: "failure" });
+      return jobAlertsError(res, error, "We could not load your saved job searches.");
+    }
+  });
+
+  app.post("/api/agent/v1/job-alerts", jobAlertsLimit, async (req, res) => {
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.job_alert_create");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "denied", detail: AGENT_ERROR.alertsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.alertsScope });
+    }
+    const parsed = savedJobAlertInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Check the job search and try again." });
+    }
+    if (!deps.jobAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not save this alert." });
+    }
+    try {
+      const result = await deps.jobAlerts.create(grant.userId, parsed.data);
+      const view = savedJobAlertResponseSchema.parse({ alert: result.alert });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "success", detail: `alert ${result.alert.id}${result.replayed ? " replayed" : ""}` });
+      return noStore(res).status(result.replayed ? 200 : 201).json(view);
+    } catch (error) {
+      const denied = error instanceof SeekerJobAlertsStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: denied ? "denied" : "failure", detail: error instanceof SeekerJobAlertsStoreError ? error.code : undefined });
+      return jobAlertsError(res, error, "We could not save this alert.");
+    }
+  });
+
+  app.patch("/api/agent/v1/job-alerts/:alertId", jobAlertsLimit, async (req, res) => {
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.job_alert_update");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "denied", detail: AGENT_ERROR.alertsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.alertsScope });
+    }
+    const alertId = alertIdOf(req);
+    if (alertId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "denied", detail: "invalid saved search" });
+      return noStore(res).status(400).json({ error: "Invalid saved search." });
+    }
+    const body = savedJobAlertPauseInputSchema.safeParse(req.body);
+    if (!body.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "denied", detail: `alert ${alertId} invalid pause` });
+      return noStore(res).status(400).json({ error: "Choose pause or resume for this saved search." });
+    }
+    if (!deps.jobAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "failure", detail: `alert ${alertId}` });
+      return noStore(res).status(503).json({ error: "We could not update this alert." });
+    }
+    try {
+      const alert = await deps.jobAlerts.setPaused(grant.userId, alertId, body.data);
+      const view = savedJobAlertResponseSchema.parse({ alert });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "success", detail: `alert ${alertId} paused ${alert.paused}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof SeekerJobAlertsStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: denied ? "denied" : "failure", detail: `alert ${alertId}` });
+      return jobAlertsError(res, error, "We could not update this alert.");
+    }
+  });
+
+  app.delete("/api/agent/v1/job-alerts/:alertId", jobAlertsLimit, async (req, res) => {
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.job_alert_delete");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "denied", detail: AGENT_ERROR.alertsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.alertsScope });
+    }
+    const alertId = alertIdOf(req);
+    if (alertId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "denied", detail: "invalid saved search" });
+      return noStore(res).status(400).json({ error: "Invalid saved search." });
+    }
+    if (!deps.jobAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "failure", detail: `alert ${alertId}` });
+      return noStore(res).status(503).json({ error: "We could not remove this alert." });
+    }
+    try {
+      const result = await deps.jobAlerts.remove(grant.userId, alertId);
+      const view = savedJobAlertDeleteResponseSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "success", detail: `alert ${alertId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof SeekerJobAlertsStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: denied ? "denied" : "failure", detail: `alert ${alertId}` });
+      return jobAlertsError(res, error, "We could not remove this alert.");
+    }
+  });
+
+  // ---- AGENT-ACT-share-link (D-443 (2), D-725): the waiting request's public share link ----
+  // Same request-share store and rules as the person's own /api/company-referrals/:id/share-link
+  // routes: any live grant may preview and read the owner metadata, while creating or revoking the
+  // link needs the `send` scope. Responses are the store's own schemas; audit detail names only the
+  // request id — never the token, URL, company name, role title, note or any person data.
+  const shareLinksOn = () => (deps.shareLinks?.enabled ? deps.shareLinks.enabled() : REQUEST_SHARING_ENABLED);
+  const shareRequestIdOf = (value: string | undefined): number | null => {
+    if (!value || !/^[1-9]\d{0,9}$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
+  };
+  const shareTrack = (grant: GrantRow, action: string, outcome: "success" | "denied" | "failure", detail: string) =>
+    event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome, detail });
+  const shareFailure = (res: Response, error: unknown): Response => {
+    const failure = requestShareFailure(error);
+    if (failure.body.error === "weekly_link_cap") {
+      const seconds = Math.ceil((Date.parse(failure.body.nextSlotAt) - nowMs()) / 1_000);
+      if (Number.isFinite(seconds) && seconds > 0) res.set("Retry-After", String(seconds));
+    }
+    return noStore(res).status(failure.status).json(failure.body);
+  };
+
+  app.get("/api/agent/v1/requests/:requestId/share-link/preview", agentActLimit, async (req, res) => {
+    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.share_link_preview");
+    if (!grant) return;
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      shareTrack(grant, "agent.share_link_preview", "denied", "invalid request id");
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    if (!deps.shareLinks) {
+      shareTrack(grant, "agent.share_link_preview", "failure", `request ${requestId}`);
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const preview = await deps.shareLinks.preview({ userId: grant.userId, requestId });
+      shareTrack(grant, "agent.share_link_preview", "success", `request ${requestId}`);
+      return noStore(res).status(200).json(preview);
+    } catch (error) {
+      const failure = requestShareFailure(error);
+      shareTrack(grant, "agent.share_link_preview", failure.status < 500 ? "denied" : "failure", `request ${requestId}`);
+      return shareFailure(res, error);
+    }
+  });
+
+  app.get("/api/agent/v1/requests/:requestId/share-link", agentActLimit, async (req, res) => {
+    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.share_link_read");
+    if (!grant) return;
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      shareTrack(grant, "agent.share_link_read", "denied", "invalid request id");
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    if (!deps.shareLinks) {
+      shareTrack(grant, "agent.share_link_read", "failure", `request ${requestId}`);
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const metadata = await deps.shareLinks.metadata({ userId: grant.userId, requestId });
+      shareTrack(grant, "agent.share_link_read", "success", `request ${requestId}`);
+      return noStore(res).status(200).json(metadata);
+    } catch (error) {
+      const failure = requestShareFailure(error);
+      shareTrack(grant, "agent.share_link_read", failure.status < 500 ? "denied" : "failure", `request ${requestId}`);
+      return shareFailure(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/share-link", agentActLimit, async (req, res) => {
+    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.share_link_create");
+    if (!grant) return;
+    if (!grant.canSend) {
+      shareTrack(grant, "agent.share_link_create", "denied", AGENT_ERROR.shareLinkScope);
+      return noStore(res).status(403).json({ error: AGENT_ERROR.shareLinkScope });
+    }
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      shareTrack(grant, "agent.share_link_create", "denied", "invalid request id");
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const body = requestShareCreateInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (!body.success) {
+      shareTrack(grant, "agent.share_link_create", "denied", `request ${requestId}`);
+      return noStore(res).status(400).json({ error: "invalid_input" });
+    }
+    if (!deps.shareLinks) {
+      shareTrack(grant, "agent.share_link_create", "failure", `request ${requestId}`);
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const result = await deps.shareLinks.create({ userId: grant.userId, requestId, ...body.data });
+      shareTrack(grant, "agent.share_link_create", "success", `request ${requestId}`);
+      return noStore(res).status(result.state === "created" ? 201 : 200).json(result);
+    } catch (error) {
+      const failure = requestShareFailure(error);
+      shareTrack(grant, "agent.share_link_create", failure.status < 500 ? "denied" : "failure", `request ${requestId}`);
+      return shareFailure(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/share-link/revoke", agentActLimit, async (req, res) => {
+    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.share_link_revoke");
+    if (!grant) return;
+    if (!grant.canSend) {
+      shareTrack(grant, "agent.share_link_revoke", "denied", AGENT_ERROR.shareLinkScope);
+      return noStore(res).status(403).json({ error: AGENT_ERROR.shareLinkScope });
+    }
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      shareTrack(grant, "agent.share_link_revoke", "denied", "invalid request id");
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const body = requestShareRevokeInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (!body.success) {
+      shareTrack(grant, "agent.share_link_revoke", "denied", `request ${requestId}`);
+      return noStore(res).status(400).json({ error: "invalid_input" });
+    }
+    if (!deps.shareLinks) {
+      shareTrack(grant, "agent.share_link_revoke", "failure", `request ${requestId}`);
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const result = await deps.shareLinks.revoke({ userId: grant.userId, requestId });
+      shareTrack(grant, "agent.share_link_revoke", "success", `request ${requestId}`);
+      return noStore(res).status(200).json(result);
+    } catch (error) {
+      const failure = requestShareFailure(error);
+      shareTrack(grant, "agent.share_link_revoke", failure.status < 500 ? "denied" : "failure", `request ${requestId}`);
+      return shareFailure(res, error);
+    }
+  });
+
+  // ---- AGENT-ACT-blocks (D-443 (2), D-722): the person's own block list, add and remove ----
+  // Same block store the person's /api/blocks routes call: canonical pair row, ownership delete,
+  // list ordering and the conversation counterpart check stay single-sourced. The agent never
+  // learns the other account id, name or email; reason text never enters the audit detail.
+  const blockLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const blockIdOf = (req: Request): number | undefined => {
+    const raw = req.params.blockId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const blockUnavailable = (res: Response) => noStore(res).status(503).json({ error: "Blocking is temporarily unavailable" });
+  const parseBlockBody = (body: unknown): { ok: true; referralRequestId: number; reason: string | null } | { ok: false; error: string } => {
+    if (body === null || typeof body !== "object" || Array.isArray(body)) return { ok: false, error: "Choose who to block" };
+    const record = body as Record<string, unknown>;
+    // Strict: a member id is never accepted; the agent blocks through the person's own conversation.
+    if (Object.keys(record).some(key => key !== "referralRequestId" && key !== "reason")) return { ok: false, error: "Choose who to block" };
+    if (record.referralRequestId === undefined || record.referralRequestId === null) return { ok: false, error: "Choose who to block" };
+    const referralRequestId = typeof record.referralRequestId === "number" && Number.isSafeInteger(record.referralRequestId) && record.referralRequestId > 0 && record.referralRequestId <= 2_147_483_647
+      ? record.referralRequestId : undefined;
+    if (referralRequestId === undefined) return { ok: false, error: "Invalid conversation reference" };
+    if (record.reason === undefined || record.reason === null) return { ok: true, referralRequestId, reason: null };
+    if (typeof record.reason !== "string") return { ok: false, error: "Keep the reason under 255 characters" };
+    const reason = record.reason.trim();
+    if (reason.length > 255) return { ok: false, error: "Keep the reason under 255 characters" };
+    return { ok: true, referralRequestId, reason: reason.length ? reason : null };
+  };
+  const blockRefusal = (error: unknown): { status: number; message: string } => {
+    if (error instanceof BlockCheckUnavailableError) return { status: 503, message: "Blocking is temporarily unavailable" };
+    const message = error instanceof Error ? error.message : "Blocking is temporarily unavailable";
+    if (/cannot block yourself|another participant/i.test(message)) return { status: 400, message };
+    if (/not available|could not be found/i.test(message)) return { status: 404, message };
+    return { status: 503, message: "Blocking is temporarily unavailable" };
+  };
+
+  /**
+   * D-443 (2), D-722: the grant owner's own blocks, newest first, through the person's own list.
+   * Any live grant may read it; the response whitelists `{ id, reason, createdAt }` only and never
+   * carries the other account id, name or email. Audit detail names only the count.
+   */
+  app.get("/api/agent/v1/blocks", blockLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.blocks_list");
+    if (!grant) return;
+    if (!deps.blocks) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.blocks_list", outcome: "failure" });
+      return blockUnavailable(res);
+    }
+    try {
+      const rows = await deps.blocks.list(grant.userId);
+      const view = agentBlockListSchema.parse({
+        blocks: rows.map(row => ({
+          id: row.id,
+          reason: typeof row.reason === "string" ? row.reason.slice(0, 255) : null,
+          createdAt: isoOf(row.createdAt) ?? "",
+        })),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.blocks_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.blocks_list", outcome: "failure" });
+      if (error instanceof BlockCheckUnavailableError) return blockUnavailable(res);
+      return blockUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-722: blocks the other participant of the grant owner's own referral request
+   * through the person's own counterpart check and block transaction (canonical pair row,
+   * idempotent re-block). Needs the existing `send` scope; the body is strict
+   * `{ referralRequestId, reason? }` and never accepts a member id. Answers 201 for a new block
+   * and 200 with `created: false` for an existing one. Audit detail names the request id and
+   * `created` only.
+   */
+  app.post("/api/agent/v1/blocks", blockLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.block_create");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: "denied", detail: AGENT_ERROR.blocksScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.blocksScope });
+    }
+    const parsed = parseBlockBody(req.body);
+    if (!parsed.ok) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: parsed.error });
+    }
+    if (!deps.blocks) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: "failure", detail: `request ${parsed.referralRequestId}` });
+      return blockUnavailable(res);
+    }
+    try {
+      const counterpart = await deps.blocks.findCounterpart(grant.userId, parsed.referralRequestId);
+      const result = await deps.blocks.block(grant.userId, counterpart.counterpartUserId, parsed.reason);
+      const created = result.created === true;
+      const view = agentBlockCreateResultSchema.parse({ blocked: true, created, id: result.id });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: "success", detail: `request ${parsed.referralRequestId} created ${created}` });
+      return noStore(res).status(created ? 201 : 200).json(view);
+    } catch (error) {
+      const refusal = blockRefusal(error);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: refusal.status < 500 ? "denied" : "failure", detail: `request ${parsed.referralRequestId}` });
+      if (refusal.status === 503) return blockUnavailable(res);
+      return noStore(res).status(refusal.status).json({ error: refusal.message });
+    }
+  });
+
+  /**
+   * D-443 (2), D-722: removes a block owned by the grant owner through the person's own ownership
+   * delete. Needs the existing `send` scope; another account's or missing block answers 404 with
+   * the store's plain message. Audit detail names only the block id.
+   */
+  app.delete("/api/agent/v1/blocks/:blockId", blockLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.block_remove");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: "denied", detail: AGENT_ERROR.blocksScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.blocksScope });
+    }
+    const blockId = blockIdOf(req);
+    if (blockId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: "denied", detail: "invalid block id" });
+      return noStore(res).status(400).json({ error: "Invalid block reference" });
+    }
+    if (!deps.blocks) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: "failure", detail: `block ${blockId}` });
+      return blockUnavailable(res);
+    }
+    try {
+      const result = await deps.blocks.unblock(grant.userId, blockId);
+      const view = agentBlockRemoveResultSchema.parse({ unblocked: result.unblocked === true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: "success", detail: `block ${blockId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const refusal = blockRefusal(error);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: refusal.status < 500 ? "denied" : "failure", detail: `block ${blockId}` });
+      if (refusal.status === 503) return blockUnavailable(res);
+      return noStore(res).status(refusal.status).json({ error: refusal.message });
     }
   });
 

@@ -34,6 +34,14 @@ describe("global landing hero", () => {
     expect(container.querySelector("form[action='/explore'][method='get'] input[name='q']")).not.toBeNull();
   });
 
+  // D-709 (REGISTRATION-door): a new visitor sees an account door beside the referrer door.
+  it("gives a new visitor an account door beside the referrer door, pointing at the one sign-in flow", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const link = container.querySelector('[data-testid="landing-create-account"]');
+    expect(link?.getAttribute("href")).toBe("/sign-in");
+    expect(link?.textContent).toContain(GLOBAL_LANDING.createAccountLink);
+  });
+
   it("serves the same referrer destination, globe and trust block in the initial HTML", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
     expect(doc.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);

@@ -23,6 +23,11 @@ vi.mock("@shared/companySeo", async importOriginal => ({
   ...await importOriginal<typeof import("@shared/companySeo")>(),
   COMPANY_SEO_ENABLED: false,
 }));
+// SEEKER-wait-expectation (D-438) ships the answer-time switch on; these journeys keep their composer isolated from its optional read.
+vi.mock("@shared/companyResponseTime", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companyResponseTime")>(),
+  COMPANY_RESPONSE_TIME_ENABLED: false,
+}));
 vi.mock("./useAskComposer", async importOriginal => {
   const actual = await importOriginal<typeof import("./useAskComposer")>();
   return { ...actual, useAskComposer: (...args: Parameters<typeof useRealAskComposer>) => {

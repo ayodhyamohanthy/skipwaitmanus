@@ -587,6 +587,35 @@ describe("ATS referrer truth label and idempotent send", () => {
     expect(await retried.service.sendReferral(REFERRER, 41)).toMatchObject({ state: "sent" });
     expect(retried.provider.calls.find(call => call.op === "submit")?.args[1]).toMatchObject({ candidateId: 501 });
   });
+
+  it("retries a Greenhouse 429 before any write and settles sent with one candidate create", async () => {
+    let attempts = 0;
+    let created = 0;
+    const limited = fixture({}, {
+      greenhouseSubmit: async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          const failure: AtsProviderFailure = { ok: false, code: "rate_limited", retryable: true, retryAfterSeconds: 30 };
+          return failure;
+        }
+        created += 1;
+        return { ok: true, value: { candidateId: 501, applicationId: 901 } };
+      },
+    });
+    await connectGreenhouse(limited);
+    await approve(limited, 41);
+    expect(await limited.service.sendReferral(REFERRER, 41)).toMatchObject({ state: "reconcile_pending", errorCode: "rate_limited" });
+    expect(attempts).toBe(1);
+    expect(created).toBe(0);
+    expect((await limited.service.getReferrerSubmitState(REFERRER, 41)).label).toEqual({ state: "reconcile_pending", companyName: "Acme", provider: "greenhouse" });
+
+    limited.advance(31_000);
+    expect(await limited.service.sendReferral(REFERRER, 41)).toMatchObject({ state: "sent", errorCode: null, providerReference: "901" });
+    expect(attempts).toBe(2);
+    expect(created).toBe(1);
+    expect(limited.provider.calls.some(call => call.op === "reconcile")).toBe(false);
+    expect((await limited.service.getReferrerSubmitState(REFERRER, 41)).label).toMatchObject({ state: "sent_to_ats", providerReference: "901" });
+  });
 });
 
 describe("ATS Ashby attributed referral", () => {

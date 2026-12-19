@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { BandedAskQuote } from "./acceptedAskCost";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
+import { referralProgressUpdateStatuses } from "./referral";
+import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 
 /*
  * Skippy step 5 (D-141): a seeker's own AI agents, granted by the seeker in
@@ -167,6 +169,39 @@ export const agentWithdrawResultSchema = z.strictObject({
 export type AgentWithdrawResultView = z.infer<typeof agentWithdrawResultSchema>;
 
 /**
+ * D-443 (2), D-634: the accepted referral conversation view an agent may read.
+ * A field whitelist matching the person's own route: message id, body, time,
+ * `isMine` relative to the grant owner and the read-time money-request flag;
+ * never a sender or recipient id, name or email.
+ */
+export const agentConversationMessageSchema = z.strictObject({
+  id: z.number().int().positive(),
+  body: z.string(),
+  createdAt: z.string(),
+  isMine: z.boolean(),
+  moneyRequest: z.literal(true).optional(),
+});
+export type AgentConversationMessageView = z.infer<typeof agentConversationMessageSchema>;
+
+export const agentConversationViewSchema = z.strictObject({
+  messages: z.array(agentConversationMessageSchema),
+  progressStatus: z.string().nullable(),
+  referenceId: z.string().nullable(),
+});
+export type AgentConversationView = z.infer<typeof agentConversationViewSchema>;
+
+/**
+ * D-443 (2), D-634: what `POST /api/agent/v1/requests/<id>/conversation`
+ * answers. `replayed` is true when an Idempotency-Key retry returned the same
+ * stored message without sending or notifying again.
+ */
+export const agentConversationSendResultSchema = z.strictObject({
+  message: agentConversationMessageSchema,
+  replayed: z.boolean(),
+});
+export type AgentConversationSendResultView = z.infer<typeof agentConversationSendResultSchema>;
+
+/**
  * D-443 (2), D-629: the agent interest routes speak the person's own strict
  * "Interested in you" schemas unchanged (shared/openToReferrals.ts, the banded
  * quote schema) so an assistant sees the same inbox, quote and result fields.
@@ -175,6 +210,68 @@ export type AgentInterestInboxView = OpenReferralSeekerInbox;
 export type AgentInterestQuoteView = BandedAskQuote;
 export type AgentInterestDecisionInput = OpenReferralDecisionInput;
 export type AgentInterestDecisionResult = OpenReferralDecisionResult;
+
+/**
+ * D-443 (2), D-635 (AGENT-ACT-progress): what `POST /api/agent/v1/requests/<id>/progress`
+ * answers. A strict view of the store's progress fields only — no internal job-seeker id,
+ * company domain or role title leaks to the agent.
+ */
+export const agentProgressResultSchema = z.strictObject({
+  status: z.enum(referralProgressUpdateStatuses),
+  revision: z.number().int(),
+  replayed: z.boolean(),
+  changed: z.boolean(),
+});
+export type AgentProgressResultView = z.infer<typeof agentProgressResultSchema>;
+
+/**
+ * D-443 (2), AGENT-ACT-outcomes: the agent outcome routes speak the person's own
+ * strict outcome schemas unchanged (shared/referralOutcomes.ts), so an assistant
+ * sees the same state and write receipt fields the person's own routes return.
+ */
+export type AgentOutcomeStateView = ReferralOutcomeState;
+export type AgentOutcomeWriteResultView = ReferralOutcomeWriteResult;
+
+/**
+ * D-443 (2), D-630 (AGENT-ACT-confirm-referred): what
+ * `POST /api/agent/v1/requests/<id>/confirm-referred` answers. The store's own
+ * `{ confirmed, replayed }` only: a first confirm is `{ confirmed: true, replayed: false }`
+ * and an idempotent retry is `{ confirmed: false, replayed: true }`.
+ */
+export const agentConfirmReferredResultSchema = z.strictObject({
+  confirmed: z.boolean(),
+  replayed: z.boolean(),
+});
+export type AgentConfirmReferredResultView = z.infer<typeof agentConfirmReferredResultSchema>;
+
+/**
+ * D-443 (2), D-722 (AGENT-ACT-blocks): what the agent block routes answer. The list entry is a
+ * strict whitelist (id, reason, createdAt only): the agent never learns the other account id,
+ * name or email. Create reports the store's own `created` flag; remove answers `{ unblocked: true }`.
+ */
+export const agentBlockEntrySchema = z.strictObject({
+  id: z.number().int().positive(),
+  reason: z.string().max(255).nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type AgentBlockEntryView = z.infer<typeof agentBlockEntrySchema>;
+
+export const agentBlockListSchema = z.strictObject({
+  blocks: z.array(agentBlockEntrySchema),
+});
+export type AgentBlockListView = z.infer<typeof agentBlockListSchema>;
+
+export const agentBlockCreateResultSchema = z.strictObject({
+  blocked: z.literal(true),
+  created: z.boolean(),
+  id: z.number().int().positive(),
+});
+export type AgentBlockCreateResultView = z.infer<typeof agentBlockCreateResultSchema>;
+
+export const agentBlockRemoveResultSchema = z.strictObject({
+  unblocked: z.literal(true),
+});
+export type AgentBlockRemoveResultView = z.infer<typeof agentBlockRemoveResultSchema>;
 
 export type AgentEventView = {
   id: number;
@@ -212,4 +309,29 @@ export const AGENT_ERROR = {
   interestNotFound: "This interest was not found.",
   interestClosed: "This interest is no longer open.",
   interestUnavailable: "Open to referrals is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-634: replying in the accepted referral conversation needs the `send` scope. */
+  conversationScope: "This agent cannot send messages",
+  /** D-443 (2), D-634: a replay-safe conversation send requires the direct-message Idempotency-Key rule. */
+  conversationKey: "A valid Idempotency-Key header is required",
+  /** D-443 (2), D-634: the same 30-messages-per-hour sender limit as the person's own conversation. */
+  conversationRateLimited: "You're sending messages too quickly. Try again in a few minutes.",
+  /** D-443 (2), D-634: the same Idempotency-Key was already used for another body or request. */
+  conversationConflict: "This message key was already used for different content",
+  conversationUnavailable: "Private conversations are not available yet",
+  conversationBlocked: "This private conversation isn't available",
+  conversationBlockCheckUnavailable: "This private request is unavailable right now",
+  /** D-443 (2), D-640: saving, pausing or removing job-search alerts needs the grant's `draft` scope. */
+  alertsScope: "This agent cannot manage job alerts",
+  /** D-443 (2), D-635: recording a referral milestone needs the same `send` scope a send needs. */
+  progressScope: "This agent cannot record referral progress",
+  /** D-443 (2), AGENT-ACT-outcomes: reporting a referral outcome needs the same `send` scope a send needs. */
+  outcomeScope: "This agent cannot report referral outcomes",
+  /** D-443 (2), AGENT-ACT-outcomes: sharing an outcome is the person's own signed-in choice, never an agent's. */
+  outcomeSharing: "Sharing an outcome with the referrer or company counts must be changed in the person's own signed-in account.",
+  /** D-443 (2), D-630: confirming the referral email needs the same `send` scope a send needs. */
+  confirmReferredScope: "This agent cannot confirm referrals",
+  /** D-443 (2), D-725 (AGENT-ACT-share-link): creating or revoking a waiting request's share link needs the `send` scope. */
+  shareLinkScope: "This agent cannot share referral requests",
+  /** D-443 (2), D-722: adding or removing a block needs the same `send` scope a send needs. */
+  blocksScope: "This agent cannot manage blocks",
 } as const;

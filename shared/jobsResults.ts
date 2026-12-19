@@ -154,6 +154,11 @@ export const jobsResultsJobSchema = catalogJobSchema.omit({
   /** Stated by the posting itself; null/absent when it states none (JOBS-filters-more, D-501). */
   employmentType: jobsResultsEmploymentTypeSchema.nullable().optional(),
   postedSalary: jobsResultsPostedSalarySchema.nullable().optional(),
+  /**
+   * D-441/D-728: present only when `loc` was sent; true when the job matches that place under the
+   * server's place hierarchy. The page still lists every match (loc ranks, never filters).
+   */
+  locationMatch: z.boolean().optional(),
 }).strict();
 export type JobsResultsJob = z.infer<typeof jobsResultsJobSchema>;
 
@@ -199,11 +204,16 @@ export const EMPTY_JOBS_RESULTS_FACETS: JobsResultsFacets = {
 export const jobsResultsResponseSchema = z.strictObject({
   jobs: z.array(jobsResultsJobSchema).max(JOBS_RESULTS_PAGE_SIZE),
   total: countSchema,
+  /** D-441/D-728: matches in the `loc` place (only when `loc` was sent); never larger than total. */
+  locationTotal: countSchema.optional(),
   facets: jobsResultsFacetsSchema,
   nextOffset: offsetSchema.refine(value => value > 0).nullable(),
 }).superRefine((value, ctx) => {
   if (value.jobs.length > value.total) {
     ctx.addIssue({ code: "custom", path: ["total"], message: "Total includes every job on this page" });
+  }
+  if (value.locationTotal !== undefined && value.locationTotal > value.total) {
+    ctx.addIssue({ code: "custom", path: ["locationTotal"], message: "Location total stays inside the matches" });
   }
   if (value.nextOffset !== null && (value.jobs.length !== JOBS_RESULTS_PAGE_SIZE
     || value.nextOffset < value.jobs.length || value.nextOffset >= value.total)) {
