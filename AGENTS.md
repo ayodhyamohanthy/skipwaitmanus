@@ -736,12 +736,12 @@ logs. The manual `request-sharing` Live QA mode runs the D-393 demo-only enabled
 public landing -> work-email-code resolve -> accept -> owner revoke -> cleanup) once sharing is on;
 no delivery, charging, claim or notification path changes.
 
-## Seeker answer-time context (D-438, SEEKER-wait-backend; built behind the off switch)
+## Seeker answer-time context (D-438; released by SEEKER-wait-expectation)
 
-`COMPANY_RESPONSE_TIME_ENABLED = false` in `shared/companyResponseTime.ts`. While it is false,
-`GET /api/company-response-time` and `GET /api/admin/company-response-time` answer 404 before body
-parsing, identity or storage work, the client makes no optional read and renders nothing. The
-backend is in place for the release row: `server/companyResponseTimeSource.ts` reads one consistent
+`COMPANY_RESPONSE_TIME_ENABLED = true` in `shared/companyResponseTime.ts` (setting it `false` is the
+one-line rollback: `GET /api/company-response-time` and `GET /api/admin/company-response-time`
+answer 404 before body parsing, identity or storage work, the client makes no optional read and
+renders nothing). The backend: `server/companyResponseTimeSource.ts` reads one consistent
 read-only MySQL snapshot inside the 0166 reporting indexes, resolves directory domain aliases to one
 stable company, maps deciding accounts to canonical people and excludes sandbox, operator, admin and
 suspended accounts and operator companies through `isOutcomeCountsExcludedAccount` /
@@ -755,8 +755,11 @@ only: no request lifecycle, wallet, provider, document or notification path is c
 `server/companyResponseTimeSource.test.ts` and `server/companyResponseTimeRoutes.test.ts` (38 new
 tests), the unchanged pure builder suite (48), and `e2e/company-response-time.e2e.ts` on real MySQL
 (34 deterministic fictional requests, both privacy floors, canonical aliases, exact 90-day/72-hour/now
-boundaries, owner/admin isolation and zero lifecycle/money/notification delta). Rollback is the
-existing shared switch; the release row still owns the switch flip, signed-in journeys and captures.
+boundaries, owner/admin isolation and zero lifecycle/money/notification delta). Release proof:
+`e2e/company-response-time.e2e.ts` passed with the switch on (34 fictional requests, 31.5s), 9
+focused suites / 370 tests passed, and `design/goal-ui/captures/seeker-wait/` holds 21 fictional
+1280/390/320 captures (0 overflow, 0 clipped, 0 serious axe); `docs/qa/seeker-wait-expectation.md`
+records the proof and the remaining live acceptance. Rollback is the existing shared switch.
 
 ## Public proof (D-088, D-426 floors, PROOF-public; on)
 

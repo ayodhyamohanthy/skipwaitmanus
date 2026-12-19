@@ -56,7 +56,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.useRealTimers(); 
 describe("sandbox request top-ups reconcile with the unchanged money audit", () => {
   it("records only the added cycle units, keeps one opening grant and does not spend purchased allowance", async () => {
     const created = await send();
-    expect(created).toMatchObject({ coverageStatus: "covered", notifiedEmployees: 1, remainingTokens: 7 });
+    expect(created).toMatchObject({ coverageStatus: "covered", notifiedEmployees: 1, remainingTokens: 7, sandbox: true });
     expect(wallet()).toMatchObject({ monthlyCreditsRemaining: 2, monthlyAllowance: 3, balance: 5 });
     expect(topUps()).toEqual([expect.objectContaining({ tokenCount: 2, kind: "admin_adjustment", source: "monthly_allowance", sourceCycleKey: CYCLE, referenceId: String(created.requestId), idempotencyKey: `sandbox-topup:${created.requestId}`, monthlyCreditsAfter: 3, balanceAfter: 5 })]);
     expect(store.rows(tokenTransactions).filter(row => row.kind === "plan_grant")).toHaveLength(1);
@@ -66,7 +66,7 @@ describe("sandbox request top-ups reconcile with the unchanged money audit", () 
   it("replays without another top-up or debit, then gives the next request only its missing unit", async () => {
     const first = await send();
     const beforeReplay = store.rows(tokenTransactions);
-    expect(await send()).toMatchObject({ requestId: first.requestId, replayed: true });
+    expect(await send()).toMatchObject({ requestId: first.requestId, replayed: true, sandbox: true });
     expect(store.rows(tokenTransactions)).toEqual(beforeReplay);
     const second = await send("sandbox-request-0002", 78);
     expect(topUps().map(row => [row.referenceId, row.tokenCount])).toEqual([[String(first.requestId), 2], [String(second.requestId), 1]]);
@@ -85,6 +85,8 @@ describe("sandbox request top-ups reconcile with the unchanged money audit", () 
 
   it("never tops up an ordinary seeker and still enforces insufficient allowance", async () => {
     await store.db.update(users).set({ email: "fictional-seeker@example.invalid" }).where(eq(users.id, SEEKER));
+    // D-393 isolation: a real request never reaches the demo referrer, so this ordinary-seeker test needs a real employee.
+    await store.db.update(users).set({ email: "fictional-referrer@fictional.example" }).where(eq(users.id, REFERRER));
     await send();
     expect(wallet()).toMatchObject({ monthlyCreditsRemaining: 0, balance: 5 });
     expect(topUps()).toEqual([]);
@@ -94,6 +96,14 @@ describe("sandbox request top-ups reconcile with the unchanged money audit", () 
     await expect(send("ordinary-request-0002", 78)).rejects.toThrow(/no referral credits left/i);
     expect(store.rows(tokenTransactions)).toEqual(before);
     expect(store.rows(referralRequests)).toHaveLength(1);
+  });
+
+  it("never offers an ordinary seeker's request to the demo referrer, even at a matching domain (D-393)", async () => {
+    await store.db.update(users).set({ email: "fictional-seeker@example.invalid" }).where(eq(users.id, SEEKER));
+    const created = await send();
+    expect(created).toMatchObject({ sandbox: false, coverageStatus: "waiting_for_company_coverage", notifiedEmployees: 0 });
+    expect(wallet().monthlyCreditsRemaining).toBe(1);
+    expect(topUps()).toEqual([]);
   });
 
   it("keeps ordinary carryover spend and its ledger separate from the cycle top-up", async () => {

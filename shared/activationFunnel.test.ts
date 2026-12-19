@@ -58,11 +58,11 @@ describe("activation funnel contract and builder (D-054)", () => {
   it("counts distinct signed-in people, requests, seen, accepted and referred with conversion shares", () => {
     const authEvents: ActivationFunnelAuthEventRow[] = [
       // Five distinct people: two by actorUserId (one repeated), one by emailKey, one by masked email, one anonymous.
-      authEvent({ action: "auth.password_sign_in", actorUserId: 1 }),
-      authEvent({ action: "auth.social_sign_in", actorUserId: 1 }),
-      authEvent({ action: "auth.passkey_sign_in", actorUserId: 2 }),
-      authEvent({ action: "auth.seeker_email_code", metadata: JSON.stringify({ emailKey: "email-key-a" }) }),
-      authEvent({ action: "auth.work_email_code_verified", metadata: JSON.stringify({ maskedEmail: "b***@acme.test" }) }),
+      authEvent({ action: "auth.password_sign_in", actorUserId: 1, metadata: JSON.stringify({ plane: "seeker" }) }),
+      authEvent({ action: "auth.social_sign_in", actorUserId: 1, metadata: JSON.stringify({ plane: "seeker" }) }),
+      authEvent({ action: "auth.passkey_sign_in", actorUserId: 2, metadata: JSON.stringify({ plane: "seeker" }) }),
+      authEvent({ action: "auth.seeker_email_code", metadata: JSON.stringify({ emailKey: "email-key-a", plane: "seeker" }) }),
+      authEvent({ action: "auth.password_sign_in", metadata: JSON.stringify({ maskedEmail: "b***@acme.test", plane: "seeker" }) }),
       authEvent({ action: "auth.password_sign_up", metadata: null }),
       // Not sign-ins: a code send, a failed attempt, an admin sign-in and a sign-out.
       authEvent({ action: "auth.seeker_email_code", metadata: JSON.stringify({ reason: "check_email", emailKey: "email-key-a" }) }),
@@ -123,8 +123,8 @@ describe("activation funnel contract and builder (D-054)", () => {
       transition({ referralRequestId: 3, action: "progress", resultingStatus: "interview", createdAt: at(1) }),
     ];
     const authEvents: ActivationFunnelAuthEventRow[] = [
-      authEvent({ action: "auth.password_sign_in", actorUserId: 1, createdAt: at(40) }),
-      authEvent({ action: "auth.password_sign_in", actorUserId: 2, createdAt: at(1) }),
+      authEvent({ action: "auth.password_sign_in", actorUserId: 1, metadata: JSON.stringify({ plane: "seeker" }), createdAt: at(40) }),
+      authEvent({ action: "auth.password_sign_in", actorUserId: 2, metadata: JSON.stringify({ plane: "seeker" }), createdAt: at(1) }),
     ];
     const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions, authEvents });
     const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
@@ -155,11 +155,62 @@ describe("activation funnel contract and builder (D-054)", () => {
     const funnel = buildActivationFunnel({
       nowMs: NOW, windowDays: 30, requests: [], transitions: [],
       authEvents: [
-        authEvent({ action: "auth.password_sign_in", metadata: null }),
-        authEvent({ action: "auth.password_sign_in", metadata: null }),
+        authEvent({ action: "auth.social_sign_in", metadata: null }),
+        authEvent({ action: "auth.social_sign_in", metadata: null }),
       ],
     });
     expect(funnel.steps.find(step => step.key === "sign_in")?.count).toBe(2);
+  });
+
+  it("counts only seeker-plane sign-ins and never referrer, admin or reviewer planes (D-644)", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [],
+      authEvents: [
+        // Referrer sign-ins: work-email code, work-email password and referrer passkey.
+        authEvent({ action: "auth.work_email_code_verified", actorUserId: 11, metadata: JSON.stringify({ plane: "referrer" }) }),
+        authEvent({ action: "auth.password_sign_in", actorUserId: 12, metadata: JSON.stringify({ plane: "referrer" }) }),
+        authEvent({ action: "auth.passkey_sign_in", actorUserId: 13, metadata: JSON.stringify({ plane: "referrer" }) }),
+        // Admin and reviewer planes never count.
+        authEvent({ action: "auth.password_sign_in", actorUserId: 14, metadata: JSON.stringify({ plane: "admin" }) }),
+        authEvent({ action: "auth.passkey_sign_in", actorUserId: 15, metadata: JSON.stringify({ plane: "reviewer" }) }),
+        // Seeker-plane sign-ins count once per person.
+        authEvent({ action: "auth.password_sign_in", actorUserId: 21, metadata: JSON.stringify({ plane: "seeker" }) }),
+        authEvent({ action: "auth.social_sign_in", actorUserId: 21, metadata: JSON.stringify({ plane: "seeker" }) }),
+        authEvent({ action: "auth.seeker_email_code", metadata: JSON.stringify({ plane: "seeker", emailKey: "email-key-b" }) }),
+        authEvent({ action: "auth.passkey_sign_in", actorUserId: 22, metadata: JSON.stringify({ plane: "seeker" }) }),
+      ],
+    });
+    expect(funnel.steps.find(step => step.key === "sign_in")?.count).toBe(3);
+  });
+
+  it("does not let referrer sign-ins dilute the seeker sign-in to request-sent conversion (D-644)", () => {
+    const authEvents: ActivationFunnelAuthEventRow[] = [
+      ...Array.from({ length: 10 }, (_, i) => authEvent({ action: "auth.password_sign_in", actorUserId: 100 + i, metadata: JSON.stringify({ plane: "seeker" }) })),
+      ...Array.from({ length: 10 }, (_, i) => authEvent({ action: "auth.work_email_code_verified", actorUserId: 200 + i, metadata: JSON.stringify({ plane: "referrer" }) })),
+    ];
+    const requests = Array.from({ length: 5 }, (_, i) => requestRow({ id: i + 1 }));
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions: [], authEvents });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.sign_in.count).toBe(10);
+    expect(byKey.request_sent).toMatchObject({ count: 5, conversionPct: 50 });
+  });
+
+  it("counts legacy no-plane events only when the action is seeker-only by construction (D-644)", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [],
+      authEvents: [
+        authEvent({ action: "auth.social_sign_in", actorUserId: 31 }),
+        authEvent({ action: "auth.seeker_email_code", metadata: JSON.stringify({ emailKey: "email-key-c" }) }),
+        authEvent({ action: "auth.password_sign_up", actorUserId: 32 }),
+        // Never counted without a plane: work-email code is referrer-only; password/passkey are shared by both planes.
+        authEvent({ action: "auth.work_email_code_verified", actorUserId: 33 }),
+        authEvent({ action: "auth.password_sign_in", actorUserId: 34 }),
+        authEvent({ action: "auth.passkey_sign_in", actorUserId: 35 }),
+        // A legacy seeker email code send is still not a sign-in.
+        authEvent({ action: "auth.seeker_email_code", metadata: JSON.stringify({ reason: "check_email", emailKey: "email-key-c" }) }),
+      ],
+    });
+    expect(funnel.steps.find(step => step.key === "sign_in")?.count).toBe(3);
   });
 });
 
@@ -178,7 +229,7 @@ describe("admin flow-health activation funnel route (D-054)", () => {
     nowMs: NOW, windowDays: 30,
     requests: [requestRow({ id: 1, status: "approved", coverageVisibleAt: at(1) })],
     transitions: [transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made" })],
-    authEvents: [authEvent({ action: "auth.password_sign_in", actorUserId: 1 })],
+    authEvents: [authEvent({ action: "auth.password_sign_in", actorUserId: 1, metadata: JSON.stringify({ plane: "seeker" }) })],
   });
 
   it("returns the additive funnel to an administrator only, with no personal fields", async () => {
