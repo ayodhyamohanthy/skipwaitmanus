@@ -3439,7 +3439,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-demo-accounts",
       "title": "Demo accounts show one clean journey ending in Referred instead of 88 withdrawn requests and 99 alerts",
