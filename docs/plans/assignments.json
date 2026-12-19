@@ -27090,7 +27090,7 @@
       "tier": 1,
       "lane": "wait-reconfirm-email",
       "branch": "agent/queue/wait-reconfirm-email",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-631",
       "dependsOn": [],
       "epic": "ROADMAP",
