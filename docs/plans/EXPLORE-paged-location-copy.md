@@ -107,4 +107,4 @@ ranking order, count or `/jobs` change.
 
 ## Status
 
-- EXPLORE-paged-location-copy: todo — registered by CEO review (D-750), 2026-12-19.
+- EXPLORE-paged-location-copy: in progress — DeepSeek V4.1 Flash 1214 · 3a09 — 2026-12-19 — branch agent/queue/explore-paged-location-copy.
