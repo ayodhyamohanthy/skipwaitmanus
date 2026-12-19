@@ -69,13 +69,22 @@ export default function JobsResultsPage() {
   // JOBS-numbered-pages (D-612): one server page of 50 roles at a time, with `page=<n>` in the address.
   const results = useQuery({
     queryKey: ["jobs-results", nav.filters, nav.page],
-    queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal),
+    queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal, preferredSource === "network"),
     enabled: !nav.error && online && !awaitingDefault,
     retry: false,
     staleTime: 60_000,
     gcTime: 30 * 60_000,
   });
   const first = results.data;
+  // D-770: an inline place split from the words ("Engineer in Bengaluru"): the box shows the words actually
+  // searched, the Location filter shows the place and the address carries ?q=Engineer&location=Bengaluru.
+  useEffect(() => {
+    if (!first?.splitQuery || !first.splitLocation) return;
+    if (nav.filters.q === first.splitQuery && nav.filters.location === first.splitLocation) return;
+    locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, q: first.splitQuery, location: first.splitLocation }, true, nav.page); }
+    catch { /* An unusable split leaves today's search in place. */ }
+  }, [first, nav]);
   const jobs = first?.jobs ?? [];
   // D-755/D-452 (8): the list's newest catalog source fetch time; nothing when the API gives no time.
   const updatedLabel = first?.updatedAt ? searchListUpdatedLabel(first.updatedAt) : null;

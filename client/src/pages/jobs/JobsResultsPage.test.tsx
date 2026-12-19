@@ -336,3 +336,26 @@ describe("D-755/D-452 (8): list freshness line", () => {
     expect(screen.queryByText(/Updated /)).toBeNull();
   });
 });
+
+describe("D-770 inline place split", () => {
+  it("sends locDefault=1 when the location is only the connection default", async () => {
+    localStorage.setItem("skipwait:preferred-location", "India");
+    localStorage.setItem("skipwait:preferred-location-source", "network");
+    const fetchMock = respond();
+    mount();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/api/jobs/results"))).toBe(true));
+    const url = fetchMock.mock.calls.map(([input]) => String(input)).find(value => value.includes("/api/jobs/results")) ?? "";
+    expect(url).toContain("location=India");
+    expect(url).toContain("locDefault=1");
+  });
+
+  it("applies the split to the search box, the Location filter and the URL", async () => {
+    respond(resultPage({ splitQuery: "Engineer", splitLocation: "Bengaluru" }));
+    mount();
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("location")).toBe("Bengaluru"));
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("q")).toBe("Engineer");
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("Engineer");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("Bengaluru");
+  });
+});
