@@ -86,12 +86,15 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   // D-759: when the server split an inline place from the words, the full list, the link and the alert use the
   // words it actually searched and the split place; without a split every value stays as today.
   // D-768: a pasted company website searches the resolved company's name, never the URL.
+  // D-777: a bare remote-job phrase answered the Remote work-mode list; its "See all jobs" link opens /jobs?workMode=remote.
+  const remoteJobs = state.remoteJobs === true;
   const splitQuery = state.rankedQuery;
   const rankedQuery = splitQuery ?? (named && state.kind === "company-website" ? named.name : state.query.trim());
-  const alertLocation = splitQuery ? rankedLocation : location;
+  const alertLocation = splitQuery || remoteJobs ? rankedLocation : location;
   // ALERTS-ui: a job-title search can become a saved alert, whether or not anything matches yet (hidden while the
-  // digest switch is off). A company or a job link is not a title search, so it never offers one.
-  const alert = ALERTS_DIGEST_ENABLED && state.kind === "job-title" && !jobLink && !named && rankedQuery.length >= 2
+  // digest switch is off). A company or a job link is not a title search, so it never offers one. A remote-jobs
+  // answer carries no title words to save, so it offers none either.
+  const alert = ALERTS_DIGEST_ENABLED && state.kind === "job-title" && !jobLink && !named && !remoteJobs && rankedQuery.length >= 2
     ? <SaveSearchAlertButton filters={{ query: rankedQuery, location: alertLocation || null }} /> : null;
   // No result of its own: the box's existing no-match line already says what to
   // try next (paste the job link, request the company), so this section stays
@@ -99,11 +102,13 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   if (!jobLink && jobs.length === 0) return alert ? <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">{alert}</section> : null;
   // #3396: the box shows the first SEARCH_JOB_LIMIT jobs; a full page means more may match, so the whole list (with
   // paging, filters and sort) is one link away on /jobs, for the same words and place.
-  const seeAll = !jobLink && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery
-    ? `/jobs?${new URLSearchParams({ q: rankedQuery, ...(alertLocation ? { location: alertLocation } : {}) }).toString()}` : null;
+  const seeAll = remoteJobs
+    ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT ? "/jobs?workMode=remote" : null)
+    : !jobLink && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery
+      ? `/jobs?${new URLSearchParams({ q: rankedQuery, ...(alertLocation ? { location: alertLocation } : {}) }).toString()}` : null;
   // #3396 follow-up: a full first page opens the whole list here with numbered pages and Next, ranked by
   // relevance with the chosen place first (D-441). Short answers keep the plain list below.
-  const paged = !jobLink && !named && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery.length > 0;
+  const paged = !jobLink && !named && !remoteJobs && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery.length > 0;
   const own = named?.slug ? jobs.filter(job => job.companySlug === named.slug) : [];
   const others = named ? jobs.filter(job => !own.includes(job)) : [];
   // D-768: a pasted company website names the resolved company, never the URL, in the headings and link.

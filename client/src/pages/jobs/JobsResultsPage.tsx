@@ -81,14 +81,16 @@ export default function JobsResultsPage() {
   const jobs = first?.jobs ?? [];
   // D-772: a leading "remote" in the words is the Remote work mode; the server answers the split words and
   // the filter, so the page shows the Work mode filter and the URL ?q=data+analyst&workMode=remote.
+  // D-777: a bare remote-job phrase comes back with splitWorkMode only; clear the words and apply Remote.
   const splitQuery = first?.splitQuery;
   const splitWorkMode = first?.splitWorkMode;
+  const nextQuery = splitQuery ?? (splitWorkMode === "remote" ? "" : undefined);
   useEffect(() => {
-    if (!splitQuery || splitWorkMode !== "remote") return;
-    if (nav.filters.q === splitQuery && nav.filters.workMode === "remote" && nav.filters.location === undefined) return;
-    try { nav.filter({ ...nav.filters, q: splitQuery, workMode: "remote", location: undefined }, true, 1); }
+    if (splitWorkMode !== "remote" || nextQuery === undefined) return;
+    if (nav.filters.q === nextQuery && nav.filters.workMode === "remote" && nav.filters.location === undefined) return;
+    try { nav.filter({ ...nav.filters, q: nextQuery, workMode: "remote", location: undefined }, true, 1); }
     catch { /* the split answer still shows the jobs */ }
-  }, [splitQuery, splitWorkMode, nav]);
+  }, [nextQuery, splitWorkMode, nav]);
   // D-755/D-452 (8): the list's newest catalog source fetch time; nothing when the API gives no time.
   const updatedLabel = first?.updatedAt ? searchListUpdatedLabel(first.updatedAt) : null;
   const pagination = first ? jobsResultsPagination(nav.page, first.total) : null;
