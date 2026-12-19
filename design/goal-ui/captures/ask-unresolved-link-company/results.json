@@ -1,0 +1,111 @@
+{
+  "note": "Fictional local fixtures over the built production bundle; no account, provider or production write; every external request is blocked.",
+  "sourceCommit": "36f63045ca5c699dd04b3b786d745aef68eb734a",
+  "browser": "151.0.7922.34",
+  "cases": [
+    {
+      "name": "signed-out-unreadable-link",
+      "width": 1280,
+      "hrefDuring": "http://127.0.0.1:61711/ask",
+      "hrefAfter": "http://127.0.0.1:61711/explore/wipro?open",
+      "prefill": {
+        "companySlug": null,
+        "targetRoleUrl": "",
+        "note": "Led a checkout redesign that cut drop-off 18%.\nShipped a design system used by 40 teams.\nBuilt the onboarding flow end to end.",
+        "savedAt": 1797717475695
+      },
+      "drawer": {
+        "jobLink": "",
+        "reasons": [
+          "Led a checkout redesign that cut drop-off 18%.",
+          "Shipped a design system used by 40 teams.",
+          "Built the onboarding flow end to end."
+        ]
+      },
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "signed-in-company-domain-link",
+      "width": 1280,
+      "hrefDuring": "http://127.0.0.1:61711/ask",
+      "answer": "Matches Wipro’s careers site",
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "signed-out-unreadable-link",
+      "width": 390,
+      "hrefDuring": "http://127.0.0.1:61711/ask",
+      "hrefAfter": "http://127.0.0.1:61711/explore/wipro?open",
+      "prefill": {
+        "companySlug": null,
+        "targetRoleUrl": "",
+        "note": "Led a checkout redesign that cut drop-off 18%.\nShipped a design system used by 40 teams.\nBuilt the onboarding flow end to end.",
+        "savedAt": 1797717478381
+      },
+      "drawer": {
+        "jobLink": "",
+        "reasons": [
+          "Led a checkout redesign that cut drop-off 18%.",
+          "Shipped a design system used by 40 teams.",
+          "Built the onboarding flow end to end."
+        ]
+      },
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "signed-in-company-domain-link",
+      "width": 390,
+      "hrefDuring": "http://127.0.0.1:61711/ask",
+      "answer": "Matches Wipro’s careers site",
+      "unmocked": [],
+      "pageErrors": []
+    }
+  ],
+  "captures": [
+    {
+      "name": "ask-unreadable-1280.png",
+      "width": 1280,
+      "height": 2168,
+      "horizontalOverflow": 0,
+      "sha256": "10a88d5051f3cac966a8cb81955a497307414f9e79c76f3dd9dc952ac1afe37b"
+    },
+    {
+      "name": "drawer-reasons-1280.png",
+      "width": 1280,
+      "height": 1307,
+      "horizontalOverflow": 0,
+      "sha256": "fa351c577e76df4004ebf07740b2afa6cc4df3dcdd6445637b81ed6932bb3114"
+    },
+    {
+      "name": "ask-company-domain-1280.png",
+      "width": 1280,
+      "height": 2626,
+      "horizontalOverflow": 0,
+      "sha256": "1e80eaf6dacced8a537a83b84868e1931b800f5920b8fe36a52a86c94023f301"
+    },
+    {
+      "name": "ask-unreadable-390.png",
+      "width": 390,
+      "height": 2728,
+      "horizontalOverflow": 0,
+      "sha256": "c9009e0f002afa78fdb9737959ea2c306c2b88eb214ba5fa54b18d00dca19730"
+    },
+    {
+      "name": "drawer-reasons-390.png",
+      "width": 390,
+      "height": 1511,
+      "horizontalOverflow": 0,
+      "sha256": "de34a870f7725bc6b0791d0ab80182ae70c8ff3ebc63861578a5e3711464e9aa"
+    },
+    {
+      "name": "ask-company-domain-390.png",
+      "width": 390,
+      "height": 3282,
+      "horizontalOverflow": 0,
+      "sha256": "772b416a7a6d2a68dd8ee918267f939c6f5ab5cae6a278aa3741466407dc1eb9"
+    }
+  ]
+}
