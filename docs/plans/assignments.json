@@ -28967,7 +28967,9 @@
         "docs/qa/one-tap-pay-signin-release.md",
         "docs/plans/FINAL-dark-releases-client.md",
         "docs/plans/FINAL-open-all.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/configContract.test.ts",
+        "design/goal-ui/captures/one-tap-pay-signin-release/**"
       ],
       "note": "D-766 CEO review (D-481 focus: a switched-off feature with no finishing row; D-095 item 1, D-097, D-393, D-434, D-085): the one-tap pay sign-in return is built on main (client/src/lib/oneTap.ts:6 ONE_TAP_PAY_SIGNIN from VITE_ONE_TAP_PAY_SIGNIN; client/src/pages/goal/sign-in/seekerReturnTo.ts:15-21 honours /premium only with the flag on and otherwise returns the seeker to /explore; client/src/pages/goal/premium/GoalPremium.tsx:71-72 sends a signed-out buyer on a pending payment to the in-app /sign-in with returnTo: /premium${search}; D-095-one-tap done with the flag off), but VITE_ONE_TAP_PAY_SIGNIN is empty in .env.example:372 and absent from the .github/workflows/deploy-pages.yml build env (:88-104), and no row or open pull request names it. Prove in the D-393 sandbox at 1280/390 that a signed-out seeker sent to /sign-in from a pending /premium payment returns to the same /premium?… with the pack kept after sign-in (code and Google), and that every other sign-in return is unchanged, then set VITE_ONE_TAP_PAY_SIGNIN: \"true\" in the Pages build env; .env.example stays empty; the rollback removes the line or sets \"false\". No price, money-rule, login-rule, identity, privacy, legal, schema, migration, dependency or API-shape change."
     },
