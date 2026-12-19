@@ -49,7 +49,7 @@ import { alias } from "drizzle-orm/mysql-core";
 import { drizzle } from "drizzle-orm/mysql2";
 import * as mysql from "mysql2/promise";
 import { MYSQL_INTEGER_OPTIONS } from "./mysqlDriverOptions";
-import { accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels, seekerAgentGrants, askWorkItems, moderationEvents, moderationEvidence, adminTokenAdjustments, bandedCheckoutIntents, canonicalPeople, catalogJobs, companies, companyDomains, companyJobSources, verifiedLoginAliases, referrerEmploymentEvents, identityLinkAudits, companyCoverageInvitations, companyCoverageRewards, companyOpportunities, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, employerTalentIntroRequests, employerTalentRefs, partnerModules, seekerTalentHides, paymentFulfillments, personalReferralInvites, personalReferralRewards, privacyRequests, planCreditGrants, promoCreditGrants, userFollows, profileUnlocks, referralAvailabilitySlots, safetyReports, companySuggestions, seekerAlerts, assistantConnections, assistantTokens, developerApps, assistantApprovals, referralRequestSaves, referralRequestPasses, referralTransitionEvents, referralDocumentAccessGrants, referralShareCards, referrerFastTrackLinks, referrerReviewEmailLinks, referralReviewDeliveries, referralReviewGrantRotations, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, subscriptionCheckoutIntents, subscriptionEvents, giftSubscriptionFulfillments, tokenBalances, tokenTransactions, workEmailOtpReceipts, workItems, talentDiscoveryConsents, type PartnerModuleCategory, type InsertUser, jobs, landedJourney, messages, directMessageQuotaWindows, directMessageNotificationOutbox, notifications, operationalActivityLogs, opportunitySponsorshipPurchases, profiles, referralAttachments, referralRequests, savedRoles, userBlocks, users, webPushSubscriptions } from "../drizzle/schema";
+import { askReconfirmEmailOutbox, accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels, seekerAgentGrants, askWorkItems, moderationEvents, moderationEvidence, adminTokenAdjustments, bandedCheckoutIntents, canonicalPeople, catalogJobs, companies, companyDomains, companyJobSources, verifiedLoginAliases, referrerEmploymentEvents, identityLinkAudits, companyCoverageInvitations, companyCoverageRewards, companyOpportunities, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, employerTalentIntroRequests, employerTalentRefs, partnerModules, seekerTalentHides, paymentFulfillments, personalReferralInvites, personalReferralRewards, privacyRequests, planCreditGrants, promoCreditGrants, userFollows, profileUnlocks, referralAvailabilitySlots, safetyReports, companySuggestions, seekerAlerts, assistantConnections, assistantTokens, developerApps, assistantApprovals, referralRequestSaves, referralRequestPasses, referralTransitionEvents, referralDocumentAccessGrants, referralShareCards, referrerFastTrackLinks, referrerReviewEmailLinks, referralReviewDeliveries, referralReviewGrantRotations, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, subscriptionCheckoutIntents, subscriptionEvents, giftSubscriptionFulfillments, tokenBalances, tokenTransactions, workEmailOtpReceipts, workItems, talentDiscoveryConsents, type PartnerModuleCategory, type InsertUser, jobs, landedJourney, messages, directMessageQuotaWindows, directMessageNotificationOutbox, notifications, operationalActivityLogs, opportunitySponsorshipPurchases, profiles, referralAttachments, referralRequests, savedRoles, userBlocks, users, webPushSubscriptions } from "../drizzle/schema";
 import { ACTIVITY_FAMILY_PREFIXES, ACTIVITY_PAGE_MAX, type ActivityPersonMatch, type RequestTransitionRow } from "../shared/adminActivity";
 import type { ActivityListInput } from "./adminActivity";
 import { authEmailKey, isEmailShape } from "./authEvents";
@@ -151,6 +151,7 @@ import { authorizeDeferredAgentPaidSpendTx, completeDeferredAgentPaidSpendTx } f
 import { cancelBandedSubscriptionTx, fulfillBandedExtraReferralsTx, fulfillBandedPlanSubscriptionTx, refundBandedPurchaseTx } from "./bandedGrants";
 import { drizzleBandedGrantDb } from "./bandedGrantStore";
 import { resolveBillingEnvironment } from "./chargebeeEnvironment";
+import { DEMO_TEST_BILLING_EMAIL, DEMO_TEST_MARKER, demoTestReference, isDemoTestReference } from "./demoTestBilling";
 import type { BandedCurrency } from "../shared/bandedGrants";
 import { AskPriceChangedError, ReferralPricingUnavailableError } from "./planGates";
 import { PaymentReviewRefusedError, closeRefundedPaymentReviewTx } from "./paymentRefundReview";
@@ -4246,6 +4247,13 @@ async function deliverWaitingAskTx(tx: LedgerTx, input: { domains: readonly stri
         await recordAskReconfirmEventTx(tx, request, "reconfirm_requested", input.nowMs);
         const eventKey = `ask-reconfirm:${request.id}`;
         const reconfirmNotice = await tx.insert(notifications).values({ userId: request.jobSeekerId, category: "status", kind: "ask_reconfirm", refId: request.id, title: ASK_RECONFIRM_NOTICE_TITLE, body: ASK_RECONFIRM_PROMPT, eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
+        // WAIT-reconfirm-email (D-060, D-061): one durable email obligation per request in the same transaction;
+        // a repeated delivery never enqueues a second row (unique requestId, no-op update).
+        await tx.insert(askReconfirmEmailOutbox).values({
+          requestId: request.id, recipientUserId: request.jobSeekerId, status: "pending", attemptCount: 0,
+          leaseOwner: null, leaseExpiresAt: null, nextAttemptAt: new Date(input.nowMs), sentAt: null,
+          providerMessageId: null, failureCode: null, createdAt: new Date(input.nowMs), updatedAt: new Date(input.nowMs),
+        }).onDuplicateKeyUpdate({ set: { requestId: request.id } });
         await enqueueSeekerNotificationPushTx(tx, { notification: reconfirmNotice, recipientUserId: request.jobSeekerId, requestId: request.id, revision: request.revision, kind: "seeker_reconfirm" });
       }
       return { outcome: "awaiting_reconfirm", requestId: request.id };
@@ -4621,22 +4629,37 @@ export async function getCreditLedgerAudit(limit = 200) {
   return {checkedWallets:wallets.length,mismatches:findings.mismatches,integrity,readOnly:true};
 }
 
-/** D-065: the daily money check reads every wallet in id order, not the 200-latest admin page. Same bucket rules as getCreditLedgerAudit. */
+/**
+ * D-393 (a) / D-065 / D-707: the reviewer demo accounts are left out of the daily check. QA and the
+ * reviewer drive the demo seeker all day, and its sandbox top-up sets the free bucket back to the
+ * allowance while writing only the difference to the ledger, so that one bucket can drift by design.
+ * The account holds no payment and no customer money, and reporting the same drift every morning
+ * buries real findings; the admin page (getCreditLedgerAudit) still shows it.
+ */
+async function sandboxWalletUserIds(db: LedgerAuditDb): Promise<Set<number>> {
+  const rows=await db.select({id:users.id}).from(users).where(inArray(users.email,[SANDBOX_SEEKER_EMAIL,SANDBOX_REFERRER_EMAIL]));
+  return new Set(rows.map(row=>row.id));
+}
+
+/** D-065: the daily money check reads every wallet in id order, not the 200-latest admin page. Same bucket rules as getCreditLedgerAudit, minus the reviewer demo accounts. */
 export async function getFullCreditLedgerAudit(batch = 200) {
-  const db=await getDb();if(!db)return {mismatches:[] as Array<Record<string,unknown>>,integrity:[] as Array<Record<string,unknown>>,checkedWallets:0};
+  const db=await getDb();if(!db)return {mismatches:[] as Array<Record<string,unknown>>,integrity:[] as Array<Record<string,unknown>>,checkedWallets:0,skippedSandboxWallets:0};
   const size=Math.max(1,Math.min(batch,500));
-  let afterId=0;let checkedWallets=0;
+  let afterId=0;let checkedWallets=0;let skippedSandboxWallets=0;
   const mismatches:Array<Record<string,unknown>>=[];const integrity:Array<Record<string,unknown>>=[];
+  const sandboxIds=await sandboxWalletUserIds(db);
   for(;;){
     const wallets=await db.select().from(tokenBalances).where(gt(tokenBalances.id,afterId)).orderBy(asc(tokenBalances.id)).limit(size);
     if(wallets.length===0)break;
-    const part=await auditLedgerWallets(db,wallets);
+    const auditable=wallets.filter(wallet=>!sandboxIds.has(wallet.userId));
+    skippedSandboxWallets+=wallets.length-auditable.length;
+    const part=await auditLedgerWallets(db,auditable);
     mismatches.push(...part.mismatches);integrity.push(...part.integrity);
-    checkedWallets+=wallets.length;afterId=wallets[wallets.length-1]!.id;
+    checkedWallets+=auditable.length;afterId=wallets[wallets.length-1]!.id;
     if(wallets.length<size)break;
   }
   integrity.push(...(await auditOrphanLedgerDebits(db)));
-  return {checkedWallets,mismatches,integrity,readOnly:true};
+  return {checkedWallets,skippedSandboxWallets,mismatches,integrity,readOnly:true};
 }
 
 export async function claimCompanyReferralRequest(userId: number, requestId: number) {
@@ -6587,7 +6610,46 @@ async function keepHeldPaymentEvidenceTx(tx: LedgerTx, row: { id: number; userId
   await recordPaidEvidenceTx(tx, row, { amount: input.amount, currency: input.currency, invoiceId: input.invoiceId ?? row.providerInvoiceId, source: "paid_webhook" });
 }
 
-export async function fulfillChargebeePayment(input: { eventId: string; hostedPageId?: string; invoiceId?: string; passThruContent?: string; amount: number; currency: string }) {
+/**
+ * QA-demo-test-billing-parts (D-393 (4)): every ledger row written from the Chargebee TEST site
+ * carries the shared `demo-test:` marker in its referenceId, so reports and the daily money check
+ * can name TEST money. Live-site rows are untouched. The banded grant functions keep their own
+ * reference shapes; this wrapper marks rows on the way in and hides the marker on the way out so
+ * their prefix lookups and level parsing behave exactly as on live.
+ */
+type BandedSite = "test" | "live";
+function bandedLedgerRowForSite(site: BandedSite, row: Record<string, unknown>): Record<string, unknown> {
+  if (site !== "test") return row;
+  const referenceId = typeof row.referenceId === "string" ? row.referenceId : null;
+  if (!referenceId || isDemoTestReference(referenceId)) return row;
+  return { ...row, referenceId: demoTestReference(referenceId) };
+}
+function bandedGrantDbForSite(tx: Parameters<typeof drizzleBandedGrantDb>[0], site: BandedSite) {
+  const inner = drizzleBandedGrantDb(tx);
+  if (site !== "test") return inner;
+  const unmark = (referenceId: unknown) => typeof referenceId === "string" && isDemoTestReference(referenceId)
+    ? referenceId.slice(DEMO_TEST_MARKER.length + 1) : referenceId;
+  return {
+    ...inner,
+    insertLedgerRow: (row: Record<string, unknown>) => inner.insertLedgerRow(bandedLedgerRowForSite(site, row)),
+    listTransactions: async (filter: Parameters<typeof inner.listTransactions>[0]) => {
+      const prefix = filter.referenceIdPrefix;
+      const rows = await inner.listTransactions({
+        ...filter,
+        referenceIdPrefix: prefix && !isDemoTestReference(prefix) ? demoTestReference(prefix) : prefix,
+      });
+      return rows.map(row => ({ ...row, referenceId: unmark(row.referenceId) }));
+    },
+  };
+}
+
+/** True only when `userId` is the fixed demo seeker account (server/demoTestBilling.ts). */
+async function isDemoSeekerUserIdTx(tx: Parameters<typeof drizzleBandedGrantDb>[0], userId: number): Promise<boolean> {
+  const [row] = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1);
+  return (row?.email ?? "").trim().toLowerCase() === DEMO_TEST_BILLING_EMAIL;
+}
+
+export async function fulfillChargebeePayment(input: { eventId: string; hostedPageId?: string; invoiceId?: string; passThruContent?: string; amount: number; currency: string; site?: BandedSite }) {
   if (!input.hostedPageId) return { status: "ignored" as const, reason: "missing_hosted_page" };
   if (!input.passThruContent) return { status: "ignored" as const, reason: "missing_checkout_intent" };
   const checkoutIntentId = input.passThruContent;
@@ -6598,7 +6660,7 @@ export async function fulfillChargebeePayment(input: { eventId: string; hostedPa
     const duplicate = await tx.select().from(paymentFulfillments).where(and(eq(paymentFulfillments.provider, "chargebee"), eq(paymentFulfillments.providerEventId, input.eventId))).limit(1);
     if (duplicate[0]) return { status: "duplicate" as const, tokenCount: duplicate[0].tokenCount };
 
-    const site = resolveBillingEnvironment();
+    const site = input.site ?? resolveBillingEnvironment();
     const isBandedExtra = checkoutIntentId.startsWith("br_") || Boolean(
       (await tx.select({ id: bandedCheckoutIntents.id }).from(bandedCheckoutIntents).where(and(
         eq(bandedCheckoutIntents.site, site),
@@ -6621,7 +6683,11 @@ export async function fulfillChargebeePayment(input: { eventId: string; hostedPa
       }
 
       if (intent && intent.userId) {
-        const grantDb = drizzleBandedGrantDb(tx);
+        // In a live process a TEST-site fulfillment only ever credits the fixed demo seeker (D-393);
+        // any other account's TEST event is refused here even if a caller skipped the webhook's own
+        // check. A test/staging process (BILLING_ENV=test) keeps its own normal TEST-site flows.
+        if (site === "test" && resolveBillingEnvironment() === "live" && !(await isDemoSeekerUserIdTx(tx, intent.userId))) return { status: "ignored" as const, reason: "demo_test_non_demo_account" };
+        const grantDb = bandedGrantDbForSite(tx, site);
         const result = await fulfillBandedExtraReferralsTx(grantDb, {
           site,
           userId: intent.userId,
@@ -6801,7 +6867,9 @@ export async function getRevenueSummary() {
   // ADMIN-revenue-banded (D-604): the live sale is banded. Fulfilled intents' expected totals are the
   // banded revenue; no refund figure is derived here (banded refunds have no stored amount and are
   // reconciled by the daily money check). Aggregate only: currency, kind, plan, total and count.
-  const bandedRows = await db.select({ kind: bandedCheckoutIntents.kind, planId: bandedCheckoutIntents.planId, currency: bandedCheckoutIntents.currency, totalAmount: sql<number>`sum(${bandedCheckoutIntents.expectedTotal})`, count: count() }).from(bandedCheckoutIntents).where(eq(bandedCheckoutIntents.status, "fulfilled")).groupBy(bandedCheckoutIntents.kind, bandedCheckoutIntents.planId, bandedCheckoutIntents.currency);
+  // D-393 (4): only intents on this process's billing site count as real revenue; a TEST-site purchase
+  // (the reviewer demo account's) never reaches the live totals.
+  const bandedRows = await db.select({ kind: bandedCheckoutIntents.kind, planId: bandedCheckoutIntents.planId, currency: bandedCheckoutIntents.currency, totalAmount: sql<number>`sum(${bandedCheckoutIntents.expectedTotal})`, count: count() }).from(bandedCheckoutIntents).where(and(eq(bandedCheckoutIntents.status, "fulfilled"), eq(bandedCheckoutIntents.site, resolveBillingEnvironment()))).groupBy(bandedCheckoutIntents.kind, bandedCheckoutIntents.planId, bandedCheckoutIntents.currency);
   const byCurrency = new Map<string, { currency: string; totalAmount: number; count: number }>();
   for (const row of credited) {
     const agg = byCurrency.get(row.currency) ?? { currency: row.currency, totalAmount: 0, count: 0 };
@@ -6859,23 +6927,26 @@ export type ChargebeeRefundOutcome =
  * settleRefundOfNonCreditedPaymentTx: each refund event is recorded once, a
  * redelivered one is a duplicate, and a new one always reaches a human.
  */
-export async function applyChargebeePaymentRefund(input: { eventId: string; invoiceId?: string; refundAmount?: number; currency?: string }): Promise<ChargebeeRefundOutcome> {
+export async function applyChargebeePaymentRefund(input: { eventId: string; invoiceId?: string; refundAmount?: number; currency?: string; site?: BandedSite }): Promise<ChargebeeRefundOutcome> {
   if (!input.invoiceId) return { status: "unmatched", reason: "refund_invoice_unreadable" };
   const invoiceId = input.invoiceId;
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   return db.transaction(async tx => {
-    const rows = await tx.select().from(paymentFulfillments).where(and(eq(paymentFulfillments.provider, "chargebee"), eq(paymentFulfillments.providerInvoiceId, invoiceId))).limit(1).for("update");
+    const site = input.site ?? resolveBillingEnvironment();
+    // A TEST-site refund only ever reconciles TEST-site banded purchases; it never falls into the
+    // legacy pack-payment branch (the demo account has no pack rows).
+    const rows = input.site === "test" ? [] : await tx.select().from(paymentFulfillments).where(and(eq(paymentFulfillments.provider, "chargebee"), eq(paymentFulfillments.providerInvoiceId, invoiceId))).limit(1).for("update");
     const row = rows[0];
     if (!row) {
+      const invoicePrefix = site === "test" ? demoTestReference(`${invoiceId}:`) : `${invoiceId}:`;
       const bandedPurchases = await tx.select().from(tokenTransactions).where(and(
         eq(tokenTransactions.referenceType, "chargebee_invoice"),
-        like(tokenTransactions.referenceId, `${invoiceId}:%`),
+        like(tokenTransactions.referenceId, `${invoicePrefix}%`),
         eq(tokenTransactions.kind, "purchase")
       ));
       if (bandedPurchases.length > 0) {
-        const site = resolveBillingEnvironment();
-        const grantDb = drizzleBandedGrantDb(tx);
+        const grantDb = bandedGrantDbForSite(tx, site);
         const result = await refundBandedPurchaseTx(grantDb, {
           site,
           invoiceId,
@@ -6947,12 +7018,17 @@ export async function getSubscriptionCheckoutIntent(hostedPageId: string) {
 export async function listPendingSubscriptionCheckoutIntents(olderThan: Date, newerThan: Date, limit: number) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  return db.select().from(subscriptionCheckoutIntents)
+  const rows = await db.select().from(subscriptionCheckoutIntents)
     // An intent parked for human review (failureReason set) is out of the automatic loop:
     // it was already alerted when parked, so re-reading it hourly would only re-alert.
     .where(and(eq(subscriptionCheckoutIntents.status, "pending"), isNull(subscriptionCheckoutIntents.failureReason), lt(subscriptionCheckoutIntents.createdAt, olderThan), gt(subscriptionCheckoutIntents.createdAt, newerThan)))
     .orderBy(asc(subscriptionCheckoutIntents.createdAt), asc(subscriptionCheckoutIntents.id))
     .limit(limit);
+  if (rows.length === 0) return rows;
+  // QA-demo-test-billing-parts (D-393): a TEST-site banded plan intent reconciles only on the TEST
+  // runtime (chargebeePendingReconcile's demo TEST path); live recovery never reads it.
+  const demoTestIds = new Set((await db.select({ checkoutIntentId: bandedCheckoutIntents.checkoutIntentId }).from(bandedCheckoutIntents).where(eq(bandedCheckoutIntents.site, "test"))).map(row => row.checkoutIntentId));
+  return demoTestIds.size === 0 ? rows : rows.filter(row => !demoTestIds.has(row.checkoutIntentId));
 }
 
 /** GO-LIVE-1b (QA #359): park a pending intent for human review; it stops re-alerting and is never reported cancelled. */
@@ -6969,7 +7045,7 @@ export async function markSubscriptionCheckoutIntentCancelled(hostedPageId: stri
   await db.update(subscriptionCheckoutIntents).set({ status: "cancelled", failureReason }).where(and(eq(subscriptionCheckoutIntents.hostedPageId, hostedPageId), eq(subscriptionCheckoutIntents.status, "pending")));
 }
 
-export async function applyChargebeeSubscriptionEvent(input: { eventId: string; eventType: string; hostedPageId?: string; passThruContent?: string; subscriptionId: string; plan?: BillablePlanId; itemPriceId?: string; interval?: BillingPeriod; status: string; currency?: "INR" | "USD"; currentTermStart?: Date; currentTermEnd?: Date; resourceVersion?: number }) {
+export async function applyChargebeeSubscriptionEvent(input: { eventId: string; eventType: string; hostedPageId?: string; passThruContent?: string; subscriptionId: string; plan?: BillablePlanId; itemPriceId?: string; interval?: BillingPeriod; status: string; currency?: "INR" | "USD"; currentTermStart?: Date; currentTermEnd?: Date; resourceVersion?: number; site?: BandedSite }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   return db.transaction(async tx => {
@@ -7025,7 +7101,22 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
       return { status: "ignored" as const, reason: "plan_mismatch" };
     }
     if (expectedPlan && isBandedPlan(expectedPlan)) {
-      const site = resolveBillingEnvironment();
+      const site = input.site ?? resolveBillingEnvironment();
+      // QA-demo-test-billing-parts (D-393): a TEST-site subscription must never grant on the live site,
+      // even if its event is posted to the live route. The checkout intent's site decides it.
+      if (site !== "test") {
+        const identities = [
+          ...(input.passThruContent ? [eq(bandedCheckoutIntents.checkoutIntentId, input.passThruContent)] : []),
+          ...(input.hostedPageId ? [eq(bandedCheckoutIntents.hostedPageId, input.hostedPageId)] : []),
+          eq(bandedCheckoutIntents.subscriptionId, input.subscriptionId),
+        ];
+        const [testIntent] = await tx.select({ id: bandedCheckoutIntents.id }).from(bandedCheckoutIntents).where(and(eq(bandedCheckoutIntents.site, "test"), or(...identities))).limit(1);
+        if (testIntent) return { status: "ignored" as const, reason: "demo_test_event_on_live_site" };
+      }
+      // QA-demo-test-billing-parts (D-393): in a live process a TEST-site plan event only ever reaches
+      // the fixed demo seeker; another account's TEST event records nothing and grants nothing.
+      const bandedUserId = wallet?.userId ?? intent!.userId;
+      if (site === "test" && resolveBillingEnvironment() === "live" && !(await isDemoSeekerUserIdTx(tx, bandedUserId))) return { status: "ignored" as const, reason: "demo_test_non_demo_account" };
       await tx.insert(subscriptionEvents).values({ provider: "chargebee", providerEventId: input.eventId, subscriptionId: input.subscriptionId, resourceVersion: input.resourceVersion, eventType: input.eventType });
       const currentSubscription = sameSubscription ? wallet : undefined;
       if (currentSubscription?.subscriptionResourceVersion && input.resourceVersion && input.resourceVersion <= currentSubscription.subscriptionResourceVersion) {
@@ -7036,7 +7127,7 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
       const now = new Date();
 
       if (input.status === "cancelled" || input.eventType === "subscription_cancelled") {
-        await cancelBandedSubscriptionTx(drizzleBandedGrantDb(tx), { site, subscriptionId: input.subscriptionId, userId, planId: expectedPlan, now });
+        await cancelBandedSubscriptionTx(bandedGrantDbForSite(tx, site), { site, subscriptionId: input.subscriptionId, userId, planId: expectedPlan, now });
         if (wallet) {
           await tx.update(tokenBalances).set({
             plan: "free",
@@ -7053,7 +7144,7 @@ export async function applyChargebeeSubscriptionEvent(input: { eventId: string; 
         return { status: "applied" as const, userId, role, plan: expectedPlan };
       }
 
-      const fulfillResult = await fulfillBandedPlanSubscriptionTx(drizzleBandedGrantDb(tx), {
+      const fulfillResult = await fulfillBandedPlanSubscriptionTx(bandedGrantDbForSite(tx, site), {
         site,
         userId,
         subscriptionId: input.subscriptionId,

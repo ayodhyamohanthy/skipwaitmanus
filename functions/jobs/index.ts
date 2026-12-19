@@ -4,8 +4,13 @@ import { buildJobsResultsSearch, jobsResultsPageCount, jobsResultsPageOffset, jo
 import { renderJobsListPage } from "../../shared/jobsListPageHtml";
 
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
-/** The pristine SPA shell the build saves (scripts/prerender-public-pages.tsx). */
-export const APP_SHELL_PATH = "/app-shell";
+/**
+ * Refs #3528: the /jobs route shell the build saves (scripts/prerender-public-pages.tsx): the pristine
+ * template with the /jobs lazy page graph (JobExplorer, JobsResultsPage) preloaded. The generic
+ * /app-shell carries the company-page graph instead, so serving it here made the search form wait
+ * for the entry and page chunks one slow-4G round trip after another.
+ */
+export const JOBS_SHELL_PATH = "/jobs-shell";
 const API_TIMEOUT_MS = 2500;
 
 type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
@@ -37,7 +42,7 @@ export const onRequest: PagesFunction<Env> = async context => {
   if (state.error) return context.next();
   if (!context.env?.ASSETS) return context.next();
   const apiOrigin = context.env.API ? DEFAULT_API_ORIGIN : context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
-  const shellPromise = context.env.ASSETS.fetch(new URL(APP_SHELL_PATH, context.request.url)).catch(() => null);
+  const shellPromise = context.env.ASSETS.fetch(new URL(JOBS_SHELL_PATH, context.request.url)).catch(() => null);
   let page = state.page;
   let results = await readResults(context.env, apiOrigin, state.filters, jobsResultsPageOffset(page));
   if (results === null) {

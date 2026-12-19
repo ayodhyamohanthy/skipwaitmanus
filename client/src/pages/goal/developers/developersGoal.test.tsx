@@ -95,7 +95,15 @@ describe("goal /developers", () => {
     for (const [tool] of DOCUMENTED_MCP_TOOLS) expect(within(table).getByText(tool)).toBeTruthy();
     expect(within(table).getAllByRole("row")).toHaveLength(DOCUMENTED_MCP_TOOLS.length + 1);
     expect(document.body.textContent).toContain(MCP_ENDPOINT);
-    expect(document.body.textContent).toContain("You approve every ask before it is sent");
+    // D-711: the copy states the live rule (approval by default; opt-in auto-send within the grant's limits)
+    // and the live grant REST surface, never the old universal approval claims.
+    expect(document.body.textContent).toContain("Approval by default — or auto-send inside a grant's limits once you turn it on");
+    expect(document.body.textContent).toContain("REST surface");
+    expect(document.body.textContent).not.toContain("You approve every send");
+    expect(document.body.textContent).not.toContain("Every ask it drafts waits for your approval");
+    expect(document.body.textContent).not.toContain("You approve every ask before it is sent");
+    expect(document.body.textContent).not.toContain("sent only after you approve it");
+    expect(document.body.textContent).not.toContain("Same tools, same limits");
     expect(screen.getByRole("link", { name: "Connected assistants" }).getAttribute("href")).toBe("/assistants");
   });
 
