@@ -128,4 +128,4 @@ legal or ranking-order change.
 
 ## Status
 
-- JOBS-inline-place-query: todo — registered by CEO review (D-770), 2026-12-20.
+- JOBS-inline-place-query: in progress — Claude Sonnet 4.5 · b607 — 2026-12-20 — branch agent/queue/jobs-inline-place-query.

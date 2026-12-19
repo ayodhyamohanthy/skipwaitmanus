@@ -88,6 +88,11 @@ stale `llms.txt` facts, or the OAuth metadata scope names.
   "draft"]` (the scopes the OAuth-created grant actually holds) and the token response returns
   `scope: "lookup draft"`. Keep the consent, PKCE, expiry, allow-list, redirect and error behavior
   unchanged; no scope is added or removed.
+- **`client/public/.well-known/oauth-authorization-server`** and
+  **`client/public/.well-known/oauth-protected-resource`**: the Pages-served copies of the same two
+  metadata documents (the `static discovery files` test in `server/oauthRoutes.test.ts` requires them
+  to equal the API responses, and live `GET https://skipwait.me/.well-known/...` serves these files),
+  so both advertise `scopes_supported: ["lookup", "draft"]` too. No other field changes.
 - **Tests (red first):**
   - `server/publicMcp.test.ts`: replace the stale pin at `:304`; assert `how_it_works` describes the
     live OAuth/grant acting surface (and never says "not open yet" or "only inside that person's own
