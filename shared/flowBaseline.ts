@@ -52,6 +52,12 @@ export const flowBaselineSchema = z.object({
     pausedOrFull: z.number().int().nonnegative(),
     waitingAsks: z.number().int().nonnegative(),
   })),
+  /** Counts over every verified company before the coverage table's top-12 slice (D-729). Optional so older API answers still parse. */
+  coverageSummary: z.object({
+    totalCompanies: z.number().int().nonnegative(),
+    shownCompanies: z.number().int().nonnegative(),
+    atOrAboveThreeAvailable: z.number().int().nonnegative(),
+  }).optional(),
   demand: z.array(z.object({
     companyDomain: z.string(),
     waitingAsks: z.number().int().nonnegative(),
@@ -205,6 +211,7 @@ export function emptyFlowBaseline(nowMs: number, operatorDomains: readonly strin
     expiries: { total: 0, last7Days: 0 },
     decisionLatency: { sampleSize: 0, medianHours: null, p90Hours: null },
     coverage: [],
+    coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveThreeAvailable: 0 },
     demand: [],
     externalReferrers: { activeLast7Days: 0, activeInWindow: 0, excludedOperatorDomains: [...operatorDomains] },
     subscribers: { paid: 0, trialing: 0, byPlan: [] },

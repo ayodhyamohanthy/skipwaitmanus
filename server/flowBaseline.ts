@@ -169,9 +169,15 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     if (at >= nowMs - WEEK_MS) activeLast7.add(referrer.userId);
   }
 
-  const coverage = Array.from(coverageByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, verifiedReferrers: entry.verified, availableReferrers: entry.available, pausedOrFull: entry.pausedOrFull, waitingAsks: waitingByDomain.get(companyDomain)?.waiting ?? 0 }))
-    .sort((a, b) => b.waitingAsks - a.waitingAsks || b.availableReferrers - a.availableReferrers || a.companyDomain.localeCompare(b.companyDomain))
-    .slice(0, MAX_COMPANY_ROWS);
+  const coverageRows = Array.from(coverageByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, verifiedReferrers: entry.verified, availableReferrers: entry.available, pausedOrFull: entry.pausedOrFull, waitingAsks: waitingByDomain.get(companyDomain)?.waiting ?? 0 }))
+    .sort((a, b) => b.waitingAsks - a.waitingAsks || b.availableReferrers - a.availableReferrers || a.companyDomain.localeCompare(b.companyDomain));
+  const coverage = coverageRows.slice(0, MAX_COMPANY_ROWS);
+  // D-729: the D-037 supply-bar count covers every verified company, not only the top-12 rows the table shows.
+  const coverageSummary = {
+    totalCompanies: coverageRows.length,
+    shownCompanies: coverage.length,
+    atOrAboveThreeAvailable: coverageRows.filter(row => row.availableReferrers >= 3).length,
+  };
 
   const demand = Array.from(waitingByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, waitingAsks: entry.waiting, oldestWaitingDays: daysSince(entry.oldestMs, nowMs), verifiedReferrers: coverageByDomain.get(companyDomain)?.verified ?? 0 }))
     .sort((a, b) => b.waitingAsks - a.waitingAsks || b.oldestWaitingDays - a.oldestWaitingDays || a.companyDomain.localeCompare(b.companyDomain))
@@ -206,6 +212,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     expiries: { total: expiriesTotal, last7Days: expiriesLast7 },
     decisionLatency: { sampleSize: latencySamples.length, medianHours: latency.medianHours, p90Hours: latency.p90Hours },
     coverage,
+    coverageSummary,
     demand,
     externalReferrers: { activeLast7Days: activeLast7.size, activeInWindow: activeInWindow.size, excludedOperatorDomains: [...operator] },
     subscribers,
