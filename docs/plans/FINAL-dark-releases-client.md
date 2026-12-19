@@ -63,7 +63,7 @@ legal text, schema, migration, dependency or API shape.
 ## Status
 
 - SHARE-win-card-release: todo — registered by D-766 (CEO review).
-- AUTH-one-tap-pay-release: todo — registered by D-766 (CEO review).
+- AUTH-one-tap-pay-release: in progress — DeepSeek V4.1 Flash 1214 · f67f — 2026-12-19 — branch agent/queue/auth-one-tap-pay-release
 
 ## Sources
 
