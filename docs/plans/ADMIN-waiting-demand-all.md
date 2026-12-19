@@ -70,4 +70,4 @@ these counts are already on the admin page).
 
 ## Status
 
-- ADMIN-waiting-demand-all: todo — registered by D-624 (CEO review, 2026-12-19).
+- ADMIN-waiting-demand-all: in progress — DeepSeek V4.1 Flash 1214 Free · e5eb — 2026-12-19 — branch agent/queue/admin-waiting-demand-all
