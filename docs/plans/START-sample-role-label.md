@@ -76,6 +76,6 @@ first-minute `/jobs` → `/start` path.
 
 ## Status
 
-- START-sample-role-label: in progress — DeepSeek V4.1 Flash 1214 · 083e — 2026-12-20 — branch agent/queue/start-sample-role-label
+- START-sample-role-label: done — ff4c3623d — DeepSeek V4.1 Flash 1214 · 083e — 2026-12-20 — branch agent/queue/start-sample-role-label. The `/jobs` and legacy `GoalJobs` paste actions only navigate to `/start` and write no `skipwait-job-source` flag; `GoalStart` no longer reads the flag or renders "· From Sample role" (draft age, "Clear and start new" and the job-detail handoff flag clearing stay); `GoalJobs` no longer labels `acme.com` as "Sample role". Red-first tests in `JobsResultsStates.test.tsx`, `discovery.goal.test.tsx` and `goalStart.prefill.test.tsx` (4 failed before, 91/91 focused pass after); `pnpm check`, token audit, migration lint, deploy triggers, `pnpm build` and scope-check (11 owned paths) pass; 1280/390 `/start` draft captures in `design/goal-ui/captures/start-sample-role-label/`; live readback pending the merge and deploys.
 - 20 Dec 2026: registered by CEO review D-785 (new-provider-19/deepseekv4.1-flash-1214 · 2680)
   under D-153, D-086, D-087, D-174, D-437, D-434, D-200, D-085; docs-only carrier, no build yet.
