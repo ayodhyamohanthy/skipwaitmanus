@@ -382,6 +382,18 @@ describe("canonical WorkOS callback session", () => {
     } finally { restore(); }
   });
 
+  it("caps repeated callback requests from one client with a plain 429", { timeout: 20000 }, async () => {
+    const { app, restore } = await buildApp(baseEnv);
+    try {
+      for (let i = 0; i < 120; i += 1) {
+        expect((await request(app).get("/api/auth/workos/callback")).status).toBe(400);
+      }
+      const limited = await request(app).get("/api/auth/workos/callback");
+      expect(limited.status).toBe(429);
+      expect(limited.text).toContain("Too many sign-in attempts");
+    } finally { restore(); }
+  });
+
   it("mints the session for the canonical account, not the provider openId", async () => {
     const { app, restore } = await buildApp(baseEnv);
     try {

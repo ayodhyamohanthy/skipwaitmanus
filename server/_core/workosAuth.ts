@@ -383,7 +383,17 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
       }));
     });
 
-    app.get("/api/auth/workos/callback", async (req, res) => {
+    // CodeQL: the callback is a sign-in handler, so cap repeated requests per client far above a normal sign-in
+    // flow and answer a plain 429 with no data.
+    const callbackRateLimit = rateLimit({
+      windowMs: 60_000,
+      limit: 120,
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+      handler: (_req, res) => { res.set("Cache-Control", "no-store").status(429).type("text/plain").send("Too many sign-in attempts. Wait a minute and try again."); },
+    });
+
+    app.get("/api/auth/workos/callback", callbackRateLimit, async (req, res) => {
       const code = typeof req.query.code === "string" ? req.query.code : "";
       const state = typeof req.query.state === "string" ? req.query.state : "";
       // D-057 (.google-callback): a linking-purpose state goes to the linking proof before the return cookie, the code
