@@ -29462,7 +29462,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-location-total.md",
       "syncedTo": "D-788",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
