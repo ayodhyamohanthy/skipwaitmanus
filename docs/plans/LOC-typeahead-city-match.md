@@ -111,6 +111,7 @@ or `/jobs` change.
 
 ## Status
 
+- LOC-typeahead-city-match: in progress — DeepSeek V4.1 Flash 1214 · 62ca — 2026-12-19 — branch agent/queue/loc-typeahead-city-match
 - LOC-typeahead-city-match: todo — registered by CEO review (D-756), 2026-12-19; owns widened to the
   typeahead suggestion side after the matcher approach conflicted with the existing qualified-query
   contract in `server/discoveredCompanyJobs.test.ts`.
