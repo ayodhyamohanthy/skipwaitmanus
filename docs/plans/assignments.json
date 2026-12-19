@@ -28684,6 +28684,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-758 CEO review (D-477, D-514, D-441, D-153, D-437, D-434, D-200, D-085): live 19 Dec 2026 (web 1fe9f1173, API 8e6aab03b) /explore clicking Remote roles sets words roles and place Remote (shared/landingContent.ts:255-260, client/src/pages/Explore.tsx:291-299); GET /api/search?q=roles&loc=Remote&locationDetails=1&typos=1 answers locationResult {location: Remote, state: none} and four jobs in London whose titles contain New Roles (Databricks); GET /api/jobs/results?q=roles&loc=Remote returns total 4, locationTotal 0; the page says No matching jobs in Remote right now. On the landing, clicking Remote roles fills the input with Remote roles (GlobalLandingHero.tsx:236 calls bar.change(label)) and Search goes to /explore?q=Remote+roles (useLandingBar.ts:157-159); GET /api/search?q=Remote+roles&loc=India&locationDetails=1&locDefault=1&typos=1 answers locationResult {location: roles, state: none} and lists jobs whose titles contain Remote; splitTrailingLocation (server/locationSearch.ts:34-53) splits roles because server/data/gazetteer.json lists Roles as an exact alias of Raleigh, NC. Landing Engineer in Bengaluru also fills the label; Search goes to /explore?q=Engineer+in+Bengaluru, the server splits Bengaluru as the place and Engineer as the words so results work, but the place field still says India and the alert says in India. The real remote-work search exists: GET /api/jobs/results?workMode=remote returns total 4548 and /jobs?workMode=remote is the Work mode filter. Fix: Remote roles opens /jobs?workMode=remote from /explore and the landing; the landing presets apply SEARCH_TRY_CHIPS (Wipro -> /explore?q=Wipro, Stripe -> /explore?q=Stripe, Engineer in Bengaluru -> /explore?q=Engineer&location=Bengaluru, Remote roles -> /jobs?workMode=remote); splitTrailingLocation never splits roles, jobs, openings, careers, hiring, vacancies, positions as a trailing place while real place splits (Engineer in Bengaluru, Raleigh, in Raleigh) keep working; red-first tests update client/src/pages/explore.test.tsx:953-955 and cover the landing chips and the split guard; 1280/390 captures in design/goal-ui/captures/search-try-chips/. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "SEARCH-split-query-handoff",
+      "title": "The location-in-query split works only for the first 20 universal search results: /explore?q=Engineer in Bengaluru shows 1 in Bengaluru · 1 across all locations, See all jobs links to /jobs?q=Engineer+in+Bengaluru&location=India (1 job) instead of 334 Engineer jobs in Bengaluru, and the alert offer saves Engineer in Bengaluru in India — return the split words in locationResult.query and use them for the paged list, the See all jobs link and the alert offer",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-split-query-handoff.md",
+      "tier": 2,
+      "lane": "search-split-query-handoff",
+      "branch": "agent/queue/search-split-query-handoff",
+      "status": "todo",
+      "syncedTo": "D-759",
+      "dependsOn": [],
+      "owns": [
+        "shared/search.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore/SearchJobsPaged.tsx",
+        "client/src/pages/explore/SearchJobsPaged.test.tsx",
+        "docs/plans/SEARCH-split-query-handoff.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-759 CEO review (D-514, D-441, D-728, D-153, D-437, D-434, D-200, D-085): live 19 Dec 2026 (web 1fe9f1173, API 8e6aab03b) signed out at 390 /explore?q=Engineer%20in%20Bengaluru shows Alert me to new matching jobs / Sign in to save “Engineer in Bengaluru” in India, 1 in Bengaluru · 1 across all locations, Matching jobs in Bengaluru / Application Engineer, Bengaluru, and See all jobs for “Engineer in Bengaluru” linking to /jobs?q=Engineer+in+Bengaluru&location=India (1 job matches this search). GET /api/search?q=Engineer+in+Bengaluru&loc=India&locationDetails=1&locDefault=1&typos=1 answers locationResult {location: Bengaluru, state: matched} and 20 jobs; GET /api/jobs/results?q=Engineer%20in%20Bengaluru&loc=Bengaluru answers total 1; GET /api/jobs/results?q=Engineer&loc=Bengaluru answers total 11706, locationTotal 334. searchLocationResultSchema (shared/search.ts:93-96) carries only location and state; SearchJobsPaged is given query={state.query.trim()} and location={rankedLocation} (UniversalSearchResults.tsx:109), seeAll uses q: state.query.trim() and the explicit location (:89-91), and the alert uses filters={{ query: state.query, location: location || null }} (:84). Fix: add an optional query to locationResult (the words the server actually searched when it split an inline place; absent when no split), expose it in universalSearch.ts, and use the split words and place for SearchJobsPaged, the See all jobs link and the alert offer, so Engineer in Bengaluru shows the 334 Engineer jobs in Bengaluru and the link opens /jobs?q=Engineer&location=Bengaluru; no split leaves every value as today. Red-first tests in server/search.test.ts, universalSearch.test.tsx, SearchJobsPaged.test.tsx and UniversalSearchResults tests; 1280/390 captures in design/goal-ui/captures/search-split-query-handoff/. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
