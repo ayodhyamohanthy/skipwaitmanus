@@ -27202,7 +27202,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-progress.md",
       "syncedTo": "D-635",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
