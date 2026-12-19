@@ -27283,7 +27283,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-flow-health-funnel.md",
       "syncedTo": "D-637",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
