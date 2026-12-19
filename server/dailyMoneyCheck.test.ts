@@ -1126,8 +1126,11 @@ describe("provider reconciliation through the default receipt source (H1)", () =
     // Existing daily-check alert delivery/activity are the only permitted effects. A run with nothing
     // to report sends no owner email; its coverage line comes back as a note instead.
     const emailed = String(mocks.sendEmail.mock.calls[0]?.[0].text ?? "");
-    if (emailed) expect(mocks.recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "billing.daily_money_check_alert" }));
-    else expect(mocks.recordActivity).not.toHaveBeenCalled();
+    if (emailed) {
+      expect(mocks.recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "billing.daily_money_check_alert" }));
+    } else {
+      expect(mocks.recordActivity).not.toHaveBeenCalled();
+    }
     return [emailed, ...(output.notes ?? [])].filter(Boolean).join("\n");
   }
   const comparisonFinding = /provider_payment_unrecorded|provider_amount_mismatch|receipt_without_provider_payment|provider_recon_unavailable/;
