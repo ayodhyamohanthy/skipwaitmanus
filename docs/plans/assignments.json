@@ -29699,6 +29699,77 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-796 CEO review (D-503, D-772, D-777, D-783, D-770, D-758, D-514, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 on main fb9665368, GET /api/jobs/results?q=work%20from%20home answers total 3, ?q=wfh 0, ?q=work%20from%20home%20jobs 0, ?q=work%20from%20anywhere 0 and ?q=work%20from%20home&location=India 0, while ?workMode=remote answers total 4713 and ?workMode=remote&location=India 205; ?q=remote%20jobs answers 4713 (D-777 works). GET /api/search?q=work%20from%20home answers kind job-title with 1 job and no locationResult (?q=wfh 0) while ?q=remote%20jobs answers 20 jobs with locationResult {location: remote, state: matched}. /jobs?q=work%20from%20home renders 3 jobs match this search. and /jobs?q=wfh 0 jobs match this search.; GET /api/locations?q=work%20from%20home answers no suggestions while ?q=remote answers Remote. Code: shared/jobsResults.ts:138-170 (REMOTE_PREFIX_WORDS, REMOTE_JOBS_WORDS, isRemoteJobsQuery, splitLeadingRemote) and :212-235 (splitLeadingRemoteQuery) recognise only a leading remote; server/jobExplorerStore.ts:667 and server/search.ts:683,695 call only those helpers; server/locationSearch.ts:38 suggests Remote only when \"remote\".startsWith(folded); client/src/pages/explore/universalSearch.ts:162 checks isRemoteJobsQuery(query) directly; client/src/pages/jobs/JobsResultsPage.tsx:84-109 already applies splitQuery/splitWorkMode from the response. Fix: in shared/jobsResults.ts recognise \"work from home\", \"wfh\" and \"work from anywhere\" (case-insensitive, with optional job-search words around them: \"work from home jobs\", \"wfh jobs\", \"work from home engineer\", \"remote work from home\") as the Remote work mode the same way D-772/D-777 treat a leading remote: a bare phrase is the Remote work mode with no title words, a phrase followed by role words searches those words with the Remote work mode, an explicit workMode or an explicit place the seeker chose still wins (a connection default locDefault=1 does not count, D-514), a query with no remote-work phrase is unchanged and \"Remote roles\" (D-758) stays unchanged; server/jobExplorerStore.ts and server/search.ts use the shared helper, server/locationSearch.ts suggests Remote for the phrases, client/src/pages/explore/universalSearch.ts recognises the phrases through the shared helper; keep the existing splitQuery/splitWorkMode response fields and every filter, sort, page and facet unchanged. Red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, server/locationSearch.test.ts, client/src/pages/explore/universalSearch.test.tsx and client/src/pages/jobs/JobsResultsPage.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, server/jobExplorerStore.ts and server/search.ts with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-work-from-home-query.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-top-employer-first.md",
+      "syncedTo": "D-797",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-top-employer-first",
+      "title": "Top-employer searches open a different company first: Meta → Metal, Intel → Solve Intelligence, EY → Beyond Reach Labs, Ola → doola — rank a discovered company whose name or domain label matches the query above a directory suggestion that only matches mid-word or contains",
+      "lane": "search-top-employer-first",
+      "branch": "agent/queue/search-top-employer-first",
+      "owns": [
+        "client/src/pages/explore/companyOptionOrder.ts",
+        "client/src/pages/explore/companyOptionOrder.test.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/companySearch.test.tsx",
+        "design/goal-ui/captures/search-top-employer-first/",
+        "docs/plans/SEARCH-top-employer-first.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-797 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-501, D-503, D-490, D-498, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 922309ef6, API d9f819dee, web 83ca3b8e6): GET /api/search?q=Meta&offset=0 answers kind company-name, companies [metal|Metal|metal.ai, hofmann-metall-gmbh|Hofmann Metall GmbH|hofmann-metall.de], discovered [Meta Platforms|meta.com, Meta-Regalbau|meta-online.com, Meta|spaceglasses.com]; ?q=Intel&offset=0 answers companies [solve-intelligence|Solve Intelligence|solveintelligence.com], discovered [Intel|intel.com]; ?q=EY&offset=0 answers companies [beyond-reach-labs, loyalty-key-a-s, priestley-management-company, weekend-fmr-volley], discovered [Ernst & Young|ey.com]; ?q=Ola&offset=0 answers companies [doola, taboola], discovered []; /explore?q=Meta typeahead options are Metal, Hofmann Metall GmbH, Meta Platforms (meta.com), ... and Enter takes the top option (B8, D-490), opening /explore/metal; /explore?q=Intel options are Solve Intelligence, Intel (intel.com); /explore?q=EY options are Beyond Reach Labs, Loyalty Key A/S, Priestley Management Company, Weekend (fmr. Volley), Ernst & Young (ey.com); /explore?q=Ola options are doola, Taboola; the 50-employer live check (scripts/firstvisit-directory-check.mjs) reports 19 listed, 18 discovered-official, 4 listed-other (Meta, Intel, EY, Ola), 8 degraded, 1 missing (HCLTech). Code: client/src/pages/Explore.tsx:552-555 builds options = [...suggestions, ...discovered], so every directory suggestion precedes every discovered company whatever the match quality; :581-587 Enter takes options[0]; server/companySearch.ts:21-27 ranks a name prefix 0 (Metal starts with meta); server/search.ts:402-406 discoveredOnly keeps worldwide candidates the directory does not hold; server/companyDiscoveryRanking.ts:185-199 rankAndProject already ranks exact/alias relevance first; client/src/pages/explore/UniversalSearchResults.tsx:30-42 namedCompany matches only an exact name/slug. Fix: add a pure client/src/pages/explore/companyOptionOrder.ts orderCompanyOptions(query, suggestions, discovered) that merges the typeahead options and sorts by match quality — 0 exact normalized name/slug, 1 whole-word prefix or domain label equal to the query (Meta Platforms for Meta, ey.com for EY), 2 mid-word prefix (Metal), 3 word-contains, 4 contains, 5 otherwise (alias match, server order kept) — stable within a quality with directory before discovered on a tie, and a discovered company moves above a directory suggestion only when its quality is strictly better; client/src/pages/Explore.tsx CompanyTypeahead uses it; exact directory matches (Stripe, Wipro, Google), alias matches, the confirm card, keyboard navigation, the no-match line and the server answer stay unchanged; red-first tests in client/src/pages/explore/companyOptionOrder.test.ts and client/src/pages/explore/companySearch.test.tsx; 1280/390 captures in design/goal-ui/captures/search-top-employer-first/. Shares client/src/pages/Explore.tsx and client/src/pages/explore/companySearch.test.tsx with the todo SEARCH-universal, LOC-typeahead, REACH-ui, SEARCH-company-careers-query and SEARCH-role-at-company rows; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "JOBS-remote-in-place",
+      "title": "Remote-in-place queries fail: \"remote in india\" answers 30 jobs and \"remote in bengaluru\" 0 while the Remote work mode in that place has 205 and 11; split \"in <place>\" after a leading \"remote\" into the Location filter on /jobs",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-remote-in-place.md",
+      "tier": 2,
+      "lane": "jobs-remote-in-place",
+      "branch": "agent/queue/jobs-remote-in-place",
+      "status": "todo",
+      "syncedTo": "D-798",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "docs/plans/JOBS-remote-in-place.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-798 CEO review (D-503, D-772, D-777, D-770, D-758, D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main 31f15b737 (API d9f819dee), GET /api/jobs/results?q=remote%20in%20india answers total 30 with splitQuery in india and splitWorkMode remote; ?q=remote%20in%20bengaluru 0; ?q=remote%20in%20usa 4; ?q=remote%20in%20london 3; ?q=remote%20jobs%20in%20india 30; ?q=remote%20engineer%20in%20india 23 (splitQuery engineer, splitWorkMode remote, already works via D-770 + D-772). Reference: ?workMode=remote&location=India 205; &location=Bengaluru 11; &location=United%20States 2214; &location=London 74. Code: shared/jobsResults.ts:138-205 REMOTE_PREFIX_WORDS, splitLeadingRemote, splitLeadingRemoteQuery; server/jobExplorerStore.ts:659 results() applies splitLeadingRemoteQuery; server/locationSearch.ts:76 splitTrailingLocation requires words before the place so in india alone does not split; client/src/pages/jobs/JobsResultsPage.tsx:84-91 applies splitQuery/splitWorkMode only. No open row or PR covers remote in <place>: SEARCH-remote-prefix-query (D-772) is a leading remote with the rest as title words; SEARCH-remote-jobs-query (D-777) is a bare remote jobs/remote roles/remote work; JOBS-inline-place-query (D-770) is a trailing place in a plain query. In shared/jobsResults.ts, extend the leading-remote reading so a leading remote (optionally followed by a job-search word such as jobs/roles) followed by in <place> or a trailing place splits the place out: remote in india -> q empty, workMode remote, location india; remote jobs in india -> the same; remote in bengaluru -> location bengaluru; remote in usa -> location usa; remote engineer in india keeps today q engineer, workMode remote, location india; add an optional splitLocation (the place the server applied as the location filter; absent when no split) to jobsResultsResponseSchema, keeping splitQuery (absent when empty) and splitWorkMode remote; an explicit work mode or location the seeker chose wins; a query with no place stays as today (D-772/D-777); Remote roles (D-758), engineer in bengaluru (D-770), remote data analyst (D-772) and remote jobs (D-777) stay unchanged. In server/jobExplorerStore.ts, results() applies the split location as the location filter and returns splitLocation; in client/src/pages/jobs/JobsResultsPage.tsx, when the response carries splitLocation, set the Location filter to that place and the URL to /jobs?workMode=remote&location=India (the query box shows the remaining words, empty for remote in india), keeping the D-772/D-777 split handling and the equality guard. Red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and client/src/pages/jobs/JobsResultsPage.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, server/jobExplorerStore.ts and client/src/pages/jobs/JobsResultsPage.tsx with the todo JOBS-inline-place-query, JOBS-company-careers-query, JOBS-company-typo-query, SEARCH-remote-prefix-query and SEARCH-remote-jobs-query rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-demand-summary.md",
+      "syncedTo": "D-799",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-demand-summary",
+      "title": "The D-064 corridor list silently drops companies beyond the top 12: report the demand total and show the top-12 note like the coverage table (D-729)",
+      "lane": "admin-demand-summary",
+      "branch": "agent/queue/admin-demand-summary",
+      "owns": [
+        "shared/flowBaseline.ts",
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "docs/plans/ADMIN-demand-summary.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-799 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-018, D-729, D-624, D-704, D-710, D-610, D-153, D-437, D-434, D-515, D-085): on main fc79a3750 server/flowBaseline.ts:26 sets MAX_COMPANY_ROWS = 12 and :195-197 builds demand from waitingByDomain, sorts by waiting asks desc, oldest waiting desc, then domain, and slices to 12; shared/flowBaseline.ts:57-65 has coverageSummary but no demandSummary; client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:87-88 renders baseline.demand with no note (the coverage table's note is at :61, D-729). Fixture on main fc79a3750 (buildFlowBaseline, fixed clock 2026-10-16 12:00 UTC, 15 companies each with one pending unassigned ask created 1-15 days before nowMs): demand.length 12, demand domains demand15.example..demand04.example, demandSummary undefined — demand01.example, demand02.example and demand03.example are absent with no count on the panel. Live /api/company-demand is empty and the admin panel was not read live (no admin session). Fix: add optional demandSummary { totalCompanies, shownCompanies } to flowBaselineSchema in shared/flowBaseline.ts (zeros in emptyFlowBaseline); in server/flowBaseline.ts keep the full sorted demand list before slicing and return demandSummary beside the unchanged top-12 demand rows; in GoalFlowBaselinePanel.tsx show the coverage-table note style when demandSummary is present and totalCompanies > demand.length (Showing the top {demand.length} of {totalCompanies} companies with waiting demand.); keep the 12 rows, their order, coverage, coverageSummary and every other baseline number unchanged. Red-first tests in server/flowBaseline.test.ts (15 companies with waiting demand -> demand.length 12 and demandSummary { totalCompanies: 15, shownCompanies: 12 }; empty baseline { totalCompanies: 0, shownCompanies: 0 }; existing demand tests green) and client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx (note renders when totalCompanies > demand.length and is absent when equal or missing); keep every existing fixture unchanged. No schema, migration, API shape break, panel copy for existing rows, switch, environment key, dependency, provider call, price, money, login, identity, privacy or legal-text change; aggregates only. Packet docs/plans/ADMIN-demand-summary.md."
     }
   ]
 }
