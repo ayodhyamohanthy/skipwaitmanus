@@ -117,9 +117,11 @@ closes the gap between the owner's rule, the routing supply count and the D-393 
   route with 1 `ask_new`; with `REVERIFY_ENFORCE=false` a stale referrer still routes (rollback).
 - **Build/gates:** `pnpm check`, `pnpm build`, `bash scripts/lint-deploy-migrations.sh`,
   `node scripts/check-deploy-triggers.mjs` — all pass.
+- **Captures:** `design/goal-ui/captures/reverify-enforce-release/` (`PROOF.md`, `manifest.json`) —
+  1280/390 synthetic captures of the real `/queue` app showing the D-494 renewal step "Confirm you still
+  work at Example Works." and its one-click sent state; no page errors, no horizontal overflow.
 - **Still to verify live (reported separately):** exact-head required CI, deployed container switch readback
-  and enforced sweep log, 1280/390 captures of the "Confirm you still work at" step (that step is already
-  released in `GoalWorkEmailStepUp.tsx`; this row changes no UI), D-393 sandbox journey and 24 h Sentry watch.
+  and enforced sweep log, D-393 sandbox journey and 24 h Sentry watch.
 - **Gauge:** intent 2 · win 2 · trust 2 · return 2 = 8/8 (stale referrer is no longer counted as supply or
   emailed requests they cannot review; one honest confirm link restores routing; rollback is one line).
   Evidence: `e2e/reverify-enforce.e2e.ts` and focused suites above.
