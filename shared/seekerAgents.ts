@@ -330,6 +330,8 @@ export const AGENT_ERROR = {
   outcomeSharing: "Sharing an outcome with the referrer or company counts must be changed in the person's own signed-in account.",
   /** D-443 (2), D-630: confirming the referral email needs the same `send` scope a send needs. */
   confirmReferredScope: "This agent cannot confirm referrals",
+  /** D-443 (2), D-725 (AGENT-ACT-share-link): creating or revoking a waiting request's share link needs the `send` scope. */
+  shareLinkScope: "This agent cannot share referral requests",
   /** D-443 (2), D-722: adding or removing a block needs the same `send` scope a send needs. */
   blocksScope: "This agent cannot manage blocks",
 } as const;

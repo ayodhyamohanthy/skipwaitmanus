@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-company-alerts` / `agent/queue/agent-act-company-alerts` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `7de585abc` (live API `475304e09`, 2026-12-19), D-733 |
+| Checked | main `7de585abc` (live API `475304e09`, 2026-12-19), D-734 |
 
 ## Why
 
