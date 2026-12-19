@@ -19879,7 +19879,8 @@
         "docs/PRD.md",
         "docs/BRIEF.md",
         "docs/plans/GROUP-plan-split.md",
-        "docs/plans/GOAL_UI_COVERAGE.md"
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "functions/_middleware.ts"
       ],
       "note": "Packet section 6.10. Existing Goal design, reference research, real API, one next step/black commit, full loading/empty/error/offline/stale-price/pending/partial/email-review states and actual 1280/390 captures. Feature off hides entry. Preview all invalid/duplicate recipients before checkout; show exact cost/renewal/payment components and recover original group/add one. No live-looking sample data or account-existence leak. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
       "priority": "P0",
