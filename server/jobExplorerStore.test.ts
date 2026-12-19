@@ -1272,3 +1272,43 @@ describe("D-770 inline place split", () => {
     expect(statements[0]?.sql).not.toContain("LOWER(TRIM(c.name)) =");
   });
 });
+
+describe("SEARCH-employment-type-query (D-789): employment-type words are never a trailing place", () => {
+  it.each(["part time", "full time", "engineer part", "engineer day", "software engineer full time", "engineer part time"])(
+    "D-789: q=%j searches the typed words with no split and no company lookup", async q => {
+      const test = fixture({ total: 209 });
+      const result = await test.store.results(query({ q }));
+      expect(result.total).toBe(209);
+      expect(result.splitQuery).toBeUndefined();
+      expect(result.splitLocation).toBeUndefined();
+      const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+      expect(statements[0]?.sql).toContain("COUNT(*) AS total");
+      expect(statements.some(statement => statement.sql.includes("LOWER(TRIM(c.name)) ="))).toBe(false);
+    });
+
+  it("D-789: part time answers the same total as its hyphenated form", async () => {
+    const spaced = fixture({ total: 209 });
+    const hyphen = fixture({ total: 209 });
+    const spacedResult = await spaced.store.results(query({ q: "part time" }));
+    const hyphenResult = await hyphen.store.results(query({ q: "part-time" }));
+    expect(spacedResult.total).toBe(hyphenResult.total);
+    expect(spacedResult.splitQuery).toBeUndefined();
+    expect(spacedResult.splitLocation).toBeUndefined();
+  });
+
+  it("D-789: part time in india still splits the place India", async () => {
+    const test = fixture({ total: 10, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "part time in india" }));
+    expect(result.splitQuery).toBe("part time");
+    expect(result.splitLocation).toBe("india");
+  });
+
+  it("D-789: part time remote still splits Remote", async () => {
+    const test = fixture({ total: 10, vocabulary: [{ locations: '["Remote"]', workMode: "remote" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "part time remote" }));
+    expect(result.splitQuery).toBe("part time");
+    expect(result.splitLocation).toBe("remote");
+  });
+});
