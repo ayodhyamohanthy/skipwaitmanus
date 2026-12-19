@@ -25,7 +25,7 @@ import {
 } from "../shared/openToReferrals";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
 import { getBlockedRequestIds as defaultGetBlockedRequestIds } from "./blocksRoutes";
-import { isReferralProgressUpdateStatus, type ReferralProgressUpdateStatus } from "../shared/referral";
+import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import {
   AGENT_DAILY_CALL_CAP,
@@ -43,6 +43,8 @@ import {
   type AgentScope,
   type AgentSendRequestView,
   type AgentWithdrawResultView,
+  agentConfirmReferredResultSchema,
+  type AgentConfirmReferredResultView,
   agentProgressResultSchema,
   agentWithdrawResultSchema,
   createAgentGrantInputSchema,
@@ -160,6 +162,16 @@ export type SeekerAgentRouteDeps = {
    * idempotency and delivery rules. Optional so older callers fail honestly (503).
    */
   reconfirmRequest?: (userId: number, requestId: number) => Promise<AskReconfirmResponse>;
+  /**
+   * D-443 (2), D-630 (AGENT-ACT-confirm-referred): the person's own confirm-referred
+   * transaction (`confirmReferredBySeekerForUser(userId, requestId, nowMs)` in
+   * server/db.ts), so an agent confirms the referral email on the exact same ownership,
+   * accepted-state, idempotency, `intro_made` transition, notification and 5-day
+   * Referred clock rules. Optional so older callers answer 503 until wired.
+   */
+  confirmReferredRequest?: (userId: number, requestId: number) => Promise<{ confirmed: boolean; replayed?: boolean }>;
+  /** D-630: defaults to the live REFERRED_DEADLINE_ENABLED rollback switch. */
+  referredDeadlineEnabled?: () => boolean;
   /**
    * D-443 (2), D-627: the person's own clarification read
    * (`readPreAcceptQuestion`), scoped to the grant owner; the store keeps every
@@ -338,6 +350,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // One shared limiter on the reconfirm and clarification handlers, beside the per-grant call cap inside agentGuard.
   const agentActLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const clarificationOn = () => (deps.clarificationEnabled ? deps.clarificationEnabled() : PRE_ACCEPT_QUESTION_ENABLED);
+  const referredActionsOn = () => (deps.referredDeadlineEnabled ? deps.referredDeadlineEnabled() : REFERRED_DEADLINE_ENABLED);
   const clarificationFail = (res: Response, status: number, code: PreAcceptQuestionErrorCode) =>
     noStore(res).status(status).json(preAcceptQuestionErrorSchema.parse({ error: code, message: PRE_ACCEPT_QUESTION_ERRORS[code] }));
   const event = (input: Parameters<SeekerAgentStore["recordEvent"]>[0]) => { void deps.store.recordEvent(input).catch(() => undefined); };
@@ -550,6 +563,60 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.reconfirm", outcome: "failure", detail: `request ${requestId}` });
       return unavailable();
+    }
+  });
+
+  /**
+   * D-443 (2), D-630 (AGENT-ACT-confirm-referred): an agent holding the `send`
+   * scope confirms the grant owner's referral email through the same person-owned
+   * transaction as the person's own Confirm control (`confirmReferredBySeekerForUser`):
+   * the same ownership, accepted-state, idempotency, `intro_made` transition,
+   * notification and 5-day Referred clock rules. Answers 200 `{ confirmed, replayed }`
+   * on success and on the store's idempotent replay; a missing request is 404 and a
+   * not-accepted/state conflict is 409 with the store's own message and currentState.
+   * Audit detail names only the request id and the confirmed/replayed booleans.
+   */
+  app.post("/api/agent/v1/requests/:requestId/confirm-referred", agentActLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.confirm_referred");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: AGENT_ERROR.confirmReferredScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.confirmReferredScope });
+    }
+    const rawRequestId = req.params.requestId ?? "";
+    const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
+    if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    if (!referredActionsOn()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: `request ${requestId}` });
+      return noStore(res).status(409).json({ code: "not_available_yet", error: "This option is not available yet. Nothing has changed." });
+    }
+    const unavailable = () => noStore(res).status(503).json({ error: "Confirming this referral email is unavailable right now. Try again in a moment." });
+    if (!deps.confirmReferredRequest) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "failure", detail: `request ${requestId}` });
+      return unavailable();
+    }
+    try {
+      const result = await deps.confirmReferredRequest(grant.userId, requestId);
+      const view: AgentConfirmReferredResultView = agentConfirmReferredResultSchema.parse({ confirmed: result.confirmed === true, replayed: result.replayed === true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "success", detail: `request ${requestId} confirmed=${view.confirmed} replayed=${view.replayed}` });
+      return noStore(res).status(200).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "We could not confirm this referral email";
+      if (/Database unavailable/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "failure", detail: `request ${requestId}` });
+        return unavailable();
+      }
+      if (/not in your account|not found|no longer exists/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(404).json({ error: message });
+      }
+      const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: `request ${requestId}` });
+      return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
     }
   });
 
