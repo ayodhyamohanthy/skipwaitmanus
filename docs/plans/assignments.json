@@ -29118,9 +29118,7 @@
         "client/src/pages/jobs/JobsResultsPage.test.tsx",
         "client/src/pages/jobs/jobsResultsClient.ts",
         "docs/plans/SEARCH-remote-prefix-query.md",
-        "docs/plans/assignments.json",
-        "design/goal-ui/captures/search-remote-prefix-query/",
-        "client/src/pages/jobs/jobsLocationDefault.test.tsx"
+        "docs/plans/assignments.json"
       ],
       "note": "D-772 CEO review (D-503, D-441, D-514, D-758, D-759, D-765, D-770, D-771, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 3d23f29a9, API 65f91bf0f): GET /api/search?q=remote%20data%20analyst&offset=0 answers kind job-title, jobs [], total 0, nextOffset null; ?q=data%20analyst&loc=Remote&locationDetails=1 answers 20 jobs with locationResult {location: Remote, state: matched}; GET /api/jobs/results?q=data%20analyst&workMode=remote answers total 10; ?q=remote%20software%20engineer&offset=0 answers total 11 (only titles containing Remote); ?q=software%20engineer&workMode=remote answers total 475; ?q=remote%20jobs%20data%20analyst&offset=0 answers total 0; ?q=remote%20data%20analyst&loc=India&locationDetails=1&locDefault=1 answers 0 jobs with locationResult {location: India, state: none}; GET /api/jobs/results?q=remote%20data%20analyst answers total 0; ?q=data%20analyst&offset=0 answers total 103. Cause: server/search.ts:620-660 calls splitTrailingLocation (trailing places only) and searches the query as typed, so a leading remote is a required title term in rankJobTitleWithSynonyms; server/locationSearch.ts:64-69 splits only a trailing place; server/jobExplorerStore.ts:152-164,197-221 matches every word of q against title, snippet, company and locations; server/jobExplorerRoutes.ts:35 parses q as sent; shared/jobsResults.ts:274 keeps workMode a separate filter. Fix: in server/search.ts text branch, when the query starts with remote followed by more words and no explicit location (or only the connection default, locDefault=1), treat remote as the place and search the remaining words with the remote location (strip a following job-search word: remote jobs data analyst to data analyst); in server/jobExplorerStore.ts/server/jobExplorerRoutes.ts/shared/jobsResults.ts do the same for /api/jobs/results with the existing workMode=remote filter and additive splitQuery/splitWorkMode response fields; the client shows the split place/filter and URL; an explicit location or work mode the seeker chose wins; a company named Remote still matches whole; Remote roles (D-758) stays unchanged; red-first tests in server/search.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, shared/jobsResults.test.ts, client/src/pages/explore/universalSearch.test.tsx, client/src/pages/explore.test.tsx, client/src/pages/jobs/JobsResultsPage.test.tsx; 1280/390 captures in design/goal-ui/captures/search-remote-prefix-query/. Shares server/search.ts with the done D-765 row and server/jobExplorerStore.ts, server/jobExplorerRoutes.ts, shared/jobsResults.ts, client/src/pages/jobs/JobsResultsPage.tsx with the todo JOBS-inline-place-query and JOBS-company-careers-query rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     },
@@ -29132,7 +29130,7 @@
       "tier": 2,
       "lane": "jobs-company-typo-query",
       "branch": "agent/queue/jobs-company-typo-query",
-      "status": "done",
+      "status": "todo",
       "syncedTo": "D-773",
       "dependsOn": [],
       "owns": [
@@ -29159,7 +29157,7 @@
       "tier": 2,
       "lane": "agent-act-data-export",
       "branch": "agent/queue/agent-act-data-export",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-774",
       "dependsOn": [],
       "owns": [
@@ -29335,6 +29333,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-781 CEO review (D-515 stand-in, seeker journey search/request/pay; D-010, D-153, D-452 (4), D-501, D-437, D-434, D-200, D-085): live 20 Dec 2026 on web c4fc4ce799, API 8accee1ff, signed out at 390 and 1280: /ask with https://www.linkedin.com/jobs/view/1234567890/ shows 'Select the company listed on the job. The link must match it before you can send.' under Job link, has no company select, and its only company control is the top All companies link href=/explore; typing three reasons and following it goes to /explore?location=India; choosing Stripe and opening its ask drawer shows the three reason textareas empty and no pasted link; nothing is saved in localStorage/sessionStorage (install and location keys only); Back returns to /ask with the link restored from the start hand-off and the reasons empty. POST /api/job-link/preview for the LinkedIn link answers canonicalUrl https://linkedin.com/jobs/view/1234567890, status unreachable, employerConfidence unreachable, fetched false, reason 'We couldn't read this link', recoveryAction 'Choose the company that posted it.'; Indeed answers the same. Code: shared/jobLinkHosts.ts:48-51 classifies LinkedIn/Indeed and the other unread platforms as forbidden and they are never fetched (D-452 (4), D-501 4.6); resolveEmployerDomainFromTargetUrl yields no domain, so createCompanyReferralRequest throws 'We could not safely identify the employer behind this job link. Paste the employer's careers-page link so we notify only the right employees.' with no company (server/db.ts:2760-2775) and CompanyLinkMismatchError with one (server/db.ts:2765-2771,2593); client linkOk treats a valid URL with no company as sendable (useAskComposer.tsx:596-598); JobLinkFromPosting stays silent for fetched:false (jobLinkPrefill.ts:44,72-93); findModel.ts:53 shows the misleading line and Ask.tsx:122 is the only company control. Fix: findModel.ts linkHint returns an error-tone honest line for a forbidden host with no company (cannot match this link; paste the company's own careers-page link or choose a role from the company page), company-domain/permitted-board/ambiguous cases unchanged; useAskComposer.tsx blocks Send with that reason before sign-in; the unreadable-link company action saves the reasons with saveAskPrefill before going to the company page/explore and restores them in that company's ask drawer (or an inline company/role picker on /ask sets the company without navigation); server refusal unchanged and no forbidden host fetched. Packet docs/plans/ASK-unresolved-link-company.md."
+    },
+    {
+      "id": "QUEUE-row-on-branch",
+      "title": "Let a queue row travel on the same branch as its code, so an agent stops spending a whole CI cycle landing paperwork before its code can be judged",
+      "row": "PROCESS",
+      "packet": "docs/plans/QUEUE-row-on-branch.md",
+      "tier": 1,
+      "syncedTo": "D-766",
+      "lane": "queue-row-on-branch",
+      "branch": "agent/queue/queue-row-on-branch",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/queue-gate.mjs",
+        "scripts/scope-check.mjs",
+        "scripts/tasksWithHeadRows.test.ts",
+        "docs/plans/QUEUE-row-on-branch.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-166 requires the head branch to match a task in main's docs/plans/assignments.json, so a row had to land before the code needing it could be judged, costing a full CI cycle each time (#3706 for #3703 on 19 Dec 2026: queue gate and typecheck both refused with 'This branch matches no queue row' until the row merged). Founder, 20 Dec 2026: agents are getting WAIT, they should get work, and speed is what we want. Add tasksWithHeadRows to nextTaskCore and read the branch's own assignments.json in queue-gate and scope-check, accepting only rows whose id does not already exist on main so a branch cannot rewrite another row's branch or owns, and refusing a branch name main already assigns. Release gate, deploy gate, ten-gate and decision-id check unchanged. No product, price, money, login, identity, privacy, legal, schema, migration, dependency or API-shape change."
     },
     {
       "id": "SEARCH-role-jobs-query",
