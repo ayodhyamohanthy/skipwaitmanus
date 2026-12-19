@@ -29118,9 +29118,7 @@
         "client/src/pages/jobs/JobsResultsPage.test.tsx",
         "client/src/pages/jobs/jobsResultsClient.ts",
         "docs/plans/SEARCH-remote-prefix-query.md",
-        "docs/plans/assignments.json",
-        "design/goal-ui/captures/search-remote-prefix-query/",
-        "client/src/pages/jobs/jobsLocationDefault.test.tsx"
+        "docs/plans/assignments.json"
       ],
       "note": "D-772 CEO review (D-503, D-441, D-514, D-758, D-759, D-765, D-770, D-771, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 3d23f29a9, API 65f91bf0f): GET /api/search?q=remote%20data%20analyst&offset=0 answers kind job-title, jobs [], total 0, nextOffset null; ?q=data%20analyst&loc=Remote&locationDetails=1 answers 20 jobs with locationResult {location: Remote, state: matched}; GET /api/jobs/results?q=data%20analyst&workMode=remote answers total 10; ?q=remote%20software%20engineer&offset=0 answers total 11 (only titles containing Remote); ?q=software%20engineer&workMode=remote answers total 475; ?q=remote%20jobs%20data%20analyst&offset=0 answers total 0; ?q=remote%20data%20analyst&loc=India&locationDetails=1&locDefault=1 answers 0 jobs with locationResult {location: India, state: none}; GET /api/jobs/results?q=remote%20data%20analyst answers total 0; ?q=data%20analyst&offset=0 answers total 103. Cause: server/search.ts:620-660 calls splitTrailingLocation (trailing places only) and searches the query as typed, so a leading remote is a required title term in rankJobTitleWithSynonyms; server/locationSearch.ts:64-69 splits only a trailing place; server/jobExplorerStore.ts:152-164,197-221 matches every word of q against title, snippet, company and locations; server/jobExplorerRoutes.ts:35 parses q as sent; shared/jobsResults.ts:274 keeps workMode a separate filter. Fix: in server/search.ts text branch, when the query starts with remote followed by more words and no explicit location (or only the connection default, locDefault=1), treat remote as the place and search the remaining words with the remote location (strip a following job-search word: remote jobs data analyst to data analyst); in server/jobExplorerStore.ts/server/jobExplorerRoutes.ts/shared/jobsResults.ts do the same for /api/jobs/results with the existing workMode=remote filter and additive splitQuery/splitWorkMode response fields; the client shows the split place/filter and URL; an explicit location or work mode the seeker chose wins; a company named Remote still matches whole; Remote roles (D-758) stays unchanged; red-first tests in server/search.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, shared/jobsResults.test.ts, client/src/pages/explore/universalSearch.test.tsx, client/src/pages/explore.test.tsx, client/src/pages/jobs/JobsResultsPage.test.tsx; 1280/390 captures in design/goal-ui/captures/search-remote-prefix-query/. Shares server/search.ts with the done D-765 row and server/jobExplorerStore.ts, server/jobExplorerRoutes.ts, shared/jobsResults.ts, client/src/pages/jobs/JobsResultsPage.tsx with the todo JOBS-inline-place-query and JOBS-company-careers-query rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     },
@@ -29159,7 +29157,7 @@
       "tier": 2,
       "lane": "agent-act-data-export",
       "branch": "agent/queue/agent-act-data-export",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-774",
       "dependsOn": [],
       "owns": [
@@ -29235,6 +29233,128 @@
         "client/src/pages/explore/UniversalSearchResults.tsx"
       ],
       "note": "D-777 CEO review (D-503, D-441, D-514, D-758, D-765, D-770, D-771, D-772, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main c4fc4ce79, API 65f91bf0f): GET /api/search?q=remote%20jobs&offset=0 answers kind job-title, jobs [], total 0; ?q=remote%20roles&offset=0 answers total 0; GET /api/jobs/results?q=remote%20jobs and ?q=remote%20roles answer total 0; ?workMode=remote answers total 4708; GET /api/search?q=remote answers kind company-name with 20 jobs (the company Remote); ?q=remote%20work&offset=0 answers total 1; ?q=work%20from%20home&offset=0 answers total 1; GET /api/jobs/results?q=remote%20work answers total 1; ?q=work%20from%20home answers total 3. Cause: shared/jobsResults.ts splitLeadingRemote returns null when the remaining words are empty (remote jobs, remote roles); server/search.ts searches the query as typed and rankJobTitleWithSynonyms requires every term to match the title or company name; server/jobExplorerStore.ts:152-164,197-221 matches every word of q against title, snippet, company and locations and keeps workMode a separate filter (:213). Fix: extend the leading-remote reading so remote jobs/remote roles/remote work (a leading remote plus only a job-search word) is the Remote work mode with no title words; server/jobExplorerStore.ts/server/jobExplorerRoutes.ts answer the remote jobs list (workMode=remote, empty title search) with splitWorkMode remote and no splitQuery; server/search.ts answers the same remote jobs list (newest first) with locationResult {location: <typed remote>, state: matched}; the /jobs client sets the query box empty, the Work mode filter Remote and the URL /jobs?workMode=remote; remote alone stays the company Remote (whole-query match first); Remote roles (D-758) stays unchanged on /explore; an explicit work mode or place the seeker chose wins; red-first tests in shared/jobsResults.test.ts, server/search.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, client/src/pages/explore/universalSearch.test.tsx, client/src/pages/explore.test.tsx, client/src/pages/jobs/JobsResultsPage.test.tsx; 1280/390 captures in design/goal-ui/captures/search-remote-jobs-query/. Shares server/search.ts with the done D-765/D-772 rows and server/jobExplorerStore.ts, server/jobExplorerRoutes.ts, shared/jobsResults.ts, client/src/pages/jobs/JobsResultsPage.tsx with the todo JOBS-inline-place-query, JOBS-company-careers-query and SEARCH-remote-prefix-query rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. In-progress owns widened to add client/src/pages/explore/UniversalSearchResults.tsx for the remote-jobs See all jobs link to /jobs?workMode=remote."
+    },
+    {
+      "id": "LOC-typeahead-shared-name",
+      "title": "The location typeahead's first suggestion for Ontario, Georgia and Washington matches a fraction of the region's jobs: Ontario 42 vs 258, Georgia 5 vs 43, Washington 227 vs 913 — put the region suggestion first when a bare name matches a region and another place of the same canonical name",
+      "row": "ROADMAP",
+      "packet": "docs/plans/LOC-typeahead-shared-name.md",
+      "tier": 2,
+      "syncedTo": "D-778",
+      "lane": "loc-typeahead-shared-name",
+      "branch": "agent/queue/loc-typeahead-shared-name",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "docs/plans/LOC-typeahead-shared-name.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-778 CEO review (D-756, D-762, D-464, D-441, D-628, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main c4fc4ce79, API 106450a5e): GET /api/locations?q=Ontario first suggestion {\"id\":\"name:ontario\",\"kind\":\"city\",\"label\":\"Ontario\"}, then city:5379439 Ontario, California, United States and region:6093943 Ontario, Canada; GET /api/jobs/results?q=engineer&location=Ontario answers total 42 while location=Ontario, Canada answers 258 and location=Ontario, California, United States answers 0; facets Ontario, Canada 648 and Ontario 109. GET /api/locations?q=Georgia first suggestion {\"id\":\"name:georgia\",\"kind\":\"country\",\"label\":\"Georgia\"}, then country Georgia, Remote in Georgia, region:4197000 Georgia, United States; q=engineer&location=Georgia 5 vs location=Georgia, United States 43; facets 23 vs 275. GET /api/locations?q=Washington first suggestion {\"id\":\"name:washington\",\"kind\":\"city\",\"label\":\"Washington\"} and region:5815135 Washington, United States tenth; q=engineer&location=Washington 227 vs location=Washington, United States 913; facets 645 vs 1733. Control GET /api/locations?q=New%20York first suggestion {\"id\":\"name:new york\",\"kind\":\"region\",\"label\":\"New York\"}; q=engineer&location=New York 1059 vs location=New York, United States 1051. Code: server/locationSearch.ts:26-50 (bareName = exactMatches.find(match => foldLocation(match.place.name) === folded) ?? exactMatches[0], so the city wins for Ontario/Washington and the country for Georgia; addBareName labels it with that bare name and kind); server/jobPlaces.ts:268-296 (compile returns placeIds: [] when a single-part query matches several places of mixed kind with no outermost, so matcher falls back to rawTerms); server/jobPlaceFilter.ts (uses matcher); server/jobExplorerStore.ts:441-442 (location, loc and facets); client/src/components/location/LocationPicker.tsx:38 (sends option.label); server/locationSearch.test.ts:40-56 (pins Washington and Georgia bare first). No open row or PR covers it: LOC-typeahead-city-match (D-756) and LOC-typeahead-new-york (D-762) are done; LOC-typeahead is the broader LinkedIn-style search; JOBS-1930-location-leftovers (D-769) is raw facet labels. Fix: in server/locationSearch.ts, when a bare query's exact matches include a region and another exact match whose canonical name (foldLocation(place.name)) equals the region's canonical name (Ontario city/region, Georgia country/region, Washington cities/state), do not add the synthetic bare-name suggestion and place the region's own suggestion first (Ontario, Canada; Georgia, United States; Washington, United States); keep the bare-name suggestion where the other exact match's canonical name differs (New York), D-756 ambiguous-city bare names, unique single-kind places, qualified queries, Remote, scoped Remote, prefix queries, LOCATION_SEARCH_LIMIT and the rest of the order unchanged; do not change server/jobPlaces.ts or its D-628 ambiguity pins. Red-first tests in server/locationSearch.test.ts (Ontario, Georgia, Washington first suggestion is the region; New York bare first; every D-756/D-762 case unchanged); keep every existing fixture unchanged. No API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "PLANS-claim-signin-return",
+      "title": "A signed-out seeker who taps Claim on a plan loses the chosen plan at sign-in: Claim sends /sign-in?returnTo=/plans with no plan and returns to /plans with no checkout started — carry the plan through sign-in and resume its hosted checkout once",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PLANS-claim-signin-return.md",
+      "tier": 1,
+      "syncedTo": "D-776",
+      "lane": "plans-claim-signin-return",
+      "branch": "agent/queue/plans-claim-signin-return",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/plans/bandedSales.ts",
+        "client/src/components/plans/bandedSales.test.tsx",
+        "client/src/components/plans/claimReturn.ts",
+        "client/src/components/plans/claimReturn.test.ts",
+        "client/src/pages/PlansV2Connected.tsx",
+        "client/src/pages/PlansV2Connected.test.tsx",
+        "design/goal-ui/captures/plans-claim-signin-return/",
+        "docs/plans/PLANS-claim-signin-return.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-776 CEO review (D-515 stand-in, seeker journey search/request/pay; D-010, D-457, D-437, D-367, D-219, D-494, D-434, D-200, D-085): live 20 Dec 2026 on web 86a2fcbe7, API 106450a5e, signed out at 390 and 1280 on /plans, pressing Claim Mid to Senior navigates to https://skipwait.me/sign-in?returnTo=%2Fplans (no plan in the target); Claim Early to Mid on /plans?offer=early-bird navigates to https://skipwait.me/sign-in?returnTo=%2Fplans%3Foffer%3Dearly-bird (offer query kept, plan lost); GET /api/chargebee/banded/offer answers onSale true, memberPlan null, early_to_mid 500, mid_to_senior 250, senior_to_executive byApplication 100; the sign-in return lands on /plans, which shows the same Claim buttons and starts no checkout. Code: bandedSales.ts:133 calls input.openSignIn() with no returnTo when signed out (type at :111 takes no options; 401 branch at :159 does the same); auth.tsx:83-88 openSignIn falls back to window.location.href; shared/authReturnTo.ts:47-50 keeps same-origin path and query; PlansV2Connected.tsx:16-24 reads no claim marker; PlansV2.tsx:92 renders BandedPlanAction from the offer only; contrast /jobs alert action passes returnTo=/jobs?q=engineer&location=India. Fix: widen openSignIn to accept returnTo; buyPlan (signed out or 401) passes claimReturnTo(window.location.href, planId) (valid PlanFamilyId only, same-origin /plans, keeps offer and role, adds claim=<planId>); PlansV2Connected resumes the plan's hosted checkout once when signed in, offer ready and onSale, memberPlan null, plan buyable with places left, strips claim with history.replaceState before the POST; malformed/off-sale/cap-full/by-application/member/referrer claims strip with no POST and no loop; loading waits and decides once. Packet docs/plans/PLANS-claim-signin-return.md."
+    },
+    {
+      "id": "AGENT-mcp-llms-truth",
+      "title": "The public MCP how_it_works says no agent acting API is open while /llms.txt documents the live OAuth grant surface, and llms.txt still says referrers sign in only by one-time code and names grant scopes read, draft and send: make the agent-facing facts true (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-mcp-llms-truth.md",
+      "tier": 2,
+      "lane": "agent-mcp-llms-truth",
+      "branch": "agent/queue/agent-mcp-llms-truth",
+      "status": "done",
+      "syncedTo": "D-780",
+      "dependsOn": [],
+      "owns": [
+        "server/publicMcp.ts",
+        "server/publicMcp.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "server/oauthRoutes.ts",
+        "server/oauthRoutes.test.ts",
+        "docs/plans/AGENT-mcp-llms-truth.md",
+        "docs/plans/assignments.json",
+        "client/public/.well-known/oauth-authorization-server",
+        "client/public/.well-known/oauth-protected-resource"
+      ],
+      "note": "D-780 CEO review (D-443, D-153, D-178, D-444, D-494, D-408, D-406, D-030, D-141, D-434, D-085): live 20 Dec 2026 (main 187afcc59, web c4fc4ce79, API 367d3d4c1), POST /api/mcp/public tools/call how_it_works answers assistants: 'This public server only reads. Acting for a person (sending, withdrawing or paying) happens only inside that person's own signed-in account. A public agent API for acting is not open yet.' and steps[1] 'Sign in (email or a social sign-in) and send one private request'; GET /llms.txt line 9 says 'Employees (\"referrers\") sign in only with a one-time code sent to their work email. Referring is free.' and line 67 says 'A grant has scopes (read, draft and send)'; live /sign-in?intent=referrer (1280/390 rendered) offers Use a passkey, Send sign-in code and Sign in with password instead; live /.well-known/oauth-authorization-server and /.well-known/oauth-protected-resource answer scopes_supported ['read','draft'] and POST /api/oauth/token scope 'read draft'. Code on main 187afcc59: server/publicMcp.ts:101-115 (HOW_IT_WORKS.assistants is the retired D-178/D-444 sentence; INSTRUCTIONS line 101); server/publicMcp.test.ts:304 pins 'only inside that person's own signed-in account'; scripts/llmsTxt.test.ts:57-65 requires llms.txt NOT contain that retired sentence; client/public/llms.txt:9 (one-time code only), :67 (read, draft and send); shared/seekerAgents.ts:28 AGENT_SCOPES = [lookup,draft,send], :75-80 createAgentGrantInputSchema; server/seekerAgentRoutes.ts:2111-2127; server/seekerAgentDeps.ts:187-212 (createOAuthAgentGrant canSend false); server/oauthRoutes.ts:55,60,136 (scopes_supported read/draft; token scope read draft). Fix: rewrite HOW_IT_WORKS.assistants/steps[1]/INSTRUCTIONS in server/publicMcp.ts to the live grant acting surface, the real seeker sign-in ways and /llms.txt as the source; replace server/publicMcp.test.ts:304 pin with live-surface pins; fix client/public/llms.txt line 9 to the founder-locked referrer sign-in rule (work email only: one-time code + one-click link, work-email passkey, work-email password from the second sign-in; never personal email/social; D-030/D-406/D-408/D-494) and line 67 to lookup, draft and send (OAuth-connected grants start lookup+draft; personal keys at /agents can include send); make server/oauthRoutes.ts metadata scopes_supported [lookup,draft] and token scope lookup draft; red-first tests in server/publicMcp.test.ts, scripts/llmsTxt.test.ts and server/oauthRoutes.test.ts. Shares client/public/llms.txt with the todo AGENT-ACT-data-export and AGENT-ACT-job-alerts rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or authorization change."
+    },
+    {
+      "id": "ASK-unresolved-link-company",
+      "title": "A pasted LinkedIn or Indeed link on /ask says \"Select the company listed on the job\", but no company choice can match that link and the only company route loses the typed reasons — show the honest unreadable-link hint, block Send for it before sign-in, and keep the reasons through choosing a company",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-unresolved-link-company.md",
+      "tier": 2,
+      "syncedTo": "D-781",
+      "lane": "ask-unresolved-link-company",
+      "branch": "agent/queue/ask-unresolved-link-company",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/explore/findModel.ts",
+        "client/src/pages/explore/findModel.test.ts",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/explore/jobLinkPrefill.ts",
+        "client/src/pages/explore/jobLinkPrefill.test.tsx",
+        "client/src/pages/explore/JobLinkFromPosting.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/CompanyAskDrawer.tsx",
+        "client/src/pages/explore/ExploreAskDrawer.tsx",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/ask.test.tsx",
+        "client/src/pages/ask.startHandoff.test.tsx",
+        "client/src/pages/explore/jobAsk.test.tsx",
+        "client/src/lib/askPrefill.ts",
+        "client/src/lib/askPrefill.test.ts",
+        "design/goal-ui/captures/ask-unresolved-link-company/",
+        "docs/plans/ASK-unresolved-link-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-781 CEO review (D-515 stand-in, seeker journey search/request/pay; D-010, D-153, D-452 (4), D-501, D-437, D-434, D-200, D-085): live 20 Dec 2026 on web c4fc4ce799, API 8accee1ff, signed out at 390 and 1280: /ask with https://www.linkedin.com/jobs/view/1234567890/ shows 'Select the company listed on the job. The link must match it before you can send.' under Job link, has no company select, and its only company control is the top All companies link href=/explore; typing three reasons and following it goes to /explore?location=India; choosing Stripe and opening its ask drawer shows the three reason textareas empty and no pasted link; nothing is saved in localStorage/sessionStorage (install and location keys only); Back returns to /ask with the link restored from the start hand-off and the reasons empty. POST /api/job-link/preview for the LinkedIn link answers canonicalUrl https://linkedin.com/jobs/view/1234567890, status unreachable, employerConfidence unreachable, fetched false, reason 'We couldn't read this link', recoveryAction 'Choose the company that posted it.'; Indeed answers the same. Code: shared/jobLinkHosts.ts:48-51 classifies LinkedIn/Indeed and the other unread platforms as forbidden and they are never fetched (D-452 (4), D-501 4.6); resolveEmployerDomainFromTargetUrl yields no domain, so createCompanyReferralRequest throws 'We could not safely identify the employer behind this job link. Paste the employer's careers-page link so we notify only the right employees.' with no company (server/db.ts:2760-2775) and CompanyLinkMismatchError with one (server/db.ts:2765-2771,2593); client linkOk treats a valid URL with no company as sendable (useAskComposer.tsx:596-598); JobLinkFromPosting stays silent for fetched:false (jobLinkPrefill.ts:44,72-93); findModel.ts:53 shows the misleading line and Ask.tsx:122 is the only company control. Fix: findModel.ts linkHint returns an error-tone honest line for a forbidden host with no company (cannot match this link; paste the company's own careers-page link or choose a role from the company page), company-domain/permitted-board/ambiguous cases unchanged; useAskComposer.tsx blocks Send with that reason before sign-in; the unreadable-link company action saves the reasons with saveAskPrefill before going to the company page/explore and restores them in that company's ask drawer (or an inline company/role picker on /ask sets the company without navigation); server refusal unchanged and no forbidden host fetched. Packet docs/plans/ASK-unresolved-link-company.md."
+    },
+    {
+      "id": "QUEUE-row-on-branch",
+      "title": "Let a queue row travel on the same branch as its code, so an agent stops spending a whole CI cycle landing paperwork before its code can be judged",
+      "row": "PROCESS",
+      "packet": "docs/plans/QUEUE-row-on-branch.md",
+      "tier": 1,
+      "syncedTo": "D-766",
+      "lane": "queue-row-on-branch",
+      "branch": "agent/queue/queue-row-on-branch",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTaskCore.mjs",
+        "scripts/queue-gate.mjs",
+        "scripts/scope-check.mjs",
+        "scripts/tasksWithHeadRows.test.ts",
+        "docs/plans/QUEUE-row-on-branch.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-166 requires the head branch to match a task in main's docs/plans/assignments.json, so a row had to land before the code needing it could be judged, costing a full CI cycle each time (#3706 for #3703 on 19 Dec 2026: queue gate and typecheck both refused with 'This branch matches no queue row' until the row merged). Founder, 20 Dec 2026: agents are getting WAIT, they should get work, and speed is what we want. Add tasksWithHeadRows to nextTaskCore and read the branch's own assignments.json in queue-gate and scope-check, accepting only rows whose id does not already exist on main so a branch cannot rewrite another row's branch or owns, and refusing a branch name main already assigns. Release gate, deploy gate, ten-gate and decision-id check unchanged. No product, price, money, login, identity, privacy, legal, schema, migration, dependency or API-shape change."
     }
   ]
 }

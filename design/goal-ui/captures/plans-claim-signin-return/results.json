@@ -1,0 +1,133 @@
+{
+  "note": "Fictional local fixtures over the built production bundle; no account, provider or production write; the hosted checkout URL is intercepted with a synthetic page.",
+  "sourceCommit": "8b64de017c392f92d69a0d1e19213d3964394eb1",
+  "browser": "151.0.7922.34",
+  "cases": [
+    {
+      "name": "signed-out-claim",
+      "width": 1280,
+      "height": 900,
+      "signInUrl": "http://127.0.0.1:58212/sign-in?returnTo=%2Fplans%3Fclaim%3Dmid_to_senior",
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "signed-out-offer-claim",
+      "width": 1280,
+      "height": 900,
+      "signInUrl": "http://127.0.0.1:58212/sign-in?returnTo=%2Fplans%3Foffer%3Dearly-bird%26claim%3Dearly_to_mid",
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "signed-in-claim-resume",
+      "width": 1280,
+      "height": 900,
+      "urlDuring": "http://127.0.0.1:58212/plans",
+      "hostedVisits": [
+        "https://skipwait-test.chargebee.com/pages/v4/synthetic/checkout"
+      ],
+      "checkoutPosts": [
+        {
+          "planId": "mid_to_senior",
+          "billingCountry": "INTL",
+          "idempotencyKey": "a26f76a5-f944-4f92-b4db-dd33496630fe"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "signed-out-claim",
+      "width": 390,
+      "height": 844,
+      "signInUrl": "http://127.0.0.1:58212/sign-in?returnTo=%2Fplans%3Fclaim%3Dmid_to_senior",
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "signed-out-offer-claim",
+      "width": 390,
+      "height": 844,
+      "signInUrl": "http://127.0.0.1:58212/sign-in?returnTo=%2Fplans%3Foffer%3Dearly-bird%26claim%3Dearly_to_mid",
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "signed-in-claim-resume",
+      "width": 390,
+      "height": 844,
+      "urlDuring": "http://127.0.0.1:58212/plans",
+      "hostedVisits": [
+        "https://skipwait-test.chargebee.com/pages/v4/synthetic/checkout"
+      ],
+      "checkoutPosts": [
+        {
+          "planId": "mid_to_senior",
+          "billingCountry": "INTL",
+          "idempotencyKey": "3fbc0235-7c08-45ba-8470-f7b8cea893ab"
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": []
+    }
+  ],
+  "captures": [
+    {
+      "name": "plans-signed-out-1280.png",
+      "width": 1280,
+      "height": 900,
+      "horizontalOverflow": 0,
+      "sha256": "0615c4493a68d7ceee690c958d29fa5e5028e71bee29436cf9768dd1764bfd96"
+    },
+    {
+      "name": "signin-claim-1280.png",
+      "width": 1280,
+      "height": 1012,
+      "horizontalOverflow": 0,
+      "sha256": "7e10f4199cc2010e4809539c83e87ba9c5da8b74c3892a2020f4e88ba37b6897"
+    },
+    {
+      "name": "plans-claim-opening-1280.png",
+      "width": 1280,
+      "height": 900,
+      "horizontalOverflow": 0,
+      "sha256": "cc3414edc17653426880ba93f98c7b30bddd1c7f3c19fcdc88234ed6d27d8591"
+    },
+    {
+      "name": "plans-claim-hosted-1280.png",
+      "width": 1280,
+      "height": 900,
+      "horizontalOverflow": 0,
+      "sha256": "3f23fc725344406ff7dd780b4642fce35793355dabcdd85bbca54b1cf1dbec79"
+    },
+    {
+      "name": "plans-signed-out-390.png",
+      "width": 390,
+      "height": 991,
+      "horizontalOverflow": 0,
+      "sha256": "abca3e26cad92b40da367547121f63a1072dc53e551c587bb9fb32db04f19d5b"
+    },
+    {
+      "name": "signin-claim-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "935c507ceee1c26f4039a163b9af8806f1ff19e46a50b235feb9dec878f514a1"
+    },
+    {
+      "name": "plans-claim-opening-390.png",
+      "width": 390,
+      "height": 1077,
+      "horizontalOverflow": 0,
+      "sha256": "de02d85c90849de9492d16c18953286bd3686defbf351b30ccea87ad54d2dbfe"
+    },
+    {
+      "name": "plans-claim-hosted-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "f4b4a624974fdcda040f127b8dfdc94132263300d95fe1341aa352b6bd592d9d"
+    }
+  ]
+}
