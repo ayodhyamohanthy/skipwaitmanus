@@ -3552,3 +3552,31 @@ after the reads). Full gate/required CI, the release row's signed-in 1280/390/32
 switch flip and live acceptance remain for `SEEKER-wait-expectation`; this receipt flips no switch,
 price, schema, privacy, login or legal rule. Rated 9/10: the read model and isolation are proven
 locally, while production deployment and audience journeys wait on the separate release row.
+
+## December 19 COMPANY-response-review-action block ruling (D-200/D-373 (6))
+
+Official unblock `new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 43f2` checked the current
+`main` `475304e09`, the task row and packet, PR #3529 and the fix already merged on main.
+`DeepSeek V4.1 Flash 1214 · f4ed` reported the row blocked (report `9127bc2ed`): PR #3529 at head
+`81fc4be81` failed the required e2e journeys migration gate on `0175_ask_reconfirm_email_outbox.sql`
+(ERROR 3141 at line 197, run [50449346909](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50449346909)
+job 155663678043) because `askReconfirmEmailOutbox` was missing from `DEPLOY_OWNED_TABLES` in
+`scripts/e2e-server.mjs`, a main-side file outside the row's `owns`; the report named the same
+failure on PRs #3521, #3523 and #3524.
+
+The requested repair is already on main: source `9a605ede9` ("fix(ci): drop the 0175 ask-reconfirm
+email outbox from the e2e base so the migration creates it") adds `askReconfirmEmailOutbox` to
+`DEPLOY_OWNED_TABLES` in `scripts/e2e-server.mjs` with the completeness pin in
+`scripts/e2eServerBase.test.ts` and the drop-order pin in `scripts/migrationGateCleanup.test.ts`;
+PR #3537 merged it as `56c4a04b1` at 06:06:43Z on 19 Dec 2026. PR #3529's current head `6bbd46920`
+merges `origin/main` at `56c4a04b1` into the task branch (`f3e2a7137`) and contains the repair. On
+that head the migration-gate step "Base schema, deploy migrations applied twice, drift check"
+passed alongside typecheck, production build, CodeQL and the unit shards; the e2e journeys step
+was still running at this ruling and auto-merge is enabled on the pull request.
+
+This clears the block on `COMPANY-response-review-action` under D-200/D-373 (6); no new red-main
+fix row or carrier is needed. The row stays `todo` on branch
+`agent/queue/company-response-review-action`, and its pull request lands through auto-merge once
+required CI on head `6bbd46920` finishes green; the row's acceptance and live readback remain its
+builder's. No owner-reserved matter, product, price, money, login, identity, privacy, legal or
+switch decision is involved; no new D-ID. Affects task: COMPANY-response-review-action.
