@@ -107,6 +107,23 @@ describe("goal /developers", () => {
     expect(screen.getByRole("link", { name: "Connected assistants" }).getAttribute("href")).toBe("/assistants");
   });
 
+  // COPY-credit-words-pages (D-173, D-180, D-153, D-787): the public page speaks in referral words,
+  // never SkipWait's old "credit(s)" unit or the noun "ask".
+  it("speaks in referral words, never credits or the noun ask", async () => {
+    render(<Router><Developers /></Router>);
+    await screen.findByRole("heading", { level: 1 });
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(/\bcredits?\b/i);
+    expect(text).not.toMatch(/\ban ask\b|every ask|draft ask|spray asks/i);
+    expect(text).toContain("A proposed referral request waits in skipwait.me until you approve it, with its cost shown first.");
+    expect(text).toContain("Same open-request slots and costs");
+    expect(text).toContain("Quality checks on every referral request");
+    expect(text).toContain("Bulk or spray requests");
+    expect(text).toContain("Approval by default — or auto-send inside a grant's limits once you turn it on");
+    expect(text).toContain(MCP_ENDPOINT);
+    for (const [tool] of DOCUMENTED_MCP_TOOLS) expect(text).toContain(tool);
+  });
+
   // A11Y-developers-code-region: on a phone the quick-start code scrolls sideways, so keyboard and
   // screen-reader users need to reach it and hear what it is (axe scrollable-region-focusable).
   it("makes the sideways-scrolling quick-start code reachable by keyboard and names it", async () => {
