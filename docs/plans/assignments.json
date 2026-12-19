@@ -27863,6 +27863,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-724 CEO review (D-481, D-494, D-030, D-408, D-064, D-153, D-434, D-085): wrangler.jsonc:92 sets REVERIFY_ENFORCE=false despite PR #2959 merging d407ea632 (FIRSTVISIT-reverify-enforce) and its row counting done; server/db.ts:6196 reads it and referrerReverifyCurrent (:6202-6211) returns true for all while off; no release row exists because FINAL-open-all §5/§5.2 recount only *_ENABLED=false constants, missing this env string. The built routing stop uses REVERIFY_DAYS=90 (shared/reverify.ts:2) and checks only workEmailVerifiedAt (not workEmailBouncedAt), while D-494 (owner, 9 Dec) sets 30 days with the live day-25 confirm (PASSWORD_EVERYONE_ENABLED=true, workEmailReverifySweep.ts:84-88) and says nothing is routed to them past 30 days and a bounce is stale at once; routing calls referrerReverifyCurrent at db.ts:2498,2820,3076,3353,3998,4200,4281,4396 and coverage predicates in shared/flowBaseline.ts / server/companyDirectory.ts ignore staleness. Align shared/reverify.ts to 30 days, treat workEmailBouncedAt as stale, use the same freshness predicate in coverage, flip wrangler.jsonc REVERIFY_ENFORCE to true (.env.example stays false; false is the rollback) after focused tests, composed real-MySQL/sandbox proof of stale -> notice -> confirm -> routed, 1280/390 captures, config-contract pin, FINAL-open-all §5 and exact-head CI, then live readback and 24h Sentry watch. Shared db.ts/wrangler.jsonc rows already open: build ahead, merge at landing. No schema, migration, route, API shape, env key, dependency, price, money, login method, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-flow-no-transition-window.md",
+      "syncedTo": "D-727",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-flow-no-transition-window",
+      "title": "D-018 baseline 'Asks with no state-machine record' counts all time and includes the sandbox: count in-window, sandbox-excluded requests with no transition event (D-018, issue #3466)",
+      "lane": "admin-flow-no-transition-window",
+      "branch": "agent/queue/admin-flow-no-transition-window",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaselineSource.ts",
+        "server/flowBaseline.test.ts",
+        "server/flowBaselineNoTransition.test.ts",
+        "docs/plans/ADMIN-flow-no-transition-window.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-727 CEO review (money and funnel numbers, D-018/D-393/D-309/D-085; issue #3466): server/flowBaseline.ts:52-58 passes windowStartMs to loadTransitionsSince but calls source.countRequestsWithoutTransitions() with no argument; server/flowBaselineSource.ts:28,61-66 filters only isNull(referralTransitionEvents.id), so the data-quality count includes every request ever written and the sandbox seeker, while loadRequests (:35-40) excludes SANDBOX_SEEKER_EMAIL and every other figure is cut to the 28-day window. In-memory drizzle fixture on main: requests old(60d, no transition), sandbox(2d, no transition), recent with transition, recent without -> countRequestsWithoutTransitions = 3 (101,102,104) vs loadRequests [101,103,104]; windowed sandbox-excluded answer is 1. The pushed branch baseline-no-transition-window (6acd22d95, no PR) adds a second .where(ne(...)) after .where(and(isNull, gte)), which overwrites the first condition in Drizzle (select.js:610-618) and returns [101,103,104] instead of [104]. Change the interface to countRequestsWithoutTransitions(sinceMs: number), pass windowStartMs, combine isNull + gte(createdAt, new Date(sinceMs)) + sandbox ne in ONE and(...) where, and update the hint at server/flowBaseline.ts:196 to say in this window and sandbox excluded. Red-first: flowBaseline.test.ts asserts windowStartMs is passed and hint wording; new server/flowBaselineNoTransition.test.ts with createInMemoryDrizzle asserts only the in-window non-sandbox unrecorded request is counted (fails on the double-where form). Keep every other D-018 metric unchanged. Shares flowBaseline files with open ADMIN-north-star-pct, ADMIN-demand-eligibility, COMPANY-response-review-action rows (D-309). No schema, migration, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
