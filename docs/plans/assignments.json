@@ -27678,6 +27678,29 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-pager-url.md",
+      "syncedTo": "D-720",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "EXPLORE-pager-url",
+      "title": "The /explore search pager keeps its page only in component state: Page 2/Next change results but the address keeps no page, reload resets to page 1, Back skips it, and closing the Ask drawer rewrites the address to /explore while results stay",
+      "lane": "explore-pager-url",
+      "branch": "agent/queue/explore-pager-url",
+      "owns": [
+        "client/src/pages/explore/SearchJobsPaged.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore/SearchJobsPaged.test.tsx",
+        "docs/plans/EXPLORE-pager-url.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-720 CEO review (D-612, D-639, D-441, D-153, D-434, D-085): live web/API cf8a46954 signed-out 1280 and 390 /explore?q=dev loads /explore?q=dev&location=India with 11,567 jobs and pages 1 2 3 232; Page 2 shows Software Development Engineer 2, IT Security (Sarvam AI) and Next shows Lead Forward Deployed Engineer (Snowflake) while the address never changes; reload returns to page 1 (DevOps Engineer, JFrog), Back leaves the site, and closing the Ask drawer rewrites the address to /explore while page-3 results stay (SearchJobsPaged.tsx:26 useState page, :68-69 onGo setPage and linkMode buttons; UniversalSearchResults.tsx:106 no page URL state; Explore.tsx:201-203,209 close and another navigate /explore). Keep page=<n> in the /explore address with the /jobs history pattern (useJobsResultsNavigation.ts:25-28,42-44; JobsResultsPage.tsx:80-84 past-end clamp; JobsResultsPagination.tsx:39 anchors), push on page change so Back and reload restore the page, reset on query/location change, and keep q/location/page when the Ask drawer closes. No API, schema, migration, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/REFER-inbox-conversation-signin.md",
       "syncedTo": "D-716",
       "status": "done",
