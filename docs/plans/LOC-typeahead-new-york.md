@@ -98,4 +98,4 @@ or `/jobs` change.
 
 ## Status
 
-- LOC-typeahead-new-york: todo — registered by CEO review (D-762), 2026-12-19.
+- LOC-typeahead-new-york: in progress — Claude Code · ec9f — 2026-12-19 — branch agent/queue/loc-typeahead-new-york. Extending the bare-name suggestion and pinning the unchanged query classes; red-first tests added.
