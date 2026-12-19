@@ -100,3 +100,7 @@ list `loginRule.test.tsx`.
 Every company page, job result and referrer-search entry ends at this door. A verified employee at a company
 seekers ask for most who clicks Sign in on the referrer route currently sees the seeker's personal-email and
 Google form, the opposite of the work-email-only rule, at the exact step where supply is won (D-064, L4).
+
+## Status
+
+- REFER-surface-signin-intent: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 2f8d — 2026-12-19 — branch agent/queue/refer-surface-signin-intent
