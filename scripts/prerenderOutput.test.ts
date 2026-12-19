@@ -46,6 +46,8 @@ const LANDING_FONT_PRELOAD = '<link rel="preload" as="font" href="/brand/landing
 
 /** The one non-route file the step writes: the pristine shell (D-443). */
 const APP_SHELL_FILE = "app-shell.html";
+/** Refs #3528: the /jobs Pages Function's shell, carrying the /jobs lazy page graph. */
+const JOBS_SHELL_FILE = "jobs-shell.html";
 
 /** Cloudflare Pages serves `/` from index.html and `/about` from about.html. */
 const fileFor = (routePath: string): string => (routePath === "/" ? "index.html" : `${routePath.slice(1)}.html`);
@@ -53,7 +55,7 @@ const fileFor = (routePath: string): string => (routePath === "/" ? "index.html"
 /** Refs #2178, #2664: the routes Pages serves from their own bare shell instead of the landing's index.html. */
 const ROUTE_SHELL_FILES = Object.keys(ROUTE_SHELL_MODULES).map(fileFor);
 const TOKEN_SHELL_FILES = Object.values(TOKEN_ROUTE_SHELLS).map(spec => spec.file);
-const isShellFile = (name: string): boolean => name === APP_SHELL_FILE || ROUTE_SHELL_FILES.includes(name) || TOKEN_SHELL_FILES.includes(name);
+const isShellFile = (name: string): boolean => name === APP_SHELL_FILE || name === JOBS_SHELL_FILE || ROUTE_SHELL_FILES.includes(name) || TOKEN_SHELL_FILES.includes(name);
 
 /** The lazy page chunks of /inbox (two levels), /referrer-home, /sign-in and /requests, for manifest fixtures. */
 const ROUTE_SHELL_MANIFEST = {
@@ -253,6 +255,12 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       expect(companyShell).toContain('rel="modulepreload" crossorigin href="/assets/ExploreCompany-123.js"');
       expect(companyShell).toContain('rel="modulepreload" crossorigin href="/assets/shared-123.js"');
       expect(companyShell).not.toContain("Admin-123.js");
+      // Refs #3528: the /jobs Pages Function's shell starts the /jobs lazy page graph, never the company graph.
+      const jobsShell = readFileSync(path.join(scratch, JOBS_SHELL_FILE), "utf8");
+      expect(jobsShell).toContain('rel="modulepreload" crossorigin href="/assets/JobExplorer-123.js"');
+      expect(jobsShell).toContain('rel="modulepreload" crossorigin href="/assets/JobsResultsPage-123.js"');
+      expect(jobsShell).not.toContain("ExploreCompany-123.js");
+      expect(jobsShell).not.toContain("/assets/shared-123.js");
       for (const file of [...PUBLIC_ROUTES.map(route => fileFor(route.route)), ...ROUTE_SHELL_FILES]) {
         const html = readFileSync(path.join(scratch, file), "utf8");
         expect(html, file).not.toContain("ExploreCompany-123.js");
@@ -353,6 +361,13 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           modules: ["/assets/JobExplorer-123.js", "/assets/JobsResultsPage-123.js", "/assets/jobs-data-123.js"],
           styles: ["/assets/jobs-123.css", "/assets/jobs-results-123.css"],
         },
+        // Refs #3528: the /jobs Pages Function serves the server-rendered list inside this shell, so it
+        // carries the same /jobs page graph as jobs.html instead of the company graph in app-shell.
+        {
+          file: JOBS_SHELL_FILE,
+          modules: ["/assets/JobExplorer-123.js", "/assets/JobsResultsPage-123.js", "/assets/jobs-data-123.js"],
+          styles: ["/assets/jobs-123.css", "/assets/jobs-results-123.css"],
+        },
         {
           file: APP_SHELL_FILE,
           modules: ["/assets/ExploreCompany-123.js", "/assets/company-data-123.js", "/assets/directory-shared-123.js"],
@@ -439,7 +454,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           expect(scripts, `${expected.file} retains the shell entry exactly once`).toEqual(["/assets/index-123.js"]);
           // Refs #2344, #2880: the company shell and the /jobs snapshot never use the landing's headline font.
           const html = readFileSync(path.join(scratch, expected.file), "utf8");
-          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== "jobs.html" && !TOKEN_SHELL_FILES.includes(expected.file));
+          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== JOBS_SHELL_FILE && expected.file !== "jobs.html" && !TOKEN_SHELL_FILES.includes(expected.file));
         } finally { dom.window.close(); }
       }
     } finally { rmSync(scratch, { recursive: true, force: true }); }
