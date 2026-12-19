@@ -56,7 +56,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
 
   const [requests, passedIds, transitions, referrerProfiles, domainRows, wallets, requestsWithoutTransitions] = await Promise.all([
     source.loadRequests(), source.loadPassedRequestIds(), source.loadTransitionsSince(windowStartMs),
-    source.loadReferrerProfiles(), source.loadCompanyDomains(), source.loadSubscriberWallets(), source.countRequestsWithoutTransitions(),
+    source.loadReferrerProfiles(), source.loadCompanyDomains(), source.loadSubscriberWallets(), source.countRequestsWithoutTransitions(windowStartMs),
   ]);
 
   const passed = new Set(passedIds);
@@ -194,7 +194,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
 
   const unmappedCompanies = new Set(requests.map(request => request.companyDomain.trim().toLowerCase()).filter(domain => domain && !companyByDomain.has(domain)));
   const dataQuality = [
-    { id: "asks_without_transition", label: "Asks with no state-machine record", count: requestsWithoutTransitions, hint: "A request row with no transition event at all; the next read of that ask should be audited." },
+    { id: "asks_without_transition", label: "Asks with no state-machine record", count: requestsWithoutTransitions, hint: "A request row in this window with no transition event at all, sandbox excluded; the next read of that ask should be audited." },
     { id: "companies_off_directory", label: "Company domains not in the directory", count: unmappedCompanies.size, hint: "Asks carry a domain the company directory does not list, so availability cannot be derived for them." },
     { id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: paidWallets.filter(wallet => wallet.subscriptionCurrentTermEnd === null).length, hint: "A paid plan whose entitlement clock is missing; plan credits would not expire." },
   ].filter(row => row.count > 0);

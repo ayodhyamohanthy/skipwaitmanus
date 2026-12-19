@@ -240,6 +240,20 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.dataQuality).toEqual([{ id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: 1, hint: expect.any(String) }]);
   });
 
+  it("counts unrecorded asks for the baseline window and says so in the hint", async () => {
+    let sinceMs: number | undefined;
+    const baseline = await buildFlowBaseline(fixture({
+      countRequestsWithoutTransitions: async (since: number) => { sinceMs = since; return 1; },
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    expect(sinceMs).toBe(NOW - baseline.windowDays * DAY);
+    expect(baseline.windowDays).toBe(BASELINE_WINDOW_DAYS);
+    const row = baseline.dataQuality.find(item => item.id === "asks_without_transition");
+    expect(row?.count).toBe(1);
+    expect(row?.hint).toContain("in this window");
+    expect(row?.hint).toContain("sandbox excluded");
+  });
+
   it("surfaces data-quality rows and stays empty when every check passes", async () => {
     const baseline = await buildFlowBaseline(fixture({
       loadRequests: async () => [request(1, "gone.example", "pending", Date.UTC(2026, 9, 12, 9))],
