@@ -242,7 +242,7 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     const drawer = await pickJob();
     await waitFor(() => expect(quotes(fetchMock).length).toBeGreaterThan(0));
     // BUG-2030: a 5xx is retried twice (500 ms, then 1 s) before the error shows.
-    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe(mode === "pending" ? "Pricing this ask…" : "We could not price this ask"), { timeout: 5_000 });
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe(mode === "pending" ? "Pricing this referral request…" : "We could not price this referral request"), { timeout: 5_000 });
     fillReasons(drawer);
     fireEvent.keyDown(within(drawer).getByPlaceholderText(/One result/), { key: "Enter", metaKey: true });
     expect(posts(fetchMock)).toHaveLength(0);
@@ -285,7 +285,7 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     const fetchMock = stub(options);
     renderDoor();
     const drawer = await pickJob();
-    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("We could not price this ask"), { timeout: 5_000 });
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("We could not price this referral request"), { timeout: 5_000 });
     expect(quotes(fetchMock)).toHaveLength(3);
     expect(drawer.textContent).not.toContain("Edit the job link");
     // The price failed; nothing says the balance is short.

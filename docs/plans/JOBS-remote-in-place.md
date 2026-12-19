@@ -4,9 +4,9 @@
 |---|---|
 | Task / tier | `JOBS-remote-in-place` / Tier 2 |
 | Lane / branch | `jobs-remote-in-place` / `agent/queue/jobs-remote-in-place` |
-| Depends on | none (shares the job-explorer files with the todo `JOBS-*` and `SEARCH-*` rows, D-793) |
+| Depends on | none (shares the job-explorer files with the todo `JOBS-*` and `SEARCH-*` rows, D-798) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-503, D-772, D-777, D-770) |
-| Checked | main `31f15b737` (live API read 2026-12-20), D-793 |
+| Checked | main `31f15b737` (live API read 2026-12-20), D-798 |
 
 ## Why
 
@@ -119,4 +119,4 @@ legal or ranking-order change.
 
 ## Status
 
-- JOBS-remote-in-place: todo — registered by CEO review (D-793), 2026-12-20.
+- JOBS-remote-in-place: todo — registered by CEO review (D-798), 2026-12-20.
