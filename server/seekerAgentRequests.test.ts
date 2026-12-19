@@ -6,6 +6,7 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP } from "../shared/seekerAgents";
 import { registerSeekerAgentRoutes, resetAgentCallWindowsForTest, type GrantRow, type SeekerAgentRouteDeps } from "./seekerAgentRoutes";
 
 const NOW = new Date("2026-11-24T09:00:00.000Z");
@@ -45,15 +46,28 @@ const sourceRow = (overrides: Record<string, unknown> = {}) => ({
 type Deps = {
   listRequests: ReturnType<typeof vi.fn>;
   recordEvent: ReturnType<typeof vi.fn>;
+  withdrawRequest: ReturnType<typeof vi.fn> | undefined;
 };
 
-function makeApp(options: { enabled?: boolean; grant?: GrantRow | undefined; rows?: Array<Record<string, unknown>> } = {}) {
-  const deps: Deps = { listRequests: vi.fn(async () => options.rows ?? [sourceRow()]), recordEvent: vi.fn(async () => undefined) };
+function makeApp(options: {
+  enabled?: boolean;
+  grant?: GrantRow | undefined;
+  rows?: Array<Record<string, unknown>>;
+  paused?: boolean;
+  withdrawRequest?: ReturnType<typeof vi.fn> | false;
+} = {}) {
+  const deps: Deps = {
+    listRequests: vi.fn(async () => options.rows ?? [sourceRow()]),
+    recordEvent: vi.fn(async () => undefined),
+    withdrawRequest: options.withdrawRequest === false
+      ? undefined
+      : (options.withdrawRequest ?? vi.fn(async () => ({ withdrawn: true, creditRefunded: true, requestId: 31, status: "withdrawn" }))),
+  };
   const grant = "grant" in options ? options.grant : grantFor();
   const store = {
     findGrantByKeyHash: async () => grant,
     touchLastUsed: async () => undefined,
-    isPaused: async () => false,
+    isPaused: async () => options.paused ?? false,
     recordEvent: deps.recordEvent,
   } as unknown as SeekerAgentRouteDeps["store"];
   const app = express();
@@ -70,6 +84,7 @@ function makeApp(options: { enabled?: boolean; grant?: GrantRow | undefined; row
     listResumes: async () => [],
     listRequests: deps.listRequests as unknown as SeekerAgentRouteDeps["listRequests"],
     notifySendRequest: async () => undefined,
+    ...(deps.withdrawRequest ? { withdrawRequest: deps.withdrawRequest as unknown as SeekerAgentRouteDeps["withdrawRequest"] } : {}),
     now: () => NOW.getTime(),
   });
   return { app, deps };
@@ -161,5 +176,142 @@ describe("GET /api/agent/v1/requests (D-178.read)", () => {
     const res = await request(app).get("/api/agent/v1/requests").set("Authorization", `Bearer ${KEY}`);
     expect(res.status).toBe(404);
     expect(deps.listRequests).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/agent/v1/requests/:requestId/withdraw (D-443, D-620)", () => {
+  const post = (app: express.Express, id: string | number = 31, key = KEY) =>
+    request(app).post(`/api/agent/v1/requests/${id}/withdraw`).set("Authorization", `Bearer ${key}`);
+
+  it("withdraws the grant owner's own request through the person-owned store function and records one audit event", async () => {
+    const { app, deps } = makeApp();
+    const res = await post(app, 31);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ requestId: 31, status: "withdrawn" });
+    expect(deps.withdrawRequest).toHaveBeenCalledTimes(1);
+    expect(deps.withdrawRequest).toHaveBeenCalledWith(7, 31);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 7, grantId: 1, agentName: "hunt-bot", action: "agent.withdraw", outcome: "success", detail: "request 31",
+    }));
+  });
+
+  it("answers 200 on an already-withdrawn retry (creditRefunded false) and never asks for a second refund", async () => {
+    const withdrawRequest = vi.fn(async () => ({ withdrawn: true, creditRefunded: false, requestId: 31, status: "withdrawn", creditSummary: { balance: 4 } }));
+    const { app, deps } = makeApp({ withdrawRequest });
+    const res = await post(app, 31);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ requestId: 31, status: "withdrawn" });
+    expect(withdrawRequest).toHaveBeenCalledTimes(1);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.withdraw", outcome: "success" }));
+  });
+
+  it("answers 404 for a request that is not in the grant owner's account", async () => {
+    const withdrawRequest = vi.fn(async () => { throw new Error("This referral request is not in your account"); });
+    const { app, deps } = makeApp({ withdrawRequest });
+    const res = await post(app, 99);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "This referral request is not in your account" });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.withdraw", outcome: "denied", detail: "request 99" }));
+  });
+
+  it("answers 409 with the store's own message when a verified employee claimed it or it has closed", async () => {
+    const claimed = vi.fn(async () => { throw new Error("This request was already claimed by a verified employee and can no longer be withdrawn"); });
+    const first = await post(makeApp({ withdrawRequest: claimed }).app, 31);
+    expect(first.status).toBe(409);
+    expect(first.body).toEqual({ error: "This request was already claimed by a verified employee and can no longer be withdrawn" });
+
+    const closed = vi.fn(async () => { throw new Error("This ask has already closed, so it can no longer be withdrawn"); });
+    const { app, deps } = makeApp({ withdrawRequest: closed });
+    const second = await post(app, 31);
+    expect(second.status).toBe(409);
+    expect(second.body.error).toBe("This ask has already closed, so it can no longer be withdrawn");
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.withdraw", outcome: "denied" }));
+  });
+
+  it("answers 409 with currentState when the store's conflict carries it", async () => {
+    const conflict = Object.assign(new Error("This request conflicts with the current state"), { currentState: { status: "claimed", revision: 2 } });
+    const { app } = makeApp({ withdrawRequest: vi.fn(async () => { throw conflict; }) });
+    const res = await post(app, 31);
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "This request conflicts with the current state", currentState: { status: "claimed", revision: 2 } });
+  });
+
+  it("answers 403 without the send scope and never touches the store", async () => {
+    const withdrawRequest = vi.fn(async () => ({ withdrawn: true, creditRefunded: false, requestId: 31, status: "withdrawn" }));
+    const { app, deps } = makeApp({ grant: grantFor({ canSend: false }), withdrawRequest });
+    const res = await post(app, 31);
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: AGENT_ERROR.withdrawScope });
+    expect(withdrawRequest).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.withdraw", outcome: "denied" }));
+  });
+
+  it("refuses an invalid request id with 400 before calling the store", async () => {
+    for (const id of ["abc", "0", "-1", "1.5", "7e2", "01"]) {
+      const { app, deps } = makeApp();
+      const res = await post(app, id);
+      expect(res.status, id).toBe(400);
+      expect(deps.withdrawRequest).not.toHaveBeenCalled();
+    }
+  });
+
+  it("answers 404 while the agent switch is off", async () => {
+    const { app, deps } = makeApp({ enabled: false });
+    const res = await post(app, 31);
+    expect(res.status).toBe(404);
+    expect(deps.withdrawRequest).not.toHaveBeenCalled();
+  });
+
+  it("refuses a missing or malformed key without calling the store", async () => {
+    const { app, deps } = makeApp();
+    expect((await request(app).post("/api/agent/v1/requests/31/withdraw")).status).toBe(401);
+    expect((await post(app, 31, "nope")).status).toBe(401);
+    expect(deps.withdrawRequest).not.toHaveBeenCalled();
+  });
+
+  it("refuses revoked, expired and paused grants exactly as the other agent routes do", async () => {
+    const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
+    const revokedRes = await post(revoked.app, 31);
+    expect(revokedRes.status).toBe(401);
+    expect(revokedRes.body.error).toBe(AGENT_ERROR.revoked);
+    expect(revoked.deps.withdrawRequest).not.toHaveBeenCalled();
+
+    const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - HOUR) }) });
+    expect((await post(expired.app, 31)).status).toBe(401);
+    expect(expired.deps.withdrawRequest).not.toHaveBeenCalled();
+
+    const paused = makeApp({ paused: true });
+    const pausedRes = await post(paused.app, 31);
+    expect(pausedRes.status).toBe(403);
+    expect(pausedRes.body.error).toBe(AGENT_ERROR.paused);
+    expect(paused.deps.withdrawRequest).not.toHaveBeenCalled();
+  });
+
+  it("refuses a call over the per-grant cap with 429 and never reaches the store", async () => {
+    resetAgentCallWindowsForTest();
+    const { app, deps } = makeApp();
+    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await post(app, 31)).status).toBe(200);
+    const over = await post(app, 31);
+    expect(over.status).toBe(429);
+    expect(over.body.error).toBe(AGENT_ERROR.rateLimited);
+    expect(deps.withdrawRequest).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
+  });
+
+  it("answers 503 with a plain error and records a failure when the store is unavailable or unwired", async () => {
+    const down = makeApp({ withdrawRequest: vi.fn(async () => { throw new Error("Database unavailable"); }) });
+    const res = await post(down.app, 31);
+    expect(res.status).toBe(503);
+    expect(res.body.error).toMatch(/unavailable right now/i);
+    expect(down.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.withdraw", outcome: "failure", detail: "request 31" }));
+
+    const unwired = makeApp({ withdrawRequest: false });
+    expect((await post(unwired.app, 31)).status).toBe(503);
+  });
+
+  it("records only the request id in the audit detail and never a referrer or personal field", async () => {
+    const { app, deps } = makeApp();
+    await post(app, 31);
+    expect(deps.recordEvent.mock.calls.map(call => call[0].detail)).toEqual(["request 31"]);
+    expect(JSON.stringify(deps.recordEvent.mock.calls)).not.toMatch(/Priya|Sharma|wipro|email/i);
   });
 });
