@@ -27202,7 +27202,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-progress.md",
       "syncedTo": "D-635",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27313,8 +27313,52 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/REGISTRATION-door.md",
+      "packet": "docs/plans/AGENT-ACT-outcomes.md",
+      "syncedTo": "D-701",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-outcomes",
+      "title": "An agent acting for a seeker cannot read or report the referral outcome: the outcomes routes are session-only and the agent API has no outcomes route (D-443)",
+      "lane": "agent-act-outcomes",
+      "branch": "agent/queue/agent-act-outcomes",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentOutcomes.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-outcomes.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-701 CEO review (D-434/D-443): live GET/PUT /api/company-referrals/1/outcomes with a well-formed swa_ grant bearer answer 401 sign_in_required while GET/PUT /api/agent/v1/requests/1/outcomes and PUT /api/agent/v1/outcomes answer 404 and GET /api/agent/v1/requests answers 401 This agent key is not valid; REFERRAL_OUTCOMES_ENABLED = true (shared/referralOutcomes.ts:4), write schema is strict with operationId/expectedRevision/value/shareWithPartner/includeInCompanyCounts (19-23), only seekers set includeInCompanyCounts (61); routes are session-only (server/referralOutcomeRoutes.ts:232,243), store replays an exact operationId/body and enforces optimistic revision (server/referralOutcomeStore.ts:67,320-321). Add GET /api/agent/v1/requests/:requestId/outcomes (any live grant; same state schema; referrerSessionFresh always false) and PUT /api/agent/v1/requests/:requestId/outcomes (existing send scope; same write schema but privacy rule: shareWithPartner and includeInCompanyCounts must both be false, a true flag answers 403 and the store is untouched; same write with referrerSessionFresh false; never prove a referrer session, work_email_code_required maps 403) behind the existing switch and agentGuard; 200 { report, revision, replayed }, 400 invalid_input, 404 not_available, 409 revision_conflict with revision or not_referred/operation_conflict, 503 unavailable, one agent.outcome audit event with request id, value, revision and replayed only; llms.txt and its pinned test updated; red-first server/seekerAgentOutcomes.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-activation-signin-plane.md",
       "syncedTo": "D-644",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-activation-signin-plane",
+      "title": "Admin activation funnel 'Signed in' counts referrer work-email code, password and passkey sign-ins as seeker sign-ins: count only seeker-plane events",
+      "lane": "admin-activation-signin-plane",
+      "branch": "agent/queue/admin-activation-signin-plane",
+      "owns": [
+        "shared/activationFunnel.ts",
+        "shared/activationFunnel.test.ts",
+        "docs/plans/ADMIN-activation-signin-plane.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-644 CEO review (money and funnel numbers; D-054, D-393, D-153): shared/activationFunnel.ts ACTIVATION_SIGN_IN_ACTIONS includes auth.work_email_code_verified and auth.password_sign_in/passkey_sign_in; parseMetadata (:101-112) drops metadata.plane (recorded by server/authEvents.ts:180-184) and buildActivationFunnel (:136-152) counts every successful event of those actions. Referrer sign-ins record plane referrer (otpLogin.ts:70-72, referrerPassword.ts:78-80, passkeyReferrer.ts:174); seeker sign-ins record plane seeker (passwordResponses.ts:151, seekerEmailCode.ts:61, passkeyLogin.ts:143, workosAuth.ts:626). The activation funnel is seeker activation (D-054); referrer sign-ins inflate sign_in and understate conversion to request sent. Parse plane; count only plane === seeker; other recorded planes never count; when plane is absent count only seeker-only actions (auth.social_sign_in, auth.seeker_email_code not check_email, auth.password_sign_up), never work_email_code_verified or ambiguous password/passkey without plane. Keep person key, action set, window, schema and other steps unchanged. Red-first shared/activationFunnel.test.ts; admin readback after deploy; no client, copy, API-shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REGISTRATION-door.md",
+      "syncedTo": "D-703",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -27337,7 +27381,7 @@
         "docs/plans/REGISTRATION-door.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-644 CEO review (growth funnel, D-434/D-153/D-494): live signed-out GET https://skipwait.me/ shows Fair rules 6, Give a referral 5, How it goes 4, I can refer at my company 2, Sign in 2, Create a free account 0, New here 0; the header's only account control is Sign in (client/src/pages/goal/home/GlobalLandingHero.tsx:82) and the hero helper row (:215) carries only LandingReferrerLink (:88-93); GoalSeekerEmailCode.tsx:131 drops the help sentence when compact, which GoalSeekerForm.tsx:106,135 renders on the phone layout; shared/landingContent.ts:314,407 and the es/pt-BR twins (:159) hold referrerLink. Add createAccountLink (New here? Create a free account, with es and pt-BR equivalents) to all three locales; add LandingCreateAccountLink beside LandingReferrerLink in the hero helper row pointing at /sign-in (one signup flow, header unchanged, plain accessible link); keep the short New here? This creates your free account. sentence on the compact phone layout; pin the door, the phone line and all three locale strings red-first in globalLanding.test.tsx, signInGoal.test.tsx and the landingContent tests; 1280/390 captures for en/es/pt-BR landing and phone sign-in with Gauge: and Human: lines; live readback after deploy. Reference branch landing-signup-door (75b909ee0) is not landable under D-166 (wrong branch shape and no PR); do not push to it. No server, route, API, schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change."
+      "note": "D-703 CEO review (growth funnel, D-434/D-153/D-494): live signed-out GET https://skipwait.me/ shows Fair rules 6, Give a referral 5, How it goes 4, I can refer at my company 2, Sign in 2, Create a free account 0, New here 0; the header's only account control is Sign in (client/src/pages/goal/home/GlobalLandingHero.tsx:82) and the hero helper row (:215) carries only LandingReferrerLink (:88-93); GoalSeekerEmailCode.tsx:131 drops the help sentence when compact, which GoalSeekerForm.tsx:106,135 renders on the phone layout; shared/landingContent.ts:314,407 and the es/pt-BR twins (:159) hold referrerLink. Add createAccountLink (New here? Create a free account, with es and pt-BR equivalents) to all three locales; add LandingCreateAccountLink beside LandingReferrerLink in the hero helper row pointing at /sign-in (one signup flow, header unchanged, plain accessible link); keep the short New here? This creates your free account. sentence on the compact phone layout; pin the door, the phone line and all three locale strings red-first in globalLanding.test.tsx, signInGoal.test.tsx and the landingContent tests; 1280/390 captures for en/es/pt-BR landing and phone sign-in with Gauge: and Human: lines; live readback after deploy. Reference branch landing-signup-door (75b909ee0) is not landable under D-166 (wrong branch shape and no PR); do not push to it. No server, route, API, schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change."
     }
   ]
 }

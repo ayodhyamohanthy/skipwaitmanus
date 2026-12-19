@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { BandedAskQuote } from "./acceptedAskCost";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
+import { referralProgressUpdateStatuses } from "./referral";
 
 /*
  * Skippy step 5 (D-141): a seeker's own AI agents, granted by the seeker in
@@ -176,6 +177,19 @@ export type AgentInterestQuoteView = BandedAskQuote;
 export type AgentInterestDecisionInput = OpenReferralDecisionInput;
 export type AgentInterestDecisionResult = OpenReferralDecisionResult;
 
+/**
+ * D-443 (2), D-635 (AGENT-ACT-progress): what `POST /api/agent/v1/requests/<id>/progress`
+ * answers. A strict view of the store's progress fields only — no internal job-seeker id,
+ * company domain or role title leaks to the agent.
+ */
+export const agentProgressResultSchema = z.strictObject({
+  status: z.enum(referralProgressUpdateStatuses),
+  revision: z.number().int(),
+  replayed: z.boolean(),
+  changed: z.boolean(),
+});
+export type AgentProgressResultView = z.infer<typeof agentProgressResultSchema>;
+
 export type AgentEventView = {
   id: number;
   agentName: string;
@@ -212,4 +226,6 @@ export const AGENT_ERROR = {
   interestNotFound: "This interest was not found.",
   interestClosed: "This interest is no longer open.",
   interestUnavailable: "Open to referrals is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-635: recording a referral milestone needs the same `send` scope a send needs. */
+  progressScope: "This agent cannot record referral progress",
 } as const;
