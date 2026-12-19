@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { evaluateBudget, offlineProblems, runOfflineJourney, throttleSlow4G } from "./liveQaNetwork.mjs";
 import { NETWORK_RELEASE_ATTEMPTS, NETWORK_RETRY_WAIT_MS, installNetworkGuard, networkAttemptClean, runNetwork, shouldRetryNetwork } from "./live-qa-network.mjs";
+import { bugsFromSummary } from "./qa-file-bugs.mjs";
 
 const row = (refund = false) => ({ id: refund ? 2 : 1, kind: refund ? "withdrawal_refund" : "credit_spend", credits: refund ? 1 : -1, bucket: "cycle", reference: { type: "referral_request", id: `91#${refund ? "refund#1" : "1"}` }, createdAt: "2026-12-02T10:00:00.000Z" });
 const workflowText = readFileSync(new URL("../.github/workflows/live-qa.yml", import.meta.url), "utf8");
@@ -237,6 +238,10 @@ describe("network runner safety and evidence", () => {
     expect(result.summary.roles[0].complete).toBe(false);
     expect(result.summary.roles[0].routes.some((entry: { fails: string[] }) => entry.fails.includes("Required network check did not run"))).toBe(false);
     expect(result.summary.roles[1].routes).toEqual([]);
+    // BUG-3636 (Refs #3636): the unattempted seeker sign-in must not be filed as a sign-in bug when the run aborted.
+    const bugs = bugsFromSummary(result.summary);
+    expect(bugs.map(bug => bug.key)).toEqual(["network-public:/run", "network-public:/release"]);
+    expect(bugs.some(bug => bug.key === "network-seeker:sign-in")).toBe(false);
   });
 
   it("allows only read traffic, preview and the armed synthetic sandbox request", async () => {
