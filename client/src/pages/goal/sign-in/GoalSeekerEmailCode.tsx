@@ -16,6 +16,7 @@ import { SavePasswordSheet } from "@/components/goal/SavePasswordSheet";
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { canOfferPasswordSave, markFirstSignInDone } from "./passwordOfferPolicy";
 import { postSignInDestination } from "./signInCompletionNavigation";
+import { trackSignupComplete } from "@/lib/journeyEvents";
 
 export const SEND_PATH = "/api/auth/workos/email-code/send";
 const OFFLINE_REASON = "You are offline. Reconnect to sign in.";
@@ -82,6 +83,7 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
     try {
       const result = await postJson(EMAIL_LINK_VERIFY_PATH.s, { email: cleanEmail, code });
       if (result.ok && result.body.signedIn) {
+        trackSignupComplete("code");
         rememberSignInEmail("seeker", email);
         const normalized = cleanEmail;
         if (passwordEveryoneEnabled) {
