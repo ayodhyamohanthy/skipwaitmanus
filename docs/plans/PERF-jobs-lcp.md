@@ -1,6 +1,6 @@
 # PERF-jobs-lcp
 
-**Row:** ROADMAP · **Tier:** 2 · **Lane:** perf-jobs-lcp · **Synced to:** D-746 · **Refs:** #3528 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409)
+**Row:** ROADMAP · **Tier:** 2 · **Lane:** perf-jobs-lcp · **Synced to:** D-747 · **Refs:** #3528 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409)
 
 ## Why
 
@@ -105,6 +105,7 @@ output changes).
 - 19 Dec 2026: registered by CEO review D-738 (Kimi k3.1 pro · 6381) under D-200; docs-only carrier.
 - 19 Dec 2026: re-synced to D-744 (UNBLOCK ruling by Claude Code · 8972): the measured live cause and the streaming fix are recorded above, the owns widened by D-742 are listed above, and D-743 (`JOBS-1930-location-country-region`, owning `server/jobSources/greenhouse.ts` and `server/jobPlaces.ts`) leaves this packet's rule unaffected. `syncedTo: D-744`.
 - 19 Dec 2026: re-synced to D-746 (DeepSeek V4.1 Flash 1214 · d1ed): D-746 moves `D-057-referrer-continuity.release` to `owner` and registers `D-057-referrer-continuity.qa-matrix`; it touches no switch, owns, prerequisite or acceptance gate of `PERF-jobs-lcp`, so this packet is unchanged. `syncedTo: D-746`.
+- 19 Dec 2026: re-synced to D-747 (Claude Sonnet 4.5 · b607): D-745 registers the owner row `AUTH-reset-two-emails` (password reset dashboard step after `AUTH-reset-link-preflight`) and D-747 registers the Tier 2 row `JOBS-1930-location-multi-city` (owning `server/jobSources/greenhouse.ts` and `server/jobSources/greenhouse.test.ts`); neither touches a switch, own, prerequisite or acceptance gate of `PERF-jobs-lcp`, and neither file is in this packet's owns, so the rule is unaffected. `syncedTo: D-747`.
 
 ## Unblock ruling (D-742, 19 Dec 2026)
 
