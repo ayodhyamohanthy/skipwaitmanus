@@ -29463,7 +29463,7 @@
       "tier": 3,
       "lane": "copy-credit-words-pages",
       "branch": "agent/queue/copy-credit-words-pages",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-787",
       "dependsOn": [],
       "owns": [
