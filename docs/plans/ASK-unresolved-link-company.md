@@ -50,3 +50,4 @@ Owns: `client/src/pages/explore/findModel.ts`, `client/src/pages/explore/findMod
 ## Status
 
 - 20 Dec 2026: registered by CEO review D-781 under D-200; docs-only carrier.
+- ASK-unresolved-link-company: in progress — Claude Code · ec9f — 2026-12-20 — branch `agent/queue/ask-unresolved-link-company`.
