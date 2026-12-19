@@ -12,19 +12,17 @@ const dist = path.resolve(process.argv[2] ?? path.join(directory, "../../../../d
 const out = path.resolve(process.argv[3] ?? directory);
 await mkdir(out, { recursive: true });
 
+// Only the proof pages are served; their HTML is read once at startup, so the request
+// handler never touches the file system or builds a path from a request value.
+const PROOF_PAGES = { "/": "index.html", "/es": "es.html", "/pt-br": "pt-br.html", "/sign-in": "sign-in.html" };
+const pages = new Map();
+for (const [route, file] of Object.entries(PROOF_PAGES)) {
+  pages.set(route, await readFile(path.join(dist, file), "utf8"));
+}
 const app = express();
 app.use(express.static(dist, { index: false }));
-app.get("*", async (request, response) => {
-  const clean = request.path.replace(/\/+$/, "") || "/";
-  const candidates = clean === "/" ? ["/index.html"] : [`${clean}.html`, `${clean}/index.html`, "/index.html"];
-  for (const candidate of candidates) {
-    try {
-      const html = await readFile(path.join(dist, candidate), "utf8");
-      response.type("html").send(html);
-      return;
-    } catch { /* try the next candidate */ }
-  }
-  response.status(404).send("not found");
+app.get("*", (request, response) => {
+  response.type("html").send(pages.get(request.path) ?? pages.get("/"));
 });
 const server = await new Promise(resolve => { const listening = app.listen(0, "127.0.0.1", () => resolve(listening)); });
 const address = server.address();
