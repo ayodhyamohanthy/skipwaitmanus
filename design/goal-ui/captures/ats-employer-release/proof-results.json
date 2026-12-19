@@ -1,0 +1,366 @@
+{
+  "ranAt": "2026-12-19T02:49:46.646Z",
+  "node": "v22.21.1",
+  "database": "skipwait_atsrelease_proof",
+  "real": [
+    "built server dist/index.js",
+    "real MySQL 8 database cloned from the prepared e2e schema",
+    "real ATS store + AES-256-GCM credential vault",
+    "real Greenhouse Harvest v3 and Ashby adapters"
+  ],
+  "simulated": [
+    "Greenhouse OAuth token + Harvest v3 HTTP endpoints (local simulator)",
+    "Ashby referralForm.info/user.list/referral.create/referral.list HTTP endpoints (local simulator)"
+  ],
+  "defects": [
+    "429 retry after reconcile_pending answers reconcile_pending/provider_unavailable instead of retrying the create (claimSubmission clears errorCode before dispatchGreenhouse checks it). Follow-up row ATS-EMPLOYER-429-retry."
+  ],
+  "checks": 86,
+  "passed": true,
+  "detail": [
+    {
+      "check": "switch on: signed-out connections route answers 401 (not the dark 404)",
+      "ok": true
+    },
+    {
+      "check": "switch on: answers carry private, no-store",
+      "ok": true
+    },
+    {
+      "check": "switch on: signed-out consent route answers 401 (not 404)",
+      "ok": true
+    },
+    {
+      "check": "an employer representative starts with no connections",
+      "ok": true
+    },
+    {
+      "check": "connecting without every required scope is refused (scope_missing)",
+      "ok": true
+    },
+    {
+      "check": "connecting with a scope beyond the capability matrix is refused (invalid_input)",
+      "ok": true
+    },
+    {
+      "check": "employer connects Greenhouse with every required scope",
+      "ok": true
+    },
+    {
+      "check": "connection response never carries the credential or its reference",
+      "ok": true
+    },
+    {
+      "check": "stored credential is sealed, never plaintext",
+      "ok": true
+    },
+    {
+      "check": "connection records the representative's verified work email",
+      "ok": true
+    },
+    {
+      "check": "another company's representative sees none of this company's connections",
+      "ok": true
+    },
+    {
+      "check": "another company's representative cannot disconnect this connection",
+      "ok": true
+    },
+    {
+      "check": "seeker sees awaiting_seeker_consent with the exact available fields",
+      "ok": true
+    },
+    {
+      "check": "another seeker cannot read this request's consent",
+      "ok": true
+    },
+    {
+      "check": "a referrer outside this request cannot send it",
+      "ok": true
+    },
+    {
+      "check": "sending before the seeker consents is refused (seeker_consent_missing)",
+      "ok": true
+    },
+    {
+      "check": "seeker approves the exact fields",
+      "ok": true
+    },
+    {
+      "check": "same-field consent replay is idempotent",
+      "ok": true
+    },
+    {
+      "check": "referrer sees ready_to_send with the exact fields preview",
+      "ok": true
+    },
+    {
+      "check": "ready_to_send copy names the company and provider plainly",
+      "ok": true
+    },
+    {
+      "check": "referrer send reaches sent_to_ats",
+      "ok": true
+    },
+    {
+      "check": "sent receipt carries the provider application reference",
+      "ok": true
+    },
+    {
+      "check": "Greenhouse token request uses client credentials over Basic auth",
+      "ok": true
+    },
+    {
+      "check": "token request asks for client_credentials only",
+      "ok": true
+    },
+    {
+      "check": "referrer matched through GET /v3/user_emails with verified=true",
+      "ok": true
+    },
+    {
+      "check": "job looked up inside the connected workspace",
+      "ok": true
+    },
+    {
+      "check": "visible SkipWait source resolved",
+      "ok": true
+    },
+    {
+      "check": "candidate + application created once",
+      "ok": true
+    },
+    {
+      "check": "create body attributes the referral to the matched referrer_id and visible source_id",
+      "ok": true
+    },
+    {
+      "check": "create body carries only the approved candidate fields",
+      "ok": true
+    },
+    {
+      "check": "no provider call used another path",
+      "ok": true
+    },
+    {
+      "check": "replay returns the same receipt without a second provider create",
+      "ok": true
+    },
+    {
+      "check": "seeker sees sent_to_ats with the sent time",
+      "ok": true
+    },
+    {
+      "check": "referrer label is sent_to_ats with the provider reference",
+      "ok": true
+    },
+    {
+      "check": "sent copy says Sent to <Company>'s <Provider> and never claims acceptance",
+      "ok": true
+    },
+    {
+      "check": "stored submission is sent with both provider ids and exactly one attempt",
+      "ok": true
+    },
+    {
+      "check": "401 token marks the connection needs_reauth and the receipt auth_expired",
+      "ok": true
+    },
+    {
+      "check": "referrer sees a closed auth_expired label, not provider text",
+      "ok": true
+    },
+    {
+      "check": "connection row became needs_reauth",
+      "ok": true
+    },
+    {
+      "check": "403 marks scope_missing and the receipt is failed/scope_missing",
+      "ok": true
+    },
+    {
+      "check": "provider scope text never reaches the caller",
+      "ok": true
+    },
+    {
+      "check": "connection row became scope_missing",
+      "ok": true
+    },
+    {
+      "check": "no candidate write attempted when a pre-flight read failed",
+      "ok": true
+    },
+    {
+      "check": "closed job refuses with job_closed and no write",
+      "ok": true
+    },
+    {
+      "check": "job_closed copy says the job is no longer open and keeps the fallback path",
+      "ok": true
+    },
+    {
+      "check": "unmatched work email refuses with referrer_not_matched and no write",
+      "ok": true
+    },
+    {
+      "check": "referrer_not_matched label keeps the reported fallback",
+      "ok": true
+    },
+    {
+      "check": "429 leaves reconcile_pending with rate_limited and honours the wait",
+      "ok": true
+    },
+    {
+      "check": "rate_limited label asks the referrer to wait, not an error",
+      "ok": true
+    },
+    {
+      "check": "429 retry never duplicates the create (safety)",
+      "ok": true
+    },
+    {
+      "check": "5xx on create leaves reconcile_pending/provider_unavailable",
+      "ok": true
+    },
+    {
+      "check": "an ambiguous create never posts a second candidate",
+      "ok": true
+    },
+    {
+      "check": "409 duplicate_application becomes a closed failed receipt",
+      "ok": true
+    },
+    {
+      "check": "duplicate_application copy is the closed honest line",
+      "ok": true
+    },
+    {
+      "check": "422 names the field only through form_field_missing",
+      "ok": true
+    },
+    {
+      "check": "field error copy never echoes candidate values or provider text",
+      "ok": true
+    },
+    {
+      "check": "seeker can withdraw consent before send",
+      "ok": true
+    },
+    {
+      "check": "sending after withdrawal is refused (seeker_consent_missing)",
+      "ok": true
+    },
+    {
+      "check": "changed field values refuse to send without fresh consent",
+      "ok": true
+    },
+    {
+      "check": "a job link outside the connected workspace is refused (job_company_mismatch)",
+      "ok": true
+    },
+    {
+      "check": "consent is refused on a request that is not accepted (request_not_accepted)",
+      "ok": true
+    },
+    {
+      "check": "employer representative can disconnect",
+      "ok": true
+    },
+    {
+      "check": "a revoked connection refuses new consent/sends",
+      "ok": true
+    },
+    {
+      "check": "employer connects Ashby with its four minimum permissions",
+      "ok": true
+    },
+    {
+      "check": "Ashby seeker approves full name, email and note",
+      "ok": true
+    },
+    {
+      "check": "Ashby referrer sees ready_to_send",
+      "ok": true
+    },
+    {
+      "check": "Ashby send reaches sent_to_ats with a provider reference",
+      "ok": true
+    },
+    {
+      "check": "Ashby called form -> users -> referral.create",
+      "ok": true
+    },
+    {
+      "check": "Ashby client authenticates with HTTP Basic api key",
+      "ok": true
+    },
+    {
+      "check": "Ashby create credits the matched creditedToUserId with the form id",
+      "ok": true
+    },
+    {
+      "check": "Ashby fieldSubmissions map the approved fields to the form paths",
+      "ok": true
+    },
+    {
+      "check": "Ashby create sends no unapproved or resume data",
+      "ok": true
+    },
+    {
+      "check": "Ashby replay returns the same receipt without a second create",
+      "ok": true
+    },
+    {
+      "check": "Ashby 401 marks needs_reauth/auth_expired",
+      "ok": true
+    },
+    {
+      "check": "Ashby connection row became needs_reauth",
+      "ok": true
+    },
+    {
+      "check": "Ashby 403 marks scope_missing and never leaks permission text",
+      "ok": true
+    },
+    {
+      "check": "Ashby connection row became scope_missing",
+      "ok": true
+    },
+    {
+      "check": "Ashby user.list with no matching user refuses referrer_not_matched",
+      "ok": true
+    },
+    {
+      "check": "Ashby closed job maps to job_closed",
+      "ok": true
+    },
+    {
+      "check": "Ashby duplicate application maps to duplicate_application",
+      "ok": true
+    },
+    {
+      "check": "Ashby 429 rate_limited leaves reconcile_pending",
+      "ok": true
+    },
+    {
+      "check": "Ashby 5xx after a create leaves reconcile_pending",
+      "ok": true
+    },
+    {
+      "check": "Ashby reconcile label is reconcile_pending with the honest checking copy",
+      "ok": true
+    },
+    {
+      "check": "next send reads back through referral.list and finds the sent referral",
+      "ok": true
+    },
+    {
+      "check": "reconcile does not create a second referral",
+      "ok": true
+    },
+    {
+      "check": "reconciled receipt carries the provider reference and sent label",
+      "ok": true
+    }
+  ]
+}
