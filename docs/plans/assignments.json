@@ -28646,6 +28646,7 @@
         "server/companyResponseSignal.fixture.test.ts",
         "server/companyResponseSignalRoute.test.ts",
         "server/db.ts",
+        "shared/openToReferralsMetrics.ts",
         "server/openToReferralsMetrics.ts",
         "server/openToReferralsMetrics.test.ts",
         "server/openToReferralsMetricsReader.ts",
