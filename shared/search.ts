@@ -93,6 +93,8 @@ export type SearchJobLink = z.infer<typeof searchJobLinkSchema>;
 export const searchLocationResultSchema = z.strictObject({
   location: preferredLocationSchema,
   state: z.enum(["matched", "none", "unavailable"]),
+  /** D-759: the words the server actually searched when it split an inline place from the query; absent when no split. */
+  query: z.string().trim().min(1).max(SEARCH_QUERY_MAX).optional(),
 });
 export type SearchLocationResult = z.infer<typeof searchLocationResultSchema>;
 
