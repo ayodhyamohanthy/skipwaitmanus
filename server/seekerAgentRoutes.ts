@@ -291,8 +291,9 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "denied", detail: AGENT_ERROR.withdrawScope });
       return noStore(res).status(403).json({ error: AGENT_ERROR.withdrawScope });
     }
-    const requestId = Number(req.params.requestId);
-    if (!Number.isInteger(requestId) || requestId <= 0) {
+    const rawRequestId = req.params.requestId ?? "";
+    const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
+    if (!Number.isSafeInteger(requestId) || requestId <= 0) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "denied", detail: "invalid request id" });
       return noStore(res).status(400).json({ error: "Invalid referral reference" });
     }

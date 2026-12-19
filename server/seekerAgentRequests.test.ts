@@ -247,7 +247,7 @@ describe("POST /api/agent/v1/requests/:requestId/withdraw (D-443, D-620)", () =>
   });
 
   it("refuses an invalid request id with 400 before calling the store", async () => {
-    for (const id of ["abc", "0", "-1", "1.5"]) {
+    for (const id of ["abc", "0", "-1", "1.5", "7e2", "01"]) {
       const { app, deps } = makeApp();
       const res = await post(app, id);
       expect(res.status, id).toBe(400);
