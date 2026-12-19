@@ -26935,7 +26935,7 @@
       "tier": 2,
       "lane": "admin-waiting-demand-all",
       "branch": "agent/queue/admin-waiting-demand-all",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-624",
       "dependsOn": [],
       "epic": "ROADMAP",
