@@ -491,9 +491,26 @@ describe.each([
     const gate = wf.steps("release-gate");
     expect(gate.some(s => has(s, new RegExp(`node scripts/require-green-release\\.mjs --target ${target}\\s*$`)))).toBe(true);
     expect(gate.some(s => has(s, /GITHUB_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/))).toBe(true);
-    expect(wf.needs("release-gate")).toEqual([]);
+    // DEPLOY-tip-only: in deploy-api.yml the gate itself waits on the read-only pre-gate job that decides whether this
+    // run is still the tip; every other workflow keeps an empty needs here.
+    expect(wf.needs("release-gate")).toEqual(file === "deploy-api.yml" ? ["resolve-target"] : []);
     const reaches = (job: string, seen = new Set<string>()): boolean => wf.needs(job).some(n => n === "release-gate" || (!seen.has(n) && seen.add(n) && reaches(n, seen)));
-    for (const job of wf.jobs.keys()) if (job !== "release-gate") expect(reaches(job)).toBe(true);
+    // DEPLOY-tip-only: resolve-target runs BEFORE the gate by design - it only reads the tip of main and the deployed
+    // commit from /api/health, and it is what decides whether the gate runs at all. It is held to the same intent from
+    // the other side: read-only permissions, and no production command anywhere in it.
+    const preGate = "resolve-target";
+    const apiWorkflow = file === "deploy-api.yml";
+    if (apiWorkflow) {
+      expect(wf.jobs.has(preGate)).toBe(true);
+      const preGateLines = (wf.jobs.get(preGate) ?? []).join("\n");
+      expect(preGateLines).toContain("contents: read");
+      expect(preGateLines).not.toContain("contents: write");
+      for (const s of wf.steps(preGate)) expect(has(s, PRODUCTION)).toBe(false);
+    }
+    for (const job of wf.jobs.keys()) {
+      if (job === "release-gate" || (apiWorkflow && job === preGate)) continue;
+      expect(reaches(job)).toBe(true);
+    }
   });
 
   it("re-checks right before each production step in the same job, with no way around it", () => {
@@ -512,6 +529,10 @@ describe.each([
       const conditions = lines.filter(l => /^ {4}if:/.test(l));
       if (file === "deploy-api.yml" && job === "migrate-db") {
         expect(conditions).toEqual(["    if: needs.source-retirement.outputs.mode == 'normal'"]);
+      } else if (file === "deploy-api.yml" && job === "release-gate") {
+        // DEPLOY-tip-only: the gate itself is skipped when main has moved past this run's commit, so a stale queued
+        // run costs seconds instead of a full build; a manual dispatch is never skipped.
+        expect(conditions).toEqual(["    if: github.event_name == 'workflow_dispatch' || needs.resolve-target.outputs.is_tip == 'true'"]);
       } else expect(conditions).toEqual([]);
       expect(lines.some(l => /^ {4}continue-on-error/.test(l))).toBe(false);
       for (const s of wf.steps(job)) if (has(s, /require-green-release|wrangler|apply-deploy-migrations|deploy-cloudflare/)) expect(has(s, /continue-on-error/)).toBe(false);
