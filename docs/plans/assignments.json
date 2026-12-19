@@ -28926,8 +28926,11 @@
         "client/src/pages/explore/universalSearch.ts",
         "client/src/pages/explore/universalSearch.test.tsx",
         "client/src/pages/explore.test.tsx",
+        "client/src/pages/explore/companySearch.test.tsx",
+        "design/goal-ui/captures/search-company-careers-query/",
         "docs/plans/SEARCH-company-careers-query.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "e2e/group-plan.e2e.ts"
       ],
       "note": "Packet docs/plans/SEARCH-company-careers-query.md. Live 19 Dec 2026 (web 65f91bf0f, API 7a3c6408f): GET /api/search?q=stripe%20careers answers kind job-title with companies [], discovered [], jobs [] and catalogState ok, while GET /api/search?q=stripe answers kind company-name with Stripe and 20 jobs; the same empty answer comes for stripe jobs, stripe openings, stripe hiring, jobs at stripe, careers at stripe, stripe careers india, google careers, google jobs, google careers india, amazon jobs, microsoft careers and openai careers; live /explore?q=stripe+careers shows No matching companies yet and Paste a stripe careers job link to request a referral. Cause: searchCompanies matches the whole normalized query against the company name and aliases (stripe careers matches neither), splitTrailingLocation skips careers/jobs via JOB_SEARCH_WORDS (D-758), queryHasJobTitleWords is false so classifyTextSearchKind answers job-title, and rankJobTitleWithSynonyms requires every term to match the title or the company name. Fix: in server/search.ts text branch, when the whole query names no company and no job title, try the query with the company-search word removed (trailing careers, jobs, openings, hiring, vacancies, positions or leading jobs at / careers at) and when the remaining words name a directory company answer as that company (kind company-name, company hit, its own open jobs first via companiesNamedBy); keep the whole-query match first, never strip when the whole query already matches a company, a job title or a job link, never strip a word that is part of a company own name, keep Remote roles (D-758) and the location split (D-441/D-759) unchanged; for stripe careers india / stripe jobs in bengaluru strip the company-search word and let the trailing-location split handle the place; fix the text no-match line so it never says Paste a <query> job link for a query that is not a job link (coordinate with SEARCH-board-job-link, D-763); red-first tests in server/search.test.ts, client/src/pages/explore/universalSearch.test.tsx and client/src/pages/explore.test.tsx; 1280/390 captures in design/goal-ui/captures/search-company-careers-query/. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     },
@@ -29044,6 +29047,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-770 CEO review (D-503, D-441, D-514, D-759, D-463, D-153, D-437, D-434, D-200, D-085): live 2026-12-19/20 on main 86a2fcbe7 (web 336b9b0a8, API 65f91bf0f), GET /api/jobs/results?q=Engineer%20in%20Bengaluru answers total 1 while ?q=Engineer&location=Bengaluru answers total 333; ?q=Engineer%20in%20Bengaluru&location=India (the D-514 default country sent as location) answers total 1; ?q=designer%20in%20London 0 vs ?q=designer&location=London 27; ?q=product%20manager%20in%20Bengaluru 0 vs ?q=product%20manager&location=Bengaluru 39; ?q=software%20engineer%20in%20London 16 vs ?q=software%20engineer&location=London 159; GET /jobs?q=Engineer%20in%20Bengaluru renders 1 job matches this search. (Application Engineer, Bengaluru). Code: server/jobExplorerStore.ts:196-221 predicates matches query.q literally and never calls splitTrailingLocation; server/jobExplorerRoutes.ts:35 parses the query as sent; server/locationSearch.ts:34-53 splitTrailingLocation is used only by server/search.ts:585-588; client/src/pages/jobs/JobsResultsFilters.tsx:249-251 submits q as typed; client/src/pages/jobs/JobsResultsPage.tsx:54-67 applies the D-514 default location as location; client/src/pages/jobs/jobsResultsClient.ts:24-38 sends q, location, loc, offset with no default marker; functions/jobs/index.ts:20-29 reads the same API answer. In server/jobExplorerStore.ts/server/jobExplorerRoutes.ts, when q has a trailing place (splitTrailingLocation) and the request has no location/loc or location is marked as only the connection default (locDefault=1, the same marker /api/search uses, D-514/BUG-2671), split the query, search the words and apply the place as the location filter (the same filter the Location box sets); an explicit location/loc the seeker chose wins (D-463), a company name ending in a place (Acme London) stays whole, and a query with no trailing place is unchanged; return the split words and place in optional additive response fields (splitQuery, splitLocation; absent when no split) on jobsResultsResponseSchema. In client/src/pages/jobs/JobsResultsPage.tsx/jobsResultsClient.ts, send locDefault=1 when the location is only the connection default (preferredSource === network), and when the response carries a split set the query box to the split words, the Location filter to the split place and the URL to ?q=Engineer&location=Bengaluru so the person sees the filter and can clear it. Red-first tests in server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, shared/jobsResults.test.ts and client/src/pages/jobs/JobsResultsPage.test.tsx; keep every existing fixture unchanged. Shares server/jobExplorerStore.ts, server/jobExplorerRoutes.ts, shared/jobsResults.ts and client/src/pages/jobs/JobsResultsPage.tsx with the todo EXPLORE-* and JOBS-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "TEST-group-plan-leak-assert",
+      "title": "Fix the Group Plan request-id privacy assertion so it tests the body instead of substring-matching a small integer, which fails whenever a UUID contains the same digits and blocked every merge on 19 Dec 2026",
+      "row": "GROUP",
+      "packet": "docs/plans/TEST-group-plan-leak-assert.md",
+      "tier": 1,
+      "syncedTo": "D-766",
+      "lane": "test-group-plan-leak-assert",
+      "branch": "agent/queue/group-plan-leak-assert",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "e2e/group-plan.e2e.ts",
+        "e2e/privacyLeak.ts",
+        "scripts/privacyLeak.test.ts",
+        "docs/plans/TEST-group-plan-leak-assert.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-766 review of the 19 Dec 2026 merge block: e2e/group-plan.e2e.ts:446 asserted the absence of a numeric referral request id with JSON.stringify(body).includes(String(id)), which matches the same digits inside any generated UUID or ISO timestamp. Main failed this line on 26c4178b and 8cff7b7c (1 failed, 863 passed, 10.7m), and both open pull requests failed on it too, so no merge could land. The buyer proposal view was clean: id, groupId, state, createdAt, updatedAt, no request id. Replace the substring with a walk (e2e/privacyLeak.ts) that reports a leaf equal to the id as a number or string at any depth, inside arrays, or a requestId/requestIds key, and pin it with scripts/privacyLeak.test.ts, which requires the check to fail on each kind of planted leak and to pass the real body that broke the substring check. The distinctive-string check stays. No product, price, money-rule, login-rule, identity, privacy, legal, schema, migration, dependency or API-shape change."
     }
   ]
 }

@@ -408,7 +408,7 @@ describe("switch on: typeahead on /explore", () => {
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
     fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "Zeta Labs" } });
-    const primary = await screen.findByRole("link", { name: "Paste a Zeta Labs job link to request a referral" });
+    const primary = await screen.findByRole("link", { name: "Paste a job link to request a referral" });
     expect(primary.getAttribute("href")).toBe("/ask");
     const quiet = screen.getAllByRole("link", { name: "Request a company" });
     expect(quiet).toHaveLength(1);
@@ -522,7 +522,7 @@ describe("switch on: typeahead on /explore", () => {
     expect(recordReach).not.toHaveBeenCalled();
     fireEvent.change(box, { target: { value: "Qwerty Works" } });
     const empty = await screen.findByTestId("company-search-no-match");
-    expect(within(empty).getByRole("link", { name: "Paste a Qwerty Works job link to request a referral" }).getAttribute("href")).toBe("/ask");
+    expect(within(empty).getByRole("link", { name: "Paste a job link to request a referral" }).getAttribute("href")).toBe("/ask");
     expect(screen.queryByTestId("company-search-loading")).toBeNull();
     expect(events).toEqual(["journey_company_no_match"]);
     expectNoAvailabilityText();

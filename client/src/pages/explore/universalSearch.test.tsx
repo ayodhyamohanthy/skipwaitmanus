@@ -186,6 +186,20 @@ describe("useUniversalSearch", () => {
     expect(result.current.rankedLocation).toBe("India");
     expect(result.current.rankedQuery).toBeUndefined();
   });
+
+  it("D-765: a company-name answer for 'stripe careers' is not a no-match and carries the company and its jobs", async () => {
+    stub(200, answer({
+      kind: "company-name", query: "stripe careers",
+      companies: [{ slug: "stripe", name: "Stripe", initials: "ST", industry: "Payments", location: "Global", functions: ["Engineering"], blurb: "x", domains: ["stripe.com"], referrerPresence: "present" }],
+      jobs: [job({ id: 9, companySlug: "stripe", companyName: "Stripe", title: "Payments Engineer" })],
+    }));
+    const { result } = renderHook(() => useUniversalSearch("stripe careers", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.kind).toBe("company-name");
+    expect(result.current.suggestions.map(company => company.slug)).toEqual(["stripe"]);
+    expect(result.current.jobs.map(item => item.id)).toEqual([9]);
+    expect(result.current.noMatch).toBe(false);
+  });
 });
 
 describe("UniversalSearchResults", () => {
@@ -403,6 +417,28 @@ describe("UniversalSearchResults", () => {
     />);
     expect(listNames()).toEqual(["Jobs at Stripe"]);
     expect(screen.queryByText(/Other jobs that mention/)).toBeNull();
+  });
+
+  it("D-768: a company-website answer names the resolved company and links See all jobs by its name", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "stripe.com", kind: "company-website", suggestions: [company("stripe", "Stripe")],
+        jobs: Array.from({ length: 20 }, (_, index) => job({ id: index + 1, companySlug: "stripe", companyName: "Stripe", title: `Stripe Role ${index + 1}` })) })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(listNames()).toEqual(["Jobs at Stripe"]);
+    expect(screen.getByRole("link", { name: "See all jobs for “Stripe”" }).getAttribute("href")).toBe("/jobs?q=Stripe");
+  });
+
+  it("D-768: a company-website answer labels other companies' mentions by the company name, not the URL", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "stripe.com", kind: "company-website", suggestions: [company("stripe", "Stripe")],
+        jobs: [
+          job({ id: 1, companySlug: "stripe", companyName: "Stripe", title: "Data Analyst" }),
+          job({ id: 2, companySlug: "acme", companyName: "Acme", title: "Stripe Payments Integrator" }),
+        ] })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(listNames()).toEqual(["Jobs at Stripe", "Other jobs that mention “Stripe”"]);
   });
 
   it("a title search keeps the one plain job list", () => {
@@ -648,8 +684,8 @@ describe("SEARCH-board-job-link (D-763): the job-link no-match line", () => {
       label: "Request a referral with this job link",
       note: "We couldn’t match this link to an open job in our catalog.",
     });
-    expect(searchNoMatchLine("Qwerty Works", "company-name")).toEqual({ href: "/ask", label: "Paste a Qwerty Works job link to request a referral" });
-    expect(searchNoMatchLine("product designer", "job-title")).toEqual({ href: "/ask", label: "Paste a product designer job link to request a referral" });
+    expect(searchNoMatchLine("Qwerty Works", "company-name")).toEqual({ href: "/ask", label: "Paste a job link to request a referral" });
+    expect(searchNoMatchLine("product designer", "job-title")).toEqual({ href: "/ask", label: "Paste a job link to request a referral" });
   });
 
   it("carries a pasted job link to /ask?jobUrl= and never tells the seeker to paste it again", async () => {

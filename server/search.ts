@@ -28,7 +28,7 @@ import { catalogJobs, companies as companiesTable, companyJobSources } from "../
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving } from "./companySearch";
+import { namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
@@ -541,6 +541,40 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       owner = host ? companyForHost(snapshot, host) : undefined;
     }
     owner ??= host && !forbidden ? companyForHost(snapshot, host) : undefined;
+    // D-768: a pasted company website answers like a typed company name: its own open jobs first,
+    // with the same page read, total/nextOffset and location ranking.
+    let pageTotal: number | undefined;
+    let pageLocalTotal: number | undefined;
+    let pageUpdatedAt: string | undefined;
+    if (shape === "company-website" && owner && deps.catalogEnabled()) {
+      const validator = createCatalogRowValidator();
+      const own = [owner.id];
+      try {
+        if (offset !== undefined) {
+          const page = await rankedSearchPage(deps, owner.name, offset, location, own, validator);
+          pageTotal = page.total;
+          pageLocalTotal = page.localTotal;
+          pageUpdatedAt = page.updatedAt;
+          jobs = page.jobs.map(row => jobHit(row, snapshot.presentIds, locationDetails));
+        } else {
+          const rows = await rankedSearchJobs(deps, owner.name, location, own, validator);
+          jobs = rows.map(row => jobHit(row, snapshot.presentIds, locationDetails));
+          updatedAt = latestUpdatedAt(rows);
+        }
+        if (pageUpdatedAt) updatedAt = pageUpdatedAt;
+        if (locationDetails && location) {
+          const locationMatched = offset !== undefined
+            ? (pageLocalTotal !== undefined ? pageLocalTotal > 0 : jobs.some(job => job.locationMatch === true))
+            : jobs.some(job => job.locationMatch === true);
+          locationResult = { location, state: catalogState === "unavailable" ? "unavailable" : locationMatched ? "matched" : "none" };
+        }
+      } catch (error) {
+        catalogState = "unavailable";
+        if (!(error instanceof SearchRecoveryError && error.reported)) {
+          reportSearchFailure(error instanceof SearchRecoveryError ? error.failure : "catalog_read");
+        }
+      }
+    }
     let discovered: DiscoveredCompany[] = [];
     let discoveryState: "ok" | "degraded" | undefined;
     if (!owner && host && !forbidden && !board) {
@@ -556,7 +590,9 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         if (match) discovered = [match];
       }
     }
-    const pagedJobs = offset !== undefined ? jobs.slice(offset, offset + SEARCH_JOB_LIMIT) : jobs;
+    const websiteJobs = shape === "company-website" && owner && deps.catalogEnabled();
+    const pagedJobs = websiteJobs ? jobs : offset !== undefined ? jobs.slice(offset, offset + SEARCH_JOB_LIMIT) : jobs;
+    const total = pageTotal ?? jobs.length;
     return searchResponseSchema.parse({
       kind: shape,
       query,
@@ -568,7 +604,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       catalogState,
       ...(updatedAt ? { updatedAt } : {}),
       ...(locationResult ? { locationResult } : {}),
-      ...(offset !== undefined ? { total: jobs.length, nextOffset: searchNextOffset(offset, pagedJobs.length, jobs.length) } : {}),
+      ...(offset !== undefined ? { total, nextOffset: searchNextOffset(offset, pagedJobs.length, total) } : {}),
     });
   }
 
@@ -592,9 +628,52 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     }
   }
   let matched = whole.length > 0 || !split ? whole : matchedFor(split.query);
-  const inline = whole.length === 0 && split ? split : null;
+  let inline = whole.length === 0 && split ? split : null;
   let searchText = inline ? inline.query : query;
-  const effectiveLocation = inline ? typedPlace(query, inline.location) : location;
+  let effectiveLocation = inline ? typedPlace(query, inline.location) : location;
+  // D-765: "stripe careers", "google jobs", "jobs at stripe", "stripe careers india" — when the whole
+  // query names no company and no job title, strip the company-search word and answer as that company
+  // (its own open jobs first via companiesNamedBy). The whole-query match always wins, and a word that
+  // is part of a company's own name is never stripped.
+  if (whole.length === 0 && matched.length === 0 && !queryHasJobTitleWords(query)) {
+    const stripped = stripCompanySearchWord(searchText);
+    if (stripped) {
+      let strippedQuery = stripped.query;
+      let strippedMatched = matchedFor(strippedQuery);
+      let strippedInline: { query: string; location: string } | null = null;
+      if (strippedMatched.length === 0 && (!location || locationDefault)) {
+        let strippedSplit: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
+        try {
+          strippedSplit = await splitTrailingLocation(strippedQuery);
+        } catch {
+          catalogState = "unavailable";
+          reportSearchFailure("location_split");
+        }
+        if (strippedSplit) {
+          const splitMatched = matchedFor(strippedSplit.query);
+          if (splitMatched.length > 0) {
+            strippedMatched = splitMatched;
+            strippedQuery = strippedSplit.query;
+            strippedInline = { query: strippedSplit.query, location: strippedSplit.location };
+          }
+        }
+      }
+      const wordInName = strippedMatched.some(company => {
+        const nameWords = normalizeCompanyName(company.name).split(" ");
+        return stripped.words.some(word => nameWords.includes(word));
+      });
+      if (strippedMatched.length > 0 && !wordInName) {
+        matched = strippedMatched;
+        searchText = strippedQuery;
+        if (strippedInline) {
+          inline = strippedInline;
+          effectiveLocation = typedPlace(stripped.query, strippedInline.location);
+        } else if (inline) {
+          inline = { query: strippedQuery, location: inline.location };
+        }
+      }
+    }
+  }
   // A failed optional source is attempted only once per request, including the typo pre-read.
   const validator = createCatalogRowValidator();
   const offsetRequested = offset !== undefined;
