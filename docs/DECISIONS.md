@@ -3588,3 +3588,43 @@ fix row or carrier is needed, and the row's implementation has landed on main. I
 and live readback remain its builder's. No owner-reserved matter, product, price, money, login,
 identity, privacy, legal or switch decision is involved; no new D-ID. Affects task:
 COMPANY-response-review-action.
+
+## December 19 GROUP-recovery block ruling (D-200/D-373 (6))
+
+Official unblock `new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 8ac6` checked current
+`main` `166805111`, the `GROUP-recovery` row, `docs/plans/GROUP-plan-split.md` §6.7, branch
+`agent/queue/group-recovery`, draft PR [#1638](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1638)
+and the dependency pull requests. `new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 77e7`
+reported the row blocked (report `07a6065eb`, 19 Dec 2026): the picker handed LAND of PR #1638,
+but the branch builds only the pure `assessGroupPlanRefund` slice and the PR itself says the
+integration services are missing.
+
+The block is valid. PR #1638 is open, draft and `CONFLICTING` (`mergeStateStatus: DIRTY`), and its
+head `b6a9b958e` has no CI run. Beyond merge-base `f58b48be8` (`main` is 855 commits ahead) the
+branch changes only `server/groupPlanRefunds.ts` and `server/groupPlanRefunds.test.ts` (plus status
+docs). Of the row's owned code and test files, seven are absent on the branch and main:
+`server/groupPlanRecovery.ts` and its test, `server/dailyMoneyCheck.group.test.ts`,
+`server/groupPlanReviewRoutes.ts` and its test, `client/src/components/admin/GroupPlanReview.tsx`
+and its test; `server/dailyMoneyCheck.ts` and
+`client/src/pages/goal/admin-money/GoalAdminPayments.tsx` carry no group recovery or review
+integration. §6.7 still requires the provider-record re-read through §6.5 settlement, retry of
+failed allocation obligations, authenticated buyer recovery, admin-only review with immutable
+audit, refund-before-paid and cancellation handling, and daily money checks reconciling paid totals,
+allocation shares, grants/debits/revocations, seat counts and founding counts. The dependencies are
+merged: GROUP-grants PR #1636 (`67cec0722`) and GROUP-notifications PR #1643 (`6a36cc723`), so the
+row is not waiting on them.
+
+Ruling: the row needs the remaining §6.7 BUILD, not a landing. The builder continues on the same
+branch `agent/queue/group-recovery`, merges current `origin/main`, keeps the published
+`groupPlanRefunds.ts` slice and its tests, implements the missing owned files, the refund and
+cancellation recovery wiring, the daily money checks and the admin review route and UI with tests,
+and opens a new completion pull request only when the §6.7 work and its focused acceptance are
+built and green. PR #1638 is closed under this ruling as an incomplete build-ahead carrier so
+neither the picker nor auto-land (D-371) treats the slice as the row's landing; its branch and
+commits remain, and the completion pull request replaces it.
+
+This clears the blocked report on `GROUP-recovery` under D-200/D-373 (6). The row keeps its ID,
+`status: "todo"`, lane, branch, `owns`, dependencies and FIFO position; `syncedTo` advances to
+D-730. No source, schema, migration, switch, price, money, legal, identity, privacy or login change
+is made; `GROUP_PLAN_ENABLED` stays false and no new D-ID is introduced. Affects task:
+GROUP-recovery.
