@@ -40,7 +40,7 @@ export async function loadVerifiedEmployers(getToken: () => Promise<string | nul
 }
 
 export type EvidenceChoicesState = {
-  readonly state: "loading" | "ready" | "failed" | "offline";
+  readonly state: "loading" | "ready" | "failed" | "offline" | "signed-out";
   readonly employers: readonly VouchEmployerOption[];
   readonly selected: readonly number[];
   readonly aiConsent: boolean;
@@ -48,6 +48,7 @@ export type EvidenceChoicesState = {
   toggleEmployer(id: number): void;
   setAiConsent(value: boolean): void;
   reload(): void;
+  signIn(): void;
 };
 
 export function EvidenceChoices({ choices }: { choices?: EvidenceChoicesState }) {
@@ -60,7 +61,12 @@ export function EvidenceChoices({ choices }: { choices?: EvidenceChoicesState })
 
       <div className="mt-1">
         <p className="text-g-label text-g-ink">Verified past employer emails</p>
-        {state === "loading" ? (
+        {state === "signed-out" ? (
+          <p className="mt-1 text-pretty text-g-meta text-g-ink-2">
+            Sign in to add verified past employers and share them with a request.{" "}
+            <button type="button" className="min-h-11 font-semibold text-g-ink underline underline-offset-2" onClick={choices.signIn}>Sign in</button>
+          </p>
+        ) : state === "loading" ? (
           <p aria-busy="true" className="mt-1 text-g-meta text-g-ink-2">Loading your verified employers…</p>
         ) : state === "offline" ? (
           <p role="status" className="mt-1 text-pretty text-g-meta text-g-ink-2">You&apos;re offline. Verified employers can be shared once you reconnect.</p>
