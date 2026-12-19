@@ -26966,6 +26966,47 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-626 CEO review (issue #1930, D-583, D-594, D-595): live GET /api/jobs/results (36,702 jobs) facets.locations has 2,193 labels, 96 of them non-place labels covering 1,790 jobs: Ontario, Canada (DNU) 666; US > Arizona > Phoenix 164; UK: London 120; San Francisco (HQ) 82; (North America) 57; South Korea > Hwaseong 43; Cardiff, London (UK) 32; US > Oregon > Hillsboro 28; US: Select locations 28; CAN: Vancouver (333 Seymour St) 25; Taiwan > Hsinchu 25; US > Texas >… 25; New York (NY) 23; Japan > Tokyo (Tama-shi) 22; AU: Melbourne: (260 Burwood Rd) 21; Bangalore (EcoWorld) 17; Netherlands > Almere 16. parseGreenhouseLocation keeps them as-is. Normalize: strip a leading country-code prefix (AU:, CAN:, UK:, US:, NZ:) before a place; strip a trailing parenthesised office/address/region qualifier ((HQ), (DNU), (260 Burwood Rd), (West Coast/PT), (US), (NY), (EcoWorld), (Tama-shi)) while keeping a parenthesised place qualifier that is the place itself (Germany (Berlin)); treat a > hierarchy as its place (US > Arizona > Phoenix -> Phoenix); drop labels that name no place (Select locations, All locations); keep every current fixture unchanged and the place matching/filters/API shape unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets before issue #1930 closes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-state-codes.md",
+      "syncedTo": "D-627",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-state-codes",
+      "title": "Location filter sends US state jobs to foreign countries: bare USPS state codes GA/AZ/PA/WA and a trailing CA after an unmatched venue resolve to Gabon/Azerbaijan/Burkina Faso/Ghana/Canada, so US jobs vanish from state searches and show under wrong countries (issue #1930)",
+      "lane": "jobs-1930-location-state-codes",
+      "branch": "agent/queue/jobs-1930-location-state-codes",
+      "owns": [
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "server/jobPlaceFacets.test.ts",
+        "docs/plans/JOBS-1930-location-state-codes.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-627 CEO review (issue #1930, D-464, D-625, D-583, D-594, D-595, D-153): live GET /api/jobs/results (36,702 jobs, 2,193 labels) facets include Gabon 32, Azerbaijan 30, Pa, Boucle du Mouhoun, Burkina Faso 38, Wa, Upper West, Ghana 81 and Canada 1,643 beside Georgia, United States 247, Pennsylvania, United States 184 and California, United States 3,219. On main eeef2b3f0 loadJobPlaceResolver().option returns GA->Gabon, AZ->Azerbaijan, PA->Pa, Boucle du Mouhoun, Burkina Faso, WA->Wa, Upper West, Ghana, CA->Canada; 25 state codes (AL, AZ, AR, CA, CO, DE, GA, ID, IL, IN, KY, LA, ME, MD, MA, MS, MO, MT, NE, NC, PA, SC, SD, VA, WA) resolve to a foreign country or city. Live location=Gabon returns 32/32 jobs, 26 raw GA/Georgia and 15 Samsara jobs from [AZ,FL,GA,PA,TX]; location=Azerbaijan returns 30 jobs with 0 overlap with location=Arizona, United States (178); Burkina Faso label returns 38 with 0 overlap with location=Pennsylvania, United States (184); location=Canada first page includes [San Francisco Bay Area, CA] (6 of 50 US-looking). Root cause: server/jobPlaces.ts extraNames adds US region postal codes, but candidatesFor returns a same-named city before aliases (PA->city Pa, WA->city Wa) and then a unique country (countries.length === 1 ? countries : direct) discards the US region for the country ISO alias (GA, AZ, CA, IN, DE); sourceIdsOnce falls through to the trailing part on an unmatched venue. Fix: resolve a bare two-letter USPS state code (50 states + DC) to its US region ahead of a same-named city or country ISO alias, both standalone and as trailing part after an unmatched venue (San Francisco Bay Area, CA -> California); keep full names (Georgia alone stays ambiguous; Germany/India/Canada still countries; Lancaster, PA still city); option labels <State>, United States and facets follow the matcher; compile/matcher make Georgia/Pennsylvania/Arizona/California, United States match the state-code jobs and stop Gabon/Azerbaijan/Pa, Boucle du Mouhoun, Burkina Faso/Wa, Upper West, Ghana/Canada returning them while genuine country jobs still match; red-first tests in server/jobPlaces.test.ts and server/jobPlaceFacets.test.ts; live facet and query readback after deploy. No schema, migration, route, API shape, ranking, switch, env key, dependency, money, login, identity, privacy or legal change; server/jobSources/greenhouse.ts stays with JOBS-1930-location-places."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-llms-location-live.md",
+      "syncedTo": "D-627",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 3,
+      "dependsOn": [],
+      "id": "AGENT-llms-location-live",
+      "title": "llms.txt still calls the live public location lookup under construction and a planned endpoint: document GET /api/locations?q= as live and truthful (D-443, D-153, issue #1930)",
+      "lane": "agent-llms-location-live",
+      "branch": "agent/queue/agent-llms-location-live",
+      "owns": [
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-llms-location-live.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-627 CEO review (D-443, D-464, D-153): live GET https://skipwait.me/api/locations?q=lond and ?q=remote answer 200 cache-control: no-store with suggestions; missing or blank q answers 400 Invalid location search; LOC-typeahead merged as PR #2313 (750465de1) on 2026-12-09. client/public/llms.txt:62 still says Location suggestions are under construction (LOC-typeahead; release availability unverified) ... Check availability before depending on this planned endpoint. Rewrite line 62 as the live endpoint fact: live, public, read-only and no-store, at most 10 strictly validated { id, kind, label } suggestions from bundled GeoNames including Remote and Remote in <country>, no coordinates or private records, 60 calls per client per minute, invalid input 400, throttling 429 with Retry-After, unavailable data 503 rather than empty success, selected label editable free text up to 200 characters; remove under construction, release availability unverified, planned endpoint and Check availability; update scripts/llmsTxt.test.ts to pin the live wording and forbid those phrases on the line. Overlaps AGENT-ACT-withdraw (D-620) on client/public/llms.txt and scripts/llmsTxt.test.ts: keep both edits and merge current main before landing (D-309); do not change other llms.txt lines or runtime code, switch, env key, dependency, price, money, login, identity, privacy or legal text. Live llms.txt readback after the Pages deploy."
     }
   ]
 }
