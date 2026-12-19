@@ -28198,6 +28198,28 @@
         "design/goal-ui/captures/perf-jobs-lcp/**"
       ],
       "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-apac-uganda.md",
+      "syncedTo": "D-741",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-apac-uganda",
+      "title": "Location filter resolves the region code APAC to a Ugandan town: Apac, Northern Region, Uganda (36 jobs) and bare region codes AMER 117, EMEA 38, NAMER 5, S.AMER 1 stay as labels — drop bare region codes in the parser and never resolve them to a gazetteer place (issue #1930)",
+      "lane": "jobs-1930-location-apac-uganda",
+      "branch": "agent/queue/jobs-1930-location-apac-uganda",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "docs/plans/JOBS-1930-location-apac-uganda.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-741 CEO review (issue #1930, D-625, D-632, D-726, D-628): live GET /api/jobs/results (36,905 jobs) shows the Location filter option Apac, Northern Region, Uganda (36 jobs); filtering by it returns 36 jobs whose stored locations contain APAC (19 [Bengaluru, APAC], 16 [APAC], 1 [Sydney, New South Wales, Australia, APAC], e.g. Supabase SecOps Engineer (New Zealand/Australia/Japan) with locations [APAC]). server/jobPlaces.ts folds APAC to apac and matches the gazetteer town Apac, Northern Region, Uganda; parseGreenhouseLocation keeps bare region codes APAC, AMER 117, EMEA 38, NAMER 5, S.AMER 1 as labels, and /api/search?q=dev returns raw AMER, APAC, Any, United States and Canada - Toronto labels. Fix: in parseGreenhouseLocation drop bare region codes (AMER, EMEA, NAMER, S.AMER, APAC, LATAM, case-insensitive) as labels that name no place; in server/jobPlaces.ts never resolve a bare region code to a gazetteer place so stored APAC rows stop showing Apac, Northern Region, Uganda while a title-case Apac still resolves to the town; red-first tests in server/jobSources/greenhouse.test.ts and server/jobPlaces.test.ts with the live strings; keep every existing fixture unchanged; live readback of /api/jobs/results facets and /api/search hits after deploy. Shares server/jobSources/greenhouse.ts and its test with the completed location rows; no open location PR. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
     }
   ]
 }
