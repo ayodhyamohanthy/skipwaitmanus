@@ -230,6 +230,8 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const paymentLimit = (_req: Request, res: Response) => { noStore(res).status(429).json({ error: AGENT_ERROR.rateLimited }); };
   const checkoutIntentLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const paymentGrantLimit = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  // Explicit route-level limiter on the withdraw handler, beside the per-grant call cap inside agentGuard.
+  const withdrawLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const event = (input: Parameters<SeekerAgentStore["recordEvent"]>[0]) => { void deps.store.recordEvent(input).catch(() => undefined); };
 
   /** Agent-key guard shared by every /api/agent/v1 route. Responds and returns undefined on refusal. */
@@ -283,7 +285,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * referrer, account or payment data), and the audit detail names only the
    * request id. An already-withdrawn retry answers 200 with no second refund.
    */
-  app.post("/api/agent/v1/requests/:requestId/withdraw", async (req, res) => {
+  app.post("/api/agent/v1/requests/:requestId/withdraw", withdrawLimit, async (req, res) => {
     if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, "agent.withdraw");
     if (!grant) return;
