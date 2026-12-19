@@ -624,7 +624,8 @@ jobs:
     permissions:
       contents: read
       issues: write
-    timeout-minutes: 20
+      actions: read
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -648,13 +649,21 @@ jobs:
           SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
         run: |
           if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+      # QA-deploy-settle (D-240, D-409, BUG-3628): a run that overlaps a Deploy API / Deploy Web rollout reads
+      # no stable release identity ("Network QA could not complete; no passing proof") and files false bugs.
+      - name: Wait for deploys to settle
+        id: settle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaWaitForDeploys.mjs
       - name: Measure slow-network and offline journeys
         id: network
+        if: ${{ steps.settle.outputs.settled == 'true' }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
         run: node scripts/live-qa-network.mjs
       - name: File network bugs
-        if: ${{ always() }}
+        if: ${{ always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

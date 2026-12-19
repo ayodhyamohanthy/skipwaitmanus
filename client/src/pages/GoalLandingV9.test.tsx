@@ -66,8 +66,10 @@ describe("GoalLandingV9", () => {
     expect(tries.textContent).toContain("Try:");
     expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
     fireEvent.click(within(tries).getByRole("button", { name: "Engineer in Bengaluru" }));
-    expect(input.value).toBe("Engineer in Bengaluru");
+    // SEARCH-try-chips (D-758): a preset opens its destination instead of filling the literal label.
+    expect(window.location.pathname + window.location.search).toBe("/explore?q=Engineer&location=Bengaluru");
     expect(screen.getByTestId("landing-bar").getAttribute("data-mode")).toBe("search");
+    window.history.replaceState(null, "", "/");
     fireEvent.change(input, { target: { value: "https://stripe.com/jobs/listing/12345" } });
     expect(screen.queryByRole("group", { name: "Try a search" })).toBeNull();
   });

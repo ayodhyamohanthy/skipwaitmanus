@@ -11,7 +11,6 @@ import { GoalShareButton } from "@/components/goal/GoalShareButton";
 import { trackClarityEvent } from "@/lib/clarity";
 import { formatDay } from "@/lib/displayPrefs";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
-import { jobMatchesLocation } from "@shared/jobLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { useCompanyJobs } from "./companyJobsApi";
 import type { CompanyJobsFilters } from "./companyJobsApi";
@@ -56,11 +55,15 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   const id = useId();
   // PERF-jobs-cold (19 Dec 2026): the location default arrives after first paint, and applying it refetched the
   // whole first page — a second /api/companies/<slug>/jobs?location=… measured 1.2 s after the first on a 390
-  // load. Wait for that one lookup instead (bounded by its own timeout), so the list loads once with the place
-  // already applied. With no default to apply, the first request goes immediately.
+  // load. Wait for that one lookup instead (bounded by its own timeout), then send the preferred location on the
+  // first request (D-753): the server picks the busiest matching place and returns it, so the page makes one
+  // request and shows the same filter, note and "Show all locations". With no default to apply, the first
+  // request goes immediately.
   const { location: preferredLocation, settling } = useDefaultedPreferredLocationState();
   const awaitingDefault = !filters.location && settling;
-  const query = useCompanyJobs(company.slug, filters, online, !awaitingDefault);
+  const [preferenceDismissed, setPreferenceDismissed] = useState(false);
+  const preferLocation = !filters.location && !preferenceDismissed ? preferredLocation : "";
+  const query = useCompanyJobs(company.slug, filters, online, !awaitingDefault, preferLocation);
   // WALL-job-marker (D-568): a live verified-employee post for one of these jobs, matched by posting link.
   // Same public company read the door uses; offline keeps the page from any request, like the jobs read.
   const companyOpportunities = useQuery({
@@ -87,20 +90,22 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   const showFilters = available || Boolean(query.isError && knownFacets);
   // D-441: the location picked on /explore pre-picks the busiest matching place once per company and choice;
   // with no job there, the full list stays and one line says so. Clearing or changing the filter is never undone.
+  // D-753: the server applies the preferred location on the first request and returns the applied place, so the
+  // page shows the same filter, note and "Show all locations" without a second fetch.
   const preferred = preferredLocation;
   const [located, setLocated] = useState<{ preferred: string; place: string | null; others: number } | null>(null);
   useEffect(() => {
-    if (!preferred || located?.preferred === preferred || !available || !first || query.isPlaceholderData || hasFilters) return;
-    const places = Object.entries(first.facets.locations).filter(([place]) => jobMatchesLocation([place], preferred)).sort(([, a], [, b]) => b - a);
-    setLocated({ preferred, place: places[0]?.[0] ?? null, others: Math.max(0, places.length - 1) });
-    if (places[0]) setFilters(current => ({ ...current, location: places[0][0] }));
-  }, [preferred, located, available, first, query.isPlaceholderData, hasFilters]);
-  const locationNote = located && located.preferred === preferred && available
+    if (!preferLocation || !first || query.isPlaceholderData) return;
+    const applied = first.preferredLocation;
+    if (!applied) return;
+    setLocated(current => current && current.preferred === preferLocation && current.place === applied.place && current.others === applied.others
+      ? current
+      : { preferred: preferLocation, place: applied.place, others: applied.others });
+  }, [preferLocation, first, query.isPlaceholderData]);
+  const locationNote = located && available && (preferLocation ? located.preferred === preferLocation : filters.location === located.place)
     ? located.place === null
       ? <p data-testid="company-jobs-location-note" className="mt-2 text-g-meta text-g-ink-2">No {company.name} jobs in {preferred} right now. Showing jobs in other locations.</p>
-      : filters.location === located.place
-        ? <p data-testid="company-jobs-location-note" className="mt-2 text-g-meta text-g-ink-2">Showing jobs in {located.place}, from your location.{located.others > 0 ? ` ${located.others} more ${located.others === 1 ? "place matches" : "places match"} it in Location.` : ""} <GoalButton variant="ghost" flush onClick={() => changeFilter("location", "")}>Show all locations</GoalButton></p>
-        : null
+      : <p data-testid="company-jobs-location-note" className="mt-2 text-g-meta text-g-ink-2">Showing jobs in {located.place}, from your location.{located.others > 0 ? ` ${located.others} more ${located.others === 1 ? "place matches" : "places match"} it in Location.` : ""} <GoalButton variant="ghost" flush onClick={() => changeFilter("location", "")}>Show all locations</GoalButton></p>
     : null;
 
   useEffect(() => {
@@ -115,10 +120,12 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   }, [available, jobs.length, query.isPlaceholderData]);
 
   function changeFilter(key: keyof CompanyJobsFilters, value: string) {
+    if (key === "location") setPreferenceDismissed(true);
     setFilters(current => ({ ...current, [key]: value }));
     trackClarityEvent("journey_jobs_filtered");
   }
   function clearFilters() {
+    setPreferenceDismissed(true);
     setFilters(EMPTY_FILTERS);
     setKeyword("");
     trackClarityEvent("journey_jobs_filtered");
@@ -178,7 +185,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
       <GoalButton variant="outline" className="gdesk:hidden" aria-expanded={filtersOpen} aria-controls={`${id}-filters`} onClick={() => setFiltersOpen(open => !open)}>Filters{hasFilters || needle ? " · Active" : ""}</GoalButton>
       <div id={`${id}-filters`} className={`${filtersOpen ? "grid" : "hidden gdesk:grid"} min-w-0 grid-cols-1 gap-2 gdesk:grid-cols-4 max-gdesk:mt-2`}>
         <label className="min-w-0"><span className="sr-only">Title or team</span><input type="search" aria-label="Title or team" placeholder="Title or team" value={keyword} className={SELECT_CLASS} onChange={event => { setKeyword(event.target.value); trackClarityEvent("journey_jobs_filtered"); }} /></label>
-        <label className="min-w-0"><span className="sr-only">Location</span><select aria-label="Location" className={SELECT_CLASS} value={filters.location} onChange={event => changeFilter("location", event.target.value)}><option value="">All locations</option>{Object.entries(facets?.locations ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([value, count]) => <option key={value} value={value}>{value} ({count})</option>)}</select></label>
+        <label className="min-w-0"><span className="sr-only">Location</span><select aria-label="Location" className={SELECT_CLASS} value={filters.location || (preferLocation && located?.preferred === preferLocation ? located.place ?? "" : "")} onChange={event => changeFilter("location", event.target.value)}><option value="">All locations</option>{Object.entries(facets?.locations ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([value, count]) => <option key={value} value={value}>{value} ({count})</option>)}</select></label>
         <label className="min-w-0"><span className="sr-only">Level</span><select aria-label="Level" className={SELECT_CLASS} value={filters.level} onChange={event => changeFilter("level", event.target.value)}><option value="">All levels</option>{Object.entries(facets?.levels ?? {}).sort(([a], [b]) => Number(a) - Number(b)).filter(([value]) => isJobLevel(Number(value))).map(([value, count]) => <option key={value} value={value}>{levelLabel(Number(value))} ({count})</option>)}</select></label>
         <label className="min-w-0"><span className="sr-only">Job function</span><select aria-label="Job function" className={SELECT_CLASS} value={filters.function} onChange={event => changeFilter("function", event.target.value)}><option value="">All functions</option>{Object.entries(facets?.functions ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([value, count]) => <option key={value} value={value}>{value} ({count})</option>)}</select></label>
       </div>

@@ -1,8 +1,9 @@
 import express, { type Express } from "express";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl } from "../shared/referralUrl";
-import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost } from "../shared/jobLinkHosts";
+import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
+import { withJobLinkCatalogLookupTimeout, type JobLinkCatalogLookup, type JobLinkCatalogMatch } from "./jobLinkCatalogLookup";
 import { employerHandlesFromTargetUrl, employerSuggestionFromTargetUrl, type EmployerSuggestion } from "./employerSuggestion";
 
 type Preview = (url: string, resolve: (url: string) => Promise<string | undefined>) => Promise<JobLinkPreview>;
@@ -12,7 +13,29 @@ export type JobLinkPreviewRouteDeps = {
   preview?: Preview;
   /** BUG-3329: exact-name lookup for a hosted link's tenant; defaults to directory/discovery. */
   suggestEmployer?: SuggestEmployer;
+  /** START-catalog-preview (D-754): read-only catalog lookup for a permitted board job link; absent means today's answer. */
+  lookupCatalogJob?: JobLinkCatalogLookup;
 };
+
+/** START-catalog-preview (D-754): a catalog-listed job is verified by SkipWait's own catalog, never a fetched page. */
+function catalogPreview(canonicalUrl: string, match: JobLinkCatalogMatch): JobLinkPreview {
+  if (match.closed) {
+    return {
+      canonicalUrl, status: "unreachable", employerConfidence: "verified",
+      companyDomain: match.companyDomain, companyName: match.companyName, roleTitle: match.roleTitle,
+      fetched: false, catalogListed: true,
+      reason: "This role is no longer listed.",
+      recoveryAction: "Check that the job is still open, then continue.",
+    };
+  }
+  return {
+    canonicalUrl, status: "fresh", employerConfidence: "verified",
+    companyDomain: match.companyDomain, companyName: match.companyName, roleTitle: match.roleTitle,
+    fetched: false, catalogListed: true,
+    reason: "This role is listed in our job catalog.",
+    recoveryAction: "Continue to your resume.",
+  };
+}
 
 /** A suggestion is only a hint for the seeker; its failure never breaks the preview. */
 async function safeSuggestion(suggest: SuggestEmployer, targetRoleUrl: string): Promise<EmployerSuggestion | undefined> {
@@ -84,13 +107,28 @@ export function registerJobLinkPreviewRoutes(app: Express, deps: JobLinkPreviewR
     try {
       const suggest = deps.suggestEmployer ?? employerSuggestionFromTargetUrl;
       const forbidden = isForbiddenJobLinkHost(host);
-      let result = forbidden
-        ? await previewForbiddenHost(normalizeTargetRoleUrl(url), deps, suggest)
-        : await (deps.preview ?? previewJobLink)(url, deps.resolveEmployerDomainFromTargetUrl);
+      const canonicalUrl = normalizeTargetRoleUrl(url);
+      // START-catalog-preview (D-754): answer a permitted board job from the open catalog row before
+      // today's hosted-board answer. Forbidden hosts are never looked up; a failed read falls back.
+      let result: JobLinkPreview | undefined;
+      if (!forbidden && deps.lookupCatalogJob) {
+        const board = permittedJobBoardFromUrl(canonicalUrl);
+        if (board?.isJobUrl && board.externalId) {
+          try {
+            const match = await withJobLinkCatalogLookupTimeout(deps.lookupCatalogJob({ provider: board.provider, boardToken: board.boardToken, externalId: board.externalId }));
+            if (match) result = catalogPreview(canonicalUrl, match);
+          } catch { /* A catalog read failure falls back to today's answer. */ }
+        }
+      }
+      if (!result) {
+        result = forbidden
+          ? await previewForbiddenHost(canonicalUrl, deps, suggest)
+          : await (deps.preview ?? previewJobLink)(url, deps.resolveEmployerDomainFromTargetUrl);
+      }
       // BUG-3329: a permitted hosted board a strict resolver could not name (for example an
       // unknown Lever/Teamtailor tenant) still gets its tenant's exact company as a suggestion.
       if (!forbidden && !result.companyDomain && !result.companySuggestion) {
-        const suggestion = await safeSuggestion(suggest, result.canonicalUrl || normalizeTargetRoleUrl(url));
+        const suggestion = await safeSuggestion(suggest, result.canonicalUrl || canonicalUrl);
         if (suggestion) result = { ...result, companySuggestion: suggestion };
       }
       res.set("Cache-Control", `public, max-age=${result.status === "fresh" ? 120 : 15}`);

@@ -11,6 +11,19 @@ export const SCHEDULED_JOB_NAMES = ["ask-expiry-sweep", "ask-invite-expiry", "fi
 export const scheduledJobNameSchema = z.enum(SCHEDULED_JOB_NAMES);
 export type ScheduledJobName = z.infer<typeof scheduledJobNameSchema>;
 
+/**
+ * P0-jobs-sweeps-overdue: the two heaviest search sweeps run on their own cron trigger (JOBS_SWEEPS_CRON)
+ * instead of last in the hourly tick, which runs every job in one HTTP request inside the Worker's
+ * 15-minute wall-clock limit. Every other job runs on the hourly tick.
+ */
+export const JOBS_SWEEP_JOB_NAMES = ["board-discovery-sweep", "jobs-index-sweep"] as const;
+export type JobsSweepJobName = (typeof JOBS_SWEEP_JOB_NAMES)[number];
+/** Whether a job runs in the given tick scope; no scope (an older Worker's tick) runs every job. */
+export function jobInTickScope(name: ScheduledJobName, scope: "main" | "sweeps" | undefined): boolean {
+  const sweep = (JOBS_SWEEP_JOB_NAMES as readonly string[]).includes(name);
+  return scope === undefined ? true : scope === "sweeps" ? sweep : !sweep;
+}
+
 export const JOB_RUN_STATUSES = ["running", "succeeded", "failed"] as const;
 export const jobRunStatusSchema = z.enum(JOB_RUN_STATUSES);
 export type JobRunStatus = z.infer<typeof jobRunStatusSchema>;

@@ -24,6 +24,19 @@ describe("worldwide location lookup", () => {
     expect((await findLocationSuggestions(`Remote in ${" ".repeat(100)}India`, index)).suggestions[0]).toEqual({ id: "remote:IN", kind: "remote", label: "Remote in India" });
     expect((await findLocationSuggestions(`Remote in ${" ".repeat(100)}`, index)).suggestions).toEqual([]);
   });
+  it("D-756: a bare ambiguous city query suggests the bare name first so it matches the facet's spellings", async () => {
+    const sf = await findLocationSuggestions("San Francisco", index);
+    expect(sf.suggestions[0]).toEqual({ id: "name:san francisco", kind: "city", label: "San Francisco" });
+    expect(sf.suggestions.some(place => place.id === "city:5391959")).toBe(true);
+    const alias = await findLocationSuggestions("SF", index);
+    expect(alias.suggestions[0]).toEqual({ id: "name:san francisco", kind: "city", label: "San Francisco" });
+    const dublin = await findLocationSuggestions("Dublin", index);
+    expect(dublin.suggestions[0]).toEqual({ id: "name:dublin", kind: "city", label: "Dublin" });
+    const seattle = await findLocationSuggestions("Seattle", index);
+    expect(seattle.suggestions[0]?.id).not.toMatch(/^name:/);
+    const qualified = await findLocationSuggestions("San Francisco, California, United States", index);
+    expect(qualified.suggestions[0]).toEqual({ id: "city:5391959", kind: "city", label: "San Francisco, California, United States" });
+  });
   it.each([
     ["software engineer in Austin", { query: "software engineer", location: "austin" }],
     ["designer São Paulo", { query: "designer", location: "sao paulo" }],
@@ -33,6 +46,23 @@ describe("worldwide location lookup", () => {
     ["engineer in US", { query: "engineer", location: "us" }],
     ["engineer us", null], ["product designer", null], ["software engineer", null], ["Austin", null],
   ] as const)("splits only a proven trailing place in %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each([
+    ["Remote roles", null],
+    ["remote roles", null],
+    ["Remote jobs", null],
+    ["Remote openings", null],
+    ["Remote careers", null],
+    ["Remote hiring", null],
+    ["Remote vacancies", null],
+    ["Remote positions", null],
+    ["engineer in roles", null],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["engineer in Raleigh", { query: "engineer", location: "raleigh" }],
+  ] as const)("D-758: never splits a common job-search word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
   });
 });
