@@ -6,7 +6,7 @@
 | Lane / branch | `circle-coverage-signed-out` / `agent/queue/circle-coverage-signed-out` |
 | Depends on | none |
 | Tracked issue | none open |
-| Checked | main `eee280ce3` (live web `235d56ee9`, 2026-12-19), D-734 |
+| Checked | main `eee280ce3` (live web `235d56ee9`, 2026-12-19), D-735 |
 
 ## Why
 
@@ -95,4 +95,4 @@ warm-first section and the company page stay unchanged for signed-in visitors.
 
 ## Status
 
-- CIRCLE-coverage-signed-out: todo — registered by CEO review (D-734), 2026-12-19.
+- CIRCLE-coverage-signed-out: todo — registered by CEO review (D-735), 2026-12-19.
