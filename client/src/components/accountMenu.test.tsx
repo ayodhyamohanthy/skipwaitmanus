@@ -162,7 +162,8 @@ describe("AccountMenu", () => {
   it("checks the verdict only when the menu opens, not on every page that shows the menu", async () => {
     accessReply = VERIFIED;
     renderMenu();
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    // PERF-jobs-cold: the bell's read follows first paint (idle callback, 1.2 s fallback).
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled(), { timeout: 3000 });
     expect(accessCalls()).toBe(0);
     openMenu();
     expect(await screen.findByRole("menuitem", { name: "My impact" })).toBeTruthy();
