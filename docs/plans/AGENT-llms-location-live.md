@@ -35,3 +35,7 @@ No runtime code, server route, switch, environment key, dependency, price, money
 
 - Focused `scripts/llmsTxt.test.ts` green, `pnpm check` clean, docs/copy PR through required CI.
 - Live `https://skipwait.me/llms.txt` readback after the Pages deploy contains the live `/api/locations?q=` wording and no “under construction” / “planned endpoint” for it; paste the snippet in the PR.
+
+## Status
+
+- AGENT-llms-location-live: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 25a8 — 2026-12-19 — branch agent/queue/agent-llms-location-live
