@@ -85,3 +85,7 @@ A signed-out referrer opening their Inbox or a conversation link (from the Inbox
 first step of the referrer journey. Defaulting them into the seeker's personal-email/Google sign-in makes
 the locked work-email-only rule look broken at the exact moment they decide whether to continue. Growth
 loop L4.
+
+## Status
+
+- REFER-inbox-conversation-signin: done — 1c94383f3 — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 2655 — 2026-12-19 — branch agent/queue/refer-inbox-conversation-signin — the signed-out `/inbox` gate now keeps **Sign in** for the asking side and adds **Give referrals? You can sign in with your work email** linking to `referrerSignInHref("/inbox")`; `ConversationSignInGate` uses the work-email sign-in as the action when `returnPath === "/inbox"` (link to `referrerSignInHref(<current conversation path incl. search>)`) and offers the same work-email link beside the seeker sign-in on the generic gate (bare `/conversation/<id>` email links); `loginRule.test.tsx` now pins both files (D-716). Focused tests: `inboxGoal.test.tsx`, `referralConversation.test.tsx`, `loginRule.test.tsx`, `SeekerConversation.goal.test.tsx` — 119 passed; `pnpm check` 0, token audit OK, scope-check clean, `pnpm build` 0. Local full gate/required CI, landing and live 1280/390 readback follow.
