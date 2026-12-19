@@ -66,7 +66,7 @@ const DEFAULT_MESSAGE: Record<AtsSubmitErrorCode, string> = {
   consent_conflict: "The seeker's consent was already recorded for different fields.",
   already_sent: "This referral was already sent to the ATS.",
   connection_not_found: "That ATS connection was not found.",
-  connection_busy: "Another referral is being sent to this ATS connection right now. Try again shortly.",
+  connection_busy: "The ATS connection is busy with another send right now. Try again shortly.",
   temporarily_unavailable: "This is unavailable right now. Try again shortly.",
   identity_unavailable: "Your account is not available for this right now.",
 };
