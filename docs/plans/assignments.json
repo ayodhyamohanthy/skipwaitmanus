@@ -26601,6 +26601,28 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/ASK-evidence-signed-out.md",
+      "syncedTo": "D-623",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ASK-evidence-signed-out",
+      "title": "A signed-out seeker sees \"Loading your verified employers…\" forever on /ask and in the ask drawer: show an honest signed-out evidence line instead of the endless spinner",
+      "lane": "ask-evidence-signed-out",
+      "branch": "agent/queue/ask-evidence-signed-out",
+      "owns": [
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/components/ask/EvidenceChoices.tsx",
+        "client/src/components/ask/evidenceChoices.test.tsx",
+        "client/src/pages/ask.test.tsx",
+        "docs/plans/ASK-evidence-signed-out.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-623 CEO review (D-572/D-153/D-434): live signed-out /ask?jobUrl=https://job-boards.greenhouse.io/capco/jobs/400940 and the /explore/wipro ask drawer both show 'Verified past employer emails Loading your verified employers…' after 6 s and make no /api/seeker/verified-employers request. useAskComposer.tsx:386-391 enables the verifiedEmployers query only when isLoaded && isSignedIn && online; :1095-1096 maps isPending to 'loading', and a disabled query stays pending forever. Fix: a 'signed-out' evidence state in useAskComposer.tsx and an honest signed-out line in EvidenceChoices.tsx (sign-in link/button), keeping the AI-summary consent checkbox; red-first pins in evidenceChoices.test.tsx and ask.test.tsx. No server, route, API-shape, price, money, login, identity, privacy, legal, matching or ranking change; no new dependency, switch or env key."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-location-url.md",
       "syncedTo": "D-602",
       "status": "todo",
