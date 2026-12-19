@@ -92,3 +92,7 @@ Owns: `shared/landingContent.ts`, `shared/landingContent.test.ts`,
   pass; 1280/390 captures in `design/goal-ui/captures/search-try-chips/`.
 - No schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy
   or legal-text change.
+
+## Status
+
+- SEARCH-try-chips: in progress — DeepSeek V4.1 Flash 1214 · f67f — 2026-12-19 — branch agent/queue/search-try-chips
