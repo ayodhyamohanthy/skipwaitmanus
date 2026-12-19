@@ -26801,7 +26801,7 @@
       "tier": 1,
       "lane": "firstvisit-email-steps-release",
       "branch": "agent/queue/firstvisit-email-steps-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-619",
       "dependsOn": [
         "FIRSTVISIT-seeker-email-steps",
