@@ -88,6 +88,8 @@ const GoalCircles = lazy(() => import("./pages/goal/circles/GoalCircles"));
 // 404 while GROUP_PLAN_ENABLED is off, so the pages render no data and no public promise.
 const GoalGroupClaim = lazy(() => import("./pages/goal/groups/candidate/GoalGroupClaim"));
 const GoalGroupPermissions = lazy(() => import("./pages/goal/groups/candidate/GoalGroupPermissions"));
+// GROUP-buyer-ui (§6.10, D-413): the buyer flow; hidden while VITE_GROUP_PLAN is off.
+const GoalGroups = lazy(() => import("./pages/goal/groups/buyer/GoalGroups"));
 // DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
 const GoalReferralDrive = lazy(() => import("./pages/goal/drives/GoalReferralDrive"));
 const GoalCreateDrive = lazy(() => import("./pages/goal/drives/GoalCreateDrive"));
@@ -305,6 +307,9 @@ function Router() {
           <Route path="/groups/claim" component={GoalGroupClaim} />
           <Route path="/groups/claim/:token" component={GoalGroupClaim} />
           <Route path="/groups/permissions" component={GoalGroupPermissions} />
+          <Route path="/groups">
+            {import.meta.env.VITE_GROUP_PLAN === "true" ? <AppShell><GoalGroups /></AppShell> : <NotFound />}
+          </Route>
           <Route path="/drive/:driveSlug">
             {REFERRAL_DRIVES_ENABLED ? <AppShell><GoalReferralDrive /></AppShell> : <NotFound />}
           </Route>

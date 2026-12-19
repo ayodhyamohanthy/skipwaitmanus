@@ -62,6 +62,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/groups/claim",
   "/groups/claim/:token",
   "/groups/permissions",
+  "/groups",
   "/guidelines",
   "/help",
   "/how-employees-refer-candidates",
