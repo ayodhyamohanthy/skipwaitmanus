@@ -1315,8 +1315,8 @@
       "tier": 2,
       "lane": "jobs-index-seed-boards-5",
       "branch": "agent/queue/jobs-index-seed-boards-5",
-      "status": "todo",
-      "syncedTo": "D-608",
+      "status": "owner",
+      "syncedTo": "D-637",
       "dependsOn": [
         "JOBS-index-seed-boards-4"
       ],
@@ -1434,7 +1434,7 @@
       "lane": "jobs-sources-open-lists",
       "branch": "agent/queue/jobs-sources-open-lists",
       "status": "todo",
-      "syncedTo": "D-616",
+      "syncedTo": "D-637",
       "dependsOn": [
         "JOBS-index-seed-boards-5"
       ],
