@@ -27555,8 +27555,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-copy-auto-send.md",
-      "syncedTo": "D-711",
-      "status": "todo",
+      "syncedTo": "D-713",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27577,7 +27577,7 @@
         "docs/plans/AGENT-copy-auto-send.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-711 CEO review (D-153, D-444, D-443, D-434, D-085): live web/API 2f889486a renders on signed-out /agents \"It never sends on its own and never buys referrals or plans\", on /developers \"You approve every send\", \"Every ask it drafts waits for your approval\", \"You approve every ask before it is sent\" and \"each referral is sent only after you approve it\", and on /assistants \"You stay in control of every referral\" with the signed-in panel \"Always ask before a referral is sent\"; GoalConnectAssistant.tsx:21 labels the send scope \"Send a referral — only after you approve each one\". Yet wrangler.jsonc:87-89 has SKIPPIE_AGENT_ENABLED=true, SKIPPIE_AGENT_USER_IDS=all and SKIPPIE_AGENT_AUTOSEND_ENABLED=true, src/worker.ts:29 forwards it, server/seekerAgentRoutes.ts:1314 executes an auto-send grant's send without a tap, and GoalAgents.tsx:155-166 offers \"Turn on auto-send\" with \"Your assistant will send referral requests without asking you each time, within this grant's limits\". GoalDevelopers.tsx:20-24,42,44,77 also understate the live grant REST surface (llms.txt:67 lists send-request, withdraw, progress, reconfirm, confirm-referred, job alerts, interests). Update GoalAgents.tsx, GoalDevelopers.tsx, ConnectionPanels.tsx, GoalConnectAssistant.tsx and (only if needed) GoalAssistants.tsx; update the pinned tests seekerAgents.test.tsx:97-98,165, developersGoal.test.tsx:98, retirement.behavior.test.tsx:75-76,206 and retirement.test.tsx red-first and assert the old universal claims are gone. No behaviour, route, API, switch, schema, migration, env, dependency, price, money, login, identity, privacy or legal-text change."
+      "note": "Done — ZCode · 6694, 2026-12-19 (PR #3521): made the agent pages truthful about opt-in auto-send and the live grant REST surface. GoalAgents.tsx signed-out next step, create-form intro, send scope checkbox and description now say the agent can ask for approval or send within the grant's limits when auto-send is turned on (never buys referrals or plans) and drop \"never sends on its own\"/\"cannot send or buy referrals\"; GoalDevelopers.tsx removes the four universal approval claims and \"Same tools, same limits\", states approval by default or opt-in auto-send within a grant's limits, and names the live grant REST surface while keeping the MCP tools table and quick start; ConnectionPanels.tsx replaces the per-send approval lines and \"You review before it sends\" with the truthful auto-send and grant-limits wording; GoalConnectAssistant.tsx relabels the send scope. Red-first test pins updated in seekerAgents.test.tsx, developersGoal.test.tsx, retirement.behavior.test.tsx and retirement.test.tsx plus assertions the old claims are gone; focused 65 + neighbours 99 tests pass, pnpm check/build and audits OK. No behaviour, route, API, switch, schema, migration, env, dependency, price, money, login, identity, privacy or legal-text change."
     },
     {
       "row": "ROADMAP",
