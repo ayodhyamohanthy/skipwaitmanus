@@ -133,4 +133,6 @@ change.
 
 ## Status
 
-- ADMIN-funnel-sandbox-exclusion: registered — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 9761 — 2026-12-19 — CEO review (D-712); build, tests and admin readback pending.
+- ADMIN-funnel-sandbox-exclusion: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — branch agent/queue/admin-funnel-sandbox-exclusion.
+- Evidence: red-first `server/funnelSandboxExclusion.test.ts` failed before the helper existed (module missing); `server/funnelSandboxExclusion.ts` now builds the sandbox filter from the two fixed accounts' user rows plus both fixed `authEmailKey`/`maskEmail` values (so an event written before the account row exists is still excluded), matches by `actorUserId`, metadata `emailKey` or `maskedEmail` with malformed JSON safe, and filters rows in order; `getReferralFlowHealth` loads the two fixed user rows, selects `actorUserId` on the code events, and passes both the code events and the activation auth events through `withoutSandboxAuthEvents` before `buildSignInCodeFunnel` and `buildActivationFunnel`. Focused `funnelSandboxExclusion`, `activationFunnel`, `signInCodeFunnel` and `flowHealth` suites 31/31 pass; `pnpm check` clean; full gate green.
+- Block cleared by D-730 (CEO review, D-200): main merged PR #3537 (`56c4a04b1`), which adds `"askReconfirmEmailOutbox"` to `DEPLOY_OWNED_TABLES` in `scripts/e2e-server.mjs:115`, so the 0175 base-schema migration gate no longer fails. Current `main` merged into this branch (`aa756ba2a`); exact-head required CI rerun follows.
