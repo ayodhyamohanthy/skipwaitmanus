@@ -2,7 +2,7 @@ import { z } from "zod";
 import { companySlugSchema } from "./companies";
 
 /** D-438: routes and optional client context release together, separately from D-104. */
-export const COMPANY_RESPONSE_TIME_ENABLED = false;
+export const COMPANY_RESPONSE_TIME_ENABLED = true;
 export const COMPANY_RESPONSE_TIME_WINDOW_DAYS = 90;
 export const COMPANY_RESPONSE_TIME_MIN_ANSWERED = 3;
 /** Distinct canonical first-deciding people, never current profiles or account aliases. */

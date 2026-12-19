@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-outcomes` / `agent/queue/agent-act-outcomes` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `9508dc9a2` (live reads 2026-12-19), D-641 |
+| Checked | main `9508dc9a2` (live reads 2026-12-19), D-701 |
 
 ## Why
 
