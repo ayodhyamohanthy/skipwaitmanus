@@ -15,9 +15,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import MyCompanyInbox from "./MyCompanyInbox";
 import { PASS_REASON_OPTIONS } from "@shared/passReasons";
 import { setDeviceNativeForTests } from "@/lib/deviceNative";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 
-const { go, getToken, authState } = vi.hoisted(() => ({
+const { go, getToken, authState, accessState } = vi.hoisted(() => ({
   authState: { signedIn: true },
+  accessState: {
+    status: "verified" as "verified" | "unverified",
+    access: {
+      verified: true,
+      domain: "quillmint.example",
+      companyName: "Quillmint" as string | null,
+      companyInitials: "Q" as string | null,
+    },
+  },
   go: vi.fn(),
   getToken: vi.fn().mockResolvedValue("quillmint-test-token"),
 }));
@@ -52,15 +62,7 @@ vi.mock("wouter", () => ({
   useSearch: () => "",
 }));
 vi.mock("@/hooks/useReferrerAccess", () => ({
-  useReferrerAccess: () => ({
-    status: "verified",
-    access: {
-      verified: true,
-      domain: "quillmint.example",
-      companyName: "Quillmint",
-      companyInitials: "Q",
-    },
-  }),
+  useReferrerAccess: () => accessState,
 }));
 vi.mock("@/components/AccountMenu", () => ({
   AccountMenu: () => <div>Account</div>,
@@ -217,6 +219,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   authState.signedIn = true;
+  accessState.status = "verified";
+  accessState.access = { verified: true, domain: "quillmint.example", companyName: "Quillmint", companyInitials: "Q" };
   setDeviceNativeForTests(null);
   Object.defineProperty(navigator, "vibrate", { configurable: true, value: originalVibrate });
 });
@@ -343,12 +347,26 @@ describe("Quillmint company inbox goal review", () => {
     ).toBeNull();
   });
 
-  it("routes signed-out referrers to sign-in without requesting a private inbox", async () => {
+  it("routes signed-out referrers to the referrer work-email sign-in for /queue without requesting a private inbox", async () => {
     authState.signedIn = false;
     const fetchMock = stubFetch();
     render(<Queue />);
-    fireEvent.click(await screen.findByRole("button", { name: "Use company email" }));
-    expect(go).toHaveBeenCalledWith("/sign-in");
+    const action = await screen.findByRole("link", { name: "Use company email" });
+    expect(action.getAttribute("href")).toBe(referrerSignInHref("/queue"));
+    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(go).not.toHaveBeenCalledWith("/sign-in");
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
+  });
+
+  it("sends a signed-in unverified referrer to /verify from the Add work email action", async () => {
+    accessState.status = "unverified";
+    accessState.access = { verified: false, domain: "quillmint.example", companyName: null, companyInitials: null };
+    const fetchMock = stubFetch();
+    render(<Queue />);
+    expect(await screen.findByText("Verify your work email.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add work email" }));
+    expect(go).toHaveBeenCalledWith("/verify");
+    expect(go).not.toHaveBeenCalledWith("/sign-in");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
   });
 
