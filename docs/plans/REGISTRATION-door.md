@@ -141,4 +141,4 @@ their current behaviour.
 
 ## Status
 
-- REGISTRATION-door: registered — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · a16b — 2026-12-19 — CEO review; row registered from live evidence; build, tests and live readback pending.
+- REGISTRATION-door: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · a16b — 2026-12-19 — branch agent/queue/registration-door
