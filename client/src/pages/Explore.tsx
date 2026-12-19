@@ -70,6 +70,17 @@ export function exploreSearchHref(currentHref: string, query: string, location?:
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+/** D-720: change only the named parameters on /explore (company add/remove keeps q, location and page). */
+export function exploreHrefWithParams(currentSearch: string, changes: Readonly<Record<string, string | null>>): string {
+  const params = new URLSearchParams(currentSearch);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === null) params.delete(key);
+    else params.set(key, value);
+  }
+  const search = params.toString();
+  return search ? `/explore?${search}` : "/explore";
+}
+
 // The goal line is the seeker's goal in their words; the directory IS the
 // next step, so the search lives inside the block. The page does not export
 // GOAL_PAGE yet: §1.7's assertGoalPage needs exactly one h1, and the goal
@@ -135,16 +146,26 @@ export default function Explore() {
   }, [location, preferredLocation]);
   // The box owns the exact words and the place; keep /explore?q= and ?location= in step with them so a
   // reload or shared link reopens the same title-plus-city search without rewriting it (#2908, D-602).
-  const syncUrl = (nextQuery: string, nextLocation: string) => {
+  const syncUrl = (nextQuery: string, nextLocation: string, dropPage = false) => {
     if (typeof window === "undefined" || window.location.pathname !== "/explore") return;
+    let href = exploreSearchHref(window.location.href, nextQuery, nextLocation);
+    if (dropPage) {
+      const url = new URL(href, window.location.origin);
+      url.searchParams.delete("page");
+      href = `${url.pathname}${url.search}${url.hash}`;
+    }
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    const href = exploreSearchHref(window.location.href, nextQuery, nextLocation);
     if (href !== current) window.history.replaceState(window.history.state, "", href);
   };
   const updateQuery = (next: string) => {
     setQuery(next);
     setVisibleCount(DIRECTORY_CHUNK_SIZE);
-    syncUrl(next, location);
+    syncUrl(next, location, true);
+  };
+  // D-720: a seeker-chosen location resets the search pager to page 1 and drops page from the address.
+  const updateLocation = (next: string) => {
+    setLocation(next);
+    syncUrl(query, next, true);
   };
   useEffect(() => { syncUrl(query, location); }, [query, location]);
   // SEARCH-company-typos (D-498): the query the seeker chose to search exactly ("Search instead for …").
@@ -183,7 +204,7 @@ export default function Explore() {
     }
     setSelectedSlug(slug);
     setDrawerOpen(true);
-    navigate(`/explore?company=${encodeURIComponent(slug)}`, { replace: true });
+    navigate(exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: slug }), { replace: true });
   };
   // Radix keeps the closing content mounted for its 200 ms exit (D-077(1)); the
   // company clears after it, while the route changes at once so the URL stays honest.
@@ -200,13 +221,13 @@ export default function Explore() {
   };
   const closeDrawer = (open: boolean) => {
     if (open || !selectedSlug) return;
-    dismissDrawer(() => navigate("/explore", { replace: true }));
+    dismissDrawer(() => navigate(exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: null }), { replace: true }));
   };
 
   const another = () => {
     dismissDrawer(() => {
       askControls.current?.resetForm({ clearResume: true });
-      navigate("/explore", { replace: true });
+      navigate(exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: null }), { replace: true });
     });
   };
 
@@ -272,7 +293,7 @@ export default function Explore() {
     setExactFor(null);
     setPickedDiscovered(null);
     if (chip.location) {
-      setLocation(chip.location);
+      updateLocation(chip.location);
       savePreferredLocation(chip.location);
     }
   };
@@ -374,7 +395,7 @@ export default function Explore() {
                 <div className="flex min-w-0 items-center gap-1 pl-3 pr-2 @3xl:w-[300px] @3xl:shrink-0 @3xl:pl-0 @3xl:pr-1">
                   <MapPin aria-hidden="true" className="size-5 shrink-0 text-g-ink-3" strokeWidth={1.75} />
                   <div className="min-w-0 flex-1">
-                    <LocationPicker id={`${locationHelpId}-place`} label="Your location" placeholder="City, country or Remote" describedBy={locationHelpId} value={location} onChange={next => { setLocation(next); if (!next) savePreferredLocation(""); }} embedded />
+                    <LocationPicker id={`${locationHelpId}-place`} label="Your location" placeholder="City, country or Remote" describedBy={locationHelpId} value={location} onChange={next => { updateLocation(next); if (!next) savePreferredLocation(""); }} embedded />
                   </div>
                 </div>
               </>
@@ -416,7 +437,7 @@ export default function Explore() {
               </p>
               {/* D-468/D-514: the browser asks for permission only after this tap; the place found is saved, the position never. */}
               <NearMeButton
-                onPlace={label => { setLocation(label); savePreferredLocation(label, "device"); trackClarityEvent("journey_location_near_me"); }}
+                onPlace={label => { updateLocation(label); savePreferredLocation(label, "device"); trackClarityEvent("journey_location_near_me"); }}
                 onFallback={() => document.getElementById(`${locationHelpId}-place`)?.focus()}
               />
             </>
