@@ -65,6 +65,17 @@ describe("JobsResultsPagination", () => {
     render(<JobsResultsPagination pagination={jobsResultsPagination(1, 500)} filters={{ q: "Engineer", location: "London", industry: undefined }} selectedId={7} onGo={vi.fn()} />);
     expect(screen.getByRole("link", { name: "Page 2" }).getAttribute("href")).toBe("/jobs?q=Engineer&location=London&page=2&job=7");
   });
+
+  it("renders buttons for a client-rendered pager and calls onGo with the page", () => {
+    const onGo = vi.fn();
+    render(<JobsResultsPagination pagination={jobsResultsPagination(1, 500)} filters={filters} selectedId={null} onGo={onGo} linkMode="buttons" />);
+    const nav = screen.getByRole("navigation", { name: "Job results pages" });
+    expect(within(nav).queryAllByRole("link")).toHaveLength(0);
+    fireEvent.click(within(nav).getByRole("button", { name: "Next page" }));
+    expect(onGo).toHaveBeenCalledWith(2);
+    fireEvent.click(within(nav).getByRole("button", { name: "Page 3" }));
+    expect(onGo).toHaveBeenCalledWith(3);
+  });
 });
 
 describe("numbered /jobs pages", () => {

@@ -265,9 +265,9 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     ["Roncadelle (BS)", ["Roncadelle"]],
     ["Finland > Helsinki", ["Helsinki"]],
     ["Ireland > Lucan, Co. Dublin", ["Lucan, Co. Dublin"]],
-    ["Los Angeles HQ (OK)", ["Los Angeles"]],
-    ["New York Office (or)", ["New York"]],
-    ["Salt Lake City Office (or)", ["Salt Lake City"]],
+    ["Los Angeles HQ (OK)", ["Los Angeles HQ"]],
+    ["New York Office (or)", ["New York Office"]],
+    ["Salt Lake City Office (or)", ["Salt Lake City Office"]],
   ] as const)("normalizes the other live label shapes: %s", (raw, locations) => {
     expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
   });
@@ -306,8 +306,6 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
       "US (East Coast)",
       "Canada (West Coast/PT)",
       "Chicago (35 W. Wacker Dr.)",
-      "Los Angeles HQ (OK)",
-      "New York Office (or)",
     ];
     for (const raw of live) {
       for (const label of parseGreenhouseLocation(raw).locations) {
@@ -317,6 +315,19 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
         expect(label, raw).not.toMatch(/\)$/);
         expect(label, raw).not.toMatch(/\s(?:HQ|Office)$/i);
       }
+    }
+  });
+
+  it("leaves an unparenthesised office word as the board wrote it, never a fragment", () => {
+    for (const raw of [
+      "San Francisco HQ",
+      "Stockholm HQ",
+      "London - Office",
+      "New York Privy HQ",
+      "Singapore - Singapore Office",
+      "Office Location",
+    ]) {
+      expect(parseGreenhouseLocation(raw)).toEqual({ locations: [raw], workMode: "onsite" });
     }
   });
 
