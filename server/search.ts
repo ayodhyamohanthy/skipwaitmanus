@@ -811,6 +811,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     ...(locationResult ? { locationResult } : {}),
     ...typo,
     ...(offsetRequested ? { total: pageTotal, nextOffset: searchNextOffset(pageOffset, rankedJobs.length, pageTotal) } : {}),
+    ...(offsetRequested && effectiveLocation && pageLocalTotal !== undefined ? { locationTotal: pageLocalTotal } : {}),
   });
 }
 
