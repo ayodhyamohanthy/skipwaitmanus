@@ -85,3 +85,7 @@ A signed-out referrer opening their Inbox or a conversation link (from the Inbox
 first step of the referrer journey. Defaulting them into the seeker's personal-email/Google sign-in makes
 the locked work-email-only rule look broken at the exact moment they decide whether to continue. Growth
 loop L4.
+
+## Status
+
+- REFER-inbox-conversation-signin: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 2655 — 2026-12-19 — branch agent/queue/refer-inbox-conversation-signin
