@@ -26,6 +26,8 @@ import {
   jobsResultsPageOffset,
   jobsResultsPagination,
   readJobsResultsUrl,
+  splitLeadingRemote,
+  splitLeadingRemoteQuery,
 } from "./jobsResults";
 
 const job = {
@@ -368,5 +370,42 @@ describe("jobs results posting age (JOBS-newest-first, D-611)", () => {
 
   it("never shows a future date as a negative age", () => {
     expect(jobsResultsPostingAge("2026-12-20T12:00:00.000Z", now)).toBe("today");
+  });
+});
+
+describe("splitLeadingRemote (SEARCH-remote-prefix-query, D-772)", () => {
+  it.each([
+    ["remote data analyst", { query: "data analyst", location: "remote" }],
+    ["remote software engineer", { query: "software engineer", location: "remote" }],
+    ["remote jobs data analyst", { query: "data analyst", location: "remote" }],
+    ["remote roles data analyst", { query: "data analyst", location: "remote" }],
+    ["Remote data analyst", { query: "data analyst", location: "Remote" }],
+    ["  remote   data analyst ", { query: "data analyst", location: "remote" }],
+  ] as const)("splits %j", (query, expected) => {
+    expect(splitLeadingRemote(query)).toEqual(expected);
+  });
+
+  it.each(["remote", "remote jobs", "remote roles", "data analyst remote", "Remote roles", "data analyst", "  "])("leaves %j unchanged", query => {
+    expect(splitLeadingRemote(query)).toBeNull();
+  });
+
+  it("turns a leading remote into the Remote work mode when no place or work mode was chosen", () => {
+    const query = jobsResultsQuerySchema.parse({ q: "remote data analyst" });
+    const split = splitLeadingRemoteQuery(query);
+    expect(split).toMatchObject({ query: { q: "data analyst", workMode: "remote" }, splitQuery: "data analyst", splitWorkMode: "remote" });
+    expect(split.query.location).toBeUndefined();
+    expect(split.query).not.toHaveProperty("loc");
+    expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it("keeps an explicit work mode or place, and lets remote win over the connection default", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst", workMode: "hybrid" })).splitQuery).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst", location: "India" })).splitQuery).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst", loc: "India" })).splitQuery).toBeUndefined();
+    const defaulted = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst", location: "India", locDefault: "1" }));
+    expect(defaulted.splitQuery).toBe("data analyst");
+    expect(defaulted.query).toMatchObject({ q: "data analyst", workMode: "remote" });
+    expect(defaulted.query.location).toBeUndefined();
+    expect(defaulted.query).not.toHaveProperty("locDefault");
   });
 });

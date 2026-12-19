@@ -122,6 +122,8 @@ export const jobsResultsQuerySchema = z.strictObject({
   referrer: jobsResultsReferrerFilterSchema.optional(),
   industry: z.string().trim().max(80).optional().transform(value => value || undefined),
   sort: jobsResultsSortSchema.optional(),
+  /** D-514/D-772: `location` is only the connection's country default, never a place the seeker chose. */
+  locDefault: z.literal("1").optional(),
   /** D-773: "Search instead for …" — the typed words exactly, no company-name typo correction (like /api/search). */
   exact: z.literal("1").optional(),
   offset: z.union([
@@ -131,6 +133,46 @@ export const jobsResultsQuerySchema = z.strictObject({
 });
 export type JobsResultsQuery = z.infer<typeof jobsResultsQuerySchema>;
 export type JobsResultsFilters = Omit<JobsResultsQuery, "offset">;
+
+/** D-772: the job-search words a seeker adds after a leading "remote" ("remote jobs data analyst"). */
+const REMOTE_PREFIX_WORDS: ReadonlySet<string> = new Set(["jobs", "roles", "openings", "careers", "hiring", "vacancies", "positions"]);
+
+/**
+ * D-772: "remote data analyst", "remote jobs data analyst", "Remote software engineer" — a leading
+ * "remote" is the place Remote, not a required title word. Returns the remaining words and the typed
+ * place; null when the query does not start with "remote" followed by a role ("Remote roles" stays
+ * unchanged, and "remote" alone is left to the existing search).
+ */
+export function splitLeadingRemote(query: string): { query: string; location: string } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2 || tokens[0]?.toLowerCase() !== "remote") return null;
+  let rest = tokens.slice(1);
+  if (REMOTE_PREFIX_WORDS.has(rest[0]!.toLowerCase())) rest = rest.slice(1);
+  if (rest.length === 0) return null;
+  return { query: rest.join(" "), location: tokens[0]! };
+}
+
+/**
+ * D-772: the effective /jobs query for a leading "remote". Only when the seeker chose no work mode and
+ * no explicit place (a connection default, `locDefault=1`, does not count as a chosen place, D-514):
+ * the leading "remote" becomes the Remote work mode and the rest of the words the title search.
+ */
+export function splitLeadingRemoteQuery(query: JobsResultsQuery): {
+  query: JobsResultsQuery;
+  splitQuery?: string;
+  splitWorkMode?: "remote";
+} {
+  if (query.workMode !== undefined) return { query };
+  if ((query.location !== undefined || query.loc !== undefined) && query.locDefault !== "1") return { query };
+  const leading = splitLeadingRemote(query.q);
+  if (!leading) return { query };
+  const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+  return {
+    query: { ...rest, location: undefined, q: leading.query, workMode: "remote" },
+    splitQuery: leading.query,
+    splitWorkMode: "remote",
+  };
+}
 
 const applyUrlSchema = z.string().max(2_048).url().refine(value => {
   try {
@@ -210,6 +252,10 @@ export const jobsResultsResponseSchema = z.strictObject({
   locationTotal: countSchema.optional(),
   /** D-755/D-452 (8): the newest catalog source fetch time behind this list, ISO datetime; absent when none. */
   updatedAt: z.string().datetime().optional(),
+  /** D-772: the words actually searched when a leading "remote" was split into the Remote work mode. */
+  splitQuery: z.string().min(1).max(SEARCH_QUERY_MAX).optional(),
+  /** D-772: the work mode a leading "remote" set; absent when no split. */
+  splitWorkMode: z.literal("remote").optional(),
   /** D-773: the company name the results are for when a clear company-name typo was forgiven; absent when none. */
   correctedQuery: z.string().trim().min(1).max(160).optional(),
   facets: jobsResultsFacetsSchema,

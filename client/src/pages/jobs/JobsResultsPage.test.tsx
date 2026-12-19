@@ -368,3 +368,28 @@ describe("D-773: company-name typo correction", () => {
     expect(new URLSearchParams(window.location.search).has("exact")).toBe(false);
   });
 });
+
+describe("SEARCH-remote-prefix-query (D-772): a leading remote becomes the Remote work mode", () => {
+  it("applies the server's split to the query box, the Work mode filter and the URL", async () => {
+    window.history.replaceState(null, "", "/jobs?q=remote+data+analyst");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitQuery: "data analyst", splitWorkMode: "remote" }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("data analyst");
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("data analyst");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+  });
+
+  it("sends locDefault=1 when the location is only the connection's country default", async () => {
+    localStorage.setItem("skipwait:preferred-location", "India");
+    localStorage.setItem("skipwait:preferred-location-source", "network");
+    const fetchMock = respond();
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("locDefault=1"))).toBe(true));
+  });
+});
