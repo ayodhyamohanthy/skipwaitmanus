@@ -91,3 +91,7 @@ D-494 is a live owner-approved rule (PASSWORD_EVERYONE_ENABLED=true) whose "noth
 30 days" promise is not enforced in routing, and the one built enforcement (`REVERIFY_ENFORCE`) is switched
 off with no finishing row, invisible to both D-481 recounts because it is a string env switch. Finishing it
 closes the gap between the owner's rule, the routing supply count and the D-393 qa.
+
+## Status
+
+- REVERIFY-enforce-release: in progress — DeepSeek V4.1 Flash 1214 · c3d2 — 2026-12-19 — branch agent/queue/reverify-enforce-release
