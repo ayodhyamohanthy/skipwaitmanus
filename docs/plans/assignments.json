@@ -28216,6 +28216,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-740 CEO review (D-441, D-153, D-360, D-434, D-085): live 390 signed-out /explore (default location India) with https://stripe.com/jobs/search?gh_jid=8447237 pasted into the search box shows No matching jobs in India right now. Here are jobs in other locations. and Matching jobs in other locations People Support Associate (Talent Mobility) Stripe Bengaluru, although the role is in Bengaluru India; GET /api/search?q=<url>&loc=India&locationDetails=1&typos=1 returns kind job-link, no locationResult, jobs[0].locationMatch absent (same with loc=Bengaluru or loc=United States), while q=dev&loc=India&locationDetails=1 returns locationResult {location India, state matched} and jobs[0].locationMatch true. server/search.ts:376 calls jobHit(exact, snapshot.presentIds, false) (hardcoded locationDetails false) and the job-link branch returns at :431-440 without locationResult; the text branch passes locationDetails at :513, computes locationMatch in rankedSearchJobs (:122-145) and locationResult (:514-518); jobHit (:207-220) includes locationMatch only when locationDetails && row.locationMatch !== undefined; client/src/pages/explore/SearchJobList.tsx:34-45 LocatedJobs splits locationMatch === true and prints the No matching jobs in <place> line when none match; UniversalSearchResults.tsx:95 uses LocatedJobs when a location is set. Fix: in the job-link branch, when locationDetails is true and a location is set, compute the place match for the exact catalog job with loadJobPlaceResolver().matcher(location) as rankedSearchJobs does, pass the request locationDetails to jobHit, and include locationResult (matched/none/unavailable) as the text branch does; keep the legacy shape without locationDetails or a location; no schema, migration, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-apac-uganda.md",
+      "syncedTo": "D-741",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-apac-uganda",
+      "title": "Location filter resolves the region code APAC to a Ugandan town: Apac, Northern Region, Uganda (36 jobs) and bare region codes AMER 117, EMEA 38, NAMER 5, S.AMER 1 stay as labels — drop bare region codes in the parser and never resolve them to a gazetteer place (issue #1930)",
+      "lane": "jobs-1930-location-apac-uganda",
+      "branch": "agent/queue/jobs-1930-location-apac-uganda",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "docs/plans/JOBS-1930-location-apac-uganda.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-741 CEO review (issue #1930, D-625, D-632, D-726, D-628): live GET /api/jobs/results (36,905 jobs) shows the Location filter option Apac, Northern Region, Uganda (36 jobs); filtering by it returns 36 jobs whose stored locations contain APAC (19 [Bengaluru, APAC], 16 [APAC], 1 [Sydney, New South Wales, Australia, APAC], e.g. Supabase SecOps Engineer (New Zealand/Australia/Japan) with locations [APAC]). server/jobPlaces.ts folds APAC to apac and matches the gazetteer town Apac, Northern Region, Uganda; parseGreenhouseLocation keeps bare region codes APAC, AMER 117, EMEA 38, NAMER 5, S.AMER 1 as labels, and /api/search?q=dev returns raw AMER, APAC, Any, United States and Canada - Toronto labels. Fix: in parseGreenhouseLocation drop bare region codes (AMER, EMEA, NAMER, S.AMER, APAC, LATAM, case-insensitive) as labels that name no place; in server/jobPlaces.ts never resolve a bare region code to a gazetteer place so stored APAC rows stop showing Apac, Northern Region, Uganda while a title-case Apac still resolves to the town; red-first tests in server/jobSources/greenhouse.test.ts and server/jobPlaces.test.ts with the live strings; keep every existing fixture unchanged; live readback of /api/jobs/results facets and /api/search hits after deploy. Shares server/jobSources/greenhouse.ts and its test with the completed location rows; no open location PR. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
     }
   ]
 }
