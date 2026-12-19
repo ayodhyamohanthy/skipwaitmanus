@@ -41,3 +41,7 @@ referrer profile (D-030/D-057), so the natural next screen is the one a regular 
 - Red-first component test: the listed-company employee link resolves every signed-in work-email success to the
   referrer destination (or presents the verified-referrer next step on the page); live check after deploy at 1280/390
   that the link's `returnTo` is not the public page; captures at 1280 and 390; Gauge 8/8, Agent 4/4 (D-528).
+
+## Status
+
+- REFER-company-verify-return: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · d9b3 — 2026-12-19 — branch agent/queue/refer-company-verify-return
