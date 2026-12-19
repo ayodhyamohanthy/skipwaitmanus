@@ -27288,6 +27288,30 @@
       "note": "D-637 CEO review (money and funnel numbers; D-018, D-050, D-054, D-153): getReferralFlowHealth (server/db.ts:4551-4556) computes requestsClaimed = rows with any referrerId (personal-link/fast-track requests set referrerId at creation while pending, server/db.ts:3137; D-050 says unclaimed until the referrer acts; pass/lapse/step-back reset referrerId to null, :3485,4744,4769,4799,4956 so a real claim is dropped) and decisionsRecorded = status !== pending (counts withdrawn and closed/expired rows; a pass returns status to pending, shared/referral.ts:6). Panel labels are 'Requests claimed - A verified employee chose to review' and 'Decisions recorded - Approved or declined, factually recorded' (GoalAdminFlowHealth.tsx:76-77; GoalAdminOverview.tsx:108). Add pure server/flowHealthFunnel.ts buildFlowHealthFunnel: claimed = distinct non-sandbox requests with claim/approve/pass/decline transition or legacy approved/declined/intro_made/interview/offer status; decisions = distinct with approve/pass/decline transition or that legacy status; requestsCreated and waitingForCoverage unchanged; transitions for ids outside filtered requests ignored. In getReferralFlowHealth select request id and distinct (referralRequestId, action) transitions for those actions, call the builder; keep sandbox filter, admin-only no-store and DB-less zeros. Red-first server/flowHealthFunnel.test.ts; admin readback after deploy; no client, copy, API-shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-demo-test-billing-release.md",
+      "syncedTo": "D-641",
+      "status": "owner",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "QA-demo-test-billing-release",
+      "title": "Release demo test billing: flip DEMO_TEST_BILLING_ENABLED=true after the owner provisions the Chargebee TEST site secrets and webhook endpoint and the sandbox demo seeker buys, spends and refunds on the TEST site (D-393, D-481)",
+      "lane": "qa-demo-test-billing-release",
+      "branch": "agent/queue/qa-demo-test-billing-release",
+      "owns": [
+        "wrangler.jsonc",
+        "server/configContract.test.ts",
+        "docs/qa/demo-test-billing-release.md",
+        "docs/plans/QA-demo-test-billing-release.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "AGENTS.md"
+      ],
+      "note": "D-641 CEO review (D-481 focus: a switched-off feature with no finishing row; D-393, D-387 (4), D-619, D-079, D-042, D-055, D-219, D-540, D-434, D-085): DEMO_TEST_BILLING_ENABLED is built on main (server/demoTestBilling.ts runtime selection by identity, demo checkout/webhook/recovery paths, server/demoTestBilling.test.ts, server/demoTestBillingRoutes.test.ts, config contract at server/configContract.test.ts:172-173; QA-demo-test-billing done) but false in .env.example, absent from wrangler.jsonc vars, and no queue row or open PR flips it. The packet's owner actions are the only missing inputs: set the Chargebee TEST site API key and webhook secret as production secrets through the release-time secrets file path (OPS-deploy-secrets-file; QA_CHARGEBEE_TEST_API_KEY already exists as a repository secret, D-387 (4)); add the webhook endpoint the build names in the Chargebee TEST dashboard; turn DEMO_TEST_BILLING_ENABLED on after QA. Parked at owner with the release condition: owner provisions the TEST site secrets and webhook endpoint -> the row returns to todo for the sandbox QA on the deployed exact SHA (demo seeker buys one plan and one extra referral with test Visa 4012 8888 8888 1881 on the TEST site from skipwait.me, the grant lands, one paid referral is spent on a sandbox request to a real company, a refund settles, the subscription is cancelled; a real account's /plans still reads onSale:false; captures at 1280/390; 24 h Sentry watch) -> flip DEMO_TEST_BILLING_ENABLED: \"true\" in wrangler.jsonc vars only (.env.example stays false; false rollback), update the config pin, verify live. Every other off switch is deliberate or has a row: REFERRER_ACCEPT_REWARDS_ENABLED off for good (D-055), PASS_SALES_ENABLED off (D-219), REFERRER_PURCHASES_ENABLED unimplemented/unsold (D-219 (7)), SKIPPIE_PURCHASE_ENABLED off (D-540), CREDIT_PACKS_ON_SALE false (D-219), COMPANY_RESPONSE_SIGNAL_ENABLED deliberately not registered (D-619), PROMO_GRANTS_ENABLED off until the #35 rebuild (D-079), ENABLE_ADMIN_BOOTSTRAP off by design, and the remaining off switches have their own release rows. No price, plan, legal, login, identity or dependency change; never a real card, never the live site for a demo TEST checkout, never a TEST checkout for a real account."
+    },
+    {
       "id": "AUTH-reset-link-preflight",
       "title": "P0: /reset-password preflights the retired /api/auth/password/reset/verify route (live 404), so every valid reset link reads \"This link has expired or was already used\" before the person types anything (issue #3458)",
       "row": "ROADMAP",
