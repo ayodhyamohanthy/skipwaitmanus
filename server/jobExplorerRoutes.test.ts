@@ -210,6 +210,16 @@ describe("GET /api/jobs/results", () => {
     expect(results).toHaveBeenCalledExactlyOnceWith({ q: "dev", loc: "India", sort: "relevant", offset: 0 });
   });
 
+  it("D-755/D-452 (8): passes the list-level updatedAt through the strict response and refuses a malformed one", async () => {
+    const timed: JobsResultsResponse = { ...resultsBody, updatedAt: "2026-12-19T14:40:00.000Z" };
+    const test = resultsApp({ store: fullStore({ results: async () => timed }) });
+    const response = await request(test.app).get("/api/jobs/results");
+    expect(response.status).toBe(200);
+    expect(response.body.updatedAt).toBe("2026-12-19T14:40:00.000Z");
+    const bad = resultsApp({ store: fullStore({ results: async () => ({ ...resultsBody, updatedAt: "yesterday" }) }) });
+    expect((await request(bad.app).get("/api/jobs/results")).status).toBe(500);
+  });
+
   it("rejects a locationTotal larger than total as an invalid response (D-441, D-728)", async () => {
     const bad = { ...resultsBody, locationTotal: 2 };
     const test = resultsApp({ store: fullStore({ results: async () => bad }) });

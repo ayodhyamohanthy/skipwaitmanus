@@ -14,7 +14,7 @@ import { ALERTS_DIGEST_ENABLED } from "@shared/seekerJobAlerts";
 import { SaveSearchAlertButton } from "./SaveSearchAlertButton";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { WALL_JOB_MARKER_TEXT, wallJobAskHref } from "@shared/wallJobMarker";
-import { JobList, LocatedJobs } from "./SearchJobList";
+import { JobList, ListUpdatedLine, LocatedJobs } from "./SearchJobList";
 import { SearchJobsPaged } from "./SearchJobsPaged";
 
 const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
@@ -100,6 +100,7 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
     <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">
       {jobLink ? <JobLinkCard link={jobLink} onOpen={askFor} marked={markers.has(jobLink.url)} /> : null}
       {alert}
+      {!jobLink && jobs.length > 0 && !paged ? <ListUpdatedLine updatedAt={state.updatedAt} /> : null}
       {named ? (
         <>
           {own.length > 0 ? <LocatedJobs jobs={own} label={`Jobs at ${named.name}`} location={rankedLocation} markers={markers} onOpenJobLink={askFor} /> : null}
