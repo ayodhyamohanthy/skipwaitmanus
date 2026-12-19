@@ -28817,6 +28817,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "Packet docs/plans/P0-jobs-results-remote-503.md. Live 19 Dec 2026 (web/API 65f91bf0f): GET /api/jobs/results?location=India&workMode=remote&offset=0 answers 503 (the Remote roles preset now opens /jobs?workMode=remote, which with the India default requests this URL and shows 'We could not load the job results'); the same for location=Remote&workMode=remote, location=Bengaluru&workMode=remote, workMode=remote&level=2&function=Marketing and company=paytm&workMode=remote&level=2&function=Marketing; offset=50 answers 200 with total 38/1 and the locations facet for the Paytm query lists 23 India places each count 1 while total is 1. One Paytm remote level 2 Marketing catalog job has 23 locations, over the 20-location cap in jobsResultsJobSchema/catalogJobSchema, so pageRow fails the Zod parse and the route returns 503. Fix: clamp locations to 20 at the sync boundary and normalize existing rows, make the page parse resilient, add a red-first regression test, verify live 200 and /jobs?workMode=remote at 390/1280. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "SEARCH-board-job-link",
+      "title": "A pasted Greenhouse job link finds its catalog job in the one search box: look up the open catalog job by (provider, boardToken, externalId) and fix the job-link no-match line",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-board-job-link.md",
+      "tier": 2,
+      "syncedTo": "D-762",
+      "lane": "search-board-job-link",
+      "branch": "agent/queue/search-board-job-link",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobLinkCatalogLookup.ts",
+        "server/jobLinkCatalogLookup.test.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "docs/plans/SEARCH-board-job-link.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet docs/plans/SEARCH-board-job-link.md. Live 19 Dec 2026 (web/API 7a3c6408f): GET /api/search?q=https://boards.greenhouse.io/stripe/jobs/8467511 answers kind job-link with companies [], jobLink null, jobs [] and catalogState ok, and /explore shows \"No matching companies yet\" plus \"Paste a https://boards.greenhouse.io/stripe/jobs/8467511 job link to request a referral\"; the catalog holds that job (id 491182, externalId 8467511, applyUrl https://stripe.com/jobs/search?gh_jid=8467511, source greenhouse boardToken stripe) and POST /api/job-link/preview with the same URL answers catalogListed true. The same gap hits https://boards.greenhouse.io/spacex/jobs/8994268002 and https://job-boards.greenhouse.io/spacex/jobs/8994268002 (jobs 0) while the stored spelling with ?gh_jid= answers jobs 1. Cause: findCatalogJobByApplyUrl matches only the canonical apply URL (query string and host kept) and readJobPostingFromPage cannot read the board page because Greenhouse redirects cross-site to the company own site and permittedCareerRead follows only same-site redirects; the preview route already resolves it via createJobLinkCatalogLookup by (provider, boardToken, externalId). Fix: use that lookup in server/search.ts job-link path before the posting read, keep the exact applyUrl match first and forbidden hosts unread, fix the job-link no-match line to carry the link to /ask?jobUrl=..., add red-first tests and 1280/390 captures. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
