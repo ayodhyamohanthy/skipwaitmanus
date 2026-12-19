@@ -29089,6 +29089,38 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-771 CEO review (D-503, D-765, D-770, D-758, D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main 106450a5e (API 65f91bf0f), GET /api/jobs/results?q=stripe%20careers answers total 0; ?q=stripe%20jobs 0; ?q=google%20careers 0; ?q=amazon%20jobs 0; ?q=microsoft%20careers 0; ?q=openai%20careers 0; ?q=stripe answers total 725; ?q=openai 909; ?q=amazon 5; ?q=microsoft 7; ?q=google 4; GET /jobs?q=stripe%20careers renders 0 jobs match this search and No jobs match this search. Code: server/jobExplorerStore.ts:111-122 companyNameSearchSql matches the whole trimmed query against c.name; :152-164 titleSearchPredicate and :197-221 predicates match every word against title, snippet, company and locations, so careers matches nothing; server/locationSearch.ts:61 JOB_SEARCH_WORDS exists for the D-758 split guard and is never used for company matching; client/src/pages/jobs/JobsResultsFilters.tsx:249-251 submits q as typed; client/src/pages/jobs/JobsResultsPage.tsx:149 is the empty state. D-765 (SEARCH-company-careers-query, in progress, PR #3701) owns server/search.ts, server/companySearch.ts and client/src/pages/Explore.tsx for /explore; JOBS-inline-place-query (D-770, todo) is the inline-place split on /jobs; no open row or PR covers company-search words on /jobs. In server/jobExplorerStore.ts, when the whole q names no company and no job title, try the query with a company-search word removed — a trailing careers, jobs, openings, hiring, vacancies, positions (the same JOB_SEARCH_WORDS list from D-758/D-765) or a leading jobs at/careers at — and when the remaining words name a company (companyNameSearchSql), search those words so the company own jobs lead (companyFirst), newest first; keep the whole-query match first, never strip when the whole query already names a company or a job title, never strip a word that is part of a company own name, and keep Remote roles (D-758), the inline-place split (D-770) and every filter, sort, page and facet unchanged; reuse the D-765 helper (stripCompanySearchWord in server/companySearch.ts) if it has landed, otherwise keep the word list local and note it for the merge. Red-first tests in server/jobExplorerStore.test.ts and server/jobExplorerRoutes.test.ts; keep every existing fixture unchanged. Shares server/jobExplorerStore.ts and server/jobExplorerRoutes.ts with the todo JOBS-inline-place-query and EXPLORE-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "SEARCH-remote-prefix-query",
+      "title": "A leading \"remote\" in the one search box and on /jobs finds the remote jobs: \"remote data analyst\" answers 0 jobs while 10 remote data analyst jobs exist",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-remote-prefix-query.md",
+      "tier": 2,
+      "lane": "search-remote-prefix-query",
+      "branch": "agent/queue/search-remote-prefix-query",
+      "status": "todo",
+      "syncedTo": "D-772",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/jobs/jobsResultsClient.ts",
+        "docs/plans/SEARCH-remote-prefix-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-772 CEO review (D-503, D-441, D-514, D-758, D-759, D-765, D-770, D-771, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 3d23f29a9, API 65f91bf0f): GET /api/search?q=remote%20data%20analyst&offset=0 answers kind job-title, jobs [], total 0, nextOffset null; ?q=data%20analyst&loc=Remote&locationDetails=1 answers 20 jobs with locationResult {location: Remote, state: matched}; GET /api/jobs/results?q=data%20analyst&workMode=remote answers total 10; ?q=remote%20software%20engineer&offset=0 answers total 11 (only titles containing Remote); ?q=software%20engineer&workMode=remote answers total 475; ?q=remote%20jobs%20data%20analyst&offset=0 answers total 0; ?q=remote%20data%20analyst&loc=India&locationDetails=1&locDefault=1 answers 0 jobs with locationResult {location: India, state: none}; GET /api/jobs/results?q=remote%20data%20analyst answers total 0; ?q=data%20analyst&offset=0 answers total 103. Cause: server/search.ts:620-660 calls splitTrailingLocation (trailing places only) and searches the query as typed, so a leading remote is a required title term in rankJobTitleWithSynonyms; server/locationSearch.ts:64-69 splits only a trailing place; server/jobExplorerStore.ts:152-164,197-221 matches every word of q against title, snippet, company and locations; server/jobExplorerRoutes.ts:35 parses q as sent; shared/jobsResults.ts:274 keeps workMode a separate filter. Fix: in server/search.ts text branch, when the query starts with remote followed by more words and no explicit location (or only the connection default, locDefault=1), treat remote as the place and search the remaining words with the remote location (strip a following job-search word: remote jobs data analyst to data analyst); in server/jobExplorerStore.ts/server/jobExplorerRoutes.ts/shared/jobsResults.ts do the same for /api/jobs/results with the existing workMode=remote filter and additive splitQuery/splitWorkMode response fields; the client shows the split place/filter and URL; an explicit location or work mode the seeker chose wins; a company named Remote still matches whole; Remote roles (D-758) stays unchanged; red-first tests in server/search.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, shared/jobsResults.test.ts, client/src/pages/explore/universalSearch.test.tsx, client/src/pages/explore.test.tsx, client/src/pages/jobs/JobsResultsPage.test.tsx; 1280/390 captures in design/goal-ui/captures/search-remote-prefix-query/. Shares server/search.ts with the done D-765 row and server/jobExplorerStore.ts, server/jobExplorerRoutes.ts, shared/jobsResults.ts, client/src/pages/jobs/JobsResultsPage.tsx with the todo JOBS-inline-place-query and JOBS-company-careers-query rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
