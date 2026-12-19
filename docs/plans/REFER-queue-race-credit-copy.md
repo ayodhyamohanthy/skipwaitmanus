@@ -74,4 +74,4 @@ keeps the queue in view.
 
 ## Status
 
-- REFER-queue-race-credit-copy: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 8260 — 2026-12-19 — branch agent/queue/refer-queue-race-credit-copy
+- REFER-queue-race-credit-copy: done — 4406e84d6 — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 8260 — 2026-12-19 — branch agent/queue/refer-queue-race-credit-copy

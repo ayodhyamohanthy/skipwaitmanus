@@ -27230,7 +27230,7 @@
       "tier": 2,
       "lane": "refer-queue-race-credit-copy",
       "branch": "agent/queue/refer-queue-race-credit-copy",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-638",
       "dependsOn": [],
       "epic": "ROADMAP",
