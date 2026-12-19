@@ -29622,8 +29622,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-baseline-active-reverify.md",
-      "syncedTo": "D-794",
-      "status": "todo",
+      "syncedTo": "D-796",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
