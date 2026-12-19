@@ -85,3 +85,4 @@ identity, a missing secret or an unmapped TEST event fails closed and alerts.
 ## Status
 
 - QA-demo-test-billing-release: registered — DeepSeek V4.1 Flash 1214 — 2026-12-19 — CEO review (D-641); parked at owner for the TEST site secrets and webhook endpoint; sandbox QA and flip pending.
+- QA-demo-test-billing-release: build dependency QA-demo-test-billing-parts built — DeepSeek · 15b5 — 2026-12-19 — TEST webhook, ledger marking, TEST recovery and report exclusions are in its pull request; the owner QA above runs after that row lands on main.
