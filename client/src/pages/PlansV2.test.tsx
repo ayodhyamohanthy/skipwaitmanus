@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { planCatalogResponse } from "@shared/billingCatalog";
 import { BAND_LEVELS, LEVEL_DISPLAY_NAME, PLAN_FAMILY } from "@shared/planFamily";
 import PlansV2 from "./PlansV2";
 import PlansV2Connected from "./PlansV2Connected";
@@ -211,6 +212,23 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     expect(screen.queryByRole("region", { name: "Beta early bird offer" })).toBeNull();
     expect(document.body.textContent).not.toMatch(/early bird|most popular/i);
     expect(screen.getByRole("region", { name: "Mid to Senior" }).getAttribute("data-featured")).toBe("true");
+  });
+
+  it.each([
+    { region: "IN" as const, param: "USD", price: "₹229", other: "$4.49" },
+    { region: "INTL" as const, param: "INR", price: "$4.49", other: "₹229" },
+  ])("uses the server's $region price book and ignores ?currency=$param (D-122)", async ({ region, param, price, other }) => {
+    const catalog = planCatalogResponse({ region, available: () => false, usdRecurringConfirmed: false, sessionsStaffed: false, indiaGstRegistered: false });
+    vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL) => new Response(
+      JSON.stringify(String(url) === "/api/plans/catalog" ? catalog : offer),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    )));
+    window.history.pushState({}, "", `/plans?currency=${param}`);
+    renderConnected();
+    await waitFor(() => expect(screen.getByRole("region", { name: "Early to Mid" }).textContent).toContain(price));
+    expect(screen.getByRole("region", { name: "Early to Mid" }).textContent).not.toContain(other);
+    expect(screen.queryByRole("tablist", { name: "Currency" })).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
   });
 });
 
