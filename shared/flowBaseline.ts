@@ -175,10 +175,12 @@ export type CoverageGapRequest = { companyDomain: string; status: string; referr
  */
 export function computeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = 12): CoverageGap[] {
   const coverage = countVerifiedCoverageByDomain(referrers, operatorDomains);
+  const operator = new Set(operatorDomains.map(domain => domain.trim().toLowerCase()).filter(Boolean));
   const waitingByCompany = new Map<string, number>();
   for (const request of requests) {
     if (request.status !== "pending" || request.referrerId) continue;
     const domain = request.companyDomain.trim().toLowerCase();
+    if (operator.has(domain)) continue;
     waitingByCompany.set(domain, (waitingByCompany.get(domain) ?? 0) + 1);
   }
   return Array.from(waitingByCompany.entries())

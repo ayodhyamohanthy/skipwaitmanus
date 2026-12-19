@@ -48,6 +48,7 @@ export type BuildFlowBaselineOptions = { nowMs?: number; windowDays?: number; op
 export async function buildFlowBaseline(source: FlowBaselineSource, options: BuildFlowBaselineOptions = {}): Promise<FlowBaseline> {
   const nowMs = options.nowMs ?? Date.now();
   const operator = options.operatorDomains ?? operatorDomains();
+  const operatorSet = new Set(operator.map(domain => domain.trim().toLowerCase()).filter(Boolean));
   const weeks = baselineWeekStarts(nowMs, options.windowDays ?? BASELINE_WINDOW_DAYS);
   if (weeks.length === 0) return emptyFlowBaseline(nowMs, operator);
   const windowStartMs = nowMs - (weeks.length * WEEK_MS);
@@ -83,8 +84,9 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     createdById.set(request.id, toMs(request.createdAt));
     const domain = request.companyDomain.trim().toLowerCase();
     // Waiting demand is current state, not a weekly outcome: a pending unassigned
-    // request counts regardless of the week it was created (D-174/D-624).
-    if (request.status === "pending" && request.referrerId === null) {
+    // request counts regardless of the week it was created (D-174/D-624), except
+    // operator domains, which are not external market demand (D-704).
+    if (request.status === "pending" && request.referrerId === null && !operatorSet.has(domain)) {
       const demand = waitingByDomain.get(domain) ?? { waiting: 0, oldestMs: toMs(request.createdAt) };
       demand.waiting += 1;
       demand.oldestMs = Math.min(demand.oldestMs, toMs(request.createdAt));
