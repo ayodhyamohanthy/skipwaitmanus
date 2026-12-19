@@ -45,7 +45,7 @@ Status: registered by the D-619 CEO review (focus: the D-481 final-version list)
 ## 4. `ADMIN-skippy-release` (Tier 1)
 
 - **Build:** D-136/D-143 admin Skippy step 1 (read-only chat and read tools) and step 4 (low-risk approval cards) on main (#442, #451); `/admin/skippie` and `/api/admin/skippie/ask|cards/:id/decision` answer 404 while off.
-- **Switch:** `SKIPPIE_ADMIN_ENABLED` is unset in `wrangler.jsonc` vars (off); `src/worker.ts` already forwards it.
+- **Switch:** flipped to `SKIPPIE_ADMIN_ENABLED: "true"` in `wrangler.jsonc` vars by this row (rollback: false or removed; `.env.example` stays blank; `src/worker.ts` already forwards it; `SKIPPIE_PURCHASE_ENABLED` stays absent/off).
 - **Prove before the flip (D-393 sandbox as admin at 1280/390):**
   - The admin-only chat answers from real read tools (Sentry issues, money-check findings, deploy/health, job runs, parked payments); no tool outside the read list; text in tool output cannot trigger a tool; the daily cap is enforced; names and emails are hidden by default; an audit row is written per question and answer.
   - Low-risk card decisions are one-use, expire, refuse a non-admin and write an audit row; there is no money card or purchase (`SKIPPIE_PURCHASE_ENABLED` stays off).
