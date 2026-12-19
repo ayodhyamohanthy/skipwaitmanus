@@ -27525,6 +27525,38 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-709 CEO review (growth funnel, D-434/D-153/D-494): live signed-out GET https://skipwait.me/ shows Fair rules 6, Give a referral 5, How it goes 4, I can refer at my company 2, Sign in 2, Create a free account 0, New here 0; the header's only account control is Sign in (client/src/pages/goal/home/GlobalLandingHero.tsx:82) and the hero helper row (:215) carries only LandingReferrerLink (:88-93); GoalSeekerEmailCode.tsx:131 drops the help sentence when compact, which GoalSeekerForm.tsx:106,135 renders on the phone layout; shared/landingContent.ts:314,407 and the es/pt-BR twins (:159) hold referrerLink. Add createAccountLink (New here? Create a free account, with es and pt-BR equivalents) to all three locales; add LandingCreateAccountLink beside LandingReferrerLink in the hero helper row pointing at /sign-in (one signup flow, header unchanged, plain accessible link); keep the short New here? This creates your free account. sentence on the compact phone layout; pin the door, the phone line and all three locale strings red-first in globalLanding.test.tsx, signInGoal.test.tsx and the landingContent tests; 1280/390 captures for en/es/pt-BR landing and phone sign-in with Gauge: and Human: lines; live readback after deploy. Reference branch landing-signup-door (75b909ee0) is not landable under D-166 (wrong branch shape and no PR); do not push to it. No server, route, API, schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/COMPANY-response-review-action.md",
+      "syncedTo": "D-712",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "COMPANY-response-review-action",
+      "title": "Company reply signal, answer-time context and D-018 decision latency miss the review acceptance action: count a claimed-review approval as a decision beside approve and pass",
+      "lane": "company-response-review-action",
+      "branch": "agent/queue/company-response-review-action",
+      "owns": [
+        "shared/referral.ts",
+        "server/flowBaseline.ts",
+        "server/flowBaselineSource.ts",
+        "server/flowBaseline.test.ts",
+        "server/companyResponseTime.ts",
+        "server/companyResponseTime.test.ts",
+        "server/companyResponseTimeSource.ts",
+        "server/companyResponseTimeSource.test.ts",
+        "server/companyReplySignal.ts",
+        "server/companyReplySignal.test.ts",
+        "server/companyResponseSignal.ts",
+        "server/companyResponseSignal.fixture.test.ts",
+        "server/companyResponseSignalRoute.test.ts",
+        "docs/plans/SEEKER-wait-expectation.md",
+        "docs/plans/COMPANY-response-review-action.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-712 CEO review (money and funnel numbers, D-018, D-438, D-556, D-434, D-085): a claimed review approved by reviewReferralRequest (server/db.ts:5348,5385; POST /api/company-referrals/:requestId/review called from GoalReferrer.tsx:392) writes action review with toStatus approved, and db.ts:5256-5260 already calls pending -> approved by approve or review an acceptance; but flowBaseline.ts:24 DECISION_ACTIONS is [approve, pass] (decisionLatency), companyResponseTime.ts:90 and companyResponseTimeSource.ts:118,184,237 filter approve/pass (D-438 answer time released D-700), companyReplySignal.ts:17 COMPANY_REPLY_SIGNAL_DECISION_ACTIONS is [approve, pass] (live D-556 reply signal) and companyResponseSignal.ts:22 filters approve/pass. Fixture on main 7d9da6651: three review approvals give company state insufficient and admin answered sampleSize 0 where three approve give shown 24h and sampleSize 3; baseline review latency sampleSize 0 where approve gives 1. Add shared REFERRAL_DECISION_ACTIONS = [approve, review, pass] in shared/referral.ts and use it in those four surfaces; correct flowBaselineSource.ts:46 and docs/plans/SEEKER-wait-expectation.md:37,52,155; update tests that pin review ignored (companyResponseTime.test.ts:103, companyResponseTimeSource.test.ts:128-138, companyReplySignal.test.ts:61-66) red-first and add flowBaseline/companyResponseSignal review cases. No schema, migration, route, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity or privacy change."
     }
   ]
 }
