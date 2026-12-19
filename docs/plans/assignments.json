@@ -28274,7 +28274,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-country-region.md",
       "syncedTo": "D-743",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
