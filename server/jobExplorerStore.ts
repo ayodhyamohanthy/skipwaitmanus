@@ -633,7 +633,8 @@ async function readJobResults(
     jobs, total: aggregates.total,
     ...(aggregates.locationTotal === undefined ? {} : { locationTotal: aggregates.locationTotal }),
     ...(aggregates.updatedAt === undefined ? {} : { updatedAt: aggregates.updatedAt }),
-    ...(split.splitQuery === undefined ? {} : { splitQuery: split.splitQuery, splitWorkMode: split.splitWorkMode }),
+    ...(split.splitWorkMode === undefined ? {} : { splitWorkMode: split.splitWorkMode }),
+    ...(split.splitQuery === undefined ? {} : { splitQuery: split.splitQuery }),
     ...(split.splitLocation === undefined ? {} : { splitLocation: split.splitLocation }),
     facets: aggregates.facets, nextOffset,
   });
@@ -689,7 +690,8 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         const correctedResponse = await readJobResults(snapshot, correctedQuery, now, places, facetCache);
         return jobsResultsResponseSchema.parse({
           ...correctedResponse,
-          ...(splitValues.splitQuery === undefined ? {} : { splitQuery: splitValues.splitQuery, splitWorkMode: splitValues.splitWorkMode }),
+          ...(splitValues.splitWorkMode === undefined ? {} : { splitWorkMode: splitValues.splitWorkMode }),
+          ...(splitValues.splitQuery === undefined ? {} : { splitQuery: splitValues.splitQuery }),
           ...(splitValues.splitLocation === undefined ? {} : { splitLocation: splitValues.splitLocation }),
           correctedQuery: corrected,
         });
