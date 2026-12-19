@@ -90,3 +90,4 @@ Owns: `functions/api/[[path]].ts`, `server/edgeJobsCache.test.ts`,
 - 19 Dec 2026: registered by CEO review D-751 (Claude Code · 8972) under D-200; docs-only
   carrier. The fixes already sit on the three open PRs; this row is their queue order,
   landing and live proof.
+- PERF-jobs-cold: in progress — DeepSeek V4.1 Flash 1214 · b0f0 — 2026-12-19 — branch agent/queue/perf-jobs-cold. Cherry-picked the three pushed PERF-jobs-cold commits (company jobs single fetch, notification badge after first paint, edge cache for the default jobs first page) onto the queue branch from current main; the unrelated FLOW-data-quality and MONEY-check-housekeeping commits that sat under the old PR branches are not carried.
