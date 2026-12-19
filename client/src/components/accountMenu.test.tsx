@@ -18,13 +18,16 @@ vi.mock("@/_core/auth", () => ({
 const ACCESS_PATH = "/api/company-referrals/access";
 // SKIPPY-surface (D-540): the seeker assistant entry shows only when the server reports access.
 const SKIPPY_ACCESS_PATH = "/api/skippie/access";
+// FIRSTVISIT-inbox-alerts: the employer dashboard entry shows only when the account has an employer account.
+const EMPLOYER_ACCOUNT_PATH = "/api/employer/account";
 const VERIFIED = { status: 200, body: { verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" } };
 const UNVERIFIED = { status: 200, body: { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } };
 let accessReply: { status: number; body: unknown };
 let skippyReply: { status: number; body: unknown };
+let employerReply: { status: number; body: unknown };
 const fetchMock = vi.fn(async (url: string) => {
   const target = String(url);
-  const reply = target === ACCESS_PATH ? accessReply : target === SKIPPY_ACCESS_PATH ? skippyReply : { status: 200, body: { notifications: [] } };
+  const reply = target === ACCESS_PATH ? accessReply : target === SKIPPY_ACCESS_PATH ? skippyReply : target === EMPLOYER_ACCOUNT_PATH ? employerReply : { status: 200, body: { notifications: [] } };
   return { ok: reply.status < 400, status: reply.status, json: async () => reply.body };
 });
 const accessCalls = () => fetchMock.mock.calls.filter(([url]) => String(url) === ACCESS_PATH).length;
@@ -48,7 +51,7 @@ async function openMenuAndSettle() {
 }
 
 describe("AccountMenu", () => {
-  beforeEach(() => { accessReply = UNVERIFIED; skippyReply = { status: 200, body: { available: false } }; fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });
+  beforeEach(() => { accessReply = UNVERIFIED; skippyReply = { status: 200, body: { available: false } }; employerReply = { status: 200, body: { account: null } }; fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); signOut.mockReset(); signOut.mockResolvedValue(undefined); localStorage.clear(); sessionStorage.clear(); authUser.imageUrl = "https://images.example.test/avery.png"; authUser.workEmailOnSession = false; window.history.replaceState({}, "", "/"); });
 
   it("uses the signed-in profile image as the compact menu trigger", () => {
@@ -72,18 +75,34 @@ describe("AccountMenu", () => {
     expect(window.location.pathname).toBe("/settings");
   });
 
-  it("routes My requests and Internal openings from the profile menu", async () => {
+  it("routes My requests from the profile menu", async () => {
     renderMenu();
     openMenu();
     fireEvent.click(await screen.findByRole("menuitem", { name: "My requests" }));
     expect(window.location.pathname).toBe("/requests");
   });
 
-  it("routes Internal openings to the employee-shared wall from the profile menu", async () => {
+  it("routes Internal openings to the employee-shared wall for a server-verified referrer", async () => {
+    accessReply = VERIFIED;
     renderMenu();
     openMenu();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Internal openings" }));
     expect(window.location.pathname).toBe("/wall");
+  });
+
+  it("keeps Internal openings and Employer dashboard hidden for an ordinary account (D-153 zero dead links)", async () => {
+    renderMenu();
+    await openMenuAndSettle();
+    expect(screen.queryByRole("menuitem", { name: "Internal openings" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Employer dashboard" })).toBeNull();
+  });
+
+  it("shows Employer dashboard only when the account has an employer account, and opens /employer", async () => {
+    employerReply = { status: 200, body: { account: { id: 3, companyName: "Acme", billingEmail: "avery@example.com", credits: 0, budgetMonthlyUsdCents: 0 } } };
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Employer dashboard" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/employer"));
   });
 
   it("shows My Company Inbox and My impact for a Google sign-in whose work email the server verified by code (D-019)", async () => {

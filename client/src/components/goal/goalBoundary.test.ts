@@ -78,6 +78,9 @@ MOVED_SURFACES.add("pages/jobs/JobDescription.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsFacts.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsFilters.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsList.tsx");
+// JOBS-numbered-pages (D-612): numbered /jobs page links, new and goal-native (GoalButton and goal tokens only),
+// mounted only by the moved JobsResultsPage.
+MOVED_SURFACES.add("pages/jobs/JobsResultsPagination.tsx");
 // D-423: new goal-native additions list, mounted only by the goal admin overview while admission is on.
 MOVED_SURFACES.add("components/admin/DiscoveredCompaniesView.tsx");
 // D-456 REFER-packet: new goal-styled component mounted only by the moved referrer conversation.
