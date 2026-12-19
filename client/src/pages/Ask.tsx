@@ -237,6 +237,15 @@ function AskFields({ composer, company, companies, getToken }: { composer: AskCo
         {!composer.url.trim() ? <GoalPasteButton label="Paste job link" className="-mt-2" onPaste={text => composer.onUrlChange(text, true)} /> : null}
         {/* D-094 item 2 (switch off): what the posting says, under its link. */}
         <JobLinkFromPosting url={composer.url} company={linkCompany} companies={companies} />
+        {/* D-781: an unreadable link keeps the typed reasons while the seeker chooses a company and role. */}
+        {composer.chooseCompany ? (
+          <div className="grid gap-1">
+            <GoalButton type="button" variant="outline" size="sm" touch="large" className="justify-self-start" onClick={composer.chooseCompany}>
+              Choose a company and role
+            </GoalButton>
+            <p className="text-pretty text-g-meta text-g-ink-3">Your reasons are kept while you choose.</p>
+          </div>
+        ) : null}
         {composer.postSelection ? (
           <p className="text-pretty text-g-meta text-g-ink-3">The employee who posted this role sees your ask first, for 48 hours. After that, other verified referrers at the company can pick it up.</p>
         ) : null}

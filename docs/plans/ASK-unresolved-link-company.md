@@ -50,3 +50,4 @@ Owns: `client/src/pages/explore/findModel.ts`, `client/src/pages/explore/findMod
 ## Status
 
 - 20 Dec 2026: registered by CEO review D-781 under D-200; docs-only carrier.
+- ASK-unresolved-link-company: done — Claude Code · ec9f — 2026-12-20 — branch `agent/queue/ask-unresolved-link-company` — code `ac6a2f64b`; 39 Vitest files / 379 tests, `pnpm check`, design-token audit, deploy-trigger check and `pnpm build` pass; 1280/390 captures in `design/goal-ui/captures/ask-unresolved-link-company/` (6 images, 0 overflow, 0 page errors, 0 unmocked routes); live readback pending after deploy.
