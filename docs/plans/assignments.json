@@ -27223,6 +27223,30 @@
       "note": "D-635 CEO review (D-434/D-443): live POST /api/company-referrals/1/progress with {\"status\":\"interview\"} and a well-formed swa_ grant bearer answers 401 Sign in to record private referral progress while POST /api/agent/v1/requests/1/progress answers 404 and GET /api/agent/v1/requests answers 401 This agent key is not valid; referralProgressUpdateStatuses is intro_made/interview/offer/closed (shared/referral.ts:23); the person route is session-only (server/privateReferralRoutes.ts:1862); updateReferralProgress authorizes accepted participants, uses the idempotent progress:<userId>:<status> operation key, later-milestone order and notification (server/db.ts:5381); requestView exposes status but no progress route. Add POST /api/agent/v1/requests/:requestId/progress behind the existing switch and agentGuard, requiring the existing send scope and validating requestId/status/referenceId with the shared helpers, same block check, calling the same updateReferralProgress via a recordProgress dep in server/seekerAgentDeps.ts; 200 { progress: { status, revision, replayed, changed } }, 400 plain messages, 403/409 store refusal with currentState, 503 unavailable, one agent.progress audit event with request id and status only; llms.txt and its pinned test updated; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-job-alerts.md",
+      "syncedTo": "D-640",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-job-alerts",
+      "title": "An agent acting for a seeker cannot save or manage job-search alerts: the saved job search routes are session-only and the agent API has no alert route (D-443)",
+      "lane": "agent-act-job-alerts",
+      "branch": "agent/queue/agent-act-job-alerts",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentAlerts.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-job-alerts.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-640 CEO review (D-434/D-443): live GET/POST/PATCH/DELETE /api/seeker-job-alerts with a well-formed swa_ grant bearer answer 401 Sign in to view/save/change/remove saved job searches while GET/POST /api/agent/v1/job-alerts answer 404 and MCP list_my_alerts lists only watched-company alerts; ALERTS_DIGEST_ENABLED is true (shared/seekerJobAlerts.ts:7); savedJobAlertInputSchema is strict with query 2-120, nullable location/workMode/companySlug and UUID idempotencyKey (:24-27); person routes are session-only (server/seekerJobAlertsRoutes.ts:131,143,158,175) behind a 404 gate (:67-79); store create locks canonical person, replays idempotencyKey through seeker_job_alert.request, rejects duplicate search and saved-search cap with plain 400 messages, and setPaused/remove scope to the owner canonical person with 404 otherwise (server/seekerJobAlertsStore.ts:145-148,171,247,262); errors SeekerJobAlertsStoreError with status and plain message (:23-45). Add GET /api/agent/v1/job-alerts (any live grant, own alerts newest first, savedJobAlertListResponseSchema), POST /api/agent/v1/job-alerts (existing draft scope, savedJobAlertInputSchema, 201 new and 200 replay), PATCH /api/agent/v1/job-alerts/:alertId ({ paused: boolean }) and DELETE /api/agent/v1/job-alerts/:alertId behind the existing switch, agentGuard, ALERTS_DIGEST_ENABLED and an explicit route limiter; map store errors to their own status/message; audit agent.job_alerts_list/created/updated/deleted with only alert id and replayed/paused, never query/location/company; wire jobAlerts in server/seekerAgentDeps.ts through getSeekerJobAlertsStore(); AGENT_ERROR.alertsScope; llms.txt and pinned test updated; red-first server/seekerAgentAlerts.test.ts. Watched-company alerts and unsubscribe route out of scope. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
       "id": "REFER-queue-race-credit-copy",
       "title": "The referrer queue's accept-race error says \"Nothing was charged to your credits\": referrers are never charged (D-055) and \"credit(s)\" is retired from user-facing copy (D-173/D-180)",
       "row": "ROADMAP",
@@ -27230,7 +27254,7 @@
       "tier": 2,
       "lane": "refer-queue-race-credit-copy",
       "branch": "agent/queue/refer-queue-race-credit-copy",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-638",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -27266,7 +27290,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-outcomes.md",
-      "syncedTo": "D-640",
+      "syncedTo": "D-641",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -27285,7 +27309,7 @@
         "docs/plans/AGENT-ACT-outcomes.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-640 CEO review (D-434/D-443): live GET/PUT /api/company-referrals/1/outcomes with a well-formed swa_ grant bearer answer 401 sign_in_required while GET/PUT /api/agent/v1/requests/1/outcomes and PUT /api/agent/v1/outcomes answer 404 and GET /api/agent/v1/requests answers 401 This agent key is not valid; REFERRAL_OUTCOMES_ENABLED = true (shared/referralOutcomes.ts:4), write schema is strict with operationId/expectedRevision/value/shareWithPartner/includeInCompanyCounts (19-23), only seekers set includeInCompanyCounts (61); routes are session-only (server/referralOutcomeRoutes.ts:232,243), store replays an exact operationId/body and enforces optimistic revision (server/referralOutcomeStore.ts:67,320-321). Add GET /api/agent/v1/requests/:requestId/outcomes (any live grant; same state schema; referrerSessionFresh always false) and PUT /api/agent/v1/requests/:requestId/outcomes (existing send scope; same write schema but privacy rule: shareWithPartner and includeInCompanyCounts must both be false, a true flag answers 403 and the store is untouched; same write with referrerSessionFresh false; never prove a referrer session, work_email_code_required maps 403) behind the existing switch and agentGuard; 200 { report, revision, replayed }, 400 invalid_input, 404 not_available, 409 revision_conflict with revision or not_referred/operation_conflict, 503 unavailable, one agent.outcome audit event with request id, value, revision and replayed only; llms.txt and its pinned test updated; red-first server/seekerAgentOutcomes.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+      "note": "D-641 CEO review (D-434/D-443): live GET/PUT /api/company-referrals/1/outcomes with a well-formed swa_ grant bearer answer 401 sign_in_required while GET/PUT /api/agent/v1/requests/1/outcomes and PUT /api/agent/v1/outcomes answer 404 and GET /api/agent/v1/requests answers 401 This agent key is not valid; REFERRAL_OUTCOMES_ENABLED = true (shared/referralOutcomes.ts:4), write schema is strict with operationId/expectedRevision/value/shareWithPartner/includeInCompanyCounts (19-23), only seekers set includeInCompanyCounts (61); routes are session-only (server/referralOutcomeRoutes.ts:232,243), store replays an exact operationId/body and enforces optimistic revision (server/referralOutcomeStore.ts:67,320-321). Add GET /api/agent/v1/requests/:requestId/outcomes (any live grant; same state schema; referrerSessionFresh always false) and PUT /api/agent/v1/requests/:requestId/outcomes (existing send scope; same write schema but privacy rule: shareWithPartner and includeInCompanyCounts must both be false, a true flag answers 403 and the store is untouched; same write with referrerSessionFresh false; never prove a referrer session, work_email_code_required maps 403) behind the existing switch and agentGuard; 200 { report, revision, replayed }, 400 invalid_input, 404 not_available, 409 revision_conflict with revision or not_referred/operation_conflict, 503 unavailable, one agent.outcome audit event with request id, value, revision and replayed only; llms.txt and its pinned test updated; red-first server/seekerAgentOutcomes.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
     }
   ]
 }
