@@ -27036,7 +27036,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-interests.md",
       "syncedTo": "D-629",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
