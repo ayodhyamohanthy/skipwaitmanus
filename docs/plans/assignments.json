@@ -28070,6 +28070,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-732 CEO review (D-153, D-219, D-367, D-370, D-434 (3), D-588, D-085): live web 3665fafca /terms says Legacy referral packs are paused, and new paid plans are not on sale right now; /refunds says New paid plans are not on sale right now; extra credits are sold as one-off packs that never expire; /cancellations says New paid plans are not on sale right now. These cancellation rights continue to apply to existing renewing plans. while /pricing, /premium and /plans sell the banded plans and extra referrals. Source lines: Terms.tsx:56, RefundPolicy.tsx:42, CancellationPolicy.tsx:30. Legal text is owner-reserved (D-434 (3)): parked at owner for a one-line yes to the exact proposed sentences in docs/plans/LEGAL-banded-plans-copy.md (plans on sale: Early to Mid and Mid to Senior can be bought, Senior to Executive by application; extra referrals can be bought for the referral levels a plan covers with volume discounts; legacy packs paused; no price stated). After the owner's yes, apply only the approved wording and update policyPages.test.tsx red-first. No schema, migration, switch, env, dependency, price, money, login, identity, privacy or route change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-drawer-refund-phone.md",
+      "syncedTo": "D-733",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ASK-drawer-refund-phone",
+      "title": "The phone Ask sheet truncates the refund rule mid-sentence: show 'after pickup it stays charged' in full at 390 and 320 beside the Refund policy link",
+      "lane": "ask-drawer-refund-phone",
+      "branch": "agent/queue/ask-drawer-refund-phone",
+      "owns": [
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/askDrawer.refundCollapse.test.tsx",
+        "docs/plans/ASK-drawer-refund-phone.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-733 CEO review (D-147, D-038, D-153, D-437, D-085): live web 235d56ee9 at 390x844 and 320x640 signed-out /explore?q=product+designer, Ask drawer: [data-testid=goal-refund-collapsed] span.min-w-0.truncate shows 'Refunded if you withdraw before pickup; after pickup it stays charged.' beside the Refund policy link; span.clientWidth 268 (390) and 198 (320) against scrollWidth 426, text-overflow ellipsis, so the rendered line stops around '...before pickup; a...' and the post-pickup charge term never appears. Main 1f9a271f5: client/src/pages/explore/AskDrawer.tsx:183-186 (span :184) uses truncate; askDrawer.refundCollapse.test.tsx:36-45 pins .truncate at :45; desktop gdesk:block shows the full paragraph from shared/moneyCopy.ts:180. Fix: on phones show the whole rule without truncation beside Refund policy (wrap: drop truncate, keep link shrink-0; or shorten to fit at 320 with no ellipsis), keep desktop paragraph, gdesk:hidden phone line and /refunds link unchanged; update askDrawer.refundCollapse.test.tsx red-first (truncate pin fails; complete sentence with 'after pickup it stays charged.' pinned; link href stays /refunds); prove 1280, 390 and 320 with captures. No schema, migration, route, API, switch, env, dependency, price, money logic, login, identity, privacy or legal-text change."
     }
   ]
 }
