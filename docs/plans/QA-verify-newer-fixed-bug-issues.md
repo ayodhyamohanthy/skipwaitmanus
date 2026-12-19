@@ -64,4 +64,5 @@ privacy or legal-text change. Docs-only; focused script tests and required CI.
 
 ## Status
 
-- QA-verify-newer-fixed-bug-issues: todo — unclaimed.
+- QA-verify-newer-fixed-bug-issues: in progress — Claude Code · ec9f — 2026-12-19 — branch agent/queue/qa-verify-newer-fixed-bug-issues. Checking the 12 issues on live skipwait.me and its API; closing only verified fixes.
+
