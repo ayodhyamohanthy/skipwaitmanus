@@ -82,7 +82,18 @@ jobs:
           git fetch --no-tags origin main
           tip=$(git rev-parse origin/main)
           live=$(curl -sS --max-time 15 https://skipwait.me/api/health | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commitSha||"unknown"))}catch{process.stdout.write("unknown")}})')
-          if [ "$tip" = "$HEAD_SHA" ]; then is_tip=true; else is_tip=false; fi
+          # Deploy when production does not carry this commit yet. Comparing against the tip alone starved
+          # deploys: with merges arriving faster than CI finishes, every commit stopped being the tip before its
+          # CI went green, so every run skipped and production sat on an old commit for forty minutes (19 Dec
+          # 2026, /api/health stuck on 7a3c6408 through six successful-looking deploy runs).
+          #
+          # `git merge-base --is-ancestor <this run> <live>` exits 0 when production already includes this
+          # commit, which is the only case where deploying it would change nothing.
+          if [ "$live" != "unknown" ] && git merge-base --is-ancestor "$HEAD_SHA" "$live" 2>/dev/null; then
+            is_tip=false
+          else
+            is_tip=true
+          fi
           {
             echo "tip=$tip"
             echo "live=$live"
@@ -90,7 +101,9 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "this run: $HEAD_SHA; main tip: $tip; production: $live"
           if [ "$is_tip" != "true" ]; then
-            echo "::notice::Skipping this run: main moved on to $tip, and that commit's own run deploys it."
+            echo "::notice::Skipping this run: production $live already carries $HEAD_SHA; nothing to deploy."
+          elif [ "$tip" != "$HEAD_SHA" ]; then
+            echo "::notice::Main has moved on to $tip, but production $live does not carry $HEAD_SHA yet, so this run deploys it."
           fi
 
   # P1-deploy-green-gate (#748): nothing below touches production until CI has
