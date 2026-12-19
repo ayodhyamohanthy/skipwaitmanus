@@ -28010,7 +28010,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/COPY-about-plans-on-sale.md",
       "syncedTo": "D-732",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -28133,6 +28133,46 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-736 CEO review (money and funnel numbers; D-018, D-174, D-434, D-085): server/flowBaseline.ts:40-45 outcomeOf maps status closed to expired, but an accepted request reaches closed through progress only at the Hired milestone (server/db.ts:5423-5427, :5441 action progress toStatus closed; shared/referrerRecord.ts:80 maps closed to hired; getPublicReferralImpact server/db.ts:4511 counts closed only with an acceptance transition). Fixture on main eee280ce3: a Hired ask (approve -> progress intro_made -> interview -> closed), an expired ask (expire) and a legacy closed ask give latest week accepted 0, expired 3 while expiries.total 1 and referredWithin7Days 1. Build hiredClosedIds from transitions where action progress and resultingStatus closed in buildFlowBaseline, pass wasHired to outcomeOf so closed + progress-closed counts accepted and closed otherwise stays expired; update server/flowBaseline.test.ts red-first (hired closed accepted; expire closed expired; legacy closed no transition expired). No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity or privacy change."
+    },
+    {
+      "id": "AGENT-copy-auto-send-snapshot",
+      "title": "AGENT-copy-auto-send follow-up: the no-JS /developers prerender snapshot still says \"You approve every send\"",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-copy-auto-send.md",
+      "tier": 2,
+      "lane": "agent-copy-auto-send-snapshot",
+      "branch": "agent/queue/agent-copy-auto-send-snapshot",
+      "status": "todo",
+      "syncedTo": "D-733",
+      "dependsOn": [],
+      "owns": [
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "docs/plans/AGENT-copy-auto-send.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Live verification of AGENT-copy-auto-send (merged 4ebd144c1) found the /developers no-JS prerender snapshot in scripts/prerender-public-pages.tsx:378 still says \"drafts referral requests and tracks replies. You approve every send.\" and \"A proposed referral request waits...\" while the client page was made truthful (approval by default, or auto-send inside a grant's limits once turned on; live grant REST surface). Update the /developers snapshot markup to the truthful copy and add a red-first pin in scripts/prerenderPublicPages.test.ts asserting the snapshot carries the auto-send and REST-surface wording and none of the old universal claims; then verify live /developers no-JS HTML after deploy. No runtime, route, API, switch, schema, migration, env, dependency, price, money, login, identity, privacy or legal-text change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-drawer-refund-phone.md",
+      "syncedTo": "D-737",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ASK-drawer-refund-phone",
+      "title": "The phone Ask sheet truncates the refund rule mid-sentence: show 'after pickup it stays charged' in full at 390 and 320 beside the Refund policy link",
+      "lane": "ask-drawer-refund-phone",
+      "branch": "agent/queue/ask-drawer-refund-phone",
+      "owns": [
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/askDrawer.refundCollapse.test.tsx",
+        "docs/plans/ASK-drawer-refund-phone.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-737 CEO review (D-147, D-038, D-153, D-437, D-085): live web 235d56ee9 at 390x844 and 320x640 signed-out /explore?q=product+designer, Ask drawer: [data-testid=goal-refund-collapsed] span.min-w-0.truncate shows 'Refunded if you withdraw before pickup; after pickup it stays charged.' beside the Refund policy link; span.clientWidth 268 (390) and 198 (320) against scrollWidth 426, text-overflow ellipsis, so the rendered line stops around '...before pickup; a...' and the post-pickup charge term never appears. Main 3089ebd43: client/src/pages/explore/AskDrawer.tsx:183-186 (span :184) uses truncate; askDrawer.refundCollapse.test.tsx:36-45 pins .truncate at :45; desktop gdesk:block shows the full paragraph from shared/moneyCopy.ts:180. Fix: on phones show the whole rule without truncation beside Refund policy (wrap: drop truncate, keep link shrink-0; or shorten to fit at 320 with no ellipsis), keep desktop paragraph, gdesk:hidden phone line and /refunds link unchanged; update askDrawer.refundCollapse.test.tsx red-first (truncate pin fails; complete sentence with 'after pickup it stays charged.' pinned; link href stays /refunds); prove 1280, 390 and 320 with captures. No schema, migration, route, API, switch, env, dependency, price, money logic, login, identity, privacy or legal-text change."
     }
   ]
 }
