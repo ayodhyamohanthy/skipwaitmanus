@@ -95,15 +95,23 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("awaitingReconfirm");
   });
 
-  it("documents bounded public location suggestions and explicit failure responses", () => {
+  it("documents the live public location lookup and its explicit failure responses (D-443, D-628)", () => {
     const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
     expect(locationRead).toBeDefined();
-    expect(locationRead).toContain("public, read-only");
+    expect(locationRead).toContain("is live, public, read-only and `no-store`");
     expect(locationRead).toContain("at most 10");
     expect(locationRead).toContain("{ id, kind, label }");
+    expect(locationRead).toContain("Remote in");
     expect(locationRead).toContain("No coordinates or private records");
+    expect(locationRead).toContain("60 calls per client per minute");
+    expect(locationRead).toContain("400");
     expect(locationRead).toContain("429 with `Retry-After`");
     expect(locationRead).toContain("503 rather than an empty success");
+    expect(locationRead).toContain("editable free text");
+    expect(locationRead).toContain("200");
+    for (const stale of ["under construction", "planned endpoint", "release availability", "check availability"]) {
+      expect((locationRead ?? "").toLowerCase()).not.toContain(stale);
+    }
   });
 
   it("documents the public company outcomes read and its truthful limits (D-426, OUTCOME-tracking)", () => {
