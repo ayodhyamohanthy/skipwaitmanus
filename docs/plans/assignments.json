@@ -27598,6 +27598,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-713 CEO review (D-019, D-030, D-153, D-437, D-434, D-085): WorkOS issues a single-use authorization code and answers a reused, expired or forged code with HTTP 400 invalid_grant, which @workos-inc/node raises as OauthException; the callback catch at server/_core/workosAuth.ts:455 wrapped every exchange failure in the 502 at :470, so one person's stale tab or retry read like a server error in Sentry (BACKEND-1Y, four GET /api/auth/workos/callback 502 events, most recently 19 Dec 2026 00:01:58 UTC, issue #3459). The same callback already answers 400 for a missing code (:389) and a bad return-state cookie (:401). Ready unopened branch fix/auth-callback-invalid-grant at de170dd4a (parent 51bcc2a80, only workosAuth.ts +18 and workosAuth.test.ts +23; not on main, no main commit in either file since its base) adds isUnusableAuthorizationCode(error) for OauthException invalid_grant (also from rawData); at the authenticate stage it logs a warning with no code, address or provider message, records the existing auth event as failure/invalid_request, and answers 400 Cache-Control no-store text/plain 'This sign-in link has expired or was already used. Start again.'; every other failure keeps the 502 and its (step, name) diagnostic. Cherry-pick or reproduce the branch, keep the red-first test (invalid_grant answers 400 with no code or address; another OauthException code keeps the 502), run pnpm check, focused server/_core/workosAuth.test.ts, pnpm build and exact-head required CI; live readback after deploy that the callback still answers 400 for a missing code and that the deployed SHA includes the fix; a live expired-code callback needs a real WorkOS code and state cookie and is labelled unverified if no controlled account is available; 24 h Sentry watch that BACKEND-1Y invalid_grant 502s stop. No client, schema, migration, route, API shape, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-surface-signin-intent.md",
+      "syncedTo": "D-716",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REFER-surface-signin-intent",
+      "title": "Referrer surfaces keep the work-email sign-in: AppShell's signed-out Sign in and the /referrer/find-candidates gate open the seeker sign-in instead of the work-email path",
+      "lane": "refer-surface-signin-intent",
+      "branch": "agent/queue/refer-surface-signin-intent",
+      "owns": [
+        "client/src/components/AppShell.tsx",
+        "client/src/pages/goal/referrer/FindCandidates.tsx",
+        "client/src/pages/loginRule.test.tsx",
+        "client/src/components/appShell.test.tsx",
+        "client/src/pages/goal/referrer/findCandidates.test.tsx",
+        "docs/plans/REFER-surface-signin-intent.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-716 CEO review (D-030, D-081/D-511, D-064, D-153, D-434, D-085): live signed-out /referrer/find-candidates at 1280 has one page action Sign in calling window.location.assign(\"/sign-in\") (client/src/pages/goal/referrer/FindCandidates.tsx:301-308) and lands on /sign-in with no intent or returnTo, where Find a referral is pressed, \"Use your personal email or Google.\" and you@example.com show; at 390 the AppShell top banner shows Sign in -> /sign-in beside Give a referral Work email only. client/src/components/AppShell.tsx:61-70 builds its signed-out menu as an unconditional Link href=\"/sign-in\" although it already computes onReferrerSurface (:25,48) from REFERRER_SURFACE and GoalAppShell.tsx:60 uses onReferrerSurface ? referrerSignInHref() : \"/sign-in\"; live /referrer shows the work-email dialog while its sidebar Sign in points at /sign-in, and the same AppShell wraps /verify, /referrer-home, /referrer-setup and /referrer/impact. Use referrerSignInHref() in the AppShell signed-out referrer menu (and add onReferrerSurface to the useMemo deps) and referrerSignInHref(\"/referrer/find-candidates\") for the FindCandidates gate; add FindCandidates.tsx and AppShell.tsx to the loginRule.test.tsx pin and add signed-out assertions in findCandidates.test.tsx and appShell.test.tsx (seeker /requests stays /sign-in). Shared-file rows already open: SHELL-who-signed-in, OFFER-claim-button-shell, RADAR-seeker-home on AppShell.tsx; REFER-fears-signin and AUTH-password-everyone-release on loginRule.test.tsx. Red-first, pnpm check, focused tests, pnpm build, exact-head required CI, live 1280/390 readback with Gauge 8/8 and Human line. No login method, sign-in page, server, route, API shape, schema, migration, switch, env key, dependency, price, money, identity, privacy or legal-text change."
     }
   ]
 }
