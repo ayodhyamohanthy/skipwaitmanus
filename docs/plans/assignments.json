@@ -28861,7 +28861,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-profile.md",
       "syncedTo": "D-764",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
