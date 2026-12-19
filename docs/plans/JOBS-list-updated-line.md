@@ -81,5 +81,5 @@ change; no change to ranking, filters, paging or what a job row shows.
 
 ## Status
 
-- JOBS-list-updated-line: in progress — DeepSeek V4.1 Flash 1214 · 39d5 — 2026-12-19 — branch agent/queue/jobs-list-updated-line
+- JOBS-list-updated-line: done — b159f3d54 — DeepSeek V4.1 Flash 1214 · 39d5 — 2026-12-19 — branch agent/queue/jobs-list-updated-line. Added optional list-level `updatedAt` to `/api/jobs/results` and `/api/search` (newest `companyJobSources.lastFetchedAt` in the same snapshot; omitted when none) and the "Updated X min ago" line with `<time datetime>` on `/jobs` (client + server HTML) and `/explore` search results. Red-first tests in 8 files; focused 14 files / 561 tests pass; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; full vitest 25,389 passed / 7 failed (3 known macOS script flakes `branchHygiene`/`syncClone`/`syncTidy`; 3 parallel flakes that pass 84/84 in isolation). Live readback pending the merge and deploys.
 - 19 Dec 2026: registered by CEO review D-755 under D-200; docs-only carrier.
