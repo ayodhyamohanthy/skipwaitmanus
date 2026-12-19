@@ -14,6 +14,21 @@ const description = "Build reliable public referral tools with clear ownership a
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
+describe("#3576 a large job page is read, not refused", () => {
+  it("asks for a 2 MB / 10 s read while the public preview keeps its 512 KB default", async () => {
+    expect(deps.JOB_TEXT_MAX_BYTES).toBe(2 * 1024 * 1024);
+    expect(deps.JOB_TEXT_TIMEOUT_MS).toBe(10_000);
+    // The reader's own options, not the preview default, are what the fetcher receives.
+    const safeReader = vi.fn<SafeReader>().mockResolvedValue({
+      canonicalUrl: "https://careers.example.test/big",
+      body: `<script>${"x".repeat(200_000)}</script><p>${description}</p>`,
+    });
+    const text = await readJob("https://careers.example.test/big", safeReader);
+    expect(text).toContain("Build reliable public referral tools");
+    expect(safeReader.mock.calls[0][1]).toEqual({ maxBytes: 2 * 1024 * 1024, timeoutMs: 10_000 });
+  });
+});
+
 describe("Skippy authoritative quote dependency", () => {
   it("uses the banded quote for the authenticated seeker and normalized link", async () => {
     vi.stubEnv("BANDED_SALES_ENABLED", "true");
@@ -51,7 +66,7 @@ describe("Skippy job text uses the bounded public fetcher", () => {
       body: `<script>private script</script><style>hidden</style><p>${description}</p>`,
     });
     const result = await readJob("https://careers.example.test/job", safeReader);
-    expect(safeReader).toHaveBeenCalledExactlyOnceWith("https://careers.example.test/job");
+    expect(safeReader).toHaveBeenCalledExactlyOnceWith("https://careers.example.test/job", { maxBytes: deps.JOB_TEXT_MAX_BYTES, timeoutMs: deps.JOB_TEXT_TIMEOUT_MS });
     expect(result).toBe(description.trim());
     expect(unsafeFetch).not.toHaveBeenCalled();
   });
@@ -68,7 +83,7 @@ describe("Skippy job text uses the bounded public fetcher", () => {
     vi.stubGlobal("fetch", unsafeFetch);
     const safeReader = vi.fn<SafeReader>().mockRejectedValue(Error(reason));
     expect(await readJob(url, safeReader)).toBeNull();
-    expect(safeReader).toHaveBeenCalledExactlyOnceWith(url);
+    expect(safeReader).toHaveBeenCalledExactlyOnceWith(url, { maxBytes: deps.JOB_TEXT_MAX_BYTES, timeoutMs: deps.JOB_TEXT_TIMEOUT_MS });
     expect(unsafeFetch).not.toHaveBeenCalled();
   });
 

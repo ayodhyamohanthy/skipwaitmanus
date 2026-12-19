@@ -38,12 +38,21 @@ function htmlToText(html: string): string {
     .trim();
 }
 
+/**
+ * #3576: a job page can be large (Google Careers is about 1.3 MB, with the description after inline scripts), and the
+ * preview fetcher's default 512 KB cap returned an empty body, so Skippy asked the seeker to paste the text. The job
+ * reader asks for a bounded 2 MB / 10 s read instead. The default stays 512 KB for the public preview endpoint, which
+ * is not this path.
+ */
+export const JOB_TEXT_MAX_BYTES = 2 * 1024 * 1024;
+export const JOB_TEXT_TIMEOUT_MS = 10_000;
+
 export async function fetchJobText(
   url: string,
   fetcher: typeof fetchPublicJobLink = fetchPublicJobLink,
 ): Promise<string | null> {
   try {
-    const { body } = await fetcher(url);
+    const { body } = await fetcher(url, { maxBytes: JOB_TEXT_MAX_BYTES, timeoutMs: JOB_TEXT_TIMEOUT_MS });
     if (!body) return null;
     const text = htmlToText(body);
     return text.length >= 80 ? text : null;
