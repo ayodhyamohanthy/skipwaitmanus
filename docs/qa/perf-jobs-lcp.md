@@ -83,6 +83,35 @@ The row is reported blocked asking the CEO to widen its `owns` to include `funct
 `shared/jobsListPageHtml.ts` (and `docs/plans/assignments.json` for the row state), or to route the
 streaming change through `P0-jobs-page-fallback`.
 
+## Streamed Pages Function (D-744)
+
+`functions/jobs/index.ts` now streams the `/jobs` shell before `/api/jobs/results` answers: the first chunk
+is the rewritten shell head through the opening `#root` (title, description, canonical, social tags and the
+`/jobs` modulepreload graph), and the second chunk injects the server-rendered list, the closing root, the
+ItemList JSON-LD and the shell tail when the API answers. Page 1 GET streams; pages past the end and HEAD
+keep the full render because the clamped canonical needs the API total. A failed API after the shell is sent
+closes the shell without the list (the app renders its own fallback); an unreadable shell or an API failure
+before the shell is ready keeps the existing `context.next()` fallback.
+
+The capture harness now runs the real `onRequest` with the built `dist/public/jobs-shell.html` and proxies
+`/api/*` to the live API, so the measurement includes the streamed response and the injected list. Same
+throttle, selectors and 4 s settle as above; `PERF_SAMPLES=3 pnpm exec tsx design/goal-ui/captures/perf-jobs-lcp/capture.mjs`.
+
+| Width | Sample | TTFB (ms) | LCP (ms) | Commit usable (ms) | LCP element |
+|---|---|---:|---:|---:|---|
+| 390 × 844 | 1 | 168 | 2188 | 3475 | LI job row |
+| 390 × 844 | 2 | 160 | 1780 | 3477 | LI job row |
+| 390 × 844 | 3 | 161 | 1772 | 3478 | LI job row |
+| 1280 × 900 | 1 | 163 | 1784 | 3480 | P "Search published roles…" |
+| 1280 × 900 | 2 | 160 | 3784 | 4420 | P "Search published roles…" |
+| 1280 × 900 | 3 | 162 | 1740 | 3493 | P "Search published roles…" |
+
+Every sample is GREEN (LCP ≤ 4000 ms, commit usable ≤ 5000 ms). The streamed TTFB is 160–168 ms instead of
+the live 1.45–1.55 s, and the browser starts the entry and modulepreload downloads while the API is still
+pending. The listing renders, the job drawer opens and the screenshots are in this folder; the only failed
+request is the harness's 405 `/api/auth/one-tap/ceremony` artifact. The 1280 sample 2 is the slowest
+(3784/4420 ms) and still inside both budgets.
+
 ## Unverified
 
 Live acceptance is a signed-in Live QA `network-public` run at 390 on a web release containing the fix

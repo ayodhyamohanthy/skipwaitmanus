@@ -6,6 +6,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { brotliCompressSync, constants as zlibConstants } from "node:zlib";
 import { chromium } from "playwright";
+import { onRequest } from "../../../../functions/jobs/index.ts";
 
 const ROOT = resolve(import.meta.dirname, "../../../..");
 const DIST = join(ROOT, "dist/public");
@@ -41,7 +42,40 @@ const server = createServer(async (req, res) => {
       res.end(body);
       return;
     }
-    const path = url.pathname === "/jobs" ? "/jobs-shell.html" : url.pathname === "/" ? "/index.html" : url.pathname;
+    if (url.pathname === "/jobs" && (req.method === "GET" || req.method === "HEAD")) {
+      // D-744: run the real Pages Function so the measurement includes the streamed shell and injected list.
+      const shellHtml = readFileSync(join(DIST, "jobs-shell.html"), "utf8");
+      const indexHtml = readFileSync(join(DIST, "index.html"), "utf8");
+      const request = new Request(`http://127.0.0.1:${PORT}/jobs${url.search}`, { method: req.method });
+      const response = await onRequest({
+        request,
+        env: {
+          ASSETS: { fetch: async () => new Response(shellHtml, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } }) },
+          API: { fetch: async (input, init) => {
+            const target = new URL(String(input));
+            return fetch(`${API_ORIGIN}${target.pathname}${target.search}`, {
+              ...init,
+              headers: { ...(init?.headers ?? {}), accept: "application/json" },
+            });
+          } },
+        },
+        next: async () => new Response(indexHtml, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } }),
+      });
+      const headers = {};
+      response.headers.forEach((value, key) => { headers[key] = value; });
+      res.writeHead(response.status, headers);
+      res.flushHeaders();
+      if (req.method === "HEAD" || !response.body) { res.end(); return; }
+      const reader = response.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        res.write(Buffer.from(value));
+      }
+      res.end();
+      return;
+    }
+    const path = url.pathname === "/" ? "/index.html" : url.pathname;
     const found = asset(path) || asset("/index.html");
     if (!found) { res.writeHead(404); res.end("not found"); return; }
     const headers = { "content-type": found.type, "cache-control": "no-store" };
@@ -73,7 +107,16 @@ for (const viewport of WIDTHS) {
       new PerformanceObserver(list => { for (const item of list.getEntries()) { window.__networkLcp = item.startTime; window.__networkLcpElement = item.element ? `${item.element.tagName}:${(item.element.textContent || "").trim().slice(0, 60)}` : null; } }).observe({ type: "largest-contentful-paint", buffered: true });
     });
     const failed = [];
-    page.on("response", r => { if (r.status() >= 400) failed.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+    let docTiming = null;
+    page.on("response", r => {
+      if (r.status() >= 400) failed.push(`${r.status()} ${new URL(r.url()).pathname}`);
+      if (new URL(r.url()).pathname === "/jobs") {
+        try {
+          const timing = r.request().timing();
+          docTiming = { ttfbMs: Math.round(timing.responseStart), responseEndMs: Math.round(timing.responseEnd) };
+        } catch { /* timing unavailable */ }
+      }
+    });
     const trace = [];
     if (process.env.PERF_TRACE === "1" && viewport.width === 390 && sample === 1) {
       const reqs = new Map();
@@ -103,7 +146,7 @@ for (const viewport of WIDTHS) {
     const text = await page.evaluate(() => document.body.innerText.replace(/\n+/g, " | ").slice(0, 500));
     const shot = join(OUT, `jobs-${viewport.width}-sample${sample}.png`);
     await page.screenshot({ path: shot, fullPage: false });
-    results.push({ width: viewport.width, sample, status: response?.status() ?? null, lcpMs: lcp, lcpElement, commitMs: commit, failed: failed.slice(0, 6), elapsedMs: Date.now() - started, text });
+    results.push({ width: viewport.width, sample, status: response?.status() ?? null, ttfbMs: docTiming?.ttfbMs ?? null, responseEndMs: docTiming?.responseEndMs ?? null, lcpMs: lcp, lcpElement, commitMs: commit, failed: failed.slice(0, 6), elapsedMs: Date.now() - started, text });
     console.log(JSON.stringify(results[results.length - 1]));
     if (process.env.PERF_TRACE === "1" && viewport.width === 390 && sample === 1 && globalThis.__trace) {
       const list = [...globalThis.__trace.reqs.values()].map(e => ({ url: e.url.replace(ORIGIN, ""), method: e.method, start: e.start - started, end: e.end ? e.end - started : null, bytes: e.bytes, failed: e.failed })).sort((a, b) => a.start - b.start);
