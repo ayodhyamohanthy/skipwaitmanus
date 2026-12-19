@@ -85,7 +85,7 @@ describe("/jobs starts in the seeker's country (D-514)", () => {
     const note = await screen.findByTestId("jobs-location-default");
     expect(note.textContent).toContain("Showing jobs in India");
     expect(window.location.search).toBe("?location=India&page=2");
-    await waitFor(() => expect(resultUrls(fetchMock)).toContain("/api/jobs/results?location=India&offset=50"));
+    await waitFor(() => expect(resultUrls(fetchMock)).toContain("/api/jobs/results?location=India&locDefault=1&offset=50"));
     expect(screen.getByRole("link", { name: "Page 2" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("heading", { name: "Platform Engineer 51", level: 2 })).toBeTruthy();
   });

@@ -656,6 +656,65 @@ describe("SEARCH-company-careers-query (D-765): a company name plus careers or j
   });
 });
 
+describe("SEARCH-remote-prefix-query (D-772): a leading remote is the place Remote", () => {
+  const remoteJob = job({ id: 401, title: "Data Analyst", locations: ["Remote"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const localJob = job({ id: 402, title: "Data Analyst", locations: ["Bengaluru"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const remoteEngineer = job({ id: 403, title: "Software Engineer", locations: ["Remote"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const localEngineer = job({ id: 404, title: "Software Engineer", locations: ["Bengaluru"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const catalog = [remoteJob, localJob, remoteEngineer, localEngineer];
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({
+    searchJobs: async () => catalog,
+    ...over,
+  });
+
+  it.each([
+    ["remote data analyst", "data analyst", "remote", 401],
+    ["remote software engineer", "software engineer", "remote", 403],
+    ["remote jobs data analyst", "data analyst", "remote", 401],
+    ["remote roles data analyst", "data analyst", "remote", 401],
+    ["Remote data analyst", "data analyst", "Remote", 401],
+  ] as const)("%j searches %j with the place %j", async (query, words, place, firstId) => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? catalog.filter(row => row.locations.includes("Remote")) : catalog);
+    const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith(words, SEARCH_JOB_LIMIT * 5, place);
+    expect(result.jobs[0]?.id).toBe(firstId);
+    expect(result).toHaveProperty("locationResult", { location: place, state: "matched", query: words });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("lets a typed remote win over the connection's country default (D-514)", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? catalog.filter(row => row.locations.includes("Remote")) : catalog);
+    const result = await runUniversalSearch("remote data analyst", searchDeps({ searchJobs: reads }), undefined, "India", true, false, true);
+    expect(reads).toHaveBeenCalledWith("data analyst", SEARCH_JOB_LIMIT * 5, "remote");
+    expect(result).toHaveProperty("locationResult", { location: "remote", state: "matched", query: "data analyst" });
+  });
+
+  it("keeps an explicit location the seeker chose (D-463)", async () => {
+    const reads = vi.fn(async () => catalog);
+    const result = await runUniversalSearch("remote data analyst", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
+    expect(reads).toHaveBeenCalledWith("remote data analyst", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "none" });
+    expect(result.jobs).toEqual([]);
+  });
+
+  it("keeps a company named Remote whole and Remote roles unchanged (D-758)", async () => {
+    const remoteCo = company({ id: 8, slug: "remote", name: "Remote", domains: ["remote.com"] });
+    const local = deps({ loadDirectory: async () => ({ companies: [remoteCo, acme], presentIds: new Set<number>() }), searchJobs: async () => [] });
+    expect((await runUniversalSearch("remote", local)).companies.map(hit => hit.slug)).toEqual(["remote"]);
+    const roles = await runUniversalSearch("Remote roles", searchDeps());
+    expect(roles.kind).toBe("job-title");
+    expect(roles).not.toHaveProperty("locationResult");
+  });
+
+  it("leaves a query with no leading remote unchanged", async () => {
+    const reads = vi.fn(async () => catalog);
+    const result = await runUniversalSearch("data analyst", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(reads).toHaveBeenCalledWith("data analyst", SEARCH_JOB_LIMIT * 5);
+    expect(result).not.toHaveProperty("locationResult");
+  });
+});
+
 
 describe("D-441 location ranking", () => {
   const rows = [
