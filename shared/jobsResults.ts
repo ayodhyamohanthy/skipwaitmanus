@@ -256,6 +256,8 @@ export const jobsResultsResponseSchema = z.strictObject({
   splitQuery: z.string().min(1).max(SEARCH_QUERY_MAX).optional(),
   /** D-772: the work mode a leading "remote" set; absent when no split. */
   splitWorkMode: z.literal("remote").optional(),
+  /** D-770: the place split from the trailing words of q, as the seeker typed it; absent when no split. */
+  splitLocation: z.string().trim().min(1).max(200).optional(),
   /** D-773: the company name the results are for when a clear company-name typo was forgiven; absent when none. */
   correctedQuery: z.string().trim().min(1).max(160).optional(),
   facets: jobsResultsFacetsSchema,

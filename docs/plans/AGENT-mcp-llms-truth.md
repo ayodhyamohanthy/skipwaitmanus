@@ -150,4 +150,4 @@ legal-text change. The scope changes are response metadata only: OAuth still iss
 
 ## Status
 
-- AGENT-mcp-llms-truth: todo — registered by CEO review (D-780), 2026-12-20.
+- AGENT-mcp-llms-truth: done — e16cc2ddd — new-provider-19/deepseekv4.1-flash-1214 · 4251 — 2026-12-20 — branch agent/queue/agent-mcp-llms-truth. Public MCP `how_it_works` (`assistants`, `steps[1]`) and `initialize` instructions state the live grant acting surface and the real seeker sign-in ways; `llms.txt` line 9 states the founder-locked referrer sign-in rule and line 67 the `lookup`, `draft`, `send` scopes; OAuth metadata (API and static `.well-known`) advertises `lookup` and `draft` and the token response returns `lookup draft`. Red-first tests in `server/publicMcp.test.ts`, `scripts/llmsTxt.test.ts` and `server/oauthRoutes.test.ts` (65 pass); `pnpm check`, token audit, migration lint, deploy triggers, `pnpm build` and scope-check (10 owned paths) pass; full vitest 25,703 passed / 4 failed (3 known macOS script flakes and one parallel timeout, passing alone or on main). Live readback pending the merge and deploys.
