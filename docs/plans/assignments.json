@@ -27749,8 +27749,40 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/ANALYTICS-mixpanel-consent.md",
+      "syncedTo": "D-715",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ANALYTICS-mixpanel-consent",
+      "title": "Consent-gated Mixpanel journey sink: landing view, signup start, signup complete and first qualified action, each carrying experiment and channel dimensions (D-715)",
+      "lane": "analytics-mixpanel-consent",
+      "branch": "agent/queue/analytics-mixpanel-consent",
+      "owns": [
+        "client/src/lib/mixpanel.ts",
+        "client/src/lib/mixpanelConfig.ts",
+        "client/src/lib/journeyEvents.ts",
+        "client/src/lib/mixpanel.test.ts",
+        "shared/journeyDimensions.ts",
+        "shared/journeyDimensions.test.ts",
+        "client/src/components/CookieConsent.tsx",
+        "client/src/pages/Home.tsx",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/goal/sign-in/GoalSeekerForm.tsx",
+        "client/src/pages/goal/sign-in/GoalSeekerEmailCode.tsx",
+        "functions/_middleware.ts",
+        ".env.example",
+        "server/configContract.test.ts",
+        "docs/plans/ANALYTICS-mixpanel-consent.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-715 CEO review (the money and funnel numbers, D-054 analytics; D-054, D-204 (3), D-466 (4), D-443, D-434, D-085): the owner's 19 Dec 2026 direction (\"Use\", recorded on issue #3462) adopts Mixpanel as the client-side journey sink and asks for an experiments table with Experiment, Channel, Status, Target date, Visits, Qualified, Next step and Conversion. The implementation is already on origin branch agent/queue/analytics-mixpanel-consent (head ba903eb7f, 15 files, +598/-4) with mixpanel.ts consent-gated load after Accept all (no replay, opt-out on Essential only or withdrawal, track_pageview false, ip false, localStorage, ignore_dnt false), journeyEvents.ts (landing_view, signup_start, signup_complete, first_qualified_action with source/device/experiment/channel), shared/journeyDimensions.ts, CSP hosts cdn.mxpnl.com/api-js.mixpanel.com/api.mixpanel.com, and tests client/src/lib/mixpanel.test.ts and shared/journeyDimensions.test.ts; it was never registered on main (its proposed D-631 collides with main's D-631), no row or PR carries it, and live https://skipwait.me/ plus /assets/index-DeGwW3Ua.js have no Mixpanel. Builder: merge current main into the existing branch, drop its duplicate DECISIONS.md/assignments.json edits, renumber D-631 comment references to D-715, declare VITE_MIXPANEL_TOKEN= (blank) in .env.example with a config-contract pin in server/configContract.test.ts, and open the PR on agent/queue/analytics-mixpanel-consent. Keep consent rules, no email/token/free-text/person id, D-054-activation-funnel stays the trusted server-side number; arrival proof in the Mixpanel project waits on the owner adding the project token (no secret in the repo). No server-side tracking, price, money, login, identity, privacy-text, legal, schema or migration change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-share-link.md",
-      "syncedTo": "D-723",
+      "syncedTo": "D-725",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -27769,7 +27801,7 @@
         "docs/plans/AGENT-ACT-share-link.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-723 CEO review (D-443, D-427, D-507, D-178, D-141, D-434, D-085): live API cf8a46954 with a well-formed unknown swa_ key answers 401 This agent key is not valid on GET /api/agent/v1/requests, 401 sign_in_required on GET /api/company-referrals/1/share-link/preview, GET /api/company-referrals/1/share-link, POST /api/company-referrals/1/share-link and POST /api/company-referrals/1/share-link/revoke (with Origin https://skipwait.me), and 404 Not found on GET/POST /api/agent/v1/requests/1/share-link and POST /api/agent/v1/requests/1/share-link/revoke. shared/requestSharing.ts:4 has REQUEST_SHARING_ENABLED = true, :87-97 the strict create input (operationId, publicationDigest) and response (created with url/expiresAt, or already_created), :99-105 owner metadata, :106-107 strict empty revoke input and { revoked }, :117-125 the closed error union including weekly_link_cap with nextSlotAt. server/requestShareRoutes.ts:143,158,173,205 are session-only (signedInUserId at :127-141), :72-86 the early gate, :104-114 the error mapping with Retry-After. server/requestShareStore.ts:197,206,276,311 are preview, create, metadata and revoke taking { userId, requestId }. Add GET /api/agent/v1/requests/:requestId/share-link/preview, GET /api/agent/v1/requests/:requestId/share-link, POST /api/agent/v1/requests/:requestId/share-link and POST /api/agent/v1/requests/:requestId/share-link/revoke behind the existing agent switch, agentGuard and REQUEST_SHARING_ENABLED; preview/metadata for any live grant, create/revoke need the send scope (403 AGENT_ERROR.shareLinkScope); call the same requestShareStore methods with userId: grant.userId through new optional deps in server/seekerAgentDeps.ts; map RequestShareStoreError to its own status and closed body (weekly_link_cap 429 with Retry-After), 400 malformed input, 404 missing/foreign, 503 unavailable; one audit event per call naming only the request id; list the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+      "note": "D-725 CEO review (D-443, D-427, D-507, D-178, D-141, D-434, D-085): live API cf8a46954 with a well-formed unknown swa_ key answers 401 This agent key is not valid on GET /api/agent/v1/requests, 401 sign_in_required on GET /api/company-referrals/1/share-link/preview, GET /api/company-referrals/1/share-link, POST /api/company-referrals/1/share-link and POST /api/company-referrals/1/share-link/revoke (with Origin https://skipwait.me), and 404 Not found on GET/POST /api/agent/v1/requests/1/share-link and POST /api/agent/v1/requests/1/share-link/revoke. shared/requestSharing.ts:4 has REQUEST_SHARING_ENABLED = true, :87-97 the strict create input (operationId, publicationDigest) and response (created with url/expiresAt, or already_created), :99-105 owner metadata, :106-107 strict empty revoke input and { revoked }, :117-125 the closed error union including weekly_link_cap with nextSlotAt. server/requestShareRoutes.ts:143,158,173,205 are session-only (signedInUserId at :127-141), :72-86 the early gate, :104-114 the error mapping with Retry-After. server/requestShareStore.ts:197,206,276,311 are preview, create, metadata and revoke taking { userId, requestId }. Add GET /api/agent/v1/requests/:requestId/share-link/preview, GET /api/agent/v1/requests/:requestId/share-link, POST /api/agent/v1/requests/:requestId/share-link and POST /api/agent/v1/requests/:requestId/share-link/revoke behind the existing agent switch, agentGuard and REQUEST_SHARING_ENABLED; preview/metadata for any live grant, create/revoke need the send scope (403 AGENT_ERROR.shareLinkScope); call the same requestShareStore methods with userId: grant.userId through new optional deps in server/seekerAgentDeps.ts; map RequestShareStoreError to its own status and closed body (weekly_link_cap 429 with Retry-After), 400 malformed input, 404 missing/foreign, 503 unavailable; one audit event per call naming only the request id; list the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }

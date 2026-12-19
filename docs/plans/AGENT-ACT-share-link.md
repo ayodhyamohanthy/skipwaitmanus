@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-share-link` / `agent/queue/agent-act-share-link` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `899c764f6` (live API `cf8a46954`, 2026-12-19), D-723 |
+| Checked | main `899c764f6` (live API `cf8a46954`, 2026-12-19), D-725 |
 
 ## Why
 
@@ -165,4 +165,4 @@ the weekly cap and the 7-day expiry stay unchanged.
 
 ## Status
 
-- AGENT-ACT-share-link: todo — registered by CEO review (D-723), 2026-12-19.
+- AGENT-ACT-share-link: todo — registered by CEO review (D-725), 2026-12-19.
