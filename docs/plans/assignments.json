@@ -28548,6 +28548,25 @@
       "note": "19 Dec 2026: #3668 made the country view cacheable (first 3.02 s miss, then 0.085 s and 0.073 s HIT on the deployed commit b4454422), but the first visitor in a region still pays the container start - 5 to 7 s from Cloudflare Mumbai and Bengaluru probes. A scheduled workflow every 12 minutes opens https://skipwait.me/jobs (the URL a visitor opens) and the API leg the page asks for (location=India, United States, United Kingdom, Germany, Canada), records every TTFB and cache status in the run summary, and keeps the container and that colo warm at no cost on a public repo. It cannot warm another region's colo and the packet says so. Kill condition: if a day of runs shows no measurable effect on first-visitor timings, delete the workflow rather than leave a job that only looks like a fix. No paid service, no change to the app, the cache or any endpoint."
     },
     {
+      "id": "DEPLOY-restart-503",
+      "title": "P0: a deploy restart answers 503 on GET /api/jobs/results for a moment; retry one safe request once and keep the restart visible in the log",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-restart-503.md",
+      "tier": 1,
+      "syncedTo": "D-759",
+      "lane": "deploy-restart-503",
+      "branch": "agent/queue/deploy-restart-503",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "src/containerRecovery.ts",
+        "server/cloudflareStoppedContainerRecovery.test.ts",
+        "docs/plans/DEPLOY-restart-503.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "19 Dec 2026: two production 503s on GET /api/jobs/results (1,785 ms at 22:16:19 and 1,926 ms at 22:45:28 IST) plus two at 05:49 and 05:54, each inside or within a minute of a deploy. Deploy API catch-up never deploys itself; it dispatches deploy-api.yml, which replaces the container, and a starting container answers 503. A visitor asking in that window gets an error and nothing retries it. Fix: in src/containerRecovery.ts, a safe request (GET/HEAD/OPTIONS) that answers 503 is sent once more after 400 ms; mutations are never retried, on the same reasoning as the existing stopped-container path. Every retry logs '[container] 503 answered while the container was starting; retried once' with the path and retry status so the restart stays visible in the log and alert stream - the visitor gets a 200 and we still see that it happened. A 503 that persists returns the original response after exactly one retry, so a broken dependency is never retried in a loop. Tests: a 503 then 200 returns the 200 and logs once; 503 twice returns the 503 and logs once; each mutation on a 503 is sent once. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
       "id": "P0-jobs-sweeps-overdue",
       "title": "P0: the hourly board-discovery-sweep and jobs-index-sweep are overdue on live (light 6 red, /status Requests down, every landing held); find the failing runs and fix them",
       "row": "ROADMAP",
