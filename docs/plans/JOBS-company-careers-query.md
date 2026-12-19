@@ -110,4 +110,4 @@ legal or ranking-order change.
 
 ## Status
 
-- JOBS-company-careers-query: todo — registered by CEO review (D-771), 2026-12-20.
+- JOBS-company-careers-query: in progress — DeepSeek V4.1 Flash 1214 · 1411 — 2026-12-20 — branch agent/queue/jobs-company-careers-query
