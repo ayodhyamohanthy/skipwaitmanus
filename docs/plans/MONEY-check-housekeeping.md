@@ -101,4 +101,4 @@ migration, environment key, dependency, login-rule, identity, privacy or legal-t
 
 ## Status
 
-- MONEY-check-housekeeping: registered — Kimi k3.1 pro · 6381 — 2026-12-19 — CEO review; row registered; build, the branch merge with main, tests and live readback pending.
+- MONEY-check-housekeeping: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — branch agent/queue/money-check-housekeeping
