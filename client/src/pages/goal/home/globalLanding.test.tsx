@@ -32,6 +32,11 @@ describe("global landing hero", () => {
     expect(link?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
     expect(link?.textContent).toContain(GLOBAL_LANDING.referrerLink);
     expect(container.querySelector("form[action='/explore'][method='get'] input[name='q']")).not.toBeNull();
+    // REGISTRATION-door (19 Dec 2026): a visitor with no account gets a door on the landing itself,
+    // not only the header's "Sign in", and it leads to the same seeker side of /sign-in.
+    const door = container.querySelector('[data-testid="landing-create-account"]');
+    expect(door?.getAttribute("href")).toBe("/sign-in");
+    expect(door?.textContent).toContain(GLOBAL_LANDING.createAccountLink);
   });
 
   it("serves the same referrer destination, globe and trust block in the initial HTML", () => {

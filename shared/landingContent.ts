@@ -312,6 +312,8 @@ export const GLOBAL_LANDING = {
   featuredOnLabel: "Featured on",
   madeWithCare: "Made with care, in beta.",
   referrerLink: "I can refer at my company",
+  /** REGISTRATION-door: the landing's account door for a visitor who has no account yet. */
+  createAccountLink: "New here? Create a free account",
   /** The globe's six cards are links (D-508 (3)): the list's name, and each card's ("Stripe jobs"). `{platform}` names a job board. */
   globeCompaniesLabel: "Companies",
   globeJobsAt: "{company} jobs",
@@ -405,6 +407,7 @@ export type LandingGlobalContent = {
   featuredOnLabel: string;
   madeWithCare: string;
   referrerLink: string;
+  createAccountLink: string;
   globeCompaniesLabel: string;
   globeJobsAt: string;
   globeJobOn: string;
