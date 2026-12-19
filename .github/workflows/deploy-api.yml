@@ -87,12 +87,32 @@ jobs:
           # CI went green, so every run skipped and production sat on an old commit for forty minutes (19 Dec
           # 2026, /api/health stuck on 7a3c6408 through six successful-looking deploy runs).
           #
-          # `git merge-base --is-ancestor <this run> <live>` exits 0 when production already includes this
-          # commit, which is the only case where deploying it would change nothing.
-          if [ "$live" != "unknown" ] && git merge-base --is-ancestor "$HEAD_SHA" "$live" 2>/dev/null; then
-            is_tip=false
-          else
+          # Deploy only when production is strictly behind this commit, so this run is a catch-up and never a
+          # rollback. `git merge-base --is-ancestor <live> <this run>` exits 0 exactly when every commit
+          # production carries is already in this run.
+          #
+          #   live == HEAD_SHA                  skip, deploying would change nothing
+          #   live is an ancestor of HEAD_SHA   deploy, production is behind and this catches it up
+          #   HEAD_SHA is an ancestor of live   skip, production is ahead; deploying would roll it back
+          #   histories diverged                skip, deploying would drop commits production already carries
+          #
+          # The output keeps the name `is_tip` because the release-gate shape test pins it; it now means
+          # "production does not carry this commit yet".
+          if [ "$live" = "unknown" ]; then
             is_tip=true
+            why="production sha is unreadable, so this run deploys rather than guesses"
+          elif [ "$live" = "$HEAD_SHA" ]; then
+            is_tip=false
+            why="production already runs $live"
+          elif git merge-base --is-ancestor "$live" "$HEAD_SHA" 2>/dev/null; then
+            is_tip=true
+            why="production is behind at $live and this run carries it forward"
+          elif git merge-base --is-ancestor "$HEAD_SHA" "$live" 2>/dev/null; then
+            is_tip=false
+            why="production is ahead at $live; deploying $HEAD_SHA would roll it back"
+          else
+            is_tip=false
+            why="histories diverged from $live; deploying $HEAD_SHA would drop commits production already carries"
           fi
           {
             echo "tip=$tip"
@@ -100,8 +120,9 @@ jobs:
             echo "is_tip=$is_tip"
           } >> "$GITHUB_OUTPUT"
           echo "this run: $HEAD_SHA; main tip: $tip; production: $live"
+          echo "decision: is_tip=$is_tip ($why)"
           if [ "$is_tip" != "true" ]; then
-            echo "::notice::Skipping this run: production $live already carries $HEAD_SHA; nothing to deploy."
+            echo "::notice::Skipping this run: $why."
           elif [ "$tip" != "$HEAD_SHA" ]; then
             echo "::notice::Main has moved on to $tip, but production $live does not carry $HEAD_SHA yet, so this run deploys it."
           fi
