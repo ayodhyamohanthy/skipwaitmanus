@@ -194,4 +194,4 @@ blocks, rate limit, money-request guard and notification stay unchanged.
 
 ## Status
 
-- AGENT-ACT-conversation: registered — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 077b — 2026-12-19 — CEO review; row registered from live evidence; build, tests and live readback pending.
+- AGENT-ACT-conversation: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 25a8 — 2026-12-19 — branch agent/queue/agent-act-conversation
