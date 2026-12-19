@@ -131,3 +131,4 @@ call, no price, money-rule, login, identity, privacy or legal-text change (aggre
 ## Status
 
 - 20 Dec 2026: registered by CEO review D-794 under D-200; docs-only carrier.
+- ADMIN-baseline-active-reverify: in progress — new-provider-18/deepseekv4.1-flash-1214 · 6604 — 2026-12-20 — branch agent/queue/admin-baseline-active-reverify
