@@ -69,7 +69,7 @@ export const JOB_EXPLORER_SNAPSHOT_CONFIG = {
 export const JOB_EXPLORER_FACET_CACHE_TTL_MS = 60_000;
 export const JOB_EXPLORER_FACET_CACHE_MAX = 500;
 
-type CachedFacets = { at: number; total: number; locationTotal?: number; updatedAt?: string; facets: JobsResultsFacets; locationFilter: SQL | undefined; locationFirstFilter?: SQL; presentIds?: ReadonlySet<number>; effectiveQuery: JobsResultsQuery };
+type CachedFacets = { at: number; total: number; locationTotal?: number; updatedAt?: string; facets: JobsResultsFacets; locationFilter: SQL | undefined; locationFirstFilter?: SQL; presentIds?: ReadonlySet<number>; resolvedQ: string };
 
 /** Cache key: every filter that changes the aggregates, with the company set order-normalized. */
 function facetCacheKey(query: JobsResultsQuery): string {
@@ -488,7 +488,8 @@ async function readJobResults(
   let effectiveQuery: JobsResultsQuery;
   if (cachedFresh && cached) {
     aggregates = cached;
-    effectiveQuery = cached.effectiveQuery;
+    // D-771: the cache keeps the resolved words only; the page uses this request's offset and sort.
+    effectiveQuery = cached.resolvedQ === query.q ? query : { ...query, q: cached.resolvedQ };
   } else {
     // D-771: resolve a company-search word ("stripe careers") before any read that depends on q.
     effectiveQuery = await resolveCompanySearchWordQuery(snapshot, query);
@@ -595,7 +596,7 @@ async function readJobResults(
       referrer: query.referrer ? unionSingle("referrer", "verified") : { verified: requireCount("referrer_count") },
       industries: facetFromRows(rows(countRow, industryRows)),
     };
-    aggregates = { at: now.getTime(), total, ...(locationTotal === undefined ? {} : { locationTotal }), ...(updatedAt === undefined ? {} : { updatedAt }), facets, locationFilter, locationFirstFilter, presentIds: query.referrer ? presentIds : undefined, effectiveQuery };
+    aggregates = { at: now.getTime(), total, ...(locationTotal === undefined ? {} : { locationTotal }), ...(updatedAt === undefined ? {} : { updatedAt }), facets, locationFilter, locationFirstFilter, presentIds: query.referrer ? presentIds : undefined, resolvedQ: effectiveQuery.q };
   }
   // A cached aggregate keeps the presence set it was counted with, so total and page always agree.
   const plan = buildJobExplorerQueries(effectiveQuery, now, aggregates.locationFilter, aggregates.presentIds, aggregates.locationFirstFilter);

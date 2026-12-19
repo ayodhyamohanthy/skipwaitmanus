@@ -1036,14 +1036,16 @@ describe("JOBS-company-careers-query (D-771): a company name plus careers or job
   });
 
   it("keeps the resolved words for a cached page so a second sort reads no company check again", async () => {
-    const test = companySearchFixture({ checks: [[], ["Stripe"]], pages: 2 });
+    const test = companySearchFixture({ checks: [[], ["Stripe"]], pages: 2, total: 100 });
     await test.store.results(query({ q: "stripe careers" }));
     expect(test.execute).toHaveBeenCalledTimes(8);
-    await test.store.results(query({ q: "stripe careers", sort: "relevant" }));
+    await test.store.results(query({ q: "stripe careers", sort: "relevant", offset: 50 }));
     expect(test.execute).toHaveBeenCalledTimes(9);
     const page = render(test.execute.mock.calls[8]![0] as SQL);
     expect(page.params).toContain("stripe%");
     expect(page.params).not.toContain("stripe careers%");
+    // The cached page keeps this request's offset, not the first request's.
+    expect(page.params).toEqual(expect.arrayContaining([50, 50]));
   });
 });
 
