@@ -13,8 +13,7 @@
 // head and is its ancestor; an API-path change since it (deploy-api.yml's own push paths, never copied);
 // no rollback in force or under way; no Deploy API run queued or running; the newest finished Deploy API
 // run did not fail after its release gate passed (that is a real failure for a person, not a refusal); and
-// DEPLOY-throttle: a run that actually deployed finished at least MIN_MINUTES_BETWEEN_DEPLOYS ago, so a
-// burst of merges becomes one container restart rather than one per merge.
+// a merge deploys (the ten-minute deploy window was removed on 20 Dec 2026: founder, speed not gates).
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
@@ -29,7 +28,6 @@ const HEALTH = "https://skipwait.me/api/health";
  * minutes between deploys of a run that actually shipped turns a burst into one restart; a deploy is late
  * by minutes at worst, and never skipped, because the next green main CI checks again.
  */
-const MIN_MINUTES_BETWEEN_DEPLOYS = 10;
 
 /** The commit the live API runs, from /api/health's `commitSha`, or null. */
 export function liveApiShaOf(text) {
@@ -85,12 +83,8 @@ export function decideApiCatchUp(c) {
   if (c.rollback === "in-force") return skip(`a rollback is in force on live ${c.liveSha}; dispatch Deploy API on main by hand to end it`, true);
   if (c.activeDeploy) return skip(`a Deploy API run is already queued or running; its outcome decides and the next green main CI checks again`);
   if (c.newestFinished === "failed-after-gate") return skip(`the newest Deploy API run failed after its release gate passed; a person looks before any retry`, true);
-  if (c.lastDeployCompletedAt) {
-    const minutes = ((c.now ?? Date.now()) - Date.parse(c.lastDeployCompletedAt)) / 60_000;
-    if (Number.isFinite(minutes) && minutes >= 0 && minutes < MIN_MINUTES_BETWEEN_DEPLOYS) {
-      return skip(`a Deploy API run that shipped finished ${Math.round(minutes)} min ago; the next deploy waits ${MIN_MINUTES_BETWEEN_DEPLOYS} min so a burst of merges is one container restart, not one per merge`);
-    }
-  }
+  // DEPLOY-throttle removed on 20 Dec 2026 (founder: speed, not gates). A merge deploys; the catch-up no
+  // longer waits between deploys. `lastDeployCompletedAt` is still read and reported, never used to skip.
   return { deploy: true, notice: false, reason: `live ${c.liveSha} is behind ${c.ciHead} with ${api.length} API-path file(s) changed, e.g. ${api[0]}` };
 }
 
