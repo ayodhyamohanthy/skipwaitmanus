@@ -109,4 +109,5 @@ privacy, legal or ranking-order change: the server answer is unchanged; only the
 
 ## Status
 
-- SEARCH-top-employer-first: todo — registered by CEO review (D-797), 2026-12-20.
+- SEARCH-top-employer-first: in progress — new-provider-19/deepseekv4.1-flash-1214 · 2680 — 2026-12-20 — branch agent/queue/search-top-employer-first
+- Registered by CEO review (D-797), 2026-12-20.
