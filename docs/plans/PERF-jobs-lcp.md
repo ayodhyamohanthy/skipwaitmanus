@@ -81,3 +81,7 @@ Facts on `3089ebd43`:
 ## Status
 
 - 19 Dec 2026: registered by CEO review D-738 (Kimi k3.1 pro · 6381) under D-200; docs-only carrier.
+
+## Unblock ruling (D-742, 19 Dec 2026)
+
+The blocked report on this row is cleared (D-742). The row's own measurement (branch `agent/queue/perf-jobs-lcp`, head `0da998557`, `docs/qa/perf-jobs-lcp.md`) shows the local production build with the `/jobs` shell (PR #3531) is GREEN at 390 (LCP 3144–3180 ms, commit 3143–3176 ms) and 1280 (LCP 3124–3164, commit 3121–3160); the live overrun is the `/jobs` Pages Function's 1.45–1.55 s TTFB waiting for `/api/jobs/results` before sending the HTML plus the 364 KB Brotli entry. The fix is to stream the shell immediately and inject the server-rendered list when the API answers, keeping the no-JS list and the same visible page. `owns` is widened to add `functions/jobs/index.ts`, `shared/jobsListPageHtml.ts`, `shared/jobsListPageHtml.test.ts`, `scripts/jobsListPageFunction.test.ts` and `docs/plans/assignments.json`. `P0-jobs-page-fallback` (PR #3571) merged, so `functions/jobs/index.ts` is free. Keep the visible page, the no-JS list, the 1280/390 checks and the live QA closure (D-409).
