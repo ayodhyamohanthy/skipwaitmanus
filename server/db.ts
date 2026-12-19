@@ -5507,7 +5507,11 @@ async function sendReferralConversationMessageTx(tx: LedgerTx, userId: number, r
     ...(idempotencyKey ? { idempotencyKey, requestFingerprint: fingerprint } : {}),
   });
   await tx.insert(notifications).values({ kind: "message_new", userId: recipientId, category: "message", refId: requestId, title: "New private referral message", body: "You have a new message in an accepted referral request." });
-  return { id: Number(result[0].insertId), createdAt, replayed: false };
+  const id = Number(result[0].insertId);
+  // Return the stored row's timestamp so a first send and its idempotent replay
+  // report the exact same createdAt (MySQL timestamp precision included).
+  const stored = (await tx.select({ createdAt: messages.createdAt }).from(messages).where(eq(messages.id, id)).limit(1))[0];
+  return { id, createdAt: stored?.createdAt instanceof Date ? stored.createdAt : createdAt, replayed: false };
 }
 
 export async function sendReferralConversationMessage(userId: number, requestId: number, body: string): Promise<{ id: number }>;
