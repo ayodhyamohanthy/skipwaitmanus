@@ -152,4 +152,4 @@ pause/revoke and approval queue stay unchanged.
 
 ## Status
 
-- AGENT-copy-auto-send: todo — registered by CEO review (D-711), 2026-12-19.
+- AGENT-copy-auto-send: in progress — ZCode · 6694 — 2026-12-19 — branch agent/queue/agent-copy-auto-send
