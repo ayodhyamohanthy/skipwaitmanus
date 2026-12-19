@@ -86,9 +86,30 @@ describe("D-610 verified referrer rule", () => {
     ];
     expect(computeCoverageGaps(referrers, requests, operator)).toEqual([
       { companyDomain: "gap.example", waitingRequests: 2, verifiedCoverage: 0 },
-      { companyDomain: "reviewer.skipwait.me", waitingRequests: 1, verifiedCoverage: 0 },
       { companyDomain: "unverified.example", waitingRequests: 1, verifiedCoverage: 0 },
     ]);
+  });
+
+  it("excludes operator-domain waiting requests from coverage gaps (D-704)", () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const referrers: CoverageReferrerCandidate[] = [referrer(1, "covered.example"), referrer(2, "skipwait.me"), referrer(3, "reviewer.skipwait.me")];
+    const requests = [
+      { companyDomain: "skipwait.me", status: "pending", referrerId: null },
+      { companyDomain: "reviewer.skipwait.me", status: "pending", referrerId: null },
+      { companyDomain: "gap.example", status: "pending", referrerId: null },
+      { companyDomain: "gap.example", status: "pending", referrerId: null },
+      { companyDomain: "covered.example", status: "pending", referrerId: null },
+    ];
+    expect(computeCoverageGaps(referrers, requests, operator)).toEqual([
+      { companyDomain: "gap.example", waitingRequests: 2, verifiedCoverage: 0 },
+    ]);
+    // Largest-first and limit stay unchanged for external companies.
+    const many = Array.from({ length: 14 }, (_, index) => ({ companyDomain: `company${index}.example`, status: "pending", referrerId: null, count: 14 - index }))
+      .flatMap(row => Array.from({ length: row.count }, () => ({ companyDomain: row.companyDomain, status: row.status, referrerId: row.referrerId })));
+    const gaps = computeCoverageGaps([], [...many, { companyDomain: "skipwait.me", status: "pending", referrerId: null }], operator);
+    expect(gaps).toHaveLength(12);
+    expect(gaps[0]).toEqual({ companyDomain: "company0.example", waitingRequests: 14, verifiedCoverage: 0 });
+    expect(gaps.map(gap => gap.companyDomain)).not.toContain("skipwait.me");
   });
 
   it("keeps the largest 12 gaps by waiting asks", () => {
@@ -135,12 +156,17 @@ describe("D-610 verified referrer rule", () => {
     expect(baseline.coverage.map(row => [row.companyDomain, row.verifiedReferrers]).sort()).toEqual([["acme.com", 2], ["beta.com", 1]]);
 
     // Both readings name the same gaps and never count the demo, operator, unverified or suspended profiles.
-    const gapDomains = ["gap-no-profile.example", "operator-mail.example", "reviewer.skipwait.me", "skipwait.me", "suspended-person.example", "suspended-user.example", "unverified.example"];
+    const gapDomains = ["gap-no-profile.example", "suspended-person.example", "suspended-user.example", "unverified.example"];
     expect(gaps.map(gap => gap.companyDomain).sort()).toEqual(gapDomains);
     expect(gaps.every(gap => gap.verifiedCoverage === 0 && gap.waitingRequests === 1)).toBe(true);
     for (const domain of gapDomains) {
       expect(baseline.coverage.find(row => row.companyDomain === domain)).toBeUndefined();
       expect(baseline.demand.find(row => row.companyDomain === domain)?.verifiedReferrers).toBe(0);
+    }
+    // Operator domains are neither coverage gaps nor external waiting demand (D-704).
+    for (const domain of ["operator-mail.example", "reviewer.skipwait.me", "skipwait.me"]) {
+      expect(gaps.map(gap => gap.companyDomain)).not.toContain(domain);
+      expect(baseline.demand.find(row => row.companyDomain === domain)).toBeUndefined();
     }
 
     // Covered companies are not gaps, and the baseline agrees they are covered.
