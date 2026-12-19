@@ -24,6 +24,9 @@ import {
   type OpenReferralSeekerInbox,
 } from "../shared/openToReferrals";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
+import { getBlockedRequestIds as defaultGetBlockedRequestIds } from "./blocksRoutes";
+import { isReferralProgressUpdateStatus, type ReferralProgressUpdateStatus } from "../shared/referral";
+import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import {
   AGENT_DAILY_CALL_CAP,
   AGENT_ERROR,
@@ -40,6 +43,7 @@ import {
   type AgentScope,
   type AgentSendRequestView,
   type AgentWithdrawResultView,
+  agentProgressResultSchema,
   agentWithdrawResultSchema,
   createAgentGrantInputSchema,
   agentDraftInputSchema,
@@ -61,6 +65,16 @@ import {
   type PreAcceptQuestionErrorCode, type PreAcceptQuestionReply,
 } from "../shared/preAcceptQuestion";
 import type { PreAcceptQuestionMutationStoreResult, PreAcceptQuestionReadStoreResult } from "./preAcceptQuestionStore";
+import {
+  ALERTS_DIGEST_ENABLED,
+  savedJobAlertDeleteResponseSchema,
+  savedJobAlertInputSchema,
+  savedJobAlertListResponseSchema,
+  savedJobAlertPauseInputSchema,
+  savedJobAlertResponseSchema,
+  type SavedJobAlert,
+} from "../shared/seekerJobAlerts";
+import { SeekerJobAlertsStoreError } from "./seekerJobAlertsStore";
 
 export type GrantRow = {
   id: number;
@@ -172,6 +186,36 @@ export type SeekerAgentRouteDeps = {
     quote: (userId: number, catalogJobId: number) => Promise<BandedAskQuote>;
     decide: (userId: number, interestRef: string, input: OpenReferralDecisionInput) => Promise<OpenReferralDecisionResult>;
   };
+  /**
+   * D-443 (2), D-640 (AGENT-ACT-job-alerts): the person's own saved job-search
+   * store (`getSeekerJobAlertsStore()`), scoped by the grant owner's user id.
+   * Optional so an older caller answers 503 until wired; `enabled` defaults to
+   * ALERTS_DIGEST_ENABLED.
+   */
+  jobAlerts?: {
+    enabled?: () => boolean;
+    list: (userId: number) => Promise<SavedJobAlert[]>;
+    create: (userId: number, input: unknown) => Promise<{ alert: SavedJobAlert; replayed: boolean }>;
+    setPaused: (userId: number, alertId: number, input: unknown) => Promise<SavedJobAlert>;
+    remove: (userId: number, alertId: number) => Promise<{ deleted: true; id: number }>;
+  };
+  /**
+   * D-443 (2), D-635 (AGENT-ACT-progress): the person's own progress transaction
+   * (`updateReferralProgress(userId, { requestId, status, referenceId })` in
+   * server/db.ts), so an agent records the same milestone under the same
+   * participant, order and idempotency rules. Optional so older callers answer 503.
+   */
+  recordProgress?: (userId: number, input: { requestId: number; status: ReferralProgressUpdateStatus; referenceId: string | null }) => Promise<{
+    status: string;
+    revision: number;
+    replayed: boolean;
+    changed: boolean;
+    jobSeekerId?: number | null;
+    companyDomain?: string | null;
+    roleTitle?: string | null;
+  }>;
+  /** D-635: the same block lookup the person's progress route uses; defaults to getBlockedRequestIds. */
+  getBlockedRequestIds?: (userId: number, requestIds: number[]) => Promise<Set<number>>;
   /** SKIPPY-6: one in-app notice, plus at most one email a day with a direct link (D-060). */
   notifySendRequest: (input: { userId: number; agentName: string; approvalId: number; companyName: string; cost: number; origin: string }) => Promise<void>;
   /** Optional override for testing auto-send approval execution. Defaults to decideAssistantApprovalWithAgentSend. */
@@ -390,6 +434,74 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       }
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "failure", detail: `request ${requestId}` });
       return unavailable();
+    }
+  });
+
+  /**
+   * D-443 (2), D-635 (AGENT-ACT-progress): an agent holding the `send` scope records
+   * a factual milestone on the grant owner's own accepted request through the same
+   * `updateReferralProgress` transaction the person's conversation route calls. The
+   * strict progress view keeps only status, revision and replay flags; the audit
+   * detail names the request id and status only.
+   */
+  const progressLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.post("/api/agent/v1/requests/:requestId/progress", progressLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.progress");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail: AGENT_ERROR.progressScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.progressScope });
+    }
+    const rawId = req.params.requestId ?? "";
+    const requestId = /^[1-9]\d*$/.test(rawId) ? Number(rawId) : NaN;
+    const statusInput: unknown = req.body?.status;
+    const badInput = (detail: string, message: string) => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
+      return noStore(res).status(400).json({ error: message });
+    };
+    if (!Number.isSafeInteger(requestId) || requestId <= 0 || !isReferralProgressUpdateStatus(statusInput)) {
+      return badInput("invalid progress input", "Choose a real referral progress milestone");
+    }
+    const status = statusInput;
+    const referenceId = normalizeReferenceId(req.body?.referenceId);
+    if (referenceId === undefined || (referenceId !== null && status !== "intro_made")) {
+      return badInput(`request ${requestId} ${status}`, REFERENCE_ID_ERROR);
+    }
+    const detail = `request ${requestId} ${status}`;
+    const unavailable = () => noStore(res).status(503).json({ error: "Referral progress updates are unavailable right now" });
+    try {
+      const blocked = await (deps.getBlockedRequestIds ?? defaultGetBlockedRequestIds)(grant.userId, [requestId]);
+      if (blocked.has(requestId)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: "This private request is not available" });
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "failure", detail });
+      return unavailable();
+    }
+    if (!deps.recordProgress) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "failure", detail });
+      return unavailable();
+    }
+    try {
+      const result = await deps.recordProgress(grant.userId, { requestId, status, referenceId });
+      const progress = agentProgressResultSchema.parse({ status: result.status, revision: result.revision, replayed: result.replayed, changed: result.changed });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "success", detail });
+      return noStore(res).status(200).json({ progress });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "We could not record this referral progress";
+      if (/Database unavailable/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "failure", detail });
+        return unavailable();
+      }
+      if (/only available after the referral is accepted|not available to you/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
+        return noStore(res).status(403).json({ error: message });
+      }
+      const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
+      return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
     }
   });
 
@@ -703,6 +815,133 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof OpenReferralInterestError && error.code !== "storage_unavailable";
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: denied ? "denied" : "failure", detail: `interest ${ref}` });
       return interestError(res, error);
+    }
+  });
+
+  // ---- AGENT-ACT-job-alerts (D-443 (2), D-640): the person's own saved job searches ----
+  // Same store the person's /api/seeker-job-alerts routes call: canonical-person scope, idempotency
+  // replay, duplicate search, saved-search cap and pause/delete ownership stay single-sourced.
+  const jobAlertsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const jobAlertsOn = () => (deps.jobAlerts?.enabled ? deps.jobAlerts.enabled() : ALERTS_DIGEST_ENABLED);
+  const alertIdOf = (req: Request): number | undefined => {
+    const raw = req.params.alertId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const jobAlertsError = (res: Response, error: unknown, fallback: string): Response => {
+    if (error instanceof SeekerJobAlertsStoreError) return noStore(res).status(error.status).json({ error: error.message });
+    return noStore(res).status(503).json({ error: fallback });
+  };
+
+  app.get("/api/agent/v1/job-alerts", jobAlertsLimit, async (req, res) => {
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.job_alerts_list");
+    if (!grant) return;
+    if (!deps.jobAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alerts_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not load your saved job searches." });
+    }
+    try {
+      const alerts = await deps.jobAlerts.list(grant.userId);
+      const view = savedJobAlertListResponseSchema.parse({ alerts });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alerts_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alerts_list", outcome: "failure" });
+      return jobAlertsError(res, error, "We could not load your saved job searches.");
+    }
+  });
+
+  app.post("/api/agent/v1/job-alerts", jobAlertsLimit, async (req, res) => {
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.job_alert_create");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "denied", detail: AGENT_ERROR.alertsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.alertsScope });
+    }
+    const parsed = savedJobAlertInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Check the job search and try again." });
+    }
+    if (!deps.jobAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not save this alert." });
+    }
+    try {
+      const result = await deps.jobAlerts.create(grant.userId, parsed.data);
+      const view = savedJobAlertResponseSchema.parse({ alert: result.alert });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "success", detail: `alert ${result.alert.id}${result.replayed ? " replayed" : ""}` });
+      return noStore(res).status(result.replayed ? 200 : 201).json(view);
+    } catch (error) {
+      const denied = error instanceof SeekerJobAlertsStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: denied ? "denied" : "failure", detail: error instanceof SeekerJobAlertsStoreError ? error.code : undefined });
+      return jobAlertsError(res, error, "We could not save this alert.");
+    }
+  });
+
+  app.patch("/api/agent/v1/job-alerts/:alertId", jobAlertsLimit, async (req, res) => {
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.job_alert_update");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "denied", detail: AGENT_ERROR.alertsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.alertsScope });
+    }
+    const alertId = alertIdOf(req);
+    if (alertId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "denied", detail: "invalid saved search" });
+      return noStore(res).status(400).json({ error: "Invalid saved search." });
+    }
+    const body = savedJobAlertPauseInputSchema.safeParse(req.body);
+    if (!body.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "denied", detail: `alert ${alertId} invalid pause` });
+      return noStore(res).status(400).json({ error: "Choose pause or resume for this saved search." });
+    }
+    if (!deps.jobAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "failure", detail: `alert ${alertId}` });
+      return noStore(res).status(503).json({ error: "We could not update this alert." });
+    }
+    try {
+      const alert = await deps.jobAlerts.setPaused(grant.userId, alertId, body.data);
+      const view = savedJobAlertResponseSchema.parse({ alert });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "success", detail: `alert ${alertId} paused ${alert.paused}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof SeekerJobAlertsStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: denied ? "denied" : "failure", detail: `alert ${alertId}` });
+      return jobAlertsError(res, error, "We could not update this alert.");
+    }
+  });
+
+  app.delete("/api/agent/v1/job-alerts/:alertId", jobAlertsLimit, async (req, res) => {
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.job_alert_delete");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "denied", detail: AGENT_ERROR.alertsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.alertsScope });
+    }
+    const alertId = alertIdOf(req);
+    if (alertId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "denied", detail: "invalid saved search" });
+      return noStore(res).status(400).json({ error: "Invalid saved search." });
+    }
+    if (!deps.jobAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "failure", detail: `alert ${alertId}` });
+      return noStore(res).status(503).json({ error: "We could not remove this alert." });
+    }
+    try {
+      const result = await deps.jobAlerts.remove(grant.userId, alertId);
+      const view = savedJobAlertDeleteResponseSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "success", detail: `alert ${alertId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof SeekerJobAlertsStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: denied ? "denied" : "failure", detail: `alert ${alertId}` });
+      return jobAlertsError(res, error, "We could not remove this alert.");
     }
   });
 

@@ -108,6 +108,32 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("accepting one also needs the grant's auto-send opt-in and stays inside its limits");
   });
 
+  it("documents the agent job-alert routes on the grant REST surface and the truthful acting sentence (D-443, D-640)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("saving and managing that person's own job-search alerts");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/job-alerts/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/job-alerts`");
+    expect(line).toContain("`/job-alerts/<id>`");
+    expect(line).toContain("same saved-search fields and `idempotencyKey`");
+    expect(line).toContain("duplicate and saved-search cap rules");
+    expect(line).toContain("at most one email a day");
+    expect(line).toContain("any live grant may list the grant owner's own alerts");
+    expect(line).toContain("saving, pausing/resuming or removing one needs the `draft` scope");
+  });
+
+  it("documents the agent progress route on the grant REST surface and its scope and milestone rules (D-443, D-635)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/progress"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/progress`");
+    expect(line).toContain("The progress route needs the `send` scope and records the same milestone order and idempotency as the person's own conversation");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("only under that person's own live grant");
+    expect(acting).toContain("never acts as a referrer");
+  });
+
   it("documents the live public location lookup and its explicit failure responses (D-443, D-628)", () => {
     const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
     expect(locationRead).toBeDefined();
