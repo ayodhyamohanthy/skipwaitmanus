@@ -71,6 +71,32 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.decisionLatency).toEqual({ sampleSize: 2, medianHours: 40, p90Hours: 50 });
   });
 
+  it("counts a Hired ask closed by a progress transition as accepted, not expired (D-736)", async () => {
+    const created = Date.UTC(2026, 9, 12, 9);
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        request(1, "acme.com", "closed", created),   // Hired: approved, then progress intro_made -> interview -> closed
+        request(2, "acme.com", "closed", created),   // expired by the sweep
+        request(3, "acme.com", "closed", created),   // legacy closed row with no transition
+      ],
+      loadTransitionsSince: async () => [
+        { requestId: 1, actorUserId: 11, action: "approve", createdAt: new Date(created + HOUR), resultingStatus: "approved" },
+        { requestId: 1, actorUserId: 11, action: "progress", createdAt: new Date(created + 2 * HOUR), resultingStatus: "intro_made" },
+        { requestId: 1, actorUserId: 11, action: "progress", createdAt: new Date(created + 3 * HOUR), resultingStatus: "interview" },
+        { requestId: 1, actorUserId: 11, action: "progress", createdAt: new Date(created + 4 * HOUR), resultingStatus: "closed" },
+        { requestId: 2, actorUserId: 11, action: "expire", createdAt: new Date(created + 2 * HOUR), resultingStatus: "closed" },
+      ],
+      loadReferrerProfiles: async () => [referrer(11, "acme.com")],
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    const current = baseline.weeks[3];
+    expect(current).toMatchObject({ weekStart: "2026-10-12", asks: 3, accepted: 1, expired: 2 });
+    // Every closed/decided ask lands in exactly one of Accepted or Expired.
+    expect(current.accepted + current.expired).toBe(current.asks);
+    // The Expiries card still counts only the sweep's own expire event.
+    expect(baseline.expiries).toEqual({ total: 1, last7Days: 1 });
+  });
+
   it("counts a claimed-review approval as a first decision beside approve and pass (D-719)", async () => {
     const baseline = await buildFlowBaseline(fixture({
       loadRequests: async () => [
