@@ -1,10 +1,10 @@
-# SEARCH-role-jobs-query: a role plus "jobs" or "roles" finds the role's jobs in the one search box and on /jobs (D-781)
+# SEARCH-role-jobs-query: a role plus "jobs" or "roles" finds the role's jobs in the one search box and on /jobs (D-782)
 
 | Field | Value |
 |---|---|
 | Task / tier | `SEARCH-role-jobs-query` / Tier 2 |
 | Lane / branch | `search-role-jobs-query` / `agent/queue/search-role-jobs-query` |
-| Checked | main `83ca3b8e6`, D-781 |
+| Checked | main `83ca3b8e6`, D-782 |
 
 ## Why
 
@@ -63,4 +63,4 @@ Shares `shared/jobsResults.ts`, `server/search.ts`, `server/jobExplorerStore.ts`
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-781 under D-200; docs-only carrier.
+- 20 Dec 2026: registered by CEO review D-782 under D-200; docs-only carrier.
