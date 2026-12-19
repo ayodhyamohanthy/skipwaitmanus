@@ -6,7 +6,7 @@
 | Lane / branch | `auth-reset-link-preflight` / `agent/queue/auth-reset-link-preflight` |
 | Depends on | none |
 | Tracked issue | #3458 (open) |
-| Checked | main `c1745c11895e8a6738364bd58b1e900bf3c4b45d`, live web `d09f386ee767e22e54c27a8dd3add85b7cb66fb5`, live API `30c19f00ca9a77922d5f6efb9d1709a67519c6bc`, D-641 |
+| Checked | main `c1745c11895e8a6738364bd58b1e900bf3c4b45d`, live web `d09f386ee767e22e54c27a8dd3add85b7cb66fb5`, live API `30c19f00ca9a77922d5f6efb9d1709a67519c6bc`, D-643 |
 
 ## Why
 
