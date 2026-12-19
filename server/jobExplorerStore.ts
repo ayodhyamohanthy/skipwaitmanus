@@ -5,7 +5,7 @@ import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/sch
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema,
+  jobsResultsSalaryPeriodSchema, splitLeadingRemoteQuery,
   type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords } from "../shared/jobTitleTerms";
@@ -413,7 +413,10 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
   const facetCache = new Map<string, CachedFacets>();
   return {
     async results(input) {
-      const query = jobsResultsQuerySchema.parse(input);
+      const parsed = jobsResultsQuerySchema.parse(input);
+      // D-772: a leading "remote" is the Remote work mode, not a required title word.
+      const split = splitLeadingRemoteQuery(parsed);
+      const query = split.query;
       const now = (options.now ?? (() => new Date()))();
       const database = await (options.database ?? productionDatabase)();
       if (!database) throw new JobExplorerUnavailableError();
@@ -545,6 +548,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           jobs, total: aggregates.total,
           ...(aggregates.locationTotal === undefined ? {} : { locationTotal: aggregates.locationTotal }),
           ...(aggregates.updatedAt === undefined ? {} : { updatedAt: aggregates.updatedAt }),
+          ...(split.splitQuery === undefined ? {} : { splitQuery: split.splitQuery, splitWorkMode: split.splitWorkMode }),
           facets: aggregates.facets, nextOffset,
         });
         if (!cachedFresh) {
