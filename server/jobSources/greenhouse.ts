@@ -252,8 +252,105 @@ const EXTRA_REGION_NAMES = new Set([
   "western australia", "northern territory", "australian capital territory",
   "british columbia", "alberta", "manitoba", "saskatchewan", "nova scotia",
   "new brunswick", "newfoundland and labrador", "prince edward island",
+  // JOBS-1930-location-leftovers (D-769): Ontario before a city ("Ontario-Toronto").
+  "ontario", "quebec",
 ]);
 const COUNTY_NAME = /shire$/i;
+
+// JOBS-1930-location-leftovers (D-769): the last raw labels from the Ashby and Greenhouse boards.
+// Metro words name their US state, the East Coast names the United States, a conflicting country
+// qualifier keeps the city, the typo is fixed, and company/placeholder words name no place.
+const LOCATION_EXACT_LABELS: Readonly<Record<string, string>> = {
+  "nj metro": "New Jersey",
+  "va metro": "Virginia",
+  "pa metro": "Pennsylvania",
+  "wv metro": "West Virginia",
+  "east coast": "United States",
+  "us east coast": "United States",
+  "berlin, sweden": "Berlin",
+  "san francsico": "San Francisco",
+  toro: "",
+  premium: "",
+  national: "",
+  rem: "",
+  "nyc-privy": "New York",
+  "new york privy": "New York",
+  "il & new york": "New York",
+};
+
+// JOBS-1930-location-leftovers (D-769): Ashby boards write "<office>-<CC>-<city>[-<site>]",
+// "<CC>-<city>[-<site>]", "<CC>-<state>-<city>" and "<city>-<office/building/site>". The city is
+// the place; the office, building, site and code segments are not.
+const ASHBY_OFFICE_WORD = /\b(?:building|center|centre|office|hq|headquarters|campus|site|tower|plaza|labs?|studio|works|hub|privy)\b/i;
+const ASHBY_SITE_CODE = /^[A-Z]{2,4}$/;
+const ASHBY_CITY_NAMES: ReadonlySet<string> = new Set([
+  ...LOCATION_CITIES.map(city => city.name.toLowerCase()),
+  ...LOCATION_CITIES.flatMap(city => city.aliases),
+  "berlin", "munich", "tel aviv", "mumbai", "warsaw", "stockholm", "beijing", "auckland",
+  "sydney", "mclean", "jacksonville", "cottonwood heights", "frisco",
+]);
+
+/** The city a dash segment names, as written, or null when it is not a known city. */
+function ashbyCityName(segment: string): string | null {
+  const key = segment.trim().toLowerCase();
+  if (!key) return null;
+  if (ASHBY_CITY_NAMES.has(key)) return segment.trim();
+  const alias = LOCATION_ALIASES.get(key);
+  return alias ? alias.name : null;
+}
+
+/**
+ * JOBS-1930-location-leftovers (D-769): a dash-separated Ashby label names the city it carries,
+ * not the office, building, site or code around it. A coded US state-city label for a known office
+ * city keeps its precise shape ("US-CA-San Francisco", existing fixture); a city that repeats the
+ * state name ("US-NY-New York") or is not an office-city alias ("US-VA-McLean") is the city.
+ */
+function normalizeAshbyDashLabel(text: string): string {
+  if (!/[-–—]/.test(text) || text.includes(",")) return text;
+  const segments = text.split(/\s*[-–—]\s*/).map(part => part.trim()).filter(Boolean);
+  if (segments.length < 2) return text;
+  const first = segments[0]!;
+  const usCoded = /^US-([A-Za-z]{2})-(.+)$/i.exec(text);
+  if (usCoded) {
+    const stateCode = usCoded[1]!.toLowerCase();
+    const cityPart = usCoded[2]!.trim();
+    const officeCity = LOCATION_ALIASES.get(canonicalOfficeLocation(cityPart).toLowerCase());
+    const knownCity = ASHBY_CITY_NAMES.has(cityPart.toLowerCase()) || officeCity !== undefined;
+    if (knownCity) {
+      const repeatsStateName = officeCity !== undefined && officeCity.regions.includes(cityPart.toLowerCase());
+      const codedOfficeCity = officeCity !== undefined && officeCity.regions.includes(stateCode) && !repeatsStateName;
+      return codedOfficeCity ? text : cityPart;
+    }
+  }
+  // A leading two-letter code before a city: "PL-Warsaw-Lixa C", "SE-Stockholm-MSO", "AU-Sydney", "US-NYC".
+  if (/^[A-Za-z]{2}$/.test(first)) {
+    for (const segment of segments.slice(1)) {
+      const city = ashbyCityName(segment);
+      if (!city) continue;
+      // A "US-" prefix before a city outside the US keeps its conflicting geography ("US-Tor").
+      const cityEntry = LOCATION_ALIASES.get(canonicalOfficeLocation(city).toLowerCase());
+      if (/^us$/i.test(first) && cityEntry !== undefined && !cityEntry.countries.includes("us")) return text;
+      return city;
+    }
+  }
+  // A leading region name before a city: "Ontario-Toronto".
+  if (REGION_TOKENS.has(first.toLowerCase()) || EXTRA_REGION_NAMES.has(first.toLowerCase()) || REGION_WORD_LABEL.test(first) || REGION_CODE_LABEL.test(first)) {
+    const city = ashbyCityName(segments[1]!);
+    if (city) return city;
+  }
+  // A leading office name before a country code and city: "FutureSite-DE-Berlin", "Fins Only-AU-Sydney".
+  for (let i = 0; i < segments.length - 1; i += 1) {
+    if (!/^[A-Za-z]{2}$/.test(segments[i]!)) continue;
+    const city = ashbyCityName(segments[i + 1]!);
+    if (city) return city;
+  }
+  // A city before an office, building or site name: "Berlin-Trion Building", "Bangalore-MSO".
+  const firstCity = ashbyCityName(first);
+  if (firstCity && segments.slice(1).some(segment => ASHBY_OFFICE_WORD.test(segment) || ASHBY_SITE_CODE.test(segment))) {
+    return firstCity;
+  }
+  return text;
+}
 
 /** JOBS-1930-location-multi-city (D-747): U.S. spellings map to the country name; US/USA stay as written. */
 function mapCountryAbbreviation(value: string): string {
@@ -365,6 +462,9 @@ function dropTrailingParenQualifier(text: string): string {
 function normalizeLocationSegment(raw: string): string {
   let text = raw.trim();
   if (!text || LOCATION_NO_PLACE_LABEL.test(text)) return "";
+  // JOBS-1930-location-leftovers (D-769): metro, region, typo and company/placeholder labels.
+  const exact = LOCATION_EXACT_LABELS[text.toLowerCase()];
+  if (exact !== undefined) return exact;
   // JOBS-1930-location-in-office (D-632): a trailing "- In Office"/"In-Office" phrase is a work mode,
   // not a place; a label that is only a work-mode word is dropped.
   text = text.replace(TRAILING_IN_OFFICE, "").trim();
@@ -409,7 +509,8 @@ function normalizeLocationSegment(raw: string): string {
     const usBeforeForeignCity = /^us$/i.test(dashWord) && restCity !== undefined && !restCity.countries.includes("us");
     if (!usBeforeForeignCity) text = dashRest;
   }
-  return text;
+  // JOBS-1930-location-leftovers (D-769): Ashby office, building, site and code segments around a city.
+  return normalizeAshbyDashLabel(text);
 }
 
 // JOBS-1930-location-multi-city (D-747): country names that contain "and" are one place, not a list.
@@ -581,7 +682,12 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
   // After an in/from qualifier ("Remote in the US, Canada"), the remaining
   // comma parts are separate places, not a city-region label.
   const rawParts: string[] = [];
-  for (const rawSegment of splitTopLevel(text, "list")) {
+  // JOBS-1930-location-leftovers (D-769): "SF-San Francisco. TX-Frisco" is two coded city labels.
+  const rawSegments = splitTopLevel(text, "list").flatMap(segment => {
+    const period = /^([A-Za-z]{2}-[^.;|]+)\.\s+([A-Za-z]{2}-.+)$/.exec(segment.trim());
+    return period ? [period[1]!, period[2]!] : [segment];
+  });
+  for (const rawSegment of rawSegments) {
     // A trailing parenthetical qualifier ("Cardiff, London (UK)") applies to the whole comma list,
     // so the list stays as the board wrote it (existing fixture).
     const hadTrailingParen = /\)\s*$/.test(rawSegment);
