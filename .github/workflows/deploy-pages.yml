@@ -102,6 +102,9 @@ jobs:
           VITE_COMPANY_CLAIM: "true"
           # D-099-bonus-release (D-099/D-374/D-538); rollback: set "false" here and BONUS_PAGES_ENABLED in the API Worker vars.
           VITE_BONUS_PAGES: "true"
+          # GROUP-release (D-413/D-542): declared dark until the owner's one-line yes on the exact Group sales
+          # and consent wording and the QA gaps close; rollback: set "false" here and GROUP_PLAN_ENABLED in the API Worker vars.
+          VITE_GROUP_PLAN: "false"
 
       # REL-rollback-skew (D-212): new client code must not reach an API that is still
       # rolling out (15 to 40 minutes). Wait until /api/health/ready reports this SHA or a

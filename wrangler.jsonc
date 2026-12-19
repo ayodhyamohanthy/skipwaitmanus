@@ -95,7 +95,12 @@
     "SKIPPIE_ADMIN_ENABLED": "true",
     "UNMATCHED_DOMAINS_ENABLED": "true",
     "FIRSTVISIT_EMAIL_STEPS_ENABLED": "true",
-    "REVIEWER_ALLOW_ADMIN": "true"
+    "REVIEWER_ALLOW_ADMIN": "true",
+    // GROUP-release (D-413/D-542): declared dark until the owner's one-line yes on the exact Group sales
+    // and consent wording and the QA gaps close (packet §6.11). Flip both to "true" (delegated send only
+    // with its own yes) to release; set back to "false" to roll back new creation/send (D-042 recovery stays).
+    "GROUP_PLAN_ENABLED": "false",
+    "GROUP_DELEGATED_SEND_ENABLED": "false"
   },
   "observability": { "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true }, "traces": { "enabled": false } }
 }
