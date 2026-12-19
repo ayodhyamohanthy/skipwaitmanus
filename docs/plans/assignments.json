@@ -29577,6 +29577,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-791 CEO review (D-173, D-180, D-153, D-554, D-588, D-787, D-434, D-200, D-085): live 20 Dec 2026 (web 88412eeff, API 11510de60): the /sign-in chunk assets/SignIn-Cey3rX5s.js says 'Sign in to send your ask - or keep exploring first, no account needed.' and 'You choose every ask.'; the /guidelines chunk assets/Guidelines-BPF7QEmQ.js says 'Don't send identical asks in bulk or follow up more than once if there's no reply.'; the /ask chunk assets/Ask-vR8iwj9v.js says 'The employee who posted this role sees your ask first, for 48 hours.'; the composer chunk assets/useAskComposer-krmVrF_C.js says 'Pricing this ask…', 'We could not price this ask', 'Add your resume before sending this ask.', 'We could not send this ask' and 'We could not save your ask before opening credits. Your ask is still here. Try again.'. Source on main 10f3c7f78: client/src/pages/GoalSignIn.tsx:131,133; client/src/pages/Guidelines.tsx:41; client/src/pages/Ask.tsx:250; client/src/pages/explore/useAskComposer.tsx:645,649,766,857,933,970,1026. COPY-referral-words (D-554) owns Explore.tsx, PinnedWorkPicker.tsx, GoalSkippy.tsx, PlansKitSections.tsx, format.ts and mcpTools.ts only; COPY-credit-words-pages (D-787) owns /developers, /employer and the guides only; FIRSTVISIT-polish (done) owned Ask.tsx for its sent copy; no open row covers these strings. Fix: rewrite the two GoalSignIn subs, the Guidelines bulk line, the Ask first-look line and the useAskComposer price/send/save lines in referral-request words (the save line's 'opening credits' also becomes 'opening plans', D-173); keep asking verbs ('Ask for a referral', 'ask about') and internal identifiers (ask, /ask, ask_send, active=asks) unchanged; red-first pins in signIn.test.tsx / signInGoal.test.tsx / GoalSignIn.test.tsx, policyPages.test.tsx, ask.test.tsx:203, ask.costQuote.test.tsx, jobAsk.test.tsx and coverageNeutral.test.tsx; 1280/390 captures in design/goal-ui/captures/copy-ask-words-public/; live readback after deploy. No schema, migration, switch, env key, dependency, price, money, legal-text, login, identity, privacy, route or behaviour change; the policy pages' owner-approved legal text stays untouched."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-active-reverify.md",
+      "syncedTo": "D-792",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-active-reverify",
+      "title": "D-018 baseline 'External referrers active' counts stale and bounced work emails as active supply: apply the same D-494 REVERIFY_ENFORCE freshness rule the coverage table uses",
+      "lane": "admin-baseline-active-reverify",
+      "branch": "agent/queue/admin-baseline-active-reverify",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-active-reverify.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-792 CEO review (money and funnel numbers; D-018, D-494, D-724, D-593, D-610, D-153, D-437, D-434, D-200, D-085): on main efbf0817f wrangler.jsonc:101 sets REVERIFY_ENFORCE true (production) while .env.example:329 keeps false and src/worker.ts:29 forwards it. server/flowBaseline.ts:79 builds verified coverage with reverifyCurrent isReferrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt), but the active external referrer loop at :171-183 calls isVerifiedReferrerProfile(referrer) with no reverifyCurrent, so shared/flowBaseline.ts:163 (row.reverifyCurrent !== false) passes and a work email verified over 30 days ago (D-494) or bounced still counts in externalReferrers.activeLast7Days and activeInWindow, while the coverage table, routing (server/referrerAvailability.ts:79-84) and the flow-health coverage gaps (server/db.ts:4577) exclude it. Fixture on main efbf0817f with REVERIFY_ENFORCE=true at 2026-12-20 12:00 UTC: stale referrer (verified 40 days ago, acme.com, claim 1h ago), bounced referrer (verified 2 days ago, bounced yesterday, beta.com, approve 1h ago) and fresh referrer (gamma.com, verified 2 days ago, claim 1h ago) give coverage [gamma.com] and externalReferrers activeLast7Days 3, activeInWindow 3 where the fresh-only answer is 1 and 1. Existing tests use the fixed 2026-10-16 clock (grandfathered by REVERIFY_EPOCH_MS) without REVERIFY_ENFORCE, so none catches it. Fix: compute reverifyCurrent once in server/flowBaseline.ts (isReferrerReverifyCurrent with workEmailVerifiedAt, nowMs, workEmailBouncedAt) and apply it in both the coverage filter (:79) and the active loop (:179); red-first tests in server/flowBaseline.test.ts (with REVERIFY_ENFORCE=true stale and bounced referrers excluded from active counts and coverage, fresh counted; switch off unchanged; existing fixtures unchanged). No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
