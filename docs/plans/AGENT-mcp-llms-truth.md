@@ -145,4 +145,4 @@ legal-text change. The scope changes are response metadata only: OAuth still iss
 
 ## Status
 
-- AGENT-mcp-llms-truth: todo — registered by CEO review (D-780), 2026-12-20.
+- AGENT-mcp-llms-truth: in progress — new-provider-19/deepseekv4.1-flash-1214 · 4251 — 2026-12-20 — branch agent/queue/agent-mcp-llms-truth
