@@ -807,3 +807,55 @@ describe("job explorer store", () => {
     expect(statement.sql).not.toMatch(/MATCH\(|LIKE/);
   });
 });
+
+describe("D-770 inline place split", () => {
+  it("splits a trailing place from q when no location is set and returns the split fields", async () => {
+    const test = fixture({ total: 3, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "Engineer in Bengaluru" }));
+    expect(result.total).toBe(3);
+    expect(result.splitQuery).toBe("Engineer");
+    expect(result.splitLocation).toBe("Bengaluru");
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("LOWER(TRIM(c.name)) =");
+    expect(statements[1]?.sql).toContain("SELECT DISTINCT j.locations");
+  });
+
+  it("treats locDefault=1 as only the connection default so the inline place wins", async () => {
+    const test = fixture({ total: 4, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "Engineer in Bengaluru", location: "India", locDefault: "1" }));
+    expect(result.total).toBe(4);
+    expect(result.splitQuery).toBe("Engineer");
+    expect(result.splitLocation).toBe("Bengaluru");
+  });
+
+  it("keeps an explicit location the seeker chose over an inline place", async () => {
+    const test = fixture({ total: 5, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    const result = await test.store.results(query({ q: "Engineer in Bengaluru", location: "India" }));
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("SELECT DISTINCT j.locations");
+    expect(statements[0]?.sql).not.toContain("LOWER(TRIM(c.name)) =");
+  });
+
+  it("keeps a company name ending in a place whole", async () => {
+    const test = fixture({ total: 1 });
+    test.execute.mockResolvedValueOnce([[{ id: 9 }], []]);
+    const result = await test.store.results(query({ q: "Acme London" }));
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("LOWER(TRIM(c.name)) =");
+  });
+
+  it("leaves a query with no trailing place unchanged", async () => {
+    const test = fixture({ total: 2 });
+    const result = await test.store.results(query({ q: "Engineer" }));
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).not.toContain("LOWER(TRIM(c.name)) =");
+  });
+});

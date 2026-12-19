@@ -349,3 +349,20 @@ describe("jobs results posting age (JOBS-newest-first, D-611)", () => {
     expect(jobsResultsPostingAge("2026-12-20T12:00:00.000Z", now)).toBe("today");
   });
 });
+
+describe("D-770 inline place split", () => {
+  it("accepts locDefault=1 on the query and refuses any other value", () => {
+    expect(jobsResultsQuerySchema.parse({ q: "Engineer in Bengaluru", locDefault: "1" }).locDefault).toBe("1");
+    expect(jobsResultsQuerySchema.safeParse({ q: "Engineer", locDefault: true }).success).toBe(false);
+    expect(jobsResultsQuerySchema.safeParse({ q: "Engineer", locDefault: "0" }).success).toBe(false);
+  });
+
+  it("accepts optional splitQuery and splitLocation and stays strict", () => {
+    const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };
+    expect(jobsResultsResponseSchema.parse({ ...base, splitQuery: "Engineer", splitLocation: "Bengaluru" }))
+      .toMatchObject({ splitQuery: "Engineer", splitLocation: "Bengaluru" });
+    expect(jobsResultsResponseSchema.parse(base).splitQuery).toBeUndefined();
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitQuery: "" }).success).toBe(false);
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitLocation: "" }).success).toBe(false);
+  });
+});

@@ -112,6 +112,8 @@ export const jobsResultsQuerySchema = z.strictObject({
   location: z.string().trim().max(200).optional().transform(value => value || undefined),
   /** D-441: rank jobs in this place first without filtering the rest out (the /explore search box). */
   loc: z.string().trim().max(200).transform(value => value || undefined).optional(),
+  /** D-770/D-514 (BUG-2671): `location` is only the connection's country default, so an inline place in `q` still splits and wins (the same marker /api/search uses). */
+  locDefault: z.literal("1").optional(),
   company: companyFilterInputSchema.optional(),
   workMode: workModeSchema.optional(),
   level: z.union([jobLevelSchema, levelKeySchema.transform(Number).pipe(jobLevelSchema)]).optional(),
@@ -208,6 +210,10 @@ export const jobsResultsResponseSchema = z.strictObject({
   locationTotal: countSchema.optional(),
   /** D-755/D-452 (8): the newest catalog source fetch time behind this list, ISO datetime; absent when none. */
   updatedAt: z.string().datetime().optional(),
+  /** D-770: the words actually searched when a trailing place split from `q`; absent when no split. */
+  splitQuery: z.string().trim().min(1).max(SEARCH_QUERY_MAX).optional(),
+  /** D-770: the place split from `q`, as the seeker typed it; absent when no split. */
+  splitLocation: z.string().trim().min(1).max(200).optional(),
   facets: jobsResultsFacetsSchema,
   nextOffset: offsetSchema.refine(value => value > 0).nullable(),
 }).superRefine((value, ctx) => {

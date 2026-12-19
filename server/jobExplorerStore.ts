@@ -16,6 +16,8 @@ import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
+import { splitTrailingLocation } from "./locationSearch";
+import { foldLocation } from "../shared/jobLocation";
 
 export class JobExplorerUnavailableError extends Error {
   constructor() { super("Job search is unavailable right now"); this.name = "JobExplorerUnavailableError"; }
@@ -69,6 +71,16 @@ export const JOB_EXPLORER_FACET_CACHE_MAX = 500;
 type CachedFacets = { at: number; total: number; locationTotal?: number; updatedAt?: string; facets: JobsResultsFacets; locationFilter: SQL | undefined; locationFirstFilter?: SQL; presentIds?: ReadonlySet<number> };
 
 /** Cache key: every filter that changes the aggregates, with the company set order-normalized. */
+/** D-770/D-514 (BUG-2671): the place as the seeker typed it, falling back to the folded place. */
+function typedSplitPlace(rawQuery: string, folded: string): string {
+  const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
+  for (let size = Math.min(5, tokens.length - 1); size >= 1; size -= 1) {
+    const tail = tokens.slice(-size).join(" ");
+    if (foldLocation(tail) === folded) return tail;
+  }
+  return folded;
+}
+
 function facetCacheKey(query: JobsResultsQuery): string {
   return JSON.stringify([
     query.q, query.location ?? null, query.loc ?? null, [...(query.company ?? [])].sort(), query.workMode ?? null,
@@ -413,16 +425,35 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
   const facetCache = new Map<string, CachedFacets>();
   return {
     async results(input) {
-      const query = jobsResultsQuerySchema.parse(input);
+      const requested = jobsResultsQuerySchema.parse(input);
       const now = (options.now ?? (() => new Date()))();
       const database = await (options.database ?? productionDatabase)();
       if (!database) throw new JobExplorerUnavailableError();
       const places = await (options.places ?? loadJobPlaceResolver)();
-      const cacheKey = facetCacheKey(query);
-      const cached = facetCache.get(cacheKey);
-      const cachedAge = cached === undefined ? -1 : now.getTime() - cached.at;
-      const cachedFresh = cached !== undefined && cachedAge >= 0 && cachedAge < JOB_EXPLORER_FACET_CACHE_TTL_MS;
+      // D-770/D-514 (BUG-2671): a trailing place in the words splits when no place was chosen; the
+      // connection's country default (locDefault=1) is not a chosen place, so an inline place wins.
+      let split: { query: string; location: string } | null = null;
+      if (requested.q && !requested.loc && (!requested.location || requested.locDefault === "1")) {
+        try { split = await splitTrailingLocation(requested.q); } catch { split = null; }
+      }
       return database.readSnapshot(async snapshot => {
+        let query = requested;
+        let splitQuery: string | undefined;
+        let splitLocation: string | undefined;
+        if (split) {
+          // A company whose own name is the whole query ("Acme London") stays whole, never split (D-770).
+          const whole = rows(z.strictObject({ id: z.number() }), await snapshot.execute(sql
+            `SELECT c.id AS id FROM companies c WHERE c.status = 'listed' AND LOWER(TRIM(c.name)) = ${requested.q.trim().toLowerCase().replace(/\s+/g, " ")} LIMIT 1`));
+          if (whole.length === 0) {
+            splitQuery = split.query;
+            splitLocation = typedSplitPlace(requested.q, split.location);
+            query = jobsResultsQuerySchema.parse({ ...requested, q: split.query, location: splitLocation });
+          }
+        }
+        const cacheKey = facetCacheKey(query);
+        const cached = facetCache.get(cacheKey);
+        const cachedAge = cached === undefined ? -1 : now.getTime() - cached.at;
+        const cachedFresh = cached !== undefined && cachedAge >= 0 && cachedAge < JOB_EXPLORER_FACET_CACHE_TTL_MS;
         let aggregates: CachedFacets;
         if (cachedFresh && cached) {
           aggregates = cached;
@@ -545,6 +576,8 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           jobs, total: aggregates.total,
           ...(aggregates.locationTotal === undefined ? {} : { locationTotal: aggregates.locationTotal }),
           ...(aggregates.updatedAt === undefined ? {} : { updatedAt: aggregates.updatedAt }),
+          ...(splitQuery === undefined ? {} : { splitQuery }),
+          ...(splitLocation === undefined ? {} : { splitLocation }),
           facets: aggregates.facets, nextOffset,
         });
         if (!cachedFresh) {
