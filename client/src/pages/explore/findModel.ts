@@ -85,5 +85,12 @@ export function roleTitleFromUrl(url: string): string | null {
   return words.map(word => (word.length <= 3 && word === word.toUpperCase() ? word : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())).join(" ").slice(0, 80);
 }
 
-/** The /api/company-referrals/quote answer: the by-level cost under V2 (D-132). */
-export type AskCostQuote = { cost: number; totalAvailable: number; shortfall: number };
+/** The /api/company-referrals/quote answer: the by-level cost under V2 (D-132) and the banded allocation (D-219/D-367). */
+export type AskCostQuote = {
+  cost: number;
+  totalAvailable: number;
+  shortfall: number;
+  level?: number;
+  coverageStatus?: "covered" | "waiting_for_company_coverage";
+  acceptedCost?: import("@shared/acceptedAskCost").AcceptedAskCost;
+};
