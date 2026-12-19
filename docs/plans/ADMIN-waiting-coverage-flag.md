@@ -109,4 +109,4 @@ panel copy changes, so the build PR carries the D-528 `Gauge:`/`Agent:` evidence
 
 ## Status
 
-- ADMIN-waiting-coverage-flag: registered — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 9761 — 2026-12-19 — CEO review (D-733); build, tests and admin readback pending.
+- ADMIN-waiting-coverage-flag: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — branch agent/queue/admin-waiting-coverage-flag
