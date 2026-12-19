@@ -4,9 +4,9 @@
 |---|---|
 | Task / tier | `AUTH-referrer-passkey-first` / Tier 2 |
 | Lane / branch | `referrer-passkey-first` / `agent/queue/referrer-passkey-first` |
-| Depends on | none (shares the sign-in files with the open `REFER-surface-signin-intent` row, D-790) |
+| Depends on | none (shares the sign-in files with the open `REFER-surface-signin-intent` row, D-791) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-495, D-494, D-408, D-030) |
-| Checked | main `3454f7120` (live read 2026-12-20), D-790 |
+| Checked | main `3454f7120` (live read 2026-12-20), D-791 |
 
 ## Why
 
@@ -125,4 +125,4 @@ legal or ranking-order change.
 
 ## Status
 
-- AUTH-referrer-passkey-first: todo — registered by CEO review (D-790), 2026-12-20.
+- AUTH-referrer-passkey-first: todo — registered by CEO review (D-791), 2026-12-20.
