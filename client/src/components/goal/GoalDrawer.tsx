@@ -21,6 +21,23 @@ export function useIsDesktop(): boolean {
   return desktop;
 }
 
+/** FIRSTVISIT-speed-a11y (§2.28): the docked 480px column needs the 240px sidebar beside it,
+ *  so it docks from 1024px; narrower desktops keep the sheet that never scrolls the page sideways. */
+export const DOCKED_DRAWER_QUERY = "(min-width: 1024px)";
+
+function useDockedDrawer(): boolean {
+  const [desktop, setDesktop] = useState(() => (typeof window === "undefined" || typeof window.matchMedia !== "function" ? true : window.matchMedia(DOCKED_DRAWER_QUERY).matches));
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return undefined;
+    const query = window.matchMedia(DOCKED_DRAWER_QUERY);
+    const onChange = () => setDesktop(query.matches);
+    onChange();
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  return desktop;
+}
+
 export type GoalDrawerProps = {
   open: boolean;
   onOpenChange(open: boolean): void;
@@ -32,7 +49,7 @@ export type GoalDrawerProps = {
 };
 
 export function GoalDrawer({ open, onOpenChange, title, context, closeLabel, children, footer }: GoalDrawerProps) {
-  const desktop = useIsDesktop();
+  const desktop = useDockedDrawer();
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange} modal={!desktop}>
       {desktop ? (

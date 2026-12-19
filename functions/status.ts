@@ -2,7 +2,8 @@
 // fed by the existing watchdog probe definitions. No new paid service, no internal
 // hostnames and no provider or error text in the page. A check with no recent answer
 // is rendered as unknown, never up.
-import { PROBES, STATUS_REPO, evaluateProbe, type Fetched, type ProbeName, type ProbeOutcome } from "../watchdog/src/core";
+import { breadcrumbJsonLd, canonicalUrl, publicRoute } from "../shared/publicRoutes";
+import { PROBES, STATUS_REPO, evaluateProbe, probeRequestHeaders, type Fetched, type ProbeName, type ProbeOutcome } from "../watchdog/src/core";
 
 export type StatusState = "up" | "degraded" | "down" | "unknown";
 export type StatusService = { readonly name: string; readonly state: StatusState; readonly lastCheckedAt: string | null };
@@ -63,10 +64,13 @@ export async function readProbeStatus(fetcher: Fetcher | undefined, origin: stri
       const url = new URL(spec.path, base).toString();
       const init: RequestInit = {
         method: spec.method, redirect: spec.redirect,
-        headers: { "User-Agent": "skipwait-watchdog", Accept: "application/json, text/html", ...(spec.body ? { "Content-Type": "application/json" } : {}) },
+        headers: probeRequestHeaders(spec, base),
         ...(spec.body ? { body: spec.body } : {}), signal: AbortSignal.timeout(10_000),
       };
-      const response = await (fetcher ? fetcher.fetch(url, init) : fetch(url, init));
+      // The API Worker answers only /api/*, the sitemaps and the company SEO paths; the home
+      // probe must read the public HTML from the Pages origin instead (D-717).
+      const api = spec.path.startsWith("/api/") ? fetcher : undefined;
+      const response = await (api ? api.fetch(url, init) : fetch(url, init));
       const body = (await response.text()).slice(0, 200_000);
       fetched = { kind: "response", status: response.status, contentType: response.headers.get("content-type") ?? "", location: response.headers.get("location"), body };
     } catch (error) {
@@ -84,7 +88,26 @@ export function renderStatusHtml(status: PublicStatus, nowMs: number): string {
   const incidents = status.incidents.length === 0
     ? "<p>No incidents were recorded in the last 30 days.</p>"
     : `<ul>${status.incidents.map(incident => `<li>${esc(incident.services.join(", "))} — ${esc(incident.startedAt.slice(0, 16).replace("T", " "))} UTC to ${incident.endedAt ? `${esc(incident.endedAt.slice(0, 16).replace("T", " "))} UTC` : "ongoing"}</li>`).join("")}</ul>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Service status — skipwait.me</title><meta name="description" content="Current skipwait.me service status: search, sign-in, requests, email codes and payments, checked every five minutes."><link rel="canonical" href="https://skipwait.me/status"></head><body><main data-skipwait-snapshot="status"><nav aria-label="Breadcrumb"><a href="/">Home</a> / <span>Service status</span></nav><p>skipwait.me</p><h1>Service status</h1><p>The current health of skipwait.me, checked every five minutes from outside the site. When a check has no recent answer, its state is <strong>unknown</strong> — never shown as up.</p><table><caption>Current service states</caption><thead><tr><th scope="col">Service</th><th scope="col">State</th><th scope="col">Last checked</th></tr></thead><tbody>${rows}</tbody></table><section aria-labelledby="incidents"><h2 id="incidents">Incidents — last 30 days</h2>${incidents}</section><footer><p>This page is plain HTML and updates from the same external probes that alert the administrator. It shows no internal hostname or error text. Checked ${esc(status.checkedAt.slice(0, 16).replace("T", " "))} UTC.</p><p><a href="/status">Status</a> · <a href="/llms.txt">llms.txt</a> · <a href="/sitemap.xml">Sitemap</a> · <a href="/support">Support</a></p></footer></main></body></html>`;
+  // QUALITY-public-agent-read (D-528, D-443): the page's title, description,
+  // canonical and WebPage/breadcrumb JSON-LD all come from @shared/publicRoutes,
+  // so they match the /status entry the prerender and sitemap declare.
+  const route = publicRoute("/status");
+  const title = route?.seoTitle ?? `${route?.title ?? "Service status"} — skipwait.me`;
+  const description = route?.description ?? "Current skipwait.me service status: search, sign-in, requests, email codes and payments, checked every five minutes.";
+  const canonical = canonicalUrl("/status");
+  const webpage = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": `${canonical}#webpage`,
+    url: canonical,
+    name: route?.title ?? "Service status",
+    description,
+    isPartOf: { "@id": "https://skipwait.me/#website" },
+    inLanguage: route?.lang ?? "en",
+  };
+  const breadcrumb = breadcrumbJsonLd("/status");
+  const jsonLd = `<script type="application/ld+json">${JSON.stringify(breadcrumb ? [webpage, breadcrumb] : [webpage])}</script>`;
+  return `<!doctype html><html lang="${esc(route?.lang ?? "en")}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(canonical)}" />${jsonLd}</head><body><main data-skipwait-snapshot="status"><nav aria-label="Breadcrumb"><a href="/">Home</a> / <span>Service status</span></nav><p>skipwait.me</p><h1>Service status</h1><p>The current health of skipwait.me, checked every five minutes from outside the site. When a check has no recent answer, its state is <strong>unknown</strong> — never shown as up.</p><table><caption>Current service states</caption><thead><tr><th scope="col">Service</th><th scope="col">State</th><th scope="col">Last checked</th></tr></thead><tbody>${rows}</tbody></table><section aria-labelledby="incidents"><h2 id="incidents">Incidents — last 30 days</h2>${incidents}</section><footer><p>This page is plain HTML and updates from the same external probes that alert the administrator. It shows no internal hostname or error text. Checked ${esc(status.checkedAt.slice(0, 16).replace("T", " "))} UTC.</p><p><a href="/status">Status</a> · <a href="/llms.txt">llms.txt</a> · <a href="/sitemap.xml">Sitemap</a> · <a href="/support">Support</a></p></footer></main></body></html>`;
 }
 
 /** Incidents come from the watchdog's existing public incident issues, limited to 30 days. */

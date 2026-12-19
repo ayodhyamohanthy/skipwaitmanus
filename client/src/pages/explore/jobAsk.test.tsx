@@ -29,6 +29,11 @@ vi.mock("@shared/companySeo", async importOriginal => ({
   ...await importOriginal<typeof import("@shared/companySeo")>(),
   COMPANY_SEO_ENABLED: false,
 }));
+// SEEKER-wait-expectation (D-438) ships the answer-time switch on; these journeys keep their composer isolated from its optional read.
+vi.mock("@shared/companyResponseTime", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companyResponseTime")>(),
+  COMPANY_RESPONSE_TIME_ENABLED: false,
+}));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: authState.isLoaded, isSignedIn: authState.isSignedIn, userId: authState.isSignedIn ? "user-7" : null, getToken: async () => "test-token" }),
   useUser: () => ({ user: authState.isSignedIn ? { fullName: "Ada Byron", primaryEmailAddress: { emailAddress: "ada@example.com" }, emailAddresses: [] } : null }),
@@ -88,6 +93,7 @@ function stub(options: { quote?: QuoteMode; opportunities?: PublicOpportunityPos
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 3 } });
     if (path === "/api/profile/setup") return json(200, setup);
     if (path === "/api/work-items") return json(200, { items: [] });
+    if (path === "/api/seeker/verified-employers") return json(200, { employers: [] });
     if (path === "/api/ask-drafts" && method === "GET") return json(200, { draft: null });
     if (path === "/api/ask-drafts" && method === "PUT") return json(200, { draft: { ...JSON.parse(String(init?.body)), updatedAt: "2026-11-24T00:00:00.000Z" } });
     if (path === "/api/ask-drafts" && method === "DELETE") return json(200, { ok: true });
@@ -222,6 +228,8 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     expect(within(drawer).getByText("Senior")).toBeTruthy();
     expect(within(drawer).getByRole("link", { name: "View posting for Senior Product Designer" }).getAttribute("href")).toBe(catalogJob.applyUrl);
     expect(within(drawer).queryByLabelText("Job link")).toBeNull();
+    expect(within(drawer).getByText("Wipro · Senior Product Designer")).toBeTruthy();
+    expect(drawer.textContent).not.toContain("701 Product Designer");
   });
 
   it.each(["pending", "error", "invalid-cost"] as const)("blocks a job send while its quote is %s", async mode => {

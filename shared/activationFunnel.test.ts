@@ -1,0 +1,266 @@
+// D-054 (D-018/D-204 (3)): the aggregate server-side activation funnel contract and builder.
+// Counts only: no person, email, request text or per-person row may enter the contract or the response.
+import express from "express";
+import request from "supertest";
+import { describe, expect, it } from "vitest";
+import {
+  ACTIVATION_FUNNEL_STEPS,
+  ACTIVATION_SIGN_IN_ACTIONS,
+  buildActivationFunnel,
+  emptyActivationFunnel,
+  type ActivationFunnelAuthEventRow,
+  type ActivationFunnelRequestRow,
+  type ActivationFunnelTransitionRow,
+} from "./activationFunnel";
+import { registerPrivateReferralRoutes } from "../server/privateReferralRoutes";
+
+const NOW = Date.parse("2026-12-19T00:00:00.000Z");
+const DAY = 86_400_000;
+const at = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString();
+
+const requestRow = (overrides: Partial<ActivationFunnelRequestRow> & { id: number }): ActivationFunnelRequestRow => ({
+  jobSeekerId: 100 + overrides.id,
+  status: "pending",
+  coverageVisibleAt: null,
+  createdAt: at(1),
+  ...overrides,
+});
+
+const transition = (overrides: Partial<ActivationFunnelTransitionRow> & { referralRequestId: number }): ActivationFunnelTransitionRow => ({
+  action: "approve",
+  resultingStatus: "approved",
+  createdAt: at(1),
+  ...overrides,
+});
+
+const authEvent = (overrides: Partial<ActivationFunnelAuthEventRow> & { action: string }): ActivationFunnelAuthEventRow => ({
+  outcome: "success",
+  actorUserId: null,
+  metadata: null,
+  createdAt: at(1),
+  ...overrides,
+});
+
+describe("activation funnel contract and builder (D-054)", () => {
+  it("returns every step in order and marks visit and ask drafted not measured server-side", () => {
+    const funnel = emptyActivationFunnel(30, NOW);
+    expect(funnel.windowDays).toBe(30);
+    expect(funnel.generatedAt).toBe(new Date(NOW).toISOString());
+    expect(funnel.steps.map(step => step.key)).toEqual([...ACTIVATION_FUNNEL_STEPS]);
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.visit).toMatchObject({ measured: false, count: null, conversionPct: null });
+    expect(byKey.ask_drafted).toMatchObject({ measured: false, count: null, conversionPct: null });
+    for (const key of ["sign_in", "request_sent", "seen_by_referrer", "accepted", "referred"]) {
+      expect(byKey[key]).toMatchObject({ measured: true, count: 0, conversionPct: null });
+    }
+  });
+
+  it("counts distinct signed-in people, requests, seen, accepted and referred with conversion shares", () => {
+    const authEvents: ActivationFunnelAuthEventRow[] = [
+      // Five distinct people: two by actorUserId (one repeated), one by emailKey, one by masked email, one anonymous.
+      authEvent({ action: "auth.password_sign_in", actorUserId: 1, metadata: JSON.stringify({ plane: "seeker" }) }),
+      authEvent({ action: "auth.social_sign_in", actorUserId: 1, metadata: JSON.stringify({ plane: "seeker" }) }),
+      authEvent({ action: "auth.passkey_sign_in", actorUserId: 2, metadata: JSON.stringify({ plane: "seeker" }) }),
+      authEvent({ action: "auth.seeker_email_code", metadata: JSON.stringify({ emailKey: "email-key-a", plane: "seeker" }) }),
+      authEvent({ action: "auth.password_sign_in", metadata: JSON.stringify({ maskedEmail: "b***@acme.test", plane: "seeker" }) }),
+      authEvent({ action: "auth.password_sign_up", metadata: null }),
+      // Not sign-ins: a code send, a failed attempt, an admin sign-in and a sign-out.
+      authEvent({ action: "auth.seeker_email_code", metadata: JSON.stringify({ reason: "check_email", emailKey: "email-key-a" }) }),
+      authEvent({ action: "auth.password_sign_in", outcome: "failure", actorUserId: 9 }),
+      authEvent({ action: "auth.admin_sign_in", actorUserId: 10 }),
+      authEvent({ action: "auth.sign_out", actorUserId: 1 }),
+    ];
+    const requests: ActivationFunnelRequestRow[] = [
+      requestRow({ id: 1, status: "approved", coverageVisibleAt: at(1) }),
+      requestRow({ id: 2, status: "intro_made", coverageVisibleAt: at(1) }),
+      requestRow({ id: 3, status: "pending", coverageVisibleAt: at(1) }),
+      requestRow({ id: 4, status: "declined", coverageVisibleAt: null }),
+    ];
+    const transitions: ActivationFunnelTransitionRow[] = [
+      transition({ referralRequestId: 1, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 2, action: "progress", resultingStatus: "intro_made" }),
+    ];
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions, authEvents });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.sign_in).toMatchObject({ measured: true, count: 5, conversionPct: null });
+    expect(byKey.request_sent).toMatchObject({ measured: true, count: 4, conversionPct: 80 });
+    expect(byKey.seen_by_referrer).toMatchObject({ measured: true, count: 3, conversionPct: 75 });
+    expect(byKey.accepted).toMatchObject({ measured: true, count: 2, conversionPct: 67 });
+    expect(byKey.referred).toMatchObject({ measured: true, count: 1, conversionPct: 50 });
+    expect(byKey.visit).toMatchObject({ measured: false, count: null, conversionPct: null });
+    expect(byKey.ask_drafted).toMatchObject({ measured: false, count: null, conversionPct: null });
+  });
+
+  it("excludes the sandbox seeker's requests from every request step (D-393)", () => {
+    const requests: ActivationFunnelRequestRow[] = [
+      requestRow({ id: 1, jobSeekerId: 77, status: "approved", coverageVisibleAt: at(1) }),
+      requestRow({ id: 2, jobSeekerId: 88, status: "approved", coverageVisibleAt: at(1) }),
+    ];
+    const transitions: ActivationFunnelTransitionRow[] = [
+      transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made" }),
+      transition({ referralRequestId: 2, action: "progress", resultingStatus: "intro_made" }),
+    ];
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, sandboxSeekerId: 77, requests, transitions, authEvents: [] });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.request_sent.count).toBe(1);
+    expect(byKey.seen_by_referrer.count).toBe(1);
+    expect(byKey.accepted.count).toBe(1);
+    expect(byKey.referred.count).toBe(1);
+  });
+
+  it("counts only rows inside the window and uses the baseline's referred definition", () => {
+    const requests: ActivationFunnelRequestRow[] = [
+      requestRow({ id: 1, createdAt: at(40), status: "approved", coverageVisibleAt: at(39) }),
+      requestRow({ id: 2, createdAt: at(1), status: "interview", coverageVisibleAt: at(1) }),
+      requestRow({ id: 3, createdAt: at(1), status: "approved", coverageVisibleAt: at(1) }),
+    ];
+    const transitions: ActivationFunnelTransitionRow[] = [
+      // Outside the window: ignored.
+      transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made", createdAt: at(39) }),
+      // Seeker confirmation also marks Referred (same definition as the baseline).
+      transition({ referralRequestId: 2, action: "seeker_confirmed_referred", resultingStatus: "intro_made", createdAt: at(1) }),
+      // A progress update that is not intro_made is not Referred.
+      transition({ referralRequestId: 3, action: "progress", resultingStatus: "interview", createdAt: at(1) }),
+    ];
+    const authEvents: ActivationFunnelAuthEventRow[] = [
+      authEvent({ action: "auth.password_sign_in", actorUserId: 1, metadata: JSON.stringify({ plane: "seeker" }), createdAt: at(40) }),
+      authEvent({ action: "auth.password_sign_in", actorUserId: 2, metadata: JSON.stringify({ plane: "seeker" }), createdAt: at(1) }),
+    ];
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions, authEvents });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.sign_in.count).toBe(1);
+    expect(byKey.request_sent.count).toBe(2);
+    expect(byKey.seen_by_referrer.count).toBe(2);
+    expect(byKey.accepted.count).toBe(2);
+    expect(byKey.referred.count).toBe(1);
+  });
+
+  it("counts an approve or review transition as accepted even when the current status moved on", () => {
+    const requests: ActivationFunnelRequestRow[] = [
+      requestRow({ id: 1, status: "declined", coverageVisibleAt: at(1) }),
+      requestRow({ id: 2, status: "pending", coverageVisibleAt: at(1) }),
+    ];
+    const transitions: ActivationFunnelTransitionRow[] = [
+      transition({ referralRequestId: 1, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 2, action: "review", resultingStatus: "approved" }),
+    ];
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions, authEvents: [] });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.accepted.count).toBe(2);
+  });
+
+  it("never merges anonymous sign-in events and exposes the sign-in action list", () => {
+    expect(ACTIVATION_SIGN_IN_ACTIONS).toContain("auth.password_sign_in");
+    expect(ACTIVATION_SIGN_IN_ACTIONS).not.toContain("auth.admin_sign_in");
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [],
+      authEvents: [
+        authEvent({ action: "auth.social_sign_in", metadata: null }),
+        authEvent({ action: "auth.social_sign_in", metadata: null }),
+      ],
+    });
+    expect(funnel.steps.find(step => step.key === "sign_in")?.count).toBe(2);
+  });
+
+  it("counts only seeker-plane sign-ins and never referrer, admin or reviewer planes (D-644)", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [],
+      authEvents: [
+        // Referrer sign-ins: work-email code, work-email password and referrer passkey.
+        authEvent({ action: "auth.work_email_code_verified", actorUserId: 11, metadata: JSON.stringify({ plane: "referrer" }) }),
+        authEvent({ action: "auth.password_sign_in", actorUserId: 12, metadata: JSON.stringify({ plane: "referrer" }) }),
+        authEvent({ action: "auth.passkey_sign_in", actorUserId: 13, metadata: JSON.stringify({ plane: "referrer" }) }),
+        // Admin and reviewer planes never count.
+        authEvent({ action: "auth.password_sign_in", actorUserId: 14, metadata: JSON.stringify({ plane: "admin" }) }),
+        authEvent({ action: "auth.passkey_sign_in", actorUserId: 15, metadata: JSON.stringify({ plane: "reviewer" }) }),
+        // Seeker-plane sign-ins count once per person.
+        authEvent({ action: "auth.password_sign_in", actorUserId: 21, metadata: JSON.stringify({ plane: "seeker" }) }),
+        authEvent({ action: "auth.social_sign_in", actorUserId: 21, metadata: JSON.stringify({ plane: "seeker" }) }),
+        authEvent({ action: "auth.seeker_email_code", metadata: JSON.stringify({ plane: "seeker", emailKey: "email-key-b" }) }),
+        authEvent({ action: "auth.passkey_sign_in", actorUserId: 22, metadata: JSON.stringify({ plane: "seeker" }) }),
+      ],
+    });
+    expect(funnel.steps.find(step => step.key === "sign_in")?.count).toBe(3);
+  });
+
+  it("does not let referrer sign-ins dilute the seeker sign-in to request-sent conversion (D-644)", () => {
+    const authEvents: ActivationFunnelAuthEventRow[] = [
+      ...Array.from({ length: 10 }, (_, i) => authEvent({ action: "auth.password_sign_in", actorUserId: 100 + i, metadata: JSON.stringify({ plane: "seeker" }) })),
+      ...Array.from({ length: 10 }, (_, i) => authEvent({ action: "auth.work_email_code_verified", actorUserId: 200 + i, metadata: JSON.stringify({ plane: "referrer" }) })),
+    ];
+    const requests = Array.from({ length: 5 }, (_, i) => requestRow({ id: i + 1 }));
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests, transitions: [], authEvents });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.sign_in.count).toBe(10);
+    expect(byKey.request_sent).toMatchObject({ count: 5, conversionPct: 50 });
+  });
+
+  it("counts legacy no-plane events only when the action is seeker-only by construction (D-644)", () => {
+    const funnel = buildActivationFunnel({
+      nowMs: NOW, windowDays: 30, requests: [], transitions: [],
+      authEvents: [
+        authEvent({ action: "auth.social_sign_in", actorUserId: 31 }),
+        authEvent({ action: "auth.seeker_email_code", metadata: JSON.stringify({ emailKey: "email-key-c" }) }),
+        authEvent({ action: "auth.password_sign_up", actorUserId: 32 }),
+        // Never counted without a plane: work-email code is referrer-only; password/passkey are shared by both planes.
+        authEvent({ action: "auth.work_email_code_verified", actorUserId: 33 }),
+        authEvent({ action: "auth.password_sign_in", actorUserId: 34 }),
+        authEvent({ action: "auth.passkey_sign_in", actorUserId: 35 }),
+        // A legacy seeker email code send is still not a sign-in.
+        authEvent({ action: "auth.seeker_email_code", metadata: JSON.stringify({ reason: "check_email", emailKey: "email-key-c" }) }),
+      ],
+    });
+    expect(funnel.steps.find(step => step.key === "sign_in")?.count).toBe(3);
+  });
+});
+
+describe("admin flow-health activation funnel route (D-054)", () => {
+  const app = (deps: Parameters<typeof registerPrivateReferralRoutes>[1]) => {
+    const server = express();
+    server.use(express.json());
+    registerPrivateReferralRoutes(server, deps);
+    return server;
+  };
+  const identities = {
+    member: { account: { id: 3, openId: "member", role: "user" as const } },
+    admin: { account: { id: 4, openId: "admin", role: "admin" as const } },
+  };
+  const funnel = buildActivationFunnel({
+    nowMs: NOW, windowDays: 30,
+    requests: [requestRow({ id: 1, status: "approved", coverageVisibleAt: at(1) })],
+    transitions: [transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made" })],
+    authEvents: [authEvent({ action: "auth.password_sign_in", actorUserId: 1, metadata: JSON.stringify({ plane: "seeker" }) })],
+  });
+
+  it("returns the additive funnel to an administrator only, with no personal fields", async () => {
+    const wired = app({
+      resolveIdentity: async req => identities[String(req.header("x-test-user")) as keyof typeof identities],
+      recordActivity: async () => {},
+      getReferralFlowHealth: async () => ({
+        funnel: { requestsCreated: 1, requestsClaimed: 1, decisionsRecorded: 1, waitingForCoverage: 0 },
+        coverageGaps: [],
+        instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 },
+        activationFunnel: funnel,
+      }),
+    } as Parameters<typeof registerPrivateReferralRoutes>[1]);
+
+    expect((await request(wired).get("/api/admin/flow-health")).status).toBe(403);
+    expect((await request(wired).get("/api/admin/flow-health").set("x-test-user", "member")).status).toBe(403);
+    const response = await request(wired).get("/api/admin/flow-health").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(response.header["cache-control"]).toBe("private, no-store");
+    expect(response.body.health.activationFunnel).toEqual(funnel);
+    expect(response.body.health.funnel).toEqual({ requestsCreated: 1, requestsClaimed: 1, decisionsRecorded: 1, waitingForCoverage: 0 });
+    expect(JSON.stringify(response.body.health.activationFunnel)).not.toMatch(/userId|actorUserId|email|jobSeekerId|candidateName|personalPitch/);
+  });
+
+  it("keeps the existing response shape when the funnel is absent", async () => {
+    const unwired = app({
+      resolveIdentity: async req => identities[String(req.header("x-test-user")) as keyof typeof identities],
+      recordActivity: async () => {},
+    } as Parameters<typeof registerPrivateReferralRoutes>[1]);
+    const response = await request(unwired).get("/api/admin/flow-health").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(response.body.health.activationFunnel).toBeNull();
+  });
+});

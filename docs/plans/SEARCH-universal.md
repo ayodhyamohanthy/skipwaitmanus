@@ -13,14 +13,17 @@ IDs"); today search answers company names only, and "product designer" returns n
 The one search box on `/explore` (and the home search) accepts anything and decides what it is:
 
 1. **A job link** (any `https://` posting URL): the existing job-link preview resolves company and role; the
-   result opens that company with the job picked, ready to ask, and shows "Apply on the careers site" to the
-   posting itself.
+   result opens that company with the job picked, ready to ask; its role title links to the posting itself
+   (D-562 replaced the separate "Apply on the careers site" link).
 2. **A company website** (`stripe.com`, `https://www.stripe.com`): resolves to that company, directory first,
    then discovery (`SEARCH-work-domain` rules).
 3. **A company name**: today's typeahead (directory, then worldwide discovery).
 4. **Anything else** (a job title, skill or keyword): searches catalog job titles (and locations) across all
    companies with jobs, newest first, each result showing company, title, location, "Referrers here" or
-   "No referrers yet", "Apply on the careers site" (the job's `applyUrl`) and "Ask for a referral".
+   "No referrers yet", the title as the link to the job's `applyUrl`, and "Ask for a referral" as the one action
+   (D-562, Dec 17 2026, replaced the separate "Apply on the careers site" link). For Ashby and Lever jobs the
+   `applyUrl` is the posting page with the full description (`jobUrl`, `hostedUrl`), not the application form
+   (issue #3054); the form is stored only when a board gives no posting page.
 
 One server endpoint answers all four (`GET /api/search?q=`), with Zod-validated input and output, a length cap
 and a rate limit; no new data source and no paid API. Empty states say what to try next and offer the "invite

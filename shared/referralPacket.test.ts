@@ -9,8 +9,8 @@ const source = {
 };
 
 describe("accepted referral packet", () => {
-  it("starts off and round-trips only the existing accepted-view fields", () => {
-    expect(REFERRAL_PACKET_ENABLED).toBe(false);
+  it("is released and round-trips only the existing accepted-view fields", () => {
+    expect(REFERRAL_PACKET_ENABLED).toBe(true);
     const packet = buildReferralPacket({ ...source, email: "private@example.com", linkedin: "private", phone: "private", jobId: "invented" }, 77);
     expect(packet).toEqual({
       fields: [

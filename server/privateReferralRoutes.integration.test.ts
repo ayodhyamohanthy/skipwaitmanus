@@ -563,47 +563,43 @@ describe("/api/company-referrals/inbox hasEverReviewed (sample empty states)", (
   });
 });
 
-describe("personal invite link route (D-155)", () => {
-  function setup(state: { status: "locked" } | { status: "unlocked"; inviteCode: string } | undefined) {
+describe("personal invite link route (FIRSTVISIT-invite-links, D-561)", () => {
+  function setup(extra: Record<string, unknown> = {}) {
     const app = express();
     app.use(express.json());
-    const getPersonalReferralInviteState = vi.fn(async () => state);
-    const getOrCreatePersonalReferralInvite = vi.fn(async () => ({ inviteCode: "r1-legacy" }));
+    const getOrCreatePersonalReferralInvite = vi.fn(async () => ({ inviteCode: "r7-abc12345" }));
     registerPrivateReferralRoutes(app, {
       getBlockedReferralRequestIds: async () => new Set<number>(),
       resolveIdentity: async req => req.header("x-test-user") ? { account: { id: 7, openId: "workos-test" } } : undefined,
-      getPersonalReferralInviteState: state === undefined ? undefined : getPersonalReferralInviteState,
       getOrCreatePersonalReferralInvite,
+      ...extra,
     } as unknown as PrivateReferralRouteDeps);
-    return { app, getPersonalReferralInviteState, getOrCreatePersonalReferralInvite };
+    return { app, getOrCreatePersonalReferralInvite };
   }
 
-  it("returns locked with no invite and never creates one before the first paid invoice", async () => {
-    const { app, getOrCreatePersonalReferralInvite } = setup({ status: "locked" });
-    const response = await request(app).get("/api/personal-invites/me").set("x-test-user", "seeker");
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({ invite: null, locked: true });
-    expect(getOrCreatePersonalReferralInvite).not.toHaveBeenCalled();
-  });
-
-  it("returns the invite unlocked after a paid invoice", async () => {
-    const { app } = setup({ status: "unlocked", inviteCode: "r7-abc12345" });
-    const response = await request(app).get("/api/personal-invites/me").set("x-test-user", "seeker");
+  it("gives every signed-in account its attributed invite link with no payment check", async () => {
+    const { app, getOrCreatePersonalReferralInvite } = setup();
+    const response = await request(app).get("/api/personal-invites/me").set("x-test-user", "free-seeker-or-referrer");
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ invite: { inviteCode: "r7-abc12345" }, locked: false });
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(getOrCreatePersonalReferralInvite).toHaveBeenCalledWith(7);
   });
 
-  it("falls back to legacy get-or-create when the gated dep is absent", async () => {
-    const { app, getOrCreatePersonalReferralInvite } = setup(undefined);
-    const response = await request(app).get("/api/personal-invites/me").set("x-test-user", "seeker");
+  it("never honours a legacy payment-state lock (D-194 superseded for issuance)", async () => {
+    const getPersonalReferralInviteState = vi.fn(async () => ({ status: "locked" }));
+    const { app, getOrCreatePersonalReferralInvite } = setup({ getPersonalReferralInviteState });
+    const response = await request(app).get("/api/personal-invites/me").set("x-test-user", "referrer");
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ invite: { inviteCode: "r1-legacy" }, locked: false });
+    expect(response.body).toEqual({ invite: { inviteCode: "r7-abc12345" }, locked: false });
+    expect(getPersonalReferralInviteState).not.toHaveBeenCalled();
     expect(getOrCreatePersonalReferralInvite).toHaveBeenCalledWith(7);
   });
 
   it("requires sign-in", async () => {
-    const { app } = setup({ status: "locked" });
+    const { app, getOrCreatePersonalReferralInvite } = setup();
     expect((await request(app).get("/api/personal-invites/me")).status).toBe(401);
+    expect(getOrCreatePersonalReferralInvite).not.toHaveBeenCalled();
   });
 });
 

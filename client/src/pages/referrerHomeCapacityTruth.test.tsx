@@ -28,7 +28,7 @@ function stubHome(options: { serverHome?: ServerHome | "down"; fresh?: unknown[]
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     const path = String(url);
     if (path.endsWith("/api/referrer/home")) return options.serverHome === "down" || !options.serverHome ? { ok: false, status: 500, json: async () => ({ error: "down" }) } : ok({ home: options.serverHome });
-    if (path.endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+    if (path.split("?")[0].endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
     if (path.endsWith("/referrer/thank-yous")) return options.thankYousDown ? { ok: false, status: 500, json: async () => ({ error: "down" }) } : ok({ thankYous: [], total: 0 });
     if (path.endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: 3, preferAreas: ["Design"], referrerVisibility: "anon", notifyNewAsk: true, paused: false } });
     if (path.endsWith("/profile/me")) return ok({ profile: { workEmailVerifiedAt: iso(now - 20 * DAY), referralCapacity: 3 } });

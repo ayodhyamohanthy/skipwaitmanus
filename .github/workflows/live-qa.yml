@@ -14,10 +14,10 @@ on:
         options: [both, seeker, referrer, employer, all]
         default: both
       mode:
-        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), or meanwhile (manual canonical UI proof; no payment)"
+        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), referral-outcomes (read-only outcome off/on boundary proof on the demo accounts; no activation), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), push (manual canonical push consent/state proof on demo accounts; no provider send), or request-sharing (D-507 dark pre-release probe; reads only)"
         required: false
         type: choice
-        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, agent, ai, inbox, meanwhile]
+        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, agent, referral-outcomes, ai, request-sharing, inbox, meanwhile, push]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
@@ -37,14 +37,15 @@ concurrency:
 
 jobs:
   live-qa:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent' && inputs.mode != 'request-sharing') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # QA-auto-issues (D-409): each QA job may update only its own keyed bug issues.
     permissions:
       contents: read
       issues: write
-    timeout-minutes: 20
+      actions: read
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,9 +74,16 @@ jobs:
           for value in "$SEEKER" "$REFERRER" "$EMPLOYER"; do
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
+      # QA-deploy-settle (D-240, D-409, issue #3278): a Pages rollout replaces the HTML and hashed assets; a run
+      # that overlaps it sees 404 chunks and an unmounted app shell. Wait for active deploy runs on main first.
+      - name: Wait for deploys to settle
+        id: settle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaWaitForDeploys.mjs
       - name: Sign in and capture
         id: qa
-        if: ${{ (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' && inputs.mode != 'agent' }}
+        if: ${{ steps.settle.outputs.settled == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
@@ -103,8 +111,10 @@ jobs:
         run: node scripts/live-qa-passkey.mjs
       # QA-auto-issues (D-409): one bug issue per failing role and page (labels bug, automated), a comment when it fails
       # again, closed when a later run of that role passes. Navigate runs only; the summary is already redacted.
+      # Issue #3372: when the settle bound cleanly skipped capture (settled=false), there is no summary by design —
+      # never file the misleading run:no-summary bug for a skipped run; a real crash or timeout keeps filing it.
       - name: File bugs for failures
-        if: ${{ always() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' && inputs.mode != 'agent' }}
+        if: ${{ always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false' && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -116,6 +126,20 @@ jobs:
           name: live-qa-${{ steps.qa.outputs.web_sha || github.run_id }}
           path: live-qa/
           retention-days: 14
+      - name: Prove referral outcomes live boundary
+        id: outcomes
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'referral-outcomes' }}
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-referral-outcomes.mjs
+      - name: Upload redacted referral outcomes evidence
+        if: ${{ always() && hashFiles('live-qa/referral-outcomes/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-referral-outcomes-${{ steps.outcomes.outputs.web_sha || github.run_id }}
+          path: live-qa/referral-outcomes/
+          retention-days: 14
 
   # QA-a11y-gate (D-438): keyboard and axe evidence only; no send, decision, payment or administrator.
   a11y:
@@ -125,7 +149,8 @@ jobs:
     permissions:
       contents: read
       issues: write
-    timeout-minutes: 25
+      actions: read
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -151,17 +176,22 @@ jobs:
           REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
         shell: bash
         run: |
-          for value in "$SEEKER" "$REFERRER"; do
-            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
-          done
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Wait for deploys to settle
+        id: settle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaWaitForDeploys.mjs
       - name: Scan accessibility and walk with the keyboard
         id: a11y
+        if: ${{ steps.settle.outputs.settled == 'true' }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
         run: node scripts/live-qa-a11y.mjs
       - name: File accessibility bugs
-        if: ${{ always() }}
+        if: ${{ always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -394,7 +424,8 @@ jobs:
           retention-days: 14
 
   # QA-test-inbox (D-482, packet §4.2): read the D-393 sandbox seeker's real emails through testmail.app.
-  # Manual dispatch only. The secrets are masked, a run tag keeps this run's mail apart, and only a redacted
+  # Manual dispatch only. The secrets are masked; the D-516 sandbox email transport delivers the fixed demo
+  # seeker to its deterministic qa-seeker tag (FIRSTVISIT-email-steps-release, D-619); only a redacted
   # summary is uploaded: no email body, link, code or address reaches a log or an artifact (D-060).
   inbox:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'inbox'
@@ -427,7 +458,7 @@ jobs:
         env:
           TESTMAIL_API_KEY: ${{ secrets.TESTMAIL_API_KEY }}
           TESTMAIL_NAMESPACE: ${{ secrets.TESTMAIL_NAMESPACE }}
-          LIVE_QA_INBOX_TAG: qa-inbox-${{ github.run_id }}
+          LIVE_QA_INBOX_TAG: qa-seeker
         run: node scripts/liveQaInbox.mjs
       - name: Upload redacted inbox evidence
         if: ${{ always() && hashFiles('live-qa/inbox/summary.json') != '' }}
@@ -534,6 +565,55 @@ jobs:
         with:
           name: live-qa-meanwhile-${{ steps.meanwhile.outputs.web_sha || github.run_id }}
           path: live-qa/meanwhile/
+          retention-days: 14
+
+  # PUSH-qa: manual canonical push consent/state proof on the two demo accounts only.
+  # No arbitrary recipient, provider send or subscription registration; fails closed while push is off.
+  push-qa:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'push'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Prove canonical push consent states
+        id: pushqa
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: pnpm exec tsx scripts/live-qa-push.mjs
+      - name: Upload push QA evidence
+        if: ${{ always() && hashFiles('live-qa/push/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-push-${{ steps.pushqa.outputs.web_sha || github.run_id }}
+          path: live-qa/push/
           retention-days: 14
 
   # QA-slow-network: phone budgets and a cleaned-up demo-seeker offline retry.
@@ -715,9 +795,8 @@ jobs:
           REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
         shell: bash
         run: |
-          for value in "$SEEKER" "$REFERRER"; do
-            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
-          done
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
       - name: Check the AI helpers live
         id: ai-check
         env:
@@ -730,4 +809,49 @@ jobs:
         with:
           name: live-qa-ai-${{ github.run_id }}
           path: live-qa/ai/
+          retention-days: 14
+
+  # SHARE-qa (D-507, packet §6) and SHARE-waiting-request release acceptance (D-427, D-497): manual dispatch only.
+  # While sharing is off, the dark pre-release probe proves all six sharing routes answer the early 404 gate with
+  # safe token headers and the public token shell leaks no facts (reads only). Once sharing is enabled, the same
+  # mode runs the D-393 demo-only enabled journey with the demo accounts: share -> public landing -> work-email-code
+  # resolve -> accept -> owner revoke -> cleanup. No external post, real employee contact or real-money QA.
+  request-sharing:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'request-sharing'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: |
+          for value in "$SEEKER" "$REFERRER"; do
+            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+          done
+      - name: Probe request sharing dark gate or run the enabled demo journey
+        id: request-sharing
+        env:
+          LIVE_QA_TRIGGER: ${{ github.event_name }}
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-request-sharing.mjs
+      - name: Upload request sharing probe summary
+        if: ${{ always() && hashFiles('live-qa/request-sharing/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-request-sharing-${{ steps.request-sharing.outputs.web_sha || github.run_id }}
+          path: live-qa/request-sharing/
           retention-days: 14

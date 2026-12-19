@@ -6,6 +6,7 @@ import { pageName } from "./careerPage";
 import { ripplingBoard } from "./ripplingBoard";
 import { permittedCareerRead } from "./careerRead";
 import { isSourceAdmitted } from "./sourceAdmission";
+import { readCareerPageBoard } from "./providerPageFallback";
 
 export const MORE_CAREER_PROVIDERS = ["workable", "personio", "bamboohr", "rippling", "teamtailor", "recruitee"] as const;
 export type MoreCareerProvider = typeof MORE_CAREER_PROVIDERS[number];
@@ -45,7 +46,7 @@ export function careerTargetOf(url: string): CareerTarget | null {
   if (provider === "personio") return { provider, token, boardUrl: parsed.origin };
   return careerTargets(token).find(target => target.provider === provider) ?? null;
 }
-export const careerBoardFound = (target: { provider: DiscoveredJobProvider; boardUrl: string }, board: CareerBoard, company?: DiscoveredCompanyRef): BoardProbe => {
+export const careerBoardFound = (target: { provider: DiscoveredJobProvider; boardUrl: string }, board: CareerBoard, company?: DiscoveredCompanyRef): Extract<BoardProbe, { status: "found" }> => {
   const jobHosts = new Set<string>();
   for (const job of board.jobs) {
     try { jobHosts.add(new URL(job.applyUrl).hostname.toLowerCase()); } catch { /* Invalid links supply no host evidence. */ }
@@ -73,12 +74,38 @@ export async function probeCareerBoard(io: BoardIo, target: CareerTarget, compan
 }
 /** Read a complete board and its own evidence; an official link never supplies identity here. */
 export async function readCareerBoard(io: BoardIo, target: CareerTarget): Promise<BoardProbe> {
-  const { provider, token, boardUrl } = target;
+  const { provider, token } = target;
   if (!tokenPattern.test(token)) return { status: "failed", reason: "invalid_input" };
   // BambooHR and Rippling terms forbid automated reading (TERMS_FORBID_READING): no request, not even robots.txt.
   if (TERMS_FORBID_READING.has(provider)) return { status: "absent" };
   // D-524: an interface with no admission decision is denied before any provider I/O.
   if (!isSourceAdmitted(provider)) return { status: "failed", reason: "source_not_admitted" };
+  let primary: CareerFeedResult;
+  try { primary = await readCareerBoardFeed(io, target); }
+  catch { primary = { status: "failed", reason: "invalid_payload" }; }
+  if (primary.status === "found") return primary.probe;
+  if (primary.status === "absent" && primary.skipFallback) return { status: "absent" };
+  const second = await readCareerPageFallback(io, target);
+  if (second) return second;
+  return primary.status === "absent" ? { status: "absent" } : { status: "failed", reason: primary.reason };
+}
+
+type CareerFeedResult =
+  | { status: "found"; probe: Extract<BoardProbe, { status: "found" }> }
+  | { status: "absent"; skipFallback: boolean }
+  | { status: "failed"; reason: string };
+
+async function readCareerPageFallback(io: BoardIo, target: CareerTarget): Promise<Extract<BoardProbe, { status: "found" }> | null> {
+  try {
+    const page = await readCareerPageBoard(io, target.boardUrl);
+    return page.ok ? careerBoardFound(target, page.board) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readCareerBoardFeed(io: BoardIo, target: CareerTarget): Promise<CareerFeedResult> {
+  const { provider, token, boardUrl } = target;
   try {
     const origin = new URL(boardUrl).origin;
     const feed = provider === "workable" ? `https://apply.workable.com/api/v1/widget/accounts/${token}`
@@ -87,13 +114,22 @@ export async function readCareerBoard(io: BoardIo, target: CareerTarget): Promis
       : provider === "teamtailor" ? `${origin}/jobs.rss` : `${origin}/api/offers/`;
     const xml = provider === "personio" || provider === "teamtailor";
     const response = await permittedCareerRead(io, feed, xml ? "text" : "json");
-    if (!response.ok) return noBoardHere(response) ? { status: "absent" } : { status: "failed", reason: response.reason };
+    if (!response.ok) {
+      // A redirect or robots refusal is the site's answer to us; a second route on the same host does not retry it.
+      if (noBoardHere(response)) {
+        return { status: "absent", skipFallback: response.reason === "refused_host" || response.reason === "redirect_refused" };
+      }
+      return { status: "failed", reason: response.reason };
+    }
     let board: CareerBoard;
     if (xml && "text" in response) board = provider === "personio" ? parsePersonioBoard(response.text, origin) : parseTeamtailorBoard(response.text);
     else if ("payload" in response) {
       if (provider === "rippling") {
         const result = await ripplingBoard(io, response.payload, token);
-        if ("status" in result) return result;
+        if ("status" in result) {
+          if (result.status === "found") return { status: "found", probe: result };
+          return result.status === "absent" ? { status: "absent", skipFallback: false } : { status: "failed", reason: result.reason };
+        }
         board = result;
       } else board = provider === "workable" ? parseWorkableBoard(response.payload)
         : provider === "recruitee" ? parseRecruiteeBoard(response.payload)
@@ -114,12 +150,12 @@ export async function readCareerBoard(io: BoardIo, target: CareerTarget): Promis
         pageSize = page.jobs.length;
       }
     }
-    if (!target.officialLink && board.jobs.length === 0) return { status: "absent" };
+    if (!target.officialLink && board.jobs.length === 0) return { status: "absent", skipFallback: true };
     if (!board.name && !target.officialLink) {
       const page = await permittedCareerRead(io, boardUrl, "text");
       if (!page.ok || !("text" in page)) return { status: "failed", reason: "evidence_unavailable" };
       board.name = pageName(page.text);
     }
-    return careerBoardFound(target, board);
+    return { status: "found", probe: careerBoardFound(target, board) };
   } catch { return { status: "failed", reason: "invalid_payload" }; }
 }

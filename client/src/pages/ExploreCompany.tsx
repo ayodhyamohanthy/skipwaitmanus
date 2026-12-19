@@ -19,7 +19,6 @@ import {
   GoalEmptyState,
   GoalNextStep,
   GoalNum,
-  GoalSkeletonRows,
 } from "@/components/goal";
 import { CompanyDemandLine } from "@/components/demand/CompanyDemandLine";
 import { CompanyNotFoundError, isOpeningOnlyCompany, useCompany, type PublicCompany } from "@/lib/companyDirectory";
@@ -36,10 +35,12 @@ import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
 import { CompanyJobs } from "./explore/CompanyJobs";
 import { CareersPageLink } from "./explore/CareersPageLink";
 import { CompanyBonusLine } from "./explore/CompanyBonusLine";
+import { CompanyReplySignal } from "./explore/CompanyReplySignal";
 import { CompanyOutcomesLine } from "@/components/outcomes/CompanyOutcomesLine";
 import { COMPANY_SEO_ENABLED, companySeoDemandLine, companySeoMetadata, type CompanySeoJob } from "@shared/companySeo";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { CompanySeoDirectory, CompanySeoSourceState, type DirectorySeoDocument } from "./explore/CompanySeoDirectory";
+import { CompanyPageSkeleton } from "./explore/CompanyPageSkeleton";
 import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { useAuth } from "@/_core/auth";
 import { BONUS_PAGES } from "@/lib/flags";
@@ -105,17 +106,7 @@ function LegacyCompanyDoor() {
   }
   return (
     <GoalAppShell active="find" pageTitle="Find a referral">
-      <div data-skipwait-screen="explore-company-loading" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6" aria-busy="true">
-        <BackLink />
-        <div className="mt-8 flex items-center gap-3">
-          <span aria-hidden="true" className="size-12 animate-pulse rounded-g-tile bg-g-surface-hover motion-reduce:animate-none" />
-          <div className="grid gap-2">
-            <span aria-hidden="true" className="block h-3 w-40 animate-pulse rounded bg-g-surface-hover motion-reduce:animate-none" />
-            <span aria-hidden="true" className="block h-6 w-56 animate-pulse rounded bg-g-surface-hover motion-reduce:animate-none" />
-          </div>
-        </div>
-        <GoalSkeletonRows density="company" count={3} className="mt-8 px-0" />
-      </div>
+      <CompanyPageSkeleton />
     </GoalAppShell>
   );
 }
@@ -182,8 +173,10 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
     requestDrawer({ kind: "hero" });
   };
 
-  const pickPublicJob = (job: CompanySeoJob) => {
-    // Public snapshot IDs are opaque, not catalog IDs. Keep the existing composer and exact role URL.
+  const pickPublicJob = (job: CompanySeoJob, post?: PublicOpportunityPost) => {
+    // WALL-job-marker (D-568): a live post for this job routes the ask through that post; otherwise the
+    // public snapshot's opaque id keeps the existing composer and exact role URL.
+    if (post) { requestDrawer({ kind: "post", post }); return; }
     requestDrawer({ kind: "url", url: job.applyUrl });
   };
   const demand = seoDocument ? companySeoDemandLine(seoDocument) : null;
@@ -209,7 +202,8 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
               {company.initials}
             </span>
             <div className="min-w-0">
-              {company.functions.length > 0 ? <p className="truncate text-g-meta text-g-ink-3">{company.functions.join(" · ")}</p> : null}
+              {/* The row is always present at the meta line height so the title and page below do not move when directory details arrive. */}
+              <p data-testid="company-functions" className="min-h-5 truncate text-g-meta text-g-ink-3">{company.functions.join(" · ")}</p>
               <h1 className="text-balance text-g-display text-g-ink">{seoDocument ? companySeoMetadata(seoDocument).h1 : `Get referred at ${company.name}.`}</h1>
             </div>
           </div>
@@ -228,6 +222,9 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
         {openingOnly ? null : seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} />}
         {openingOnly ? null : <CompanyOutcomesLine slug={company.slug} companyName={company.name} />}
 
+        {/* COMPANY-reply-signal (D-556): banded, dated, shown only at 3 or more decisions. */}
+        {openingOnly ? null : <CompanyReplySignal slug={company.slug} />}
+
         {openingOnly ? null : <Responsiveness slug={company.slug} />}
         <CompanyOpenings
           slug={company.slug}
@@ -244,12 +241,12 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
         {openingOnly ? null : (
           <>
             {seoDocument && seoDocument.state !== "ready" && retrySeo ? <CompanySeoSourceState document={seoDocument} retry={retrySeo} />
-              : COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={job => requestDrawer({ kind: "job", job })} /> : null}
+              : COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /> : null}
             {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
             {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
           </>
         )}
-        <p className="mt-4 text-g-meta text-g-ink-3"><Link href={seoDocument ? referrerSignInHref(`/explore/${company.slug}`) : "/post-opportunity"} className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? ${seoDocument ? "Verify your work email" : "Share a role"}`}</Link></p>
+        <p className="mt-4 text-g-meta text-g-ink-3"><Link href={seoDocument ? referrerSignInHref() : "/post-opportunity"} className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? ${seoDocument ? "Verify your work email" : "Share a role"}`}</Link></p>
 
         <section className="mt-10" aria-label="Before you ask">
           <h2 className={EYEBROW}>Before you ask</h2>
@@ -339,11 +336,12 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
   // live in the title/location text today - no invented seniority field).
   const needle = filter.trim().toLowerCase();
   const shown = needle ? posts.filter(post => post.roleTitle.toLowerCase().includes(needle) || (post.location ?? "").toLowerCase().includes(needle)) : posts;
-  if (!openings.isPending && !openings.isError && posts.length === 0) return null;
+  // No placeholder section while this optional read is pending: an empty answer must not
+  // collapse a reserved block and push the jobs section up (FIRSTVISIT-company-cls).
+  if (!openings.data && !openings.isError) return null;
+  if (!openings.isError && posts.length === 0) return null;
   let body: ReactNode;
-  if (openings.isPending) {
-    body = <GoalSkeletonRows density="company" count={2} className="mt-3 px-0" />;
-  } else if (openings.isError) {
+  if (openings.isError) {
     body = (
       <div role="alert" className="mt-3">
         <p className="text-g-label text-g-ink">We couldn’t load open roles.</p>

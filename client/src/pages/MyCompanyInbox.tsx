@@ -28,6 +28,7 @@ import {
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { displayJobFunction, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
+import { SANDBOX_DOMAIN } from "@shared/sandboxRequests";
 import { getAskShelfLifeEndsAtMs, type ReferralStatus } from "@shared/referral";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
 import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "@shared/opportunityAskRules";
@@ -35,9 +36,12 @@ import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportuni
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { askWorkItemsListSchema, ASK_WORK_SECTION_TITLE, safeAskWorkUrl } from "@shared/askWorkItems";
 import { workKindLabel } from "@/components/profile/workItems";
+import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
+import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { splitWhyMe } from "@shared/whyMe";
 import { formatDay } from "@/lib/displayPrefs";
 import { readApiJson } from "@/lib/apiResponse";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { notifyInstallSuccess } from "@/lib/appBadge";
 import { hapticTick } from "@/lib/deviceNative";
 import { acceptedNotice, countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance, type ConfirmedAcceptance } from "@/lib/vouchAcceptance";
@@ -58,6 +62,7 @@ type QueueItem = {
   jobFunction?: JobFunction | null;
   jobTitle?: string | null;
   askStrength?: "strong" | "good" | "basic" | null;
+  differentField?: boolean | null;
   status: ReferralStatus;
   createdAt: string;
   attachmentCount: number;
@@ -227,7 +232,7 @@ export default function MyCompanyInbox() {
       if (recovered) { accepted(recovered); return; }
       // A declined attempt closes the sheet so the poster sees the plain error beside the request.
       if (decision === "declined") setPassOpen(false);
-      const message = reason instanceof Error ? reason.message : "This private request can no longer be reviewed"; setError(message.includes("no longer available") ? "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to your credits." : message);
+      const message = reason instanceof Error ? reason.message : "This private request can no longer be reviewed"; setError(message.includes("no longer available") ? "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you." : message);
     }
     finally { setWorking(false); }
   };
@@ -288,7 +293,7 @@ export default function MyCompanyInbox() {
     </GoalAppShell>
   );
 
-  if (!isSignedIn) return shell(<GoalEmptyState title="Give referrals with control." body="Use a company email to see only matching private requests. Your identity stays hidden." action={{ label: "Use company email", onClick: () => go("/sign-in") }} />);
+  if (!isSignedIn) return shell(<GoalEmptyState title="Give referrals with control." body="Use a company email to see only matching private requests. Your identity stays hidden." action={{ label: "Use company email", href: referrerSignInHref("/queue") }} />);
   if (access.status === "checking") return shell(
     <section aria-busy="true" className="p-4">
       <p className="mb-2 text-g-meta text-g-ink-3">Checking your verification.</p>
@@ -298,10 +303,13 @@ export default function MyCompanyInbox() {
   if (access.status === "error") return shell(<GoalErrorState title="We couldn’t check your verification" body={`${access.error.message || "Check your connection and try again."} Nothing changed on your account. Try again in a moment.`} retry={{ label: "Try again", onClick: access.retry }} />);
   // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
   if (access.status === "code_required") return shell(<GoalWorkEmailStepUp access={access.access} />);
-  if (!verified) return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go("/sign-in") }} />);
+  if (!verified) return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go("/verify") }} />);
 
   const nowMs = Date.now();
-  const company = requests[0]?.companyName ?? null;
+  // D-393: the queue names the viewer's own verified company, never the first request's company. A sandbox request
+  // may name any company, so using it as the account's identity labelled the demo referrer "Verified · Stripe".
+  const verifiedCompany = access.access.companyName ?? access.access.domain;
+  const sandboxAccount = access.access.domain.trim().toLowerCase() === SANDBOX_DOMAIN;
 
   const listHead = (
     <header className="border-b border-g-hairline px-3 pb-3 pt-4 gdesk:px-4">
@@ -310,11 +318,11 @@ export default function MyCompanyInbox() {
         <span className="text-g-meta text-g-ink-3"><GoalNum>{requests.length}</GoalNum> waiting</span>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-3">
-        <GoalVerifiedMark as="span" mutedText>{`Verified${company ? ` · ${company}` : ""}`}</GoalVerifiedMark>
+        <GoalVerifiedMark as="span" mutedText>{`Verified${verifiedCompany ? ` · ${verifiedCompany}` : ""}`}</GoalVerifiedMark>
         <Link href="/referrer/impact" className="flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2"><HandHelping aria-hidden="true" className="size-4" />Impact</Link>
         <Link href="/referrer?view=setup" className="flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2"><Settings aria-hidden="true" className="size-4" />Settings</Link>
       </div>
-      <p className="mt-1 text-g-meta text-g-ink-3">Requests for {company ?? "your company"} roles. Names and resumes stay hidden until you accept.</p>
+      <p className="mt-1 text-g-meta text-g-ink-3">{sandboxAccount ? "Sandbox requests from the demo seeker. Each request names the company it tests." : `Requests for ${verifiedCompany ?? "your company"} roles.`} Names and resumes stay hidden until you accept.</p>
     </header>
   );
 
@@ -457,7 +465,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
   const company = item.companyName ?? item.companyDomain;
   const fn = displayJobFunction(item.jobFunction);
   const closes = item.expiresAt ?? null;
-  const strengthLabel = item.askStrength === "strong" ? "Strong" : item.askStrength === "good" ? "Good" : item.askStrength === "basic" ? "Basic" : null;
+  const requestComplete = item.askStrength === "strong";
   return (
     <GoalDetailPane
       labelledBy="ask-role"
@@ -551,7 +559,9 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
           </section>
           {/* RULES-referrer-posts (D-517): the poster reads each rule beside the seeker's answer. Plain requests render nothing. */}
           <PostRulesReview rules={preview?.rules ?? null} answers={preview?.ruleAnswers ?? null} rulesStillMatch={preview?.rulesStillMatch !== false} />
-          {pinnedWork.length > 0 ? (
+          {VOUCH_EVIDENCE_ENABLED ? (
+            <VouchEvidence requestId={item.id} />
+          ) : pinnedWork.length > 0 ? (
             <section aria-labelledby="pinned-h" className="mt-5">
               <h3 id="pinned-h" className="text-g-meta uppercase tracking-[0.12em] text-g-ink-3">{ASK_WORK_SECTION_TITLE}</h3>
               <p className="mt-1 text-pretty text-g-meta text-g-ink-3">Work the seeker chose to show with this request, from their own portfolio. It is what they sent — a later edit never rewrites it.</p>
@@ -578,7 +588,8 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               <li>{reasons.some(Boolean) ? "✓" : "·"} Specific proof of fit</li>
               <li>{(preview?.attachments.length ?? 0) > 0 ? "✓" : "·"} Resume attached</li>
               <li>{pinnedWork.length > 0 ? "✓" : "·"} Work attached</li>
-              {strengthLabel ? <li>✓ Request strength: {strengthLabel}</li> : null}
+              {requestComplete ? <li>✓ Request complete</li> : null}
+              {item.differentField === true ? <li>Different field</li> : null}
             </ul>
             <p className="mt-1 text-g-meta text-g-ink-3">Checks on the request, never a score of the person.</p>
           </section>

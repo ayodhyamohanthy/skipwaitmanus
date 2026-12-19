@@ -74,7 +74,11 @@ const seekerApproved = { ...seekerPending, status: "approved", referrerId: 77 };
 const referrerPreview = { id: 601, title: "Product Designer", targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com", candidateName: "Asha R.", candidateMessage: "I have led two end-to-end redesigns.", status: "pending", attachments: [] };
 
 function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => handler(String(input), init)));
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    // CLARIFY-release: the pre-accept panel is on; these fixtures have no clarification.
+    if (String(input).includes("/pre-accept-question")) return ok({ state: "unavailable" });
+    return handler(String(input), init);
+  }));
 }
 const ok = (json: unknown) => ({ ok: true, json: async () => json });
 const fail = (status: number, error: string) => ({ ok: false, status, json: async () => ({ error }) });
@@ -88,15 +92,41 @@ describe("ReferralConversation thread", () => {
     expect(screen.getByRole("region", { name: "The referral request" })).toBeTruthy();
   });
 
-  it("keeps the thread behind sign-in", () => {
+  it("keeps the thread behind sign-in and offers the referrer work-email sign-in", () => {
     authState.isSignedIn = false;
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    renderPage();
-    expect(screen.getByRole("heading", { level: 1, name: "Sign in to see this conversation." })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
-    expect(screen.getByText(/stay private to the two people/)).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalled();
+    window.history.replaceState({}, "", "/conversation/601");
+    try {
+      renderPage();
+      expect(screen.getByRole("heading", { level: 1, name: "Sign in to see this conversation." })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+      const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
+      expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601");
+      expect(screen.getByText(/stay private to the two people/)).toBeTruthy();
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("offers only the work-email sign-in on the referrer inbox conversation path", () => {
+    authState.isSignedIn = false;
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", "/conversation/601?from=inbox");
+    try {
+      renderPage();
+      expect(screen.getByRole("heading", { level: 1, name: "Sign in to see this conversation." })).toBeTruthy();
+      const gate = document.querySelector('[data-skipwait-screen="referral-conversation-sign-in"]') as HTMLElement;
+      expect(within(gate).getByRole("link", { name: "Inbox" }).getAttribute("href")).toBe("/inbox");
+      expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+      const workEmail = screen.getByRole("link", { name: "Sign in with your work email" });
+      expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
   });
 
   it("names the company from the server directory fields on the thread", async () => {
@@ -447,12 +477,14 @@ describe("ReferralConversation thread", () => {
       return ok({ request: { ...referrerPreview, status: "intro_made", referrerId: 9, attachments: [{ id: 31, fileName: "Resume.pdf", url: "/api/documents/31" }] } });
     });
     renderPage();
-    expect(await screen.findByText("Asha R.")).toBeTruthy();
+    expect((await screen.findAllByText("Asha R.")).length).toBeGreaterThan(0);
     // Opened straight from the claimed detail, with no preview loaded first: the
     // ask's role title and note come from that response alone (D-019(d)).
-    expect(screen.getByText("Product Designer")).toBeTruthy();
-    expect(screen.getByText(/I have led two end-to-end redesigns/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Resume.pdf/ }).getAttribute("href")).toBe("/api/documents/31");
+    expect(screen.getAllByText("Product Designer").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/I have led two end-to-end redesigns/).length).toBeGreaterThan(0);
+    const resumeLinks = screen.getAllByRole("link", { name: /Resume\.pdf/ });
+    expect(resumeLinks.length).toBeGreaterThan(0);
+    expect(resumeLinks.every(link => link.getAttribute("href") === "/api/documents/31")).toBe(true);
     expect(screen.getByText("Rahul K.")).toBeTruthy();
     expect(screen.getByText("Referred", { exact: true })).toBeTruthy();
     expect(screen.getByLabelText("Message")).toBeTruthy();
@@ -495,7 +527,9 @@ describe("ReferralConversation thread", () => {
       return ok({ request: { id: 601, title: "Product Designer", targetRoleUrl: null, companyDomain: "acme.com", status: "approved", referrerId: 9, candidateName: "Asha R.", candidateMessage: "Note.", attachments: [{ id: 31, fileName: "Asha_R_Resume.pdf", mimeType: "application/pdf", fileSize: 10, url: "/api/documents/31" }] } });
     });
     renderPage();
-    expect((await screen.findByRole("link", { name: /Asha_R_Resume/ })).getAttribute("href")).toBe("/api/documents/31");
+    const resumeLinks = await screen.findAllByRole("link", { name: /Asha_R_Resume/ });
+    expect(resumeLinks.length).toBeGreaterThan(0);
+    expect(resumeLinks.every(link => link.getAttribute("href") === "/api/documents/31")).toBe(true);
     expect(screen.queryByText(/Resume access has ended/)).toBeNull();
   });
 
@@ -722,7 +756,9 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     renderPage();
     const page = await screen.findByTestId("goal-referrer-conversation");
     expect(within(page).getAllByText("Asha R.").length).toBeGreaterThan(0);
-    expect(within(page).getByRole("link", { name: /Asha_R_Resume\.pdf/ }).getAttribute("href")).toBe("/api/documents/31");
+    const resumeLinks = within(page).getAllByRole("link", { name: /Asha_R_Resume\.pdf/ });
+    expect(resumeLinks.length).toBeGreaterThan(0);
+    expect(resumeLinks.every(link => link.getAttribute("href") === "/api/documents/31")).toBe(true);
     expect(await within(page).findByText("Thanks for accepting.")).toBeTruthy();
     expect(within(page).getByLabelText("Message")).toBeTruthy();
     expect(page.querySelectorAll("[data-g-primary]")).toHaveLength(1);

@@ -24,3 +24,4 @@ export { GoalPassReasons, type GoalPassReasonsProps } from "./GoalPassReasons";
 export { GoalDrawer, useIsDesktop, type GoalDrawerProps } from "./GoalDrawer";
 export { GoalSheet } from "./GoalSheet";
 export { GoalNextStep } from "./GoalNextStep";
+export { GoalJobTitleLink, postingHref } from "./GoalJobTitleLink";

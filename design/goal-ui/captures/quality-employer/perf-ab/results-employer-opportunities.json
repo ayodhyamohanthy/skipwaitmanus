@@ -1,0 +1,2852 @@
+{
+  "route": "/employer/opportunities",
+  "source": {
+    "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+    "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+  "shellSource": "synthesized-over-landing",
+  "synthetic": true,
+  "budgets": {
+    "lcpMs": 4000,
+    "commitMs": 5000
+  },
+  "summary": {
+    "390": {
+      "landing": {
+        "samples": 3,
+        "green": 3,
+        "lcpMs": [
+          3384,
+          3368,
+          3368
+        ],
+        "meanLcpMs": 3373,
+        "headingMs": [
+          3417,
+          3401,
+          3393
+        ],
+        "meanHeadingMs": 3404
+      },
+      "shell": {
+        "samples": 3,
+        "green": 3,
+        "lcpMs": [
+          3168,
+          3184,
+          3184
+        ],
+        "meanLcpMs": 3179,
+        "headingMs": [
+          3194,
+          3202,
+          3204
+        ],
+        "meanHeadingMs": 3200
+      }
+    },
+    "1280": {
+      "landing": {
+        "samples": 2,
+        "green": 2,
+        "lcpMs": [
+          3288,
+          3284
+        ],
+        "meanLcpMs": 3286,
+        "headingMs": [
+          3314,
+          3308
+        ],
+        "meanHeadingMs": 3311
+      },
+      "shell": {
+        "samples": 2,
+        "green": 2,
+        "lcpMs": [
+          3076,
+          3088
+        ],
+        "meanLcpMs": 3082,
+        "headingMs": [
+          3101,
+          3109
+        ],
+        "meanHeadingMs": 3105
+      }
+    }
+  },
+  "results": [
+    {
+      "route": "/employer/opportunities",
+      "sample": 1,
+      "phase": "landing",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "synthesized-over-landing",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3384,
+      "lcpElement": {
+        "tag": "P",
+        "text": "A featured listing is labeled as paid and sits in its own slot — never above emp",
+        "size": 19824
+      },
+      "headingMs": 3417,
+      "heading": "Sponsor a role.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-opportunities/landing-390-1/employer-opportunities-landing-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 178,
+          "endMs": 743,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 178,
+          "endMs": 751,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 182,
+          "endMs": 2580,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 182,
+          "endMs": 1155,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 188,
+          "endMs": 413,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 234,
+          "endMs": 480,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 234,
+          "endMs": 758,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 234,
+          "endMs": 773,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1167,
+          "endMs": 1711,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1194,
+          "endMs": 1389,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1205,
+          "endMs": 1861,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1238,
+          "endMs": 1815,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1238,
+          "endMs": 1823,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2724,
+          "endMs": 2978,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/EmployerOpportunities-CUTv8VJI.js",
+          "initiatorType": "script",
+          "startMs": 2773,
+          "endMs": 2940,
+          "transferBytes": 671
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2808,
+          "endMs": 3518,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalEmployerOpportunities-D-lssKjP.js",
+          "initiatorType": "script",
+          "startMs": 2944,
+          "endMs": 3136,
+          "transferBytes": 2498
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 2945,
+          "endMs": 3114,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 2945,
+          "endMs": 3121,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 2945,
+          "endMs": 3151,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 2945,
+          "endMs": 3173,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 2946,
+          "endMs": 3270,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/sponsorTiers-UeSir-tR.js",
+          "initiatorType": "script",
+          "startMs": 2946,
+          "endMs": 3278,
+          "transferBytes": 395
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 3381,
+          "endMs": 4088,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3535,
+          "endMs": 4246,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3536,
+          "endMs": 4253,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3536,
+          "endMs": 4261,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797591982798,
+          "finishedAt": 1797591983500,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797591983372,
+          "finishedAt": 1797591984072,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591983527,
+          "finishedAt": 1797591984227,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797591983527,
+          "finishedAt": 1797591984227,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591983527,
+          "finishedAt": 1797591984228,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer/opportunities",
+      "sample": 1,
+      "phase": "shell",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "synthesized-over-landing",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3168,
+      "lcpElement": {
+        "tag": "P",
+        "text": "A featured listing is labeled as paid and sits in its own slot — never above emp",
+        "size": 19824
+      },
+      "headingMs": 3194,
+      "heading": "Sponsor a role.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-opportunities/shell-390-1/employer-opportunities-shell-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 171,
+          "endMs": 699,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 171,
+          "endMs": 707,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 175,
+          "endMs": 2672,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 175,
+          "endMs": 1247,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/EmployerOpportunities-CUTv8VJI.js",
+          "initiatorType": "script",
+          "startMs": 176,
+          "endMs": 361,
+          "transferBytes": 671
+        },
+        {
+          "path": "/assets/GoalEmployerOpportunities-D-lssKjP.js",
+          "initiatorType": "script",
+          "startMs": 176,
+          "endMs": 475,
+          "transferBytes": 2498
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 176,
+          "endMs": 549,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 176,
+          "endMs": 661,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 176,
+          "endMs": 819,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 176,
+          "endMs": 836,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 176,
+          "endMs": 864,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/sponsorTiers-UeSir-tR.js",
+          "initiatorType": "script",
+          "startMs": 176,
+          "endMs": 887,
+          "transferBytes": 395
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 182,
+          "endMs": 1082,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 228,
+          "endMs": 1007,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 228,
+          "endMs": 1134,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 228,
+          "endMs": 1142,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1262,
+          "endMs": 1825,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1285,
+          "endMs": 1480,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1296,
+          "endMs": 1959,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1297,
+          "endMs": 1907,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1297,
+          "endMs": 1914,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2809,
+          "endMs": 3054,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2887,
+          "endMs": 3594,
+          "transferBytes": 481
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 3159,
+          "endMs": 3864,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3612,
+          "endMs": 4322,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3613,
+          "endMs": 4330,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3613,
+          "endMs": 4336,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797591989116,
+          "finishedAt": 1797591989817,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797591989387,
+          "finishedAt": 1797591990088,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591989841,
+          "finishedAt": 1797591990542,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797591989842,
+          "finishedAt": 1797591990542,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591989842,
+          "finishedAt": 1797591990542,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer/opportunities",
+      "sample": 2,
+      "phase": "landing",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "synthesized-over-landing",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3368,
+      "lcpElement": {
+        "tag": "P",
+        "text": "A featured listing is labeled as paid and sits in its own slot — never above emp",
+        "size": 19824
+      },
+      "headingMs": 3401,
+      "heading": "Sponsor a role.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-opportunities/landing-390-2/employer-opportunities-landing-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 179,
+          "endMs": 746,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 180,
+          "endMs": 752,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 183,
+          "endMs": 1158,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 183,
+          "endMs": 2583,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 191,
+          "endMs": 416,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 235,
+          "endMs": 483,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 235,
+          "endMs": 776,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 235,
+          "endMs": 760,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1171,
+          "endMs": 1712,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1194,
+          "endMs": 1390,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1205,
+          "endMs": 1863,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1206,
+          "endMs": 1810,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1206,
+          "endMs": 1817,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2715,
+          "endMs": 2973,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/EmployerOpportunities-CUTv8VJI.js",
+          "initiatorType": "script",
+          "startMs": 2761,
+          "endMs": 2928,
+          "transferBytes": 671
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2792,
+          "endMs": 3498,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalEmployerOpportunities-D-lssKjP.js",
+          "initiatorType": "script",
+          "startMs": 2933,
+          "endMs": 3124,
+          "transferBytes": 2498
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 2933,
+          "endMs": 3101,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 2933,
+          "endMs": 3108,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 2933,
+          "endMs": 3160,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 2933,
+          "endMs": 3139,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 2934,
+          "endMs": 3257,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/sponsorTiers-UeSir-tR.js",
+          "initiatorType": "script",
+          "startMs": 2934,
+          "endMs": 3266,
+          "transferBytes": 395
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 3370,
+          "endMs": 4075,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3516,
+          "endMs": 4226,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3517,
+          "endMs": 4234,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3517,
+          "endMs": 4241,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797591994965,
+          "finishedAt": 1797591995666,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797591995544,
+          "finishedAt": 1797591996245,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591995691,
+          "finishedAt": 1797591996392,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797591995691,
+          "finishedAt": 1797591996392,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797591995692,
+          "finishedAt": 1797591996392,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer/opportunities",
+      "sample": 2,
+      "phase": "shell",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "synthesized-over-landing",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3184,
+      "lcpElement": {
+        "tag": "P",
+        "text": "A featured listing is labeled as paid and sits in its own slot — never above emp",
+        "size": 19824
+      },
+      "headingMs": 3202,
+      "heading": "Sponsor a role.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-opportunities/shell-390-2/employer-opportunities-shell-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 179,
+          "endMs": 708,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 180,
+          "endMs": 714,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 184,
+          "endMs": 1247,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 2680,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/EmployerOpportunities-CUTv8VJI.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 370,
+          "transferBytes": 671
+        },
+        {
+          "path": "/assets/GoalEmployerOpportunities-D-lssKjP.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 483,
+          "transferBytes": 2498
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 551,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 663,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 828,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 844,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 881,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/sponsorTiers-UeSir-tR.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 895,
+          "transferBytes": 395
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 191,
+          "endMs": 1098,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 236,
+          "endMs": 1031,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 236,
+          "endMs": 1151,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 236,
+          "endMs": 1158,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1260,
+          "endMs": 1818,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1283,
+          "endMs": 1481,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1293,
+          "endMs": 1952,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1293,
+          "endMs": 1901,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1293,
+          "endMs": 1908,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2817,
+          "endMs": 3062,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2896,
+          "endMs": 3602,
+          "transferBytes": 481
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 3168,
+          "endMs": 3872,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3621,
+          "endMs": 4330,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3621,
+          "endMs": 4339,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3622,
+          "endMs": 4345,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797592001236,
+          "finishedAt": 1797592001938,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797592001508,
+          "finishedAt": 1797592002208,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592001963,
+          "finishedAt": 1797592002663,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797592001963,
+          "finishedAt": 1797592002663,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592001963,
+          "finishedAt": 1797592002663,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer/opportunities",
+      "sample": 3,
+      "phase": "landing",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "synthesized-over-landing",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3368,
+      "lcpElement": {
+        "tag": "P",
+        "text": "A featured listing is labeled as paid and sits in its own slot — never above emp",
+        "size": 19824
+      },
+      "headingMs": 3393,
+      "heading": "Sponsor a role.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-opportunities/landing-390-3/employer-opportunities-landing-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 171,
+          "endMs": 738,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 171,
+          "endMs": 753,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 176,
+          "endMs": 2575,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 176,
+          "endMs": 1150,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 182,
+          "endMs": 407,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 227,
+          "endMs": 467,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 227,
+          "endMs": 745,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 227,
+          "endMs": 767,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1164,
+          "endMs": 1728,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1189,
+          "endMs": 1383,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1200,
+          "endMs": 1862,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1201,
+          "endMs": 1811,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1201,
+          "endMs": 1817,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2709,
+          "endMs": 2966,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/EmployerOpportunities-CUTv8VJI.js",
+          "initiatorType": "script",
+          "startMs": 2753,
+          "endMs": 2913,
+          "transferBytes": 671
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2784,
+          "endMs": 3490,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalEmployerOpportunities-D-lssKjP.js",
+          "initiatorType": "script",
+          "startMs": 2916,
+          "endMs": 3108,
+          "transferBytes": 2498
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 2916,
+          "endMs": 3085,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 2917,
+          "endMs": 3092,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 2917,
+          "endMs": 3131,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 2917,
+          "endMs": 3144,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 2917,
+          "endMs": 3243,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/sponsorTiers-UeSir-tR.js",
+          "initiatorType": "script",
+          "startMs": 2917,
+          "endMs": 3249,
+          "transferBytes": 395
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 3362,
+          "endMs": 4075,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3506,
+          "endMs": 4217,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3507,
+          "endMs": 4225,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3507,
+          "endMs": 4233,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797592007098,
+          "finishedAt": 1797592007798,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797592007677,
+          "finishedAt": 1797592008379,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592007822,
+          "finishedAt": 1797592008523,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797592007822,
+          "finishedAt": 1797592008523,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592007822,
+          "finishedAt": 1797592008523,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer/opportunities",
+      "sample": 3,
+      "phase": "shell",
+      "width": 390,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "synthesized-over-landing",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3184,
+      "lcpElement": {
+        "tag": "P",
+        "text": "A featured listing is labeled as paid and sits in its own slot — never above emp",
+        "size": 19824
+      },
+      "headingMs": 3204,
+      "heading": "Sponsor a role.",
+      "dimensions": {
+        "viewport": 390,
+        "document": 390
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-opportunities/shell-390-3/employer-opportunities-shell-390.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 178,
+          "endMs": 707,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 179,
+          "endMs": 714,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 183,
+          "endMs": 1247,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 183,
+          "endMs": 2680,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/EmployerOpportunities-CUTv8VJI.js",
+          "initiatorType": "script",
+          "startMs": 183,
+          "endMs": 370,
+          "transferBytes": 671
+        },
+        {
+          "path": "/assets/GoalEmployerOpportunities-D-lssKjP.js",
+          "initiatorType": "script",
+          "startMs": 183,
+          "endMs": 475,
+          "transferBytes": 2498
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 183,
+          "endMs": 558,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 183,
+          "endMs": 663,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 183,
+          "endMs": 827,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 183,
+          "endMs": 843,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 872,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/sponsorTiers-UeSir-tR.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 887,
+          "transferBytes": 395
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 190,
+          "endMs": 1097,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 235,
+          "endMs": 1029,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 236,
+          "endMs": 1141,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 236,
+          "endMs": 1157,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1260,
+          "endMs": 1825,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1285,
+          "endMs": 1480,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1296,
+          "endMs": 1960,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1297,
+          "endMs": 1907,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 1297,
+          "endMs": 1915,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2820,
+          "endMs": 3069,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2898,
+          "endMs": 3610,
+          "transferBytes": 481
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 3171,
+          "endMs": 3880,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3629,
+          "endMs": 4338,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3629,
+          "endMs": 4344,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3629,
+          "endMs": 4352,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797592013395,
+          "finishedAt": 1797592014096,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797592013667,
+          "finishedAt": 1797592014369,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592014126,
+          "finishedAt": 1797592014826,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797592014126,
+          "finishedAt": 1797592014827,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592014126,
+          "finishedAt": 1797592014827,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer/opportunities",
+      "sample": 1,
+      "phase": "landing",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "synthesized-over-landing",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3288,
+      "lcpElement": {
+        "tag": "P",
+        "text": "A featured listing is labeled as paid and sits in its own slot — never above emp",
+        "size": 23616
+      },
+      "headingMs": 3314,
+      "heading": "Sponsor a role.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-opportunities/landing-1280-1/employer-opportunities-landing-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 179,
+          "endMs": 744,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 180,
+          "endMs": 753,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 183,
+          "endMs": 2492,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 183,
+          "endMs": 1158,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 190,
+          "endMs": 415,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 235,
+          "endMs": 474,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 235,
+          "endMs": 759,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 235,
+          "endMs": 776,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1170,
+          "endMs": 1622,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1203,
+          "endMs": 1787,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1255,
+          "endMs": 1472,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1266,
+          "endMs": 1758,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 2627,
+          "endMs": 2965,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2627,
+          "endMs": 2972,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/EmployerOpportunities-CUTv8VJI.js",
+          "initiatorType": "script",
+          "startMs": 2675,
+          "endMs": 2846,
+          "transferBytes": 671
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2706,
+          "endMs": 3415,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalEmployerOpportunities-D-lssKjP.js",
+          "initiatorType": "script",
+          "startMs": 2850,
+          "endMs": 3033,
+          "transferBytes": 2498
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 2850,
+          "endMs": 3017,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 2850,
+          "endMs": 3025,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 2850,
+          "endMs": 3159,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 2851,
+          "endMs": 3137,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 2851,
+          "endMs": 3174,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/sponsorTiers-UeSir-tR.js",
+          "initiatorType": "script",
+          "startMs": 2851,
+          "endMs": 3182,
+          "transferBytes": 395
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 3286,
+          "endMs": 3993,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3429,
+          "endMs": 4134,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3430,
+          "endMs": 4142,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3430,
+          "endMs": 4151,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797592019184,
+          "finishedAt": 1797592019885,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797592019765,
+          "finishedAt": 1797592020465,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592019909,
+          "finishedAt": 1797592020610,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797592019909,
+          "finishedAt": 1797592020610,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592019909,
+          "finishedAt": 1797592020610,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer/opportunities",
+      "sample": 1,
+      "phase": "shell",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "synthesized-over-landing",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3076,
+      "lcpElement": {
+        "tag": "P",
+        "text": "A featured listing is labeled as paid and sits in its own slot — never above emp",
+        "size": 23616
+      },
+      "headingMs": 3101,
+      "heading": "Sponsor a role.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-opportunities/shell-1280-1/employer-opportunities-shell-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 179,
+          "endMs": 709,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 180,
+          "endMs": 716,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 2592,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/EmployerOpportunities-CUTv8VJI.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 370,
+          "transferBytes": 671
+        },
+        {
+          "path": "/assets/GoalEmployerOpportunities-D-lssKjP.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 475,
+          "transferBytes": 2498
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 184,
+          "endMs": 1248,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 185,
+          "endMs": 552,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 185,
+          "endMs": 656,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 185,
+          "endMs": 829,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 185,
+          "endMs": 835,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 185,
+          "endMs": 881,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/sponsorTiers-UeSir-tR.js",
+          "initiatorType": "script",
+          "startMs": 185,
+          "endMs": 888,
+          "transferBytes": 395
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 191,
+          "endMs": 1099,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 237,
+          "endMs": 1031,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 237,
+          "endMs": 1136,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 237,
+          "endMs": 1143,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1259,
+          "endMs": 1714,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1292,
+          "endMs": 1870,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1340,
+          "endMs": 1556,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1350,
+          "endMs": 1842,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 2718,
+          "endMs": 3049,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2718,
+          "endMs": 3056,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2793,
+          "endMs": 3498,
+          "transferBytes": 481
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 3066,
+          "endMs": 3776,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3514,
+          "endMs": 4226,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3514,
+          "endMs": 4234,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3514,
+          "endMs": 4241,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797592025330,
+          "finishedAt": 1797592026031,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797592025603,
+          "finishedAt": 1797592026304,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592026051,
+          "finishedAt": 1797592026753,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797592026051,
+          "finishedAt": 1797592026753,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592026052,
+          "finishedAt": 1797592026753,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer/opportunities",
+      "sample": 2,
+      "phase": "landing",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "synthesized-over-landing",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3284,
+      "lcpElement": {
+        "tag": "P",
+        "text": "A featured listing is labeled as paid and sits in its own slot — never above emp",
+        "size": 23616
+      },
+      "headingMs": 3308,
+      "heading": "Sponsor a role.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-opportunities/landing-1280-2/employer-opportunities-landing-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 181,
+          "endMs": 746,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 181,
+          "endMs": 754,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 184,
+          "endMs": 1158,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 184,
+          "endMs": 2494,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 191,
+          "endMs": 415,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 237,
+          "endMs": 476,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 237,
+          "endMs": 762,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 237,
+          "endMs": 768,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1171,
+          "endMs": 1623,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1200,
+          "endMs": 1781,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1248,
+          "endMs": 1466,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1258,
+          "endMs": 1750,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 2625,
+          "endMs": 2967,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2625,
+          "endMs": 2974,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/assets/EmployerOpportunities-CUTv8VJI.js",
+          "initiatorType": "script",
+          "startMs": 2672,
+          "endMs": 2845,
+          "transferBytes": 671
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2702,
+          "endMs": 3408,
+          "transferBytes": 481
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 2850,
+          "endMs": 3019,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 2850,
+          "endMs": 3026,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalEmployerOpportunities-D-lssKjP.js",
+          "initiatorType": "script",
+          "startMs": 2850,
+          "endMs": 3034,
+          "transferBytes": 2498
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 2850,
+          "endMs": 3138,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 2850,
+          "endMs": 3160,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 2850,
+          "endMs": 3176,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/sponsorTiers-UeSir-tR.js",
+          "initiatorType": "script",
+          "startMs": 2850,
+          "endMs": 3183,
+          "transferBytes": 395
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 3282,
+          "endMs": 3985,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3424,
+          "endMs": 4135,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3425,
+          "endMs": 4144,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3425,
+          "endMs": 4151,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797592031063,
+          "finishedAt": 1797592031764,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797592031643,
+          "finishedAt": 1797592032344,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592031785,
+          "finishedAt": 1797592032487,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797592031786,
+          "finishedAt": 1797592032487,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592031786,
+          "finishedAt": 1797592032487,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    },
+    {
+      "route": "/employer/opportunities",
+      "sample": 2,
+      "phase": "shell",
+      "width": 1280,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "source": {
+        "head": "4bbddc0d220232bb57bc6508909b18266c7cc17b",
+        "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "manifestHash": "d1b6fdddc908f02824f09d3f235f258afa8c828803033272d2c9fbd3010f6b82",
+      "shellSource": "synthesized-over-landing",
+      "synthetic": true,
+      "apiDelayMs": 700,
+      "compression": "brotli quality 5",
+      "budgets": {
+        "lcpMs": 4000,
+        "commitMs": 5000
+      },
+      "fails": [],
+      "blockedExternal": [],
+      "blockedWrites": [],
+      "protectedCalls": [
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET"
+        }
+      ],
+      "pageErrors": [],
+      "status": 200,
+      "lcpMs": 3088,
+      "lcpElement": {
+        "tag": "P",
+        "text": "A featured listing is labeled as paid and sits in its own slot — never above emp",
+        "size": 23616
+      },
+      "headingMs": 3109,
+      "heading": "Sponsor a role.",
+      "dimensions": {
+        "viewport": 1280,
+        "document": 1280
+      },
+      "screenshot": "/tmp/perf-emp-098b/employer-opportunities/shell-1280-2/employer-opportunities-shell-1280.png",
+      "resources": [
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-500.woff2",
+          "initiatorType": "link",
+          "startMs": 176,
+          "endMs": 704,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/brand/landing/fonts/sw-instrument-sans-400.woff2",
+          "initiatorType": "link",
+          "startMs": 176,
+          "endMs": 711,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/index-BN3x32Hs.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 2587,
+          "transferBytes": 260999
+        },
+        {
+          "path": "/assets/EmployerOpportunities-CUTv8VJI.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 367,
+          "transferBytes": 671
+        },
+        {
+          "path": "/assets/GoalEmployerOpportunities-D-lssKjP.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 471,
+          "transferBytes": 2498
+        },
+        {
+          "path": "/assets/index-CdCzsmmV.css",
+          "initiatorType": "link",
+          "startMs": 180,
+          "endMs": 1245,
+          "transferBytes": 54727
+        },
+        {
+          "path": "/assets/GoalIconButton-C5GuW4tj.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 555,
+          "transferBytes": 714
+        },
+        {
+          "path": "/assets/GoalStates-w0JMqU9P.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 651,
+          "transferBytes": 811
+        },
+        {
+          "path": "/assets/GoalNextStep-CsdSxDVi.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 825,
+          "transferBytes": 532
+        },
+        {
+          "path": "/assets/GoalPasskeySignIn-DILS66V3.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 832,
+          "transferBytes": 7331
+        },
+        {
+          "path": "/assets/EmployerGoalFrame-DvWlSEcb.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 878,
+          "transferBytes": 925
+        },
+        {
+          "path": "/assets/sponsorTiers-UeSir-tR.js",
+          "initiatorType": "script",
+          "startMs": 180,
+          "endMs": 884,
+          "transferBytes": 395
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 186,
+          "endMs": 1094,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/brand/lockup-dark.svg",
+          "initiatorType": "img",
+          "startMs": 233,
+          "endMs": 1027,
+          "transferBytes": 1891
+        },
+        {
+          "path": "/brand/featured/startupfame-featured.svg",
+          "initiatorType": "img",
+          "startMs": 233,
+          "endMs": 1140,
+          "transferBytes": 3774
+        },
+        {
+          "path": "/brand/featured/startupbase-launched.svg",
+          "initiatorType": "img",
+          "startMs": 233,
+          "endMs": 1147,
+          "transferBytes": 6198
+        },
+        {
+          "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+          "initiatorType": "css",
+          "startMs": 1258,
+          "endMs": 1709,
+          "transferBytes": 17708
+        },
+        {
+          "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+          "initiatorType": "css",
+          "startMs": 1288,
+          "endMs": 1867,
+          "transferBytes": 22132
+        },
+        {
+          "path": "/brand/lockup.svg",
+          "initiatorType": "link",
+          "startMs": 1335,
+          "endMs": 1552,
+          "transferBytes": 1892
+        },
+        {
+          "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+          "initiatorType": "css",
+          "startMs": 1346,
+          "endMs": 1837,
+          "transferBytes": 17312
+        },
+        {
+          "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+          "initiatorType": "css",
+          "startMs": 2723,
+          "endMs": 3051,
+          "transferBytes": 17160
+        },
+        {
+          "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+          "initiatorType": "css",
+          "startMs": 2723,
+          "endMs": 3060,
+          "transferBytes": 17532
+        },
+        {
+          "path": "/api/trpc/auth.me",
+          "initiatorType": "fetch",
+          "startMs": 2803,
+          "endMs": 3509,
+          "transferBytes": 481
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "initiatorType": "fetch",
+          "startMs": 3076,
+          "endMs": 3787,
+          "transferBytes": 510
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3524,
+          "endMs": 4229,
+          "transferBytes": 369
+        },
+        {
+          "path": "/api/notifications",
+          "initiatorType": "fetch",
+          "startMs": 3524,
+          "endMs": 4236,
+          "transferBytes": 336
+        },
+        {
+          "path": "/api/account/preferences",
+          "initiatorType": "fetch",
+          "startMs": 3524,
+          "endMs": 4244,
+          "transferBytes": 369
+        }
+      ],
+      "apiEvents": [
+        {
+          "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+          "method": "GET",
+          "startedAt": 1797592037224,
+          "finishedAt": 1797592037926,
+          "status": 200
+        },
+        {
+          "path": "/api/employer/opportunities",
+          "method": "GET",
+          "startedAt": 1797592037498,
+          "finishedAt": 1797592038199,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592037945,
+          "finishedAt": 1797592038646,
+          "status": 200
+        },
+        {
+          "path": "/api/notifications",
+          "method": "GET",
+          "startedAt": 1797592037945,
+          "finishedAt": 1797592038646,
+          "status": 200
+        },
+        {
+          "path": "/api/account/preferences",
+          "method": "GET",
+          "startedAt": 1797592037945,
+          "finishedAt": 1797592038647,
+          "status": 200
+        }
+      ],
+      "sourceUnchanged": true,
+      "verdict": "GREEN"
+    }
+  ]
+}

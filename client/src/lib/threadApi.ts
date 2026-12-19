@@ -3,7 +3,7 @@ import { notifyInstallSuccess } from "@/lib/appBadge";
 import { companyIdentityFieldsSchema } from "@shared/companies";
 import { jobFunctionFieldSchema, type JobFunction } from "@shared/jobFunctions";
 import { isPostApprovalReferralStatus, referralStatuses, type ReferralStatus } from "@shared/referral";
-import { isOpenAskAttachment, referrerAskAttachmentSchema, type ReferrerAskAttachment } from "@shared/referrerAskView";
+import { isOpenAskAttachment, referralContactSchema, referrerAskAttachmentSchema, type ReferralContact, type ReferrerAskAttachment } from "@shared/referrerAskView";
 import { vouchBasisSchema, type VouchBasis } from "@shared/referralVouch";
 import { readApiJson } from "@/lib/apiResponse";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "./referrerStepUpApi";
@@ -45,6 +45,8 @@ const seekerRowSchema = z.object({
   unclaimedAssignment: z.boolean().optional().catch(undefined),
   // D-034/D-047: which coverage state the ask is in (server-computed); drives the waiting/held seeker copy.
   queueStatus: z.enum(["available_for_review", "waiting_for_coverage", "held_for_credit"]).nullish(),
+  // FIRSTVISIT-inbox-alerts: latest anonymous pass time (no referrer identity).
+  passedAt: timestampSchema,
 });
 const mineSchema = z.object({ requests: z.array(z.looseObject({ id: z.number() })) });
 
@@ -81,6 +83,8 @@ const detailSchema = z.object({
     extensionUsed: z.boolean().nullish(),
     // REFER-honest-vouch: the accepting account's own answer, sent only once it accepted; legacy null is unanswered.
     vouchBasis: vouchBasisSchema.nullish(),
+    // FIRSTVISIT-packet-contact (§2.8): accepted-view-only contact details; null/absent before acceptance or when off.
+    candidateContact: referralContactSchema.nullish(),
   }),
 });
 
@@ -118,6 +122,8 @@ export type ThreadRequest = {
   unclaimedAssignment?: boolean;
   /** Seeker side only: coverage state of a pending ask (D-034/D-047/D-061). */
   queueStatus?: "available_for_review" | "waiting_for_coverage" | "held_for_credit" | null;
+  /** Seeker side only: latest anonymous pass time on this request (FIRSTVISIT-inbox-alerts); never who passed. */
+  passedAt?: string | number | null;
   /** Referrer side only: when the viewer's own claim/allocation decision is due (D-038-A). */
   decisionDueAt?: string | null;
   /** Referrer side only: when the Referred decision is due for an accepted ask (D-038-B). */
@@ -126,6 +132,8 @@ export type ThreadRequest = {
   extensionUsed?: boolean;
   /** Accepting referrer only: their own answer to "How do you know this person?" (D-511); null when unanswered. */
   vouchBasis?: VouchBasis | null;
+  /** Accepting referrer only, packet switch on: seeker-shared contact details. */
+  candidateContact?: ReferralContact | null;
 };
 export type ThreadMessage = { id: number; body: string; isMine: boolean; createdAt?: string | number | null; moneyRequest?: true };
 export type ThreadRole = "seeker" | "referrer-pending" | "referrer-claimed";
@@ -168,7 +176,7 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
       request: {
         id: own.id, title: own.title ?? null, pitch: own.pitch ?? null, candidateName: null, targetRoleUrl: own.targetRoleUrl ?? null,
         companyDomain: own.companyDomain, companyName: own.companyName ?? null, companyInitials: own.companyInitials ?? null, jobFunction: own.jobFunction ?? null, status: own.status, referrerId: own.referrerId ?? null, referrerName: own.referrerName ?? null, referrerTitle: own.referrerTitle ?? null, referrerMessage: own.referrerMessage ?? null,
-        createdAt: own.createdAt ?? null, attachments: [], attachmentCount: own.attachmentCount ?? 0, heldForReferrer: own.heldForReferrer === true, unclaimedAssignment: own.unclaimedAssignment === true, queueStatus: own.queueStatus ?? null,
+        createdAt: own.createdAt ?? null, attachments: [], attachmentCount: own.attachmentCount ?? 0, heldForReferrer: own.heldForReferrer === true, unclaimedAssignment: own.unclaimedAssignment === true, queueStatus: own.queueStatus ?? null, passedAt: own.passedAt ?? null,
       },
     };
   }
@@ -200,6 +208,7 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
       targetRoleUrl: request.targetRoleUrl ?? null, companyDomain: request.companyDomain, companyName: request.companyName ?? null, companyInitials: request.companyInitials ?? null, jobFunction: request.jobFunction ?? null, status: request.status, referrerId: request.referrerId ?? null,
       referrerMessage: null, createdAt: null, attachments: accepted ? attachments : [], attachmentCount: request.attachments?.length ?? 0, decisionDueAt: request.decisionDueAt ?? null, referredDueAt: request.referredDueAt ?? null, extensionUsed: request.extensionUsed ?? false,
       vouchBasis: accepted ? request.vouchBasis ?? null : null,
+      candidateContact: accepted ? request.candidateContact ?? null : null,
     },
   };
 }

@@ -12,6 +12,9 @@ export interface InviteUnfurlPageContext {
   next: () => Promise<Response>;
 }
 
+/** PERF-tokenised-entry: /fast and /refer serve their own preloaded token shells; /r stays on the app shell. */
+const KIND_SHELL_PATH: Record<InviteUnfurlKind, string> = { fast: "/token-fast", refer: "/token-refer", invite: "/app-shell" };
+
 const privateHeaders = {
   "cache-control": "private, no-store",
   "x-robots-tag": "noindex, nofollow, noarchive",
@@ -74,7 +77,7 @@ export function createInviteUnfurlPage(kind: InviteUnfurlKind, options: { enable
           // Match the working /explore Pages client: a service-binding fetch takes headers and the abort
           // signal only (the extra redirect/cache/credentials modes made the live edge fall back always).
           API.fetch(url.href, { headers, signal }),
-          ASSETS.fetch(new URL("/app-shell", context.request.url), { signal }),
+          ASSETS.fetch(new URL(KIND_SHELL_PATH[kind], context.request.url), { signal }),
         ]);
         const metadata = await readMetadata(metadataResponse);
         if (!metadata || !shellResponse.ok) return null;

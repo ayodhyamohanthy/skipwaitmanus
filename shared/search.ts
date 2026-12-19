@@ -1,6 +1,6 @@
 // SEARCH-universal (D-394): one search box takes a job title, a job link, a
 // company name or a company website and answers with careers job links,
-// referrer presence, "Apply on the careers site" and "Ask for a referral".
+// (each job's applyUrl, the original posting), referrer presence and "Ask for a referral".
 // These contracts are shared by GET /api/search and every client reader;
 // nothing else defines these shapes.
 //

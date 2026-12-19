@@ -63,6 +63,11 @@ function response(payload: unknown, ok = true) {
 
 function stubFetch(options: { preview?: unknown; review?: unknown } = {}) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    // CLARIFY-release: the pre-accept panel is on; this fixture has no clarification.
+    if (url.includes("/pre-accept-question")) return response({ state: "unavailable" });
+    // VOUCH-evidence (D-572) shared evidence read: this fixture has no evidence.
+    const evidenceId = url.match(/\/api\/company-referrals\/(\d+)\/evidence$/)?.[1];
+    if (evidenceId) return response({ requestId: Number(evidenceId), pinnedWork: [], pastEmployers: [], aiBrief: { state: "not_requested" } });
     if (url.includes("/one-click-review") && init?.method === "POST") {
       if (options.review && typeof options.review === "object" && "__error" in options.review) {
         return response({ error: (options.review as { __error: string }).__error }, false);

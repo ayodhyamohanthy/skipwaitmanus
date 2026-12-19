@@ -16,20 +16,10 @@ vi.mock("@shared/companyResponseTime", async importOriginal => {
 });
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import Ask from "./Ask";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 
-// The kit-class set, read from the stylesheet exactly as the page-contract
-// helper does (kit classes share no prefix).
-function kitClassNames(): Set<string> {
-  const css = readFileSync(join(__dirname, "..", "styles", "kit.css"), "utf8");
-  const names = new Set<string>();
-  for (const match of Array.from(css.matchAll(/\.([A-Za-z][A-Za-z0-9_-]*)/g))) names.add(match[1]);
-  return names;
-}
 
 const { go, searchState, authState, signIn } = vi.hoisted(() => ({
   go: vi.fn(),
@@ -129,15 +119,15 @@ describe("Ask composer page (goal, W2)", () => {
     stub();
     renderPage();
     await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
-    expect(screen.getByText("Referrers see your job link and reasons. Your name and resume are shared only if one accepts.")).toBeTruthy();
+    expect(screen.getByText("Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts.")).toBeTruthy();
     expect(screen.getByLabelText("Job link")).toBeTruthy();
     expect(screen.getByText("ada-resume.pdf")).toBeTruthy();
     expect(screen.getByText("Shared after a referrer accepts")).toBeTruthy();
     expect(screen.getByText("Why me")).toBeTruthy();
     expect(screen.getAllByText(/\/ 140|\/140/).length).toBe(3);
     await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
-    expect(screen.getByText(/The charge is refunded if you withdraw before anyone picks it up/)).toBeTruthy();
-    expect(screen.getByText(/Once picked up, it stays charged, even if they pass\./)).toBeTruthy();
+    expect(screen.getByText(/The charge is refunded if you withdraw before any verified employee picks it up or passes/)).toBeTruthy();
+    expect(screen.getByText(/Once picked up, it stays charged, even if they pass — unless they step back or don’t confirm the referral in time/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send referral request" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save draft" })).toBeTruthy();
     // No kit composer survives: no strength meter, no function eyebrow, no panels.
@@ -176,6 +166,22 @@ describe("Ask composer page (goal, W2)", () => {
     expect(posts(vi.mocked(globalThis.fetch as never) as never)).toEqual([]);
   });
 
+  it("shows the signed-out evidence line on /ask instead of an endless loading line", async () => {
+    authState.isSignedIn = false;
+    stub();
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    const group = screen.getByRole("group", { name: "Evidence for referrers" });
+    expect(group.textContent).toContain("Sign in to add verified past employers and share them with a request.");
+    expect(group.textContent).not.toContain("Loading your verified employers…");
+    expect(group.textContent).not.toContain("No verified past employers yet");
+    fillLink();
+    fireEvent.click(within(group).getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith("/ask"));
+    const saved = JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null");
+    expect(saved).toMatchObject({ targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer" });
+  });
+
   it("picks up the sign-in handoff prefill for its company and clears it once sent", async () => {
     const fetchMock = stub();
     sessionStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer", note: "Led a checkout redesign that cut drop-off 18%.\nShipped a design system used by 40 teams.", savedAt: Date.now() }));
@@ -202,7 +208,7 @@ describe("Ask composer page (goal, W2)", () => {
     expect(JSON.parse(call[1].body)).toMatchObject({ opportunityId: 91, companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer" });
   });
 
-  it("sends the live contract: idempotency key, composed note, setup resume, and the sent state with See my asks", async () => {
+  it("sends the live contract: idempotency key, composed note, setup resume, and the sent state with See my referrals", async () => {
     const fetchMock = stub();
     renderPage();
     fillLink();
@@ -210,10 +216,10 @@ describe("Ask composer page (goal, W2)", () => {
     await screen.findByTestId("goal-verified-mark");
     fireEvent.click(screen.getByRole("button", { name: "Send referral request" }));
     const status = await screen.findByRole("status");
-    expect(within(status).getByRole("heading", { name: "Ask sent to Wipro." })).toBeTruthy();
+    expect(within(status).getByRole("heading", { name: "Referral request sent to Wipro." })).toBeTruthy();
     expect(within(status).getByTestId("goal-status").textContent).toContain("Waiting");
     expect(within(status).getByText(/It reached verified wipro\.com employees\./)).toBeTruthy();
-    expect(within(status).getByRole("link", { name: "See my asks" }).getAttribute("href")).toBe("/requests");
+    expect(within(status).getByRole("link", { name: "See my referrals" }).getAttribute("href")).toBe("/requests");
     expect(within(status).getByRole("link", { name: "Ask another company" }).getAttribute("href")).toBe("/explore");
     const call = posts(fetchMock as never)[0] as unknown as [string, { headers: Record<string, string>; body: string }];
     expect(call[1].headers["Idempotency-Key"]).toMatch(/^[\x21-\x7E]{16,64}$/);
@@ -265,12 +271,6 @@ describe("Goal redesign of /ask", () => {
     const primaries = Array.from(container.querySelectorAll("[data-g-primary]"));
     expect(primaries).toHaveLength(1);
     expect(regions[0].contains(primaries[0])).toBe(true);
-    const kit = kitClassNames();
-    const offenders: string[] = [];
-    for (const el of Array.from(container.querySelectorAll("*"))) {
-      for (const cls of Array.from(el.classList)) if (kit.has(cls)) { offenders.push(cls); break; }
-    }
-    expect(offenders).toEqual([]);
   };
 
   it("meets the goal contract with no company resolved", async () => {

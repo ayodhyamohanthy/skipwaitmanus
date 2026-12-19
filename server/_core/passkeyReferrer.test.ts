@@ -118,30 +118,16 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("referrer passkey routes with the switch off (rollback)", () => {
-  beforeEach(() => { vi.stubEnv("VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED", ""); });
-
-  it("reports disabled availability without touching identity or storage", async () => {
-    const res = await request(app()).get("/api/auth/passkey/referrer/availability");
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ enabled: false });
-    expect(res.headers["cache-control"]).toBe("no-store");
-    expect(mocks.getUserByOpenId).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    "/api/auth/passkey/referrer/register/options",
-    "/api/auth/passkey/referrer/register/verify",
-    "/api/auth/passkey/referrer/login/options",
-    "/api/auth/passkey/referrer/login/verify",
-    "/api/auth/passkey/referrer/list",
-    "/api/auth/passkey/referrer/revoke",
-  ])("POST %s -> 404, nothing written", async (path) => {
-    const res = path.endsWith("/list") ? await request(app()).get(path) : await request(app()).post(path).send({});
-    expect(res.status).toBe(404);
-    expect(mocks.savePasskeyChallenge).not.toHaveBeenCalled();
-    expect(mocks.insertPasskeyCredential).not.toHaveBeenCalled();
-    expect(mocks.listPasskeyCredentials).not.toHaveBeenCalled();
+describe("referrer passkey routes with the released switch", () => {
+  it("reports enabled availability with no cache even when the retired env override is unset or false", async () => {
+    for (const override of ["", "false"]) {
+      vi.stubEnv("VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED", override);
+      const res = await request(app()).get("/api/auth/passkey/referrer/availability");
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ enabled: true });
+      expect(res.headers["cache-control"]).toBe("no-store");
+      expect(mocks.getUserByOpenId).not.toHaveBeenCalled();
+    }
   });
 });
 

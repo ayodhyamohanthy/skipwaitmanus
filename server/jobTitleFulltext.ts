@@ -3,7 +3,7 @@
 // FULLTEXT query over catalogJobs.title, with LIKE as the fallback for the
 // queries the full-text minimum word length (innodb_ft_min_token_size, 3)
 // drops. Pure: no I/O, no database call.
-import { buildJobTitleTermPlans, normalizeTitleText } from "../shared/jobTitleTerms";
+import { buildJobTitleTermPlans, jobTitleTermRequiresWordEnd, normalizeTitleText } from "../shared/jobTitleTerms";
 
 export const INNODB_FULLTEXT_MIN_TOKEN_SIZE = 3;
 
@@ -24,8 +24,12 @@ function booleanTerm(alternative: string): string | null {
   const tokens = normalizeTitleText(alternative).split(" ").filter(Boolean);
   if (tokens.length === 0) return null;
   if (tokens.length === 1) {
+    const token = tokens[0]!;
     // A long word matches from its start, as the P0-title-search reading does ("engineer" finds "Engineering").
-    return isFulltextIndexedToken(tokens[0]!) ? `${tokens[0]}*` : null;
+    // A short term, number or synonym stem ("dev", "design") is the word itself only: "dev" never matches
+    // "Development" or "Device".
+    if (!isFulltextIndexedToken(token)) return null;
+    return jobTitleTermRequiresWordEnd(alternative) ? token : `${token}*`;
   }
   // A multi-word alternative is an exact adjacent phrase; it is only usable when every word is indexed.
   return tokens.every(isFulltextIndexedToken) ? `"${tokens.join(" ")}"` : null;
@@ -38,10 +42,10 @@ function booleanGroup(group: readonly string[]): string | null {
     .filter((term): term is string => term !== null)));
   if (rawTerms.length === 0) return null;
   // A shorter prefix covers a longer one ("dev*" matches every word "developer*" matches), so the
-  // longer term adds cost and no row. Phrases are kept as written.
-  const prefixes = rawTerms.filter(term => !term.startsWith('"')).map(term => term.slice(0, -1));
+  // longer term adds cost and no row. Phrases and whole-word terms are kept as written.
+  const prefixes = rawTerms.filter(term => !term.startsWith('"') && term.endsWith("*")).map(term => term.slice(0, -1));
   const terms = rawTerms.filter(term => {
-    if (term.startsWith('"')) return true;
+    if (term.startsWith('"') || !term.endsWith("*")) return true;
     const word = term.slice(0, -1);
     return !prefixes.some(other => other !== word && word.startsWith(other));
   });

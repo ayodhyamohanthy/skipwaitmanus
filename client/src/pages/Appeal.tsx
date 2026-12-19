@@ -22,6 +22,8 @@ const GOAL_LINE = "Appeal this decision.";
 
 const LOAD_FALLBACK = "We could not open this appeal link. Try again in a moment.";
 const SUBMIT_FALLBACK = "We could not submit your appeal. Try again in a moment.";
+const NETWORK_LOAD = "We could not reach SkipWait. Check your connection and try again.";
+const NETWORK_SUBMIT = "We could not reach SkipWait, so we do not know whether your appeal was sent. Your draft is still here. Check your connection and try again; sending again is safe and will not create a second appeal.";
 
 function useNoIndex(): void {
   useEffect(() => {
@@ -82,15 +84,19 @@ export default function Appeal() {
     if (!token) { setLoading(false); setInvalid(true); return; }
     setLoading(true); setLoadError(""); setInvalid(false); setBlocked(false);
     try {
-      const response = await fetch(`/api/appeals/${encodeURIComponent(token)}`, { credentials: "include", cache: "no-store" });
+      let response: Response;
+      try { response = await fetch(`/api/appeals/${encodeURIComponent(token)}`, { credentials: "include", cache: "no-store" }); }
+      catch { setLoadError(NETWORK_LOAD); return; }
       if (response.status === 404) { setInvalid(true); setLoading(false); return; }
       if (response.status === 403) { setBlocked(true); setLoading(false); return; }
-      const payload = await readApiJson<{ appeal?: unknown; error?: string }>(response, LOAD_FALLBACK);
+      let payload: { appeal?: unknown; error?: string };
+      try { payload = await readApiJson<{ appeal?: unknown; error?: string }>(response, LOAD_FALLBACK); }
+      catch { setLoadError(LOAD_FALLBACK); return; }
       const parsed = moderationAppealPreviewSchema.safeParse(payload.appeal);
       if (!response.ok || !parsed.success) throw new Error(payload.error || LOAD_FALLBACK);
       setAppeal(parsed.data);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : LOAD_FALLBACK);
+      setLoadError(error instanceof Error && error.message !== "Failed to fetch" ? error.message : LOAD_FALLBACK);
     } finally { setLoading(false); }
   };
 
@@ -102,10 +108,15 @@ export default function Appeal() {
     if (!check.ok) { setFormError(check.message); return; }
     setSubmitting(true); setSubmitError("");
     try {
-      const response = await fetch(`/api/appeals/${encodeURIComponent(token)}`, {
-        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ statement: check.statement }),
-      });
-      const payload = await readApiJson<{ appeal?: { status?: string; submittedAt?: string }; error?: string; status?: string }>(response, SUBMIT_FALLBACK);
+      let response: Response;
+      try {
+        response = await fetch(`/api/appeals/${encodeURIComponent(token)}`, {
+          method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ statement: check.statement }),
+        });
+      } catch { setSubmitError(NETWORK_SUBMIT); return; }
+      let payload: { appeal?: { status?: string; submittedAt?: string }; error?: string; status?: string };
+      try { payload = await readApiJson<{ appeal?: { status?: string; submittedAt?: string }; error?: string; status?: string }>(response, SUBMIT_FALLBACK); }
+      catch { setSubmitError(NETWORK_SUBMIT); return; }
       if (response.status === 409 && payload.status === "expired") {
         setAppeal(current => current ? { ...current, status: "expired", canSubmit: false } : current);
         return;
@@ -117,7 +128,7 @@ export default function Appeal() {
       if (!response.ok) throw new Error(payload.error || SUBMIT_FALLBACK);
       setAppeal(current => current ? { ...current, status: "submitted", canSubmit: false, submittedAt: payload.appeal?.submittedAt } : current);
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : SUBMIT_FALLBACK);
+      setSubmitError(error instanceof Error && error.message !== "Failed to fetch" ? error.message : NETWORK_SUBMIT);
     } finally { setSubmitting(false); }
   };
 

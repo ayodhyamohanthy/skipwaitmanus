@@ -170,3 +170,47 @@ describe("a change to the crawlable output still reaches production", () => {
     expect(() => execFileSync(process.execPath, [script], { stdio: "pipe" })).not.toThrow();
   });
 });
+describe("job page route and legacy query redirect (D-545)", () => {
+  it("treats /jobs/<id>-<slug> as a known route and rejects extra segments", () => {
+    expect(isKnownRoute("/jobs/91-senior-software-engineer")).toBe(true);
+    expect(isKnownRoute("/jobs/91-senior-software-engineer/extra")).toBe(false);
+  });
+
+  it("301s /jobs?job=<id> to the role's own path through the API binding and keeps other query parameters", async () => {
+    const binding = vi.fn(async () => new Response(JSON.stringify({ job: { id: 91, title: "Senior Software Engineer" } }), { status: 200 }));
+    const next = vi.fn(async () => new Response("<!doctype html>", { headers: { "Content-Type": "text/html" } }));
+    const response = await onRequest({
+      request: new Request("https://skipwait.me/jobs?job=91&q=eng"), env: { API: { fetch: binding } }, params: {}, data: {},
+      functionPath: "/jobs", waitUntil: () => {}, passThroughOnException: () => {}, next,
+    } as never);
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe("/jobs/91-senior-software-engineer?q=eng");
+    expect(binding.mock.calls.map(call => String(call[0]))).toEqual(["https://skipwait.me/api/jobs/91"]);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("leaves the request to the page when the role is unknown or the read fails, and ignores malformed or repeated ids", async () => {
+    const next = vi.fn(async () => new Response("<!doctype html>", { headers: { "Content-Type": "text/html" } }));
+    const contextFor = (url: string, binding: ReturnType<typeof vi.fn>) => ({
+      request: new Request(url), env: { API: { fetch: binding } }, params: {}, data: {}, functionPath: "/jobs",
+      waitUntil: () => {}, passThroughOnException: () => {}, next,
+    });
+    const missing = vi.fn(async () => new Response("{}", { status: 404 }));
+    const response = await onRequest(contextFor("https://skipwait.me/jobs?job=91", missing) as never);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(200);
+    next.mockClear();
+    const down = vi.fn(async () => { throw new Error("down"); });
+    await onRequest(contextFor("https://skipwait.me/jobs?job=91", down) as never);
+    expect(next).toHaveBeenCalledTimes(1);
+    next.mockClear();
+    const malformed = vi.fn();
+    await onRequest(contextFor("https://skipwait.me/jobs?job=abc", malformed) as never);
+    expect(malformed).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
+    next.mockClear();
+    await onRequest(contextFor("https://skipwait.me/jobs?job=91&job=92", malformed) as never);
+    expect(malformed).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+});

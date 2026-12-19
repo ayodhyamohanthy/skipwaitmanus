@@ -5,9 +5,10 @@ import { normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl } from "../sh
 import { directEmployerDomainFromTargetUrl, isHostedJobPlatform, type EmployerDomainResolution, type EmployerDomainResolver } from "./employerRouting";
 import { isValidTargetRoleUrl } from "../shared/referralUrl";
 import { BoundedTtlCache } from "./boundedTtlCache";
+import type { EmployerSuggestion } from "./employerSuggestion";
 
 export type EmployerConfidence = "verified"|"direct-domain"|"ambiguous"|"unreachable";
-export type JobLinkPreview = { canonicalUrl:string; status:"fresh"|"unreachable"; employerConfidence:EmployerConfidence; companyDomain?:string; companyName?:string; roleTitle?:string; fetched?:boolean; reason:string; recoveryAction:string };
+export type JobLinkPreview = { canonicalUrl:string; status:"fresh"|"unreachable"; employerConfidence:EmployerConfidence; companyDomain?:string; companyName?:string; roleTitle?:string; fetched?:boolean; companySuggestion?:EmployerSuggestion; reason:string; recoveryAction:string };
 const cache=new BoundedTtlCache<string,JobLinkPreview>(5000);
 const pending=new Map<string,Promise<JobLinkPreview>>();
 export function resetJobLinkPreviewCache(){cache.clear();pending.clear()}
@@ -22,7 +23,35 @@ export async function pinnedDispatcher(hostname:string){const answers=await look
 const allowedHostedApi=(url:URL)=>
   (url.hostname==="www.linkedin.com"&&url.pathname.startsWith("/jobs-guest/jobs/api/jobPosting/")) ||
   ((url.hostname==="boards.greenhouse.io"||url.hostname==="job-boards.greenhouse.io") && /^\/[a-z0-9._-]+(?:\/|$)/i.test(url.pathname));
-export async function fetchPublicJobLink(input:string){let current=new URL(input);for(let redirect=0;redirect<8;redirect++){if(!["http:","https:"].includes(current.protocol))throw Error("unsupported_protocol");if(isHostedJobPlatform(current.hostname)&&!allowedHostedApi(current))throw Error("hosted_redirect_blocked");const dispatcher=await pinnedDispatcher(current.hostname);const response=await undiciFetch(current,{dispatcher,redirect:"manual",signal:AbortSignal.timeout(5000),headers:{"user-agent":"skipwait.me job preview","accept":"text/html,application/xhtml+xml"}});if(response.status>=300&&response.status<400){const location=response.headers.get("location");if(!location)throw Error("bad_redirect");current=new URL(location,current);continue}if(!response.ok)throw Error("unreachable");const length=Number(response.headers.get("content-length")||0);if(length>512000){await response.body?.cancel();return {canonicalUrl:current.toString(),body:""}};const reader=response.body?.getReader();let total=0;const chunks:Uint8Array[]=[];while(reader){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>512000){await reader.cancel();return {canonicalUrl:current.toString(),body:""}}chunks.push(value)}return {canonicalUrl:current.toString(),body:Buffer.concat(chunks).toString("utf8")}}throw Error("redirect_limit")}
+export const PUBLIC_JOB_LINK_MAX_BYTES = 512_000;
+export const PUBLIC_JOB_LINK_TIMEOUT_MS = 5_000;
+/** Callers that read a whole job page (Skippy's job-text reader) may ask for more, still bounded. */
+export const PUBLIC_JOB_LINK_MAX_BYTES_CAP = 2_000_000;
+export const PUBLIC_JOB_LINK_TIMEOUT_MS_CAP = 15_000;
+export type PublicJobLinkFetchOptions = { maxBytes?: number; timeoutMs?: number };
+function boundedFetchOption(value: number | undefined, fallback: number, cap: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.min(Math.max(1, Math.floor(value)), cap);
+}
+export async function fetchPublicJobLink(input:string, options:PublicJobLinkFetchOptions={}){
+  const maxBytes=boundedFetchOption(options.maxBytes,PUBLIC_JOB_LINK_MAX_BYTES,PUBLIC_JOB_LINK_MAX_BYTES_CAP);
+  const timeoutMs=boundedFetchOption(options.timeoutMs,PUBLIC_JOB_LINK_TIMEOUT_MS,PUBLIC_JOB_LINK_TIMEOUT_MS_CAP);
+  let current=new URL(input);
+  for(let redirect=0;redirect<8;redirect++){
+    if(!["http:","https:"].includes(current.protocol))throw Error("unsupported_protocol");
+    if(isHostedJobPlatform(current.hostname)&&!allowedHostedApi(current))throw Error("hosted_redirect_blocked");
+    const dispatcher=await pinnedDispatcher(current.hostname);
+    const response=await undiciFetch(current,{dispatcher,redirect:"manual",signal:AbortSignal.timeout(timeoutMs),headers:{"user-agent":"skipwait.me job preview","accept":"text/html,application/xhtml+xml"}});
+    if(response.status>=300&&response.status<400){const location=response.headers.get("location");if(!location)throw Error("bad_redirect");current=new URL(location,current);continue}
+    if(!response.ok)throw Error("unreachable");
+    const length=Number(response.headers.get("content-length")||0);
+    if(length>maxBytes){await response.body?.cancel();return {canonicalUrl:current.toString(),body:""}}
+    const reader=response.body?.getReader();let total=0;const chunks:Uint8Array[]=[];
+    while(reader){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>maxBytes){await reader.cancel();return {canonicalUrl:current.toString(),body:""}}chunks.push(value)}
+    return {canonicalUrl:current.toString(),body:Buffer.concat(chunks).toString("utf8")}
+  }
+  throw Error("redirect_limit");
+}
 /**
  * F1 (PR #1172 review): the body is attacker-controlled - any public domain can be
  * pasted, the route needs no sign-in, and a query string defeats the cache - so tag

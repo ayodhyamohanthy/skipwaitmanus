@@ -7,182 +7,49 @@
 @import "@fontsource/jetbrains-mono/500.css";
 @import "@fontsource/jetbrains-mono/700.css";
 @import "tailwindcss";
-@import "./styles/kit.css";
+@import "./styles/goalDark.css";
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * Kit v4 visual contract (owner override, Oct 2026): tokens below are ported
- * from app/src/styles.css. They supersede the former DESIGN.md "Moving Parts"
- * palette. Hardcoded legacy hexes in unconverted pages are migrated to these
- * tokens inside their screen batches; the token audit carries a migration
- * union until the last batch lands.
- */
-
-@theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
-  --font-sans: "Instrument Sans", sans-serif;
-  --font-serif: "Instrument Sans", sans-serif;
-  --font-display: "Instrument Sans", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-ring-offset-background: var(--background);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  /* Transitional aliases for pages not yet converted to kit tokens. */
-  --color-ink: #000000;
-  --color-ink-soft: #1a1a1a;
-  --color-coal: #121212;
-  --color-paper: #ffffff;
-  --color-signal: #0000ff;
-  --color-signal-tint: #ededff;
-  --color-signal-line: #c2c2ff;
-  --color-fog: #505050;
-  --color-faint: #767676;
-  --color-line: #e5e5e5;
-  --radius: 1.5rem;
-}
-
-:root {
-  --radius: 1.5rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.191 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.129 0.042 264.695);
-  --primary: oklch(0.452 0.313 264.05);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.966 0.176 108.4);
-  --secondary-foreground: oklch(0.191 0 0);
-  --muted: oklch(0.973 0 0);
-  --muted-foreground: oklch(0.49 0 0);
-  --accent: oklch(0.958 0 0);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.88 0 0);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
-}
-
-.dark {
-  --background: oklch(0.17 0 0);
-  --foreground: oklch(0.97 0 0);
-  --card: oklch(0.21 0 0);
-  --card-foreground: oklch(0.97 0 0);
-  --popover: oklch(0.21 0 0);
-  --popover-foreground: oklch(0.97 0 0);
-  --primary: oklch(0.62 0.22 264);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.17 108);
-  --secondary-foreground: oklch(0.19 0 0);
-  --muted: oklch(0.25 0 0);
-  --muted-foreground: oklch(0.72 0 0);
-  --accent: oklch(0.27 0 0);
-  --accent-foreground: oklch(0.97 0 0);
-  --destructive: oklch(0.7 0.19 22);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 18%);
-  --ring: oklch(0.62 0.22 264);
-  --sidebar: oklch(0.2 0 0);
-  --sidebar-foreground: oklch(0.97 0 0);
-  --sidebar-primary: oklch(0.62 0.22 264);
-  --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.26 0 0);
-  --sidebar-accent-foreground: oklch(0.97 0 0);
-  --sidebar-border: oklch(1 0 0 / 12%);
-  --sidebar-ring: oklch(0.62 0.22 264);
-}
-
+/* Base document styles on goal tokens only (D-332: the Kit v4 token block and
+   its legacy classes are removed; the old design cannot come back). The
+   cascade order matches the Kit-era stylesheet: only the universal border
+   colour and the body paint sit in @layer base, the rest stay unlayered. */
 @layer base {
   * {
-    border-color: var(--color-border);
+    border-color: var(--g-hairline);
   }
 
   body {
-    background-color: var(--color-background);
-    color: var(--color-foreground);
+    background-color: var(--g-canvas);
+    color: var(--g-ink);
   }
 }
 
 :root {
   --font-ui: "Instrument Sans", sans-serif;
-  --font-label: "IBM Plex Mono", monospace;
-  --shadow-offset: 4px 4px 0 var(--foreground);
-  --success: oklch(0.45 0.12 155);
+  --font-label: "JetBrains Mono", monospace;
 }
 
-html { scroll-behavior: smooth; background: var(--color-background); }
-body { margin: 0; min-width: 320px; background: var(--color-background); color: var(--color-foreground); font-family: var(--font-ui); letter-spacing: 0; overscroll-behavior-y: contain; }
+html { scroll-behavior: smooth; background: var(--g-canvas); }
+body { margin: 0; min-width: 320px; background: var(--g-canvas); color: var(--g-ink); font-family: var(--g-font-sans); letter-spacing: 0; overscroll-behavior-y: contain; }
 h1, h2, h3, p { letter-spacing: 0; }
-h1, h2 { font-family: var(--font-ui); font-weight: 600; }
+h1, h2 { font-family: var(--g-font-sans); font-weight: 600; }
 /* Tabular numerals for counts, meters, and proof strips. */
 .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
 button, a { touch-action: manipulation; }
-button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--g-ink); outline-offset: 4px; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-/* Disabled language for legacy buttons: one solid grey state. Kit .brand-button
-   controls keep the kit look (Button's disabled:opacity-50), per the kit v4 PNGs. */
-button:disabled:not(.brand-button) { opacity: 1 !important; background-color: #e0e0e0 !important; color: #505050 !important; }
-button:disabled:not(.brand-button) svg { color: #505050 !important; }
-
+/* Disabled language for legacy buttons: one solid grey state. */
+button:disabled { opacity: 1 !important; background-color: #e0e0e0 !important; color: #505050 !important; }
+button:disabled svg { color: #505050 !important; }
 ::selection { background: #fffc52; color: #000000; }
-input, textarea { caret-color: var(--primary); }
+input, textarea { caret-color: var(--g-ink); }
 ::-webkit-scrollbar { width: 10px; }
-::-webkit-scrollbar-track { background: var(--color-background); }
-::-webkit-scrollbar-thumb { background: #cfcfcf; border-radius: 8px; border: 2px solid var(--color-background); }
+::-webkit-scrollbar-track { background: var(--g-canvas); }
+::-webkit-scrollbar-thumb { background: #cfcfcf; border-radius: 8px; border: 2px solid var(--g-canvas); }
 @media (prefers-reduced-motion: no-preference) { button, a { transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1); } }
 
 @keyframes referral-success-pop {
@@ -195,54 +62,30 @@ input, textarea { caret-color: var(--primary); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 
-/* Live-only extensions on top of the verbatim kit layer (client/src/styles/kit.css). */
-@layer components{
-  /* Live pages use a bare .brand-button as the primary action (what the kit Button
-     default variant renders). Layered below utilities so kit Button variants keep
-     their own background/text utilities (outline, invitation). */
-  .brand-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;}
-  .brand-button:not([class*="bg-"]){background:var(--primary);color:var(--primary-foreground);}
-}
-.brand-button:disabled{box-shadow:none;}
-.display{font-family:var(--font-ui);font-weight:600;letter-spacing:0;}
-.app-dialog p[role="alert"]{color:var(--destructive);font-weight:600;}
-.app-dialog label:has(> input[type="checkbox"]),.app-dialog label:has(> input[type="radio"]){display:flex;align-items:flex-start;gap:10px;font-size:14px;margin-top:12px;}
-.app-dialog input[type="checkbox"],.app-dialog input[type="radio"]{width:16px;height:16px;margin-top:4px;accent-color:var(--primary);flex-shrink:0;}
-.app-dialog footer{margin-top:20px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}
-.app-dialog footer button{min-height:46px;padding:0 18px;border-radius:14px;font-size:14px;font-weight:600;}
-.app-dialog footer button:last-child{background:var(--primary);color:var(--primary-foreground);}
-/* Live request states (server enum) mapped onto the kit status-pill groups. */
-.status-approved,.status-intro_made,.status-interview,.status-offer{border-color:var(--success);color:var(--success);}
-.status-declined,.status-withdrawn{color:var(--destructive);}
-.status-closed{color:var(--muted-foreground);}
-.global-pill,.availability{text-transform:uppercase;}
-
-/* Landing header and hero: match kit v4 (ghost Sign in, outline Explore, fixed desktop hero height) */
-.launch-header-actions .launch-signin{background:transparent;color:var(--foreground);border-color:transparent;box-shadow:none;padding-inline:14px;font-weight:500;}
-.launch-header-actions .launch-signin:hover{color:var(--primary);}
-.launch-header-actions a.brand-button:not(.launch-signin){background:var(--background);color:var(--foreground);border:1.5px solid var(--foreground);}
-/* Desktop: the door sits in normal flow under the copy so it never overlaps the headline, subtext, CTA or assurances (matches the kit PNG), at any width and height */
-@media(min-width:769px){.launch-hero{height:auto;min-height:0;max-height:none;overflow:hidden;display:flex;flex-direction:column;}.launch-hero-copy{order:1;width:100%;}.launch-hero-image{order:2;position:relative;inset:auto;transform:none;display:block;width:min(100%,1280px);height:auto;margin:calc(40px - .29 * min(100vw,1280px)) auto 0;object-fit:initial;-webkit-mask-image:linear-gradient(to right,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(to right,transparent,#000 14%,#000 86%,transparent);}}
-.launch-faq-item>button{display:flex;align-items:center;justify-content:space-between;}
-.referrer-band-grid .brand-button{background:var(--background);color:var(--foreground);}
-@media(max-width:768px){.launch-header-actions .launch-signin{display:inline-flex;}}
-@media(max-width:768px){.launch-header-actions .launch-menu{display:inline-flex;background:transparent;color:var(--foreground);border:0;box-shadow:none;min-width:44px;padding:0;}}
-@media(max-width:768px){.topbar-actions [data-skipwait-notification-bell]{border-color:transparent;background:transparent;box-shadow:none;}}
-@media(max-width:768px){.app-topbar:has([data-skipwait-notification-bell]) .mobile-brand a[aria-label="Alerts"]{display:none;}.topbar-actions [data-skipwait-notification-bell]{width:44px;height:44px;}.topbar-actions [data-skipwait-notification-bell] svg{width:22px;height:22px;}}
-/* Outline brand buttons: Tailwind bg/text utilities lose to the unlayered .brand-button background, so honour them here. */
-.brand-button.bg-\[var\(--background\)\]{background:var(--background);color:var(--foreground);}
-.intent-switch .brand-button{background:transparent;}
-.intent-switch .brand-button.selected{background:var(--background);color:var(--foreground);}
+/* Still-live classes carried over from the retired kit.css (D-332): same sizes
+   and spacing, drawn on goal tokens so no live page loses its layout. */
+.page-content{padding:46px 44px 32px;max-width:1280px;margin:auto;}
+@media(min-width:1500px){.page-content{padding-top:62px;}}
+@media(max-width:1050px) and (min-width:769px){.page-content{padding:36px 28px;}}
+@media(max-width:768px){.page-content{padding:28px 20px 15px;}}
+.wordmark{font-size:30px;font-weight:700;display:flex;align-items:center;gap:9px;text-decoration:none;}
+.wordmark .wordmark-logo{height:30px;width:auto;display:block;}
+@media (max-width:640px){.wordmark .wordmark-logo{height:26px;}}
+.eyebrow{font:11px var(--g-font-mono);text-transform:uppercase;color:var(--g-ink-2);}
+@media(max-width:768px){.eyebrow{font-size:9px;}}
+.brand-dot{color:#1d4ed8;margin-left:-7px;}
+.google-g{display:grid;place-items:center;width:21px;height:21px;border:1px solid var(--g-hairline);border-radius:50%;font-weight:700;color:#1d4ed8;}
+.company-signal{display:grid;gap:10px;margin:28px 0;padding:22px;border:1px solid var(--g-hairline);border-radius:8px}
+.company-signal p{font-size:13px;color:var(--g-ink-2)}
+.company-signal dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.company-signal dt{font-size:11px;color:var(--g-ink-2)}
+.company-signal dd{font:600 22px var(--g-font-mono);margin:4px 0 0}
+.company-signal small{font-size:11px;color:var(--g-ink-2)}
+.company-signal .company-signal-empty{font-size:12px}
+@media(max-width:640px){.company-signal dl{grid-template-columns:1fr}}
+.share-win-actions{display:grid;gap:8px}
 [data-skipwait-screen="my-requests"] h1{font-size:44px;line-height:1.12;font-weight:600;margin:12px 0;}
 @media(max-width:768px){[data-skipwait-screen="my-requests"] h1{font-size:32px;margin:9px 0 10px;}}
-.app-topbar:has([data-skipwait-notification-bell]) .topbar-actions>a[aria-label="Alerts"]{display:none;}
-/* iOS Safari zooms into inputs under 16px on focus. Keep them at 16px there so pinch zoom can stay enabled. */
-@supports (-webkit-touch-callout:none){@media(max-width:768px){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important;}}}
-/* Signed-in phones keep the account menu + bell that the kit's signed-out preview hides at <=430px. */
-@media(max-width:430px){.app-topbar:has([data-skipwait-notification-bell]) .topbar-actions{display:flex;}}
-/* The kit PNGs keep the shell footer link on one line on phones; our Instrument Sans build is a hair wider than the kit's, so do not let it wrap. */
-@media(max-width:768px){.app-footer a{max-width:none;white-space:nowrap;}}
-
 
 /* LANDING-global-trust: the owner-approved concept (Dec 7 2026), verbatim values, scoped to .sw-landing.
    Breakpoints 901-1150 / 900 / 600 / 359 are the concept's; do not swap in Tailwind breakpoints. */
@@ -353,14 +196,9 @@ input, textarea { caret-color: var(--primary); }
 .sw-landing .sw-company-name.sw-fit-sm { font-size: calc(var(--sw-heading-size) * .56); }
 @keyframes sw-settle { from { opacity: 0; transform: translateY(calc(-50% + 4px)); } to { opacity: 1; transform: translateY(-50%); } }
 
-/* The bar: two tabs, one field, one black commit, one quiet line under it. */
+/* The bar: one field, one primary action, one quiet line under it. */
 .sw-landing .sw-bar { max-width: 560px; margin-top: 30px; }
-.sw-landing .sw-bar-tabs { display: flex; gap: 4px; }
-.sw-landing .sw-bar-tab { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; color: var(--sw-body); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; transition: background 150ms ease, color 150ms ease; }
-.sw-landing .sw-bar-tab:hover { color: var(--sw-ink); }
-.sw-landing .sw-bar-tab[aria-checked="true"] { background: var(--g-surface-hover); color: var(--sw-ink); }
-.sw-landing .sw-bar-beta { border: 1px solid var(--sw-control-line); border-radius: 4px; padding: 0 5px; font-size: 10px; line-height: 14px; letter-spacing: .9px; font-weight: 500; color: var(--sw-body); }
-.sw-landing .sw-bar .sw-search-form { margin: 8px 0 0; max-width: none; }
+.sw-landing .sw-bar .sw-search-form { margin: 0; max-width: none; }
 .sw-landing .sw-bar .sw-search-bar { gap: 4px; padding: 5px 5px 5px 16px; transition: border-color 150ms ease; }
 .sw-landing .sw-bar .sw-search-bar[data-drop] { border-color: var(--sw-ink); }
 .sw-landing .sw-bar .sw-search-bar[data-invalid] { border-color: var(--g-crimson); }
@@ -382,7 +220,6 @@ input, textarea { caret-color: var(--primary); }
 .sw-landing .sw-bar-line { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: var(--sw-body); }
 .sw-landing .sw-bar-line svg { flex-shrink: 0; }
 .sw-landing .sw-bar-error { color: var(--g-crimson); }
-.sw-landing .sw-bar-link { min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 500; color: var(--sw-ink); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .sw-landing .sw-bar .sw-referrer-link { flex-shrink: 0; margin-left: auto; }
 
 /* The globe: each drawn card is a link, and a pasted link's company comes to the middle while the six step back. */
@@ -465,7 +302,6 @@ input, textarea { caret-color: var(--primary); }
   .sw-landing .sw-hero-grid .sw-globe-stage { width: min(100%, max(190px, calc(100vh - 416px))); width: min(100%, max(190px, calc(100svh - 416px))); margin-inline: auto; }
   .sw-landing .sw-heading { margin-top: 0; }
   .sw-landing .sw-bar { margin-top: 14px; }
-  .sw-landing .sw-bar .sw-search-form { margin-top: 6px; }
   .sw-landing .sw-bar .sw-search-bar { padding-left: 12px; }
   /* A phone: the commit is the arrow; its words stay as its name. */
   .sw-landing .sw-bar .sw-primary, .sw-landing .sw-bar[data-mode="search"] .sw-primary { width: 44px; min-width: 44px; padding: 0; }
@@ -485,12 +321,16 @@ input, textarea { caret-color: var(--primary); }
   .sw-landing .sw-mark-line { height: 72px; }
 }
 @media (max-width: 419px) {
+  /* Leave the full hint visible beside the two 44px touch targets, even at 320px. */
+  .sw-landing .sw-bar .sw-search-bar { padding-left: 5px; }
+  .sw-landing .sw-bar .sw-search-input { padding-inline: 6px; }
+  .sw-landing .sw-search-bar:has(.sw-search-input:placeholder-shown):has(.sw-bar-icon) .sw-bar-glyph { display: none; }
   .sw-landing .sw-marks { grid-template-columns: minmax(0, 1fr); padding-bottom: 104px; }
   .sw-landing .sw-mark-line { height: 88px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sw-landing .sw-company-name, .sw-landing .sw-globe-pick-card { animation: none !important; }
-  .sw-landing .sw-orbit-label, .sw-landing .sw-globe-link rect, .sw-landing .sw-mark-plus, .sw-landing .sw-bar-tab, .sw-landing .sw-bar .sw-search-bar { transition: none !important; }
+  .sw-landing .sw-orbit-label, .sw-landing .sw-globe-link rect, .sw-landing .sw-mark-plus, .sw-landing .sw-bar .sw-search-bar { transition: none !important; }
 }
 
 
@@ -519,6 +359,12 @@ input, textarea { caret-color: var(--primary); }
   --radius-g-keycap: 4px; --radius-g-control: 6px; --radius-g-tile: 8px; --radius-g-popover: 12px; --radius-g-sheet: 12px;
   --shadow-g-popover: var(--g-shadow-popover); --shadow-g-drawer: var(--g-shadow-drawer); --shadow-g-focus: var(--g-focus-ring);
   --ease-g-out: cubic-bezier(0, 0, 0.2, 1); --ease-g-in: cubic-bezier(0.4, 0, 1, 1);
+  /* Residual aliases for three files outside this row's owns that still name
+     old utility classes (Brand.tsx, Plans.tsx, PlansKitSections.tsx). */
+  --color-ink: var(--g-ink);
+  --color-paper: var(--g-canvas);
+  --color-destructive: var(--g-crimson);
+  --font-display: var(--g-font-sans);
   --breakpoint-gdesk: 40.0625rem;   /* = 641px. gdesk: = (width >= 641px) desktop; max-gdesk: = (width < 641px) phone — matches shell.css:52-53; rem keeps Tailwind's breakpoint units consistent */
   --animate-g-drawer-in: g-drawer-in var(--g-dur-drawer-in) var(--g-ease-out) both;
   --animate-g-drawer-out: g-drawer-out var(--g-dur-drawer-out) var(--g-ease-in) both;
@@ -564,9 +410,15 @@ html[lang="hi"] {
 }
 @media (prefers-reduced-motion: reduce) { :root { --g-dur-hover: 0ms; --g-dur-menu: 0ms; --g-dur-drawer-in: 0ms; --g-dur-drawer-out: 0ms; } }
 
-/* Phone goal shell: focus and scrollIntoView stop above the sticky bottom bar (issue 642). */
+/* Phone goal shell: focus and scrollIntoView stop above the sticky bottom bar (issue 642).
+   D-599 / P0-seeker-optin-sticky-header: top-bar clearance follows keyboard focus (:focus-visible), so a
+   focused control scrolls 56px (phone balance-error 88px) below the sticky header without changing the
+   pointer-click scrollIntoViewIfNeeded centring that keeps open-referrals-release's 390 scan clean. */
+html:has([data-goal-topbar]):has(:focus-visible) { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top, 0px)); }
 @media (width < 40.0625rem) {
   html:has([data-goal-bottom-bar]) { scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }
+  /* D-599: the phone balance-error top bar is 88px tall. */
+  html:has([data-goal-topbar-tall]):has(:focus-visible) { scroll-padding-top: calc(5.5rem + env(safe-area-inset-top, 0px)); }
 }
 
 /* MOBILE-app-shell (D-435 (1)), behind MOBILE_APP_SHELL: phone screens fill the dynamic viewport, the bottom bar
@@ -579,14 +431,39 @@ html[lang="hi"] {
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
 @media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
 
+/* FIRSTVISIT-speed-a11y (§2.28): global skip link and the neutral shell painted before React mounts
+   on bare route shells and fallback routes. Both use goal tokens only. */
+.sw-skip-link { position: fixed; top: 0; left: 0; z-index: 1000; transform: translateY(-120%); padding: 12px 16px; border-radius: 0 0 6px 0; background: var(--g-ink); color: var(--g-ink-inverse); font: 600 14px/20px var(--g-font-sans); text-decoration: none; }
+.sw-skip-link:focus, .sw-skip-link:focus-visible { transform: translateY(0); outline: 2px solid var(--g-ink); outline-offset: 2px; }
+#sw-static-shell { display: none; }
+html.sw-static-shell-visible #sw-static-shell { display: block; min-height: 100dvh; background: var(--g-canvas); color: var(--g-ink); font-family: var(--g-font-sans); }
+.sw-static-frame { display: flex; min-height: 100dvh; flex-direction: column; }
+.sw-static-brand { display: flex; height: 56px; align-items: center; border-bottom: 1px solid var(--g-hairline); padding: 0 24px; font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+.sw-static-body { display: grid; width: 100%; max-width: 696px; align-content: start; gap: 16px; padding: 32px 24px; box-sizing: border-box; }
+.sw-static-title { font-size: 20px; font-weight: 600; line-height: 28px; }
+.sw-static-line, .sw-static-card { display: block; border-radius: 8px; background: var(--g-surface-hover); }
+.sw-static-line { height: 16px; width: min(100%, 320px); }
+.sw-static-card { height: 84px; }
+
 /* Scope: neutralise the unlayered kit/global rules (index.css:167-168,173,182,186; kit.css:9) inside goal UI only.
    Applied by GoalShell's root and by every portalled goal surface (drawer, sheet, popover content) and the dev gallery. */
 .g-scope { color-scheme: light; font-family: var(--g-font-sans); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 .g-scope :is(h1, h2, h3, h4, p) { font-family: revert-layer; font-weight: revert-layer; letter-spacing: revert-layer; }
 .g-scope :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible { outline: none; box-shadow: var(--g-focus-ring); }
+/* Toast focus rings appear at once: Sonner transitions box-shadow over 200 ms, so a keyboard focus measured on its first frame showed a transparent ring (BUG-3109). */
+.g-scope [data-sonner-toast]:focus-visible,
+.g-scope [data-sonner-toast][data-styled='true'] [data-button]:focus-visible,
+.g-scope [data-sonner-toast][data-styled='true'] [data-close-button]:focus-visible { box-shadow: var(--g-focus-ring); transition: none; }
 .g-scope .g-focus-inner:focus-visible { box-shadow: none; }          /* only for a field drawn inside a card that rings via :focus-within (find-a-referral.css:91,94). Same specificity (0,3,0) as the rule above, so it MUST stay after it. */
 .g-scope :is(input, textarea) { caret-color: var(--g-ink); }
 .g-scope :is(a, button) { transition-timing-function: revert-layer; }
+/* D-048-dark-mode: ThemeProvider removes this marker after committing new colours. */
+html.g-theme-switching .g-scope,
+html.g-theme-switching .g-scope::before,
+html.g-theme-switching .g-scope::after,
+html.g-theme-switching .g-scope *,
+html.g-theme-switching .g-scope *::before,
+html.g-theme-switching .g-scope *::after { transition: none !important; }
 .g-hero-warm { background: linear-gradient(180deg, var(--g-warm-1) 0%, var(--g-warm-2) 52%, var(--g-warm-3) 100%); }
 
 .g-num { font-family: var(--g-font-mono); font-weight: 500; font-size: min(1em, 13px); letter-spacing: 0; word-spacing: -0.2em; white-space: nowrap; font-variant-numeric: tabular-nums; font-variant-ligatures: none; }
@@ -596,14 +473,14 @@ html[lang="hi"] {
 /* Referrer impact card (slice C, flag off). Structure follows the approved
    captures design/goal-ui/captures/share-impact/impact-1280.png and
    impact-390.png (the source mock is not in the repo); tokens mapped to the kit. */
-.sharecard { border: 1px solid var(--border); border-radius: 16px; padding: 22px 22px 16px; margin: 18px 0 14px; background: var(--background); }
-.sharecard__status { font: 11px var(--font-label); color: var(--foreground); display: flex; align-items: center; gap: 7px; margin-bottom: 10px; }
-.sharecard__big { font-family: var(--font-label); font-size: 44px; font-weight: 600; letter-spacing: -0.03em; color: var(--foreground); line-height: 1.05; }
-.sharecard__line { font-size: 14px; color: var(--muted-foreground); margin-top: 8px; }
+.sharecard { border: 1px solid var(--g-hairline); border-radius: 16px; padding: 22px 22px 16px; margin: 18px 0 14px; background: var(--g-surface); }
+.sharecard__status { font: 11px var(--g-font-mono); color: var(--g-ink); display: flex; align-items: center; gap: 7px; margin-bottom: 10px; }
+.sharecard__big { font-family: var(--g-font-mono); font-size: 44px; font-weight: 600; letter-spacing: -0.03em; color: var(--g-ink); line-height: 1.05; }
+.sharecard__line { font-size: 14px; color: var(--g-ink-2); margin-top: 8px; }
 .sharecard__stats { display: flex; gap: 22px; margin-top: 12px; }
-.sharecard__stat b { font-family: var(--font-label); font-size: 20px; font-weight: 600; color: var(--foreground); display: block; }
-.sharecard__stat span { font: 11px var(--font-label); color: var(--muted-foreground); }
-.sharecard__brand { font: 11px var(--font-label); color: var(--muted-foreground); margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--border); }
+.sharecard__stat b { font-family: var(--g-font-mono); font-size: 20px; font-weight: 600; color: var(--g-ink); display: block; }
+.sharecard__stat span { font: 11px var(--g-font-mono); color: var(--g-ink-2); }
+.sharecard__brand { font: 11px var(--g-font-mono); color: var(--g-ink-2); margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--g-hairline); }
 
 /* Claim company: isolated single-column layout, aggregate-only. */
 .company-claim-site{min-height:100vh;background:var(--g-surface);color:var(--g-ink);font-family:"Instrument Sans",sans-serif}
@@ -629,14 +506,14 @@ html[lang="hi"] {
 .company-claim-public{border:1px solid var(--g-hairline);border-radius:14px;padding:12px 18px;margin:12px 0}.company-claim-public .company-claim-kpis{margin:12px 0}.company-claim-public .company-claim-kpis strong{font-size:20px}
 
 /* Seeker win card shares the impact-card visual language. No kit imports. */
-.share-win .share-win-card{border:2px solid var(--foreground);background:var(--background);border-radius:12px;display:grid;gap:8px;padding:20px;margin:0}
+.share-win .share-win-card{border:2px solid var(--g-ink);background:var(--g-surface);border-radius:12px;display:grid;gap:8px;padding:20px;margin:0}
 .share-win-card .sharecard__status{font-size:12px;text-transform:none;letter-spacing:normal;margin:0 0 4px}
-.share-win-dot{width:7px;height:7px;border-radius:50%;background:var(--foreground);display:inline-block}
+.share-win-dot{width:7px;height:7px;border-radius:50%;background:var(--g-ink);display:inline-block}
 .sharecard__status[data-status="Referred"] .share-win-dot{background:var(--g-emerald)}
 .share-win-card .share-win-company{font-size:28px;line-height:1.1;letter-spacing:-.03em;font-weight:600}
-.share-win-card .share-win-role{font-size:14px;color:var(--muted-foreground)}
+.share-win-card .share-win-role{font-size:14px;color:var(--g-ink-2)}
 .share-win-primary,.share-win-ghost{width:100%;border-radius:10px;padding:12px 16px;font-size:14px;font-weight:600;cursor:pointer}
-.share-win-primary{background:var(--foreground);color:var(--background);border:1px solid var(--foreground)}
-.share-win-ghost{background:transparent;color:var(--foreground);border:1px solid var(--border)}
-.share-win-primary:focus-visible,.share-win-ghost:focus-visible{outline:2px solid var(--foreground);outline-offset:3px}
-.share-win-card .sharecard__status{display:flex;align-items:center;gap:7px;color:var(--foreground);font-family:var(--font-label)}
+.share-win-primary{background:var(--g-ink);color:var(--g-surface);border:1px solid var(--g-ink)}
+.share-win-ghost{background:transparent;color:var(--g-ink);border:1px solid var(--g-hairline)}
+.share-win-primary:focus-visible,.share-win-ghost:focus-visible{outline:2px solid var(--g-ink);outline-offset:3px}
+.share-win-card .sharecard__status{display:flex;align-items:center;gap:7px;color:var(--g-ink);font-family:var(--g-font-mono)}

@@ -12,8 +12,7 @@ import { readJobLink, type ReadyJobLink } from "@/lib/jobLink/readJobLink";
 import { LandingHero } from "./GlobalLandingHero";
 import { globeCompanyForHost, pickForLink } from "./linkPick";
 
-// LANDING-link-first (D-508, docs/plans/LANDING-link-first.md §1): the homepage's one bar. It opens on
-// Job link and hands a pasted link to the request form; Search is the second tab, tagged BETA.
+// One field, two destinations. No choice before typing or pasting.
 
 afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); });
 
@@ -35,74 +34,44 @@ const ready = (input: string): ReadyJobLink => {
   return reading;
 };
 
-describe("the landing bar's two tabs", () => {
-  it("opens on Job link: paste a link, request a referral, and no Beta line", () => {
-    const { bar, input, getByTestId, queryByTestId } = mount();
-    expect(bar.getAttribute("data-mode")).toBe("link");
-    expect(getByTestId("landing-bar-tab-link").getAttribute("aria-checked")).toBe("true");
-    expect(getByTestId("landing-bar-tab-search").getAttribute("aria-checked")).toBe("false");
-    expect(input.placeholder).toBe("Paste job link");
-    expect(screen.getByRole("textbox", { name: "Job link" })).toBe(input);
-    expect(screen.getByRole("button", { name: "Request a referral" }).getAttribute("data-g-primary")).toBe("true");
-    expect(queryByTestId("landing-bar-beta-note")).toBeNull();
-    const form = getByTestId("goal-next-step");
-    expect(form.getAttribute("action")).toBe("/ask");
-    expect(form.getAttribute("role")).toBeNull();
-    expect(input.name).toBe("jobUrl");
-  });
-
-  it("carries BETA on the Search tab and shows the one Beta line only while Search is chosen", () => {
-    const { bar, input, getByTestId, queryByTestId } = mount();
-    const search = getByTestId("landing-bar-tab-search");
-    expect(search.textContent).toBe("Search BETA");
-    act(() => { fireEvent.click(search); });
-    expect(bar.getAttribute("data-mode")).toBe("search");
-    expect(search.getAttribute("aria-checked")).toBe("true");
-    expect(getByTestId("landing-bar-beta-note").textContent).toBe("Beta: can be buggy. A job link always works.");
-    expect(input.placeholder).toBe("Job title or company");
+describe("the unified landing field", () => {
+  it("presents one labelled field with a native search action and no mode selector", () => {
+    const { input, getByTestId, bar } = mount();
+    expect(bar.querySelectorAll("input")).toHaveLength(1);
+    expect(bar.querySelector('[role="radiogroup"], [role="tablist"]')).toBeNull();
+    expect(bar.textContent).not.toMatch(/beta/i);
+    expect(input.placeholder).toBe("Job title or job link");
+    expect(screen.getByRole("textbox", { name: "Job title or job link" })).toBe(input);
     expect(screen.getByRole("button", { name: "Search" }).getAttribute("data-g-primary")).toBe("true");
-    const form = getByTestId("goal-next-step");
-    expect(form.getAttribute("action")).toBe("/explore");
-    expect(form.getAttribute("role")).toBe("search");
+    expect(getByTestId("goal-next-step").getAttribute("action")).toBe("/explore");
     expect(input.name).toBe("q");
-    act(() => { fireEvent.click(getByTestId("landing-bar-tab-link")); });
-    expect(bar.getAttribute("data-mode")).toBe("link");
-    expect(queryByTestId("landing-bar-beta-note")).toBeNull();
   });
 
-  it("is one radio group a keyboard can walk: Tab reaches the chosen tab, the arrows move the choice", () => {
-    const { bar, getByTestId } = mount();
-    const group = getByTestId("landing-bar-tabs");
-    expect(group.getAttribute("role")).toBe("radiogroup");
-    expect(group.getAttribute("aria-label")).toBe(GLOBAL_LANDING.barModeLabel);
-    expect(getByTestId("landing-bar-tab-link").tabIndex).toBe(0);
-    expect(getByTestId("landing-bar-tab-search").tabIndex).toBe(-1);
-    act(() => { fireEvent.keyDown(getByTestId("landing-bar-tab-link"), { key: "ArrowRight" }); });
-    expect(bar.getAttribute("data-mode")).toBe("search");
-    expect(getByTestId("landing-bar-tab-search").tabIndex).toBe(0);
-    act(() => { fireEvent.keyDown(getByTestId("landing-bar-tab-search"), { key: "ArrowLeft" }); });
-    expect(bar.getAttribute("data-mode")).toBe("link");
-  });
-
-  it("moves to Search by itself when plain words are typed, and back when a link is", () => {
-    const { bar, type, getByTestId, queryByTestId } = mount();
+  it("changes the action in place as the same field goes from title to URL and back", () => {
+    const { input, type, getByTestId, bar } = mount();
+    const form = getByTestId("goal-next-step");
     type("product designer");
-    expect(bar.getAttribute("data-mode")).toBe("search");
-    expect(getByTestId("landing-bar-beta-note")).toBeTruthy();
+    expect(bar.textContent).not.toMatch(/beta/i);
+    expect(form.getAttribute("role")).toBe("search");
     type(GREENHOUSE);
-    expect(bar.getAttribute("data-mode")).toBe("link");
-    expect(bar.getAttribute("data-ready")).toBe("true");
-    expect(queryByTestId("landing-bar-beta-note")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Job title or job link" })).toBe(input);
+    expect(form.getAttribute("action")).toBe("/ask");
+    expect(input.name).toBe("jobUrl");
+    expect(screen.getByRole("button", { name: "Request a referral" })).toBeTruthy();
+    type("UI/UX Designer");
+    expect(form.getAttribute("action")).toBe("/explore");
+    expect(input.name).toBe("q");
+    expect(screen.getByRole("button", { name: "Search" })).toBeTruthy();
+    expect(bar.getAttribute("data-ready")).toBeNull();
   });
 
-  it("starts a tab clean: words do not follow into the link field, nor a link into the search", () => {
-    const { input, type, getByTestId } = mount();
-    type("product designer");
-    act(() => { fireEvent.click(getByTestId("landing-bar-tab-link")); });
-    expect(input.value).toBe("");
-    type(GREENHOUSE);
-    act(() => { fireEvent.click(getByTestId("landing-bar-tab-search")); });
-    expect(input.value).toBe("");
+  it.each(["Node.js", "C++", "R", "Stripe", "UI/UX Designer"])("searches a pasted %s without turning it into an address", words => {
+    const { input, submit, last } = mount();
+    fireEvent.paste(input, { clipboardData: { getData: () => words } });
+    fireEvent.blur(input);
+    expect(input.value).toBe(words);
+    submit();
+    expect(last()).toBe("/explore?q=" + encodeURIComponent(words));
   });
 });
 
@@ -139,7 +108,7 @@ describe("the landing bar's handover", () => {
     expect(last()).toBe(`/ask?jobUrl=${encodeURIComponent(long)}`);
   });
 
-  it("opens the Beta search for typed words at /explore?q=", () => {
+  it("opens search for typed words at /explore?q=", () => {
     const { type, submit, last } = mount();
     type("  product designer ");
     submit();
@@ -150,7 +119,7 @@ describe("the landing bar's handover", () => {
     const { submit, memory, getByTestId, input } = mount();
     submit();
     expect(memory.history).toEqual(["/"]);
-    expect(getByTestId("landing-bar-error").textContent).toBe("Paste a job link first.");
+    expect(getByTestId("landing-bar-error").textContent).toBe("Enter a job title or paste a job link.");
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(input.getAttribute("aria-describedby")).toBe(getByTestId("landing-bar-feedback").id);
   });
@@ -166,17 +135,15 @@ describe("the landing bar's handover", () => {
     expect(memory.history).toEqual(["/"]);
   });
 
-  it("offers Search instead when the Job link tab holds something that is no link", () => {
-    const { input, type, getByTestId, queryByTestId, last } = mount();
-    type("stripe");
-    // One bare word moves the bar to Search; choosing Job link again keeps it there as a half-typed address.
-    act(() => { fireEvent.click(getByTestId("landing-bar-tab-link")); });
-    type("stripe.");
+  it("keeps an incomplete address in the field instead of searching for it", () => {
+    const { input, type, submit, memory, getByTestId, queryByTestId } = mount();
+    type("https://");
     expect(queryByTestId("landing-bar-error")).toBeNull();
-    act(() => { fireEvent.blur(input); });
+    fireEvent.blur(input);
     expect(getByTestId("landing-bar-error").textContent).toBe("That link looks incomplete.");
-    act(() => { fireEvent.click(getByTestId("landing-bar-search-instead")); });
-    expect(last()).toBe("/explore?q=stripe.");
+    submit();
+    expect(memory.history).toEqual(["/"]);
+    expect(document.activeElement).toBe(input);
   });
 
   it("says a careers page is not one job, and still hands it over", () => {
@@ -193,6 +160,7 @@ describe("the landing bar's handover", () => {
     type(GREENHOUSE);
     act(() => { fireEvent.click(getByTestId("landing-bar-clear")); });
     expect(input.value).toBe("");
+    expect(input.name).toBe("q");
     expect(bar.getAttribute("data-ready")).toBeNull();
     expect(document.activeElement).toBe(input);
   });
@@ -280,12 +248,13 @@ describe("a pasted link's company in the heading (D-508 (2))", () => {
     expect(container.querySelector('[data-testid="landing-bar-link-ready"]')?.textContent).toBe("Link ready");
   });
 
-  it("gives the slot back to the rotating wordmarks when the bar is emptied", () => {
+  it("gives the slot back to its neutral default when the bar is emptied", () => {
     const { container, type } = mount();
     type(GREENHOUSE);
     type("");
     expect(heading(container)).toBe(GLOBAL_LANDING.h1Sr);
-    expect(slot(container)?.querySelector(".sw-company-wordmark.sw-active")?.getAttribute("data-company")).toBe(GLOBAL_LANDING.wordmarks[0]);
+    expect(slot(container)?.querySelector(".sw-company-wordmark.sw-active")).toBeNull();
+    expect(slot(container)?.querySelector('[data-testid="hero-company-name"]')?.textContent).toBe(GLOBAL_LANDING.slotNeutralCompany);
     expect(container.querySelector('[data-testid="landing-globe-pick"]')).toBeNull();
   });
 
@@ -305,10 +274,10 @@ describe("the bar in another language", () => {
     const memory = memoryLocation({ path: "/es", record: true });
     const view = render(<Router hook={memory.hook}><LandingContentProvider value={LANDING_ES}><LandingHero /></LandingContentProvider></Router>);
     const copy = LANDING_ES.global;
-    expect(view.getByTestId("landing-bar-tab-link").textContent).toBe(copy.barLinkTab);
-    expect(screen.getByRole("button", { name: copy.barCommitLink })).toBeTruthy();
-    act(() => { fireEvent.click(view.getByTestId("landing-bar-tab-search")); });
-    expect(view.getByTestId("landing-bar-beta-note").textContent).toBe(copy.barBetaNote);
+    const input = view.getByRole("textbox", { name: copy.barPlaceholder });
     expect(screen.getByRole("button", { name: copy.seekerSubmit })).toBeTruthy();
+    fireEvent.change(input, { target: { value: GREENHOUSE } });
+    expect(screen.getByRole("button", { name: copy.barCommitLink })).toBeTruthy();
+    expect(view.getByTestId("landing-bar").textContent).not.toMatch(/beta/i);
   });
 });

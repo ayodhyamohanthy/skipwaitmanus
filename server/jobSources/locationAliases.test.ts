@@ -38,16 +38,22 @@ describe("catalog office location aliases", () => {
     ["US-CHI, US-SF, US-SEA", ["Chicago", "San Francisco", "Seattle"]],
     ["Chicago / CHI / US-CHI", ["Chicago"]],
     ["Chicago, Chicago, IL", ["Chicago"]],
-    ["New York City, Toronto, Chicago, EMEA, or Remote", ["New York", "Toronto", "Chicago", "EMEA"]],
+    // JOBS-1930-location-apac-uganda (D-741): the bare region code EMEA names no place and is dropped.
+    ["New York City, Toronto, Chicago, EMEA, or Remote", ["New York", "Toronto", "Chicago"]],
   ])("counts each city once in the multi-location label %s", (raw, locations) => {
     expect(parseGreenhouseLocation(raw).locations).toEqual(locations);
   });
 
   it.each([
     "Portland, OR", "Portland, ME", "Cambridge, Cambridgeshire", "Chicago, Queensland",
-    "Chicago, NY", "US-Tor", "EMEA", "AMER", "Trinidad and Tobago",
+    "Chicago, NY", "US-Tor", "Trinidad and Tobago",
   ])("keeps unknown, regional or conflicting geography intact: %s", raw => {
     expect(parseGreenhouseLocation(raw).locations).toEqual([raw]);
+  });
+
+  // JOBS-1930-location-apac-uganda (D-741): bare region codes name no place and are dropped as labels.
+  it.each(["APAC", "AMER", "EMEA", "NAMER", "S.AMER", "LATAM"])("drops the bare region code %s", raw => {
+    expect(parseGreenhouseLocation(raw).locations).toEqual([]);
   });
 
   it("deduplicates Greenhouse office fallbacks without inventing a work mode", () => {

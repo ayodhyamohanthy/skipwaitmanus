@@ -1,6 +1,6 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft } from "lucide-react";
-import { GoalButton, GoalDetailPane, GoalNextStep } from "@/components/goal";
+import { GoalButton, GoalDetailPane, GoalJobTitleLink, GoalNextStep } from "@/components/goal";
 import type { JobsResultsJob } from "@shared/jobsResults";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
 import { JobDescription } from "./JobDescription";
@@ -13,7 +13,7 @@ type Props = { job: JobsResultsJob; desktop: boolean; notice: string; onRequest(
 function Detail({ job }: Pick<Props, "job">) {
   const levelLabel = Object.entries(JOB_LEVEL_LABELS).find(([level]) => Number(level) === job.level)?.[1];
   return (
-    <GoalDetailPane labelledBy={`jobs-detail-${job.id}`} title={job.title} titleSize="heading" className="min-w-0 pb-6 [overflow-wrap:anywhere]"
+    <GoalDetailPane labelledBy={`jobs-detail-${job.id}`} title={<GoalJobTitleLink title={job.title} companyName={job.companyName} applyUrl={job.applyUrl} />} titleSize="heading" className="min-w-0 pb-6 [overflow-wrap:anywhere]"
       meta={[
         <a href={`/explore/${job.companySlug}`} className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px]">{job.companyName}</a>,
         // Same 44 px centred box as the company link, so the facts line up beside it.
@@ -26,9 +26,8 @@ function Detail({ job }: Pick<Props, "job">) {
         <h3 className="text-g-label text-g-ink">Summary</h3>
         <p className="mt-2 whitespace-pre-wrap text-g-body text-g-ink-2 [overflow-wrap:anywhere]">{job.snippet || "The careers site has the full job description."}</p>
         <p className="mt-2 text-g-meta text-g-ink-3">This is a stored summary, not the full job description.</p>
-        <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-12 items-center text-g-label text-g-ink underline underline-offset-[3px]">Apply on the careers site</a>
       </section>
-      {/* SEARCH-full-description (D-465 (6), switch off): the posting's own text under the summary; the summary and Apply stay whatever it answers. */}
+      {/* SEARCH-full-description (D-465 (6), switch off): the posting's own text under the summary; the summary and the title's posting link stay whatever it answers (owner, Dec 17 2026: the title opens the original posting). */}
       <JobDescription jobId={job.id} companyName={job.companyName} />
     </GoalDetailPane>
   );

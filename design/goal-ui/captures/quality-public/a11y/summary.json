@@ -1,0 +1,225 @@
+{
+  "origin": "https://skipwait.me",
+  "mode": "a11y",
+  "release": {
+    "api": "d5e4f71dd08ec0b27c997244c6a7bbe697377a3e",
+    "web": "53298aa8e6ebe55cc28566dd6ba7e992ce26e5ad"
+  },
+  "roles": [
+    {
+      "role": "a11y-public",
+      "signIn": {
+        "ok": true,
+        "status": null
+      },
+      "routes": [
+        {
+          "route": "/",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/--screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/explore",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/-explore-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/explore/wipro",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/-explore-wipro-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/jobs",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/-jobs-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/sign-in",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/-sign-in-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/pricing",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/-pricing-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/help",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-public/-help-screen-1280.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/--screen-390.png",
+          "fails": [
+            "[data-g-primary] >> nth=0: primary accessible name differs from visible action text"
+          ],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/explore",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/-explore-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/explore/wipro",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/-explore-wipro-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/jobs",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/-jobs-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/sign-in",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/-sign-in-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/pricing",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/-pricing-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        },
+        {
+          "route": "/help",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-public/-help-screen-390.png",
+          "fails": [],
+          "findings": [],
+          "violations": [],
+          "steps": [],
+          "remeasured": []
+        }
+      ]
+    },
+    {
+      "role": "a11y-seeker",
+      "signIn": {
+        "ok": false,
+        "status": null,
+        "message": "REVIEWER_SEEKER_PASSWORD secret is missing"
+      },
+      "routes": []
+    },
+    {
+      "role": "a11y-referrer",
+      "signIn": {
+        "ok": false,
+        "status": null,
+        "message": "REVIEWER_REFERRER_PASSWORD secret is missing"
+      },
+      "routes": [
+        {
+          "route": "/sign-in",
+          "width": 1280,
+          "status": 200,
+          "capture": "a11y-referrer/-sign-in-referrer-intent-1280.png",
+          "fails": [
+            "Select work-email sign-in without sending a code: target not reached within tab limit"
+          ],
+          "findings": [],
+          "violations": [],
+          "steps": [
+            "Select work-email sign-in without sending a code: FAIL (target not reached within tab limit)"
+          ],
+          "remeasured": []
+        },
+        {
+          "route": "/sign-in",
+          "width": 390,
+          "status": 200,
+          "capture": "a11y-referrer/-sign-in-referrer-intent-390.png",
+          "fails": [
+            "Select work-email sign-in without sending a code: target not reached within tab limit"
+          ],
+          "findings": [],
+          "violations": [],
+          "steps": [
+            "Select work-email sign-in without sending a code: FAIL (target not reached within tab limit)"
+          ],
+          "remeasured": []
+        }
+      ]
+    }
+  ],
+  "demoRequest": null
+}

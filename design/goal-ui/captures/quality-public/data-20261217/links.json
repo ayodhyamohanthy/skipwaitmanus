@@ -1,0 +1,3963 @@
+{
+ "/p/qa-no-such-handle": {
+  "links": [
+   [
+    "/explore",
+    "Explore companies"
+   ],
+   [
+    "/",
+    "Make your own on skipwait.me"
+   ]
+  ],
+  "words": 47,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/": {
+  "links": [
+   [
+    "(button)",
+    "Job link"
+   ],
+   [
+    "(button)",
+    "Search BETA"
+   ],
+   [
+    "(button)",
+    "Request a referral"
+   ],
+   [
+    "/refer",
+    "I can refer at my company →"
+   ],
+   [
+    "(button)",
+    "MongoDB jobs"
+   ],
+   [
+    "(button)",
+    "OpenAI jobs"
+   ],
+   [
+    "(button)",
+    "Coinbase jobs"
+   ],
+   [
+    "(button)",
+    "Stripe jobs"
+   ],
+   [
+    "(button)",
+    "IBM jobs"
+   ],
+   [
+    "(button)",
+    "Pinterest jobs"
+   ],
+   [
+    "(button)",
+    "Pause motion"
+   ]
+  ],
+  "words": 75,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": false
+  }
+ },
+ "/explore": {
+  "links": [
+   [
+    "(button)",
+    "Clear your location"
+   ],
+   [
+    "(button)",
+    "Find your company"
+   ],
+   [
+    "(button)",
+    "Use my location"
+   ],
+   [
+    "(button)",
+    "Wipro"
+   ],
+   [
+    "(button)",
+    "Stripe"
+   ],
+   [
+    "(button)",
+    "Engineer in Bengaluru"
+   ],
+   [
+    "(button)",
+    "Remote roles"
+   ],
+   [
+    "(button)",
+    "All companies"
+   ],
+   [
+    "(button)",
+    "Engineering"
+   ],
+   [
+    "(button)",
+    "Product"
+   ],
+   [
+    "(button)",
+    "Design"
+   ],
+   [
+    "(button)",
+    "Data"
+   ],
+   [
+    "(button)",
+    "Marketing"
+   ],
+   [
+    "(button)",
+    "Operations"
+   ],
+   [
+    "(button)",
+    "Sales"
+   ],
+   [
+    "(button)",
+    "Finance"
+   ],
+   [
+    "(button)",
+    "HR"
+   ],
+   [
+    "(button)",
+    "Other"
+   ],
+   [
+    "/explore/1password",
+    "1P 1Password Engineering · Product · Operations"
+   ],
+   [
+    "/explore/accenture",
+    "A Accenture Consulting · Technology · Operations"
+   ],
+   [
+    "/explore/adyen",
+    "A Adyen"
+   ],
+   [
+    "/explore/affirm",
+    "A Affirm"
+   ],
+   [
+    "/explore/airbnb",
+    "A Airbnb"
+   ],
+   [
+    "/explore/airbyte",
+    "A Airbyte"
+   ],
+   [
+    "/explore/airtable",
+    "A Airtable"
+   ],
+   [
+    "/explore/airwallex",
+    "A Airwallex"
+   ],
+   [
+    "/explore/alan",
+    "A Alan"
+   ],
+   [
+    "/explore/aleph-alpha",
+    "AA Aleph Alpha"
+   ],
+   [
+    "/explore/algolia",
+    "A Algolia"
+   ],
+   [
+    "/explore/amazon",
+    "A Amazon Engineering · Operations · Data"
+   ],
+   [
+    "/explore/amplitude",
+    "A Amplitude"
+   ],
+   [
+    "/explore/andela",
+    "A Andela"
+   ],
+   [
+    "/explore/ankorstore",
+    "A Ankorstore"
+   ],
+   [
+    "/explore/anthropic",
+    "A Anthropic"
+   ],
+   [
+    "/explore/appsflyer",
+    "A AppsFlyer"
+   ],
+   [
+    "/explore/asana",
+    "A Asana"
+   ],
+   [
+    "/explore/atlan",
+    "A Atlan"
+   ],
+   [
+    "/explore/attentive",
+    "A Attentive"
+   ],
+   [
+    "/explore/babbel",
+    "B Babbel"
+   ],
+   [
+    "/explore/back-market",
+    "BM Back Market"
+   ],
+   [
+    "/explore/benchling",
+    "B Benchling"
+   ],
+   [
+    "/explore/benevity",
+    "B Benevity"
+   ],
+   [
+    "/explore/bird",
+    "B Bird"
+   ],
+   [
+    "/explore/blablacar",
+    "B BlaBlaCar"
+   ],
+   [
+    "/explore/blackrock",
+    "B BlackRock Finance · Technology · Operations"
+   ],
+   [
+    "/explore/blackstone",
+    "B Blackstone Finance · Technology · Operations"
+   ],
+   [
+    "/explore/bnp-paribas",
+    "BNP BNP Paribas Finance · Technology · Operations"
+   ],
+   [
+    "/explore/braze",
+    "B Braze"
+   ],
+   [
+    "/explore/brex",
+    "B Brex"
+   ],
+   [
+    "/explore/buildkite",
+    "B Buildkite"
+   ],
+   [
+    "/explore/cabify",
+    "C Cabify"
+   ],
+   [
+    "/explore/calendly",
+    "C Calendly"
+   ],
+   [
+    "/explore/capco",
+    "C Capco Consulting · Technology · Operations"
+   ],
+   [
+    "/explore/capgemini",
+    "C Capgemini Consulting · Technology · Operations"
+   ],
+   [
+    "/explore/careem",
+    "C Careem"
+   ],
+   [
+    "/explore/carta",
+    "C Carta"
+   ],
+   [
+    "/explore/cato-networks",
+    "CN Cato Networks"
+   ],
+   [
+    "/explore/celonis",
+    "C Celonis"
+   ],
+   [
+    "/explore/checkr",
+    "C Checkr"
+   ],
+   [
+    "/explore/circleci",
+    "C CircleCI"
+   ],
+   [
+    "/explore/citiustech",
+    "CT CitiusTech Engineering · Data · Operations"
+   ],
+   [
+    "/explore/clara",
+    "C Clara"
+   ],
+   [
+    "/explore/cloudflare",
+    "C Cloudflare"
+   ],
+   [
+    "/explore/cockroach-labs",
+    "CL Cockroach Labs"
+   ],
+   [
+    "/explore/cognizant",
+    "C Cognizant Consulting · Technology · Operations"
+   ],
+   [
+    "/explore/cohere",
+    "C Cohere"
+   ],
+   [
+    "/explore/coinbase",
+    "C Coinbase Engineering · Product · Operations"
+   ],
+   [
+    "/explore/collibra",
+    "C Collibra"
+   ],
+   [
+    "/explore/concentrix",
+    "C Concentrix Operations · Technology · Customer se"
+   ],
+   [
+    "/explore/confluent",
+    "C Confluent"
+   ],
+   [
+    "/explore/contentful",
+    "C Contentful"
+   ],
+   [
+    "/explore/contentsquare",
+    "C Contentsquare"
+   ],
+   [
+    "/explore/coupang",
+    "C Coupang"
+   ],
+   [
+    "/explore/coursera",
+    "C Coursera"
+   ],
+   [
+    "/explore/cred",
+    "C CRED"
+   ],
+   [
+    "/explore/culture-amp",
+    "CA Culture Amp"
+   ],
+   [
+    "/explore/databricks",
+    "D Databricks"
+   ],
+   [
+    "/explore/datadog",
+    "D Datadog"
+   ],
+   [
+    "/explore/dataiku",
+    "D Dataiku"
+   ],
+   [
+    "/explore/deel",
+    "D Deel"
+   ],
+   [
+    "/explore/deepl",
+    "D DeepL"
+   ],
+   [
+    "/explore/deliveroo",
+    "D Deliveroo"
+   ],
+   [
+    "/explore/deputy",
+    "D Deputy"
+   ],
+   [
+    "/explore/dialpad",
+    "D Dialpad"
+   ],
+   [
+    "/explore/discord",
+    "D Discord Engineering · Product · Operations"
+   ],
+   [
+    "/explore/docker",
+    "D Docker"
+   ],
+   [
+    "/explore/doctolib",
+    "D Doctolib"
+   ],
+   [
+    "/explore/drata",
+    "D Drata"
+   ],
+   [
+    "/explore/dropbox",
+    "D Dropbox"
+   ],
+   [
+    "/explore/druva",
+    "D Druva"
+   ],
+   [
+    "/explore/duolingo",
+    "D Duolingo"
+   ],
+   [
+    "/explore/ebanx",
+    "E EBANX"
+   ],
+   [
+    "/explore/elastic",
+    "E Elastic"
+   ],
+   [
+    "/explore/elevenlabs",
+    "E ElevenLabs"
+   ],
+   [
+    "/explore/enpal",
+    "E Enpal"
+   ],
+   [
+    "/explore/epidemic-sound",
+    "ES Epidemic Sound"
+   ],
+   [
+    "/explore/faire",
+    "F Faire"
+   ],
+   [
+    "/explore/fastly",
+    "F Fastly"
+   ],
+   [
+    "/explore/feedzai",
+    "F Feedzai"
+   ],
+   [
+    "/explore/figma",
+    "F Figma"
+   ],
+   [
+    "/explore/fivetran",
+    "F Fivetran"
+   ],
+   [
+    "/explore/flexport",
+    "F Flexport"
+   ],
+   [
+    "/explore/flipdish",
+    "F Flipdish"
+   ],
+   [
+    "/explore/flix",
+    "F Flix"
+   ],
+   [
+    "/explore/ford",
+    "F Ford Engineering · Manufacturing · Operations"
+   ],
+   [
+    "/explore/freshworks",
+    "F Freshworks"
+   ],
+   [
+    "/explore/gemini",
+    "G Gemini Engineering · Product · Operations"
+   ],
+   [
+    "/explore/getyourguide",
+    "G GetYourGuide"
+   ],
+   [
+    "/explore/gitlab",
+    "G GitLab"
+   ],
+   [
+    "/explore/gocardless",
+    "G GoCardless"
+   ],
+   [
+    "/explore/godaddy",
+    "G GoDaddy"
+   ],
+   [
+    "/explore/google",
+    "G Google Engineering · Product · Data"
+   ],
+   [
+    "/explore/groww",
+    "G Groww"
+   ],
+   [
+    "/explore/gusto",
+    "G Gusto"
+   ],
+   [
+    "/explore/gymshark",
+    "G Gymshark"
+   ],
+   [
+    "/explore/hashicorp",
+    "H HashiCorp Engineering · Data · Operations"
+   ],
+   [
+    "/explore/hellofresh",
+    "H HelloFresh"
+   ],
+   [
+    "/explore/helsing",
+    "H Helsing"
+   ],
+   [
+    "/explore/hevo-data",
+    "HD Hevo Data"
+   ],
+   [
+    "/explore/hex",
+    "H Hex"
+   ],
+   [
+    "/explore/highspot",
+    "H Highspot"
+   ],
+   [
+    "/explore/hootsuite",
+    "H Hootsuite"
+   ],
+   [
+    "/explore/hopper",
+    "H Hopper"
+   ],
+   [
+    "/explore/ibm",
+    "IBM IBM Engineering · Data · Operations"
+   ],
+   [
+    "/explore/immutable",
+    "I Immutable"
+   ],
+   [
+    "/explore/improbable",
+    "I Improbable"
+   ],
+   [
+    "/explore/infosys",
+    "I Infosys Consulting · Technology · Operations"
+   ],
+   [
+    "/explore/inmobi",
+    "I InMobi"
+   ],
+   [
+    "/explore/instacart",
+    "I Instacart"
+   ],
+   [
+    "/explore/iqvia",
+    "IQ IQVIA Engineering · Data · Operations"
+   ],
+   [
+    "/explore/isar-aerospace",
+    "IA Isar Aerospace"
+   ],
+   [
+    "/explore/iterable",
+    "I Iterable"
+   ],
+   [
+    "/explore/jfrog",
+    "J JFrog"
+   ],
+   [
+    "/explore/jobber",
+    "J Jobber"
+   ],
+   [
+    "/explore/jumia",
+    "J Jumia"
+   ],
+   [
+    "/explore/kavak",
+    "K Kavak"
+   ],
+   [
+    "/explore/klaviyo",
+    "K Klaviyo"
+   ],
+   [
+    "/explore/korn-ferry",
+    "KF Korn Ferry Consulting · Operations · Data"
+   ],
+   [
+    "/explore/kpmg",
+    "K KPMG Consulting · Technology · Operations"
+   ],
+   [
+    "/explore/kraken",
+    "K Kraken Engineering · Product · Operations"
+   ],
+   [
+    "/explore/lattice",
+    "L Lattice"
+   ],
+   [
+    "/explore/launchdarkly",
+    "L LaunchDarkly"
+   ],
+   [
+    "/explore/ledger",
+    "L Ledger"
+   ],
+   [
+    "/explore/lenovo",
+    "L Lenovo Engineering · Product · Operations"
+   ],
+   [
+    "/explore/lightricks",
+    "L Lightricks"
+   ],
+   [
+    "/explore/lightspeed",
+    "L Lightspeed"
+   ],
+   [
+    "/explore/linear",
+    "L Linear"
+   ],
+   [
+    "/explore/loft",
+    "L Loft"
+   ],
+   [
+    "/explore/loom",
+    "L Loom"
+   ],
+   [
+    "/explore/lovable",
+    "L Lovable"
+   ],
+   [
+    "/explore/lunar",
+    "L Lunar"
+   ],
+   [
+    "/explore/lyft",
+    "L Lyft"
+   ],
+   [
+    "/explore/m-kopa",
+    "M M-KOPA"
+   ],
+   [
+    "/explore/maersk",
+    "M Maersk Operations · Technology · Logistics"
+   ],
+   [
+    "/explore/marshmallow",
+    "M Marshmallow"
+   ],
+   [
+    "/explore/meesho",
+    "M Meesho"
+   ],
+   [
+    "/explore/mentimeter",
+    "M Mentimeter"
+   ],
+   [
+    "/explore/mercari",
+    "M Mercari"
+   ],
+   [
+    "/explore/merkle",
+    "M Merkle Data · Design · Operations"
+   ],
+   [
+    "/explore/microsoft",
+    "M Microsoft Engineering · Product · Data"
+   ],
+   [
+    "/explore/mindtickle",
+    "M Mindtickle"
+   ],
+   [
+    "/explore/mirakl",
+    "M Mirakl"
+   ],
+   [
+    "/explore/miro",
+    "M Miro"
+   ],
+   [
+    "/explore/mixpanel",
+    "M Mixpanel"
+   ],
+   [
+    "/explore/mollie",
+    "M Mollie"
+   ],
+   [
+    "/explore/moloco",
+    "M Moloco"
+   ],
+   [
+    "/explore/mongodb",
+    "M MongoDB Engineering · Data · Operations"
+   ],
+   [
+    "/explore/moniepoint",
+    "M Moniepoint"
+   ],
+   [
+    "/explore/monzo",
+    "M Monzo"
+   ],
+   [
+    "/explore/multiverse",
+    "M Multiverse"
+   ],
+   [
+    "/explore/n26",
+    "N N26"
+   ],
+   [
+    "/explore/neo-financial",
+    "NF Neo Financial"
+   ],
+   [
+    "/explore/netlify",
+    "N Netlify"
+   ],
+   [
+    "/explore/go-neutrinos",
+    "N Neutrinos Engineering · Product · Design"
+   ],
+   [
+    "/explore/nextdoor",
+    "N Nextdoor"
+   ],
+   [
+    "/explore/ninja-van",
+    "NV Ninja Van"
+   ],
+   [
+    "/explore/nintendo",
+    "N Nintendo Engineering · Product · Operations"
+   ],
+   [
+    "/explore/nium",
+    "N Nium"
+   ],
+   [
+    "/explore/notion",
+    "N Notion"
+   ],
+   [
+    "/explore/nubank",
+    "N Nubank"
+   ],
+   [
+    "/explore/okta",
+    "O Okta"
+   ],
+   [
+    "/explore/openai",
+    "O OpenAI Research · Engineering · Operations"
+   ],
+   [
+    "/explore/outreach",
+    "O Outreach"
+   ],
+   [
+    "/explore/paddle",
+    "P Paddle"
+   ],
+   [
+    "/explore/pagerduty",
+    "P PagerDuty"
+   ],
+   [
+    "/explore/palantir",
+    "P Palantir"
+   ],
+   [
+    "/explore/patreon",
+    "P Patreon"
+   ],
+   [
+    "/explore/payoneer",
+    "P Payoneer"
+   ],
+   [
+    "/explore/paytm",
+    "P Paytm"
+   ],
+   [
+    "/explore/peloton",
+    "P Peloton"
+   ],
+   [
+    "/explore/perplexity",
+    "P Perplexity"
+   ],
+   [
+    "/explore/pinterest",
+    "P Pinterest Engineering · Data · Operations"
+   ],
+   [
+    "/explore/plaid",
+    "P Plaid"
+   ],
+   [
+    "/explore/planetscale",
+    "P PlanetScale"
+   ],
+   [
+    "/explore/pleo",
+    "P Pleo"
+   ],
+   [
+    "/explore/pointclickcare",
+    "P PointClickCare"
+   ],
+   [
+    "/explore/qonto",
+    "Q Qonto"
+   ],
+   [
+    "/explore/quora",
+    "Q Quora"
+   ],
+   [
+    "/explore/raisin",
+    "R Raisin"
+   ],
+   [
+    "/explore/ramp",
+    "R Ramp"
+   ],
+   [
+    "/explore/reddit",
+    "R Reddit"
+   ],
+   [
+    "/explore/replit",
+    "R Replit"
+   ],
+   [
+    "/explore/riskified",
+    "R Riskified"
+   ],
+   [
+    "/explore/robinhood",
+    "R Robinhood"
+   ],
+   [
+    "/explore/roblox",
+    "R Roblox"
+   ],
+   [
+    "/explore/salesloft",
+    "S Salesloft"
+   ],
+   [
+    "/explore/samsara",
+    "S Samsara"
+   ],
+   [
+    "/explore/sanity",
+    "S Sanity"
+   ],
+   [
+    "/explore/sarvam-ai",
+    "SA Sarvam AI"
+   ],
+   [
+    "/explore/scaler",
+    "S Scaler"
+   ],
+   [
+    "/explore/sendbird",
+    "S Sendbird"
+   ],
+   [
+    "/explore/sentry",
+    "S Sentry"
+   ],
+   [
+    "/explore/servicenow",
+    "SN ServiceNow Engineering · Product · Operations"
+   ],
+   [
+    "/explore/sigma-computing",
+    "SC Sigma Computing"
+   ],
+   [
+    "/explore/similarweb",
+    "S Similarweb"
+   ],
+   [
+    "/explore/skipwait",
+    "SW skipwait.me Engineering · Product · Design"
+   ],
+   [
+    "/explore/snowflake",
+    "S Snowflake Engineering · Data · Operations"
+   ],
+   [
+    "/explore/snyk",
+    "S Snyk"
+   ],
+   [
+    "/explore/societe-generale",
+    "SG Societe Generale Finance · Technology · Operati"
+   ],
+   [
+    "/explore/sofi",
+    "S SoFi Engineering · Product · Operations"
+   ],
+   [
+    "/explore/spacex",
+    "S SpaceX"
+   ],
+   [
+    "/explore/spendesk",
+    "S Spendesk"
+   ],
+   [
+    "/explore/spotify",
+    "S Spotify"
+   ],
+   [
+    "/explore/squarespace",
+    "S Squarespace"
+   ],
+   [
+    "/explore/stripe",
+    "S Stripe Engineering · Product · Operations"
+   ],
+   [
+    "/explore/sumup",
+    "S SumUp"
+   ],
+   [
+    "/explore/supabase",
+    "S Supabase"
+   ],
+   [
+    "/explore/swile",
+    "S Swile"
+   ],
+   [
+    "/explore/synthesia",
+    "S Synthesia"
+   ],
+   [
+    "/explore/taboola",
+    "T Taboola"
+   ],
+   [
+    "/explore/tailscale",
+    "T Tailscale"
+   ],
+   [
+    "/explore/talkdesk",
+    "T Talkdesk"
+   ],
+   [
+    "/explore/tamara",
+    "T Tamara"
+   ],
+   [
+    "/explore/tcs",
+    "T TCS Engineering · Data · Operations"
+   ],
+   [
+    "/explore/thinkific",
+    "T Thinkific"
+   ],
+   [
+    "/explore/thought-machine",
+    "TM Thought Machine"
+   ],
+   [
+    "/explore/thunes",
+    "T Thunes"
+   ],
+   [
+    "/explore/tines",
+    "T Tines"
+   ],
+   [
+    "/explore/toast",
+    "T Toast"
+   ],
+   [
+    "/explore/top-hat",
+    "TH Top Hat"
+   ],
+   [
+    "/explore/truecaller",
+    "T Truecaller"
+   ],
+   [
+    "/explore/truelayer",
+    "T TrueLayer"
+   ],
+   [
+    "/explore/trustly",
+    "T Trustly"
+   ],
+   [
+    "/explore/turing",
+    "T Turing"
+   ],
+   [
+    "/explore/twilio",
+    "T Twilio"
+   ],
+   [
+    "/explore/twitch",
+    "T Twitch"
+   ],
+   [
+    "/explore/typeform",
+    "T Typeform"
+   ],
+   [
+    "/explore/uipath",
+    "U UiPath"
+   ],
+   [
+    "/explore/upstart",
+    "U Upstart Engineering · Data · Operations"
+   ],
+   [
+    "/explore/upwork",
+    "U Upwork"
+   ],
+   [
+    "/explore/vanta",
+    "V Vanta"
+   ],
+   [
+    "/explore/varonis",
+    "V Varonis Engineering · Data · Operations"
+   ],
+   [
+    "/explore/vercel",
+    "V Vercel"
+   ],
+   [
+    "/explore/verkada",
+    "V Verkada"
+   ],
+   [
+    "/explore/vtex",
+    "V VTEX"
+   ],
+   [
+    "/explore/wallapop",
+    "W Wallapop"
+   ],
+   [
+    "/explore/wave",
+    "W Wave"
+   ],
+   [
+    "/explore/wayflyer",
+    "W Wayflyer"
+   ],
+   [
+    "/explore/wayve",
+    "W Wayve"
+   ],
+   [
+    "/explore/wealthsimple",
+    "W Wealthsimple"
+   ],
+   [
+    "/explore/webflow",
+    "W Webflow"
+   ],
+   [
+    "/explore/wildlife-studios",
+    "WS Wildlife Studios"
+   ],
+   [
+    "/explore/wipro",
+    "W Wipro Engineering · Data · Operations"
+   ],
+   [
+    "/explore/wiz",
+    "W Wiz"
+   ],
+   [
+    "/explore/workato",
+    "W Workato"
+   ],
+   [
+    "/explore/workhuman",
+    "W Workhuman"
+   ],
+   [
+    "/explore/xendit",
+    "X Xendit"
+   ],
+   [
+    "/explore/xero",
+    "X Xero"
+   ],
+   [
+    "/explore/zapier",
+    "Z Zapier"
+   ],
+   [
+    "/explore/zeta",
+    "Z Zeta"
+   ],
+   [
+    "/explore/zip",
+    "Z Zip"
+   ],
+   [
+    "/explore/zopa",
+    "Z Zopa"
+   ],
+   [
+    "/privacy",
+    "Privacy"
+   ],
+   [
+    "(button)",
+    "Got it"
+   ]
+  ],
+  "words": 898,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": false
+  }
+ },
+ "/safety": {
+  "links": [
+   [
+    "/explore",
+    "Explore companies"
+   ],
+   [
+    "(button)",
+    "What does asking for a referral cost?"
+   ],
+   [
+    "(button)",
+    "Who can see a referrer’s name?"
+   ],
+   [
+    "(button)",
+    "Does a referral guarantee an interview?"
+   ],
+   [
+    "(button)",
+    "What does work-email verification mean?"
+   ],
+   [
+    "(button)",
+    "Does this fit my employer's referral rules?"
+   ],
+   [
+    "(button)",
+    "When is my resume shared?"
+   ],
+   [
+    "(button)",
+    "What if someone asks me to pay?"
+   ]
+  ],
+  "words": 105,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": true
+  }
+ },
+ "/help": {
+  "links": [
+   [
+    "/support",
+    "Contact support"
+   ],
+   [
+    "(button)",
+    "All"
+   ],
+   [
+    "(button)",
+    "Asking"
+   ],
+   [
+    "(button)",
+    "Referring"
+   ],
+   [
+    "(button)",
+    "Plans & referrals"
+   ],
+   [
+    "(button)",
+    "Account & privacy"
+   ],
+   [
+    "(button)",
+    "Safety"
+   ],
+   [
+    "(button)",
+    "Does asking for a referral cost anything?"
+   ],
+   [
+    "(button)",
+    "How many referral requests can I have open?"
+   ],
+   [
+    "(button)",
+    "Does my referral request expire?"
+   ],
+   [
+    "(button)",
+    "Does a referral guarantee an interview?"
+   ],
+   [
+    "(button)",
+    "How do I become a referrer?"
+   ],
+   [
+    "(button)",
+    "My company uses a different email domain."
+   ],
+   [
+    "(button)",
+    "Will seekers see my name?"
+   ],
+   [
+    "(button)",
+    "Do credits expire?"
+   ],
+   [
+    "(button)",
+    "Does paying move me up the queue?"
+   ],
+   [
+    "(button)",
+    "How do I cancel?"
+   ],
+   [
+    "(button)",
+    "Who can see my resume?"
+   ],
+   [
+    "(button)",
+    "How do I delete my account?"
+   ],
+   [
+    "(button)",
+    "Someone asked me for money."
+   ],
+   [
+    "(button)",
+    "How do I block someone?"
+   ],
+   [
+    "/guidelines",
+    "Community guidelines"
+   ],
+   [
+    "/terms",
+    "Terms of service"
+   ],
+   [
+    "/privacy",
+    "Privacy policy"
+   ],
+   [
+    "/safety",
+    "Safety"
+   ]
+  ],
+  "words": 343,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": true
+  }
+ },
+ "/sign-in": {
+  "links": [
+   [
+    "/help",
+    "feedback"
+   ],
+   [
+    "(button)",
+    "Find a referral I am looking for a job"
+   ],
+   [
+    "(button)",
+    "Give a referral I work at a company"
+   ],
+   [
+    "(button)",
+    "Email me a sign-in link"
+   ],
+   [
+    "(button)",
+    "Continue with Google"
+   ],
+   [
+    "(button)",
+    "More ways to sign in"
+   ],
+   [
+    "/terms",
+    "Terms"
+   ],
+   [
+    "/privacy",
+    "Privacy Policy"
+   ]
+  ],
+  "words": 144,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": true
+  }
+ },
+ "/reviewer-sign-in": {
+  "links": [
+   [
+    "(button)",
+    "Sign in to review"
+   ]
+  ],
+  "words": 51,
+  "mentions": {
+   "cost": false,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/report": {
+  "links": [
+   [
+    "(button)",
+    "Sign in"
+   ]
+  ],
+  "words": 28,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/app-states": {
+  "links": [
+   [
+    "(button)",
+    "Install (Android)"
+   ],
+   [
+    "(button)",
+    "Install (iPhone)"
+   ],
+   [
+    "(button)",
+    "Push permission"
+   ],
+   [
+    "(button)",
+    "Offline"
+   ],
+   [
+    "(button)",
+    "Slow connection"
+   ],
+   [
+    "(button)",
+    "Not found"
+   ],
+   [
+    "(button)",
+    "Something went wrong"
+   ],
+   [
+    "(button)",
+    "Payment failed"
+   ],
+   [
+    "(button)",
+    "Loading"
+   ],
+   [
+    "(button)",
+    "Install app"
+   ],
+   [
+    "(button)",
+    "Not now"
+   ],
+   [
+    "/",
+    "Go home"
+   ]
+  ],
+  "words": 60,
+  "mentions": {
+   "cost": false,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/for-companies": {
+  "links": [
+   [
+    "(button)",
+    "Request a demo"
+   ],
+   [
+    "/company/claim",
+    "Claim your company page"
+   ]
+  ],
+  "words": 469,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/emails": {
+  "links": [
+   [
+    "/",
+    "skipwait.me home"
+   ],
+   [
+    "(button)",
+    "Work-email code"
+   ],
+   [
+    "(button)",
+    "Password reset"
+   ],
+   [
+    "(button)",
+    "Welcome"
+   ],
+   [
+    "(button)",
+    "Request claimed"
+   ],
+   [
+    "(button)",
+    "Referral accepted"
+   ],
+   [
+    "(button)",
+    "Referral passed"
+   ],
+   [
+    "(button)",
+    "New message"
+   ],
+   [
+    "(button)",
+    "Waiting for coverage"
+   ],
+   [
+    "(button)",
+    "Slot opened"
+   ],
+   [
+    "(button)",
+    "Review ready"
+   ],
+   [
+    "(button)",
+    "Re-verify reminder"
+   ],
+   [
+    "(button)",
+    "Report outcome"
+   ],
+   [
+    "(button)",
+    "Payment receipt / failed"
+   ],
+   [
+    "/",
+    "Go home"
+   ]
+  ],
+  "words": 130,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": true
+  }
+ },
+ "/forgot-password": {
+  "links": [
+   [
+    "(button)",
+    "Send reset link"
+   ]
+  ],
+  "words": 42,
+  "mentions": {
+   "cost": false,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/reset-password": {
+  "links": [
+   [
+    "/forgot-password",
+    "Send a new link"
+   ]
+  ],
+  "words": 39,
+  "mentions": {
+   "cost": false,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/developers": {
+  "links": [
+   [
+    "/connect-assistant",
+    "Connect an assistant"
+   ],
+   [
+    "/developer-console",
+    "Build an app"
+   ],
+   [
+    "/assistants",
+    "Connected assistants"
+   ],
+   [
+    "/developer-console",
+    "developer console"
+   ]
+  ],
+  "words": 255,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/explore/wipro": {
+  "links": [
+   [
+    "/explore",
+    "All companies"
+   ],
+   [
+    "(button)",
+    "Ask for a referral"
+   ],
+   [
+    "/company/claim",
+    "Claim this company"
+   ],
+   [
+    "(button)",
+    "Retry careers check"
+   ],
+   [
+    "/",
+    "Open Wipro’s website (opens in a new tab)"
+   ],
+   [
+    "/sign-in",
+    "Work at Wipro? Verify your work email"
+   ],
+   [
+    "/safety",
+    "Read safety guide"
+   ]
+  ],
+  "words": 199,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/privacy": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/privacy#policy-01",
+    "Company-matched by design"
+   ],
+   [
+    "/privacy#policy-02",
+    "Documents stay private"
+   ],
+   [
+    "/privacy#policy-03",
+    "Conversation opens after acceptance"
+   ],
+   [
+    "/privacy#policy-04",
+    "Hosted payment checkout"
+   ],
+   [
+    "/privacy#policy-05",
+    "What we collect"
+   ],
+   [
+    "/privacy#policy-06",
+    "Payments"
+   ],
+   [
+    "/privacy#policy-07",
+    "Cookies & on-device storage"
+   ],
+   [
+    "/privacy#policy-08",
+    "Retention & your rights"
+   ],
+   [
+    "/privacy#policy-09",
+    "Your account controls"
+   ],
+   [
+    "/refunds",
+    "Refunds & cancellation policy"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ],
+   [
+    "/settings",
+    "Open privacy controls"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ]
+  ],
+  "words": 965,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": false
+  }
+ },
+ "/terms": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/terms#policy-01",
+    "What skipwait.me is"
+   ],
+   [
+    "/terms#policy-02",
+    "Accounts and verification"
+   ],
+   [
+    "/terms#policy-03",
+    "Credits, plans, and payment"
+   ],
+   [
+    "/terms#policy-04",
+    "Privacy inside a request"
+   ],
+   [
+    "/terms#policy-05",
+    "Acceptable use"
+   ],
+   [
+    "/terms#policy-06",
+    "Administrator review"
+   ],
+   [
+    "/terms#policy-07",
+    "Liability and changes"
+   ],
+   [
+    "/terms#policy-08",
+    "Contact"
+   ],
+   [
+    "/terms#policy-09",
+    "Business identity"
+   ],
+   [
+    "/terms#policy-10",
+    "Governing law"
+   ],
+   [
+    "/terms#policy-11",
+    "Grievance officer"
+   ],
+   [
+    "/refunds",
+    "Refunds & cancellation policy"
+   ],
+   [
+    "/privacy",
+    "Privacy & trust"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ],
+   [
+    "/support",
+    "Support"
+   ],
+   [
+    "+919513064808",
+    "+91 95130 64808"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ],
+   [
+    "+919513064808",
+    "+91 95130 64808"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ]
+  ],
+  "words": 1042,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/refunds": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ],
+   [
+    "/premium",
+    "Buy credits"
+   ],
+   [
+    "/terms",
+    "Terms of Service"
+   ],
+   [
+    "/cancellations",
+    "Cancellation policy"
+   ],
+   [
+    "+919513064808",
+    "+91 95130 64808"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ]
+  ],
+  "words": 823,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/refer": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "(button)",
+    "Yes"
+   ],
+   [
+    "(button)",
+    "Not sure"
+   ],
+   [
+    "(button)",
+    "No"
+   ],
+   [
+    "/sign-in",
+    "Continue with work email"
+   ],
+   [
+    "(button)",
+    "Accept"
+   ],
+   [
+    "(button)",
+    "Pass"
+   ]
+  ],
+  "words": 101,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/cancellations": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/requests",
+    "My requests"
+   ],
+   [
+    "/plans",
+    "Plans"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ],
+   [
+    "/refunds",
+    "Refunds policy"
+   ],
+   [
+    "+919513064808",
+    "+91 95130 64808"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ]
+  ],
+  "words": 396,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/contact": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "+919513064808",
+    "+91 95130 64808"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ],
+   [
+    "/support",
+    "Support"
+   ],
+   [
+    "/refunds",
+    "Refunds & cancellation"
+   ],
+   [
+    "/pricing",
+    "Pricing"
+   ],
+   [
+    "/employer",
+    "Hire on skipwait.me"
+   ]
+  ],
+  "words": 116,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/shipping": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/premium",
+    "Buy credits"
+   ],
+   [
+    "/premium",
+    "Buy credits"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ],
+   [
+    "/refunds",
+    "Refunds & cancellation"
+   ]
+  ],
+  "words": 151,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/about": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/pricing",
+    "Pricing"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ],
+   [
+    "/contact",
+    "Contact us"
+   ],
+   [
+    "/",
+    "GeoNames"
+   ],
+   [
+    "/licenses/by/4.0/",
+    "CC BY 4.0"
+   ]
+  ],
+  "words": 183,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/status": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/status",
+    "Status"
+   ],
+   [
+    "/llms.txt",
+    "llms.txt"
+   ],
+   [
+    "/sitemap.xml",
+    "Sitemap"
+   ],
+   [
+    "/support",
+    "Support"
+   ]
+  ],
+  "words": 118,
+  "mentions": {
+   "cost": false,
+   "private": true,
+   "neverPaid": false
+  }
+ },
+ "/guidelines": {
+  "links": [
+   [
+    "/guidelines#policy-01",
+    "Referrers are never paid"
+   ],
+   [
+    "/guidelines#policy-02",
+    "For seekers"
+   ],
+   [
+    "/guidelines#policy-03",
+    "For referrers"
+   ],
+   [
+    "/guidelines#policy-04",
+    "Respect"
+   ],
+   [
+    "/guidelines#policy-05",
+    "Scams and impersonation"
+   ],
+   [
+    "/guidelines#policy-06",
+    "What happens if rules are broken"
+   ],
+   [
+    "support@skipwait.me",
+    "support@skipwait.me"
+   ]
+  ],
+  "words": 281,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/support": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "support@skipwait.me",
+    "Email support@skipwait.me"
+   ],
+   [
+    "/premium",
+    "Re-check payment"
+   ],
+   [
+    "/requests",
+    "Open My requests"
+   ],
+   [
+    "/settings",
+    "Open Settings"
+   ],
+   [
+    "/settings",
+    "Privacy controls"
+   ],
+   [
+    "/refunds",
+    "Refunds & cancellation policy"
+   ],
+   [
+    "/settings",
+    "Settings"
+   ],
+   [
+    "/premium",
+    "Buy credits"
+   ],
+   [
+    "/terms",
+    "Terms of Service"
+   ],
+   [
+    "/guidelines",
+    "Community guidelines"
+   ],
+   [
+    "/privacy",
+    "Privacy & trust"
+   ],
+   [
+    "/refunds",
+    "Refunds & cancellation"
+   ],
+   [
+    "/cancellations",
+    "Cancellation policy"
+   ],
+   [
+    "/shipping",
+    "Shipping & delivery"
+   ],
+   [
+    "/pricing",
+    "Pricing"
+   ],
+   [
+    "/about",
+    "About us"
+   ],
+   [
+    "/contact",
+    "Contact us"
+   ],
+   [
+    "/support",
+    "Support"
+   ]
+  ],
+  "words": 333,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/pricing": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/plans",
+    "See plans and prices"
+   ],
+   [
+    "/shipping",
+    "Shipping & delivery"
+   ],
+   [
+    "/employer",
+    "Hire on skipwait.me"
+   ]
+  ],
+  "words": 422,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": true
+  }
+ },
+ "/job-referral-platforms": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/what-is-skipwait",
+    "What is skipwait.me"
+   ],
+   [
+    "/skipwait-vs-job-boards",
+    "Referral vs job boards"
+   ],
+   [
+    "/how-to-apply-for-jobs",
+    "How to apply for jobs"
+   ],
+   [
+    "/job-applying-platforms",
+    "Job applying platforms"
+   ],
+   [
+    "/for-employees",
+    "Refer people at your company"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Choosing a job referral platform"
+   ],
+   [
+    "/how-employees-refer-candidates",
+    "How employees refer candidates"
+   ],
+   [
+    "/referral-request-message-template",
+    "Referral request message template"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "How to ask for a referral"
+   ],
+   [
+    "/how-to-get-a-referral-without-knowing-anyone",
+    "How to get a referral without knowing anyone"
+   ],
+   [
+    "/linkedin-referral-message-examples",
+    "LinkedIn referral message examples"
+   ],
+   [
+    "/referral-vs-cold-application",
+    "Referral vs cold application"
+   ],
+   [
+    "/job-referral-platform-india",
+    "Job referral platform in India"
+   ]
+  ],
+  "words": 1755,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/what-is-skipwait": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/job-referral-platforms",
+    "Job referral platforms"
+   ],
+   [
+    "/skipwait-vs-job-boards",
+    "Referral vs job boards"
+   ],
+   [
+    "/how-to-apply-for-jobs",
+    "How to apply for jobs"
+   ],
+   [
+    "/job-applying-platforms",
+    "Job applying platforms"
+   ],
+   [
+    "/for-employees",
+    "Refer people at your company"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Choosing a job referral platform"
+   ],
+   [
+    "/how-employees-refer-candidates",
+    "How employees refer candidates"
+   ],
+   [
+    "/referral-request-message-template",
+    "Referral request message template"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "How to ask for a referral"
+   ],
+   [
+    "/how-to-get-a-referral-without-knowing-anyone",
+    "How to get a referral without knowing anyone"
+   ],
+   [
+    "/linkedin-referral-message-examples",
+    "LinkedIn referral message examples"
+   ],
+   [
+    "/referral-vs-cold-application",
+    "Referral vs cold application"
+   ],
+   [
+    "/job-referral-platform-india",
+    "Job referral platform in India"
+   ]
+  ],
+  "words": 878,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/how-to-apply-for-jobs": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/what-is-skipwait",
+    "What is skipwait.me"
+   ],
+   [
+    "/job-referral-platforms",
+    "Job referral platforms"
+   ],
+   [
+    "/skipwait-vs-job-boards",
+    "Referral vs job boards"
+   ],
+   [
+    "/job-applying-platforms",
+    "Job applying platforms"
+   ],
+   [
+    "/for-employees",
+    "Refer people at your company"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Choosing a job referral platform"
+   ],
+   [
+    "/how-employees-refer-candidates",
+    "How employees refer candidates"
+   ],
+   [
+    "/referral-request-message-template",
+    "Referral request message template"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "How to ask for a referral"
+   ],
+   [
+    "/how-to-get-a-referral-without-knowing-anyone",
+    "How to get a referral without knowing anyone"
+   ],
+   [
+    "/linkedin-referral-message-examples",
+    "LinkedIn referral message examples"
+   ],
+   [
+    "/referral-vs-cold-application",
+    "Referral vs cold application"
+   ],
+   [
+    "/job-referral-platform-india",
+    "Job referral platform in India"
+   ]
+  ],
+  "words": 917,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": false
+  }
+ },
+ "/skipwait-vs-job-boards": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/what-is-skipwait",
+    "What is skipwait.me"
+   ],
+   [
+    "/job-referral-platforms",
+    "Job referral platforms"
+   ],
+   [
+    "/how-to-apply-for-jobs",
+    "How to apply for jobs"
+   ],
+   [
+    "/job-applying-platforms",
+    "Job applying platforms"
+   ],
+   [
+    "/for-employees",
+    "Refer people at your company"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Choosing a job referral platform"
+   ],
+   [
+    "/how-employees-refer-candidates",
+    "How employees refer candidates"
+   ],
+   [
+    "/referral-request-message-template",
+    "Referral request message template"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "How to ask for a referral"
+   ],
+   [
+    "/how-to-get-a-referral-without-knowing-anyone",
+    "How to get a referral without knowing anyone"
+   ],
+   [
+    "/linkedin-referral-message-examples",
+    "LinkedIn referral message examples"
+   ],
+   [
+    "/referral-vs-cold-application",
+    "Referral vs cold application"
+   ],
+   [
+    "/job-referral-platform-india",
+    "Job referral platform in India"
+   ]
+  ],
+  "words": 758,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/job-applying-platforms": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/what-is-skipwait",
+    "What is skipwait.me"
+   ],
+   [
+    "/job-referral-platforms",
+    "Job referral platforms"
+   ],
+   [
+    "/skipwait-vs-job-boards",
+    "Referral vs job boards"
+   ],
+   [
+    "/how-to-apply-for-jobs",
+    "How to apply for jobs"
+   ],
+   [
+    "/for-employees",
+    "Refer people at your company"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Choosing a job referral platform"
+   ],
+   [
+    "/how-employees-refer-candidates",
+    "How employees refer candidates"
+   ],
+   [
+    "/referral-request-message-template",
+    "Referral request message template"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "How to ask for a referral"
+   ],
+   [
+    "/how-to-get-a-referral-without-knowing-anyone",
+    "How to get a referral without knowing anyone"
+   ],
+   [
+    "/linkedin-referral-message-examples",
+    "LinkedIn referral message examples"
+   ],
+   [
+    "/referral-vs-cold-application",
+    "Referral vs cold application"
+   ],
+   [
+    "/job-referral-platform-india",
+    "Job referral platform in India"
+   ]
+  ],
+  "words": 877,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/choosing-a-job-referral-platform": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/hi/job-referral-platform",
+    "हिंदी में पढ़ें"
+   ],
+   [
+    "/es/elegir-plataforma-de-referidos",
+    "Leer en español"
+   ],
+   [
+    "/pt-br/como-escolher-plataforma-de-indicacoes",
+    "Ler em português"
+   ],
+   [
+    "/what-is-skipwait",
+    "What is skipwait.me"
+   ],
+   [
+    "/job-referral-platforms",
+    "Job referral platforms"
+   ],
+   [
+    "/skipwait-vs-job-boards",
+    "Referral vs job boards"
+   ],
+   [
+    "/how-to-apply-for-jobs",
+    "How to apply for jobs"
+   ],
+   [
+    "/job-applying-platforms",
+    "Job applying platforms"
+   ],
+   [
+    "/for-employees",
+    "Refer people at your company"
+   ],
+   [
+    "/how-employees-refer-candidates",
+    "How employees refer candidates"
+   ],
+   [
+    "/referral-request-message-template",
+    "Referral request message template"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "How to ask for a referral"
+   ],
+   [
+    "/how-to-get-a-referral-without-knowing-anyone",
+    "How to get a referral without knowing anyone"
+   ],
+   [
+    "/linkedin-referral-message-examples",
+    "LinkedIn referral message examples"
+   ],
+   [
+    "/referral-vs-cold-application",
+    "Referral vs cold application"
+   ],
+   [
+    "/job-referral-platform-india",
+    "Job referral platform in India"
+   ]
+  ],
+  "words": 1035,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": false
+  }
+ },
+ "/for-employees": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/refer",
+    "See the door before the work email"
+   ],
+   [
+    "/what-is-skipwait",
+    "What is skipwait.me"
+   ],
+   [
+    "/job-referral-platforms",
+    "Job referral platforms"
+   ],
+   [
+    "/skipwait-vs-job-boards",
+    "Referral vs job boards"
+   ],
+   [
+    "/how-to-apply-for-jobs",
+    "How to apply for jobs"
+   ],
+   [
+    "/job-applying-platforms",
+    "Job applying platforms"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Choosing a job referral platform"
+   ],
+   [
+    "/how-employees-refer-candidates",
+    "How employees refer candidates"
+   ],
+   [
+    "/referral-request-message-template",
+    "Referral request message template"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "How to ask for a referral"
+   ],
+   [
+    "/how-to-get-a-referral-without-knowing-anyone",
+    "How to get a referral without knowing anyone"
+   ],
+   [
+    "/linkedin-referral-message-examples",
+    "LinkedIn referral message examples"
+   ],
+   [
+    "/referral-vs-cold-application",
+    "Referral vs cold application"
+   ],
+   [
+    "/job-referral-platform-india",
+    "Job referral platform in India"
+   ]
+  ],
+  "words": 737,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/referral-request-message-template": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/what-is-skipwait",
+    "What is skipwait.me"
+   ],
+   [
+    "/job-referral-platforms",
+    "Job referral platforms"
+   ],
+   [
+    "/skipwait-vs-job-boards",
+    "Referral vs job boards"
+   ],
+   [
+    "/how-to-apply-for-jobs",
+    "How to apply for jobs"
+   ],
+   [
+    "/job-applying-platforms",
+    "Job applying platforms"
+   ],
+   [
+    "/for-employees",
+    "Refer people at your company"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Choosing a job referral platform"
+   ],
+   [
+    "/how-employees-refer-candidates",
+    "How employees refer candidates"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "How to ask for a referral"
+   ],
+   [
+    "/how-to-get-a-referral-without-knowing-anyone",
+    "How to get a referral without knowing anyone"
+   ],
+   [
+    "/linkedin-referral-message-examples",
+    "LinkedIn referral message examples"
+   ],
+   [
+    "/referral-vs-cold-application",
+    "Referral vs cold application"
+   ],
+   [
+    "/job-referral-platform-india",
+    "Job referral platform in India"
+   ]
+  ],
+  "words": 914,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/how-employees-refer-candidates": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/refer",
+    "Check your employer's policy first"
+   ],
+   [
+    "/what-is-skipwait",
+    "What is skipwait.me"
+   ],
+   [
+    "/job-referral-platforms",
+    "Job referral platforms"
+   ],
+   [
+    "/skipwait-vs-job-boards",
+    "Referral vs job boards"
+   ],
+   [
+    "/how-to-apply-for-jobs",
+    "How to apply for jobs"
+   ],
+   [
+    "/job-applying-platforms",
+    "Job applying platforms"
+   ],
+   [
+    "/for-employees",
+    "Refer people at your company"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Choosing a job referral platform"
+   ],
+   [
+    "/referral-request-message-template",
+    "Referral request message template"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "How to ask for a referral"
+   ],
+   [
+    "/how-to-get-a-referral-without-knowing-anyone",
+    "How to get a referral without knowing anyone"
+   ],
+   [
+    "/linkedin-referral-message-examples",
+    "LinkedIn referral message examples"
+   ],
+   [
+    "/referral-vs-cold-application",
+    "Referral vs cold application"
+   ],
+   [
+    "/job-referral-platform-india",
+    "Job referral platform in India"
+   ]
+  ],
+  "words": 1388,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": false
+  }
+ },
+ "/how-to-ask-for-a-referral": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/hi/job-referral-kaise-maange",
+    "हिंदी में पढ़ें"
+   ],
+   [
+    "/es/como-pedir-un-referido",
+    "Leer en español"
+   ],
+   [
+    "/pt-br/como-pedir-uma-indicacao",
+    "Ler em português"
+   ],
+   [
+    "/what-is-skipwait",
+    "What is skipwait.me"
+   ],
+   [
+    "/job-referral-platforms",
+    "Job referral platforms"
+   ],
+   [
+    "/skipwait-vs-job-boards",
+    "Referral vs job boards"
+   ],
+   [
+    "/how-to-apply-for-jobs",
+    "How to apply for jobs"
+   ],
+   [
+    "/job-applying-platforms",
+    "Job applying platforms"
+   ],
+   [
+    "/for-employees",
+    "Refer people at your company"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Choosing a job referral platform"
+   ],
+   [
+    "/how-employees-refer-candidates",
+    "How employees refer candidates"
+   ],
+   [
+    "/referral-request-message-template",
+    "Referral request message template"
+   ],
+   [
+    "/how-to-get-a-referral-without-knowing-anyone",
+    "How to get a referral without knowing anyone"
+   ],
+   [
+    "/linkedin-referral-message-examples",
+    "LinkedIn referral message examples"
+   ],
+   [
+    "/referral-vs-cold-application",
+    "Referral vs cold application"
+   ],
+   [
+    "/job-referral-platform-india",
+    "Job referral platform in India"
+   ]
+  ],
+  "words": 995,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/referral-vs-cold-application": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/what-is-skipwait",
+    "What is skipwait.me"
+   ],
+   [
+    "/job-referral-platforms",
+    "Job referral platforms"
+   ],
+   [
+    "/skipwait-vs-job-boards",
+    "Referral vs job boards"
+   ],
+   [
+    "/how-to-apply-for-jobs",
+    "How to apply for jobs"
+   ],
+   [
+    "/job-applying-platforms",
+    "Job applying platforms"
+   ],
+   [
+    "/for-employees",
+    "Refer people at your company"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Choosing a job referral platform"
+   ],
+   [
+    "/how-employees-refer-candidates",
+    "How employees refer candidates"
+   ],
+   [
+    "/referral-request-message-template",
+    "Referral request message template"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "How to ask for a referral"
+   ],
+   [
+    "/how-to-get-a-referral-without-knowing-anyone",
+    "How to get a referral without knowing anyone"
+   ],
+   [
+    "/linkedin-referral-message-examples",
+    "LinkedIn referral message examples"
+   ],
+   [
+    "/job-referral-platform-india",
+    "Job referral platform in India"
+   ]
+  ],
+  "words": 754,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/how-to-get-a-referral-without-knowing-anyone": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/what-is-skipwait",
+    "What is skipwait.me"
+   ],
+   [
+    "/job-referral-platforms",
+    "Job referral platforms"
+   ],
+   [
+    "/skipwait-vs-job-boards",
+    "Referral vs job boards"
+   ],
+   [
+    "/how-to-apply-for-jobs",
+    "How to apply for jobs"
+   ],
+   [
+    "/job-applying-platforms",
+    "Job applying platforms"
+   ],
+   [
+    "/for-employees",
+    "Refer people at your company"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Choosing a job referral platform"
+   ],
+   [
+    "/how-employees-refer-candidates",
+    "How employees refer candidates"
+   ],
+   [
+    "/referral-request-message-template",
+    "Referral request message template"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "How to ask for a referral"
+   ],
+   [
+    "/linkedin-referral-message-examples",
+    "LinkedIn referral message examples"
+   ],
+   [
+    "/referral-vs-cold-application",
+    "Referral vs cold application"
+   ],
+   [
+    "/job-referral-platform-india",
+    "Job referral platform in India"
+   ]
+  ],
+  "words": 828,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/linkedin-referral-message-examples": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/what-is-skipwait",
+    "What is skipwait.me"
+   ],
+   [
+    "/job-referral-platforms",
+    "Job referral platforms"
+   ],
+   [
+    "/skipwait-vs-job-boards",
+    "Referral vs job boards"
+   ],
+   [
+    "/how-to-apply-for-jobs",
+    "How to apply for jobs"
+   ],
+   [
+    "/job-applying-platforms",
+    "Job applying platforms"
+   ],
+   [
+    "/for-employees",
+    "Refer people at your company"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Choosing a job referral platform"
+   ],
+   [
+    "/how-employees-refer-candidates",
+    "How employees refer candidates"
+   ],
+   [
+    "/referral-request-message-template",
+    "Referral request message template"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "How to ask for a referral"
+   ],
+   [
+    "/how-to-get-a-referral-without-knowing-anyone",
+    "How to get a referral without knowing anyone"
+   ],
+   [
+    "/referral-vs-cold-application",
+    "Referral vs cold application"
+   ],
+   [
+    "/job-referral-platform-india",
+    "Job referral platform in India"
+   ]
+  ],
+  "words": 821,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/job-referral-platform-india": {
+  "links": [
+   [
+    "/",
+    "Home"
+   ],
+   [
+    "/what-is-skipwait",
+    "What is skipwait.me"
+   ],
+   [
+    "/job-referral-platforms",
+    "Job referral platforms"
+   ],
+   [
+    "/skipwait-vs-job-boards",
+    "Referral vs job boards"
+   ],
+   [
+    "/how-to-apply-for-jobs",
+    "How to apply for jobs"
+   ],
+   [
+    "/job-applying-platforms",
+    "Job applying platforms"
+   ],
+   [
+    "/for-employees",
+    "Refer people at your company"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Choosing a job referral platform"
+   ],
+   [
+    "/how-employees-refer-candidates",
+    "How employees refer candidates"
+   ],
+   [
+    "/referral-request-message-template",
+    "Referral request message template"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "How to ask for a referral"
+   ],
+   [
+    "/how-to-get-a-referral-without-knowing-anyone",
+    "How to get a referral without knowing anyone"
+   ],
+   [
+    "/linkedin-referral-message-examples",
+    "LinkedIn referral message examples"
+   ],
+   [
+    "/referral-vs-cold-application",
+    "Referral vs cold application"
+   ]
+  ],
+  "words": 822,
+  "mentions": {
+   "cost": true,
+   "private": true,
+   "neverPaid": true
+  }
+ },
+ "/hi/job-referral-kaise-maange": {
+  "links": [
+   [
+    "/",
+    "होम"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "Read this guide in English"
+   ],
+   [
+    "/es/como-pedir-un-referido",
+    "Leer en español"
+   ],
+   [
+    "/pt-br/como-pedir-uma-indicacao",
+    "Ler em português"
+   ],
+   [
+    "/hi/job-referral-platform",
+    "जॉब रेफरल प्लेटफॉर्म"
+   ]
+  ],
+  "words": 848,
+  "mentions": {
+   "cost": false,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/es": {
+  "links": [
+   [
+    "(button)",
+    "Enlace del empleo"
+   ],
+   [
+    "(button)",
+    "Buscar BETA"
+   ],
+   [
+    "(button)",
+    "Pedir un referido"
+   ],
+   [
+    "/refer",
+    "Puedo referir en mi empresa →"
+   ],
+   [
+    "(button)",
+    "Empleos en MongoDB"
+   ],
+   [
+    "(button)",
+    "Empleos en OpenAI"
+   ],
+   [
+    "(button)",
+    "Empleos en Coinbase"
+   ],
+   [
+    "(button)",
+    "Empleos en Stripe"
+   ],
+   [
+    "(button)",
+    "Empleos en IBM"
+   ],
+   [
+    "(button)",
+    "Empleos en Pinterest"
+   ],
+   [
+    "(button)",
+    "Pausar el movimiento"
+   ]
+  ],
+  "words": 90,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/pt-br": {
+  "links": [
+   [
+    "(button)",
+    "Link da vaga"
+   ],
+   [
+    "(button)",
+    "Buscar BETA"
+   ],
+   [
+    "(button)",
+    "Pedir uma indicação"
+   ],
+   [
+    "/refer",
+    "Posso indicar na minha empresa →"
+   ],
+   [
+    "(button)",
+    "Vagas na MongoDB"
+   ],
+   [
+    "(button)",
+    "Vagas na OpenAI"
+   ],
+   [
+    "(button)",
+    "Vagas na Coinbase"
+   ],
+   [
+    "(button)",
+    "Vagas na Stripe"
+   ],
+   [
+    "(button)",
+    "Vagas na IBM"
+   ],
+   [
+    "(button)",
+    "Vagas na Pinterest"
+   ],
+   [
+    "(button)",
+    "Pausar o movimento"
+   ]
+  ],
+  "words": 89,
+  "mentions": {
+   "cost": false,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/hi/job-referral-platform": {
+  "links": [
+   [
+    "/",
+    "होम"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Read this guide in English"
+   ],
+   [
+    "/es/elegir-plataforma-de-referidos",
+    "Leer en español"
+   ],
+   [
+    "/pt-br/como-escolher-plataforma-de-indicacoes",
+    "Ler em português"
+   ],
+   [
+    "/hi/job-referral-kaise-maange",
+    "नौकरी रेफरल कैसे मांगें"
+   ]
+  ],
+  "words": 835,
+  "mentions": {
+   "cost": false,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/es/como-pedir-un-referido": {
+  "links": [
+   [
+    "/es",
+    "Inicio"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "Read this guide in English"
+   ],
+   [
+    "/hi/job-referral-kaise-maange",
+    "हिंदी में पढ़ें"
+   ],
+   [
+    "/pt-br/como-pedir-uma-indicacao",
+    "Ler em português"
+   ],
+   [
+    "/es/elegir-plataforma-de-referidos",
+    "Plataforma de referidos"
+   ]
+  ],
+  "words": 766,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/es/elegir-plataforma-de-referidos": {
+  "links": [
+   [
+    "/es",
+    "Inicio"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Read this guide in English"
+   ],
+   [
+    "/hi/job-referral-platform",
+    "हिंदी में पढ़ें"
+   ],
+   [
+    "/pt-br/como-escolher-plataforma-de-indicacoes",
+    "Ler em português"
+   ],
+   [
+    "/es/como-pedir-un-referido",
+    "Cómo pedir un referido"
+   ]
+  ],
+  "words": 893,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/pt-br/como-pedir-uma-indicacao": {
+  "links": [
+   [
+    "/pt-br",
+    "Início"
+   ],
+   [
+    "/how-to-ask-for-a-referral",
+    "Read this guide in English"
+   ],
+   [
+    "/hi/job-referral-kaise-maange",
+    "हिंदी में पढ़ें"
+   ],
+   [
+    "/es/como-pedir-un-referido",
+    "Leer en español"
+   ],
+   [
+    "/pt-br/como-escolher-plataforma-de-indicacoes",
+    "Plataforma de indicações"
+   ]
+  ],
+  "words": 761,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/pt-br/como-escolher-plataforma-de-indicacoes": {
+  "links": [
+   [
+    "/pt-br",
+    "Início"
+   ],
+   [
+    "/choosing-a-job-referral-platform",
+    "Read this guide in English"
+   ],
+   [
+    "/hi/job-referral-platform",
+    "हिंदी में पढ़ें"
+   ],
+   [
+    "/es/elegir-plataforma-de-referidos",
+    "Leer en español"
+   ],
+   [
+    "/pt-br/como-pedir-uma-indicacao",
+    "Como pedir uma indicação"
+   ]
+  ],
+  "words": 869,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/offline": {
+  "links": [
+   [
+    "(button)",
+    "Try again"
+   ]
+  ],
+  "words": 28,
+  "mentions": {
+   "cost": false,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/how-it-works": {
+  "links": [],
+  "words": 1,
+  "mentions": {
+   "cost": false,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/wall": {
+  "links": [
+   [
+    "(button)",
+    "Request a referral"
+   ],
+   [
+    "/",
+    "Share on WhatsApp"
+   ],
+   [
+    "/share/url",
+    "Share on Telegram"
+   ],
+   [
+    "",
+    "Share by email"
+   ],
+   [
+    "/sharing/share-offsite/",
+    "Share on LinkedIn"
+   ],
+   [
+    "/intent/post",
+    "Share on X"
+   ],
+   [
+    "(button)",
+    "More sharing options"
+   ],
+   [
+    "/post-opportunity",
+    "Share an opening you can refer for"
+   ],
+   [
+    "/employer",
+    "sponsor roles"
+   ]
+  ],
+  "words": 121,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ },
+ "/jobs": {
+  "links": [
+   [
+    "(button)",
+    "Search"
+   ],
+   [
+    "(button)",
+    "Clear location"
+   ],
+   [
+    "(button)",
+    "Company: Any company"
+   ],
+   [
+    "(button)",
+    "Reset filters"
+   ],
+   [
+    "(button)",
+    "Paste a job link"
+   ],
+   [
+    "(button)",
+    "Show jobs everywhere"
+   ],
+   [
+    "/careers/job",
+    "Lead, Competitive Intelligence Specialist"
+   ],
+   [
+    "(button)",
+    "Details for Lead, Competitive Intelligence Special"
+   ],
+   [
+    "/careers/job",
+    "Lead, Competitive Intelligence Specialist"
+   ],
+   [
+    "(button)",
+    "Details for Lead, Competitive Intelligence Special"
+   ],
+   [
+    "/job/",
+    "Senior Product Manager - Order Quality"
+   ],
+   [
+    "(button)",
+    "Details for Senior Product Manager - Order Quality"
+   ],
+   [
+    "/job-board/lyft/job/8989165002",
+    "Staff Data Scientist, Rider Experience"
+   ],
+   [
+    "(button)",
+    "Details for Staff Data Scientist, Rider Experience"
+   ],
+   [
+    "/en/all-jobs/",
+    "Senior Android Engineer"
+   ],
+   [
+    "(button)",
+    "Details for Senior Android Engineer"
+   ],
+   [
+    "/en/all-jobs/",
+    "Senior Software Engineer"
+   ],
+   [
+    "(button)",
+    "Details for Senior Software Engineer"
+   ],
+   [
+    "/jobs/search",
+    "AI Transformation Lead, Marketing"
+   ],
+   [
+    "(button)",
+    "Details for AI Transformation Lead, Marketing"
+   ],
+   [
+    "/company/careers/roles/8486458",
+    "Technical Recruiter"
+   ],
+   [
+    "(button)",
+    "Details for Technical Recruiter"
+   ],
+   [
+    "/attentive/jobs/4532592009",
+    "Senior Security Engineer, InfoSec"
+   ],
+   [
+    "(button)",
+    "Details for Senior Security Engineer, InfoSec"
+   ],
+   [
+    "/openai/81e7ff6f-d113-4ae1-b0e1-da18f724d904/application",
+    "Solutions Engineer, Ads Solutions (Portuguese-Spea"
+   ],
+   [
+    "(button)",
+    "Details for Solutions Engineer, Ads Solutions (Por"
+   ],
+   [
+    "/anthropic/jobs/5513899008",
+    "Chip Packaging Engineer"
+   ],
+   [
+    "(button)",
+    "Details for Chip Packaging Engineer"
+   ],
+   [
+    "/jobs/search",
+    "Product Designer, Revenue"
+   ],
+   [
+    "(button)",
+    "Details for Product Designer, Revenue"
+   ],
+   [
+    "/openai/3403e819-6b6b-4127-abf2-027d28dcee23/application",
+    "Software Engineer, Distributed Systems Reliability"
+   ],
+   [
+    "(button)",
+    "Details for Software Engineer, Distributed Systems"
+   ],
+   [
+    "/company/careers/roles/8439071",
+    "Applied Product Manager, AI Agents"
+   ],
+   [
+    "(button)",
+    "Details for Applied Product Manager, AI Agents"
+   ],
+   [
+    "/about/jobs/apply",
+    "Senior Security Engineer - Detection and Response"
+   ],
+   [
+    "(button)",
+    "Details for Senior Security Engineer - Detection a"
+   ],
+   [
+    "/robinhood/jobs/8457759",
+    "Manager of Quality & Supervision"
+   ],
+   [
+    "(button)",
+    "Details for Manager of Quality & Supervision"
+   ],
+   [
+    "/tailscale/jobs/4763147005",
+    "Senior Forward-Deployed Engineer, Digital & AI Sov"
+   ],
+   [
+    "(button)",
+    "Details for Senior Forward-Deployed Engineer, Digi"
+   ],
+   [
+    "/jobs",
+    "Territory Account Executive, SMB - Newport, RI"
+   ],
+   [
+    "(button)",
+    "Details for Territory Account Executive, SMB - New"
+   ],
+   [
+    "/jobs",
+    "Account Manager, SMB"
+   ],
+   [
+    "(button)",
+    "Details for Account Manager, SMB"
+   ],
+   [
+    "/gitlab/jobs/8989582002",
+    "Ecosystem Sales Manager, Named"
+   ],
+   [
+    "(button)",
+    "Details for Ecosystem Sales Manager, Named"
+   ],
+   [
+    "/anthropic/jobs/5513924008",
+    "Security Engineer - Threat Intel"
+   ],
+   [
+    "(button)",
+    "Details for Security Engineer - Threat Intel"
+   ],
+   [
+    "/gitlab/jobs/8989579002",
+    "Ecosystem Sales Manager, Scale"
+   ],
+   [
+    "(button)",
+    "Details for Ecosystem Sales Manager, Scale"
+   ],
+   [
+    "/hopper/b9b82feb-fd3f-4461-a4f6-b2e7c6af02f3/application",
+    "Staff Machine Learning Engineer, Pricing and Custo"
+   ],
+   [
+    "(button)",
+    "Details for Staff Machine Learning Engineer, Prici"
+   ],
+   [
+    "/adyen/jobs/8471454",
+    "Know Your Customer Associate"
+   ],
+   [
+    "(button)",
+    "Details for Know Your Customer Associate"
+   ],
+   [
+    "/robinhood/jobs/8333782",
+    "Senior Product Designer, Prediction Markets"
+   ],
+   [
+    "(button)",
+    "Details for Senior Product Designer, Prediction Ma"
+   ],
+   [
+    "/ElevenLabs/9d13a6ac-6dfc-4bd1-bd81-d341b576c44e/application",
+    "GTM Recruiter"
+   ],
+   [
+    "(button)",
+    "Details for GTM Recruiter"
+   ],
+   [
+    "/careers/positions/8498908",
+    "Senior Product Manager, Derivatives"
+   ],
+   [
+    "(button)",
+    "Details for Senior Product Manager, Derivatives"
+   ],
+   [
+    "/jobs/search",
+    "Finance & Strategy Intern"
+   ],
+   [
+    "(button)",
+    "Details for Finance & Strategy Intern"
+   ],
+   [
+    "/robinhood/jobs/8457021",
+    "Senior Product Designer, Trading"
+   ],
+   [
+    "(button)",
+    "Details for Senior Product Designer, Trading"
+   ],
+   [
+    "/docker/1fe084b8-bce4-4470-8263-0c95b12b510f/application",
+    "Senior Technical Account Manager"
+   ],
+   [
+    "(button)",
+    "Details for Senior Technical Account Manager"
+   ],
+   [
+    "/careers-list/",
+    "Vice President, Software Engineering - Monetizatio"
+   ],
+   [
+    "(button)",
+    "Details for Vice President, Software Engineering -"
+   ],
+   [
+    "/gymshark/jobs/4779989101",
+    "Merchandising Manager"
+   ],
+   [
+    "(button)",
+    "Details for Merchandising Manager"
+   ],
+   [
+    "/openai/e4ae48d1-e212-4ab2-a008-27b907e53271/application",
+    "Partner Programs Lead"
+   ],
+   [
+    "(button)",
+    "Details for Partner Programs Lead"
+   ],
+   [
+    "/airwallex/f831e9d3-0f30-47fd-b75b-a02bbbd5cd30/application",
+    "Senior Customer Insights Strategist"
+   ],
+   [
+    "(button)",
+    "Details for Senior Customer Insights Strategist"
+   ],
+   [
+    "/twilio/jobs/8316004",
+    "Staff Product Designer"
+   ],
+   [
+    "(button)",
+    "Details for Staff Product Designer"
+   ],
+   [
+    "/gitlab/jobs/8988862002",
+    "Solutions Architect - PubSec"
+   ],
+   [
+    "(button)",
+    "Details for Solutions Architect - PubSec"
+   ],
+   [
+    "/company/careers/roles/8430045",
+    "Senior Applied Scientist"
+   ],
+   [
+    "(button)",
+    "Details for Senior Applied Scientist"
+   ],
+   [
+    "/careers/job",
+    "Director, Systems Engineering"
+   ],
+   [
+    "(button)",
+    "Details for Director, Systems Engineering"
+   ],
+   [
+    "/jobs",
+    "Account Manager, SMB"
+   ],
+   [
+    "(button)",
+    "Details for Account Manager, SMB"
+   ],
+   [
+    "/openai/86d99884-5e88-4a65-ae17-8ec10971b8a0/application",
+    "Partner Sales and Development Manager"
+   ],
+   [
+    "(button)",
+    "Details for Partner Sales and Development Manager"
+   ],
+   [
+    "/careers/careers-post/5079789101",
+    "Order Management Specialist - West Coast"
+   ],
+   [
+    "(button)",
+    "Details for Order Management Specialist - West Coa"
+   ],
+   [
+    "/jobs",
+    "Account Manager, SMB"
+   ],
+   [
+    "(button)",
+    "Details for Account Manager, SMB"
+   ],
+   [
+    "/careers/position/8487832/",
+    "Head of Risk"
+   ],
+   [
+    "(button)",
+    "Details for Head of Risk"
+   ],
+   [
+    "/wayve/b05bb793-6686-4b18-a057-5d91a9fe1fcb/application",
+    "Senior / Staff Technical Program Manager"
+   ],
+   [
+    "(button)",
+    "Details for Senior / Staff Technical Program Manag"
+   ],
+   [
+    "/about/jobs/apply",
+    "Senior Account Executive"
+   ],
+   [
+    "(button)",
+    "Details for Senior Account Executive"
+   ],
+   [
+    "/careers/job",
+    "Manager, Solutions Engineering (Commercial)"
+   ],
+   [
+    "(button)",
+    "Details for Manager, Solutions Engineering (Commer"
+   ],
+   [
+    "/careers/job",
+    "Manager, Solutions Engineering (Commercial)"
+   ],
+   [
+    "(button)",
+    "Details for Manager, Solutions Engineering (Commer"
+   ],
+   [
+    "/en/all-jobs/",
+    "Senior Manager, Digital Media"
+   ],
+   [
+    "(button)",
+    "Details for Senior Manager, Digital Media"
+   ],
+   [
+    "/en/all-jobs/",
+    "Lead Expert - Phoenix Chandler Fashion Center"
+   ],
+   [
+    "(button)",
+    "Details for Lead Expert - Phoenix Chandler Fashion"
+   ],
+   [
+    "/figma/jobs/6281440004",
+    "Growth Marketing Manager"
+   ],
+   [
+    "(button)",
+    "Details for Growth Marketing Manager"
+   ],
+   [
+    "(button)",
+    "Load more roles"
+   ],
+   [
+    "(button)",
+    "Request a referral"
+   ],
+   [
+    "/careers/job",
+    "Lead, Competitive Intelligence Specialist"
+   ],
+   [
+    "/explore/fivetran",
+    "Fivetran"
+   ]
+  ],
+  "words": 2829,
+  "mentions": {
+   "cost": true,
+   "private": false,
+   "neverPaid": false
+  }
+ }
+}

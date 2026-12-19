@@ -65,6 +65,15 @@ function typoIndexOf(companies: readonly PublicCompany[], aliases: Readonly<Reco
  * answers as a search for that company's name, the company first; otherwise up to three suggestions, results
  * unchanged. A typo never invents a company: every name comes from the directory (D-086).
  */
+/**
+ * #3328: a typed name that is itself a real company's name (a worldwide discovery hit with exactly that name)
+ * is never "corrected" into a different listed company, so "Zscaler" stays Zscaler rather than becoming Scaler.
+ */
+export function namesDiscoveredCompany(query: string, discovered: readonly { name: string }[]): boolean {
+  const q = normalizeCompanyName(query);
+  return q.length > 0 && discovered.some(company => normalizeCompanyName(company.name) === q);
+}
+
 export function searchCompaniesForgiving<C extends PublicCompany>(companies: readonly C[], query: string, options: { exact?: boolean; aliases?: Readonly<Record<string, readonly string[]>> } = {}): ForgivingCompanySearch<C> {
   const aliases = options.aliases ?? COMPANY_NAME_ALIASES;
   const found = searchCompanies(companies, query, aliases) as C[];

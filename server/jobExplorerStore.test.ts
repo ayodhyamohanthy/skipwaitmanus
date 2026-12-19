@@ -8,7 +8,7 @@ import { JOBS_RESULTS_MAX_OFFSET, jobsResultsQuerySchema } from "../shared/jobsR
 import { createGazetteer, gazetteerSchema } from "./gazetteer";
 import { createJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
 import {
-  buildJobExplorerQueries, createJobExplorerStore, JobExplorerUnavailableError,
+  buildJobByIdQuery, buildJobExplorerQueries, createJobExplorerStore, JobExplorerUnavailableError,
   JOB_EXPLORER_FACET_CACHE_TTL_MS, JOB_EXPLORER_SNAPSHOT_CONFIG, type JobExplorerDatabase, type JobExplorerSnapshot,
 } from "./jobExplorerStore";
 
@@ -18,10 +18,10 @@ vi.mock("./db", async importOriginal => ({
 }));
 
 const now = new Date("2026-12-02T12:00:00.000Z");
-const postedParameters = [
-  "day", new Date("2026-12-01T12:00:00.000Z"), now,
-  "week", new Date("2026-11-25T12:00:00.000Z"), now,
-  "month", new Date("2026-11-02T12:00:00.000Z"), now,
+const postedCutoffs = [
+  new Date("2026-12-01T12:00:00.000Z"), now,
+  new Date("2026-11-25T12:00:00.000Z"), now,
+  new Date("2026-11-02T12:00:00.000Z"), now,
 ];
 const jobFunction = jobFunctionSchema.options[0];
 const pages: Array<[number, number, number | null]> = [[50, 500, 100], [450, 500, null], [JOBS_RESULTS_MAX_OFFSET, 1_000_100, null]];
@@ -53,22 +53,106 @@ const placeResolver: JobPlaceResolver = createJobPlaceResolver(createGazetteer(g
   ],
 })));
 
-function fixture(options: { total?: number; rows?: object[]; facets?: object[][]; present?: number[]; allPresent?: number[]; vocabulary?: object[]; pages?: number } = {}) {
+const DEFAULT_FACETS = () => [
+  [{ locations: '["London"]', workMode: "hybrid", count: "1200" }],
+  [{ slug: "acme", name: "Acme", count: "1250" }],
+  [{ value: "hybrid", count: 1300 }],
+  [{ value: "7", count: "1400" }], [{ value: jobFunction, count: 1500 }],
+  [{ value: "day", count: 1600 }, { value: "week", count: 1700 }, { value: "month", count: 1800 }],
+  [{ value: "full_time", count: 1900 }, { value: "contract", count: 1850 }],
+  [{ value: "posted", count: 2000 }],
+  [{ value: "verified", count: 2100 }],
+  [{ value: "Technology", count: 2200 }],
+] as object[][];
+
+function facetCount(rows: object[], key: string): number {
+  const found = rows.find(item => "value" in item && (item as { value?: unknown }).value === key) as { count?: unknown } | undefined;
+  return found ? Number(found.count) : 0;
+}
+
+/** The summary row the store's single scalar scan returns for these fixture facets. */
+function summaryRowFor(total: number, facets: object[][], filtered: ReadonlySet<string>) {
+  const posted = facets[5] ?? [];
+  const employment = facets[6] ?? [];
+  const workModes = facets[2] ?? [];
+  return {
+    total: String(total),
+    location_total: String(total),
+    posted_salary: filtered.has("postedSalary") ? null : facetCount(facets[7] ?? [], "posted"),
+    referrer_count: filtered.has("referrer") ? null : facetCount(facets[8] ?? [], "verified"),
+    posted_day: filtered.has("posted") ? null : facetCount(posted, "day"),
+    posted_week: filtered.has("posted") ? null : facetCount(posted, "week"),
+    posted_month: filtered.has("posted") ? null : facetCount(posted, "month"),
+    work_onsite: filtered.has("workModes") ? null : facetCount(workModes, "onsite"),
+    work_hybrid: filtered.has("workModes") ? null : facetCount(workModes, "hybrid"),
+    work_remote: filtered.has("workModes") ? null : facetCount(workModes, "remote"),
+    work_unknown: filtered.has("workModes") ? null : facetCount(workModes, "unknown"),
+    employment_full_time: filtered.has("employmentTypes") ? null : facetCount(employment, "full_time"),
+    employment_part_time: filtered.has("employmentTypes") ? null : facetCount(employment, "part_time"),
+    employment_contract: filtered.has("employmentTypes") ? null : facetCount(employment, "contract"),
+    employment_temporary: filtered.has("employmentTypes") ? null : facetCount(employment, "temporary"),
+    employment_internship: filtered.has("employmentTypes") ? null : facetCount(employment, "internship"),
+  };
+}
+
+/** The single UNION ALL detail read: levels, functions and every scalar facet whose own filter is set. */
+function unionRowsFor(facets: object[][], filtered: ReadonlySet<string>): object[] {
+  const rows: object[] = [];
+  const push = (facet: string, items: object[]) => {
+    for (const item of items) {
+      const { value, count } = item as { value: string; count: number | string };
+      rows.push({ facet, a: String(value), b: "", count });
+    }
+  };
+  push("levels", facets[3] ?? []);
+  push("functions", facets[4] ?? []);
+  if (filtered.has("workModes")) push("workModes", facets[2] ?? []);
+  if (filtered.has("employmentTypes")) push("employmentTypes", facets[6] ?? []);
+  if (filtered.has("posted")) push("posted", facets[5] ?? []);
+  if (filtered.has("postedSalary")) push("postedSalary", facets[7] ?? []);
+  if (filtered.has("referrer")) push("referrer", facets[8] ?? []);
+  return rows;
+}
+
+/** The five aggregate replies in execution order: summary, locations, companies, industries, facet union. */
+function aggregateReplies(total = 1, facets: object[][] = DEFAULT_FACETS(), filtered: ReadonlySet<string> = new Set()) {
+  return [
+    [[summaryRowFor(total, facets, filtered)], []],
+    [facets[0] ?? [], []],
+    [facets[1] ?? [], []],
+    [facets[9] ?? [], []],
+    [unionRowsFor(facets, filtered), []],
+  ];
+}
+
+function fixture(options: {
+  total?: number;
+  rows?: object[];
+  facets?: object[][];
+  present?: number[];
+  allPresent?: number[];
+  vocabulary?: object[];
+  pages?: number;
+  filtered?: string[];
+  summary?: object;
+  union?: object[];
+  locations?: object[];
+  companies?: object[];
+  industries?: object[];
+} = {}) {
+  const facets = options.facets ?? DEFAULT_FACETS();
+  const filtered = new Set(options.filtered ?? []);
+  const aggregates = aggregateReplies(options.total ?? 1, facets, filtered);
+  if (options.summary !== undefined) aggregates[0] = [[options.summary], []];
+  if (options.locations !== undefined) aggregates[1] = [options.locations, []];
+  if (options.companies !== undefined) aggregates[2] = [options.companies, []];
+  if (options.industries !== undefined) aggregates[3] = [options.industries, []];
+  if (options.union !== undefined) aggregates[4] = [options.union, []];
+  const pagesToReply = options.pages ?? 1;
   const replies: object[] = [
     ...(options.vocabulary ? [[options.vocabulary, []]] : []),
-    [[{ total: String(options.total ?? 1) }], []],
-    ...(options.facets ?? [
-      [{ locations: '["London"]', workMode: "hybrid", count: "1200" }],
-      [{ slug: "acme", name: "Acme", count: "1250" }],
-      [{ value: "hybrid", count: 1300 }],
-      [{ value: "7", count: "1400" }], [{ value: jobFunction, count: 1500 }],
-      [{ value: "day", count: 1600 }, { value: "week", count: 1700 }, { value: "month", count: 1800 }],
-      [{ value: "full_time", count: 1900 }, { value: "contract", count: 1850 }],
-      [{ value: "posted", count: 2000 }],
-      [{ value: "verified", count: 2100 }],
-      [{ value: "Technology", count: 2200 }],
-    ]).map(rows => [rows, []]),
-    ...Array.from({ length: options.pages ?? 1 }, () => [options.rows ?? [row()], []]),
+    ...aggregates,
+    ...Array.from({ length: pagesToReply }, () => [options.rows ?? [row()], []]),
   ];
   let index = 0;
   const execute = vi.fn(async (_statement: SQL): Promise<object> => {
@@ -85,9 +169,77 @@ function fixture(options: { total?: number; rows?: object[]; facets?: object[][]
 }
 
 describe("job explorer SQL plan", () => {
+  it("PERF-jobs-results-latency: a cold result read issues six statements, one summary scan for total and unfiltered scalar facets", () => {
+    const plan = buildJobExplorerQueries(query(), now);
+    const summary = render(plan.summary);
+    expect(summary.sql).toContain("COUNT(*) AS total");
+    expect(summary.sql).not.toContain("GROUP BY");
+    expect(summary.sql).not.toContain("UNION ALL");
+    // One CASE count per unfiltered scalar value, on one WHERE scan.
+    for (const window of ["day", "week", "month"]) expect(summary.sql).toContain(`COUNT(CASE WHEN`);
+    expect(summary.sql).toContain("AS `posted_day`");
+    expect(summary.sql).toContain("AS `posted_salary`");
+    expect(summary.sql).toContain("AS `referrer_count`");
+    for (const mode of ["onsite", "hybrid", "remote", "unknown"]) expect(summary.sql).toContain(`AS \`work_${mode}\``);
+    for (const type of ["full_time", "part_time", "contract", "temporary", "internship"]) expect(summary.sql).toContain(`AS \`employment_${type}\``);
+    expect(summary.sql.match(/FROM catalogJobs j/g)).toHaveLength(1);
+    // The union statement carries the small grouped facets and no filtered scalar facet when none is set.
+    const union = render(plan.facetUnion);
+    expect(union.sql).toContain("'levels' AS facet");
+    expect(union.sql).toContain("'functions' AS facet");
+    expect(union.sql).not.toContain("'workModes' AS facet");
+    expect(union.sql).not.toContain("'posted' AS facet");
+    expect(union.sql).not.toContain("'referrer' AS facet");
+    // The old twelve-statement plan's COUNT(DISTINCT j.id) is gone: every join is 1:1 on a primary key.
+    for (const statement of [plan.summary, plan.locations, plan.companies, plan.industries, plan.facetUnion]) {
+      expect(render(statement).sql).not.toContain("COUNT(DISTINCT");
+    }
+  });
+
+  it("PERF-jobs-results-latency: filtered scalar facets move to the one UNION ALL statement, keeping every facet disjunctive", () => {
+    const presentIds = new Set([42]);
+    const plan = buildJobExplorerQueries(query({
+      q: "engineer", location: "London", company: ["stripe", "openai"], workMode: "hybrid", level: 7,
+      function: jobFunction, posted: "week", employmentType: "full_time", postedSalary: "posted",
+      referrer: "verified", industry: "Technology",
+    }), now, sql`j.locations = ${"London"}`, presentIds);
+    const qParam = "+(engineer* developer* dev devops* \"dev ops\")";
+    const summary = render(plan.summary);
+    // Every filtered scalar column is NULL in the summary; its facet arrives from the union instead.
+    for (const column of ["posted_day", "posted_week", "posted_month", "posted_salary", "referrer_count", "work_onsite", "work_hybrid", "work_remote", "work_unknown", "employment_full_time", "employment_part_time", "employment_contract", "employment_temporary", "employment_internship"]) {
+      expect(summary.sql).toContain(`NULL AS \`${column}\``);
+    }
+    expect(summary.sql).toContain("j.workMode = ?");
+    expect(render(plan.locations).params).not.toContain("London");
+    expect(render(plan.companies).params).not.toContain("openai");
+    expect(render(plan.industries).params).not.toContain("Technology");
+
+    const union = render(plan.facetUnion);
+    for (const facet of ["levels", "functions", "workModes", "employmentTypes", "posted", "postedSalary", "referrer"]) {
+      expect(union.sql).toContain(`'${facet}' AS facet`);
+    }
+    // Every union branch keeps q; each facet removes only its own filter.
+    expect(union.sql.match(/MATCH\(j\.title\) AGAINST \(\? IN BOOLEAN MODE\)/g)?.length).toBeGreaterThanOrEqual(9);
+    expect(union.params).toContain(qParam);
+    const branchSql = (facet: string) => union.sql.split("UNION ALL").find(branch => branch.includes(`'${facet}' AS facet`)) ?? "";
+    // Each branch removes only its own filter's predicate and keeps the other nine.
+    expect(branchSql("workModes")).not.toContain("j.workMode = ?");
+    expect(branchSql("workModes")).toContain("j.level = ?");
+    expect(branchSql("levels")).not.toContain("j.level = ?");
+    expect(branchSql("levels")).toContain("j.workMode = ?");
+    expect(branchSql("levels")).toContain("j.employmentType = ?");
+    expect(branchSql("levels")).toContain("c.industry = ?");
+    expect(branchSql("employmentTypes")).not.toContain("j.employmentType = ?");
+    expect(branchSql("employmentTypes")).toContain("j.workMode = ?");
+    expect(union.sql.split("UNION ALL").filter(branch => branch.includes("'posted' AS facet"))).toHaveLength(3);
+    expect(branchSql("referrer").match(/c\.id IN \(/g)).toHaveLength(1);
+    expect(branchSql("referrer")).toContain("j.workMode = ?");
+    expect(union.sql).not.toMatch(/\bLIMIT\b/i);
+  });
+
   it("uses only open jobs at listed companies and verified sources bound to the same company", () => {
     const plan = buildJobExplorerQueries(query(), now);
-    for (const statement of [plan.total, ...Object.values(plan.facets), plan.page]) {
+    for (const statement of [plan.summary, plan.locations, plan.companies, plan.industries, plan.facetUnion, plan.page]) {
       const { sql, params } = render(statement);
       expect(sql).toContain("FROM catalogJobs j");
       expect(sql).toContain("c.id = j.companyId");
@@ -95,67 +247,50 @@ describe("job explorer SQL plan", () => {
       expect(sql).toContain("j.closedAt IS NULL");
       expect(sql).toContain("s.status = 'verified'");
       expect(sql).toContain("c.status = 'listed'");
-      expect(params).toEqual(statement === plan.page ? [50, 0] : statement === plan.facets.posted ? postedParameters : []);
+      expect(params).toEqual(statement === plan.page ? [50, 0] : statement === plan.summary ? [
+        ...postedCutoffs,
+        "onsite", "hybrid", "remote", "unknown",
+        "full_time", "part_time", "contract", "temporary", "internship",
+      ] : []);
       expect(sql).not.toMatch(/\b(?:INSERT|UPDATE|DELETE|NOW|FOR UPDATE)\b/i);
     }
   });
 
   it("parameterizes and escapes q across title, stored snippet, company and existing location search", () => {
     const q = "50%_\\' OR 1=1 --";
-    const statement = render(buildJobExplorerQueries(query({ q }), now).total);
+    const statement = render(buildJobExplorerQueries(query({ q }), now).summary);
     expect(statement.sql).not.toContain(q);
     for (const column of ["j.title", "j.snippet", "c.name", "j.locations"]) expect(statement.sql).toContain(`${column} LIKE ?`);
-    expect(statement.params).toEqual(Array(4).fill("%50\\%\\_\\\\' OR 1=1 --%"));
-  });
-
-  it("makes each of the ten facets disjunctive while preserving q and the other nine filters (JOBS-filters-more)", () => {
-    const presentIds = new Set([42]);
-    const plan = buildJobExplorerQueries(query({ q: "engineer", location: "London", company: ["stripe", "openai"], workMode: "hybrid", level: 7, function: jobFunction, posted: "week", employmentType: "full_time", postedSalary: "posted", referrer: "verified", industry: "Technology" }), now, sql`j.locations = ${"London"}`, presentIds);
-    const qParam = "+(engineer* dev*)";
-    for (const key of ["locations", "companies", "workModes", "levels", "functions", "posted", "employmentTypes", "postedSalary", "referrer", "industries"] as const) {
-      const statement = render(plan.facets[key]);
-      expect(statement.sql).toContain("MATCH(j.title) AGAINST (? IN BOOLEAN MODE)");
-      expect(statement.params).toContain(qParam);
-      expect(statement.sql).not.toMatch(/\bLIMIT\b/i);
-    }
-    // Each facet removes only its own filter: the other nine stay in its WHERE clause.
-    expect(render(plan.facets.locations).params).not.toContain("London");
-    expect(render(plan.facets.companies).params).not.toContain("openai");
-    expect(render(plan.facets.workModes).params).not.toContain("hybrid");
-    expect(render(plan.facets.levels).params).not.toContain(7);
-    expect(render(plan.facets.functions).params).not.toContain(jobFunction);
-    expect(render(plan.facets.posted).sql.match(/j\.publishedAt >= \?/g)).toHaveLength(3);
-    expect(render(plan.facets.employmentTypes).params).not.toContain("full_time");
-    expect(render(plan.facets.industries).params).not.toContain("Technology");
-    // Literal conditions (posted salary, presence) appear once in their own facet: own filter removed, count added.
-    expect(render(plan.facets.postedSalary).sql.match(/salaryMin IS NOT NULL/g)).toHaveLength(1);
-    expect(render(plan.facets.referrer).sql.match(/c\.id IN \(/g)).toHaveLength(1);
-    expect(render(plan.total).params).toEqual([qParam, "London", "stripe", "openai", "hybrid", 7, jobFunction, new Date("2026-11-25T12:00:00.000Z"), now, "full_time", 42, "Technology"]);
+    expect(statement.params).toEqual(expect.arrayContaining(Array(4).fill("%50\\%\\_\\\\' OR 1=1 --%")));
   });
 
   it("filters employment type, posted salary, the presence verdict and directory industry (JOBS-filters-more)", () => {
     const presentIds = new Set([11, 22]);
-    const total = render(buildJobExplorerQueries(query({ employmentType: "contract", postedSalary: "posted", referrer: "verified", industry: "Technology" }), now, undefined, presentIds).total);
-    expect(total.sql).toContain("j.employmentType = ?");
-    expect(total.sql).toContain("(j.salaryMin IS NOT NULL OR j.salaryMax IS NOT NULL)");
-    expect(total.sql).toContain("c.id IN (?, ?)");
-    expect(total.sql).toContain("c.industry = ?");
-    expect(total.params).toEqual(["contract", 11, 22, "Technology"]);
+    const summary = render(buildJobExplorerQueries(query({ employmentType: "contract", postedSalary: "posted", referrer: "verified", industry: "Technology" }), now, undefined, presentIds).summary);
+    expect(summary.sql).toContain("j.employmentType = ?");
+    expect(summary.sql).toContain("(j.salaryMin IS NOT NULL OR j.salaryMax IS NOT NULL)");
+    expect(summary.sql).toContain("c.id IN (?, ?)");
+    expect(summary.sql).toContain("c.industry = ?");
+    expect(summary.params).toEqual(expect.arrayContaining(["contract", 11, 22, "Technology"]));
 
     // No present company means the verified-referrer filter matches nothing, never every job.
-    const none = render(buildJobExplorerQueries(query({ referrer: "verified" }), now).total);
+    const none = render(buildJobExplorerQueries(query({ referrer: "verified" }), now).summary);
     expect(none.sql).toContain("FALSE");
-    expect(none.params).toEqual([]);
+    expect(none.sql).toContain("NULL AS `referrer_count`");
   });
 
   it("counts only stated employment types and non-empty industries, with posted-salary and presence counts (JOBS-filters-more)", () => {
     const plan = buildJobExplorerQueries(query(), now, undefined, new Set([42]));
-    expect(render(plan.facets.employmentTypes).sql).toContain("j.employmentType IS NOT NULL AND j.employmentType <> 'unknown'");
-    expect(render(plan.facets.industries).sql).toContain("c.industry <> ''");
-    expect(render(plan.facets.industries).sql).toContain("GROUP BY c.industry ORDER BY count DESC, c.industry ASC");
-    expect(render(plan.facets.postedSalary).sql).toContain("'posted' AS value");
-    expect(render(plan.facets.referrer).sql).toContain("'verified' AS value");
-    expect(render(plan.facets.referrer).params).toContain(42);
+    const summary = render(plan.summary);
+    // Only the five stated employment types get a CASE column; the unknown marker has none.
+    for (const type of ["full_time", "part_time", "contract", "temporary", "internship"]) {
+      expect(summary.sql).toContain(`AS \`employment_${type}\``);
+    }
+    expect(summary.sql).not.toContain("employment_unknown");
+    expect(summary.sql).toContain("j.salaryMin IS NOT NULL OR j.salaryMax IS NOT NULL");
+    expect(summary.params).toContain(42);
+    expect(render(plan.industries).sql).toContain("c.industry <> ''");
+    expect(render(plan.industries).sql).toContain("GROUP BY c.industry ORDER BY count DESC, c.industry ASC");
   });
 
   it("orders relevant sort by exact title, title prefix, phrase, word-group match, then newest (JOBS-filters-company-sort, D-503)", () => {
@@ -173,10 +308,40 @@ describe("job explorer SQL plan", () => {
     expect(relevantBlankQuery.sql).toContain("ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
   });
 
+  it("JOBS-newest-first (D-611): a query naming a company matches its own jobs and keeps them first", () => {
+    const newest = render(buildJobExplorerQueries(query({ q: "Stripe" }), now).page);
+    expect(newest.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
+    expect(newest.params).toContain("stripe%");
+
+    const summary = render(buildJobExplorerQueries(query({ q: "Stripe" }), now).summary);
+    expect(summary.sql).toContain("OR LOWER(c.name) LIKE ?");
+    expect(summary.params).toContain("stripe%");
+
+    const relevant = render(buildJobExplorerQueries(query({ q: "stripe", sort: "relevant" }), now).page);
+    expect(relevant.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, (LOWER(j.title) = ?) DESC");
+    expect(relevant.params).toContain("stripe%");
+
+    const shortExact = render(buildJobExplorerQueries(query({ q: "3M" }), now).summary);
+    expect(shortExact.sql).toContain("OR LOWER(TRIM(c.name)) = ?");
+    expect(shortExact.params).toContain("3m");
+
+    const titleQuery = render(buildJobExplorerQueries(query({ q: "frontend developer" }), now).summary);
+    expect(titleQuery.sql).not.toContain("LOWER(c.name) LIKE ?");
+    expect(titleQuery.sql).not.toContain("LOWER(TRIM(c.name)) = ?");
+
+    const mixedPlan = buildJobExplorerQueries(query({ q: "Stripe frontend engineer" }), now);
+    const mixedPage = render(mixedPlan.page);
+    expect(mixedPage.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, j.publishedAt IS NULL ASC");
+    expect(mixedPage.params).toContain("%stripe%");
+    const mixedSummary = render(mixedPlan.summary);
+    expect(mixedSummary.sql).toContain("REGEXP_LIKE");
+    expect(mixedSummary.params.some(value => typeof value === "string" && value.toLowerCase().includes("stripe"))).toBe(true);
+  });
+
   it("JOBS-search-scale (section 4.4): indexed title queries use FULLTEXT MATCH AGAINST in boolean mode, phrase matches first", () => {
-    const fe = render(buildJobExplorerQueries(query({ q: "frontend developer" }), now).total);
+    const fe = render(buildJobExplorerQueries(query({ q: "frontend developer" }), now).summary);
     expect(fe.sql).toContain("MATCH(j.title) AGAINST (? IN BOOLEAN MODE)");
-    expect(fe.params).toEqual(['+(frontend* "front end") +(engineer* dev*)']);
+    expect(fe.params).toContain('+(frontend* "front end") +(developer* engineer* dev devops* "dev ops")');
     expect(fe.params).not.toContain("%frontend%");
 
     const relevant = render(buildJobExplorerQueries(query({ q: "frontend developer", sort: "relevant" }), now).page);
@@ -185,7 +350,7 @@ describe("job explorer SQL plan", () => {
   });
 
   it("P0-title-search (D-500): short-word and stopword queries keep the bounded AND-of-OR title LIKE reading as the fallback", () => {
-    const shortWord = render(buildJobExplorerQueries(query({ q: "sr frontend developer" }), now).total);
+    const shortWord = render(buildJobExplorerQueries(query({ q: "sr frontend developer" }), now).summary);
     expect(shortWord.sql).not.toContain("MATCH(j.title)");
     expect(shortWord.sql).toContain("AND");
     expect(shortWord.params).toContain("%frontend%");
@@ -193,37 +358,56 @@ describe("job explorer SQL plan", () => {
     expect(shortWord.params).toContain("%engineer%");
     expect(shortWord.params).toContain("%developer%");
 
-    const sde = render(buildJobExplorerQueries(query({ q: "sde 2" }), now).total);
+    const sde = render(buildJobExplorerQueries(query({ q: "sde 2" }), now).summary);
     expect(sde.params).toContain("%software engineer%");
     expect(sde.params).toContain("%software development engineer%");
     expect(sde.params).toContain("%ii%");
 
-    const srPm = render(buildJobExplorerQueries(query({ q: "sr product manager" }), now).total);
+    const srPm = render(buildJobExplorerQueries(query({ q: "sr product manager" }), now).summary);
     expect(srPm.params).toContain("%senior%");
     expect(srPm.params).toContain("%pm%");
 
-    const stopword = render(buildJobExplorerQueries(query({ q: "manager with people" }), now).total);
+    const stopword = render(buildJobExplorerQueries(query({ q: "manager with people" }), now).summary);
     expect(stopword.sql).not.toContain("MATCH(j.title)");
     expect(stopword.params).toContain("%manager%");
     expect(stopword.params).toContain("%people%");
   });
 
-
   it.each([["day", "2026-12-01"], ["week", "2026-11-25"], ["month", "2026-11-02"]])("uses app-clock rolling %s dates, excluding null and future dates", (posted, day) => {
     const plan = buildJobExplorerQueries(query({ posted }), now);
-    const total = render(plan.total);
-    expect(total.sql).toContain("j.publishedAt IS NOT NULL");
-    expect(total.sql).toContain("j.publishedAt >= ? AND j.publishedAt <= ?");
-    expect(total.params).toEqual([new Date(`${day}T12:00:00.000Z`), now]);
-    expect(render(plan.facets.posted).params).toEqual(postedParameters);
+    const summary = render(plan.summary);
+    expect(summary.sql).toContain("j.publishedAt IS NOT NULL");
+    expect(summary.sql).toContain("j.publishedAt >= ? AND j.publishedAt <= ?");
+    expect(summary.params).toEqual([
+      "onsite", "hybrid", "remote", "unknown",
+      "full_time", "part_time", "contract", "temporary", "internship",
+      new Date(`${day}T12:00:00.000Z`), now,
+    ]);
+    // The posted facet branches keep the same read as the filtered total, on the union read.
+    const cutoffForWindow = new Date(`${day}T12:00:00.000Z`);
+    expect(render(plan.facetUnion).params).toEqual([
+      cutoffForWindow, now, cutoffForWindow, now, ...postedCutoffs,
+    ]);
   });
 
   it("aggregates the full catalog before a bounded 50-job page with stable null-last sorting", () => {
     const plan = buildJobExplorerQueries(query({ offset: 350 }), now);
-    for (const statement of [plan.total, ...Object.values(plan.facets)]) expect(render(statement).sql).not.toMatch(/\bLIMIT\b/i);
+    for (const statement of [plan.summary, plan.locations, plan.companies, plan.industries, plan.facetUnion]) {
+      expect(render(statement).sql).not.toMatch(/\bLIMIT\b/i);
+    }
     expect(render(plan.page).sql).toContain("ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
     expect(render(plan.page).params).toEqual([50, 350]);
     expect(render(plan.page).sql).not.toMatch(/SELECT\s+(?:j\.)?\*/i);
+  });
+
+  it("PERF-jobs-results-latency: the job endpoint reads one eligible row by id without the search predicate", () => {
+    const statement = render(buildJobByIdQuery(42));
+    expect(statement.sql).toContain("j.id = ?");
+    expect(statement.params).toEqual([42]);
+    expect(statement.sql).toContain("j.closedAt IS NULL");
+    expect(statement.sql).toContain("s.status = 'verified'");
+    expect(statement.sql).toContain("c.status = 'listed'");
+    expect(statement.sql).not.toMatch(/MATCH\(|LIKE|GROUP BY|JOIN \(/i);
   });
 });
 
@@ -247,9 +431,22 @@ describe("job explorer store", () => {
     expect(result.jobs[1]?.publishedAt).toBeNull();
     expect(result.nextOffset).toBeNull();
     expect(test.readSnapshot).toHaveBeenCalledTimes(1);
-    expect(test.execute).toHaveBeenCalledTimes(12);
+    expect(test.execute).toHaveBeenCalledTimes(6);
     expect(test.presentCompanyIds).toHaveBeenCalledExactlyOnceWith([42]);
     expect(test.presentCompanyIdsAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("PERF-jobs-results-latency: filtered scalar facets come from the single union read and their summary columns stay NULL", async () => {
+    const test = fixture({ total: 7, filtered: ["workModes", "employmentTypes", "posted", "postedSalary", "referrer"] });
+    const result = await test.store.results(query({ workMode: "hybrid", employmentType: "full_time", posted: "week", postedSalary: "posted", referrer: "verified" }));
+    expect(test.execute).toHaveBeenCalledTimes(6);
+    expect(result.facets.workModes).toEqual({ hybrid: 1300 });
+    expect(result.facets.employmentTypes).toEqual({ full_time: 1900, contract: 1850 });
+    expect(result.facets.posted).toEqual({ day: 1600, week: 1700, month: 1800 });
+    expect(result.facets.postedSalary).toEqual({ posted: 2000 });
+    expect(result.facets.referrer).toEqual({ verified: 2100 });
+    expect(result.facets.levels).toEqual({ "7": 1400 });
+    expect(result.facets.functions).toEqual({ [jobFunction]: 1500 });
   });
 
   it("maps unstated employment type and salary to null instead of inventing values (JOBS-filters-more)", async () => {
@@ -261,19 +458,21 @@ describe("job explorer store", () => {
   });
 
   it("FIRSTVISIT-location-facets: reads each distinct location list once and offers one option per place", () => {
-    const statement = render(buildJobExplorerQueries(query(), now).facets.locations).sql;
+    const statement = render(buildJobExplorerQueries(query(), now).locations).sql;
     expect(statement).toContain("ANY_VALUE(j.locations) AS locations");
     expect(statement).toContain("GROUP BY SHA2(j.locations, 256), j.workMode");
     expect(statement).not.toContain("JSON_TABLE");
   });
 
   it("FIRSTVISIT-location-facets: groups spellings of one place, counts each job once and drops placeholders", async () => {
-    const test = fixture({ facets: [[
-      { locations: '["Dublin, IE"]', workMode: "onsite", count: 3 },
-      { locations: '["Dublin, Ireland","LOCATION"]', workMode: "hybrid", count: "2" },
-      { locations: '["LOCATION"]', workMode: "onsite", count: 4 },
-      { locations: '["Bengaluru","Bangalore, India"]', workMode: "remote", count: 5 },
-    ], [], [], [], [], [], [], [], [], []] });
+    const test = fixture({
+      locations: [
+        { locations: '["Dublin, IE"]', workMode: "onsite", count: 3 },
+        { locations: '["Dublin, Ireland","LOCATION"]', workMode: "hybrid", count: "2" },
+        { locations: '["LOCATION"]', workMode: "onsite", count: 4 },
+        { locations: '["Bengaluru","Bangalore, India"]', workMode: "remote", count: 5 },
+      ],
+    });
     const { locations } = (await test.store.results(query())).facets;
     expect(Object.keys(locations).some(label => /location/i.test(label))).toBe(false);
     const dublin = Object.entries(locations).filter(([label]) => label.startsWith("Dublin"));
@@ -286,7 +485,15 @@ describe("job explorer store", () => {
   it("uses none when no joined verified referrer exists and permits a genuine empty catalog", async () => {
     expect((await fixture().store.results(query())).jobs[0]?.referrerPresence).toBe("none");
     const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], [], [], [], [], []] });
-    expect(await empty.store.results(query())).toEqual({ jobs: [], total: 0, facets: { locations: {}, companies: [], workModes: {}, levels: {}, functions: {}, posted: {}, employmentTypes: {}, postedSalary: {}, referrer: {}, industries: {} }, nextOffset: null });
+    expect(await empty.store.results(query())).toEqual({
+      jobs: [], total: 0,
+      facets: {
+        locations: {}, companies: [], workModes: {}, levels: {}, functions: {},
+        posted: { day: 0, week: 0, month: 0 }, employmentTypes: {},
+        postedSalary: { posted: 0 }, referrer: { verified: 0 }, industries: {},
+      },
+      nextOffset: null,
+    });
     expect(empty.presentCompanyIds).not.toHaveBeenCalled();
   });
 
@@ -298,9 +505,50 @@ describe("job explorer store", () => {
     const statements = test.execute.mock.calls.map(([statement]) => render(statement));
     expect(statements[0]?.sql).toContain("SELECT DISTINCT j.locations");
     expect(statements[0]?.sql).not.toContain("LIMIT");
-    expect(statements[1]?.params).toEqual(["hybrid", '["Bengaluru"]']);
+    expect(statements[1]?.params).toEqual(expect.arrayContaining(["hybrid", '["Bengaluru"]']));
     expect(statements.at(-1)?.params).toEqual(["hybrid", '["Bengaluru"]', 50, 0]);
     expect(test.readSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it("D-441: ranks jobs in the chosen place first without filtering the rest out", async () => {
+    const test = fixture({ vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }], rows: [{ ...row(), locations: '["Bengaluru"]' }] });
+    const result = await test.store.results(query({ q: "engineer", loc: "Karnataka" }));
+    expect(result.total).toBe(1);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("SELECT DISTINCT j.locations");
+    const page = statements.at(-1);
+    expect(page?.sql).toContain("ORDER BY CASE WHEN");
+    expect(page?.sql).toContain("THEN 0 ELSE 1 END");
+    // The place is an ordering key only: the page WHERE keeps every eligible job.
+    expect(page?.sql.split("ORDER BY")[0]).not.toContain("j.locations IN");
+    expect(page?.params).toEqual(expect.arrayContaining(["hybrid", '["Bengaluru"]']));
+  });
+
+  it("D-441/D-728: with loc, returns the location-matched count and per-job locationMatch without filtering the page", async () => {
+    const test = fixture({
+      total: 2,
+      vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }, { locations: '["London"]', workMode: "hybrid" }],
+      rows: [
+        { ...row(1), locations: '["Bengaluru"]', locationMatch: 1 },
+        { ...row(2), locations: '["London"]', locationMatch: 0 },
+      ],
+      summary: { ...summaryRowFor(2, DEFAULT_FACETS(), new Set()), location_total: 1 },
+    });
+    const result = await test.store.results(query({ q: "engineer", loc: "Karnataka" }));
+    expect(result.total).toBe(2);
+    expect(result.locationTotal).toBe(1);
+    expect(result.jobs.map(job => job.locationMatch)).toEqual([true, false]);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[1]?.sql).toContain("AS `location_total`");
+    const page = statements.at(-1);
+    expect(page?.sql).toContain("AS locationMatch");
+    expect(page?.sql.split("ORDER BY")[0]).not.toContain("j.locations IN");
+  });
+
+  it("D-441/D-728: without loc, omits locationTotal and locationMatch", async () => {
+    const result = await fixture().store.results(query({ q: "engineer" }));
+    expect(result.locationTotal).toBeUndefined();
+    expect(result.jobs[0]?.locationMatch).toBeUndefined();
   });
 
   it.each(pages)("computes nextOffset at offset %i without a 200-candidate cap", async (offset, total, expected) => {
@@ -330,17 +578,40 @@ describe("job explorer store", () => {
     { rows: [{ ...row(), salaryCurrency: "usd" }] },
     { rows: [{ ...row(), salaryPeriod: "week" }] },
     { rows: [{ ...row(), salaryMin: -5 }] },
-    { facets: [[{ locations: '["London"]', workMode: "hybrid", count: "NaN" }], [], [], [], [], [], [], [], [], []] },
-    { facets: [[{ locations: "broken-json", workMode: "hybrid", count: 1 }], [], [], [], [], [], [], [], [], []] },
-    { facets: [[{ value: "London", count: 1 }], [], [], [], [], [], [], [], [], []] },
-    { facets: [[], [{ slug: "acme", name: "Acme", count: "NaN" }], [], [], [], [], [], [], [], []] },
-    { facets: [[], [], [{ value: "flying", count: 1 }], [], [], [], [], [], [], []] },
-    { facets: [[], [], [], [], [], [], [{ value: "unknown", count: 1 }], [], [], []] },
-    { facets: [[], [], [], [], [], [], [], [{ value: "other", count: 1 }], [], []] },
-    { facets: [[], [], [], [], [], [], [], [], [{ value: "present", count: 1 }], []] },
-    { facets: [[], [], [], [], [], [], [], [], [], [{ value: "", count: 1 }]] },
+    { summary: { ...summaryRowFor(1, DEFAULT_FACETS(), new Set()), total: "NaN" } },
+    { summary: { ...summaryRowFor(1, DEFAULT_FACETS(), new Set()), posted_day: "NaN" } },
+    { summary: { ...summaryRowFor(1, DEFAULT_FACETS(), new Set()), work_hybrid: null } },
+    { locations: [{ locations: '["London"]', workMode: "hybrid", count: "NaN" }] },
+    { locations: [{ locations: "broken-json", workMode: "hybrid", count: 1 }] },
+    { locations: [{ value: "London", count: 1 }] },
+    { companies: [{ slug: "acme", name: "Acme", count: "NaN" }] },
+    { union: [{ facet: "workModes", a: "flying", b: "", count: 1 }] },
+    { union: [{ facet: "levels", a: "7", b: "unexpected", count: 1 }] },
+    { union: [{ facet: "levels", a: "7", b: "", count: 1 }, { facet: "levels", a: "7", b: "", count: 2 }] },
+    { union: [{ facet: "levels", a: "7", b: "", count: "NaN" }] },
+    { industries: [{ value: "", count: 1 }] },
   ])("rejects malformed or unsafe persisted output rather than hiding it as zero jobs", async options => {
     await expect(fixture(options).store.results(query())).rejects.toThrow();
+  });
+
+  it.each([
+    { filtered: ["posted"] },
+    { filtered: ["referrer"] },
+    { filtered: ["postedSalary"] },
+  ])("rejects a missing or incomplete filtered union facet ($filtered)", async ({ filtered }) => {
+    const filteredSet = new Set(filtered);
+    const test = fixture({
+      filtered,
+      summary: summaryRowFor(1, DEFAULT_FACETS(), filteredSet),
+      union: unionRowsFor(DEFAULT_FACETS(), filteredSet).filter(row => !filteredSet.has((row as { facet: string }).facet)),
+    });
+    const queryInput: Record<string, string> = {};
+    if (filtered.includes("workModes")) queryInput.workMode = "hybrid";
+    if (filtered.includes("posted")) queryInput.posted = "week";
+    if (filtered.includes("referrer")) queryInput.referrer = "verified";
+    if (filtered.includes("employmentTypes")) queryInput.employmentType = "full_time";
+    if (filtered.includes("postedSalary")) queryInput.postedSalary = "posted";
+    await expect(test.store.results(query(queryInput))).rejects.toThrow();
   });
 
   it("propagates query failures and validates inputs before opening a snapshot", async () => {
@@ -373,7 +644,7 @@ describe("job explorer store", () => {
     }
   });
 
-  it("passes the snapshot configuration to the existing DB connection and executes all twelve reads there", async () => {
+  it("passes the snapshot configuration to the existing DB connection and executes all six reads there", async () => {
     const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], [], [], [], [], []] });
     const transaction = vi.fn(async <T>(read: (tx: object) => Promise<T>) => read({
       execute: empty.execute,
@@ -383,7 +654,7 @@ describe("job explorer store", () => {
     connection.getDb.mockResolvedValue({ transaction });
     await expect(createJobExplorerStore({ now: () => now, places: async () => placeResolver }).results(query())).resolves.toMatchObject({ total: 0, jobs: [] });
     expect(transaction).toHaveBeenCalledExactlyOnceWith(expect.any(Function), JOB_EXPLORER_SNAPSHOT_CONFIG);
-    expect(empty.execute).toHaveBeenCalledTimes(12);
+    expect(empty.execute).toHaveBeenCalledTimes(6);
     connection.getDb.mockResolvedValue(null);
     await expect(createJobExplorerStore().results(query())).rejects.toBeInstanceOf(JobExplorerUnavailableError);
   });
@@ -400,20 +671,9 @@ describe("job explorer store", () => {
 
   it("caches each normalized query's total and facets for 60 s while the page stays fresh (JOBS-search-scale section 4.4)", async () => {
     const pageReply = [[row(1)], []];
-    const aggregates = [
-      [[{ total: "321" }], []],
-      [[{ locations: '["London"]', workMode: "hybrid", count: "120" }], []],
-      [[{ slug: "acme", name: "Acme", count: "125" }], []],
-      [[{ value: "hybrid", count: 130 }], []],
-      [[{ value: "7", count: "140" }], []],
-      [[{ value: jobFunction, count: 150 }], []],
-      [[{ value: "day", count: 160 }, { value: "week", count: 170 }, { value: "month", count: 180 }], []],
-      [[{ value: "full_time", count: 190 }], []],
-      [[{ value: "posted", count: 200 }], []],
-      [[{ value: "verified", count: 210 }], []],
-      [[{ value: "Technology", count: 220 }], []],
-    ];
-    const replies = [...aggregates, pageReply, pageReply, ...aggregates, pageReply, ...aggregates, pageReply];
+    const unfiltered = aggregateReplies(321);
+    const filteredReplies = aggregateReplies(321, DEFAULT_FACETS(), new Set(["employmentTypes"]));
+    const replies = [...unfiltered, pageReply, pageReply, ...filteredReplies, pageReply, ...unfiltered, pageReply];
     let next = 0;
     const execute = vi.fn(async (_statement: SQL): Promise<object> => {
       const reply = replies[next++];
@@ -427,41 +687,57 @@ describe("job explorer store", () => {
     const store = createJobExplorerStore({ database: async () => database, now: () => new Date(clock.at), places: async () => placeResolver });
 
     const first = await store.results(query({ q: "engineer" }));
-    expect(execute).toHaveBeenCalledTimes(12);
+    expect(execute).toHaveBeenCalledTimes(6);
     expect(first.total).toBe(321);
 
     // Same normalized query at another sort/offset: aggregates come from cache, the page is read fresh.
     const second = await store.results(query({ q: "engineer", sort: "relevant", offset: 50 }));
-    expect(execute).toHaveBeenCalledTimes(13);
+    expect(execute).toHaveBeenCalledTimes(7);
     expect(second.total).toBe(first.total);
     expect(second.facets).toEqual(first.facets);
-    expect(render(execute.mock.calls[12]![0] as SQL).sql).toContain("LIMIT ? OFFSET ?");
+    expect(render(execute.mock.calls[6]![0] as SQL).sql).toContain("LIMIT ? OFFSET ?");
 
     // A new filter (employment type) is a different normalized query: its aggregates are read again.
     const filtered = await store.results(query({ q: "engineer", employmentType: "full_time" }));
     expect(filtered.total).toBe(321);
-    expect(execute).toHaveBeenCalledTimes(25);
+    expect(execute).toHaveBeenCalledTimes(13);
 
     // After 60 s the same query reads the aggregates again.
     clock.at += JOB_EXPLORER_FACET_CACHE_TTL_MS;
     const refreshed = await store.results(query({ q: "engineer" }));
-    expect(execute).toHaveBeenCalledTimes(37);
+    expect(execute).toHaveBeenCalledTimes(19);
     expect(refreshed.total).toBe(321);
   });
 
   it("keeps the cached presence set for a referrer-filtered page so total, facets and page agree", async () => {
-    const test = fixture({ total: 1, rows: [row()], allPresent: [42], pages: 2 });
+    const test = fixture({ total: 1, rows: [row()], allPresent: [42], pages: 2, filtered: ["referrer"] });
     const filtered = query({ referrer: "verified" });
     const first = await test.store.results(filtered);
     expect(first.total).toBe(1);
     expect(test.presentCompanyIdsAll).toHaveBeenCalledTimes(1);
-    expect(test.execute).toHaveBeenCalledTimes(12);
-    const firstPage = render(test.execute.mock.calls[11]![0] as SQL);
+    expect(test.execute).toHaveBeenCalledTimes(6);
+    const firstPage = render(test.execute.mock.calls[5]![0] as SQL);
     expect(firstPage.params).toEqual([42, 50, 0]);
     const second = await test.store.results(filtered);
     expect(second.total).toBe(1);
     expect(test.presentCompanyIdsAll).toHaveBeenCalledTimes(1);
-    expect(test.execute).toHaveBeenCalledTimes(13);
-    expect(render(test.execute.mock.calls[12]![0] as SQL).params).toEqual([42, 50, 0]);
+    expect(test.execute).toHaveBeenCalledTimes(7);
+    expect(render(test.execute.mock.calls[6]![0] as SQL).params).toEqual([42, 50, 0]);
+  });
+
+  it("PERF-jobs-results-latency: the job endpoint reads one row with the minimal predicate and its presence once", async () => {
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => [[row()], []]);
+    const presentCompanyIds = vi.fn(async (_ids: readonly number[]): Promise<ReadonlySet<number>> => new Set([42]));
+    const snapshot: JobExplorerSnapshot = { execute, presentCompanyIds, presentCompanyIdsAll: vi.fn(async () => new Set<number>()) };
+    const database: JobExplorerDatabase = { readSnapshot: read => read(snapshot) };
+    const store = createJobExplorerStore({ database: async () => database });
+    const job = await store.job(1);
+    expect(job).toMatchObject({ id: 1, referrerPresence: "present" });
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(presentCompanyIds).toHaveBeenCalledExactlyOnceWith([42]);
+    const statement = render(execute.mock.calls[0]![0] as SQL);
+    expect(statement.sql).toContain("j.id = ?");
+    expect(statement.params).toEqual([1]);
+    expect(statement.sql).not.toMatch(/MATCH\(|LIKE/);
   });
 });

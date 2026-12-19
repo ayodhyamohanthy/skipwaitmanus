@@ -272,6 +272,46 @@ Unchanged by this step: the pre-HTTP `plan`/`recurring` refusal, hosted funding/
 buyer recurring mandate/consent proof, TEST lifecycle proof, switches, schema, prices and terms. The row
 remains incomplete provider acceptance on fresh carrier `agent/queue/group-provider-refund-complete` (D-373 (6)).
 
+### December 17 payment source and recurring mandate evidence reader (Claude Code · 4b2b)
+
+Added to `server/groupPlanProvider.ts` and its tests:
+
+- `retrieveGroupPaymentSource(credentials, paymentSourceId)` reads `GET /payment_sources/{id}` and projects only
+  the documented payment-source facts: id, customer id, type, status (`valid`/`expiring`/`expired`/`invalid`/
+  `pending_verification`), gateway and gateway account id, creation/update times, resource version, a card
+  summary (last four digits, issuer identification number, brand, funding type, expiry month/year — never the
+  cardholder name, email, address or masked number) and each recurring mandate (`id` up to 250 characters,
+  `subscription_id` and `created_at`). The source id is validated before HTTP (max 40 characters) and the
+  returned id must match it; unrelated provider fields and PII are stripped. A deleted source answers
+  `not_found` (404), never a usable source. A non-card source (`direct_debit`) returns `card: null` and no
+  mandates when the provider returns none; missing card facts stay null and are never invented.
+  The reader charges nothing, creates no mandate and proves no allocation, grant or consent by itself: the
+  caller must match the source's customer and each mandate's `subscriptionId` to its stored buyer, order and
+  component before changing an allocation or grant, and a mandate's presence alone is not payment or consent.
+
+Sources checked 2026-12-17: [payment source object](https://apidocs.chargebee.com/docs/api/payment_sources/payment-source-object.md),
+[retrieve a payment source](https://apidocs.chargebee.com/docs/api/payment_sources/retrieve-a-payment-source.md)
+(`GET /api/v2/payment_sources/{cust-payment-source-id}`), and the official
+[Chargebee OpenAPI specification](https://github.com/chargebee/openapi) (`spec/chargebee_api_v2_pc_v2_spec.json`:
+`PaymentSource.mandates` — `id`, `subscription_id`, `created_at` — and `card.funding_type`/`expiry_month`/`expiry_year`).
+The payment source object documents `mandates` as "Mandate details associated with the payment source", where
+`subscription_id` is the mapping between the payment source and the subscription; the documentation establishes
+no paid-term, reservation or renewal guarantee from a mandate alone.
+
+Fresh verification on the composed candidate, 2026-12-17:
+
+- New reader cases written red first: 37 failed with `retrieveGroupPaymentSource is not a function` (162 passed);
+  after implementation `LANG=en_US.UTF-8 pnpm vitest run server/groupPlanProvider.test.ts --maxWorkers=1`:
+  1 file, 199 tests passed, 0 failed (provider file 199).
+- Focused suites: `LANG=en_US.UTF-8 pnpm vitest run server/groupPlanProvider.test.ts
+  server/groupPlanProviderEvents.test.ts server/bandedCheckoutProvider.test.ts shared/groupPlan.test.ts
+  shared/groupPlanStates.test.ts --maxWorkers=2`: 5 files, 452 tests passed, 0 failed.
+- `pnpm check`: exit 0; design-token audit, migration lint and deploy-trigger guard: exit 0.
+
+Unchanged by this step: the pre-HTTP `plan`/`recurring` refusal, hosted funding/reservation/claim-start-term
+mapping, buyer recurring consent proof, TEST lifecycle proof, switches, schema, prices and terms. The row
+remains incomplete provider acceptance on `agent/queue/group-provider-refund-complete`.
+
 ## 5. Not claimed
 
 - No TEST-site or live provider call was made by this row. The tests stub `fetch`.

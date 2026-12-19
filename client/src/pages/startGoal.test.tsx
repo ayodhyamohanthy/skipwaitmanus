@@ -10,15 +10,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Onboarding from "./Onboarding";
 import { saveReferralDraft, clearReferralDraft, readReferralDraft } from "@/lib/pwaContinuity";
-import { TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
+import { normalizeTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 
-const { authState, flags, go } = vi.hoisted(() => ({
+const { authState, go } = vi.hoisted(() => ({
   authState: { isSignedIn: true },
-  flags: { start: true, asked: [] as string[] },
   go: vi.fn(),
 }));
-
-vi.mock("@/lib/goalSurfaces", () => ({ goalSurfaceOn: (id: string) => { flags.asked.push(id); return flags.start; } }));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: authState.isSignedIn, getToken: vi.fn().mockResolvedValue("t"), openSignIn: vi.fn() }),
   useUser: () => ({ user: { id: "u1" } }),
@@ -46,7 +43,7 @@ function typeUrl(value: string) {
 }
 
 beforeEach(() => {
-  authState.isSignedIn = true; flags.start = true; flags.asked = []; go.mockClear();
+  authState.isSignedIn = true; go.mockClear();
   window.history.replaceState({}, "", "/start");
   clearReferralDraft();
   localStorage.removeItem("bridge-target-url");
@@ -120,6 +117,30 @@ describe("goal start", () => {
     expect(go).toHaveBeenCalledWith("/request");
   });
 
+  it("offers a hosted link's tenant as a prefilled suggestion and confirms it in one tap (BUG-3329)", async () => {
+    const workday = "https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite/job/Senior-Engineer_JR1";
+    const canonical = normalizeTargetRoleUrl(workday);
+    stubFetch((url) => {
+      if (url.includes("/api/job-link/preview")) return {
+        canonicalUrl: canonical, status: "unreachable", employerConfidence: "unreachable", fetched: false,
+        reason: "We couldn't read this link", recoveryAction: "Choose the company that posted it.",
+        companySuggestion: { name: "NVIDIA", domain: "nvidia.com" },
+      };
+      return {};
+    });
+    render(<Onboarding />);
+    typeUrl(workday);
+    expect(await screen.findByText(/We couldn't read this link\. Is this NVIDIA\?/)).toBeTruthy();
+    const domain = screen.getByLabelText(/Company domain/i) as HTMLInputElement;
+    expect(domain.value).toBe("nvidia.com");
+    expect(screen.getByText(/Suggested from the company named in the link\. Change it if this isn't NVIDIA\./)).toBeTruthy();
+    const commit = screen.getByRole("button", { name: /Continue/ });
+    await waitFor(() => expect(commit.getAttribute("aria-disabled")).toBeNull());
+    fireEvent.click(commit);
+    expect(JSON.parse(localStorage.getItem("bridge-company-confirmation") || "{}")).toEqual({ canonicalUrl: canonical, confirmedDomain: "nvidia.com" });
+    expect(go).toHaveBeenCalledWith("/request");
+  });
+
   it("turns a preview outage into a visible retry instead of a dead end", async () => {
     let calls = 0;
     const fetchMock = stubFetch((url) => {
@@ -164,11 +185,9 @@ describe("goal start", () => {
     expect(go).toHaveBeenCalledWith("/request?fast=FAST123");
   });
 
-  it("renders the released goal page without consulting the legacy surface switch", async () => {
-    flags.start = false;
+  it("renders the released goal page without any surface switch", async () => {
     stubFetch(() => ({}));
     render(<Onboarding />);
     expect(await screen.findByTestId("goal-start")).toBeTruthy();
-    expect(flags.asked).toEqual([]);
   });
 });

@@ -5,8 +5,9 @@ import {
   companySeoDocumentSchema, companySeoLookupSchema, companySeoPublicationSchema, companySeoPublicationPageSchema,
   createCompanySeoDocumentSchema, createCompanySeoPublicationSchema, createCompanySeoPublicationPageSchema,
   companySeoMetadata, companySeoDemandLine, companySeoRedirectPath,
+  createCompanySeoResolver,
   isCompanySeoIndexable, normalizeCompanySeoDomain, resolveCompanySeoIdentity,
-  type CompanySeoDirectoryRecord, type CompanySeoDocument, type CompanySeoPublicationPage,
+  type CompanySeoDirectoryRecord, type CompanySeoDocument, type CompanySeoLookup, type CompanySeoPublicationPage,
 } from "./companySeo";
 import { jobCatalogProviderSchema } from "./jobCatalog";
 
@@ -110,6 +111,46 @@ describe("company SEO identity boundary", () => {
     expect(normalizeCompanySeoDomain("Bücher.com")).toBe("xn--bcher-kva.com");
     expect(normalizeCompanySeoDomain("кедр.рф")).toBeNull();
     expect(normalizeCompanySeoDomain("xn--d1abk0b.xn--p1ai")).toBeNull();
+  });
+});
+
+describe("company SEO identity resolver built once over a directory", () => {
+  const collision: CompanySeoDirectoryRecord = { slug: "other-cedar", primaryDomain: "cedar-labs.com", aliasDomains: [], status: "listed" };
+  const slugLookup = (slug: string): CompanySeoLookup => ({ version: 1, kind: "directory", slug });
+  const directories: CompanySeoDirectoryRecord[][] = [
+    directory,
+    [],
+    [...directory, { ...directory[0], slug: "another-company", primaryDomain: "another-company.com", aliasDomains: ["cedar-research.com"] }],
+    [...directory, collision],
+    [...directory, { ...collision, status: "hidden" }],
+    [{ slug: "cedar-labs", primaryDomain: "cedar-labs.com", aliasDomains: ["cedar-labs.com", "cedar-research.com", "cedar-research.com"], status: "listed" }],
+    [{ slug: "Bad Slug", primaryDomain: "cedar-labs.com", aliasDomains: [], status: "listed" }, ...directory],
+  ];
+  const lookups: CompanySeoLookup[] = [
+    lookup("cedar-labs.com"), lookup("CEDAR-LABS.COM"), lookup("cedar-research.com"), lookup("hidden-labs.com"),
+    lookup("hidden-alias.com"), lookup("jobs.cedar-labs.com"), lookup("Bücher.com"),
+    slugLookup("cedar-labs"), slugLookup("missing"), slugLookup("../private"),
+  ];
+  it("gives exactly the result resolveCompanySeoIdentity gives for every existing case", () => {
+    for (const records of directories) {
+      const resolver = createCompanySeoResolver(records);
+      for (const item of lookups) expect(resolver(item)).toEqual(resolveCompanySeoIdentity(item, records));
+      for (const item of lookups) expect(resolver(item)).toEqual(resolveCompanySeoIdentity(item, records));
+    }
+  });
+  it("validates the directory once however many lookups it answers", () => {
+    const record: CompanySeoDirectoryRecord = { slug: "cedar-labs", primaryDomain: "cedar-labs.com", aliasDomains: ["cedar-research.com"], status: "listed" };
+    let reads = 0;
+    Object.defineProperty(record, "slug", { get() { reads += 1; return "cedar-labs"; }, enumerable: true });
+    const resolver = createCompanySeoResolver([record, ...directory.slice(1)]);
+    const afterBuild = reads;
+    expect(afterBuild).toBeGreaterThan(0);
+    for (let index = 0; index < 500; index += 1) {
+      expect(resolver(lookup("cedar-research.com")).status).toBe("resolved");
+      expect(resolver(lookup("missing.com")).status).toBe("candidate");
+      expect(resolver(slugLookup("cedar-labs")).status).toBe("resolved");
+    }
+    expect(reads).toBe(afterBuild);
   });
 });
 

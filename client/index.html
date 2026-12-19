@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0000ff" />
+    <script>
+      // D-048-dark-mode: keep this exact route policy in sync with ThemeContext.tsx.
+      (function () {
+        var dark = false;
+        try {
+          var path = location.pathname.replace(/([^/])\/$/, "$1");
+          var ready = ["/", "/explore", "/ask", "/requests", "/request"].includes(path);
+          dark = ready && localStorage.getItem("sw-theme") === "dark";
+        } catch (e) {}
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/brand/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
@@ -35,17 +47,64 @@
     <meta name="twitter:title" content="Get referred by a verified employee — skipwait.me" />
     <meta name="twitter:description" content="Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates." />
     <meta name="twitter:image" content="https://skipwait.me/brand/og-v2.png" />
+    <script>
+      // Refs #2975: this runs in <head>, before the blocking stylesheet and entry script are discovered, so a slow
+      // phone starts its data request at HTML parse instead of waiting for the CSS download first.
+      // Start the referrer home data request now, in parallel with the app and sign-in loading (the session cookie
+      // authenticates it). The page uses it once if it is fresh, and otherwise asks again. Only started when this browser loaded the bundle before (hint set by the app), so signed-out visitors do not log a 401.
+      // BUG-2178: /inbox starts its own inbox-only bundle the same way (read by fetchReferringRowsWithVerdict). On a device
+      // where someone signed in (the app's sw-signed-in mark) but no referrer bundle loaded yet, it asks the ungated access
+      // check first and starts the gated bundle only when the server says a verified referrer whose session needs no
+      // work-email code (D-057), so a seeker never sends it (BUG-2089) and a signed-out device sends nothing.
+      try {
+        var homeHint = localStorage.getItem("sw-home-prefetch-ok") === "1";
+        var inboxBundle = "/api/referrer/home-bundle?parts=inbox";
+        if (homeHint && location.pathname === "/referrer-home") {
+          window.__swHomeBundle = { at: Date.now(), response: fetch("/api/referrer/home-bundle", { credentials: "include" }) };
+        } else if (homeHint && location.pathname === "/inbox") {
+          window.__swInboxBundle = { at: Date.now(), response: fetch(inboxBundle, { credentials: "include" }) };
+        } else if (location.pathname === "/inbox" && localStorage.getItem("sw-signed-in") === "1") {
+          window.__swInboxBundle = { at: Date.now(), response: fetch("/api/company-referrals/access", { credentials: "include" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (a) { return a && a.verifiedCompanyAccess === true && a.workEmailDomain && a.codeRequired !== true ? fetch(inboxBundle, { credentials: "include" }) : null; })
+            .catch(function () { return null; }) };
+        } else if (location.pathname === "/employer/billing" && localStorage.getItem("sw-signed-in") === "1") {
+          // PERF-employer-routes-lcp: /employer/billing's LCP is the spend record painted after these two reads;
+          // starting them here overlaps the 700 ms read with the app and sign-in loading. The server enforces
+          // the session; the page takes these answers once (fetchBillingState) and otherwise asks again.
+          window.__swEmployerBilling = { at: Date.now(),
+            account: fetch("/api/employer/account", { credentials: "include" }),
+            spend: fetch("/api/employer/spend-history", { credentials: "include" }) };
+        } else if (location.pathname === "/requests" && localStorage.getItem("sw-signed-in") === "1") {
+          // PERF-requests-usable / BUG-2665: /requests' next step and its LCP (the Skippy paragraph) waited for the
+          // route shell, the app, auth.me, then /api/company-referrals/mine and its open referrals, and only then
+          // /api/skippie/access, one round trip after another. Starting those three reads here overlaps them with
+          // the shell and app download. The server enforces the session; the page takes each answer once
+          // (fetchMyRequests, fetchOpenReferralInbox, fetchSkippyAvailable) and otherwise asks again.
+          window.__swRequests = { at: Date.now(),
+            mine: fetch("/api/company-referrals/mine", { credentials: "include" }),
+            interests: fetch("/api/open-referrals/seeker/interests", { credentials: "include" }),
+            skippy: fetch("/api/skippie/access", { credentials: "include" }) };
+        }
+      } catch (e) {}
+    </script>
       <script type="application/ld+json">
       {"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me","alternateName":["Skipwait","SkipWait","Skip Wait","skipwait.me"],"url":"https://skipwait.me/","description":"Get referred by a verified employee. Job seekers get real referrals; referrers stay anonymous.","logo":"https://skipwait.me/brand/icon-512.png","sameAs":["https://www.linkedin.com/company/skipwaitme","https://x.com/skipwaitme","https://dev.to/skipwaitme","https://www.reddit.com/user/skipwaitme","https://hashnode.com/@skipwaitme","https://medium.com/@skipwaitme","https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]},{"@type":"WebSite","@id":"https://skipwait.me/#website","url":"https://skipwait.me/","name":"skipwait.me","publisher":{"@id":"https://skipwait.me/#organization"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://skipwait.me/jobs?q={search_term_string}"},"query-input":"required name=search_term_string"}}]}
     </script>
   </head>
   <body>
+    <a id="sw-skip-link" class="sw-skip-link" href="#main-content">Skip to main content</a>
     <style>html.sw-boot #root{visibility:hidden}</style>
     <script>
       // Keep the app invisible until the brand font is ready, so users never see text in a fallback font
       // or half-built pieces. A hard timer guarantees the page is never left hidden.
       document.documentElement.classList.add("sw-boot");
-      window.__swReveal = function () { document.documentElement.classList.remove("sw-boot"); };
+      window.__swReveal = function () {
+        document.documentElement.classList.remove("sw-boot");
+        document.documentElement.classList.remove("sw-static-shell-visible");
+        var shell = document.getElementById("sw-static-shell");
+        if (shell && shell.parentNode) shell.parentNode.removeChild(shell);
+      };
       // If the app bundle never even parses (blocked or failed script), reveal the static
       // snapshot after 2.5s so the page still has content. If the bundle IS alive but simply
       // slow, revealing then would paint the old static snapshot before React commits - the
@@ -69,31 +128,89 @@
         try { return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : 0; }
         catch (e) { return 0; }
       };
-      setTimeout(function () { if (!window.__swBootAlive && window.__swSnapshotIsThisPage()) window.__swReveal(); }, Math.max(0, 2500 - bootNow()));
+      // PERF-prerender-remount-lcp: when the body's early reveal is waiting for the brand font, that
+      // script's own 1.8 s failsafe owns the reveal; this timer must not paint fallback text first.
+      setTimeout(function () { if (!window.__swBootAlive && !window.__swSnapshotEarly && window.__swSnapshotIsThisPage()) window.__swReveal(); }, Math.max(0, 2500 - bootNow()));
       setTimeout(window.__swReveal, 12000);
-      // Start the referrer home data request now, in parallel with the app and sign-in loading (the session cookie
-      // authenticates it). The page uses it once if it is fresh, and otherwise asks again. Only started when this browser loaded the bundle before (hint set by the app), so signed-out visitors do not log a 401.
-      // BUG-2178: /inbox starts its own inbox-only bundle the same way (read by fetchReferringRowsWithVerdict). On a device
-      // where someone signed in (the app's sw-signed-in mark) but no referrer bundle loaded yet, it asks the ungated access
-      // check first and starts the gated bundle only when the server says a verified referrer whose session needs no
-      // work-email code (D-057), so a seeker never sends it (BUG-2089) and a signed-out device sends nothing.
-      try {
-        var homeHint = localStorage.getItem("sw-home-prefetch-ok") === "1";
-        var inboxBundle = "/api/referrer/home-bundle?parts=inbox";
-        if (homeHint && location.pathname === "/referrer-home") {
-          window.__swHomeBundle = { at: Date.now(), response: fetch("/api/referrer/home-bundle", { credentials: "include" }) };
-        } else if (homeHint && location.pathname === "/inbox") {
-          window.__swInboxBundle = { at: Date.now(), response: fetch(inboxBundle, { credentials: "include" }) };
-        } else if (location.pathname === "/inbox" && localStorage.getItem("sw-signed-in") === "1") {
-          window.__swInboxBundle = { at: Date.now(), response: fetch("/api/company-referrals/access", { credentials: "include" })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (a) { return a && a.verifiedCompanyAccess === true && a.workEmailDomain && a.codeRequired !== true ? fetch(inboxBundle, { credentials: "include" }) : null; })
-            .catch(function () { return null; }) };
-        }
-      } catch (e) {}
     </script>
     <noscript><style>html.sw-boot #root{visibility:visible}</style></noscript>
     <div id="root"></div>
+    <div id="sw-static-shell" aria-hidden="true">
+      <div class="sw-static-frame">
+        <span class="sw-static-brand">skipwait.me</span>
+        <div class="sw-static-body">
+          <span class="sw-static-title">Loading your page…</span>
+          <span class="sw-static-line"></span>
+          <span class="sw-static-card"></span>
+          <span class="sw-static-card"></span>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        // FIRSTVISIT-speed-a11y: show the page's own prerendered snapshot as soon as its fonts
+        // are ready (the landing has its own script), or show the neutral shell while React loads
+        // on a bare route shell or a fallback route. Never reveal the landing for a signed-in visitor.
+        try {
+          var root = document.getElementById("root");
+          if (!root) return;
+          var path = location.pathname.replace(/\/+$/, "") || "/";
+          var isLanding = path === "/" || path === "/es" || path === "/pt-br";
+          var own = typeof window.__swSnapshotIsThisPage === "function" && window.__swSnapshotIsThisPage();
+          var hasContent = Boolean(root.querySelector("main")) || (root.textContent || "").trim().length > 0;
+          var signedIn = false;
+          try { signedIn = localStorage.getItem("sw-signed-in") === "1"; } catch (e) {}
+          if (own && hasContent && !isLanding && !window.__swLandingEarly) {
+            window.__swSnapshotEarly = true;
+            var shown = false;
+            var show = function () {
+              if (shown) return;
+              shown = true;
+              var raf = window.requestAnimationFrame || function (f) { setTimeout(f, 0); };
+              raf(function () { if (window.__swReveal) window.__swReveal(); });
+            };
+            // PERF-prerender-remount-lcp: reveal with the brand font loaded, as the landing script
+            // does. Revealing earlier paints fallback text that the web font then reflows, and when
+            // React replaces the prerendered DOM the rebuilt, larger paragraph records a new LCP.
+            var fonts = document.fonts;
+            if (!fonts || typeof fonts.load !== "function") { show(); return; }
+            Promise.all(["400", "500", "600", "700"].map(function (w) {
+              return fonts.load(w + ' 1em "Instrument Sans"', "Abc 123 skipwait.me").catch(function () {});
+            })).then(show, show);
+            setTimeout(show, 1800);
+            return;
+          }
+          if (isLanding) {
+            // Signed-out landing: its own early-reveal script handles it. Signed-in: the neutral
+            // shell gives immediate paint without flashing the public landing (D-414 rule 2).
+            if (signedIn && !window.__swLandingEarly) document.documentElement.classList.add("sw-static-shell-visible");
+            return;
+          }
+          document.documentElement.classList.add("sw-static-shell-visible");
+        } catch (e) {
+          document.documentElement.classList.add("sw-static-shell-visible");
+        }
+      })();
+      (function () {
+        var skip = document.getElementById("sw-skip-link");
+        if (!skip) return;
+        skip.addEventListener("click", function (event) {
+          var target = document.getElementById("main-content");
+          if (!target) {
+            var mains = document.querySelectorAll("main");
+            for (var i = 0; i < mains.length; i++) {
+              var style = getComputedStyle(mains[i]);
+              if (style.display !== "none" && style.visibility !== "hidden") { target = mains[i]; break; }
+            }
+          }
+          if (!target) { event.preventDefault(); return; }
+          event.preventDefault();
+          if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+          target.focus({ preventScroll: true });
+          if (target.scrollIntoView) target.scrollIntoView();
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
     <script>
       // Analytics loads only when both values were provided at build time;

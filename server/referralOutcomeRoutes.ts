@@ -1,6 +1,6 @@
-// OUTCOME-api (packet §3.3, D-426): default-off participant outcome reports and anonymous
-// company outcome counts. While REFERRAL_OUTCOMES_ENABLED is false every path answers 404
-// before body parsing, identity, schema or store work. Private routes apply the existing
+// OUTCOME-api (packet §3.3, D-426): participant outcome reports and anonymous company outcome
+// counts. Released by OUTCOME-tracking; when the switch is off (the one-line rollback) every
+// path answers 404 before body parsing, identity, schema or store work. Private routes apply the existing
 // referrer session proof only after the store establishes the actor is the accepted referrer,
 // so seekers keep their own path. Bodies, responses and failures come only from the shared
 // closed contracts; diagnostics carry closed codes and never identities, bodies or canaries.
@@ -83,7 +83,7 @@ export function createReferralOutcomeFeatureGate(enabled: () => boolean = () => 
   };
 }
 
-/** Production gate for the shared switch (REFERRAL_OUTCOMES_ENABLED=false). */
+/** Production gate for the shared switch (released true by OUTCOME-tracking; false is the rollback). */
 export const referralOutcomeFeatureGateMiddleware: RequestHandler = createReferralOutcomeFeatureGate();
 
 export function registerReferralOutcomeRoutes(app: Express, deps: ReferralOutcomeRouteDeps): void {

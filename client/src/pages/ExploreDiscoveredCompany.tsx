@@ -6,7 +6,7 @@ import { DISCOVERED_REQUEST_ENABLED } from "@shared/companies";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
-import { GoalAppShell, GoalButton, GoalField, GoalNextStep, GoalNum, GoalSearchInput, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
+import { GoalAppShell, GoalButton, GoalField, GoalJobTitleLink, GoalNextStep, GoalNum, GoalSearchInput, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
 import { saveAskPrefill } from "@/lib/askPrefill";
 import { useCompanySeo, useCompanySeoMetadata } from "@/lib/companySeo";
 import { formatDay } from "@/lib/displayPrefs";
@@ -126,13 +126,12 @@ function SnapshotJobs({ document, startRequest }: { document: IdentifiedDocument
     {filtered.length ? <ul aria-label={`Jobs at ${document.name}`} className="mt-2 divide-y divide-g-hairline border-t border-g-hairline">
       {filtered.map(job => <li key={job.id} className="flex gap-4 py-4 max-gdesk:flex-col max-gdesk:gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="break-words text-g-label text-g-ink">{job.title}</h3>
+          <h3 className="break-words text-g-label text-g-ink"><GoalJobTitleLink title={job.title} companyName={document.name} applyUrl={job.applyUrl} /></h3>
           <p className="mt-1 break-words text-g-meta text-g-ink-3">{[job.locations.join(" · ") || "Location not stated", levelLabel(job.level), job.jobFunction].filter(Boolean).join(" · ")}</p>
           {job.publishedAt ? <p className="mt-1 text-g-meta text-g-ink-3">Posted <GoalNum>{formatDay(job.publishedAt)}</GoalNum></p> : null}
         </div>
         <div className="flex shrink-0 flex-col items-start gap-1 gdesk:items-end">
           {DISCOVERED_REQUEST_ENABLED ? <GoalButton variant="outline" aria-label={`Request a referral for ${job.title}`} onClick={() => startRequest(job)}>Request a referral</GoalButton> : null}
-          <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" aria-label={`Apply on the careers site for ${job.title}`} className={TEXT_LINK}>Apply on the careers site<span className="sr-only"> (opens in a new tab)</span></a>
         </div>
       </li>)}
     </ul> : <p role="status" className="mt-4 text-g-meta text-g-ink-2">No loaded jobs match these filters. Clear filters or check the careers sources below.</p>}

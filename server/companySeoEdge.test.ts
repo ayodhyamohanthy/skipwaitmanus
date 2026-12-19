@@ -410,6 +410,157 @@ describe("directory company door with the feature on", () => {
     expect(containerFetch).not.toHaveBeenCalled();
   });
 
+  it("renders a container not_found document generated during the request as a real 404, not the 503 fallback", async () => {
+    let clock = NOW;
+    const { deps } = makeDeps({
+      now: () => clock,
+      containerFetch: vi.fn(async () => {
+        // The container builds its document after receiving the request, a few milliseconds after the edge started waiting.
+        clock += 25;
+        return jsonResponse(notFound(clock), 404);
+      }),
+    });
+    const response = await handleCompanySeoEdge(new Request(requestUrl), deps);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const dom = parse(await response.text());
+    expect(dom.querySelector("h1")?.textContent).toBe("Company not found");
+    expect(dom.querySelector('[data-company-seo-state="not_found"]')).not.toBeNull();
+  });
+
+  it("tolerates a small Worker/container clock skew on a container document and fails closed beyond it", async () => {
+    const withinSkew = makeDeps({ containerFetch: vi.fn(async () => jsonResponse(notFound(NOW + 1_000), 404)) });
+    const accepted = await handleCompanySeoEdge(new Request(requestUrl), withinSkew.deps);
+    expect(accepted.status).toBe(404);
+    expect(parse(await accepted.text()).querySelector("h1")?.textContent).toBe("Company not found");
+
+    const farFuture = makeDeps({ containerFetch: vi.fn(async () => jsonResponse(notFound(NOW + 120_000), 404)) });
+    const rejected = await handleCompanySeoEdge(new Request(requestUrl), farFuture.deps);
+    expect(rejected.status).toBe(503);
+    expect(rejected.headers.get("cache-control")).toBe("no-store");
+    expect(parse(await rejected.text()).querySelector("h1")?.textContent).toBe("We couldn’t load this company’s current jobs.");
+  });
+
+  it("renders a container unavailable document generated during the request with its state page", async () => {
+    let clock = NOW;
+    const { deps } = makeDeps({
+      now: () => clock,
+      containerFetch: vi.fn(async () => {
+        clock += 25;
+        return jsonResponse({
+          ...unavailable(),
+          generatedAt: new Date(clock).toISOString(),
+          validUntil: new Date(clock + 60_000).toISOString(),
+        }, 503);
+      }),
+    });
+    const response = await handleCompanySeoEdge(new Request(requestUrl), deps);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("retry-after")).toBe("60");
+    const dom = parse(await response.text());
+    expect(dom.querySelector('[data-company-seo-state="unavailable"]')).not.toBeNull();
+    expect(dom.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load jobs");
+  });
+
+  it("passes a D-536 opening-only company page through to Pages instead of rendering a 404", async () => {
+    const openingCompany = {
+      slug: "reviewer", name: "reviewer.skipwait.me", initials: "RS",
+      industry: "", location: "", functions: [], blurb: "",
+      domains: ["reviewer.skipwait.me"], referrerPresence: "none",
+    };
+    const pages = new Response("<!doctype html><html><body><div id=\"root\"></div></body></html>", {
+      status: 200, headers: { "content-type": "text/html; charset=utf-8", "x-origin": "pages" },
+    });
+    const containerFetch = vi.fn(async (request: Request) => {
+      if (request.url === "https://skipwait.me/api/company-seo/directory/reviewer") return jsonResponse(notFound(), 404);
+      if (request.url === "https://skipwait.me/api/companies/reviewer") {
+        return new Response(JSON.stringify({ company: openingCompany }), {
+          status: 200, headers: { "content-type": "application/json; charset=utf-8" },
+        });
+      }
+      throw new Error(`unexpected container request: ${request.url}`);
+    });
+    const originFetch = vi.fn(async (_request: Request) => pages);
+    const { deps } = makeDeps({ containerFetch, originFetch });
+    const request = new Request("https://skipwait.me/explore/reviewer", {
+      headers: { cookie: "session=keep", authorization: "Bearer keep" },
+    });
+    const response = await handleCompanySeoEdge(request, deps);
+    expect(response).toBe(pages);
+    expect(originFetch).toHaveBeenCalledTimes(1);
+    expect(originFetch).toHaveBeenCalledWith(request);
+    expect(containerFetch).toHaveBeenCalledTimes(2);
+    const pageRequest = containerFetch.mock.calls[1][0] as Request;
+    expect(pageRequest.method).toBe("GET");
+    expect(pageRequest.headers.get("accept")).toBe("application/json");
+    expect(pageRequest.headers.get("cookie")).toBeNull();
+    expect(pageRequest.headers.get("authorization")).toBeNull();
+  });
+
+  it("renders the edge's real 404 page for an unknown directory slug when no unlisted opening page exists", async () => {
+    const containerFetch = vi.fn(async (request: Request) => {
+      if (request.url === "https://skipwait.me/api/companies/no-such-company-zzz") {
+        return new Response(JSON.stringify({ error: "This door doesn't lead anywhere" }), {
+          status: 404, headers: { "content-type": "application/json; charset=utf-8" },
+        });
+      }
+      return jsonResponse(notFound(), 404);
+    });
+    const { deps, originFetch } = makeDeps({ containerFetch });
+    const response = await handleCompanySeoEdge(new Request("https://skipwait.me/explore/no-such-company-zzz"), deps);
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const dom = parse(await response.text());
+    expect(dom.querySelector("h1")?.textContent).toBe("Company not found");
+    expect(dom.querySelector('[data-company-seo-state="not_found"]')).not.toBeNull();
+    expect(containerFetch).toHaveBeenCalledTimes(2);
+    const [seoRequest, pageRequest] = containerFetch.mock.calls.map(call => call[0] as Request);
+    expect(seoRequest.url).toBe("https://skipwait.me/api/company-seo/directory/no-such-company-zzz");
+    expect(pageRequest.url).toBe("https://skipwait.me/api/companies/no-such-company-zzz");
+    expect(pageRequest.headers.get("cookie")).toBeNull();
+    expect(pageRequest.headers.get("authorization")).toBeNull();
+    expect(originFetch).toHaveBeenCalledTimes(1);
+    expect((originFetch.mock.calls[0][0] as Request).headers.get("cookie")).toBeNull();
+  });
+
+  it("keeps the real 404 for an unknown worldwide door without probing the company page endpoint", async () => {
+    const containerFetch = vi.fn(async (_request: Request) => jsonResponse(notFound(), 404));
+    const { deps } = makeDeps({ containerFetch });
+    const response = await handleCompanySeoEdge(new Request("https://skipwait.me/companies/no-such-domain-zzz.com"), deps);
+    expect(response.status).toBe(404);
+    expect(containerFetch).toHaveBeenCalledTimes(1);
+    expect((containerFetch.mock.calls[0][0] as Request).url).toBe("https://skipwait.me/api/company-seo/worldwide/no-such-domain-zzz.com");
+    expect(parse(await response.text()).querySelector("h1")?.textContent).toBe("Company not found");
+  });
+
+  it("answers an honest 503 when the opening-page check cannot be read or disagrees", async () => {
+    const throwing = makeDeps({
+      containerFetch: vi.fn(async (request: Request) => {
+        if (request.url === "https://skipwait.me/api/companies/reviewer") throw new Error("container down");
+        return jsonResponse(notFound(), 404);
+      }),
+    });
+    const failed = await handleCompanySeoEdge(new Request("https://skipwait.me/explore/reviewer"), throwing.deps);
+    expect(failed.status).toBe(503);
+    expect(failed.headers.get("cache-control")).toBe("no-store");
+    expect(failed.headers.get("retry-after")).toBe("60");
+
+    const wrongSlug = makeDeps({
+      containerFetch: vi.fn(async (request: Request) => {
+        if (request.url === "https://skipwait.me/api/companies/reviewer") {
+          return new Response(JSON.stringify({ company: { slug: "other", name: "x", initials: "X", industry: "", location: "", functions: [], blurb: "", domains: ["other.com"] } }), {
+            status: 200, headers: { "content-type": "application/json; charset=utf-8" },
+          });
+        }
+        return jsonResponse(notFound(), 404);
+      }),
+    });
+    const mismatched = await handleCompanySeoEdge(new Request("https://skipwait.me/explore/reviewer"), wrongSlug.deps);
+    expect(mismatched.status).toBe(503);
+    expect(mismatched.headers.get("cache-control")).toBe("no-store");
+  });
+
   it("escapes hostile company and job text in the head, root and bootstrap script", async () => {
     const hostile = 'Cedar </script><img src=x onerror="alert(1)"> & \'quoted\' \u2028 \u2029 end';
     const doc = ready({

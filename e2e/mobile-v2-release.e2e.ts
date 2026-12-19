@@ -15,12 +15,30 @@ import { referrerAccessResponseSchema } from "../shared/referrerAccess";
 import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
-// LANDING-link-first (D-508): the landing's one bar opens on Job link ("Request a referral"); its second tab
-// is the Beta search. A journey that searches from the landing picks that tab, as a person would.
 async function searchFromLanding(page: Page, words: string): Promise<void> {
-  await page.getByRole("radio", { name: "Search BETA", exact: true }).click();
-  await page.getByRole("textbox", { name: "Job title or company", exact: true }).fill(words);
-  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByTestId("landing-bar-tabs")).toHaveCount(0);
+  const field = page.getByRole("textbox", { name: "Job title or job link", exact: true });
+  await field.fill(words);
+  await field.press("Enter");
+}
+
+// D-494 on (AUTH-password-everyone-release): a first code sign-in offers the optional passkey step and then
+// the save-password sheet before the destination. Decline each as a person would with Not now, then land.
+async function finishFirstSignIn(page: Page, destination: string): Promise<void> {
+  const target = `${ORIGIN}${destination}`;
+  for (let step = 0; step < 4 && !page.url().startsWith(target); step += 1) {
+    const notNow = page.getByRole("button", { name: "Not now", exact: true }).first();
+    await Promise.race([
+      notNow.waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined),
+      page.waitForURL(target, { timeout: 15_000 }).catch(() => undefined),
+    ]);
+    if (page.url().startsWith(target)) return;
+    if (await notNow.isVisible().catch(() => false)) {
+      await notNow.click();
+      await page.waitForTimeout(200);
+    }
+  }
+  await expect(page).toHaveURL(target);
 }
 
 const ORIGIN = "http://127.0.0.1:4312";
@@ -142,12 +160,20 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
     };
     try {
       await page.goto("/");
-      const jobLinkField = page.getByRole("textbox", { name: "Job link", exact: true });
+      const jobField = page.getByRole("textbox", { name: "Job title or job link", exact: true });
       const referrerEntry = page.getByTestId("landing-referrer-link");
       // The owner-approved front door (Dec 7 concept, D-508) puts the bar's field and its commit on the first
       // screen at 320x568 and 390x664, under the globe; the referrer entry follows just below the fold, so it
       // keeps the strict visible and horizontal checks without the first-screen ratio.
-      await capture(page, info, "landing", [jobLinkField, page.getByRole("button", { name: "Request a referral", exact: true })], true);
+      await capture(page, info, "landing", [jobField, page.getByRole("button", { name: "Search", exact: true })], true);
+      await expect(page.getByRole("radiogroup")).toHaveCount(0);
+      await jobField.fill("https://boards.greenhouse.io/stripe/jobs/5512345");
+      await expect(jobField).toHaveAttribute("name", "jobUrl");
+      await expect(page.getByRole("button", { name: "Request a referral", exact: true })).toBeVisible();
+      await jobField.fill("UI/UX Designer");
+      await expect(jobField).toHaveAttribute("name", "q");
+      await expect(page.getByRole("button", { name: "Search", exact: true })).toBeVisible();
+      await jobField.clear();
       await capture(page, info, "landing-referrer", [referrerEntry]);
       await referrerEntry.click();
       // REFER-door (D-511): the referrer meets the policy question and the five rules before
@@ -183,9 +209,8 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await capture(referrerSignIn, info, "referrer-code", [referrerSignIn.getByLabel("Six-digit code", { exact: true }), verifyCode], true);
       await referrerSignIn.getByLabel("Six-digit code", { exact: true }).fill("123456");
       await verifyCode.click();
-      await expect(referrerSignIn).toHaveURL(`${ORIGIN}/referrer-setup`);
-      await expect(referrerSignIn.getByRole("heading", { level: 1, name: "Help people get referred at your company.", exact: true })).toBeVisible();
-      referrerSignedIn = true;
+      await finishFirstSignIn(referrerSignIn, "/referrer-setup");
+      await expect(referrerSignIn.getByRole("heading", { level: 1, name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();      referrerSignedIn = true;
       await capture(referrerSignIn, info, "referrer-signed-in");
       // An unqualified phone entry asks for the role first, with both roles on one screen.
       await page.goto("/sign-in");
@@ -203,7 +228,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await capture(page, info, "seeker-code", [page.getByLabel("Six-digit code", { exact: true }), page.getByRole("button", { name: "Sign in", exact: true })], true);
       await page.getByLabel("Six-digit code", { exact: true }).fill("123456");
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      await expect(page).toHaveURL(`${ORIGIN}/explore`);
+      await finishFirstSignIn(page, "/explore");
       const me = await context.request.get("/api/trpc/auth.me?batch=1");
       expect(me.status()).toBe(200);
       z.array(z.object({ result: z.object({ data: z.object({ json: z.object({ id: z.number().int().positive() }) }) }) })).min(1).parse(await me.json());
@@ -242,7 +267,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       expect(verdict.codeRequired).not.toBe(true);
       await referrerPage.goto("/");
       await expect(referrerPage).toHaveURL(/\/referrer-home$/);
-      await expect(referrerPage.getByRole("heading", { name: "Help people get referred at your company.", exact: true })).toBeVisible();
+      await expect(referrerPage.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
       await capture(referrerPage, info, "referrer-home");
       const inbox = await referrerPage.context().request.get("/api/company-referrals/inbox");
       expect(inbox.status()).toBe(200);
@@ -329,7 +354,7 @@ test("desktop 1280x800 keeps the incumbent landing and sign-in with both switche
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: GOAL_LANDING_H1, exact: true })).toBeVisible();
   await expect(page.getByTestId("goal-mobile-landing")).toHaveCount(0);
-  await capture(page, info, "desktop-landing", [page.getByRole("button", { name: "Request a referral", exact: true }).first()], true);
+  await capture(page, info, "desktop-landing", [page.getByRole("button", { name: "Search", exact: true }).first()], true);
   await page.goto("/sign-in");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to find or give a referral.", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "I am here to" })).toBeVisible();

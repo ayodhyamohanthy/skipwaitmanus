@@ -10,6 +10,7 @@ import { assertGoalPage } from "@/test/goalPageContract";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { EMPLOYER_RULES_POINTS } from "@shared/employerRulesCopy";
 import { REFER_DOOR, REFER_DOOR_ANSWER_ORDER } from "@shared/referDoorContent";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 
 const telemetry = vi.hoisted(() => ({
   answer: vi.fn(),
@@ -38,6 +39,11 @@ describe("/refer, the referrer's door", () => {
     const { container } = render(<ReferDoor />);
     assertGoalPage(container, GOAL_PAGE);
     expect(container.querySelectorAll("[data-g-primary='true']")).toHaveLength(1);
+  });
+
+  it("leads with the referral desk pitch (D-553, REFERRER-desk-pitch)", () => {
+    render(<ReferDoor />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(REFERRAL_DESK_PITCH);
   });
 
   it("asks the policy question out loud, with every answer's guidance already in the HTML", () => {

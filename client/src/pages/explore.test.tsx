@@ -8,21 +8,10 @@ import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 
 
-import Explore from "./Explore";
+import Explore, { exploreSearchHref } from "./Explore";
 import ExploreCompany from "./ExploreCompany";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { FREE_ASKS_CHIP, ASK_COST_SENTENCE, COVERAGE_WAIT_REASON, MONEY_SENTENCE } from "@shared/moneyCopy";
-
-// The kit-class set, read from the stylesheet exactly as the page-contract
-// helper does (kit classes share no prefix).
-function kitClassNames(): Set<string> {
-  const css = readFileSync(join(__dirname, "..", "styles", "kit.css"), "utf8");
-  const names = new Set<string>();
-  for (const match of Array.from(css.matchAll(/\.([A-Za-z][A-Za-z0-9_-]*)/g))) names.add(match[1]);
-  return names;
-}
 
 const { go, routeState, searchState, authState, accessState, flags } = vi.hoisted(() => ({
   go: vi.fn(),
@@ -65,6 +54,15 @@ const company = (slug: string, openToReferrals = true): PublicCompany => {
 };
 const directoryOf = (companies: PublicCompany[]): CompanyDirectoryResponse => ({ companies, openCount: companies.filter(item => item.openToReferrals).length });
 const ALL_OPEN = directoryOf(LAUNCH_COMPANY_SEED.map(seed => company(seed.slug)));
+// EXPLORE-directory-chunk (D-590): a realistic long directory; five companies are Design so a
+// function filter can show a short result whole, the rest Engineering.
+const chunkedDirectory = (count = 60): CompanyDirectoryResponse => directoryOf(Array.from({ length: count }, (_, index) => {
+  const number = String(index + 1).padStart(2, "0");
+  return {
+    slug: `chunk-${number}`, name: `Company ${number}`, initials: `C${number}`, industry: "Software", location: "Remote",
+    functions: [index < 5 ? "Design" : "Engineering"], blurb: "A chunked company.", domains: [`chunk-${number}.com`], openToReferrals: true,
+  };
+}));
 const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, url: "", json: async () => body });
 // D-022: one posted role as the public contract serves it. The company page's
 // openings section reads /api/companies/:slug/opportunities, so the stub must
@@ -82,6 +80,7 @@ function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportuni
     const path = String(input);
     const method = init?.method ?? "GET";
     if (path === "/api/companies") return json(200, directory);
+    if (path === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: options.credits ?? 4 } });
     if (path === "/api/profile/setup") return json(200, setup(options.resume ?? null));
     if (path === "/api/ask-drafts") return json(200, { draft: { companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1", note: "Shipped a design system used by 40 teams.", updatedAt: "x" } });
@@ -232,13 +231,84 @@ describe("Find a referral directory", () => {
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^5 companies$/);
   });
 
+  it("shows the directory 24 rows at a time with Show more companies and keeps the full count (D-590)", async () => {
+    stubDirectory(chunkedDirectory(60));
+    renderWithQuery(<Explore />);
+    expect((await screen.findByTestId("goal-directory-summary")).textContent).toMatch(/^60 companies$/);
+    const list = screen.getByRole("list", { name: "Companies" });
+    expect(within(list).getAllByRole("link")).toHaveLength(24);
+    expect(within(list).getAllByRole("link")[0].querySelector("[class*=\"grid-area:name\"]")?.textContent).toBe("Company 01");
+    expect(within(list).getAllByRole("link")[23].querySelector("[class*=\"grid-area:name\"]")?.textContent).toBe("Company 24");
+    const more = screen.getByRole("button", { name: "Show more companies" });
+    fireEvent.click(more);
+    expect(within(list).getAllByRole("link")).toHaveLength(48);
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^60 companies$/);
+    fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
+    expect(within(list).getAllByRole("link")).toHaveLength(60);
+    expect(screen.queryByRole("button", { name: "Show more companies" })).toBeNull();
+    expect(within(list).getAllByRole("link")[59].querySelector("[class*=\"grid-area:name\"]")?.textContent).toBe("Company 60");
+  });
+
+  it("reveals every company through repeated clicks and never drops the full count", async () => {
+    stubDirectory(chunkedDirectory(60));
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const list = screen.getByRole("list", { name: "Companies" });
+    let clicks = 0;
+    while (screen.queryByRole("button", { name: "Show more companies" })) {
+      fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
+      clicks += 1;
+      expect(clicks).toBeLessThan(10);
+    }
+    expect(clicks).toBe(2);
+    expect(within(list).getAllByRole("link")).toHaveLength(60);
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^60 companies$/);
+  });
+
+  it("resets the visible chunk when the query changes and shows a short result whole", async () => {
+    stubDirectory(chunkedDirectory(60));
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const list = screen.getByRole("list", { name: "Companies" });
+    fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
+    expect(within(list).getAllByRole("link")).toHaveLength(48);
+    const search = screen.getByRole("searchbox", { name: "Search companies" });
+    fireEvent.change(search, { target: { value: "Company 0" } });
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^9 companies$/);
+    expect(within(list).getAllByRole("link")).toHaveLength(9);
+    expect(screen.queryByRole("button", { name: "Show more companies" })).toBeNull();
+    fireEvent.change(search, { target: { value: "" } });
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^60 companies$/);
+    expect(within(list).getAllByRole("link")).toHaveLength(24);
+    expect(screen.getByRole("button", { name: "Show more companies" })).toBeTruthy();
+  });
+
+  it("resets the visible chunk when a function filter narrows to five matches", async () => {
+    stubDirectory(chunkedDirectory(60));
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const list = screen.getByRole("list", { name: "Companies" });
+    fireEvent.click(screen.getByRole("button", { name: "Show more companies" }));
+    expect(within(list).getAllByRole("link")).toHaveLength(48);
+    fireEvent.click(screen.getByRole("button", { name: "Design" }));
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^5 companies$/);
+    expect(within(list).getAllByRole("link")).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: "Show more companies" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "All companies" }));
+    expect(within(list).getAllByRole("link")).toHaveLength(24);
+    expect(screen.getByRole("button", { name: "Show more companies" })).toBeTruthy();
+  });
+
   it("shows a loading skeleton, then an honest error with Try again that recovers", async () => {
     let fail = true;
     let release: (() => void) | undefined;
     const gate = new Promise<void>(resolve => { release = resolve; });
-    vi.stubGlobal("fetch", vi.fn(async () => { await gate; if (fail) throw new TypeError("Failed to fetch"); return json(200, ALL_OPEN); }));
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      if (String(input) === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
+      await gate; if (fail) throw new TypeError("Failed to fetch"); return json(200, ALL_OPEN);
+    }));
     renderWithQuery(<Explore />);
-    expect(screen.getByTestId("goal-skeleton-rows").getAttribute("aria-busy")).toBe("true");
+    expect(screen.getAllByTestId("goal-skeleton-rows").some(node => node.getAttribute("aria-busy") === "true")).toBe(true);
     expect(screen.queryByTestId("goal-directory-summary")).toBeNull();
     release?.();
     const alert = await screen.findByRole("alert");
@@ -419,7 +489,7 @@ describe("Explore company door (goal, W2)", () => {
     // No kit chrome survives.
     expect(document.querySelector(".company-page, .company-hero, .privacy-preview")).toBeNull();
     // D-394 release: the door also reads the company's careers-site jobs (COMPANY_JOBS_ENABLED).
-    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/reply-signal", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
   });
 
   it("a company the directory marks closed gets the same door: no Not open yet, no Alert me, the same one primary commit (D-176, D-174 door-neutral)", async () => {
@@ -565,7 +635,7 @@ describe("D-536 opening-only company page for an unlisted verified domain", () =
     const fetchMock = stubDirectory();
     renderWithQuery(<ExploreCompany />);
     expect(await screen.findByRole("heading", { level: 1, name: "Get referred at Wipro." })).toBeTruthy();
-    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/reply-signal", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
   });
 });
 
@@ -582,15 +652,9 @@ describe("Goal redesign of the find surfaces", () => {
     const primaries = Array.from(container.querySelectorAll("[data-g-primary]"));
     expect(primaries).toHaveLength(1);
     expect(regions[0].contains(primaries[0])).toBe(true);
-    const kit = kitClassNames();
-    const offenders: string[] = [];
-    for (const el of Array.from(container.querySelectorAll("*"))) {
-      for (const cls of Array.from(el.classList)) if (kit.has(cls)) { offenders.push(cls); break; }
-    }
-    expect(offenders).toEqual([]);
   };
 
-  it("/explore meets the goal contract: goal line, one next step, one black commit, no kit", async () => {
+  it("/explore meets the goal contract: goal line, one next step, one black commit", async () => {
     stubDirectory();
     const { container } = renderWithQuery(<Explore />);
     await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
@@ -699,7 +763,8 @@ describe("Goal redesign of the find surfaces", () => {
     const how = container.querySelector('section[aria-label="How it goes"]') as HTMLElement;
     expect(how.textContent).not.toMatch(/verified employers/i);
     expect(how.textContent).toContain("Search companies where verified employees can review requests.");
-    expect(how.textContent).toContain("You see their answer in My asks.");
+    expect(how.textContent).toContain("You see their answer in My referrals.");
+    expect(how.textContent).not.toMatch(/my asks/i);
     expect(how.textContent).not.toMatch(/your asks/i);
   });
 
@@ -863,6 +928,16 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(bar.textContent).not.toMatch(/verified insiders|pool \+ meanwhile|insiders|open pool|\d+ waiting/i);
   });
 
+  it("lays out by its own width, so the narrow card never squeezes the words to a sliver (#3402)", async () => {
+    const bar = await barOf();
+    // A screen breakpoint put words, place and button in one row inside a ~610px card: the words got 18px.
+    // The row layout now waits for the bar's own container to be wide enough for all three.
+    expect(bar.parentElement?.className).toContain("@container");
+    expect(bar.className).toContain("@3xl:flex-row");
+    // No screen-width row switch left in the bar (touch heights like max-gdesk:h-12 inside fields are fine).
+    expect(bar.outerHTML).not.toMatch(/[\s"]gdesk:/);
+  });
+
   it("shows a Try: row of presets and fills the words and the place cleanly on click", async () => {
     await barOf();
     const tries = screen.getByRole("group", { name: "Try a search" });
@@ -919,5 +994,59 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     // The Try: presets still fill the words.
     fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Stripe" }));
     expect((screen.getByRole("searchbox", { name: "Search companies" }) as HTMLInputElement).value).toBe("Stripe");
+  });
+});
+
+// EXPLORE-location-url (D-602): a shared /explore search link carries the chosen place as `location`
+// so the recipient opens the same city, and the URL stays in step as the seeker changes or clears it.
+describe("location in the /explore URL (EXPLORE-location-url, D-602)", () => {
+  beforeEach(() => {
+    flags.typeahead = true;
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    window.history.replaceState(null, "", "/explore");
+  });
+  afterEach(() => {
+    flags.typeahead = false;
+    searchState.value = "";
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+    window.history.replaceState(null, "", "/");
+  });
+  const place = () => screen.getByRole("combobox", { name: "Your location" }) as HTMLInputElement;
+
+  it("exploreSearchHref carries q and location and keeps other params and the hash", () => {
+    expect(exploreSearchHref("https://skipwait.me/explore?company=wipro#top", "Engineer", "Bengaluru")).toBe("/explore?company=wipro&q=Engineer&location=Bengaluru#top");
+    expect(exploreSearchHref("https://skipwait.me/explore?q=Engineer&location=Bengaluru", "Engineer", "")).toBe("/explore?q=Engineer");
+    expect(exploreSearchHref("https://skipwait.me/explore?q=Engineer", "", "Remote")).toBe("/explore?location=Remote");
+  });
+
+  it("a shared /explore?q=Engineer&location=Bengaluru link opens in Bengaluru and saves it", async () => {
+    window.localStorage.setItem("skipwait:preferred-location", "Mumbai");
+    window.localStorage.setItem("skipwait:preferred-location-source", "typed");
+    searchState.value = "?q=Engineer&location=Bengaluru";
+    window.history.replaceState(null, "", "/explore?q=Engineer&location=Bengaluru");
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    expect((screen.getByRole("combobox", { name: "Search companies" }) as HTMLInputElement).value).toBe("Engineer");
+    expect(place().value).toBe("Bengaluru");
+    expect(window.localStorage.getItem("skipwait:preferred-location")).toBe("Bengaluru");
+    expect(new URLSearchParams(window.location.search).get("location")).toBe("Bengaluru");
+  });
+
+  it("typing, picking a Try: chip and clearing the location keep the URL in step", async () => {
+    window.history.replaceState(null, "", "/explore?company=wipro");
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(place(), { target: { value: "Pune" } });
+    expect(new URLSearchParams(window.location.search).get("location")).toBe("Pune");
+    expect(new URLSearchParams(window.location.search).get("company")).toBe("wipro");
+    fireEvent.click(screen.getByRole("button", { name: "Clear your location" }));
+    expect(new URLSearchParams(window.location.search).get("location")).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Engineer in Bengaluru" }));
+    expect(new URLSearchParams(window.location.search).get("q")).toBe("Engineer");
+    expect(new URLSearchParams(window.location.search).get("location")).toBe("Bengaluru");
   });
 });

@@ -9,7 +9,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import MyRequests from "./MyRequests";
+import { MyRequestsView } from "./MyRequests";
 import { STATUS_HELP } from "@/components/requests/statusHelp";
 
 const { go, getToken, auth, flags } = vi.hoisted(() => ({
@@ -38,7 +38,7 @@ vi.mock("@/components/requests/statusHelp", async () => ({
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MyRequests /></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MyRequestsView openToReferralsEnabled={false} /></QueryClientProvider>);
 }
 
 const base = { targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com", companyName: "Acme", companyInitials: "A", referrerName: null, referrerTitle: null, referrerMessage: null, unreadMessageCount: 0, createdAt: "2026-09-01T09:41:00.000Z", updatedAt: "2026-09-02T14:05:00.000Z", attachmentCount: 1 };

@@ -27,6 +27,15 @@ function StatusLine({ tone, children }: { tone: "pass" | "warn"; children: React
   );
 }
 
+const COMPANY_DOMAIN_SHAPE = /^[a-z0-9.-]+\.[a-z]{2,}$/i;
+
+/** A preview reason as one sentence ending in punctuation, or empty when there is none. */
+function sentence(value: string | undefined): string {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed) return "";
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
 export default function GoalStart() {
   useGoalPageTitle("start");
   const [, go] = useLocation();
@@ -69,8 +78,13 @@ export default function GoalStart() {
         const response = await fetch("/api/job-link/preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: targetUrl }), signal: controller.signal });
         const payload = response.ok ? jobLinkPreviewSchema.safeParse(await response.json()) : null;
         if (requestId !== requestIdRef.current) return;
-        if (payload?.success && payload.data.canonicalUrl === expectedCanonical) setPreview(payload.data);
-        else setPreviewError("We couldn't verify this job link. Check your connection, then try again.");
+        if (payload?.success && payload.data.canonicalUrl === expectedCanonical) {
+          setPreview(payload.data);
+          // BUG-3329: prefill a hosted link's exact-name company suggestion; the seeker confirms it
+          // with Continue (or changes the domain). Nothing is routed without that confirmation.
+          const suggested = payload.data.companySuggestion?.domain?.trim().toLowerCase() ?? "";
+          if (suggested && COMPANY_DOMAIN_SHAPE.test(suggested)) setConfirmedDomain(suggested);
+        } else setPreviewError("We couldn't verify this job link. Check your connection, then try again.");
       } catch {
         if (requestId === requestIdRef.current) setPreviewError("We couldn't verify this job link. Check your connection, then try again.");
       } finally {
@@ -87,8 +101,11 @@ export default function GoalStart() {
   // for the company domain here. The server re-resolves the employer on send
   // and refuses to notify anyone when it cannot, so no request reaches the
   // wrong employer.
-  const domainLooksValid = /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(confirmedDomain.trim());
-  const previewNeedsDomain = Boolean(validTargetUrl && preview && preview.canonicalUrl === normalizeTargetRoleUrl(targetUrl) && (preview.employerConfidence === "ambiguous" || (preview.status === "unreachable" && !previewHasSafeEmployer)));
+  const domainLooksValid = COMPANY_DOMAIN_SHAPE.test(confirmedDomain.trim());
+  const previewIsCurrent = Boolean(validTargetUrl && preview && preview.canonicalUrl === normalizeTargetRoleUrl(targetUrl));
+  const companySuggestion = previewIsCurrent ? preview?.companySuggestion : undefined;
+  const previewReason = preview ? sentence(preview.reason) : "";
+  const previewNeedsDomain = Boolean(previewIsCurrent && (preview?.employerConfidence === "ambiguous" || (preview?.status === "unreachable" && !previewHasSafeEmployer)));
   const previewOk = Boolean(validTargetUrl && !(previewNeedsDomain && !domainLooksValid));
   // The preview service can fail (offline, rate limit, provider outage) while
   // the link itself is fine. Fall back to the reviewed static employer match
@@ -140,8 +157,14 @@ export default function GoalStart() {
 
           {previewNeedsDomain ? (
             <div className="mt-3">
-              <GoalField label="Company domain" htmlFor="goal-start-domain" help="The link matches several companies. Name the employer's domain so the right team gets it.">
-                <GoalTextInput id="goal-start-domain" value={confirmedDomain} onChange={event => setConfirmedDomain(event.target.value)} placeholder="company.com" />
+              <GoalField
+                label="Company domain"
+                htmlFor="goal-start-domain"
+                help={companySuggestion
+                  ? `Suggested from the company named in the link. Change it if this isn't ${companySuggestion.name}.`
+                  : "The link matches several companies. Name the employer's domain so the right team gets it."}
+              >
+                <GoalTextInput id="goal-start-domain" value={confirmedDomain} onChange={event => setConfirmedDomain(event.target.value)} placeholder={companySuggestion?.domain ?? "company.com"} />
               </GoalField>
             </div>
           ) : null}
@@ -154,7 +177,9 @@ export default function GoalStart() {
                 ? <>Company identified as {preview.companyDomain}; we couldn&apos;t verify this page is still open. Check the link before sending.</>
                 : preview.companyDomain
                   ? <>Company identified: {preview.companyName || preview.companyDomain}{preview.roleTitle && preview.fetched !== false ? <> · {preview.roleTitle}</> : null}</>
-                  : <>{preview.reason} {preview.recoveryAction}</>}
+                  : companySuggestion
+                    ? <>{previewReason}{previewReason ? " " : ""}Is this {companySuggestion.name}?</>
+                    : <>{preview.reason} {preview.recoveryAction}</>}
             </StatusLine>
           ) : null}
           {reviewedEmployer && !preview ? (

@@ -9,8 +9,8 @@ import { getTableConfig } from "drizzle-orm/mysql-core";
 import type { Express, Request } from "express";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  catalogJobs, canonicalPeople, companies, companyDomains, companyJobSources, operationalActivityLogs,
-  profiles, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts, users,
+  alertChannelDeliveries, alertChannelDestinations, catalogJobs, canonicalPeople, companies, companyDomains,
+  companyJobSources, operationalActivityLogs, profiles, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts, users,
 } from "../drizzle/schema";
 import {
   ALERTS_DIGEST_ENABLED, MAX_DIGEST_JOB_ITEMS, SEEKER_ALERT_UNSUBSCRIBE_PATH,
@@ -26,6 +26,8 @@ import {
 } from "./seekerJobAlertsSweep";
 import { DESIRED_COLUMNS, DESIRED_FOREIGN_KEYS, DESIRED_INDEXES, DESIRED_TABLES } from "./schemaReconcile";
 import { createTransactionalEmailSender } from "./emailDelivery";
+import { alertChannelDestinationLookup, encryptAlertChannelDestination } from "./alertChannelsStore";
+import { ALERT_CHANNEL_ACTIVITIES } from "./alertChannelsStore";
 
 const NOW = Date.parse("2026-12-17T10:00:00.000Z");
 const YESTERDAY = Date.parse("2026-12-16T10:00:00.000Z");
@@ -1062,5 +1064,82 @@ describe("seeker alerts digest sweep", () => {
     expect(domainsOverlap(["acme.example"], ["sub.acme.example"])).toBe(true);
     expect(domainsOverlap(["notacme.example"], ["acme.example"])).toBe(false);
     expect(domainsOverlap(["acme.example"], [])).toBe(false);
+  });
+});
+
+
+// ------------------------------------------------------------------------------------------------
+// 5. ALERTS-channels (D-571): best-effort channel delivery runs after the authoritative email
+// ------------------------------------------------------------------------------------------------
+
+describe("seeker alerts digest sweep channel delivery", () => {
+  const SLACK_WEBHOOK = "https://hooks.slack.com/services/T000/B000/XXXXXXXXXXXXXXXX";
+  const channelSeed = (): Seed => [
+    ...sweepSeed,
+    [alertChannelDestinations, [{
+      id: 1, canonicalPersonId: 10, userId: 1, channel: "slack",
+      destinationCiphertext: encryptAlertChannelDestination(SLACK_WEBHOOK, SECRET),
+      destinationLookup: alertChannelDestinationLookup("slack", SLACK_WEBHOOK, SECRET),
+      destinationHint: "https://hooks.slack.com/…", isActive: true, verifiedAt: new Date(NOW),
+      verificationCodeHash: null, verificationExpiresAt: null, verificationAttempts: 0, verificationSentAt: null,
+      createdAt: new Date(NOW), updatedAt: new Date(NOW),
+    }]],
+    [alertChannelDeliveries, []],
+  ];
+
+  it("sends one Slack digest after the email, once per UTC day, with no private facts or unsubscribe token", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push({ url: String(url), init });
+      return { ok: true, status: 200 };
+    }) as unknown as typeof fetch;
+    const f = sweepFixture(channelSeed(), {
+      channelDeliveryDeps: { enabled: () => true, secret: () => SECRET, fetchImpl },
+    });
+    expect(await f.run()).toEqual({ processed: 1, failed: 0 });
+    expect(f.sent).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe(SLACK_WEBHOOK);
+    expect(calls[0]!.init?.redirect).toBe("error");
+    const payload = JSON.parse(String(calls[0]!.init?.body)) as { text: string; blocks: unknown[] };
+    expect(payload.text).toContain("Acme Labs");
+    expect(payload.text).toContain("Senior Backend Engineer");
+    expect(payload.text).not.toContain("seeker@example.test");
+    expect(payload.text).not.toContain("unsubscribe?token");
+    expect(JSON.stringify(payload)).not.toContain(SLACK_WEBHOOK);
+    const deliveries = f.rows(alertChannelDeliveries);
+    expect(deliveries).toHaveLength(1);
+    expect(deliveries[0]).toMatchObject({
+      canonicalPersonId: 10, destinationId: 1, channel: "slack", utcDay: "2026-12-17",
+      status: "sent", attemptCount: 1, sentAt: new Date(NOW),
+    });
+    // Same UTC day rerun: the email receipt and channel daily row both block a second message.
+    expect(await f.run()).toEqual({ processed: 0, failed: 0 });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("isolates a failing channel: the email still sends and the uncertain day is never retried", async () => {
+    let attempts = 0;
+    const fetchImpl = (async () => {
+      attempts += 1;
+      throw new Error("webhook unreachable");
+    }) as unknown as typeof fetch;
+    const activities: Array<Record<string, unknown>> = [];
+    const f = sweepFixture(channelSeed(), {
+      channelDeliveryDeps: {
+        enabled: () => true, secret: () => SECRET, fetchImpl,
+        recordActivity: async entry => { activities.push(entry as unknown as Record<string, unknown>); },
+      },
+    });
+    expect(await f.run()).toEqual({ processed: 1, failed: 0 });
+    expect(f.sent).toHaveLength(1);
+    expect(attempts).toBe(1);
+    expect(f.rows(alertChannelDeliveries)[0]).toMatchObject({ status: "unknown", leaseOwner: null, leaseExpiresAt: null });
+    expect(activities.at(-1)).toMatchObject({
+      action: ALERT_CHANNEL_ACTIVITIES.deliveryFailed, outcome: "failure", metadata: { channel: "slack", status: "unknown" },
+    });
+    expect(JSON.stringify(activities)).not.toContain(SLACK_WEBHOOK);
+    expect(await f.run()).toEqual({ processed: 0, failed: 0 });
+    expect(attempts).toBe(1);
   });
 });

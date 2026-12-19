@@ -1,6 +1,7 @@
-// Goal work-email sign-in for referrers (D-030/D-049/D-057, FOUNDER-LOCKED):
-// the six-digit work-email code IS the login - never personal email, social
-// login or password. Goal-styled twin of the kit ReferrerOtpSignIn with the
+// Goal work-email sign-in for referrers (D-030/D-049/D-057/D-494, FOUNDER-LOCKED):
+// the work-email code is the first sign-in; under D-494 the same work-email
+// account may also use its saved password (or released passkey). Never personal
+// email, social login or a personal-address password. Goal-styled twin of the kit ReferrerOtpSignIn with the
 // same /api/auth/otp/send + /api/auth/otp/verify contract and server copy.
 // D-490 A3: the code step shares the resend countdown, spam hint and support step (GoalCodeHelp).
 import { useState } from "react";

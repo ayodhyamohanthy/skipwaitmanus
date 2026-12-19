@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-/** Release only after the migration, native-flow integration and composed QA. */
-export const REQUEST_SHARING_ENABLED = false;
+/** Released by SHARE-waiting-request (D-427, D-497); setting it false is the one-line rollback. */
+export const REQUEST_SHARING_ENABLED = true;
 export const REQUEST_SHARE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const REQUEST_SHARE_WEEKLY_WINDOW_MS = REQUEST_SHARE_TTL_MS;
 export const REQUEST_SHARE_WEEKLY_CAP = 5;

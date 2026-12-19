@@ -25,9 +25,9 @@ const report: CompanyResponseTimeAdminResponse = {
 };
 const invalidCounts = [-1, 0.5, Number.MAX_SAFE_INTEGER + 1, NaN, Infinity, -Infinity, "1", null];
 
-describe("default-off first-answer contract", () => {
-  it("keeps the independent 90-day metric dark with both privacy floors", () => {
-    expect(COMPANY_RESPONSE_TIME_ENABLED).toBe(false);
+describe("released first-answer contract", () => {
+  it("ships the independent 90-day metric with both privacy floors", () => {
+    expect(COMPANY_RESPONSE_TIME_ENABLED).toBe(true);
     expect(COMPANY_RESPONSE_TIME_WINDOW_DAYS).toBe(90);
     expect(COMPANY_RESPONSE_TIME_MIN_ANSWERED).toBe(3);
     expect(COMPANY_RESPONSE_TIME_MIN_REFERRERS).toBe(3);

@@ -745,7 +745,7 @@ Planned dark path under construction: the job detail panel (`/jobs`, catalog-bac
 1. Public `GET /api/jobs/:id/description` accepts only positive safe-integer numeric catalog IDs, never a user-supplied URL, provider token or standalone discovered-job string ID. Before any provider read or cached response, require an open catalog job, a listed company and a verified source belonging to that same company. Off must answer 404 before store/provider work; cached content never bypasses current eligibility.
 2. Read only that posting: Greenhouse job endpoint with content, Lever posting, Ashby board payload shared with the 15-minute on-open refresh of D-452 (8), or the official careers page's matching `JobPosting.description`. Recheck robots and published terms under D-452; named crawler, per-host serialization/crawl delay, conditional reads and 429/403 backoff remain mandatory. Workday is excluded (D-469); no prohibited source, workaround, paid API or new source permission follows from this plan.
 3. Reduce provider content to a validated safe text AST of headings, paragraphs and lists. Return no raw HTML, scripts, styles, images, forms or outside links. Use a bounded 15-minute process cache and singleflight for concurrent reads; no full-text database persistence or per-catalog-job storage growth. Keep the per-IP 60/minute limit and public 15-minute cache contract.
-4. Show "From <Company>'s careers site · updated <time>" using the actual source/read time, and always preserve the labelled summary and "Apply on the careers site". Loading, slow, failed, offline and removed-posting states must explain the result plainly without invented text or freshness. The existing referral entry and employer identity remain intact.
+4. Show "From <Company>'s careers site · updated <time>" using the actual source/read time, and always preserve the labelled summary and the posting link (the job title since D-562; formerly "Apply on the careers site"). Loading, slow, failed, offline and removed-posting states must explain the result plainly without invented text or freshness. The existing referral entry and employer identity remain intact.
 5. Agents receive the same safe text/provenance in public JSON (D-443), with no new grant, private field or write. Standalone discovered jobs currently have string IDs and no catalog handoff; this build does not automatically cover them.
 
 #### December 9 release unblock and unfinished-build recovery (D-200/D-373 (6))
@@ -785,8 +785,8 @@ converter, read-only store) is used as it is; nothing in it changed.
 then "Full description" underneath: "From <Company>'s careers site · updated <time>" and the
 posting's own headings, paragraphs and lists as plain text. If the read fails the panel says so
 in one plain line (removed, no description, busy, unreachable, too slow, can't be shown safely),
-offers "Try again" only where trying again can help, and the Summary, "Apply on the careers site"
-and "Request a referral" stay exactly as they were. Agents get the same text and provenance from
+offers "Try again" only where trying again can help, and the Summary, the title's posting link
+(D-562; formerly "Apply on the careers site") and "Request a referral" stay exactly as they were. Agents get the same text and provenance from
 the public JSON route, with no account and no new grant (D-443).
 
 **Built.**

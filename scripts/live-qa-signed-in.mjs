@@ -26,12 +26,15 @@ export const ACCOUNTS = Object.freeze({
 
 /** Signed-in routes per role, each checked against client/src/App.tsx by the tests. */
 export const ROUTES = Object.freeze({
-  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]),
+  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents", "/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"]),
   referrer: Object.freeze(["/referrer-home", "/referrer-setup", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]),
   employer: Object.freeze(["/employer", "/employer/talent", "/employer/billing"]),
 });
 
 export const VIEWPORTS = Object.freeze([Object.freeze({ width: 1280, height: 900 }), Object.freeze({ width: 390, height: 844 })]);
+
+/** Signed-in seeker routes outside the app shell whose page has no Account menu control to open. */
+export const NO_ACCOUNT_MENU = Object.freeze(["/share", "/premium", "/developer-console", "/forgot-password", "/reset-password"]);
 
 const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 5_000, MAX_LINE = 300;
 
@@ -239,12 +242,14 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
             await visit(page, role, route, viewport, current, io, redact);
             if (!current.navigationError) {
               if (role === "seeker" && route === "/alerts") await captureSavedAlerts(page, viewport, current, io);
-              const menuFile = path.join(io.outDir, role, `${captureName(route, viewport.width).replace(/\.png$/, "")}-account-menu.png`);
-              const menuError = await checkAccountMenu(page, async () => {
-                await page.screenshot({ path: menuFile, fullPage: true, animations: "disabled" });
-                current.accountMenuCapture = path.relative(io.outDir, menuFile);
-              });
-              if (menuError) current.accountMenuError = menuError;
+              if (!(role === "seeker" && NO_ACCOUNT_MENU.includes(route))) {
+                const menuFile = path.join(io.outDir, role, `${captureName(route, viewport.width).replace(/\.png$/, "")}-account-menu.png`);
+                const menuError = await checkAccountMenu(page, async () => {
+                  await page.screenshot({ path: menuFile, fullPage: true, animations: "disabled" });
+                  current.accountMenuCapture = path.relative(io.outDir, menuFile);
+                });
+                if (menuError) current.accountMenuError = menuError;
+              }
             }
             Object.assign(current, judgeRoute(current));
             result.routes.push(current);

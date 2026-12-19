@@ -1,5 +1,6 @@
 // Company directory REST surface.
 //   GET  /api/companies            public, cacheable: listed companies, no availability (D-176)
+//   GET  /api/landing/wordmarks    public, cacheable: hero wordmark presence (LANDING-hero-referrer-presence, D-592)
 //   GET  /api/companies/search?q=  public, cacheable: at most 10 companies by name or alias (D-174)
 //   GET  /api/companies/:slug      public, cacheable: one listed company, 404 otherwise
 //   GET  /api/companies/:slug/opportunities  public, cacheable: a company's live
@@ -12,7 +13,8 @@
 // Contracts live in shared/companies.ts; services are injectable for tests.
 import express, { type Express, type Request, type Response } from "express";
 import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, companyDetailResponseSchema, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, unmatchedWorkDomainsResponseSchema, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence, type UnmatchedWorkDomain, type UnmatchedWorkDomainsResponse } from "../shared/companies";
-import { searchCompaniesForgiving } from "./companySearch";
+import { GLOBAL_LANDING, LANDING_WORDMARKS_PATH, landingWordmarksResponseSchema } from "../shared/landingContent";
+import { namesDiscoveredCompany, searchCompaniesForgiving } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
 import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
@@ -24,10 +26,12 @@ import { CompanyConflictError, CompanyInputError, CompanyNotFoundError, createCo
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { listDiscoveredCompanies } from "./discoveredCompanyAdd";
 import { companyResponseSignalEnabled, loadCompanyResponseSignal } from "./companyResponseSignal";
+import { companyReplySignalEnabled, loadCompanyReplySignal } from "./companyReplySignal";
 import { registerCompanyDemandRoutes } from "./companyDemandRoutes";
 import { listCompanyOpportunityPosts, listCompanyOpportunityPostsForSlug } from "./db";
 import { retiredCompanySlugTarget } from "./companySlugAliases";
 import type { CompanyResponseSignal } from "../shared/companyResponseSignal";
+import type { CompanyReplySignal } from "../shared/companyReplySignal";
 import { withReachWitnesses, type ReachWitnessIssuer } from "./reachTelemetry";
 
 type Identity = { account: { id: number; role?: "user" | "admin" } };
@@ -56,6 +60,9 @@ export type CompanyDirectoryRouteDeps = {
   /** Flag company_response_signal (D-097): off until QA. */
   responseSignalEnabled?: () => boolean;
   loadResponseSignal?: (domains: readonly string[]) => Promise<CompanyResponseSignal>;
+  /** COMPANY-reply-signal (D-556): banded, dated reply signal; false answers 404. */
+  replySignalEnabled?: () => boolean;
+  loadReplySignal?: (domains: readonly string[]) => Promise<CompanyReplySignal>;
   /** Existing admin report switch: enabled only by UNMATCHED_DOMAINS_ENABLED=true. */
   unmatchedDomainsEnabled?: () => boolean;
   /** Legacy aggregate-only adapter; absent count remains unknown. */
@@ -121,6 +128,19 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     return identity;
   };
 
+  // LANDING-hero-referrer-presence (D-592): for each hero wordmark, whether that company has a
+  // verified referrer today (the directory's own referrerPresence). Public, cached booleans only:
+  // no person, count or availability. A directory outage answers the existing sanitised 503.
+  app.get(LANDING_WORDMARKS_PATH, async (_req, res) => {
+    try {
+      const wordmarks = await Promise.all(GLOBAL_LANDING.wordmarks.map(async slug => ({
+        slug,
+        present: (await getOne(slug))?.referrerPresence === "present",
+      })));
+      res.set("Cache-Control", PUBLIC_CACHE).json(landingWordmarksResponseSchema.parse({ wordmarks }));
+    } catch (error) { failure(res, error, "We could not load the landing wordmarks"); }
+  });
+
   app.get("/api/companies", async (_req, res) => {
     try { const directory = await list(); res.set("Cache-Control", PUBLIC_CACHE).json(directory); }
     catch (error) { failure(res, error, "We could not load companies"); }
@@ -134,7 +154,16 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     try {
       const { companies } = await list();
       // SEARCH-company-typos (D-498): only an empty answer is forgiven, unless exact=1 asks for the typed words.
-      const forgiven = searchCompaniesForgiving(companies, parsed.data.q, { exact: parsed.data.exact === "1" });
+      let forgiven = searchCompaniesForgiving(companies, parsed.data.q, { exact: parsed.data.exact === "1" });
+      // #3328: before a correction stands, ask discovery about the name as typed; a real company of exactly that
+      // name keeps the search uncorrected, and that answer is reused below rather than read twice.
+      let typedOutcome: Awaited<ReturnType<typeof discover>> | undefined;
+      if (forgiven.correctedQuery && COMPANY_DISCOVERY_ENABLED) {
+        try {
+          const typed = await discover(parsed.data.q, req.ip);
+          if (namesDiscoveredCompany(parsed.data.q, typed.companies)) { forgiven = { companies: [] }; typedOutcome = typed; }
+        } catch { /* discovery failed: the correction stands, as before */ }
+      }
       const results = forgiven.companies.map(({ openToReferrals: _open, ...rest }) => rest);
       const typo = forgiven.correctedQuery ? { correctedQuery: forgiven.correctedQuery } : forgiven.suggestions ? { suggestions: forgiven.suggestions } : {};
       const worldwideQuery = forgiven.correctedQuery ?? parsed.data.q;
@@ -148,7 +177,7 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
       if (COMPANY_DISCOVERY_ENABLED) {
         try {
           const held = companies.flatMap(company => company.domains);
-          const outcome = await discover(worldwideQuery, req.ip);
+          const outcome = typedOutcome ?? await discover(worldwideQuery, req.ip);
           // Domain identity, subdomain-aware in both directions: careers.acme.com held means acme.com is not a discovery.
           discovered = withReachWitnesses(outcome.companies.filter(candidate => !held.some(heldDomain => heldDomain === candidate.domain || candidate.domain.endsWith(`.${heldDomain}`) || heldDomain.endsWith(`.${candidate.domain}`))).slice(0, COMPANY_DISCOVERY_LIMIT), deps.reachWitness);
           discoveryState = outcome.degraded ? "degraded" : "ok";
@@ -237,6 +266,18 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
       if (!company) return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
       res.set("Cache-Control", PUBLIC_CACHE).json({ signal: await (deps.loadResponseSignal ?? loadCompanyResponseSignal)(company.domains) });
     } catch (error) { failure(res, error, "We could not load this company's signal"); }
+  });
+
+  // COMPANY-reply-signal (D-556): the company's banded, dated reply signal. 404 while the signal is off.
+  app.get("/api/companies/:slug/reply-signal", async (req, res) => {
+    if (!(deps.replySignalEnabled ?? companyReplySignalEnabled)()) return res.status(404).set("Cache-Control", "no-store").json({ error: "Not found" });
+    const slug = req.params.slug ?? "";
+    if (!COMPANY_SLUG_PATTERN.test(slug)) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid company link" });
+    try {
+      const company = await getOne(slug);
+      if (!company) return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
+      res.set("Cache-Control", PUBLIC_CACHE).json({ signal: await (deps.loadReplySignal ?? loadCompanyReplySignal)(company.domains) });
+    } catch (error) { failure(res, error, "We could not load this company's reply signal"); }
   });
 
   app.get("/api/admin/companies", async (req, res) => {

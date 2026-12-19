@@ -2336,3 +2336,19 @@ describe("PICKER-branch-scan-batch: batched branch scan", () => {
     } finally { rmSync(f.dir, { recursive: true, force: true }); }
   });
 });
+
+// D-548, PICKER-superseded-bug-pr: the board prints the pull request's real state, never the session's report text.
+describe("PICKER-superseded-bug-pr: board real pull request state", () => {
+  it("prints closed/reopened from the PR facts even when the report says closed", () => {
+    const NOW = Date.parse("2026-12-17T16:00:00Z");
+    const branch = "agent/bug/2661-live-qa-lcp";
+    const task = { id: "BUG-2661", title: "Live QA: LCP", row: "PICKER-bug-issues", packet: "docs/plans/QA-automated-testers.md", tier: 2, lane: "picker-bug-issues-2661", branch, status: "todo", dependsOn: [], bugIssue: true, issueNumber: 2661 };
+    const rows = statusBoard({
+      tasks: [task], branches: new Map([[branch, { tipMs: NOW - 3_600_000, tipSha: "b".repeat(40), merged: false, markers: [{ verb: "Claim", id: "BUG-2661", who: "Qwen · s1" }] }]]),
+      openPrs: new Map(), prFacts: new Map([[branch, { prState: "closed/reopened", reopened: true }]]),
+      reports: [{ id: "BUG-2661", status: "green", who: "Qwen · s1", at: NOW - 3_600_000, note: "PR #2887 closed as superseded" }], now: NOW,
+    });
+    expect(rows[0].prState).toBe("closed/reopened");
+    expect(renderBoard(rows)).toContain("pr closed/reopened");
+  });
+});

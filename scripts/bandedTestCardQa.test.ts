@@ -13,7 +13,7 @@ const root = path.resolve(__dirname, "..");
 const WORKFLOW = readFileSync(path.join(root, ".github/workflows/banded-test-card-qa.yml"), "utf8");
 const KEY = "test_fixture_key_0001";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("TEST-site guards", () => {
   it("can only ever talk to the Chargebee TEST site", () => {
@@ -467,6 +467,26 @@ describe("the live handshake", () => {
   it("refuses a sign-in that does not answer 200", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ onSale: true }), { status: 200 })));
     await expect(handshake(deps(fakeBrowser({ signInStatus: 401 })), PASSWORD)).rejects.toThrow(/sign-in answered 401/);
+  });
+
+  it("accepts the public checkout host billing.skipwait.me (D-512) without paying", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ onSale: true }), { status: 200 })));
+    const browser = fakeBrowser({ finalUrl: "https://billing.skipwait.me/pages/v4/hp_1" });
+    const proof = await handshake(deps(browser), PASSWORD);
+    expect(proof).toMatchObject({ hostedPageHost: "billing.skipwait.me", paid: false });
+    expect(browser.calls.filter(call => /pay|charge|purchase/i.test(call))).toEqual([]);
+  });
+
+  it("accepts the configured public checkout host override", async () => {
+    vi.stubEnv("CHARGEBEE_PUBLIC_CHECKOUT_HOST", "checkout.example.test");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ onSale: true }), { status: 200 })));
+    const proof = await handshake(deps(fakeBrowser({ finalUrl: "https://checkout.example.test/pages/v4/hp_1" })), PASSWORD);
+    expect(proof).toMatchObject({ hostedPageHost: "checkout.example.test", paid: false });
+  });
+
+  it("names the expected public host when a foreign host opens", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ onSale: true }), { status: 200 })));
+    await expect(handshake(deps(fakeBrowser({ finalUrl: "https://example.com/pay" })), PASSWORD)).rejects.toThrow(/not a Chargebee hosted page \(expected billing\.skipwait\.me or a \*\.chargebee\.com host\)/);
   });
 
   it("refuses a Buy that leaves the site for something other than Chargebee", async () => {

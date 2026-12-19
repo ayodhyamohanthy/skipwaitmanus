@@ -92,8 +92,9 @@ function Wallet({ view }: { view: SupportView }) {
         {`Plan ${wallet.plan}${wallet.subscriptionStatus ? ` · ${wallet.subscriptionStatus}` : ""}${wallet.subscriptionCurrentTermEnd ? ` · term ends ${supportStamp(wallet.subscriptionCurrentTermEnd)}` : ""}${wallet.cardValidated ? " · card validated" : ""}${wallet.freeCreditsLocked ? " · free referrals locked until a card is validated" : ""}`}
       </p>
       {wallet.ledger.length ? (
-        <div className="overflow-x-auto border-t border-g-hairline">
-          <table className="w-full min-w-[520px] text-left">
+        // A11Y-admin-ops-scroll-region: scroll the table inside a named, keyboard-reachable region.
+        <div role="region" aria-label="Wallet and referral ledger table" tabIndex={0} className="overflow-x-auto border-t border-g-hairline focus-visible:shadow-g-focus focus-visible:outline-none">
+          <table aria-label="Wallet and referral ledger" className="w-full min-w-[520px] text-left">
             <thead><tr className="border-b border-g-hairline text-g-label text-g-ink-3">
               <th scope="col" className="px-4 py-3 font-medium">When</th>
               <th scope="col" className="px-4 py-3 font-medium">Kind</th>
@@ -173,8 +174,9 @@ function Activity({ view }: { view: SupportView }) {
   return (
     <Section title="Last 90 days">
       {view.activity.length === 0 ? <GoalEmptyState title="No activity recorded yet." body="Sign-ins, sends and billing events appear here." /> : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left">
+        // A11Y-admin-ops-scroll-region: scroll the table inside a named, keyboard-reachable region.
+        <div role="region" aria-label="Recent activity table" tabIndex={0} className="overflow-x-auto focus-visible:shadow-g-focus focus-visible:outline-none">
+          <table aria-label="Last 90 days activity" className="w-full min-w-[560px] text-left">
             <thead><tr className="border-b border-g-hairline text-g-label text-g-ink-3">
               <th scope="col" className="px-4 py-3 font-medium">When</th>
               <th scope="col" className="px-4 py-3 font-medium">Event</th>
@@ -204,7 +206,7 @@ function Failures({ view }: { view: SupportView }) {
         <ul>
           {rows.map(row => (
             <li key={row.id} className="border-b border-g-hairline px-4 py-3 last:border-b-0">
-              <p className="g-num text-g-meta text-g-ink-3">{supportStamp(row.createdAt)} · {row.action} · {row.outcome}</p>
+              <p className="text-g-meta text-g-ink-3"><span className="g-num">{supportStamp(row.createdAt)}</span> · <span className="font-g-mono [overflow-wrap:anywhere]">{row.action}</span> · {row.outcome}</p>
               {row.cause ? (
                 <>
                   <p className="mt-1 text-g-body text-g-ink">{row.cause.cause}</p>

@@ -6,8 +6,8 @@ import { jobFunctionSchema } from "./jobFunctions";
 import { isOwnEmployer, type PersonWorkEmail } from "./ownEmployer";
 import { REFERRAL_LEVELS } from "./planFamily";
 
-/** D-460/D-475: source switch; only RSEARCH-release may enable the composed flow. */
-export const REFERRER_SEARCH_ENABLED = false;
+/** D-460/D-475, released by RSEARCH-release (D-526): on; setting this false is the one-line rollback. */
+export const REFERRER_SEARCH_ENABLED = true;
 export const REFERRER_SEARCH_POLICY_VERSION = "referrer-search-v1";
 export const REFERRER_SEARCH_LIMITS = Object.freeze({
   interestsPerDay: 5, interestDays: 7, declineQuietDays: 90, aggregateMinPeople: 3, pageSize: 50,
@@ -21,6 +21,9 @@ const controls = /[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/;
 /** Reject direct contact/markup, not a claim to detect names or identifying prose. */
 const fact = (max: number) => z.string().trim().min(1).max(max)
   .refine(value => !controls.test(value) && !contactOrMarkup.test(value), "Use job facts without contact details or links");
+/** Server-derived directory company name: digits are legal (3M, 7-Eleven); only control characters are refused. */
+const directoryCompanyName = (max: number) => z.string().trim().min(1).max(max)
+  .refine(value => !controls.test(value), "Company name contains unsupported characters");
 const uniqueFacts = (max: number, length: number) => z.array(fact(length)).max(max)
   .refine(values => new Set(values.map(value => value.toLowerCase())).size === values.length, "List each value once");
 const yearsSchema = z.number().min(0).max(80);
@@ -130,7 +133,7 @@ export const REFERRER_SEARCH_INTEREST_STATES = ["sent", "accepted", "declined", 
 export const referrerSearchInterestStateSchema = z.enum(REFERRER_SEARCH_INTEREST_STATES);
 /** Seeker-owned inbox projection. No referrer identity, view history or private creation evidence. */
 export const referrerSearchInterestSchema = z.strictObject({
-  interestRef: referenceSchema, companySlug: companySlugSchema, companyName: fact(160),
+  interestRef: referenceSchema, companySlug: companySlugSchema, companyName: directoryCompanyName(160),
   role: fact(300), job: referrerSearchJobSchema, note: fact(300), state: referrerSearchInterestStateSchema,
   createdAt: z.iso.datetime(), expiresAt: z.iso.datetime(), referralRequestId: idSchema.nullable(),
 }).superRefine((value, context) => {

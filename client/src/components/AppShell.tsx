@@ -17,6 +17,7 @@ import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { useShellClaimOfferSlots } from "@/components/goal/GoalClaimOfferButton";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { useMemo, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 
@@ -63,7 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       return {
         initials: "·",
         menu: (
-          <Link href="/sign-in">
+          <Link href={onReferrerSurface ? referrerSignInHref() : "/sign-in"}>
             <GoalButton variant="ghost" size="sm">Sign in</GoalButton>
           </Link>
         ),
@@ -76,7 +77,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       // Carried over unchanged (phase-3 W0): the account menu restyles in a later wave.
       menu: <AccountMenu />,
     };
-  }, [isLoaded, isSignedIn, user, access]);
+  }, [isLoaded, isSignedIn, user, access, onReferrerSurface]);
 
   return (
     <GoalShell
@@ -92,6 +93,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       welcome={isSignedIn && isLoaded ? <SignedInWelcome access={access} currentPath={path} /> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
+      radarHref={isLoaded && isSignedIn === true ? "/radar" : null}
       showAlerts={isLoaded && isSignedIn === true}
       hideBottomBar={HIDE_BOTTOM_BAR.test(path)}
     >

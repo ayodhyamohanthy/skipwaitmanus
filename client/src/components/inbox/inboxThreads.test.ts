@@ -25,6 +25,8 @@ describe("inbox thread derivation", () => {
     expect(askingThread(asking({ queueStatus: "waiting_for_coverage" })).note).toBe("Waiting for coverage");
     // D-047: an available employee exists but the ask waits for a credit.
     expect(askingThread(asking({ queueStatus: "held_for_credit" })).note).toBe("Add a credit to send it");
+    // FIRSTVISIT-inbox-alerts: a passed ask says so and that it stays open to other employees.
+    expect(askingThread(asking({ passedAt: "2026-10-07T10:00:00.000Z" })).note).toBe("A verified employee passed; open to other employees");
     const accepted = askingThread(asking({ status: "approved", referrerId: 9, referrerMessage: "Happy to help" }));
     expect(accepted).toMatchObject({ who: "Your referrer · Merkle", note: "Happy to help", pill: "Accepted" });
     expect(askingThread(asking({ status: "intro_made", referrerId: 9 })).note).toBe("Introduction made");

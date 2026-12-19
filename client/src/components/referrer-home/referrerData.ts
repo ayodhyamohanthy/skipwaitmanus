@@ -41,6 +41,7 @@ const inboxRowSchema = z.object({
   coverageVisibleAt: timestamp.nullish(),
   jobTitle: z.string().nullish(),
   askStrength: z.enum(["strong", "good", "basic"]).nullish().catch(null),
+  differentField: z.boolean().nullish().catch(null),
   // D-089 §4.7: sent to this referrer alone and not yet acted on; absent while REQUEST_INBOX_LINK_ENABLED is off.
   askedYouDirectly: inboxDirectFlagSchema.shape.askedYouDirectly.optional().catch(undefined),
 });
@@ -59,7 +60,9 @@ const preferencesPayloadSchema = z.object({ preferences: referrerPreferencesSche
 
 /** Verified work-email access (shared/referrerAccess.ts); companyName/companyInitials come from the server company directory. */
 /** `codeRequired`: verified, but this session needs the in-session work-email step-up before referrer actions (D-057). */
-export type CompanyAccess = { verified: boolean; domain: string; companyName: string | null; companyInitials: string | null; codeRequired?: boolean };
+/** `openReferralsAvailable`: the server says this referrer's company is admitted to Open to referrals (BUG-3154). */
+/** `referrerSearchAvailable`: the server says this referrer can use candidate search (BUG-3347). */
+export type CompanyAccess = { verified: boolean; domain: string; companyName: string | null; companyInitials: string | null; codeRequired?: boolean; openReferralsAvailable?: boolean; referrerSearchAvailable?: boolean };
 export type ReferrerPreferences = z.infer<typeof referrerPreferencesSchema>;
 /** Saved job areas establish completed setup; capacity and other defaults do not. */
 export function hasReferrerPreferences(preferences: ReferrerPreferences | null | undefined): boolean {
@@ -139,13 +142,23 @@ export async function sendJson<T>(path: string, method: "PUT" | "POST", body: un
 }
 
 /** The server's verified-referrer verdict, judged by the one shared predicate. A failed or malformed check throws; it never reads as "not verified". */
-export async function fetchCompanyAccess(getToken: TokenSource): Promise<CompanyAccess> {
-  return toCompanyAccess(await getJson(REFERRER_ACCESS_PATH, getToken, referrerAccessResponseSchema, "We could not check your work-email verification."));
+export async function fetchCompanyAccess(getToken: TokenSource, options?: { openReferrals?: boolean; referrerSearch?: boolean }): Promise<CompanyAccess> {
+  const params = new URLSearchParams();
+  if (options?.openReferrals) params.set("openReferrals", "1");
+  if (options?.referrerSearch) params.set("referrerSearch", "1");
+  const query = params.toString();
+  const path = query ? `${REFERRER_ACCESS_PATH}?${query}` : REFERRER_ACCESS_PATH;
+  return toCompanyAccess(await getJson(path, getToken, referrerAccessResponseSchema, "We could not check your work-email verification."));
 }
 
 /** The server's access answer as every referrer surface reads it (also the inbox's early verdict, BUG-2178). */
 export function toCompanyAccess(access: ReferrerAccessResponse): CompanyAccess {
-  return { verified: isVerifiedReferrer(access), domain: access.workEmailDomain ?? "", companyName: access.companyName, companyInitials: access.companyInitials, ...(access.codeRequired ? { codeRequired: true } : {}) };
+  return {
+    verified: isVerifiedReferrer(access), domain: access.workEmailDomain ?? "", companyName: access.companyName, companyInitials: access.companyInitials,
+    ...(access.codeRequired ? { codeRequired: true } : {}),
+    ...(access.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: access.openReferralsAvailable }),
+    ...(access.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: access.referrerSearchAvailable }),
+  };
 }
 
 export async function fetchReferrerPreferences(getToken: TokenSource): Promise<ReferrerPreferences> {
@@ -221,7 +234,14 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
   try {
     const bundle = (await takePrefetchedBundle()) ?? await getJson("/api/referrer/home-bundle", getToken, bundleSchema, "bundle unavailable");
     setPrefetchHint(true);
-    const access: CompanyAccess = (() => { const a = bundle.access; return { verified: isVerifiedReferrer(a), domain: a.workEmailDomain ?? "", companyName: a.companyName, companyInitials: a.companyInitials }; })();
+    const access: CompanyAccess = (() => {
+      const a = bundle.access;
+      return {
+        verified: isVerifiedReferrer(a), domain: a.workEmailDomain ?? "", companyName: a.companyName, companyInitials: a.companyInitials,
+        ...(a.openReferralsAvailable === undefined ? {} : { openReferralsAvailable: a.openReferralsAvailable }),
+        ...(a.referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: a.referrerSearchAvailable }),
+      };
+    })();
     if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
     // The page needs preferences and both lists; profile, impact and the wall are optional extras.
     if (!bundle.preferences || !bundle.inboxNew || !bundle.inboxCompleted) return null;
@@ -245,7 +265,7 @@ export async function fetchReferrerHome(getToken: TokenSource): Promise<Referrer
 }
 
 async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<ReferrerHomeData> {
-  const access = await fetchCompanyAccess(getToken);
+  const access = await fetchCompanyAccess(getToken, { openReferrals: true, referrerSearch: true });
   if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
   const [preferences, fresh, completed, profile, impact, thankYous, monthly] = await Promise.all([
     fetchReferrerPreferences(getToken),
@@ -355,17 +375,15 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
   };
 }
 
-// D-155: the personal code unlocks after a first paid invoice; until then the server answers 200 with
-// `{ invite: null, locked: true }`, which is an answer, not an outage (a referrer can never pay, D-055).
-const inviteSchema = z.union([
-  z.object({ invite: z.object({ inviteCode: z.string().min(1) }) }),
-  z.object({ invite: z.null(), locked: z.literal(true) }),
-]);
+// FIRSTVISIT-invite-links (D-561): every signed-in account, seeker or referrer, gets its own
+// attributed invite code. A legacy `{ invite: null, locked: true }` answer is a refusal, never
+// a cue to fall back to the unattributed /verify link.
+const inviteSchema = z.object({ invite: z.object({ inviteCode: z.string().min(1) }) });
 
-/** The caller's personal invite code, or null while it is locked (D-155). */
-export async function fetchPersonalInviteCode(getToken: TokenSource): Promise<string | null> {
+/** The caller's attributed personal invite code. */
+export async function fetchPersonalInviteCode(getToken: TokenSource): Promise<string> {
   const body = await getJson("/api/personal-invites/me", getToken, inviteSchema, "Your personal invite link is temporarily unavailable. Please try again.");
-  return body.invite ? body.invite.inviteCode : null;
+  return body.invite.inviteCode;
 }
 
 const suggestionSchema = z.object({

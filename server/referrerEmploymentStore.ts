@@ -68,7 +68,7 @@ export async function commitEmploymentChangeTx(tx: ContinuityTx, context: Contin
   }
   const intent = await readContinuityIntentTx(tx, context, { intentId: input.intentId });
   if (!intent) throw new ContinuityRefusalError("proof_invalid");
-  if (intent.state === "committed") return { intent, changed: false };
+  if (intent.state === "committed") return { intent, changed: false, disposition: null as EmploymentDisposition | null, handedBackCompanyDomain: null as string | null };
   if (intent.state !== "proven" || (work ? intent.proof?.kind !== "work_email_otp" || intent.proof.workEmailFingerprint !== work.fingerprint
     || intent.proof.receiptDigest !== work.digest || intent.proof.workEmailDomain !== work.email.split("@")[1] : intent.proof?.kind !== "gap")) throw new ContinuityRefusalError("proof_invalid");
   const snapshot = await requireEmploymentRecoveryTx(tx, context, !work);
@@ -129,7 +129,7 @@ export async function commitEmploymentChangeTx(tx: ContinuityTx, context: Contin
   else await tx.insert(profiles).values({ userId: context.source.sourceUserId, ...patch });
   await tx.insert(identityLinkAudits).values({ canonicalPersonId: context.source.sourcePersonId, canonicalUserId: context.source.sourceUserId,
     action: work ? "employment.changed" : "employment.gap", evidence: JSON.stringify({ operationId: intent.operationId, employmentVersion: version, disposition }), createdAt: context.now });
-  return { intent: committed, changed: true };
+  return { intent: committed, changed: true, disposition, handedBackCompanyDomain: snapshot.current.companyDomain };
   }, context.now);
 }
 

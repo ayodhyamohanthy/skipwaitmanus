@@ -65,6 +65,19 @@ const CAPTURE_JOB = "release captures (${{ matrix.id }})";
 const CI_JOBS = [...REQUIRED_JOBS, "queue gate (branch naming, D-166)", SHARD_JOB, "e2e journeys", CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
 /** The one gate every skippable step carries, byte for byte. */
 const FAST_PATH_GATE = "${{ steps.classify.outputs.marker_only != 'true' }}";
+/**
+ * CI-docs-light (D-542 (8)): the gate the build and the full shard suite carry,
+ * byte for byte. They skip on a verified empty diff or a verified docs-only one.
+ */
+const HEAVY_GATE = "${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}";
+/** CI-docs-light: shard 1 still installs on the docs-light path, to run the light tests. */
+const SHARD_INSTALL_GATE =
+  "${{ steps.classify.outputs.marker_only != 'true' && (steps.classify.outputs.docs_only != 'true' || matrix.shard == 1) }}";
+/** CI-docs-light: the one step that runs only on the docs-light path, in shard 1. */
+const LIGHT_STEP = "Script tests and the tests that read docs (docs-only change)";
+const LIGHT_GATE =
+  "${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only == 'true' && matrix.shard == 1 }}";
+const LIGHT_VITEST = '          pnpm vitest run "${filters[@]}"';
 /** The event-count claim, byte for byte: only ever an input to the classifier. */
 const CLAIMED_EMPTY =
   "${{ github.event_name == 'pull_request' && toJSON(github.event.pull_request.changed_files) == '0' && toJSON(github.event.pull_request.additions) == '0' && toJSON(github.event.pull_request.deletions) == '0' }}";
@@ -200,13 +213,16 @@ describe("H1: every required job starts, and only its own classifier may skip st
 
 describe("H1: the steps each job may skip on a verified empty diff", () => {
   it("the tests and build jobs skip only their expensive steps", () => {
-    for (const [job, names] of [
-      [SHARD_JOB, ["Install dependencies", "Vitest"]],
-      ["production build", ["Install dependencies", "Build", "Build with all goal surfaces on"]],
+    // CI-docs-light: the same steps, each also skipped on a verified docs-only diff.
+    for (const [job, name, gate] of [
+      [SHARD_JOB, "Install dependencies", SHARD_INSTALL_GATE],
+      [SHARD_JOB, "Vitest", HEAVY_GATE],
+      ["production build", "Install dependencies", HEAVY_GATE],
+      ["production build", "Build", HEAVY_GATE],
+      ["production build", "Build with all goal surfaces on", HEAVY_GATE],
     ] as const) {
-      for (const name of names) {
-        expect(stepNamed(job, name), `${job} / ${name}`).toContain(`if: ${FAST_PATH_GATE}`);
-      }
+      const ifs = stepNamed(job, name).split("\n").filter((line) => /^\s+if:/.test(line));
+      expect(ifs, `${job} / ${name}`).toEqual([`        if: ${gate}`]);
     }
   });
 
@@ -309,9 +325,10 @@ describe("D-351: three unit-test shards under the one required check", () => {
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
     expect(runnable).not.toContain("--exclude");
-    // The one vitest command in the file is the shard command, with nothing after it.
+    // The vitest commands in the file are the shard command, with nothing after
+    // it, and the CI-docs-light command, which runs only on a verified docs-only diff.
     const vitestLines = runnable.split("\n").filter((line) => line.includes("vitest"));
-    expect(vitestLines).toEqual([`        run: pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}`]);
+    expect(vitestLines).toEqual([`        run: pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}`, LIGHT_VITEST]);
   });
 
   it("runs the careers-site audit harness only in substantive shard 1 after install", () => {
@@ -322,7 +339,7 @@ describe("D-351: three unit-test shards under the one required check", () => {
     const command = "pnpm tsx --test design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts";
     expect(audit.split("\n").filter((line) => /^\s+run:/.test(line))).toEqual([`        run: ${command}`]);
     expect(audit.split("\n").filter((line) => /^\s+if:/.test(line))).toEqual([
-      "        if: ${{ steps.classify.outputs.marker_only != 'true' && matrix.shard == 1 }}",
+      "        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' && matrix.shard == 1 }}",
     ]);
     expect(audit).not.toContain("continue-on-error");
     expect(block.indexOf(install)).toBeLessThan(block.indexOf(audit));
@@ -473,7 +490,83 @@ describe("OPS-ci-runner-pin: Playwright jobs run on Ubuntu 24.04", () => {
         }
       }
     }
-    // ci.yml e2e + capture, eleven Live QA jobs (privacy, employer, safety joined; AGENT-release agent proof added), Release verify and the banded test-card QA.
-    expect(playwrightJobs).toBe(15);
+    // ci.yml e2e + capture, twelve Live QA jobs (privacy, employer, safety joined; AGENT-release agent proof and PUSH-qa push proof added), Release verify and the banded test-card QA.
+    expect(playwrightJobs).toBe(16);
+  });
+});
+
+// CI-docs-light (D-542 (8), docs/plans/CI-speed-dec17.md): a verified docs-only
+// pull request skips the build and the full shard suite, and shard 1 runs the
+// script tests plus every test that reads a doc. Typecheck never goes light, and
+// every job still starts and classifies its own pinned diff (pinned above).
+describe("CI-docs-light: only the classifier's docs_only output may lighten a job", () => {
+  const runnableOf = (text: string) =>
+    text
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("#"))
+      .join("\n");
+
+  it("typecheck never reads docs_only: it runs in full on a docs-only change", () => {
+    expect(runnableOf(jobBlock("typecheck"))).not.toContain("docs_only");
+  });
+
+  it("the aggregate reads no classifier output", () => {
+    expect(runnableOf(jobBlock(AGGREGATE_JOB))).not.toContain("docs_only");
+  });
+
+  it("every docs_only read is the classifier's, and each sits on exactly the pinned gate", () => {
+    const lines = runnableOf(ci).split("\n").filter((line) => line.includes("steps.classify.outputs.docs_only"));
+    expect(lines.sort()).toEqual(
+      [
+        `        if: ${SHARD_INSTALL_GATE}`,
+        "        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' && matrix.shard == 1 }}",
+        `        if: ${HEAVY_GATE}`,
+        `        if: ${LIGHT_GATE}`,
+        `        if: ${HEAVY_GATE}`,
+        `        if: ${HEAVY_GATE}`,
+        `        if: ${HEAVY_GATE}`,
+      ].sort(),
+    );
+    // Only the light step asks for docs_only == 'true'; every other read skips on it.
+    expect(lines.filter((line) => line.includes("docs_only == 'true'"))).toEqual([`        if: ${LIGHT_GATE}`]);
+  });
+
+  it("the light step runs in shard 1 after install and the full suite, from the classifier's list, and fails closed", () => {
+    const block = jobBlock(SHARD_JOB);
+    const install = stepNamed(SHARD_JOB, "Install dependencies");
+    const vitest = stepNamed(SHARD_JOB, "Vitest");
+    const light = stepNamed(SHARD_JOB, LIGHT_STEP);
+    expect(light.split("\n").filter((line) => /^\s+if:/.test(line))).toEqual([`        if: ${LIGHT_GATE}`]);
+    expect(light).toContain(
+      [
+        "        run: |",
+        "          set -euo pipefail",
+        "          list=$(node scripts/classifyCiChange.mjs --docs-light-tests)",
+        '          mapfile -t filters <<< "$list"',
+        '          test "${filters[0]}" = "scripts/"',
+        LIGHT_VITEST,
+      ].join("\n"),
+    );
+    expect(light).not.toContain("continue-on-error");
+    expect(light).not.toContain("|| true");
+    expect(block.indexOf(install)).toBeLessThan(block.indexOf(vitest));
+    expect(block.indexOf(vitest)).toBeLessThan(block.indexOf(light));
+    expect(steps(SHARD_JOB)[steps(SHARD_JOB).length - 1]).toBe(light);
+  });
+
+  it("the classifier writes docs_only from the same classify step every job already has", () => {
+    for (const job of CLASSIFYING_JOBS) {
+      expect(stepNamed(job, "Classify the change from the pinned diff")).toContain('node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"');
+    }
+    // No required job or shard writes the answer itself; only the classifier may.
+    for (const job of [...REQUIRED_JOBS, SHARD_JOB]) {
+      expect(runnableOf(jobBlock(job)), job).not.toMatch(/docs_only=|marker_only=/);
+    }
+  });
+
+  it("the e2e job keeps its own docs-only step unchanged", () => {
+    const docs = stepNamed("e2e journeys", "Docs-only change exits green");
+    expect(docs).toContain("id: docs");
+    expect(docs).toContain("grep -Ev '^docs/|\\.md$'");
   });
 });

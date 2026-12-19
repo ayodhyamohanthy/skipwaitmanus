@@ -7,6 +7,14 @@ const row = (refund = false) => ({ id: refund ? 2 : 1, kind: refund ? "withdrawa
 const workflowText = readFileSync(new URL("../.github/workflows/live-qa.yml", import.meta.url), "utf8");
 const proof = () => ({ noteBefore: "A synthetic demo note", noteOffline: "A synthetic demo note", offlineNotice: true, beforeIds: [10], offlineIds: [10], afterIds: [10, 91], offlineCreates: 0, requestId: 91, replayId: 91, entries: [row()], restored: true });
 
+describe("offline /ask job-link locator", () => {
+  it("targets the job link by its label, not the ambiguous input[type=url] that now also matches the LinkedIn contact field", () => {
+    const source = readFileSync(new URL("./live-qa-network.mjs", import.meta.url), "utf8");
+    expect(source).toContain("page.getByLabel(/^Job link/)");
+    expect(source).not.toContain("page.locator('input[type=\"url\"]')");
+  });
+});
+
 describe("slow-network budgets", () => {
   it("accepts the exact inclusive limits", () => {
     expect(evaluateBudget({ lcpMs: 4000, commitMs: 5000 })).toEqual([]);

@@ -23,6 +23,11 @@ export const JOBS_INDEX_RUN_CHECK_LIMIT = 20;
 export const JOBS_INDEX_CONCURRENCY = 3;
 /** A run starts no new check after this long. */
 export const JOBS_INDEX_RUN_BUDGET_MS = 2 * 60_000;
+/**
+ * D-607: after the usual picks, each run also checks up to this many seed companies whose proven board is recorded
+ * (server/jobsIndexSeedBoards.ts). Their admissions count against JOBS_INDEX_CAP_CEILING, not the ladder step.
+ */
+export const JOBS_INDEX_RECORDED_LANE_LIMIT = 100;
 /** One company's whole proof (every board read) must finish within this, or nothing is written. */
 export const JOBS_INDEX_CANDIDATE_DEADLINE_MS = 45_000;
 /** Search picks from the last 30 days rank first. */
@@ -91,7 +96,13 @@ export type JobsIndexCandidate = z.infer<typeof jobsIndexCandidateSchema>;
 
 /** Where a candidate came from, in priority order (D-432 (3), ruling Dec 3). */
 export const JOBS_INDEX_ORIGINS = ["reach", "suggestion", "directory", "seed", "discovery"] as const;
-export const jobsIndexOriginSchema = z.enum(JOBS_INDEX_ORIGINS);
+/**
+ * D-608: a discovery candidate whose board already passed the D-424 (3) proof in the discovery step is admitted
+ * in the D-607 lane against JOBS_INDEX_CAP_CEILING. Its admission row carries this origin, so the ladder counts
+ * only the admissions that are not the lane's (countDailySeedAdditions and countDailyDiscoveryLaneAdditions).
+ */
+export const JOBS_INDEX_DISCOVERY_LANE_ORIGIN = "discovery_lane" as const;
+export const jobsIndexOriginSchema = z.enum([...JOBS_INDEX_ORIGINS, JOBS_INDEX_DISCOVERY_LANE_ORIGIN]);
 export type JobsIndexOrigin = z.infer<typeof jobsIndexOriginSchema>;
 
 /** The board page URL a proven board is known by, with the machine marker as its fragment. */

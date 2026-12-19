@@ -19,6 +19,8 @@ import { BOTH_ROLES_PROMPT } from "@shared/bothRolesPrompt";
 import { BothRolesPrompt } from "@/components/requests/BothRolesSheet";
 import { OpenToReferralsPrompt } from "@/components/requests/OpenToReferralsPrompt";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
+import { loadVerifiedEmployers, type EvidenceChoicesState } from "@/components/ask/EvidenceChoices";
+import { VOUCH_EVIDENCE_ENABLED, VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST } from "@shared/vouchEvidence";
 import { useOnlineStatus } from "@/components/goal";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { useAskQuote, type AskQuoteFailure } from "@/hooks/useAskQuote";
@@ -30,7 +32,7 @@ import { clearDiscoveryHandoff, readDiscoveryHandoff } from "./discoveryHandoff"
 import { clearReferralDraft, readReferralDraft } from "@/lib/pwaContinuity";
 import { defaultPinnedWorkIds, useAskWorkPieces } from "@/lib/askWorkPieces";
 import { discardAskDraftRemote, saveAskDraftRemote, useAskDraft } from "@/lib/askDraftApi";
-import { fastTrackAskFields } from "@/lib/fastTrackHandoff";
+import { fastTrackAskFields, type FastTrackAskFields } from "@/lib/fastTrackHandoff";
 import { canShowNudge, markNudgeShown } from "@/lib/upgradeNudges";
 import { uploadResume, validateResumeFile, type ResumeDoc } from "@/lib/resumeUpload";
 import { RESUME_AUTOFILL_ENABLED } from "@shared/resumeAutofill";
@@ -51,6 +53,9 @@ import { COMPANY_CAP_REACHED, COMPANY_COVERAGE_CHANGED, companyCapCopy, slotCapN
 import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS } from "@shared/referral";
 import { ASK_NO_EXPIRY_ENABLED } from "@shared/askNoExpiry";
 import { MAX_ASK_WORK_ITEMS } from "@shared/askWorkItems";
+import { REFERRAL_PACKET_ENABLED } from "@shared/referralPacket";
+import { referralContactErrors, referralContactFromInput } from "@shared/referrerAskView";
+import type { AskContactState } from "@/components/ask/AskContactFields";
 import { parseOpportunityAskSearch, type OpportunityAskSearch } from "@shared/companyOpportunities";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, jobLinkFitsCompany, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 import { composeWhyMe, overLimitReasons, splitWhyMe, WHY_ME_MAX, type WhyMeReasons } from "@shared/whyMe";
@@ -59,6 +64,7 @@ import { askIdempotencyKey, ASK_IDEMPOTENCY_KEY, buildAskBody } from "./askSend"
 import { linkHint, roleTitleFromUrl, type AskCostQuote, type LinkHint } from "./findModel";
 import { jobLinkMismatch, jobLinkPrefillEnabled, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
 import { askSignInReturnTo, goToSeekerSignIn } from "./signInHandoff";
+import { trackFirstQualifiedAction } from "@/lib/journeyEvents";
 
 const MIN_WORDS = 10;
 
@@ -67,6 +73,7 @@ function session(): Storage | null {
 }
 
 const ASK_TOPUP_SELECTION_KEY = "skipwait-ask-topup-selection";
+// FIRSTVISIT-drafts-keep (§2.26): only the uploaded resume reference is stored, never file bytes.
 const askTopUpSelectionSchema = z.strictObject({
   version: z.literal(1),
   userId: z.string().min(1).max(128),
@@ -74,58 +81,24 @@ const askTopUpSelectionSchema = z.strictObject({
   savedAt: z.number().int().nonnegative(),
   pickedWork: z.array(z.number().int().positive()).max(MAX_ASK_WORK_ITEMS).nullable(),
   uploaded: z.strictObject({ id: z.number().int().positive(), fileName: z.string().min(1).max(255) }).nullable(),
-  resumeFile: z.strictObject({
-    fileName: z.string().min(1).max(255),
-    mimeType: z.string().max(128),
-    lastModified: z.number().int().nonnegative(),
-    dataUrl: z.string().min(1).max(15 * 1024 * 1024),
-  }).nullable(),
-}).refine(value => value.pickedWork !== null || value.uploaded !== null || value.resumeFile !== null);
+}).refine(value => value.pickedWork !== null || value.uploaded !== null);
 
-type AskTopUpSelection = z.infer<typeof askTopUpSelectionSchema>;
-type RestoredAskTopUpSelection = { resumeFile: File | null; uploaded: ResumeDoc | null; pickedWork: number[] | null; error?: string };
+type RestoredAskTopUpSelection = { uploaded: ResumeDoc | null; pickedWork: number[] | null; error?: string };
 
-function fileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read the selected resume"));
-    reader.onerror = () => reject(reader.error ?? new Error("Could not read the selected resume"));
-    reader.readAsDataURL(file);
-  });
-}
-
-function fileFromSnapshot(file: NonNullable<AskTopUpSelection["resumeFile"]>): File {
-  const comma = file.dataUrl.indexOf(",");
-  if (comma < 0 || !/^data:[^,]*;base64$/i.test(file.dataUrl.slice(0, comma))) throw new Error("Invalid resume snapshot");
-  const binary = atob(file.dataUrl.slice(comma + 1));
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  const restored = new File([bytes], file.fileName, { type: file.mimeType, lastModified: file.lastModified });
-  if (validateResumeFile(restored)) throw new Error("Invalid resume snapshot");
-  return restored;
-}
-
-async function saveAskTopUpSelection(
+function saveAskTopUpSelection(
   store: Storage | null,
   userId: string | null,
   companySlug: string | null,
-  resumeFile: File | null,
   uploaded: ResumeDoc | null,
   pickedWork: number[] | null,
-): Promise<boolean> {
-  const hasSelection = resumeFile !== null || uploaded !== null || pickedWork !== null;
+): boolean {
+  const hasSelection = uploaded !== null || pickedWork !== null;
   if (!hasSelection) {
     try { store?.removeItem(ASK_TOPUP_SELECTION_KEY); return true; } catch { return false; }
   }
   if (!store || !userId) return false;
   try {
     store.removeItem(ASK_TOPUP_SELECTION_KEY);
-    const resume = resumeFile ? {
-      fileName: resumeFile.name,
-      mimeType: resumeFile.type,
-      lastModified: resumeFile.lastModified,
-      dataUrl: await fileAsDataUrl(resumeFile),
-    } : null;
     const selection = askTopUpSelectionSchema.parse({
       version: 1,
       userId,
@@ -133,7 +106,6 @@ async function saveAskTopUpSelection(
       savedAt: Date.now(),
       pickedWork,
       uploaded: uploaded ? { id: uploaded.id, fileName: uploaded.fileName } : null,
-      resumeFile: resume,
     });
     store.setItem(ASK_TOPUP_SELECTION_KEY, JSON.stringify(selection));
     return true;
@@ -162,12 +134,12 @@ function readAskTopUpSelection(
   let value: unknown;
   try { value = JSON.parse(raw); } catch {
     clear();
-    return { resumeFile: null, uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
+    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
   }
   const parsed = askTopUpSelectionSchema.safeParse(value);
   if (!parsed.success) {
     clear();
-    return { resumeFile: null, uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
+    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
   }
   const saved = parsed.data;
   if (saved.userId !== userId || saved.savedAt > now + 60_000 || now - saved.savedAt > ASK_PREFILL_TTL_MS) {
@@ -175,19 +147,8 @@ function readAskTopUpSelection(
     return null;
   }
   if (pathname !== "/ask" && (!companySlug || saved.companySlug !== companySlug)) return null;
-  try {
-    const restoredFile = saved.resumeFile ? fileFromSnapshot(saved.resumeFile) : null;
-    clear();
-    return { resumeFile: restoredFile, uploaded: saved.uploaded, pickedWork: saved.pickedWork };
-  } catch {
-    clear();
-    return {
-      resumeFile: null,
-      uploaded: saved.uploaded,
-      pickedWork: saved.pickedWork,
-      error: "We could not restore your selected resume. Choose it again; your ask details and work choice are still here.",
-    };
-  }
+  clear();
+  return { uploaded: saved.uploaded, pickedWork: saved.pickedWork };
 }
 
 function confirmedDomain(url: string): string | undefined {
@@ -235,14 +196,19 @@ function clearStartHandoff(): void {
  * open until it is answered or withdrawn, and withdrawing before pickup returns the charge.
  * `noExpiry` defaults to the switch; the test passes both values.
  */
-export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; levelCost: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
+export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; levelCost: boolean; sandbox?: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
   const creditUsed = creditUsedPhrase(input.levelCost);
   const shortfall = input.levelCost ? "if you do not have enough then, we hold it until you add more." : "if your balance is empty then, we hold it until you add a referral.";
   // MAGIC-sent-followup (D-442, D-180): every sent state says where updates arrive, and never says "credit".
   const follow = " You'll see every update in My referrals and in your notifications.";
+  // D-393: a sandbox request reaches only the demo referrer, never the company's verified employees. Saying it
+  // "reached verified stripe.com employees" would be false, so the sandbox line names the one real recipient.
+  if (input.sandbox) {
+    return `This is a sandbox request. Only the demo referrer can see it for testing, and no real employees were notified.${follow}`;
+  }
   if (input.fastTrack) {
     return noExpiry
-      ? `Only the ${input.where}employee whose link you used will see it. It stays open until they answer it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}.${follow}`
+      ? `Only the ${input.where}employee whose link you used will see it. It stays open until they answer it or you withdraw it; withdrawing before any verified employee picks it up or passes returns it to your balance, ${CREDIT_ENDED_CAVEAT}. Once someone picks it up, it stays used, unless they step back or don’t confirm the referral in time — then it reopens to other verified employees and you can withdraw it for the refund.${follow}`
       : `Only the ${input.where}employee whose link you used will see it. If they don’t pick it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}.${follow}`;
   }
   if (input.waitingForCoverage) {
@@ -252,11 +218,11 @@ export function sentAskDetail(input: { company: string; where: string; fastTrack
   }
   if (input.firstLook) {
     return noExpiry
-      ? `The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`
+      ? `The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. It stays open until someone answers it or you withdraw it; withdrawing before any verified employee picks it up or passes returns it to your balance, ${CREDIT_ENDED_CAVEAT}. Once someone picks it up, it stays used, unless they step back or don’t confirm the referral in time — then it reopens to other verified employees and you can withdraw it for the refund.${follow}`
       : `The employee who posted this role sees your request first. If they pass, or don’t accept within ${OPPORTUNITY_FIRST_LOOK_HOURS} hours, other verified ${input.where}employees can see it. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`;
   }
   return noExpiry
-    ? `It reached verified ${input.where}employees. It stays open until someone answers it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`
+    ? `It reached verified ${input.where}employees. It stays open until someone answers it or you withdraw it; withdrawing before any verified employee picks it up or passes returns it to your balance, ${CREDIT_ENDED_CAVEAT}. Once someone picks it up, it stays used, unless they step back or don’t confirm the referral in time — then it reopens to other verified employees and you can withdraw it for the refund.${follow}`
     : `It reached verified ${input.where}employees. If nobody picks it up within ${ASK_TTL_DAYS} days, it closes and returns to your balance, ${CREDIT_ENDED_CAVEAT}; once someone picks it up, it stays used.${follow}`;
 }
 
@@ -287,6 +253,8 @@ export type AskComposer = {
   reasons: WhyMeReasons;
   onReasonChange(index: number, value: string): void;
   reasonsError: string;
+  /** FIRSTVISIT-packet-contact (§2.8): non-null only while REFERRAL_PACKET_ENABLED is on. */
+  contact: AskContactState | null;
   /** AUTOFILL-ui (D-475 (6)(b)): editable reasons from the uploaded PDF resume; null unless the switch is on and suggestions are usable. */
   resumeAutofillBanner: ReactNode;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
@@ -324,6 +292,8 @@ export type AskComposer = {
   bothRolesPrompt: ReactNode;
   /** Task 13: the showcase pieces this ask carries, and the picker's state. */
   work: PinnedWorkState;
+  /** VOUCH-ui (D-572): ticked verified past employers (max 3) and the default-off AI summary consent. */
+  evidence?: EvidenceChoicesState;
   /** D-022: the posted role this ask opened from, while it still applies. */
   postSelection: OpportunityAskSearch | null;
   /** RULES-ask (D-517): the selected post's rules, the seeker's answers and whether the step is complete. */
@@ -348,8 +318,9 @@ export type AskComposer = {
 };
 
 export function useAskComposer(directoryCompany: PublicCompany | null, options?: { companyDoor?: boolean }): AskComposer {
-  const { isLoaded, isSignedIn, userId, getToken } = useAuth();
+  const { isLoaded, isSignedIn, userId, getToken, user: authUser } = useAuth();
   const fetchToken = usePersistFn(getToken);
+  const signInEmail = authUser?.primaryEmailAddress?.emailAddress ?? authUser?.emailAddresses?.[0]?.emailAddress ?? "";
   const online = useOnlineStatus();
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
@@ -368,10 +339,25 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const setup = useSeekerSetup(Boolean(isLoaded && isSignedIn), fetchToken);
   const remoteDraft = useAskDraft(Boolean(isLoaded && isSignedIn), fetchToken);
 
+  const prefillFastTrack = (): FastTrackAskFields => {
+    if (!prefill) return {};
+    if (prefill.fastTrackCode) return { fastTrackCode: prefill.fastTrackCode };
+    if (prefill.fastTrackCompanySlug && prefill.fastTrackAlias) return { fastTrackCompanySlug: prefill.fastTrackCompanySlug, fastTrackAlias: prefill.fastTrackAlias };
+    return {};
+  };
+  const currentFastTrack = (): FastTrackAskFields => {
+    const fromUrl = fastTrackAskFields(typeof window === "undefined" ? "" : window.location.search);
+    return Object.keys(fromUrl).length > 0 ? fromUrl : prefillFastTrack();
+  };
+  const fastTrackPrefillFields = (fields: FastTrackAskFields) => {
+    if ("fastTrackCode" in fields) return { fastTrackCode: fields.fastTrackCode };
+    if ("fastTrackCompanySlug" in fields) return { fastTrackCompanySlug: fields.fastTrackCompanySlug, fastTrackAlias: fields.fastTrackAlias };
+    return {};
+  };
   const [url, setUrl] = useState("");
   const [reasons, setReasons] = useState<WhyMeReasons>(["", "", ""]);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
-  const [uploaded, setUploaded] = useState<ResumeDoc | null>(null);
+  const [uploaded, setUploaded] = useState<ResumeDoc | null>(() => prefill?.resumeId && prefill.resumeFileName ? { id: prefill.resumeId, fileName: prefill.resumeFileName } : null);
   const [autofillAttachment, setAutofillAttachment] = useState<{ id: number; fileName: string } | null>(null);
   const [autofillDismissed, setAutofillDismissed] = useState(false);
   const [autofillApplied, setAutofillApplied] = useState(false);
@@ -385,6 +371,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const [sent, setSent] = useState<AskSentView | null>(null);
   // MOBILE-both-prompt: the request the sent state is about, and whether this session already had its one answer.
   const [sentRequestId, setSentRequestId] = useState<number | null>(null);
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [contactLinkedin, setContactLinkedin] = useState("");
+  const contactEmailEdited = useRef(false);
   const [bothRolesSettled, setBothRolesSettled] = useState(false);
   const [draftState, setDraftState] = useState<"idle" | "saving" | "saved">("idle");
   // Task 13: the seeker's own showcase, the pieces they pick, and the plan cap
@@ -395,6 +385,29 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const [pickedWork, setPickedWork] = useState<number[] | null>(null);
   const [pinCap, setPinCap] = useState<number | null>(null);
   const [pinNotice, setPinNotice] = useState("");
+  // VOUCH-ui (D-572): the send-step evidence choices; no request is made while the switch is off.
+  const [selectedPastEmployers, setSelectedPastEmployers] = useState<number[]>([]);
+  const [aiBriefConsent, setAiBriefConsent] = useState(false);
+  const [pastEmployerNotice, setPastEmployerNotice] = useState("");
+  const verifiedEmployers = useQuery({
+    queryKey: ["vouch-verified-employers", userId],
+    enabled: VOUCH_EVIDENCE_ENABLED && Boolean(isLoaded && isSignedIn) && online,
+    retry: false,
+    queryFn: () => loadVerifiedEmployers(fetchToken),
+  });
+  const togglePastEmployer = (id: number) => {
+    if (selectedPastEmployers.includes(id)) {
+      setSelectedPastEmployers(current => current.filter(item => item !== id));
+      setPastEmployerNotice("");
+      return;
+    }
+    if (selectedPastEmployers.length >= VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST) {
+      setPastEmployerNotice(`You can share at most ${VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST} verified past employers with one request.`);
+      return;
+    }
+    setSelectedPastEmployers(current => [...current, id]);
+    setPastEmployerNotice("");
+  };
   const topUpRestoreAttempted = useRef(false);
   useEffect(() => {
     if (!isLoaded) return;
@@ -404,6 +417,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setResumeFile(null);
       setUploaded(null);
       setPickedWork(null);
+      setSelectedPastEmployers([]);
+      setAiBriefConsent(false);
+      setPastEmployerNotice("");
       setAutofillAttachment(null);
       setAutofillDismissed(false);
       setAutofillApplied(false);
@@ -414,7 +430,6 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     const restored = readAskTopUpSelection(store, userId, company?.slug ?? null, typeof window === "undefined" ? "" : window.location.pathname);
     if (!restored) return;
     topUpRestoreAttempted.current = true;
-    setResumeFile(restored.resumeFile);
     setUploaded(restored.uploaded);
     if (restored.pickedWork !== null) setPickedWork(restored.pickedWork);
     if (restored.error) {
@@ -556,6 +571,17 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     }
     previouslySignedIn.current = Boolean(isSignedIn);
   }, [isLoaded, isSignedIn, discoveredCompany]);
+  useEffect(() => {
+    if (!REFERRAL_PACKET_ENABLED) return;
+    if (!isSignedIn) {
+      setContactEmail("");
+      setContactPhone("");
+      setContactLinkedin("");
+      contactEmailEdited.current = false;
+      return;
+    }
+    if (signInEmail && !contactEmailEdited.current) setContactEmail(current => current || signInEmail);
+  }, [isLoaded, isSignedIn, signInEmail]);
   // What is sent and saved: the link with "https://" added when the seeker left it off.
   const jobUrl = completeTargetRoleUrl(url).trim();
   const linkCompany = discoveredCompany ? { name: discoveredCompany.name, domains: [discoveredCompany.domain] } : company;
@@ -602,16 +628,21 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const packsOnSale = catalog !== null ? catalog.packs.some(pack => pack.available) : true;
   const resolvedTopUpHref = topUpHref(packsOnSale);
   const topUp = null;
-  const context = discoveredCompany ? discoveredCompany.domain : company ? [company.name, roleTitleFromUrl(url)].filter(Boolean).join(" · ") : roleTitleFromUrl(url);
+  const roleTitle = jobSelection?.title.trim() || roleTitleFromUrl(url);
+  const context = discoveredCompany ? discoveredCompany.domain : company ? [company.name, roleTitle].filter(Boolean).join(" · ") : roleTitle;
 
+  const contactErrors = REFERRAL_PACKET_ENABLED
+    ? referralContactErrors({ contactEmail, contactPhone, contactLinkedIn: contactLinkedin })
+    : { email: null, phone: null, linkedin: null };
+  const contactError = contactErrors.email ?? contactErrors.phone ?? contactErrors.linkedin;
   const missing = !linkOk
     ? (jobLinkBlocked ?? (hint?.tone === "error" ? hint.text : "Add the official job link first."))
     : isSignedIn && !resumeView ? "Add your resume first."
       : !postRulesComplete ? "Answer every rule before sending your request."
         : tooLong ? `Keep each reason to ${WHY_ME_MAX} characters.`
           : words < MIN_WORDS ? "Write your reasons first (at least a sentence or two)."
-            : null;
-  const blocked = !online ? "You’re offline. Sending needs a connection." : isSignedIn ? cost.blockedReason ?? jobLinkBlocked ?? (!postRulesComplete ? "Answer every rule before sending your request." : undefined) : jobLinkBlocked ?? undefined;
+            : contactError ?? null;
+  const blocked = !online ? "You’re offline. Sending needs a connection." : isSignedIn ? cost.blockedReason ?? jobLinkBlocked ?? (!postRulesComplete ? "Answer every rule before sending your request." : contactError ?? undefined) : jobLinkBlocked ?? undefined;
   const balanceBlocked = Boolean(isSignedIn && cost.blockedReason) && !priceBlocked;
   const sendProblemField: "link" | "resume" | "reasons" | null = !linkOk ? "link" : isSignedIn && !resumeView ? "resume" : tooLong || words < MIN_WORDS ? "reasons" : null;
   // Every send problem is also a toast (owner, Nov 24): what is wrong, then how to fix it. One id, so a second
@@ -640,6 +671,13 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setPickedWork(null);
     setPinCap(null);
     setPinNotice("");
+    setSelectedPastEmployers([]);
+    setAiBriefConsent(false);
+    setPastEmployerNotice("");
+    setContactEmail(REFERRAL_PACKET_ENABLED ? signInEmail : "");
+    setContactPhone("");
+    setContactLinkedin("");
+    contactEmailEdited.current = false;
     if (options?.clearResume) {
       setResumeFile(null);
       setUploaded(null);
@@ -700,6 +738,29 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     throw new Error("Add your resume before sending this ask.");
   };
 
+  // Saving a draft or leaving for credits keeps only the uploaded resume reference; a selected file is
+  // uploaded once first so no file bytes ever enter browser storage.
+  const persistResumeReference = async (): Promise<{ ok: boolean; doc: ResumeDoc | null }> => {
+    if (!resumeFile) return { ok: true, doc: resumeDoc };
+    const pending = autoUploadRef.current;
+    try {
+      const doc = pending ? await pending : await uploadResume(resumeFile, fetchToken);
+      autoUploadRef.current = null;
+      setUploaded(doc);
+      setResumeFile(null);
+      return { ok: true, doc };
+    } catch (reason) {
+      autoUploadRef.current = null;
+      setSendError(reason instanceof Error ? reason.message : "We could not save your selected resume. Try again.");
+      return { ok: false, doc: null };
+    }
+  };
+
+  const draftPrefillFields = (resumeDoc: ResumeDoc | null) => ({
+    ...(resumeDoc ? { resumeId: resumeDoc.id, resumeFileName: resumeDoc.fileName } : {}),
+    ...(discoveredCompany ? {} : fastTrackPrefillFields(currentFastTrack())),
+  });
+
   const send = async () => {
     setAttempted(true);
     setSendError(null);
@@ -717,6 +778,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         targetRoleUrl: jobUrl,
         note: composeWhyMe(reasons),
         opportunityId: postSelection?.opportunityId,
+        ...draftPrefillFields(resumeDoc),
       });
       if (discoveredCompany && !saved) {
         const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
@@ -736,16 +798,26 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         resumeId: doc.id,
         companySlug: company?.slug ?? null,
         discoveredCompany,
-        fastTrack: fastTrackAskFields(window.location.search),
+        fastTrack: currentFastTrack(),
         confirmedCompanyDomain: confirmedDomain(jobUrl),
         opportunityId: postSelection?.opportunityId,
         catalogJobId: jobSelection?.id,
         expectedCost: quote?.acceptedCost,
         workItemIds: selectedWork,
+        // VOUCH-ui (D-572 §3.7): only ticked verified past employers and the explicit consent boolean travel; nothing while off.
+        evidence: VOUCH_EVIDENCE_ENABLED && (selectedPastEmployers.length > 0 || aiBriefConsent)
+          ? { pastEmployerIds: selectedPastEmployers, aiBriefConsent }
+          : undefined,
         // RULES-ask (D-517): the rules step sends what the seeker answered and the exact version they read.
         askRulesVersion: postRulesVersion,
         askRuleAnswers: postRuleList.length ? serializePostRuleAnswers(postRuleList, postRuleAnswers) : null,
       });
+      const contact = REFERRAL_PACKET_ENABLED
+        ? referralContactFromInput({ contactEmail, contactPhone, contactLinkedIn: contactLinkedin })
+        : null;
+      if (contact?.email) body.contactEmail = contact.email;
+      if (contact?.phone) body.contactPhone = contact.phone;
+      if (contact?.linkedin) body.contactLinkedIn = contact.linkedin;
       const token = await fetchToken();
       const response = await fetch("/api/company-referrals", {
         method: "POST",
@@ -848,7 +920,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       const where = created.companyDomain ? `${created.companyDomain} ` : "";
       setSent({
         company: name,
-        detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, levelCost: ASK_LEVEL_COST_CLIENT }),
+        detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, levelCost: ASK_LEVEL_COST_CLIENT, sandbox: created.sandbox }),
         slots: created.slots ? (created.slots.cap === null ? `Open referral requests ${created.slots.open}` : `Open referral requests ${created.slots.open} of ${created.slots.cap}`) : null,
         trackHref: `/conversation/${created.requestId}`,
         requestId: created.requestId,
@@ -859,6 +931,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setSentRequestId(created.requestId);
       notifyInstallSuccess();
       trackClarityEvent(created.waitingForCoverage ? "journey_request_sent_pool" : "journey_request_sent_delivered");
+      // D-715: qualified means the request reached a verified employee, which is exactly what the
+      // delivered branch says; a request waiting for coverage is not a qualified action.
+      if (!created.waitingForCoverage) trackFirstQualifiedAction("visible");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["credit-balance"] }),
         queryClient.invalidateQueries({ queryKey: ["requests", "mine"] }),
@@ -879,6 +954,19 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     if (!company) return;
     if (!isValidTargetRoleUrl(url.trim())) { setLinkTouched(true); setSendError(TARGET_ROLE_URL_ERROR); return; }
     setDraftState("saving");
+    const savedResume = await persistResumeReference();
+    if (!savedResume.ok) { setDraftState("idle"); return; }
+    if (!saveAskPrefill({
+      companySlug: company.slug,
+      targetRoleUrl: jobUrl,
+      note: composeWhyMe(reasons),
+      opportunityId: postSelection?.opportunityId,
+      ...draftPrefillFields(savedResume.doc),
+    }, session())) {
+      setDraftState("idle");
+      setSendError("We could not keep your draft on this device. Allow tab storage and try again.");
+      return;
+    }
     try {
       await saveAskDraftRemote({ companySlug: company.slug, targetRoleUrl: jobUrl, note: composeWhyMe(reasons) }, fetchToken);
       setDraftState("saved");
@@ -892,12 +980,20 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     event?.preventDefault();
     setSendError(null);
     const store = session();
-    const selectionsSaved = await saveAskTopUpSelection(store, userId ?? null, company?.slug ?? null, resumeFile, uploaded, pickedWork);
+    const savedResume = await persistResumeReference();
+    if (!savedResume.ok) return;
+    const selectionsSaved = saveAskTopUpSelection(store, userId ?? null, company?.slug ?? null, savedResume.doc, pickedWork);
     if (!selectionsSaved) {
       setSendError("We could not save your selected resume or work. Your ask is still here. Try again.");
       return;
     }
-    if (!saveAskPrefill({ companySlug: company?.slug ?? null, targetRoleUrl: jobUrl, note: composeWhyMe(reasons), opportunityId: postSelection?.opportunityId }, store)) {
+    if (!saveAskPrefill({
+      companySlug: company?.slug ?? null,
+      targetRoleUrl: jobUrl,
+      note: composeWhyMe(reasons),
+      opportunityId: postSelection?.opportunityId,
+      ...draftPrefillFields(savedResume.doc),
+    }, store)) {
       clearAskTopUpSelection(store);
       setSendError("We could not save your ask before opening credits. Your ask is still here. Try again.");
       return;
@@ -934,6 +1030,26 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       />
     : null;
 
+  // D-626: the evidence block's sign-in button keeps the seeker's draft before sending them to seeker sign-in,
+  // exactly like the signed-out Send button does; nothing is fetched for past employers while signed out.
+  const signInToAddEvidence = () => {
+    const saved = saveAskPrefill({
+      companySlug: company?.slug ?? null,
+      discoveredCompany: discoveredCompany ?? undefined,
+      targetRoleUrl: jobUrl,
+      note: composeWhyMe(reasons),
+      opportunityId: postSelection?.opportunityId,
+      ...draftPrefillFields(resumeDoc),
+    });
+    if (discoveredCompany && !saved) {
+      const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
+      setSendError(message);
+      announceSendProblem(message);
+      return;
+    }
+    goToSeekerSignIn(discoveredCompany ? "/ask" : askSignInReturnTo(window.location.pathname, window.location.search, postSelection, { companyDoor: options?.companyDoor === true }));
+  };
+
   return {
     signedIn: Boolean(isSignedIn),
     url,
@@ -951,6 +1067,17 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setDraftState("idle");
     },
     reasonsError: attempted && words < MIN_WORDS ? "Write your reasons first: one specific result beats a list of skills." : "",
+    contact: REFERRAL_PACKET_ENABLED && isSignedIn ? {
+      email: contactEmail,
+      phone: contactPhone,
+      linkedin: contactLinkedin,
+      onEmailChange: value => { contactEmailEdited.current = true; setContactEmail(value); setDraftState("idle"); },
+      onPhoneChange: value => { setContactPhone(value); setDraftState("idle"); },
+      onLinkedinChange: value => { setContactLinkedin(value); setDraftState("idle"); },
+      emailError: contactErrors.email ?? "",
+      phoneError: contactErrors.phone ?? "",
+      linkedinError: contactErrors.linkedin ?? "",
+    } : null,
     resumeAutofillBanner,
     watch: null,
     cost,
@@ -993,6 +1120,17 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       notice: pinNotice,
       reload: workPieces.reload,
       toggle: toggleWork,
+    },
+    evidence: {
+      state: !online ? "offline" : isLoaded && !isSignedIn ? "signed-out" : verifiedEmployers.isPending ? "loading" : verifiedEmployers.isError ? "failed" : "ready",
+      employers: verifiedEmployers.data ?? [],
+      selected: selectedPastEmployers,
+      aiConsent: aiBriefConsent,
+      notice: pastEmployerNotice,
+      toggleEmployer: togglePastEmployer,
+      setAiConsent: setAiBriefConsent,
+      reload: () => { void verifiedEmployers.refetch(); },
+      signIn: signInToAddEvidence,
     },
     postSelection,
     postRules: postRuleList,

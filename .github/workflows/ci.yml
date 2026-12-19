@@ -35,6 +35,14 @@ concurrency:
 # pushed. Every unreadable, shallow, truncated or contradictory read runs the
 # full steps.
 #
+# CI-docs-light (D-542 (8), docs/plans/CI-speed-dec17.md): the same classifier,
+# after every guarantee above holds for a non-empty diff, prints
+# `docs_only=true` only when every changed path is on its documentation
+# allow-list. Then the build job and shards 2 and 3 skip their heavy steps, and
+# shard 1 runs the script tests plus every test that reads a doc. Typecheck
+# always runs in full. The jobs still start and classify; any other answer,
+# including an unreadable one, leaves `docs_only` unset or false and runs all.
+#
 # Only one job uses `needs:`: the required `unit + component + route tests`
 # aggregate over the three unit-test shards (GATE-unit-shards, D-351). A job that
 # needs a failed or skipped job is itself skipped, and a skipped required job
@@ -217,10 +225,10 @@ jobs:
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
       - name: Install dependencies
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && (steps.classify.outputs.docs_only != 'true' || matrix.shard == 1) }}
         run: pnpm install --frozen-lockfile
       - name: Careers-site audit harness
-        if: ${{ steps.classify.outputs.marker_only != 'true' && matrix.shard == 1 }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' && matrix.shard == 1 }}
         run: pnpm tsx --test design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts
       - name: Vitest
         # The full suite runs across the three shards with no exclusions: each
@@ -229,8 +237,20 @@ jobs:
         # tRPC mock harness now pass (settings.workEmail, settings.slackTriage)
         # or never needed excluding (policyPages). Re-adding an --exclude here
         # hides a red main.
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm vitest run --shard=${{ matrix.shard }}/3
+      # CI-docs-light: a verified docs-only pull request runs, in shard 1 only,
+      # every script test (the decision register, the queue, these workflow
+      # pins) and every test outside scripts/ that reads a doc. The list comes
+      # from the classifier; a failed or empty list fails this step red.
+      - name: Script tests and the tests that read docs (docs-only change)
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only == 'true' && matrix.shard == 1 }}
+        run: |
+          set -euo pipefail
+          list=$(node scripts/classifyCiChange.mjs --docs-light-tests)
+          mapfile -t filters <<< "$list"
+          test "${filters[0]}" = "scripts/"
+          pnpm vitest run "${filters[@]}"
 
   # The required check (ruleset 25433342). It always starts, waits for the
   # shards, and passes only when all three succeeded; anything else fails it.
@@ -287,13 +307,13 @@ jobs:
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
       - name: Install dependencies
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm install --frozen-lockfile
       - name: Build
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm build
       - name: Build with all goal surfaces on
-        if: ${{ steps.classify.outputs.marker_only != 'true' }}
+        if: ${{ steps.classify.outputs.marker_only != 'true' && steps.classify.outputs.docs_only != 'true' }}
         run: pnpm build
         env:
           VITE_GOAL_SURFACES: all
@@ -317,7 +337,8 @@ jobs:
     name: e2e journeys
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 846 tests take ~12 min plus ~3 min setup on a slower runner; 15 min cancelled the suite at test 843/846.
+    timeout-minutes: 20
     services:
       mysql:
         image: mysql:8.0

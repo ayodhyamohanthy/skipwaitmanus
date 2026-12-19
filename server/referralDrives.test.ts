@@ -8,7 +8,7 @@ import { getTableConfig, MySqlColumn, MySqlDialect, MySqlTable } from "drizzle-o
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { referralDriveCoHosts, referralDriveRoles, referralDrives } from "../drizzle/schema";
+import { canonicalPeople, referralDriveCoHosts, referralDriveRoles, referralDrives, users } from "../drizzle/schema";
 import {
   REFERRAL_DRIVES_ENABLED, referralDriveCreateSchema, publicReferralDriveSchema,
   type PublicReferralDrive, type ReferralDriveCreate,
@@ -16,7 +16,7 @@ import {
 import { DESIRED_COLUMNS, DESIRED_FOREIGN_KEYS, DESIRED_INDEXES, DESIRED_TABLES } from "./schemaReconcile";
 import {
   canTakedownReferralDrive, createReferralDriveStore, isReferralDriveVisible,
-  normalizeReferralDriveRoles, referralDriveInputMatches, type ReferralDriveStore,
+  normalizeReferralDriveRoles, referralDriveInputMatches, type ReferralDriveDb, type ReferralDriveStore,
 } from "./referralDrivesStore";
 import {
   createReferralDrivesFeatureGate, referralDrivesFeatureGateMiddleware,
@@ -136,8 +136,8 @@ describe("referral drives exact 0139 schema and readiness metadata", () => {
     ]);
   });
 
-  it("keeps the switch false and the backend modules free of environment reads", () => {
-    expect(REFERRAL_DRIVES_ENABLED).toBe(false);
+  it("ships on and keeps the backend modules free of environment reads", () => {
+    expect(REFERRAL_DRIVES_ENABLED).toBe(true);
     for (const file of ["referralDrivesStore.ts", "referralDrivesRoutes.ts"]) {
       const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
       expect(source, file).not.toMatch(/process\.env|import\.meta\.env/);
@@ -221,6 +221,48 @@ describe("referral drive store rules", () => {
     const stored = { companyDomain: "cedar-labs.com", title: CREATE.title, teamSummary: CREATE.teamSummary, roles: storedRoles() };
     expect(referralDriveInputMatches(stored, "cedar-labs.com", CREATE)).toBe(true);
   });
+
+  // WALL-front (D-569): GET /api/drives lists only live drives backed by a still-verified employee.
+  it("lists only visible, readable drives through the strict public schema", async () => {
+    const driveRow = (over: Record<string, unknown> = {}) => ({
+      id: 11, slug: SLUG, canonicalPersonId: 5, operationId: "00000000-0000-4000-8000-000000000001",
+      companyDomain: "cedar-labs.com", title: CREATE.title, teamSummary: CREATE.teamSummary,
+      state: "active", publishAttestation: 1, createdAt: new Date("2026-12-01T00:00:00.123Z"),
+      publishedAt: PUBLISHED_AT, expiresAt: EXPIRES_AT, closedAt: null, ...over,
+    });
+    const active = driveRow();
+    const rows = [
+      active,
+      driveRow({ id: 12, slug: "J7u_T5nW2pL9sH4bV6xQ8b", state: "closed" }),
+      driveRow({ id: 13, slug: "J7u_T5nW2pL9sH4bV6xQ8c", canonicalPersonId: 6 }),
+      driveRow({ id: 14, slug: "J7u_T5nW2pL9sH4bV6xQ8d" }),
+    ];
+    const roles = storedRoles().map((role, index) => ({ id: index + 1, driveId: 11, ...role }));
+    const queues = new Map<unknown, unknown[][]>([
+      [referralDrives, [rows]],
+      [canonicalPeople, [[{ id: 5, suspended: false }], [{ id: 6, suspended: false }], [{ id: 5, suspended: false }]]],
+      [users, [[], [{ workEmailDomain: "cedar-labs.com", workEmailVerifiedAt: PUBLISHED_AT, workEmailBouncedAt: null, accountType: "referrer" }], [], [], [], [{ workEmailDomain: "cedar-labs.com", workEmailVerifiedAt: PUBLISHED_AT, workEmailBouncedAt: null, accountType: "referrer" }]]],
+      [referralDriveRoles, [roles, []]],
+    ]);
+    const db = {
+      select: () => ({
+        from: (table: unknown) => {
+          const chain = {
+            innerJoin: () => chain,
+            where: () => chain,
+            orderBy: () => chain,
+            limit: () => Promise.resolve(queues.get(table)?.shift() ?? []),
+            then: (resolve: (value: unknown) => void) => resolve(queues.get(table)?.shift() ?? []),
+          };
+          return chain;
+        },
+      }),
+    };
+    const store = createReferralDriveStore(db as unknown as ReferralDriveDb, {
+      identities: async () => new Map([["cedar-labs.com", { slug: "cedar-labs", name: "Cèdre 東京", initials: "CL" }]]),
+    });
+    expect(await store.listPublic({ now: NOW })).toEqual([PUBLIC_DRIVE]);
+  });
 });
 
 const IDENTITY: ReferralDriveRouteIdentity = { account: { id: 101, openId: "user_101", role: "user" }, sessionAmr: "work_email_otp" };
@@ -240,6 +282,7 @@ function driveStore(overrides: Partial<ReferralDriveStore> = {}): ReferralDriveS
   return {
     publish: vi.fn(async () => ({ ok: true as const, replayed: false, drive: PUBLIC_DRIVE })),
     readPublic: vi.fn(async () => PUBLIC_DRIVE),
+    listPublic: vi.fn(async () => [PUBLIC_DRIVE]),
     joinCoHost: vi.fn(async () => ({ ok: true as const, already: false })),
     close: vi.fn(async () => ({ ok: true as const, alreadyClosed: false })),
     ...overrides,
@@ -287,6 +330,7 @@ describe("referral drive routes", () => {
     const { app, resolveIdentity, access, store } = appFor({ enabled: false });
     for (const response of [
       await post(app, "/api/drives", CREATE),
+      await request(app).get("/api/drives"),
       await request(app).get(`/api/drives/${SLUG}`),
       await post(app, "/api/drives/co-host", { slug: SLUG }),
       await post(app, `/api/drives/${SLUG}/close`),
@@ -299,8 +343,39 @@ describe("referral drive routes", () => {
     expect(access).not.toHaveBeenCalled();
     expect(store.publish).not.toHaveBeenCalled();
     expect(store.readPublic).not.toHaveBeenCalled();
+    expect(store.listPublic).not.toHaveBeenCalled();
     expect(store.joinCoHost).not.toHaveBeenCalled();
     expect(store.close).not.toHaveBeenCalled();
+  });
+
+  // WALL-front (D-569): the wall lists live drives beside posts under the same visibility predicate.
+  it("serves the public live-drive list with no session and no-store, refusing malformed rows and limiting clients", async () => {
+    const found = appFor();
+    const listed = await request(found.app).get("/api/drives");
+    expect(listed.status).toBe(200);
+    expect(listed.body).toEqual({ drives: [PUBLIC_DRIVE] });
+    expect(listed.headers["cache-control"]).toBe("no-store");
+    expect(found.resolveIdentity).not.toHaveBeenCalled();
+    expect(found.store.listPublic).toHaveBeenCalledWith({ now: NOW });
+
+    const empty = appFor({ store: driveStore({ listPublic: vi.fn(async () => []) }) });
+    const none = await request(empty.app).get("/api/drives");
+    expect(none.status).toBe(200);
+    expect(none.body).toEqual({ drives: [] });
+
+    const malformed = appFor({ store: driveStore({ listPublic: vi.fn(async () => [{ slug: "short" }]) }) });
+    const bad = await request(malformed.app).get("/api/drives");
+    expect(bad.status).toBe(503);
+    expect(bad.body).toEqual({ error: "temporarily_unavailable" });
+    expect(JSON.stringify(bad.body)).not.toContain("short");
+
+    const limited = appFor({ rateLimitMax: 1 });
+    expect((await request(limited.app).get("/api/drives")).status).toBe(200);
+    const second = await request(limited.app).get("/api/drives");
+    expect(second.status).toBe(429);
+    expect(second.body).toEqual({ error: "rate_limited" });
+    expect(second.headers["retry-after"]).toBe("60");
+    expect(limited.store.listPublic).toHaveBeenCalledTimes(1);
   });
 
   it("serves the public drive with no session and no-store, hiding unknown, closed, expired or unauthorized drives", async () => {
@@ -460,6 +535,7 @@ describe("referral drive routes", () => {
       const failingStore = driveStore({
         publish: vi.fn(async () => { throw new Error(CANARY); }),
         readPublic: vi.fn(async () => { throw new Error(CANARY); }),
+        listPublic: vi.fn(async () => { throw new Error(CANARY); }),
         joinCoHost: vi.fn(async () => { throw new Error(CANARY); }),
         close: vi.fn(async () => { throw new Error(CANARY); }),
       });
@@ -468,6 +544,7 @@ describe("referral drive routes", () => {
       const accessApp = appFor({ access: "throw" }).app;
       const responses = [
         await post(storeApp, "/api/drives", CREATE),
+        await request(storeApp).get("/api/drives"),
         await request(storeApp).get(`/api/drives/${SLUG}`),
         await post(storeApp, "/api/drives/co-host", { slug: SLUG }),
         await post(storeApp, `/api/drives/${SLUG}/close`),
@@ -511,6 +588,10 @@ describe("referral drives early feature gate and server wiring", () => {
       expect(response.body).toEqual({ error: "not_available" });
       expect(response.headers["cache-control"], path).toBe("no-store");
     }
+    const listedOff = await request(app).get("/api/drives");
+    expect(listedOff.status).toBe(404);
+    expect(listedOff.body).toEqual({ error: "not_available" });
+    expect(listedOff.headers["cache-control"]).toBe("no-store");
     const other = await request(app).post("/api/opportunities");
     expect(other.status).toBe(200);
     expect(other.body).toEqual({ reached: true });
@@ -522,9 +603,11 @@ describe("referral drives early feature gate and server wiring", () => {
     const app = express();
     app.use(createReferralDrivesFeatureGate(() => true));
     app.use((_req, res) => { res.json({ reached: true }); });
-    const response = await request(app).get(`/api/drives/${SLUG}`);
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({ reached: true });
+    for (const path of ["/api/drives", `/api/drives/${SLUG}`]) {
+      const response = await request(app).get(path);
+      expect(response.status, path).toBe(200);
+      expect(response.body).toEqual({ reached: true });
+    }
   });
 
   it("installs the feature gate before body parsing and registers the routes in production", () => {
@@ -535,8 +618,8 @@ describe("referral drives early feature gate and server wiring", () => {
     expect(typeof referralDrivesFeatureGateMiddleware).toBe("function");
   });
 
-  it("still exports the dark feature switch through the shared contract only", () => {
-    expect(REFERRAL_DRIVES_ENABLED).toBe(false);
+  it("exports the shipped feature switch through the shared contract only", () => {
+    expect(REFERRAL_DRIVES_ENABLED).toBe(true);
     expect(typeof createReferralDriveStore).toBe("function");
   });
 });

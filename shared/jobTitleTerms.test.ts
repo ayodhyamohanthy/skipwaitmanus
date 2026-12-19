@@ -152,6 +152,45 @@ describe("shared/jobTitleTerms: a term is a word, never letters inside another w
   });
 });
 
+describe("shared/jobTitleTerms: a short role word ranks the role, not the start of another word (issue #3397)", () => {
+  const rank = (title: string, query: string) => rankJobTitleWithSynonyms(title, [], query);
+
+  it("reads dev as the role (Developer, Software Engineer, DevOps Engineer), never Development or Device", () => {
+    expect(rank("Developer Advocate", "dev")).toBe(1);
+    expect(rank("DevOps Engineer", "dev")).toBe(1);
+    expect(rank("Software Engineer", "dev")).toBe(3);
+    expect(rank("Sales Development Representative", "dev")).toBeUndefined();
+    expect(rank("Business Development Representative", "dev")).toBeUndefined();
+    expect(rank("Device Safety & Risk Operations Fraud Specialist - Toronto", "dev")).toBeUndefined();
+  });
+
+  it("keeps the dev synonym out of sales development roles for developer and engineer", () => {
+    expect(rank("Developer Advocate", "developer")).toBe(1);
+    expect(rank("Software Engineer", "developer")).toBe(3);
+    expect(rank("Sales Development Representative", "developer")).toBeUndefined();
+    expect(rank("Business Development Representative", "developer")).toBeUndefined();
+    expect(rank("Device Safety & Risk Operations Fraud Specialist - Toronto", "developer")).toBeUndefined();
+    expect(rank("Sales Development Representative", "engineer")).toBeUndefined();
+  });
+
+  it("reads design as design or designer, never as Designated", () => {
+    expect(rank("Design Engineer", "design")).toBe(1);
+    expect(rank("Designer", "design")).toBe(1);
+    expect(rank("Product Designer", "design")).toBe(2);
+    expect(rank("Senior Designated Support Engineer", "design")).toBeUndefined();
+    expect(rank("Designated Driver", "design")).toBeUndefined();
+  });
+
+  it("keeps product design role titles first: Product Designer and Product Design Manager rank above unrelated titles", () => {
+    expect(rank("Product Designer", "product design")).toBe(1);
+    expect(rank("Product Design Manager", "product design")).toBe(1);
+    expect(rank("Senior Product Designer", "product design")).toBe(2);
+    expect(rank("Product Design", "product design")).toBe(0);
+    expect(rank("Technical Program Manager, AI for Chip Design", "product design")).toBeUndefined();
+    expect(rank("Senior Designated Support Engineer", "product design")).toBeUndefined();
+  });
+});
+
 describe("shared/jobTitleTerms: the database pattern reads a title the way the ranking does (D-500 follow-up)", () => {
   /** MySQL's ICU class and JavaScript's agree on plain letters and digits, where every title below is written. */
   const asJavaScript = (pattern: string) => new RegExp(pattern.replaceAll("[:alnum:]", "a-zA-Z0-9"), "i");
@@ -160,9 +199,11 @@ describe("shared/jobTitleTerms: the database pattern reads a title the way the r
     "Manager, Sales Development - GCP", "Software Engineer II, Android", "Software Engineer 2", "QA/DevOps Engineer", "Dev Ops Lead",
     "Staff Software Engineer - AI, Developer Experience", "Maintenance Technician", "L2 Support Engineer", "Product Managers Guild",
     "Product Manager", "Threat Investigator Team Lead", "Senior HR Business Partner", "Engineering Manager", "Latest Offers Manager",
-    "Full-Stack Software Engineer", "Fullstack Developer", "Backend Engineer, Link",
+    "Full-Stack Software Engineer", "Fullstack Developer", "Backend Engineer, Link", "Developer Advocate", "DevOps Engineer",
+    "Sales Development Representative", "Device Safety & Risk Operations Fraud Specialist - Toronto", "Product Designer",
+    "Senior Designated Support Engineer",
   ];
-  const queries = ["frontend developer", "front end", "pm", "sde 2", "ai", "hr", "ba", "qa engineer", "sr product manager", "dev ops", "2", "test", "full stack dev", "engineer"];
+  const queries = ["frontend developer", "front end", "pm", "sde 2", "ai", "hr", "ba", "qa engineer", "sr product manager", "dev ops", "2", "test", "full stack dev", "engineer", "dev", "design", "product design"];
 
   it("matches exactly the titles the ranking keeps, search by search", () => {
     for (const query of queries) {
@@ -180,7 +221,11 @@ describe("shared/jobTitleTerms: the database pattern reads a title the way the r
   it("writes a term as its words in a row, bounded at the start and, for a short or multi-word term, at the end", () => {
     expect(jobTitleTermPattern("pm", "[:alnum:]")).toBe("(?<![[:alnum:]])pm(?![[:alnum:]])");
     expect(jobTitleTermPattern("2", "[:alnum:]")).toBe("(?<![[:alnum:]])2(?![[:alnum:]])");
-    expect(jobTitleTermPattern("dev", "a-z0-9")).toBe("(?<![a-z0-9])d[eèéêë]v");
+    // dev is a synonym stem (issue #3397): it is the whole word, never the start of "Development".
+    expect(jobTitleTermPattern("dev", "a-z0-9")).toBe("(?<![a-z0-9])d[eèéêë]v(?![a-z0-9])");
+    // design is a synonym stem too: whole word only, never "Designated"; its longer synonym designer keeps the word-start form.
+    expect(jobTitleTermPattern("design", "a-z0-9")).toBe("(?<![a-z0-9])d[eèéêë]s[iìíîï]g[nñ](?![a-z0-9])");
+    expect(jobTitleTermPattern("designer", "a-z0-9")).toBe("(?<![a-z0-9])d[eèéêë]s[iìíîï]g[nñ][eèéêë]r");
     expect(jobTitleTermPattern("sde", "a-z0-9", true)).toBe("(?<![a-z0-9])sd[eèéêë](?![a-z0-9])");
     // A compound may be written solid, spaced or hyphenated, whichever way the alternative spells it.
     const compound = "(?<![a-z0-9])fr[oòóôõöø][nñ]t[^a-z0-9]*[eèéêë][nñ]d";

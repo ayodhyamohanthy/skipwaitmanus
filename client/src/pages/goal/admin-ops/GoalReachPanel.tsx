@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { REACH_TELEMETRY_ENABLED, reachReportSchema, type ReachReport } from "@shared/reach";
+import { reachInviteWeeklyReportUnavailable, type ReachInviteChannel } from "@shared/reachInvites";
 import { useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalNum } from "@/components/goal/GoalNum";
@@ -104,6 +105,7 @@ function ReachFigures({ report }: { report: ReachReport }) {
       </dl>
       <p className="mt-3 text-g-meta text-g-ink-2">Unknown supply: <GoalNum>{number(report.unknownSearches)}</GoalNum>. Present but unavailable: <GoalNum>{number(report.presentUnavailableSearches)}</GoalNum>. No referrer at resolution: <GoalNum>{number(report.noReferrerSearches)}</GoalNum>.</p>
       <p className="mt-2 text-g-meta text-g-ink-2">Reach is reachable ÷ recorded resolutions, not a promise that a particular request can be sent or answered.</p>
+      <ReachInvitations report={report} />
       <div className="mt-4 hidden gdesk:block"><ReachDetails report={report} /></div>
       <div className="mt-4 gdesk:hidden">
         <GoalSheet open={detailsOpen} onOpenChange={setDetailsOpen} trigger={<GoalButton variant="outline">View daily counts and outreach</GoalButton>} title="Search reach details" description="Daily opted-in counts and current outreach gaps.">
@@ -113,6 +115,48 @@ function ReachFigures({ report }: { report: ReachReport }) {
       </div>
       <p className="mt-4 max-w-2xl text-g-meta text-g-ink-3">Recorded explicit selections only, not a census of searches. Opt-outs and browser delivery loss are omitted. Authenticated administrators, sandbox and operator activity are excluded; anonymous operator visits cannot be identified. No search text or person-level records appear here.</p>
     </>
+  );
+}
+
+const INVITE_CHANNEL_LABEL: Record<ReachInviteChannel, string> = {
+  company_coverage_invite: "Company coverage invite",
+  personal_referral_invite: "Personal referral invite",
+};
+
+function ReachInvitations({ report }: { report: ReachReport }) {
+  const invites = report.invitationArrivals ?? reachInviteWeeklyReportUnavailable({
+    weekStart: report.weekStart, weekEndExclusive: report.weekEndExclusive,
+  });
+  const stateText = invites.state === "ok"
+    ? "Both invitation channels are covered for this week."
+    : invites.state === "partial"
+      ? "Partial coverage: at least one invitation channel is not covered for this week. Its count is unavailable, not zero."
+      : "Invitation arrivals are unavailable for this week. No counts are shown as zero.";
+  return (
+    <section aria-labelledby="search-reach-invitations-heading" className="mt-5 min-w-0 border-t border-g-hairline pt-4">
+      <h3 id="search-reach-invitations-heading" className="text-g-label">Weekly invitation arrivals</h3>
+      <p className="mt-1 max-w-2xl text-g-meta text-g-ink-2">Verified referrers and seekers who arrived through an invitation this week, counted once per canonical person at the invitation-completion event. Reward, claim and verification dates are not used.</p>
+      <dl className="mt-3 grid gap-4 gdesk:grid-cols-2">
+        <div>
+          <dt className="text-g-label">Verified referrers arrived through an invite</dt>
+          <dd className="mt-1 text-g-meta"><GoalNum>{invites.verifiedReferrersArrivedThroughInvite === null ? "Unavailable" : number(invites.verifiedReferrersArrivedThroughInvite)}</GoalNum></dd>
+        </div>
+        <div>
+          <dt className="text-g-label">Seekers arrived through an invite</dt>
+          <dd className="mt-1 text-g-meta"><GoalNum>{invites.seekersArrivedThroughInvite === null ? "Unavailable" : number(invites.seekersArrivedThroughInvite)}</GoalNum></dd>
+        </div>
+      </dl>
+      <p className="mt-2 text-g-meta text-g-ink-2">{stateText}</p>
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-g-meta text-g-ink-2">
+        {invites.channels.map(channel => (
+          <li key={channel.channel}>
+            {INVITE_CHANNEL_LABEL[channel.channel]}: {channel.covered && channel.coveredFrom !== null
+              ? <>covered since <GoalNum>{utc(channel.coveredFrom)}</GoalNum></>
+              : "not covered"}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -19,6 +19,7 @@
  */
 
 import { COMPANY_SEO_ENABLED, companySeoLookupSchema } from "../shared/companySeo";
+import { jobPath, jobPathResponseSchema, parseJobQueryId } from "../shared/jobPath";
 import { isProductHost, rewriteOriginForHost } from "../shared/publicOrigin";
 
 /** `:name` matches exactly one path segment; a trailing `/*` matches the rest. */
@@ -76,6 +77,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/invite",
   "/job-referral-platforms",
   "/jobs",
+  "/jobs/:jobPath",
   "/landed",
   "/messages",
   "/notifications",
@@ -86,15 +88,19 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/billing",
   "/post-opportunity",
   "/premium",
+  "/proof/:token",
   "/pricing",
   "/privacy",
   "/profile",
   "/queue",
   "/appeal/:token",
   "/r/:token",
+  "/radar",
+  "/referral-proof",
   "/refer",
   "/refer/:companySlug/:vanityAlias",
   "/referrer",
+  "/referrer/find-candidates",
   "/referrer-home",
   "/referrer-setup",
   "/referrer/impact",
@@ -121,6 +127,10 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/thread/:requestId",
   "/verify",
   "/wall",
+  "/w/:token",
+  "/referrer/wall-link",
+  "/verified-history",
+  "/history/:token",
   "/for-employees",
   "/how-to-apply-for-jobs",
   "/job-applying-platforms",
@@ -193,6 +203,13 @@ const REDIRECTED_HOSTS = new Set([`www.${CANONICAL_HOST}`]);
  * https://*.clarity.ms and https://c.bing.com. The visitor's choice still decides analytics storage.
  */
 const CLARITY_HOSTS = "https://*.clarity.ms https://c.bing.com";
+/**
+ * D-715: Mixpanel's documented hosts — the snippet at https://cdn.mxpnl.com and the ingestion
+ * endpoints https://api-js.mixpanel.com (track) and https://api.mixpanel.com (batch/pixel). The
+ * script is fetched only after the visitor accepts analytics, but the CSP must allow it then.
+ */
+const MIXPANEL_SCRIPT_HOSTS = "https://cdn.mxpnl.com";
+const MIXPANEL_CONNECT_HOSTS = "https://api-js.mixpanel.com https://api.mixpanel.com";
 const CSP_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -202,8 +219,8 @@ const CSP_POLICY = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/",
-  `script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/ ${CLARITY_HOSTS}`,
-  `connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ ${CLARITY_HOSTS}`,
+  `script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/ ${CLARITY_HOSTS} ${MIXPANEL_SCRIPT_HOSTS}`,
+  `connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ ${CLARITY_HOSTS} ${MIXPANEL_CONNECT_HOSTS}`,
   "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com https://accounts.google.com/gsi/",
   "report-uri /api/csp-report",
 ].join("; ");
@@ -213,7 +230,7 @@ const CSP_POLICY = [
  * bar; send no Referer at all from it, so the requests made before the app runs never carry the token.
  */
 export function referrerPolicyFor(pathname: string): string {
-  return pathname === "/reset-password" || pathname === "/reset-password/" || pathname.startsWith("/request-share/") ? "no-referrer" : "strict-origin-when-cross-origin";
+  return pathname === "/reset-password" || pathname === "/reset-password/" || pathname.startsWith("/request-share/") || pathname.startsWith("/proof/") ? "no-referrer" : "strict-origin-when-cross-origin";
 }
 
 /**
@@ -250,7 +267,32 @@ export function legacyRedirectTarget(pathname: string): string | null {
   return LEGACY_PAGE_REDIRECTS[trimmed.toLowerCase()] ?? null;
 }
 
-export const onRequest: PagesFunction = async context => {
+type MiddlewareEnv = {
+  API?: { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
+  API_ORIGIN?: string;
+};
+const JOB_REDIRECT_API_ORIGIN = "https://skipwait.me";
+const JOB_REDIRECT_TIMEOUT_MS = 2500;
+
+/** SEARCH-job-pages-pages: an old `/jobs?job=<id>` link answers 301 to the job's own path when the role is open. */
+async function jobQueryRedirectTarget(env: MiddlewareEnv, id: number): Promise<string | null> {
+  const apiOrigin = env.API ? JOB_REDIRECT_API_ORIGIN : env.API_ORIGIN || JOB_REDIRECT_API_ORIGIN;
+  const url = `${apiOrigin}/api/jobs/${id}`;
+  const init: RequestInit = {
+    headers: { accept: "application/json", "user-agent": "skipwait-job-redirect/1.0 (+https://skipwait.me/llms.txt)" },
+    signal: AbortSignal.timeout(JOB_REDIRECT_TIMEOUT_MS),
+  };
+  try {
+    const response = env.API ? await env.API.fetch(url, init) : await fetch(url, init);
+    if (!response.ok) return null;
+    const parsed = jobPathResponseSchema.safeParse(await response.json());
+    return parsed.success && parsed.data.job.id === id ? jobPath(parsed.data.job) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const onRequest: PagesFunction<MiddlewareEnv> = async context => {
   const url = new URL(context.request.url);
 
   // One host, permanently, so ranking signals and share links agree.
@@ -271,6 +313,23 @@ export const onRequest: PagesFunction = async context => {
     });
   }
 
+  // SEARCH-job-pages-pages: an old `/jobs?job=<id>` link canonicalises to the role's own path.
+  if ((url.pathname === "/jobs" || url.pathname === "/jobs/") && url.searchParams.getAll("job").length === 1) {
+    const jobId = parseJobQueryId(url.searchParams.get("job"));
+    if (jobId !== null) {
+      const target = await jobQueryRedirectTarget(context.env, jobId);
+      if (target !== null) {
+        const params = new URLSearchParams(url.searchParams);
+        params.delete("job");
+        const query = params.toString();
+        return new Response(null, {
+          status: 301,
+          headers: { location: `${target}${query ? `?${query}` : ""}`, "cache-control": "public, max-age=300" },
+        });
+      }
+    }
+  }
+
   const response = await context.next();
   const headers = new Headers(response.headers);
   headers.set("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
@@ -286,6 +345,8 @@ export const onRequest: PagesFunction = async context => {
   if (isHtml) headers.delete("Access-Control-Allow-Origin");
   if (url.pathname.startsWith("/companies/") && !isKnownRoute(url.pathname)) headers.set("X-Robots-Tag", "noindex, follow");
   if (url.pathname.startsWith("/request-share/")) headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  // REFERRAL-proof-link (D-556, D-569): the public proof token page is never indexed or cached.
+  if (url.pathname.startsWith("/proof/")) { headers.set("X-Robots-Tag", "noindex, nofollow, noarchive"); headers.set("Cache-Control", "private, no-store"); }
 
   // Only a successful HTML page for an unrouted path becomes a 404. Anything
   // already non-200 keeps its own status so real failures stay visible.

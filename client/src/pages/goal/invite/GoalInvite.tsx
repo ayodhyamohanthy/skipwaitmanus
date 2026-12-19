@@ -107,8 +107,9 @@ function InvitePanel({ fetchToken, userId }: { fetchToken: TokenSource; userId: 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  // A locked code (D-155) still leaves a working invitation: the plain /verify link, with no reward attached.
-  const link = invite.data ? `${origin}/verify?invite=${encodeURIComponent(invite.data)}` : invite.data === null ? `${origin}/verify` : "";
+  // FIRSTVISIT-invite-links (D-561): every signed-in account gets an attributed link; never
+  // fall back to the generic /verify with no invite code.
+  const link = invite.data ? `${origin}/verify?invite=${encodeURIComponent(invite.data)}` : "";
   const flash = () => { setCopied(true); if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setCopied(false), 1500); };
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   const shareOrCopy = async () => {
@@ -133,7 +134,7 @@ function InvitePanel({ fetchToken, userId }: { fetchToken: TokenSource; userId: 
       ) : (
         <div className="mt-4 grid gap-4">
           <div className="flex min-w-0 items-center gap-2 overflow-hidden rounded-g-control border border-g-control-edge px-3 py-2">
-            <span className="min-w-0 flex-1 truncate font-g-mono text-[13px] text-g-ink">{link.replace(/^https?:\/\//, "")}</span>
+            <span className="min-w-0 flex-1 break-all font-g-mono text-[13px] text-g-ink">{link.replace(/^https?:\/\//, "")}</span>
             <GoalButton variant="ghost" size="xs" aria-label={canShare ? "Share invitation link" : "Copy invitation link"} onClick={() => { void shareOrCopy(); }}>{copied ? <Check className="h-4 w-4" aria-hidden="true" /> : canShare ? <Share2 className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}</GoalButton>
           </div>
           {copied ? <p role="status" className="text-g-meta text-g-ink-3">Copied</p> : null}

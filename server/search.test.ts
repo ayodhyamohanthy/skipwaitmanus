@@ -138,6 +138,122 @@ describe("rankJobTitle and searchCatalogJobs", () => {
   });
 });
 
+describe("issue #3397: a short role word ranks its role above words it only starts", () => {
+  // Newest first, so the unrelated titles below are the newest matches and only the ranking can keep them out.
+  const catalogFor = (titles: readonly string[]): CatalogJobRow[] =>
+    titles.map((title, index) => job({ id: index + 1, title, publishedAt: new Date(Date.UTC(2026, 11, 18 - index)).toISOString() }));
+  const topTitles = (query: string, titles: readonly string[]) => searchCatalogJobs(catalogFor(titles), query, 10).map(row => row.title);
+
+  it("dev ranks Developer, Software Engineer and DevOps Engineer first; Development and Device roles are gone", () => {
+    const titles = [
+      "Sales Development Representative",
+      "Business Development Representative",
+      "Device Safety & Risk Operations Fraud Specialist - Toronto",
+      "Developer Advocate",
+      "DevOps Engineer",
+      "Software Engineer",
+      "Engineering Manager",
+      "Developer Experience Engineer",
+      "Software Development Engineer",
+      "DevSecOps Engineer",
+      "Senior Backend Engineer",
+      "Frontend Developer",
+      "Staff Software Engineer",
+    ];
+    const top = topTitles("dev", titles);
+    expect(top).toHaveLength(10);
+    expect(top).toContain("Software Engineer");
+    expect(top).toContain("DevOps Engineer");
+    expect(top).toContain("Developer Advocate");
+    for (const unrelated of ["Sales Development Representative", "Business Development Representative", "Device Safety & Risk Operations Fraud Specialist - Toronto"]) {
+      expect(top).not.toContain(unrelated);
+    }
+    expect(rankJobTitle("Sales Development Representative", [], "dev")).toBeUndefined();
+    expect(rankJobTitle("Software Engineer", [], "dev")).toBe(3);
+  });
+
+  it("developer and engineer keep sales development and device roles out; the reviewed synonyms stay equivalent", () => {
+    const titles = [
+      "Sales Development Representative",
+      "Business Development Representative",
+      "Device Safety & Risk Operations Fraud Specialist - Toronto",
+      "Developer Advocate",
+      "Developer Support Engineer",
+      "Software Engineer",
+      "Developer Relations Engineer",
+      "Engineering Manager",
+      "Senior Developer",
+      "Backend Developer",
+      "Staff Software Engineer",
+      "Security Engineer",
+      "Platform Engineer",
+    ];
+    for (const query of ["developer", "engineer"]) {
+      const top = topTitles(query, titles);
+      expect(top, query).toHaveLength(10);
+      for (const unrelated of ["Sales Development Representative", "Business Development Representative", "Device Safety & Risk Operations Fraud Specialist - Toronto"]) {
+        expect(top, query).not.toContain(unrelated);
+      }
+    }
+    expect(rankJobTitle("Sales Development Representative", [], "developer")).toBeUndefined();
+    expect(rankJobTitle("Software Engineer", [], "developer")).toBe(3);
+    expect(rankJobTitle("Software Engineer", [], "engineer")).toBe(2);
+  });
+
+  it("design ranks Design Engineer and Designer first; Designated support roles are gone", () => {
+    const titles = [
+      "Senior Designated Support Engineer",
+      "Designated Driver",
+      "Design Engineer",
+      "Designer",
+      "Product Designer",
+      "Brand Designer",
+      "Design Manager",
+      "UX Designer",
+      "Graphic Designer",
+      "Design Ops",
+      "Design Systems Designer",
+      "Senior Product Designer",
+      "Design Director",
+    ];
+    const top = topTitles("design", titles);
+    expect(top).toHaveLength(10);
+    expect(top).toContain("Design Engineer");
+    expect(top).toContain("Designer");
+    expect(top).toContain("Product Designer");
+    expect(top).not.toContain("Senior Designated Support Engineer");
+    expect(top).not.toContain("Designated Driver");
+    expect(rankJobTitle("Senior Designated Support Engineer", [], "design")).toBeUndefined();
+  });
+
+  it("product design keeps Product Designer and Product Design Manager first; unrelated titles stay out", () => {
+    const titles = [
+      "Product Manager, Design Systems",
+      "Production Designer",
+      "Technical Program Manager, AI for Chip Design",
+      "Product Designer",
+      "Product Design Manager",
+      "Product Design Lead",
+      "Product Design Intern",
+      "Staff Product Designer",
+      "Senior Product Designer",
+      "Product Designer, Core Product",
+      "Product Design Director",
+      "Product Designer, Growth",
+      "Product Designer, Supply Chain",
+    ];
+    const top = topTitles("product design", titles);
+    expect(top).toHaveLength(10);
+    expect(top).toContain("Product Designer");
+    expect(top).toContain("Product Design Manager");
+    expect(top).not.toContain("Product Manager, Design Systems");
+    expect(top).not.toContain("Production Designer");
+    expect(top).not.toContain("Technical Program Manager, AI for Chip Design");
+    expect(rankJobTitle("Product Designer", [], "product design")).toBe(1);
+    expect(rankJobTitle("Product Design Manager", [], "product design")).toBe(1);
+  });
+});
+
 describe("runUniversalSearch", () => {
   it("resolves a job link to its directory company and role", async () => {
     const result = await runUniversalSearch("https://boards.greenhouse.io/acme/jobs/123", deps());
@@ -984,6 +1100,16 @@ describe("company-name typos in the universal search (SEARCH-company-typos, D-49
     expect(discover).toHaveBeenLastCalledWith("Stripe", "client");
   });
 
+  it("never corrects a real company's own name into a different listed company (#3328)", async () => {
+    const zscaler = { name: "Zscaler", domain: "zscaler.com", source: "wikidata" as const };
+    const discover = vi.fn(async (query: string) => ({ companies: query.toLowerCase() === "zscaler" ? [zscaler] : [], degraded: false }));
+    const result = await runUniversalSearch("zscaler", deps({ discover, loadDirectory: async () => ({ companies: [company({ id: 9, slug: "scaler", name: "Scaler", domains: ["scaler.com"] })], presentIds: new Set<number>() }) }), "client", undefined, false, true);
+    expect(result.correctedQuery).toBeUndefined();
+    expect(result.companies).toEqual([]);
+    expect(result.discovered.map(hit => hit.name)).toEqual(["Zscaler"]);
+    expect(discover).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["initial", "corrected", "local"])("P0-search-500: the %s typo catalog failure degrades once without a repeated failed read", async phase => {
     const failure = new Error("private query and database details");
     const searchJobs = vi.fn(async (_q: string, _limit: number, location?: string, own?: readonly number[]) => {
@@ -1049,5 +1175,130 @@ describe("company-name typos in the universal search (SEARCH-company-typos, D-49
     expect(search).toHaveBeenLastCalledWith("stirpe", expect.anything(), undefined);
     expect((await request(app).get("/api/search").query({ q: "stirpe", typos: "yes" })).status).toBe(400);
     expect((await request(app).get("/api/search").query({ q: "stirpe", exact: "0" })).status).toBe(400);
+  });
+});
+
+describe("issue #3054: a pasted Ashby or Lever link finds its catalog job as the posting page or the application form", () => {
+  const ashbyPosting = "https://jobs.ashbyhq.com/openai/0b7c2d5e-1f3a-4c8e-9d2b-6a1e5f4c3b2a";
+  const leverPosting = "https://jobs.lever.co/palantir/5d1e2f3a-4b5c-6d7e-8f90-a1b2c3d4e5f6";
+
+  /** The production lookup over a fake catalog: the `inArray` spellings it sends are the only rows it can read. */
+  async function lookup(stored: readonly CatalogJobRow[], pasted: string) {
+    const sent: unknown[][] = [];
+    const chain = {
+      from: () => chain, innerJoin: () => chain, orderBy: () => chain,
+      where(condition: Parameters<MySqlDialect["sqlToQuery"]>[0]) {
+        const params = new MySqlDialect().sqlToQuery(condition).params;
+        sent.push(params);
+        rows = stored.filter(row => params.includes(row.applyUrl));
+        return chain;
+      },
+      limit: async () => rows,
+    };
+    let rows: readonly CatalogJobRow[] = [];
+    const getDb = vi.spyOn(database, "getDb").mockResolvedValue({ select: () => chain } as unknown as Awaited<ReturnType<typeof database.getDb>>);
+    try {
+      const result = await runUniversalSearch(pasted, deps({ findCatalogJobByUrl: createUniversalSearchDeps(async () => undefined).findCatalogJobByUrl }));
+      return { ids: result.jobs.map(hit => hit.id), sent };
+    } finally {
+      getDb.mockRestore();
+    }
+  }
+
+  it.each([
+    ["an Ashby posting URL finds a row that still holds the old form URL", `${ashbyPosting}/application`, ashbyPosting],
+    ["an Ashby form URL finds a row that now holds the posting URL", ashbyPosting, `${ashbyPosting}/application`],
+    ["an Ashby posting URL finds a row holding the posting URL", ashbyPosting, ashbyPosting],
+    ["a Lever posting URL finds a row that still holds the old /apply URL", `${leverPosting}/apply`, leverPosting],
+    ["a Lever /apply URL finds a row that now holds the posting URL", leverPosting, `${leverPosting}/apply`],
+  ])("%s", async (_name, storedUrl, pasted) => {
+    const { ids } = await lookup([job({ id: 3054, title: "Research Engineer", applyUrl: storedUrl })], pasted);
+    expect(ids).toEqual([3054]);
+  });
+
+  it("prefers the row that holds the exact pasted link over its counterpart", async () => {
+    const { ids } = await lookup([
+      job({ id: 1, title: "Research Engineer", applyUrl: `${ashbyPosting}/application`, publishedAt: "2026-12-10T00:00:00.000Z" }),
+      job({ id: 2, title: "Research Engineer", applyUrl: ashbyPosting, publishedAt: "2026-11-10T00:00:00.000Z" }),
+    ], ashbyPosting);
+    expect(ids).toEqual([2]);
+  });
+
+  it("sends every www and trailing-slash spelling of both links, none cut off", async () => {
+    const { sent } = await lookup([], ashbyPosting);
+    expect(sent).toHaveLength(1);
+    for (const base of [ashbyPosting, `${ashbyPosting}/application`]) {
+      const www = base.replace("https://", "https://www.");
+      for (const form of [base, `${base}/`, www, `${www}/`]) expect(sent[0]).toContain(form);
+    }
+  });
+
+  it("never matches another job's form, nor a Greenhouse link's made-up counterpart", async () => {
+    expect((await lookup([job({ id: 9, title: "Engineer", applyUrl: "https://jobs.ashbyhq.com/openai/other/application" })], ashbyPosting)).ids).toEqual([]);
+    const greenhouse = "https://boards.greenhouse.io/acme/jobs/123";
+    const { ids, sent } = await lookup([job({ id: 10, title: "Engineer", applyUrl: `${greenhouse}/application` })], greenhouse);
+    expect(ids).toEqual([]);
+    expect(sent[0]).not.toContain(`${greenhouse}/application`);
+  });
+});
+
+describe("SEARCH-job-link-location: a pasted job link carries the location verdict", () => {
+  const pasted = "https://stripe.com/jobs/search?gh_jid=8447237";
+  const bengaluruJob = job({
+    id: 8447237,
+    title: "People Support Associate (Talent Mobility)",
+    companyId: stripe.id,
+    companySlug: "stripe",
+    companyName: "Stripe",
+    locations: ["Bengaluru"],
+    applyUrl: pasted,
+  });
+  const usJob = job({
+    id: 8447238,
+    title: "People Support Associate (Talent Mobility)",
+    companyId: stripe.id,
+    companySlug: "stripe",
+    companyName: "Stripe",
+    locations: ["New York, NY"],
+    applyUrl: pasted,
+  });
+
+  it("labels a pasted Bengaluru job link as matching India when location details are requested", async () => {
+    const result = await runUniversalSearch(pasted, deps({ findCatalogJobByUrl: async () => bengaluruJob }), undefined, "India", true);
+    expect(result.kind).toBe("job-link");
+    expect(result.jobs).toHaveLength(1);
+    expect(result.jobs[0]?.locationMatch).toBe(true);
+    expect(result.locationResult).toEqual({ location: "India", state: "matched" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("labels a pasted US job link as outside India when location details are requested", async () => {
+    const result = await runUniversalSearch(pasted, deps({ findCatalogJobByUrl: async () => usJob }), undefined, "India", true);
+    expect(result.kind).toBe("job-link");
+    expect(result.jobs).toHaveLength(1);
+    expect(result.jobs[0]?.locationMatch).toBe(false);
+    expect(result.locationResult).toEqual({ location: "India", state: "none" });
+  });
+
+  it("keeps the legacy shape without locationDetails or without a location", async () => {
+    const source = deps({ findCatalogJobByUrl: async () => bengaluruJob });
+    const withoutDetails = await runUniversalSearch(pasted, source, undefined, "India");
+    expect(withoutDetails.jobs[0]).not.toHaveProperty("locationMatch");
+    expect(withoutDetails).not.toHaveProperty("locationResult");
+    const withoutLocation = await runUniversalSearch(pasted, source, undefined, undefined, true);
+    expect(withoutLocation.jobs[0]).not.toHaveProperty("locationMatch");
+    expect(withoutLocation).not.toHaveProperty("locationResult");
+  });
+
+  it("P0-search-500: a failed place resolver reports unavailable without a 500", async () => {
+    const resolver = vi.spyOn(jobPlaces, "loadJobPlaceResolver").mockRejectedValue(new Error("place resolver failed"));
+    try {
+      const result = await runUniversalSearch(pasted, deps({ findCatalogJobByUrl: async () => bengaluruJob }), undefined, "India", true);
+      expect(result.catalogState).toBe("unavailable");
+      expect(result.locationResult).toEqual({ location: "India", state: "unavailable" });
+      expect(searchResponseSchema.parse(result)).toEqual(result);
+    } finally {
+      resolver.mockRestore();
+    }
   });
 });

@@ -23,13 +23,13 @@ export { DEFAULT_REFERRAL_CAPACITY, isOpenReferrer } from "./referrerAvailabilit
 const normalize = (domain: string) => domain.trim().toLowerCase();
 const unique = <T,>(values: readonly T[]) => Array.from(new Set(values));
 
-export function computeOpenCompanyIds(domains: readonly CompanyDomainRecord[], candidates: readonly ReferrerCandidate[], allocated: ReadonlyMap<number, number>): Set<number> {
+export function computeOpenCompanyIds(domains: readonly CompanyDomainRecord[], candidates: readonly ReferrerCandidate[], allocated: ReadonlyMap<number, number>, nowMs: number = Date.now()): Set<number> {
   const companyByDomain = new Map(domains.map(row => [normalize(row.domain), row.companyId]));
   const open = new Set<number>();
   for (const candidate of candidates) {
     const domain = normalize(candidate.workEmailDomain ?? "");
     const companyId = companyByDomain.get(domain);
-    if (companyId !== undefined && isOpenReferrer(candidate, domain, allocated.get(candidate.userId) ?? 0)) open.add(companyId);
+    if (companyId !== undefined && isOpenReferrer(candidate, domain, allocated.get(candidate.userId) ?? 0, nowMs)) open.add(companyId);
   }
   return open;
 }

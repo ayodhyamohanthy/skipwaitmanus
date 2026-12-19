@@ -10,6 +10,7 @@ import { LandingClaimOfferPill } from "@/components/goal/GoalClaimOfferButton";
 import { GoalLanguageConsent } from "@/components/goal/GoalLanguageConsent";
 import { LandingFooter } from "./goal/how-it-works/LandingProofSections";
 import { GlobalLandingTrust } from "./goal/home/GlobalLandingTrust";
+import { HomeWallStrip } from "./goal/home/HomeWallStrip";
 import { LandingHeader, LandingHero } from "./goal/home/GlobalLandingHero";
 import { LandingFaq } from "./goal/home/LandingFaq";
 import { useKeepLandingPosition } from "./goal/home/useKeepLandingPosition";
@@ -25,6 +26,7 @@ export default function GoalLandingV9() {
       <main id="landing-top">
         <LandingHero />
         <GlobalLandingTrust />
+        <HomeWallStrip />
       </main>
       <LandingFaq />
       <LandingFooter />

@@ -1,8 +1,8 @@
 // D-408 (2) / D-495: work-email-bound passkeys for referrers. Sign-in uses the
 // referrer-only routes (`/api/auth/passkey/referrer/*`), never the seeker ones.
 // The surfaces show "Use a passkey" beside the work-email code; enrolment is
-// offered only right after a work-email-code sign-in. Gated by the switch
-// (default off) — with it off nothing is fetched or rendered.
+// offered only right after a work-email-code sign-in. Gated by the released switch:
+// with it off (rollback) nothing is fetched or rendered.
 import { startAuthentication, startRegistration, browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { KeyRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";

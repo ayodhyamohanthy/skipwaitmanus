@@ -4,7 +4,7 @@
 // proof; the client sends facts it can see. No money, payout, email thread or
 // private contact field is read or written.
 import { randomBytes } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gt } from "drizzle-orm";
 import {
   canonicalPeople, companyDomains, employerAccounts, profiles, referralDriveCoHosts,
   referralDriveRoles, referralDrives, users,
@@ -12,7 +12,7 @@ import {
 import { companyDomainSchema } from "../shared/companies";
 import {
   publicReferralDriveSchema, referralDriveCoHostJoinSchema, referralDriveCreateSchema,
-  referralDriveExpiresAtFrom, referralDriveSlugSchema,
+  referralDriveExpiresAtFrom, referralDriveSlugSchema, REFERRAL_DRIVES_LIST_MAX,
   type PublicReferralDrive, type ReferralDriveCreate, type ReferralDriveProvenance,
 } from "../shared/referralDrives";
 import { resolveCompanyIdentities, type CompanyIdentityRecord } from "./companyDirectory";
@@ -40,6 +40,7 @@ export type ReferralDriveCloseResult =
 export type ReferralDriveStore = {
   publish(input: { userId: number; input: unknown; now: Date }): Promise<ReferralDrivePublishResult>;
   readPublic(input: { slug: string; now: Date }): Promise<PublicReferralDrive | null>;
+  listPublic(input: { now: Date }): Promise<PublicReferralDrive[]>;
   joinCoHost(input: { userId: number; slug: string; now: Date }): Promise<ReferralDriveJoinResult>;
   close(input: { userId: number; role?: string | null; slug: string; now: Date }): Promise<ReferralDriveCloseResult>;
 };
@@ -304,6 +305,24 @@ export function createReferralDriveStore(db: ReferralDriveDb, deps: ReferralDriv
     return view(drive, roles);
   }
 
+  /** WALL-front (D-569): active, unexpired drives whose creator is still a verified employee, newest first. */
+  async function listPublic({ now }: { now: Date }): Promise<PublicReferralDrive[]> {
+    const rows = await db.select().from(referralDrives)
+      .where(and(eq(referralDrives.state, "active"), gt(referralDrives.expiresAt, now)))
+      .orderBy(desc(referralDrives.publishedAt), desc(referralDrives.id))
+      .limit(REFERRAL_DRIVES_LIST_MAX);
+    const drives: PublicReferralDrive[] = [];
+    for (const drive of rows) {
+      if (drive.state !== "active" || drive.expiresAt.getTime() <= now.getTime()) continue;
+      const authorized = await creatorAuthorized(db, drive.canonicalPersonId, drive.companyDomain);
+      if (!isReferralDriveVisible(drive, authorized, now)) continue;
+      const roles = await rolesOf(db, drive.id);
+      if (roles.length === 0) continue;
+      drives.push(await view(drive, roles));
+    }
+    return drives;
+  }
+
   async function joinCoHost({ userId, slug, now }: { userId: number; slug: string; now: Date }): Promise<ReferralDriveJoinResult> {
     const parsed = referralDriveCoHostJoinSchema.safeParse({ slug });
     if (!parsed.success) return { ok: false, error: "invalid_input" };
@@ -362,5 +381,5 @@ export function createReferralDriveStore(db: ReferralDriveDb, deps: ReferralDriv
     }
   }
 
-  return { publish, readPublic, joinCoHost, close };
+  return { publish, readPublic, listPublic, joinCoHost, close };
 }

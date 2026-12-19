@@ -267,7 +267,8 @@ describe("MOBILE_INSTALL_BAR", () => {
     beginSecondVisit();
     const { prompt } = installEvent();
     await screen.findByRole("region", { name: BAR_NAME });
-    expect(vi.mocked(trackClarityEvent)).toHaveBeenCalledWith("install_bar_shown");
+    // The shown event is tracked from a passive effect, after the bar's first painted frame.
+    await waitFor(() => expect(vi.mocked(trackClarityEvent)).toHaveBeenCalledWith("install_bar_shown"));
     fireEvent.click(screen.getByRole("button", { name: "Add to home screen" }));
     await waitFor(() => expect(prompt).toHaveBeenCalledTimes(1));
     expect(vi.mocked(trackClarityEvent)).toHaveBeenCalledWith("install_bar_add_tapped");
@@ -297,6 +298,27 @@ describe("MOBILE_INSTALL_BAR", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(bar()).toBeNull();
     expect(localStorage.getItem(DISMISSED_KEY)).not.toBeNull();
+  });
+
+  it("Escape closes the bar from the first frame it is on screen, before any later effect runs (#3049)", async () => {
+    beginSecondVisit();
+    // Press Escape in the same microtask the bar is committed, so a listener attached by a deferred
+    // passive effect would miss it; the bar must still close.
+    let pressed = false;
+    const observer = new MutationObserver(() => {
+      if (pressed || !document.querySelector('[data-testid="install-bar"]')) return;
+      pressed = true;
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    try {
+      installEvent();
+      await waitFor(() => expect(pressed).toBe(true));
+      await waitFor(() => expect(bar()).toBeNull());
+      expect(localStorage.getItem(DISMISSED_KEY)).not.toBeNull();
+    } finally {
+      observer.disconnect();
+    }
   });
 
   it("keeps the after-success sheet away while the bar was dismissed in the last 30 days", () => {

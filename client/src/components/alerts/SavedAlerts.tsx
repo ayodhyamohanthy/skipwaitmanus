@@ -1,14 +1,12 @@
 import { Bell, BellOff, Plus, Search, Trash2 } from "lucide-react";
-import { LoadingNote } from "@/components/app-states/SystemStates";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FREE_ALERT_LIMIT, type SeekerAlert } from "@shared/alerts";
-import { Button } from "@/components/kit/button";
-import { Panel, field } from "@/components/kit/preview-kit";
+import { GoalButton, GoalCompanyMark, GoalErrorState, GoalField, GoalFieldError, GoalIconButton, GoalTextInput, useOnlineStatus } from "@/components/goal";
 import { findCompanyByDomain, useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
 import { ALERT_REMOVE_ERROR, ALERT_SAVE_ERROR, ALERT_UPDATE_ERROR, createSeekerAlert, deleteSeekerAlert, fetchSeekerAlerts, setSeekerAlertPaused, type TokenSource } from "./seekerAlertsApi";
 
-/** Kit company mark from the watched domain: "merkle.com" -> "M", "tata-consultancy.com" -> "TC". */
+/** Goal company mark from the watched domain: "merkle.com" -> "M", "tata-consultancy.com" -> "TC". */
 export function domainInitials(domain: string): string {
   const label = domain.split(".")[0] ?? "";
   return label.split(/[-_]/).filter(Boolean).slice(0, 2).map(part => part.charAt(0)).join("").toUpperCase() || "?";
@@ -27,20 +25,23 @@ function alertStatus(alert: SeekerAlert): string {
 
 const messageOf = (reason: unknown, fallback: string) => (reason instanceof Error && reason.message ? reason.message : fallback);
 
-// Kit footnote, verbatim. The note states only the Free cap (D-219: the retired plan names name nothing that is sold).
+// The note states only the Free cap (D-219: the retired plan names name nothing that is sold).
 const CAP_NOTE = `Free: ${FREE_ALERT_LIMIT} alerts`;
-// Kit size-9 icon button with a 44px tap target from a transparent ::before.
-const ICON_BUTTON = "relative size-9 before:absolute before:-inset-1";
+const OFFLINE_REASON = "Connect to change alerts";
 
 /**
- * Kit Saved alerts tab (app/src/routes/alerts.tsx) on the real watch backend
+ * Goal Saved alerts tab (/alerts, Saved view) on the real watch backend
  * (/api/seeker-alerts). A watch is a company domain; the first verified
  * referrer who enrolls there notifies every unpaused watcher once. Rows only
  * change after the server confirms; the Free cap is enforced server-side and
- * its message is shown as-is, under the kit's static plan footnote.
+ * its message is shown as-is, under the static plan footnote. Writes are
+ * blocked while offline with a Goal disabledReason, keeping any typed domain.
  */
 export function SavedAlerts({ userId, getToken }: { userId: string | null; getToken: TokenSource }) {
   const queryClient = useQueryClient();
+  const online = useOnlineStatus();
+  const inputId = useId();
+  const formErrorId = "saved-alert-error";
   const listKey = ["alerts", "saved", userId ?? "session"] as const;
   const alerts = useQuery({ queryKey: listKey, retry: false, queryFn: () => fetchSeekerAlerts(getToken) });
   // Names are display-only: while the public directory loads, or if it fails, a row keeps its watched domain.
@@ -59,7 +60,7 @@ export function SavedAlerts({ userId, getToken }: { userId: string | null; getTo
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const companyDomain = domain.trim();
-    if (!companyDomain || saving) return;
+    if (!companyDomain || saving || !online) return;
     setSaving(true);
     setFormError("");
     try {
@@ -73,7 +74,7 @@ export function SavedAlerts({ userId, getToken }: { userId: string | null; getTo
   };
 
   const runRowAction = async (alert: SeekerAlert, action: () => Promise<void>, fallback: string) => {
-    if (busyIds.includes(alert.id)) return;
+    if (busyIds.includes(alert.id) || !online) return;
     setBusyIds(current => [...current, alert.id]);
     setRowError("");
     try { await action(); } catch (reason) { setRowError(messageOf(reason, fallback)); }
@@ -93,60 +94,71 @@ export function SavedAlerts({ userId, getToken }: { userId: string | null; getTo
   const cancel = () => { setAdding(false); setDomain(""); setFormError(""); };
   const loading = alerts.isFetching && !alerts.data;
   const loadError = alerts.isError && !alerts.isFetching ? alerts.error.message : "";
+  const list = alerts.data;
+  const saveReason = !online ? OFFLINE_REASON : !domain.trim() ? "Enter a company domain" : undefined;
 
   return (
     <div className="mt-4 space-y-3" data-skipwait-saved-alerts="live">
-      {loading ? <LoadingNote>Loading your saved alerts…</LoadingNote> : null}
+      {loading ? (
+        <p role="status" className="px-3 py-2 text-g-meta text-g-ink-3">Loading your saved alerts…</p>
+      ) : null}
       {loadError ? (
-        <div role="alert" className="rounded-3xl border border-destructive/30 bg-destructive/10 p-4 text-sm">
-          {loadError} <button type="button" className="font-semibold underline" onClick={() => { void alerts.refetch(); }}>Try again</button>
-        </div>
+        <GoalErrorState title={loadError} retry={{ label: "Try again", onClick: () => { void alerts.refetch(); } }} />
       ) : null}
-      {rowError ? <p role="alert" className="rounded-3xl border border-destructive/30 bg-destructive/10 p-4 text-sm">{rowError}</p> : null}
+      {rowError ? <p role="alert" className="mx-3 rounded-g-tile border border-g-hairline px-3 py-2 text-g-meta text-g-ink">{rowError}</p> : null}
 
-      {alerts.data && alerts.data.length === 0 ? (
-        <Panel tone="muted" className="text-center">
-          <Search className="mx-auto mb-3 size-8" />
-          <h2 className="text-lg font-semibold">Get told when a door opens.</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Pick a company. We&apos;ll alert you when a verified referrer there becomes available.</p>
-        </Panel>
+      {list && list.length === 0 ? (
+        <section data-testid="saved-alert-empty" className="rounded-g-tile border border-g-hairline px-4 py-6 text-center">
+          <Search aria-hidden="true" className="mx-auto mb-3 size-6 text-g-ink-3" strokeWidth={1.75} />
+          <h2 className="text-g-label text-g-ink">Get told when a door opens.</h2>
+          <p className="mt-1 text-g-meta text-g-ink-2">Pick a company. We&apos;ll alert you when a verified referrer there becomes available.</p>
+        </section>
       ) : null}
 
-      {alerts.data && alerts.data.length > 0 ? (
-        <ul className="space-y-3" aria-label="Watched companies">
-          {alerts.data.map(alert => {
+      {list && list.length > 0 ? (
+        <ul className="grid grid-cols-1 gap-0.5" aria-label="Watched companies">
+          {list.map(alert => {
             const busy = busyIds.includes(alert.id);
             const company = alertIdentity(alert.companyDomain, directoryCompanies);
+            const reason = !online ? OFFLINE_REASON : busy ? "Updating this alert…" : undefined;
             return (
-              <li key={alert.id}>
-                <Panel className="flex items-center gap-3 p-4!">
-                  <span className="company-mark" aria-hidden="true">{company.mark}</span>
-                  <span className="min-w-0 flex-1"><strong className="block truncate">{company.name}</strong><small className="text-muted-foreground">{alertStatus(alert)}</small></span>
-                  <Button variant="ghost" size="icon" className={ICON_BUTTON} disabled={busy} aria-label={alert.paused ? `Resume alert for ${company.name}` : `Pause alert for ${company.name}`} onClick={() => { void togglePaused(alert); }}>{alert.paused ? <BellOff /> : <Bell />}</Button>
-                  <Button variant="ghost" size="icon" className={ICON_BUTTON} disabled={busy} aria-label={`Delete alert for ${company.name}`} onClick={() => { void remove(alert); }}><Trash2 /></Button>
-                </Panel>
+              <li key={alert.id} data-testid="saved-alert-row" className="flex items-center gap-3 rounded-g-tile px-3 py-2">
+                <span data-testid="saved-alert-mark" className="shrink-0"><GoalCompanyMark initials={company.mark} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-g-label text-g-ink">{company.name}</span>
+                  <span className="flex items-center gap-1.5 text-g-meta text-g-ink-2">
+                    <span aria-hidden="true" data-testid="saved-alert-status-dot" className={`size-(--g-dot) shrink-0 rounded-full ${alert.paused ? "border-[1.5px] border-g-control-edge" : "bg-g-ink"}`} />
+                    <span>{alertStatus(alert)}</span>
+                  </span>
+                </span>
+                <GoalIconButton icon={alert.paused ? BellOff : Bell} disabledReason={reason}
+                  aria-label={alert.paused ? `Resume alert for ${company.name}` : `Pause alert for ${company.name}`} onClick={() => { void togglePaused(alert); }} />
+                <GoalIconButton icon={Trash2} disabledReason={reason}
+                  aria-label={`Delete alert for ${company.name}`} onClick={() => { void remove(alert); }} />
               </li>
             );
           })}
         </ul>
       ) : null}
 
-      {alerts.data && adding ? (
-        <Panel>
+      {list && adding ? (
+        <section data-testid="saved-alert-form" className="rounded-g-tile border border-g-hairline p-4">
           <form onSubmit={event => { void submit(event); }} noValidate>
-            <label className="block text-sm font-medium">Company domain
-              <input className={field} value={domain} onChange={event => setDomain(event.target.value)} placeholder="acme.com" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus aria-describedby={formError ? "saved-alert-error" : undefined} />
-            </label>
-            {formError ? <p id="saved-alert-error" role="alert" className="mt-3 text-sm text-destructive">{formError}</p> : null}
-            <div className="mt-4 flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={cancel}>Cancel</Button>
-              <Button type="submit" disabled={saving || !domain.trim()}>{saving ? "Saving…" : "Save alert"}</Button>
+            <GoalField label="Company domain" htmlFor={inputId}>
+              <GoalTextInput id={inputId} value={domain} invalid={Boolean(formError)} describedBy={formError ? formErrorId : undefined}
+                placeholder="acme.com" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus
+                onChange={event => setDomain(event.target.value)} />
+            </GoalField>
+            {formError ? <div className="mt-2"><GoalFieldError id={formErrorId} role="alert">{formError}</GoalFieldError></div> : null}
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <GoalButton type="button" variant="ghost" onClick={cancel}>Cancel</GoalButton>
+              <GoalButton type="submit" variant="primary" busy={saving} busyLabel="Saving…" disabledReason={saving ? undefined : saveReason}>Save alert</GoalButton>
             </div>
           </form>
-        </Panel>
+        </section>
       ) : null}
-      {alerts.data && !adding ? <Button variant="outline" className="w-full" onClick={() => setAdding(true)}><Plus />New alert</Button> : null}
-      {alerts.data ? <p className="text-center text-xs text-muted-foreground">{CAP_NOTE}</p> : null}
+      {list && !adding ? <GoalButton variant="outline" className="w-full" leadingIcon={Plus} onClick={() => setAdding(true)}>New alert</GoalButton> : null}
+      {list ? <p className="px-3 text-center text-g-meta text-g-ink-3">{CAP_NOTE}</p> : null}
     </div>
   );
 }

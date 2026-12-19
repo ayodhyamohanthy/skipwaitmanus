@@ -72,14 +72,16 @@ device consent, rolling caps, quiet hours and access-change cancellation are
 separate from unchanged email. The switch starts off. Planning is not runtime,
 migration, key provisioning, legal approval or real-device delivery proof.
 
-## Referrer candidate search contracts (D-460/D-475)
+## Referrer candidate search (D-460/D-475/D-526; released by RSEARCH-release)
 
-`shared/referrerSearch.ts` defines versioned consent snapshots, strict anonymous
-job-fact projections, complete canonical-person own-employer/block proof and
-bounded interest admission/transitions. Acceptance reuses the existing creator's
-candidate fields and confirmed allocation; schemas alone do not prove its runtime
-call or transaction. `REFERRER_SEARCH_ENABLED=false`; no route, migration,
-notification, money or UI activation. Handoff: `docs/plans/REFERRER-search.md`.
+Verified employees can find opted-in seekers by job facts: anonymous cards, own-employer
+and blocked-company exclusions, a k = 3 aggregate count, five interests per UTC day,
+one live interest per pair, 7-day unanswered expiry, 90-day quiet after a decline, and
+acceptance through the normal quote and request creator. `REFERRER_SEARCH_ENABLED=true`
+in `shared/referrerSearch.ts`; setting it `false` is the one-line rollback (the approved
+D-526 Privacy sentence stays on `/privacy` if rolled back). Proof:
+`e2e/referrer-search-release.e2e.ts`, `design/goal-ui/captures/rsearch-release/PROOF.md`.
+Handoff: `docs/plans/REFERRER-search.md`.
 
 ## Owner-registered follow-ups, Oct 22
 

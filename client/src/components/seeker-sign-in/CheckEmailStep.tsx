@@ -10,7 +10,7 @@ type CheckEmailStepProps = { readonly email: string; readonly origin: PasswordMo
 /**
  * "Check your email" after sign-up, or after a sign-in that must prove the inbox first (D-049, D-078 ruling 2).
  * There is no code to type: the emailed link sets the password on /reset-password and signs in there. The words
- * never say whether the address has an account, and referrers are pointed to their work-email code.
+ * never say whether the address has an account, and referrers are pointed to their work-email sign-in (D-494).
  */
 export function CheckEmailStep({ email, origin, onBack }: CheckEmailStepProps) {
   return <div className="g-scope grid gap-3 bg-g-surface font-g-sans text-g-ink" data-testid="seeker-check-email" aria-live="polite">
@@ -23,7 +23,7 @@ export function CheckEmailStep({ email, origin, onBack }: CheckEmailStepProps) {
     <p className="text-g-meta leading-relaxed text-g-ink-3">Already have an account with this email? The link sets a new password for that same account. It works once and can take a few minutes, so check spam too.</p>
     {/* An inline link inside the sentence with a phone-sized tap target; a full page load, so
         /sign-in really opens on the referrer side instead of keeping this seeker form. */}
-    <p className="text-g-meta leading-relaxed text-g-ink-3">Give referrals? Referrers have no password: <a href={referrerSignInHref()} className={INLINE_LINK}>sign in with your work email</a>.</p>
+    <p className="text-g-meta leading-relaxed text-g-ink-3">Give referrals? You can <a href={referrerSignInHref()} className={INLINE_LINK}>sign in with your work email</a>.</p>
     <GoalButton type="button" variant="ghost" className="w-full" onClick={onBack}>Use a different email</GoalButton>
   </div>;
 }

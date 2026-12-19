@@ -1,5 +1,15 @@
 # LANDING-link-first and REFER-door: the Vibecode front door, built into the product (D-508)
 
+## LANDING-unified-job-input (D-617, Dec 19, 2026)
+
+The owner replaced the original tab choice in §1. A visitor can start with a job title or paste a posting in one field. No Job link / Search BETA selector or search warning remains. Keep the header and the referral flow as approved.
+
+- Start with Search. Titles, dotted skills and company names go to `/explore?q=`. A direct link switches the action to Request a referral and opens `/ask?jobUrl=` with the cleaned posting. Keep the company preview, refusals, keyboard, paste and drop support. Clearing restores search.
+- Match the initial HTML and mounted page in English, Spanish and Brazilian Portuguese on desktop and phone. Keep text and focus through load. Check Enter, button, invalid input, long URLs, mobile width and the referrer link.
+- Verify with landing, snapshot, locale and performance-readiness tests, mobile journeys, typecheck, build and required CI. The implementation ships separately. Revert its commit to restore the previous control.
+
+## Original D-508 design (historical where superseded)
+
 **Source:** the Vibecode export at `design/vibecode-front-door/` on branch `vibecode/link-first-front-door` (read it with `git show origin/vibecode/link-first-front-door:design/vibecode-front-door/README.md`). Read its `README.md` and the fears brief `docs/TRUST.md` first. `LANDING-link-first` carries the export onto `main` under `design/vibecode-front-door/` in its own pull request, as reference. It is a working prototype in its own stack (React 18, Tailwind 3, React Router, shadcn/ui), built with the owner on Dec 10 2026. It is reference code: port the behaviour and the look into the product's own files, never copy its build setup, packages or `backend/` (production is same-origin and needs no relay).
 
 **The owner, Dec 10 2026:** "let us ask users to paste the job url in which they are interested to get referral directly as we develop this companies and job title search and we are facing trouble fetching all job links as websites are blocking . also let users search by job title or company name but say its in beta and buggy but url works . prioritize url pasting for referral . show in a good experience format." Then: "previous visual globe design with companies was good this is full on text i want next to 0 text and visual". Then, on the homepage: "actually this was build by another vibecode session but its not pushed to our homepage".

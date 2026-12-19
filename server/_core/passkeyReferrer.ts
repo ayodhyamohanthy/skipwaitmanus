@@ -9,8 +9,9 @@
  * days (D-408, D-494). Otherwise the answer is "Enter your work-email code to
  * continue" and the code renews the window.
  *
- * Flag: shared constant `REFERRER_PASSKEY_SIGNIN_ENABLED` starts off; the
- * release row flips it after the full journey and freshness proof.
+ * Flag: shared constant `REFERRER_PASSKEY_SIGNIN_ENABLED` is released on;
+ * setting it false is the rollback (the release row turned it on after the
+ * full journey and freshness proof).
  */
 import {
   generateRegistrationOptions,

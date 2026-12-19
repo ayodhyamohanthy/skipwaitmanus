@@ -17,7 +17,9 @@ export type JobRunContext = { nowMs: number; windowKey: string };
  * `itemFailures` (P0-catalog-sync-overdue) counts items that failed on their own while the run worked: the job keeps
  * each one on the item's own row and retries it on its own schedule (a catalog board marked failing). They add to the
  * run's failedCount and never decide its verdict; `failed` still does. */
-export type JobRunOutput = { processed: number; failed: number; itemFailures?: number; firstError?: unknown; skipped?: string };
+export type JobRunOutput = { processed: number; failed: number; itemFailures?: number; firstError?: unknown; skipped?: string;
+  /** D-707: informational lines a run wants recorded without treating them as failures or findings. */
+  notes?: string[] };
 
 export type ScheduledJobDefinition = {
   name: ScheduledJobName;

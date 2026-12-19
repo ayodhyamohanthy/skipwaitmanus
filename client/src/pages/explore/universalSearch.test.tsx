@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // SEARCH-universal (D-394): the client side of GET /api/search. The answer is
 // parsed with the route's own strict schema; the results show the company, the
-// title, the locations, the honest presence label and both actions ("Apply on
-// the careers site", "Ask for a referral").
+// title (the link to the original posting), the locations, the honest presence
+// label and the one action, "Ask for a referral" (owner, Dec 17 2026, #3031).
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
@@ -11,6 +11,7 @@ import type { SearchJobHit, SearchResponse } from "@shared/search";
 import { UNIVERSAL_SEARCH_DEBOUNCE_MS, fetchUniversalSearch, isUniversalSearchInvalid, useUniversalSearch } from "./universalSearch";
 import { UniversalSearchResults } from "./UniversalSearchResults";
 import type { UniversalSearchState } from "./universalSearch";
+import { jsonResponse, resultJob, resultPage } from "@/pages/jobs/jobsResults.fixtures";
 
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { reachResolutionInputSchema } from "@shared/reach";
@@ -78,6 +79,7 @@ const renderResults = (ui: React.ReactElement) => {
 };
 
 beforeEach(() => {
+  window.history.replaceState({}, "", "/");
   reach.enabled = false;
   reach.search = "";
   reach.go.mockReset();
@@ -85,7 +87,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState({}, "", "/"); });
 
 describe("fetchUniversalSearch", () => {
   it("parses the route's strict answer", async () => {
@@ -184,17 +186,84 @@ describe("UniversalSearchResults", () => {
     retry: () => undefined, ...over,
   });
 
-  it("lists a job with its company, locations, presence label and both actions", () => {
+  it("lists a job with its company, locations, presence label, its title as the posting link and one action", () => {
     const onOpenJobLink = vi.fn();
     renderResults(<UniversalSearchResults state={ready({ jobs: [job()] })} onOpenJobLink={onOpenJobLink} />);
-    expect(screen.getByText("Product Designer")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Product Designer" })).toBeTruthy();
     expect(screen.getByText("Acme · Remote · Bengaluru")).toBeTruthy();
     expect(screen.getByText("Referrers here")).toBeTruthy();
-    const apply = screen.getByRole("link", { name: /Apply on the careers site for Product Designer/ });
-    expect(apply.getAttribute("href")).toBe("https://acme.com/careers/1");
+    const posting = screen.getByRole("link", { name: "Product Designer" });
+    expect(posting.getAttribute("href")).toBe("https://acme.com/careers/1");
+    expect(document.getElementById(posting.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Original posting at Acme, opens in a new tab");
+    expect(posting.getAttribute("target")).toBe("_blank");
+    expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.getAllByRole("link")).toEqual([posting]);
+    expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1");
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("WALL-job-marker (D-568): shows the plain sentence for a job with a live post and opens that post's ask link", async () => {
+    const onOpenJobLink = vi.fn();
+    const hit = job();
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => input.startsWith("/api/wall/job-markers?")
+      ? json(200, { markers: [{ url: hit.applyUrl, opportunityId: 42 }] })
+      : input === "/api/seeker-job-alerts" ? json(200, { alerts: [] }) : json(404, {})));
+    render(<UniversalSearchResults state={ready({ jobs: [hit] })} onOpenJobLink={onOpenJobLink} />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId("wall-job-marker").textContent).toBe("A verified employee refers for this role"));
+    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    expect(reach.go).toHaveBeenCalledWith(`/ask?post=42&job=${encodeURIComponent(hit.applyUrl)}`);
+    expect(onOpenJobLink).not.toHaveBeenCalled();
+  });
+
+  it("links a full first page to the whole list on /jobs for the same words and place, and not a short one (#3396)", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const { unmount } = renderResults(<UniversalSearchResults state={ready({ jobs: many, location: "London" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />);
+    const all = screen.getByRole("link", { name: "See all jobs for “product designer”" });
+    expect(all.getAttribute("href")).toBe("/jobs?q=product+designer&location=London");
+    unmount();
+    renderResults(<UniversalSearchResults state={ready({ jobs: many.slice(0, 19) })} onOpenJobLink={vi.fn()} />);
+    expect(screen.queryByRole("link", { name: /See all jobs/ })).toBeNull();
+  });
+
+  it("shows numbered pages and Next for a full first page, ranked with the chosen place first (#3396 follow-up)", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 120, nextOffset: 50 });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "London" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    const nav = await screen.findByRole("navigation", { name: "Job results pages" });
+    expect(within(nav).getByRole("button", { name: "Next page" })).toBeTruthy();
+    expect(within(nav).getByRole("button", { name: "Page 3" })).toBeTruthy();
+    expect(screen.getByText("120")).toBeTruthy();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=London&offset=0");
+    fireEvent.click(within(nav).getByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=London&offset=50"));
+  });
+
+  it("keeps the D-441 location split and truthful count in the paged results (D-728)", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({
+      jobs: [resultJob(1, { locations: ["Bengaluru"], locationMatch: true }), resultJob(2, { locations: ["London"], locationMatch: false })],
+      total: 11565, locationTotal: 505, nextOffset: null,
+    });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "India" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    expect(await screen.findByRole("list", { name: "Matching jobs in India" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Matching jobs in other locations" })).toBeTruthy();
+    expect(screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"))).toBe("505 in India · 11,565 across all locations");
   });
 
   it("says a request goes to the company's employees as they join when it has none (D-439)", () => {
@@ -203,14 +272,17 @@ describe("UniversalSearchResults", () => {
     expect(screen.queryByText("Referrers here")).toBeNull();
   });
 
-  it("shows a resolved posting with its role, company and both actions", () => {
+  it("shows a resolved posting with its role and company as the posting link and one action", () => {
     const onOpenJobLink = vi.fn();
     renderResults(<UniversalSearchResults
       state={ready({ kind: "job-link", jobLink: { url: "https://boards.greenhouse.io/acme/jobs/123", companySlug: "acme", companyName: "Acme", roleTitle: "Product Designer", employerConfidence: "direct-domain", status: "fresh" } })}
       onOpenJobLink={onOpenJobLink}
     />);
-    expect(screen.getByText("Product Designer at Acme")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Apply on the careers site/ }).getAttribute("href")).toBe("https://boards.greenhouse.io/acme/jobs/123");
+    const posting = screen.getByRole("link", { name: "Product Designer at Acme" });
+    expect(posting.getAttribute("href")).toBe("https://boards.greenhouse.io/acme/jobs/123");
+    expect(posting.getAttribute("target")).toBe("_blank");
+    expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://boards.greenhouse.io/acme/jobs/123");
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
@@ -225,7 +297,8 @@ describe("UniversalSearchResults", () => {
     expect(screen.queryByRole("button", { name: "Ask for a referral" })).toBeNull();
     expect(screen.getByText(/We could not match this posting to a company in the directory\./)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
-    expect(screen.getByRole("link", { name: /Apply on the careers site/ }).getAttribute("href")).toBe("https://boards.greenhouse.io/zeta/jobs/1");
+    expect(screen.getByRole("link", { name: "Engineer" }).getAttribute("href")).toBe("https://boards.greenhouse.io/zeta/jobs/1");
+    expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     expect(screen.queryByText(/referral door|open the door|no referrers/i)).toBeNull();
     expect(onOpenJobLink).not.toHaveBeenCalled();
   });
@@ -392,15 +465,15 @@ describe("Explore resolved-company reach actions", () => {
     expect(recorded(fetchMock)[0]).toEqual({ version: 1, actionId: expect.any(String), actionAt: expect.any(String), company: { kind: "directory", slug: "wipro" }, distinctAllowed: false });
   });
 
-  it.each(["link", "title"] as const)("a %s result referral action counts once; rendering and Apply never count", async kind => {
+  it.each(["link", "title"] as const)("a %s result referral action counts once; rendering and opening the posting never count", async kind => {
     const resolved = answer({ query: kind === "link" ? posting.applyUrl : "product designer", kind: kind === "link" ? "job-link" : "job-title", jobLink: kind === "link" ? link : null, jobs: kind === "title" ? [posting] : [] });
     const fetchMock = exploreFetch(resolved);
     renderExplore();
     fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: resolved.query } });
     const results = await screen.findByTestId("universal-search-results");
-    const apply = within(results).getByRole("link", { name: /Apply on the careers site/ });
-    apply.addEventListener("click", event => event.preventDefault(), { once: true });
-    fireEvent.click(apply);
+    const postingLink = within(results).getByRole("link", { name: new RegExp(posting.title) });
+    postingLink.addEventListener("click", event => event.preventDefault(), { once: true });
+    fireEvent.click(postingLink);
     expect(recorded(fetchMock)).toEqual([]);
     fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
@@ -440,5 +513,25 @@ describe("Explore resolved-company reach actions", () => {
     await screen.findByRole("textbox", { name: "Job link" });
     expect(recorded(fetchMock)).toEqual([]);
     expect(reach.go).not.toHaveBeenCalled();
+  });
+
+  it("closing the Ask drawer removes only company and keeps q, location and page in the address (D-720)", async () => {
+    reach.search = "?q=product+designer&location=London&page=2&company=wipro";
+    window.history.replaceState({}, "", "/explore?q=product+designer&location=London&page=2&company=wipro");
+    exploreFetch(answer());
+    renderExplore();
+    await screen.findByRole("textbox", { name: "Job link" });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2", { replace: true }));
+  });
+
+  it("opening a result from a paged search keeps q, location and page and adds only company (D-720)", async () => {
+    reach.search = "?q=product+designer&location=London&page=2";
+    window.history.replaceState({}, "", "/explore?q=product+designer&location=London&page=2");
+    exploreFetch(answer({ jobs: [posting] }));
+    renderExplore();
+    const results = await screen.findByTestId("universal-search-results");
+    fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
+    expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2&company=wipro", { replace: true });
   });
 });

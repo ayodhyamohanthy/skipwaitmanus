@@ -3,7 +3,7 @@ import type { ProviderComponent } from "../shared/groupPlanPayment";
 import {
   createGroupCheckoutPages, groupCheckoutRequestSchema, groupHostedPageBindingSchema, groupIdempotencyKey,
   groupPageForm, planGroupCheckout, retrieveGroupCheckoutPage, retrieveGroupCreditNote, retrieveGroupInvoice,
-  retrieveGroupSubscription,
+  retrieveGroupPaymentSource, retrieveGroupSubscription,
   type GroupCheckoutRequest, type GroupHostedPageBinding,
 } from "./groupPlanProvider";
 
@@ -653,6 +653,160 @@ describe("credit note and refund evidence reader", () => {
       [`/credit_notes/${creditNoteId}`]: () => { throw new Error("private network detail"); },
     });
     await expect(retrieveGroupCreditNote(credentials, creditNoteId)).rejects.toMatchObject({ code: "provider_unavailable" });
+    expect(unavailableRoutes).toHaveLength(1);
+  });
+});
+
+
+const paymentSourceId = "ps_fixture_1";
+const paymentSourceFixture = (over: Json = {}): { payment_source: Json } => ({ payment_source: {
+  id: paymentSourceId, customer_id: "buyer_1", type: "card", status: "valid",
+  gateway: "razorpay", gateway_account_id: "gw_acc_1", reference_id: "ref_private_1",
+  created_at: 1_700_000_000, updated_at: 1_700_001_000, resource_version: 1_700_001_000_000,
+  deleted: false,
+  card: { first_name: "Private", last_name: "Buyer", email: "private@example.com",
+    iin: "411111", last4: "4242", brand: "visa", expiry_month: 12, expiry_year: 2030,
+    funding_type: "credit", masked_number: "411111XXXXXX4242" },
+  mandates: [{ id: "mandate_1", subscription_id: subscriptionId, created_at: 1_700_000_500, private_note: "private" }],
+  billing_address: { line1: "private street", email: "private@example.com" },
+  ...over,
+} });
+
+describe("payment source and recurring mandate evidence reader", () => {
+  it("validates credentials and payment source ids before HTTP", async () => {
+    const seen = routeProvider({});
+    await expect(retrieveGroupPaymentSource({ ...credentials, site: "Bad_Site" }, paymentSourceId)).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(retrieveGroupPaymentSource({ ...credentials, apiKey: "" }, paymentSourceId)).rejects.toMatchObject({ code: "invalid_input" });
+    for (const id of ["", " ", "id\nprivate", "x".repeat(41)]) {
+      await expect(retrieveGroupPaymentSource(credentials, id)).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    expect(seen).toHaveLength(0);
+  });
+
+  it("projects payment source, card summary and recurring mandates from provider truth without PII", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const seen = routeProvider({ [`/payment_sources/${paymentSourceId}`]: () => new Response(JSON.stringify(paymentSourceFixture())) });
+    const result = await retrieveGroupPaymentSource(credentials, paymentSourceId);
+    expect(result).toEqual({
+      paymentSourceId, customerId: "buyer_1", type: "card", status: "valid", gateway: "razorpay",
+      gatewayAccountId: "gw_acc_1", createdAt: new Date(1_700_000_000_000), updatedAt: new Date(1_700_001_000_000),
+      resourceVersion: 1_700_001_000_000,
+      card: { last4: "4242", brand: "visa", fundingType: "credit", expiryMonth: 12, expiryYear: 2030, iin: "411111" },
+      mandates: [{ mandateId: "mandate_1", subscriptionId, createdAt: new Date(1_700_000_500_000) }],
+    });
+    expect(seen.map(call => [call.method, call.path, call.search, call.signal instanceof AbortSignal])).toEqual([
+      ["GET", `/payment_sources/${paymentSourceId}`, "", true],
+    ]);
+    expect(timeout).toHaveBeenCalledWith(8_000);
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain("private@example.com");
+    expect(serialized).not.toContain("private street");
+    expect(serialized).not.toContain("ref_private_1");
+    expect(serialized).not.toContain("411111XXXXXX4242");
+    expect(serialized).not.toContain("Private");
+  });
+
+  it("keeps a non-card source and missing mandates explicit instead of inventing them", async () => {
+    routeProvider({ [`/payment_sources/${paymentSourceId}`]: () => new Response(JSON.stringify(paymentSourceFixture({
+      type: "direct_debit", card: undefined, mandates: undefined, gateway_account_id: null,
+      updated_at: null, resource_version: null,
+      bank_account: { last4: "1234", name_at_bank: "Private Buyer" },
+    }))) });
+    const result = await retrieveGroupPaymentSource(credentials, paymentSourceId);
+    expect(result).toMatchObject({
+      type: "direct_debit", status: "valid", gatewayAccountId: null, updatedAt: null, resourceVersion: null, card: null,
+    });
+    expect(result.mandates).toEqual([]);
+
+    routeProvider({ [`/payment_sources/${paymentSourceId}`]: () => new Response(JSON.stringify(paymentSourceFixture({
+      card: { last4: "9876" }, mandates: [],
+    }))) });
+    const cardOnly = await retrieveGroupPaymentSource(credentials, paymentSourceId);
+    expect(cardOnly.card).toEqual({ last4: "9876", brand: null, fundingType: null, expiryMonth: null, expiryYear: null, iin: null });
+    expect(cardOnly.mandates).toEqual([]);
+  });
+
+  it("keeps a payment source with several subscription mandates bound to each exact subscription", async () => {
+    routeProvider({ [`/payment_sources/${paymentSourceId}`]: () => new Response(JSON.stringify(paymentSourceFixture({
+      mandates: [
+        { id: "mandate_1", subscription_id: subscriptionId, created_at: 1_700_000_500 },
+        { id: "mandate_2", subscription_id: "sub_fixture_2", created_at: 1_700_000_600 },
+      ],
+    }))) });
+    const result = await retrieveGroupPaymentSource(credentials, paymentSourceId);
+    expect(result.mandates).toEqual([
+      { mandateId: "mandate_1", subscriptionId, createdAt: new Date(1_700_000_500_000) },
+      { mandateId: "mandate_2", subscriptionId: "sub_fixture_2", createdAt: new Date(1_700_000_600_000) },
+    ]);
+  });
+
+  it.each([
+    { label: "a missing payment source", body: {} },
+    { label: "another payment source id", body: paymentSourceFixture({ id: "ps_other" }) },
+    { label: "an undocumented status", body: paymentSourceFixture({ status: "active" }) },
+    { label: "an empty type", body: paymentSourceFixture({ type: "" }) },
+    { label: "an unsafe type", body: paymentSourceFixture({ type: "card\nprivate" }) },
+    { label: "a missing gateway", body: paymentSourceFixture({ gateway: "" }) },
+    { label: "a non-boolean deleted flag", body: paymentSourceFixture({ deleted: "false" }) },
+    { label: "a missing created time", body: paymentSourceFixture({ created_at: null }) },
+    { label: "a negative created time", body: paymentSourceFixture({ created_at: -1 }) },
+    { label: "a negative updated time", body: paymentSourceFixture({ updated_at: -1 }) },
+    { label: "a negative resource version", body: paymentSourceFixture({ resource_version: -1 }) },
+    { label: "an empty customer", body: paymentSourceFixture({ customer_id: "" }) },
+    { label: "an unsafe gateway account", body: paymentSourceFixture({ gateway_account_id: "acc\nprivate" }) },
+    { label: "too many mandates", body: paymentSourceFixture({ mandates: Array.from({ length: 101 }, (_, index) => ({
+      id: `mandate_${index}`, subscription_id: subscriptionId, created_at: 1_700_000_500,
+    })) }) },
+    { label: "a mandate without an id", body: paymentSourceFixture({ mandates: [{ id: "", subscription_id: subscriptionId, created_at: 1_700_000_500 }] }) },
+    { label: "an unsafe mandate id", body: paymentSourceFixture({ mandates: [{ id: "mandate\nprivate", subscription_id: subscriptionId, created_at: 1_700_000_500 }] }) },
+    { label: "an overflowing mandate id", body: paymentSourceFixture({ mandates: [{ id: "x".repeat(251), subscription_id: subscriptionId, created_at: 1_700_000_500 }] }) },
+    { label: "a mandate without a subscription", body: paymentSourceFixture({ mandates: [{ id: "mandate_1", subscription_id: "", created_at: 1_700_000_500 }] }) },
+    { label: "a mandate without a created time", body: paymentSourceFixture({ mandates: [{ id: "mandate_1", subscription_id: subscriptionId }] }) },
+    { label: "a negative mandate created time", body: paymentSourceFixture({ mandates: [{ id: "mandate_1", subscription_id: subscriptionId, created_at: -1 }] }) },
+    { label: "a card with a short iin", body: paymentSourceFixture({ card: { iin: "41111", last4: "4242" } }) },
+    { label: "a card with a non-numeric iin", body: paymentSourceFixture({ card: { iin: "41111X", last4: "4242" } }) },
+    { label: "a card with a long last4", body: paymentSourceFixture({ card: { last4: "42421" } }) },
+    { label: "a card with a non-numeric last4", body: paymentSourceFixture({ card: { last4: "42a2" } }) },
+    { label: "a card with an unsafe brand", body: paymentSourceFixture({ card: { last4: "4242", brand: "visa\nprivate" } }) },
+    { label: "a card with month zero", body: paymentSourceFixture({ card: { last4: "4242", expiry_month: 0 } }) },
+    { label: "a card with month thirteen", body: paymentSourceFixture({ card: { last4: "4242", expiry_month: 13 } }) },
+    { label: "a card with a fractional month", body: paymentSourceFixture({ card: { last4: "4242", expiry_month: 1.5 } }) },
+    { label: "a card with a non-positive year", body: paymentSourceFixture({ card: { last4: "4242", expiry_year: 0 } }) },
+    { label: "a card with a fractional year", body: paymentSourceFixture({ card: { last4: "4242", expiry_year: 2030.5 } }) },
+    { label: "a card with an undocumented funding type", body: paymentSourceFixture({ card: { last4: "4242", funding_type: "deferred_debit" } }) },
+  ])("refuses malformed payment source data ($label)", async ({ body }) => {
+    routeProvider({ [`/payment_sources/${paymentSourceId}`]: () => new Response(JSON.stringify(body)) });
+    await expect(retrieveGroupPaymentSource(credentials, paymentSourceId)).rejects.toMatchObject({ code: "invalid_response", status: 502 });
+  });
+
+  it("refuses a deleted payment source as not found and never projects it as usable", async () => {
+    routeProvider({ [`/payment_sources/${paymentSourceId}`]: () => new Response(JSON.stringify(paymentSourceFixture({ deleted: true }))) });
+    await expect(retrieveGroupPaymentSource(credentials, paymentSourceId)).rejects.toMatchObject({ code: "not_found", status: 404 });
+  });
+
+  it("sanitizes payment source read failures, maps a missing source and never retries", async () => {
+    const seen = routeProvider({
+      [`/payment_sources/${paymentSourceId}`]: () => new Response(JSON.stringify({ api_error_code: order.customer.email, message: JSON.stringify(order) }), { status: 429 }),
+    });
+    const error = await retrieveGroupPaymentSource(credentials, paymentSourceId).catch(error => error);
+    expect(error).toMatchObject({ code: "provider_error", status: 429 });
+    expect(`${error.message} ${JSON.stringify(error)}`).not.toContain(order.customer.email);
+    expect(error.cause).toBeUndefined();
+    expect(seen).toHaveLength(1);
+
+    routeProvider({ [`/payment_sources/${paymentSourceId}`]: () => new Response("{}", { status: 404 }) });
+    await expect(retrieveGroupPaymentSource(credentials, paymentSourceId)).rejects.toMatchObject({ code: "not_found", status: 404 });
+
+    const timeoutRoutes = routeProvider({
+      [`/payment_sources/${paymentSourceId}`]: () => { throw new DOMException("private provider detail", "TimeoutError"); },
+    });
+    await expect(retrieveGroupPaymentSource(credentials, paymentSourceId)).rejects.toMatchObject({ code: "provider_timeout" });
+    expect(timeoutRoutes).toHaveLength(1);
+
+    const unavailableRoutes = routeProvider({
+      [`/payment_sources/${paymentSourceId}`]: () => { throw new Error("private network detail"); },
+    });
+    await expect(retrieveGroupPaymentSource(credentials, paymentSourceId)).rejects.toMatchObject({ code: "provider_unavailable" });
     expect(unavailableRoutes).toHaveLength(1);
   });
 });

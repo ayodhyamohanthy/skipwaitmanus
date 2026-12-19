@@ -3,12 +3,22 @@ import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, re
 import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost } from "../shared/jobLinkHosts";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
+import { employerHandlesFromTargetUrl, employerSuggestionFromTargetUrl, type EmployerSuggestion } from "./employerSuggestion";
 
 type Preview = (url: string, resolve: (url: string) => Promise<string | undefined>) => Promise<JobLinkPreview>;
+type SuggestEmployer = (targetRoleUrl: string) => Promise<EmployerSuggestion | undefined>;
 export type JobLinkPreviewRouteDeps = {
   resolveEmployerDomainFromTargetUrl: (url: string) => Promise<string | undefined>;
   preview?: Preview;
+  /** BUG-3329: exact-name lookup for a hosted link's tenant; defaults to directory/discovery. */
+  suggestEmployer?: SuggestEmployer;
 };
+
+/** A suggestion is only a hint for the seeker; its failure never breaks the preview. */
+async function safeSuggestion(suggest: SuggestEmployer, targetRoleUrl: string): Promise<EmployerSuggestion | undefined> {
+  if (employerHandlesFromTargetUrl(targetRoleUrl).length === 0) return undefined;
+  try { return await suggest(targetRoleUrl); } catch { return undefined; }
+}
 
 const hits = new Map<string, { start: number; count: number }>();
 let calls = 0;
@@ -24,7 +34,7 @@ function prune(now: number) {
  * come only from an exact reviewed listing or one unambiguous link-text handle (for example
  * `<company>.wd5.myworkdayjobs.com`); anything else is an honest "couldn't read this link".
  */
-async function previewForbiddenHost(canonicalUrl: string, deps: JobLinkPreviewRouteDeps): Promise<JobLinkPreview> {
+async function previewForbiddenHost(canonicalUrl: string, deps: JobLinkPreviewRouteDeps, suggest: SuggestEmployer): Promise<JobLinkPreview> {
   const reviewed = reviewedEmployerFromTargetRoleUrl(canonicalUrl);
   if (reviewed) {
     return {
@@ -44,8 +54,12 @@ async function previewForbiddenHost(canonicalUrl: string, deps: JobLinkPreviewRo
       };
     }
   }
+  // BUG-3329: the link names its tenant (for example `nvidia.wd5.myworkdayjobs.com`); offer the
+  // exact directory/discovery company as a confirmable suggestion, never a routed employer.
+  const suggestion = await safeSuggestion(suggest, canonicalUrl);
   return {
     canonicalUrl, status: "unreachable", employerConfidence: "unreachable", fetched: false,
+    ...(suggestion ? { companySuggestion: suggestion } : {}),
     reason: "We couldn't read this link", recoveryAction: "Choose the company that posted it.",
   };
 }
@@ -68,9 +82,17 @@ export function registerJobLinkPreviewRoutes(app: Express, deps: JobLinkPreviewR
     let host = "";
     try { host = new URL(completeTargetRoleUrl(url)).hostname.toLowerCase().replace(/\.$/, ""); } catch { host = ""; }
     try {
-      const result = isForbiddenJobLinkHost(host)
-        ? await previewForbiddenHost(normalizeTargetRoleUrl(url), deps)
+      const suggest = deps.suggestEmployer ?? employerSuggestionFromTargetUrl;
+      const forbidden = isForbiddenJobLinkHost(host);
+      let result = forbidden
+        ? await previewForbiddenHost(normalizeTargetRoleUrl(url), deps, suggest)
         : await (deps.preview ?? previewJobLink)(url, deps.resolveEmployerDomainFromTargetUrl);
+      // BUG-3329: a permitted hosted board a strict resolver could not name (for example an
+      // unknown Lever/Teamtailor tenant) still gets its tenant's exact company as a suggestion.
+      if (!forbidden && !result.companyDomain && !result.companySuggestion) {
+        const suggestion = await safeSuggestion(suggest, result.canonicalUrl || normalizeTargetRoleUrl(url));
+        if (suggestion) result = { ...result, companySuggestion: suggestion };
+      }
       res.set("Cache-Control", `public, max-age=${result.status === "fresh" ? 120 : 15}`);
       return res.json(result);
     } catch {

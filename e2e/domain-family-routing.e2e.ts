@@ -9,6 +9,7 @@ import {
   referralReviewDeliveries, referrerReviewEmailLinks, tokenBalances, tokenTransactions, users,
 } from "../drizzle/schema";
 import type { CreateCompanyReferralInput } from "../server/db";
+import { ledgerIdempotencyKey } from "../server/creditLedger";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 
 type Runtime = typeof import("../server/db");
@@ -124,6 +125,22 @@ test("a listed secondary domain quotes covered, receives a catalog request and r
   expect(await f.sql.select({ userId: notifications.userId }).from(notifications).where(and(inArray(notifications.userId, [f.referrerId, ...f.excludedIds]), eq(notifications.kind, "ask_new")))).toEqual([{ userId: f.referrerId }]);
   await assertVisibleOnlyToSecondary(f, created.requestId);
   await assertSecondaryEmailReceipt(f, created.requestId);
+});
+
+test("a covered banded request with a 64-character idempotency key succeeds once and replays one debit (BUG-3177)", async ({ family: f }) => {
+  const quote = await f.runtime.previewBandedAskCost(f.seekerId, { catalogJobId: f.input.catalogJobId });
+  expect(quote).toMatchObject({ coverageStatus: "covered", cost: 1, shortfall: 0 });
+  const key = "a".repeat(64);
+  const input = { ...f.input, idempotencyKey: key, expectedCost: quote.acceptedCost };
+  const created = await f.runtime.createCompanyReferralRequest(f.seekerId, input);
+  expect(created).toMatchObject({ companyDomain: f.primary, coverageStatus: "covered", replayed: false });
+  expect(await f.runtime.createCompanyReferralRequest(f.seekerId, input)).toMatchObject({ requestId: created.requestId, replayed: true });
+  const debits = await spends(f);
+  expect(debits).toHaveLength(1);
+  expect(debits[0]).toMatchObject({ tokenCount: -1, referenceId: `${created.requestId}#1` });
+  expect(debits[0]?.idempotencyKey).toBe(ledgerIdempotencyKey(key, 1));
+  expect(debits[0]?.idempotencyKey.length).toBeLessThanOrEqual(64);
+  expect(await wallet(f)).toMatchObject([{ monthlyCreditsRemaining: 0, balance: 0 }]);
 });
 
 for (const entry of ["request retry", "secondary-domain enrollment"] as const) {

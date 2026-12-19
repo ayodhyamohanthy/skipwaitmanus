@@ -15,6 +15,7 @@ import { GoalButton, GoalCodeHelp, GoalField, GoalNextStep, GoalSkeletonRows, Go
 import { ReferrerFears } from "@/components/refer/ReferrerFears";
 import { checkWorkEmailCode, enrollWorkEmail, sendWorkEmailCode, VerifyRequestError } from "@/components/verify/verifyApi";
 import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
+import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
@@ -110,6 +111,8 @@ function VerifiedResult({ company, fetchToken }: { company: Pick<PublicCompany, 
         </div>
       </div>
       <p className="mt-3 text-g-meta text-g-ink-3">Your badge stays on your account. Verify again here if your work email changes.</p>
+      {/* RSEARCH-release (D-460/D-526): supply hook in the verify flow; hidden while the switch is off. */}
+      <FindCandidatesEntry className="mt-4" getToken={fetchToken} />
       <div className="mt-4">
         <GoalButton variant="outline" asChild><Link href={profileHref(handle.data)}>View my profile</Link></GoalButton>
       </div>

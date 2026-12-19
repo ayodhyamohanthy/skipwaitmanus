@@ -16,7 +16,7 @@ import { saveDiscoveryHandoff } from "./discoveryHandoff";
 import { possessive } from "./jobLinkPrefill";
 import { discoveredJobsResponseSchema, DISCOVERED_JOBS_MAX, type DiscoveredJob, type DiscoveredJobsResponse } from "@shared/discoveredJobs";
 import { JOB_LEVEL_LABELS, type JobLevel } from "@shared/jobLevel";
-import { GoalButton, GoalField, GoalNum, GoalSearchInput, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
+import { GoalButton, GoalField, GoalJobTitleLink, GoalNum, GoalSearchInput, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
 import { readApiJson } from "@/lib/apiResponse";
 import { trackClarityEvent } from "@/lib/clarity";
 import { formatDay } from "@/lib/displayPrefs";
@@ -181,14 +181,13 @@ function DiscoveredCompanyJobsContent({ company, initialContent, embedded = fals
       <ul aria-label={`Jobs at ${company.name}`} className="mt-2 divide-y divide-g-hairline border-t border-g-hairline">
         {jobs.map(job => <li key={job.id} className="flex gap-4 py-4 max-gdesk:flex-col max-gdesk:gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="break-words text-g-label text-g-ink">{job.title}</h3>
+            <h3 className="break-words text-g-label text-g-ink"><GoalJobTitleLink title={job.title} companyName={company.name} applyUrl={job.applyUrl} /></h3>
             <p className="mt-1 break-words text-g-meta text-g-ink-3">{jobMeta(job)}</p>
             {!embedded ? <p className="mt-2 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel("none", company.name)}</p> : null}
             {job.publishedAt ? <p className="mt-1 text-g-meta text-g-ink-3">Posted <GoalNum>{formatDay(job.publishedAt)}</GoalNum></p> : null}
           </div>
           <div className="flex shrink-0 flex-col items-start gap-1 gdesk:items-end">
             {DISCOVERED_REQUEST_ENABLED ? <GoalButton variant="outline" aria-label={embedded ? `Request a referral for ${job.title}` : undefined} onClick={() => askForJob(job)}>Ask for a referral</GoalButton> : null}
-            <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" aria-label={`Apply on the careers site for ${job.title}`} className={`inline-flex min-h-11 items-center text-g-meta ${TEXT_LINK}`}>Apply on the careers site<span className="sr-only"> (opens in a new tab)</span></a>
           </div>
         </li>)}
       </ul>

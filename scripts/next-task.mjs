@@ -31,14 +31,13 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
-  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueFixEvidence, bugIssueTasks, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, postFixFailureProven, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { boundedGitReader, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
-import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, releaseHoldLine, runAutoLand } from "./autoLand.mjs";
+import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, releaseHoldLine, runAutoLand, supersededByOf, supersededText } from "./autoLand.mjs";
 import { MODEL_ROUTES_ENFORCED } from "./sessionPolicy.mjs";
 import { classifyTier, tierReasonPaths } from "./tierClassifyCore.mjs";
 import { classifyLocal } from "./branchHygieneCore.mjs";
@@ -842,7 +841,15 @@ async function autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branch
   if (!candidates.length) { console.log("auto-land: no green task pull request waiting"); return []; }
   const rest = route => githubWrite(doc.repo, route.method, route.path, route.body);
   return runAutoLand(candidates, {
-    readPull: number => github(doc.repo, `/pulls/${number}`),
+    readPull: async number => {
+      const pull = await github(doc.repo, `/pulls/${number}`);
+      let reopened = false;
+      try {
+        const events = await github(doc.repo, `/issues/${number}/events?per_page=100`);
+        reopened = Array.isArray(events) && events.some(event => event?.event === "reopened");
+      } catch { /* an unreadable timeline never invents a reopen; the body's Superseded note still blocks */ }
+      return { ...pull, reopened };
+    },
     markReady: graphqlOrRest(
       id => githubWrite(doc.repo, "POST", "mutation($id:ID!){markPullRequestReadyForReview(input:{pullRequestId:$id}){clientMutationId}}", { id }),
       (_id, number) => rest(CLOUD_ROUTES.ready(number))),
@@ -938,7 +945,14 @@ function loadBranches(tasks) {
     const { merged, commits, merges } = facts.get(sha);
     // D-237: buildView cannot call git, so the loader reports whether the ref carries a file-changing commit.
     // PICKER-landed-marker-continuity: only provably empty, recognized markers (and no merge commit) beyond main.
-    branches.set(name, { tipMs: Number(unix) * 1000, tipSha: sha, merged, work: commits.some(c => c.files.length > 0), markerOnly: markerOnlyOf(commits, merges), markers: markersOn(commits) });
+    // PICKER-empty-landing (issue #3164): and whether every commit it read changes no file, so an open pull request
+    // from it carries nothing to land. A failed read lists no commit, which never counts as proof of emptiness.
+    branches.set(name, {
+      tipMs: Number(unix) * 1000, tipSha: sha, merged,
+      work: commits.some(c => c.files.length > 0),
+      noFileCommits: commits.length > 0 && commits.every(c => !c.files.length),
+      markerOnly: markerOnlyOf(commits, merges), markers: markersOn(commits),
+    });
   }
   return branches;
 }
@@ -970,6 +984,101 @@ async function landedEvidenceFor(doc, branches, mergedHeads, closedFirst) {
   const unknown = [...out.evidence].filter(([, e]) => e.state === "unknown");
   if (unknown.length) console.error(`next-task: landed state UNKNOWN for ${unknown.length} branch(es) (${unknown[0][1].reason}); they are treated as not landed`);
   return out.evidence;
+}
+
+/**
+ * D-548 (PICKER-superseded-bug-pr): bug-issue pull request facts. Reads each open bug issue's own branch PR state
+ * (open / closed / closed-reopened), a superseded note in its body or closing comment, and merged fix evidence (its
+ * own branch, a merged PR naming the issue, or one the superseded note names). A proven post-fix QA failure on a
+ * release descending from that fix moves the issue to the fresh round branch `agent/bug/<n>-r<k>-<slug>`; the old
+ * branch and its closed pull request are never reopened or pushed to.
+ */
+async function augmentBugIssueTasks({ repo, tasks, openPullList, closedFirst, prFacts }) {
+  if (!tasks.some(task => task?.bugIssue === true)) return tasks;
+  const mergedPullOf = pull => pull?.merged_at && pull.head?.ref && /^[0-9a-f]{40}$/.test(String(pull.merge_commit_sha ?? ""))
+    ? { number: pull.number, headRef: pull.head.ref, mergeSha: pull.merge_commit_sha, body: typeof pull.body === "string" ? pull.body : "" }
+    : null;
+  const mergedPulls = (Array.isArray(closedFirst) ? closedFirst : []).map(mergedPullOf).filter(Boolean);
+  const commentsByNumber = new Map();
+  const extraMerged = new Map();
+  const readComments = async number => {
+    if (!commentsByNumber.has(number)) {
+      try {
+        const first = await github(repo, `/issues/${number}/comments?per_page=100&page=1`);
+        const read = await collectIssueComments({ firstPage: first, fetchPage: page => github(repo, `/issues/${number}/comments?per_page=100&page=${page}`) });
+        commentsByNumber.set(number, read.complete ? read.comments : null);
+      } catch { commentsByNumber.set(number, null); }
+    }
+    return commentsByNumber.get(number);
+  };
+  const pullState = async pull => {
+    if (!pull) return { superseded: false, supersededBy: null, reopened: false };
+    const body = typeof pull.body === "string" ? pull.body : "";
+    let superseded = supersededText(body);
+    let supersededBy = supersededByOf(body);
+    if (!superseded) {
+      const comments = await readComments(pull.number);
+      const marked = Array.isArray(comments) ? [...comments].reverse().map(comment => typeof comment?.body === "string" ? comment.body : "").find(supersededText) : null;
+      if (marked) { superseded = true; supersededBy = supersededByOf(marked); }
+    }
+    let reopened = false;
+    if (pull.state === "open") {
+      try {
+        const events = await github(repo, `/issues/${pull.number}/events?per_page=100`);
+        reopened = Array.isArray(events) && events.some(event => event?.event === "reopened");
+      } catch { /* unreadable timeline: auto-land reads reopened again before arming anything */ }
+    }
+    return { superseded, supersededBy, reopened };
+  };
+  const landedRounds = issueNumber => {
+    let max = 0;
+    for (const pull of mergedPulls) {
+      const match = new RegExp(`^agent/bug/${issueNumber}-r([1-9][0-9]*)-`).exec(pull.headRef ?? "");
+      if (match) max = Math.max(max, Number(match[1]));
+    }
+    return max;
+  };
+  const out = [];
+  for (const task of tasks) {
+    if (task?.bugIssue !== true) { out.push(task); continue; }
+    const branch = task.branch;
+    const openPull = openPullList.find(pull => pull?.head?.ref === branch && pull?.state === "open") ?? null;
+    const closedPull = closedFirst.find(pull => pull?.head?.ref === branch && pull?.state === "closed") ?? null;
+    const state = await pullState(openPull ?? closedPull);
+    let fix = bugIssueFixEvidence({ issueNumber: task.issueNumber, branch, mergedPulls, supersededBy: state.supersededBy });
+    if (!fix && Number.isSafeInteger(state.supersededBy)) {
+      let extra = extraMerged.get(state.supersededBy);
+      if (extra === undefined) {
+        try { extra = mergedPullOf(await github(repo, `/pulls/${state.supersededBy}`)); } catch { extra = null; }
+        extraMerged.set(state.supersededBy, extra);
+      }
+      if (extra) fix = { state: "merged", number: extra.number, mergeSha: extra.mergeSha };
+    }
+    const prState = openPull ? (state.reopened ? "closed/reopened" : "open") : closedPull ? "closed" : null;
+    if (prState || state.superseded || fix) {
+      prFacts.set(branch, { ...(prFacts.get(branch) ?? {}), ...(prState ? { prState } : {}), superseded: state.superseded, reopened: state.reopened, ...(fix ? { fix } : {}) });
+    }
+    let round = null;
+    if (fix?.state === "merged") {
+      const comments = await readComments(task.issueNumber);
+      const rawPaths = tryGit("diff", "--name-only", `${fix.mergeSha}^1`, fix.mergeSha);
+      const changedPaths = rawPaths === null ? null : rawPaths.split("\n").map(line => line.trim()).filter(Boolean);
+      const descends = releaseSha => {
+        if (typeof releaseSha !== "string" || !/^[0-9a-f]{7,40}$/.test(releaseSha)) return false;
+        const full = tryGit("rev-parse", "--verify", "-q", `${releaseSha}^{commit}`);
+        return Boolean(full) && tryGit("merge-base", "--is-ancestor", fix.mergeSha, full.trim()) !== null;
+      };
+      if (Array.isArray(comments) && Array.isArray(changedPaths) && postFixFailureProven({ comments, changedPaths, mergeSha: fix.mergeSha, descends })) {
+        round = 1 + landedRounds(task.issueNumber);
+      }
+    }
+    if (round !== null) {
+      out.push({ ...task, branch: bugIssueBranch({ number: task.issueNumber, title: task.title }, { round }), round });
+      continue;
+    }
+    out.push(task);
+  }
+  return out;
 }
 
 /**
@@ -1314,7 +1423,7 @@ async function state({ withRelease = false } = {}) {
   const effectiveDoc = { ...doc, tasks: [...liveBugTasks, ...doc.tasks] };
   captureDecisionRefs(effectiveDoc.tasks, refreshedRefs, register);
   // D-085: every GitHub read is known or unknown; an unknown one stops the picker instead of looking like "nothing there".
-  let mainCi = { state: "unknown" }, openPrs = null, mergedHeads = null, closedFirst = null;
+  let mainCi = { state: "unknown" }, openPrs = null, openPullList = null, mergedHeads = null, closedFirst = null;
   const emptyHeads = new Set();
   const prCi = new Map();
   let rateLimitErr = null;
@@ -1329,6 +1438,7 @@ async function state({ withRelease = false } = {}) {
     const first = await github(doc.repo, "/pulls?state=open&per_page=100&page=1");
     const read = await collectOpenPulls({ firstPage: first, fetchPage: page => github(doc.repo, `/pulls?state=open&per_page=100&page=${page}`) });
     if (!read.complete) throw new Error(`open pull requests unknown: ${read.reason}`);
+    openPullList = read.pulls;
     openPrs = new Map(read.pulls.filter(p => p.head?.repo?.full_name === doc.repo).map(p => [p.head.ref, p.html_url]));
   } catch (e) { noteGithubError(e); }
   try {
@@ -1407,7 +1517,20 @@ async function state({ withRelease = false } = {}) {
   // PICKER-empty-landing: a branch still at the head of an empty landing reached main without landing anything.
   for (const info of branches.values()) if (info.merged && emptyHeads.has(info.tipSha)) info.emptyLanding = true;
   const prFacts = pullRequestFacts(effectiveDoc.tasks, heads, branches);
-  const landedEvidence = await landedEvidenceFor(effectiveDoc, branches, mergedHeads, closedFirst);
+  // D-548: open pull requests carry their real state and a Superseded note from the list read (no extra read).
+  for (const pull of openPullList ?? []) {
+    const branch = pull?.head?.ref;
+    if (typeof branch !== "string" || pull?.head?.repo?.full_name !== doc.repo) continue;
+    const body = typeof pull.body === "string" ? pull.body : "";
+    prFacts.set(branch, {
+      ...(prFacts.get(branch) ?? { tipSha: pull.head?.sha ?? null, paths: null, gateClear: false }),
+      prNumber: pull.number, prUrl: pull.html_url, prState: "open", superseded: supersededText(body), body,
+    });
+  }
+  // D-548: bug issues read their own branch's PR state and merged-fix evidence; a proven post-fix QA failure moves
+  // the issue to a fresh round branch so a closed superseded carrier is never reopened or pushed to.
+  const bugDoc = { ...effectiveDoc, tasks: await augmentBugIssueTasks({ repo: doc.repo, tasks: effectiveDoc.tasks, openPullList: openPullList ?? [], closedFirst: closedFirst ?? [], prFacts }) };
+  const landedEvidence = await landedEvidenceFor(bugDoc, branches, mergedHeads, closedFirst);
   let release;
   if (withRelease) {
     try {
@@ -1415,7 +1538,7 @@ async function state({ withRelease = false } = {}) {
       release = await readLiveRelease({ repo: doc.repo, github, mainCi, tryGit });
     } catch { console.error("next-task: release reader unavailable; live release is unknown, no added landing hold"); }
   }
-  return { doc: effectiveDoc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: effectiveDoc.tasks }) };
+  return { doc: bugDoc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: bugDoc.tasks }) };
 }
 
 function claim(pick, who, branches, provenanceBody) {
@@ -1703,6 +1826,23 @@ async function runCommand(args) {
       if (!role) fail("external provenance is unsupported for this picked stage");
       const route = routeIdentity(provenance.registry, args.provenance, who, pick.task.id, role);
       if (!route.ok) fail(route.reason);
+    }
+    // PICKER-bug-issue-claim-reread (D-324, D-409): the live QA closer closes issues after this run's
+    // open-issue snapshot was read, and a closed issue gets no dispatch. Re-read the live issue now;
+    // if it is no longer open eligible work, re-pick inside this bounded loop and push no claim for it.
+    // An unreadable re-read fails closed: no claim marker is written.
+    if (CLAIMABLE.includes(pick.kind) && pick.task?.bugIssue === true && Number.isSafeInteger(pick.task.issueNumber)) {
+      let liveIssue;
+      try {
+        liveIssue = await github(doc.repo, `/issues/${pick.task.issueNumber}`);
+      } catch (error) {
+        if (error instanceof GithubRateLimitError) throw error;
+        fail(`STOP: could not re-read issue #${pick.task.issueNumber} before claiming it (${error?.message ?? String(error)}); nothing was claimed; run again when GitHub answers`, 2);
+      }
+      if (!eligibleBugIssue(liveIssue)) {
+        console.error(`next-task: issue #${pick.task.issueNumber} is no longer open ${pick.task.issueKind ?? "bug"} work (attempt ${attempt}); picking again`);
+        continue;
+      }
     }
     // D-324 / PICKER-claim-race-reread: a rival's claim on the picked task is a lost race, not a
     // snapshot dead end. Re-pick inside this bounded loop; churn on any other scoped ref keeps the

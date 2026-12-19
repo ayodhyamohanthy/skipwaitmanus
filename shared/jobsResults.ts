@@ -13,6 +13,13 @@ export const JOBS_RESULTS_PAGE_SIZE = JOB_CATALOG_PAGE_SIZE;
 export const JOBS_RESULTS_MAX_OFFSET = 1_000_000;
 /** Maximum selected companies in one multi-select filter query (JOBS-filters-company-sort, D-503). */
 export const JOBS_RESULTS_MAX_COMPANIES = 25;
+/** Numbered /jobs pages (JOBS-numbered-pages, D-612): 1-based `page=<n>`, 50 roles a page. */
+export const JOBS_RESULTS_PAGE_MAX = 999_999_999;
+export const jobsResultsPageSchema = z.union([
+  z.number().int().min(1).max(JOBS_RESULTS_PAGE_MAX),
+  z.string().regex(/^[1-9]\d{0,8}$/).transform(Number).pipe(z.number().int().min(1).max(JOBS_RESULTS_PAGE_MAX)),
+]);
+export type JobsResultsPage = z.infer<typeof jobsResultsPageSchema>;
 
 /** Rolling UTC windows of 1, 7 and 30 days; null dates match no posted window. */
 export const JOBS_RESULTS_POSTED = { day: 1, week: 7, month: 30 } as const;
@@ -22,6 +29,32 @@ export type JobsResultsPosted = z.infer<typeof jobsResultsPostedSchema>;
 /** Sort order on /jobs (JOBS-filters-company-sort, D-503): newest is today's default; relevant ranks title matches first. */
 export const jobsResultsSortSchema = z.enum(["newest", "relevant"]);
 export type JobsResultsSort = z.infer<typeof jobsResultsSortSchema>;
+
+/**
+ * A job post's age from the board's own date, in the visitor's language (D-611).
+ * Null when the board states no date or an unreadable one; never estimates or invents one.
+ */
+export function jobsResultsPostingAge(
+  publishedAt: string | null | undefined,
+  now: Date = new Date(),
+  locale?: string,
+): string | null {
+  if (!publishedAt) return null;
+  const posted = Date.parse(publishedAt);
+  const current = now.getTime();
+  if (!Number.isFinite(posted) || !Number.isFinite(current)) return null;
+  const days = Math.max(0, Math.floor((current - posted) / 86_400_000));
+  let relative: Intl.RelativeTimeFormat;
+  try {
+    relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  } catch {
+    relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  }
+  if (days < 7) return relative.format(-days, "day");
+  if (days < 30) return relative.format(-Math.floor(days / 7), "week");
+  if (days < 365) return relative.format(-Math.floor(days / 30), "month");
+  return relative.format(-Math.floor(days / 365), "year");
+}
 
 /** Employment type (JOBS-filters-more, D-501): only the type the posting itself states; unstated or unknown never matches. */
 export const JOBS_RESULTS_EMPLOYMENT_TYPES = ["full_time", "part_time", "contract", "temporary", "internship"] as const;
@@ -77,6 +110,8 @@ const companyFilterInputSchema = z.union([
 export const jobsResultsQuerySchema = z.strictObject({
   q: z.string().trim().max(SEARCH_QUERY_MAX).default(""),
   location: z.string().trim().max(200).optional().transform(value => value || undefined),
+  /** D-441: rank jobs in this place first without filtering the rest out (the /explore search box). */
+  loc: z.string().trim().max(200).transform(value => value || undefined).optional(),
   company: companyFilterInputSchema.optional(),
   workMode: workModeSchema.optional(),
   level: z.union([jobLevelSchema, levelKeySchema.transform(Number).pipe(jobLevelSchema)]).optional(),
@@ -119,6 +154,11 @@ export const jobsResultsJobSchema = catalogJobSchema.omit({
   /** Stated by the posting itself; null/absent when it states none (JOBS-filters-more, D-501). */
   employmentType: jobsResultsEmploymentTypeSchema.nullable().optional(),
   postedSalary: jobsResultsPostedSalarySchema.nullable().optional(),
+  /**
+   * D-441/D-728: present only when `loc` was sent; true when the job matches that place under the
+   * server's place hierarchy. The page still lists every match (loc ranks, never filters).
+   */
+  locationMatch: z.boolean().optional(),
 }).strict();
 export type JobsResultsJob = z.infer<typeof jobsResultsJobSchema>;
 
@@ -164,11 +204,16 @@ export const EMPTY_JOBS_RESULTS_FACETS: JobsResultsFacets = {
 export const jobsResultsResponseSchema = z.strictObject({
   jobs: z.array(jobsResultsJobSchema).max(JOBS_RESULTS_PAGE_SIZE),
   total: countSchema,
+  /** D-441/D-728: matches in the `loc` place (only when `loc` was sent); never larger than total. */
+  locationTotal: countSchema.optional(),
   facets: jobsResultsFacetsSchema,
   nextOffset: offsetSchema.refine(value => value > 0).nullable(),
 }).superRefine((value, ctx) => {
   if (value.jobs.length > value.total) {
     ctx.addIssue({ code: "custom", path: ["total"], message: "Total includes every job on this page" });
+  }
+  if (value.locationTotal !== undefined && value.locationTotal > value.total) {
+    ctx.addIssue({ code: "custom", path: ["locationTotal"], message: "Location total stays inside the matches" });
   }
   if (value.nextOffset !== null && (value.jobs.length !== JOBS_RESULTS_PAGE_SIZE
     || value.nextOffset < value.jobs.length || value.nextOffset >= value.total)) {
@@ -176,3 +221,106 @@ export const jobsResultsResponseSchema = z.strictObject({
   }
 });
 export type JobsResultsResponse = z.infer<typeof jobsResultsResponseSchema>;
+
+/**
+ * Numbered pages for /jobs (JOBS-numbered-pages, D-612): 1-based page=<n>, 50 roles a page.
+ * The window shows the first page, the two pages either side of the current one, an ellipsis and the last page;
+ * every page for small totals (seven pages or fewer). A page past the last one clamps to the last page.
+ */
+export type JobsResultsPageItem = { kind: "page"; page: number } | { kind: "ellipsis"; key: string };
+export interface JobsResultsPagination {
+  page: number;
+  lastPage: number;
+  previous: number | null;
+  next: number | null;
+  items: JobsResultsPageItem[];
+}
+
+export function jobsResultsPageCount(total: number): number {
+  return Math.max(1, Math.ceil(Math.max(0, total) / JOBS_RESULTS_PAGE_SIZE));
+}
+
+/** Offset for a 1-based page, bounded to the API's maximum offset for absurd page numbers. */
+export function jobsResultsPageOffset(page: number): number {
+  return Math.min((Math.max(1, Math.trunc(page)) - 1) * JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_MAX_OFFSET);
+}
+
+export function jobsResultsPagination(page: number, total: number): JobsResultsPagination {
+  const lastPage = jobsResultsPageCount(total);
+  const current = Math.min(Math.max(1, Math.trunc(page) || 1), lastPage);
+  const pages = lastPage <= 7
+    ? Array.from({ length: lastPage }, (_, index) => index + 1)
+    : Array.from(new Set([1, lastPage, ...[current - 2, current - 1, current, current + 1, current + 2]
+      .filter(number => number >= 1 && number <= lastPage)])).sort((a, b) => a - b);
+  const items: JobsResultsPageItem[] = [];
+  let previousPage = 0;
+  for (const number of pages) {
+    if (previousPage > 0 && number - previousPage > 1) items.push({ kind: "ellipsis", key: `ellipsis-${previousPage}-${number}` });
+    items.push({ kind: "page", page: number });
+    previousPage = number;
+  }
+  return {
+    page: current,
+    lastPage,
+    previous: current > 1 ? current - 1 : null,
+    next: current < lastPage ? current + 1 : null,
+    items,
+  };
+}
+
+export const JOBS_RESULTS_URL_ERROR = "This search link has an invalid filter or job selection. Reset the search to continue.";
+const SINGLE_FILTER_KEYS = ["location", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort"] as const;
+
+export interface ParsedJobsResultsUrl {
+  filters: JobsResultsFilters;
+  selectedId: number | null;
+  page: number;
+  error: string | null;
+}
+
+/** Reads /jobs URL state once for both the browser page and the server-rendered HTML (JOBS-numbered-pages, D-612). */
+export function readJobsResultsUrl(search: string): ParsedJobsResultsUrl {
+  const params = new URLSearchParams(search);
+  const q = params.get("q") ?? params.get("query") ?? "";
+  const companies = params.getAll("company");
+  const parsed = jobsResultsQuerySchema.safeParse({
+    q,
+    ...(companies.length > 0 ? { company: companies } : {}),
+    ...Object.fromEntries(SINGLE_FILTER_KEYS.filter(key => params.has(key)).map(key => [key, params.get(key)])),
+  });
+  const rawPage = params.get("page");
+  const page = rawPage === null ? { success: true as const, data: 1 } : jobsResultsPageSchema.safeParse(rawPage);
+  const rawId = params.get("job");
+  const selectedId = rawId === null ? null : Number(rawId);
+  const invalidId = rawId !== null && (!/^[1-9]\d*$/.test(rawId) || !Number.isSafeInteger(selectedId));
+  const repeated = ["q", "query", "job", "page", ...SINGLE_FILTER_KEYS].some(key => params.getAll(key).length > 1);
+  if (!parsed.success || !page.success || invalidId || repeated) {
+    return { filters: { q, location: undefined, industry: undefined }, selectedId: null, page: 1, error: JOBS_RESULTS_URL_ERROR };
+  }
+  const { offset: _offset, ...filters } = parsed.data;
+  return { filters, selectedId, page: page.data, error: null };
+}
+
+/** Canonical /jobs query string: page 1 and the default sort are omitted, so a filter change resets to page 1. */
+export function buildJobsResultsSearch(filters: JobsResultsFilters, selectedId: number | null = null, page = 1): string {
+  const parsed = jobsResultsQuerySchema.parse(filters);
+  const parsedPage = jobsResultsPageSchema.parse(page);
+  const params = new URLSearchParams();
+  if (parsed.q) params.set("q", parsed.q);
+  for (const slug of parsed.company ?? []) params.append("company", slug);
+  for (const key of SINGLE_FILTER_KEYS) {
+    const value = parsed[key];
+    if (value !== undefined && !(key === "sort" && value === "newest")) params.set(key, String(value));
+  }
+  if (parsedPage > 1) params.set("page", String(parsedPage));
+  if (selectedId !== null) {
+    if (!Number.isSafeInteger(selectedId) || selectedId <= 0) throw new Error(JOBS_RESULTS_URL_ERROR);
+    params.set("job", String(selectedId));
+  }
+  return params.size ? `?${params.toString()}` : "";
+}
+
+/** Real /jobs link for a numbered page (used by the page links and the server-rendered HTML). */
+export function jobsResultsPageHref(filters: JobsResultsFilters, page: number, selectedId: number | null = null): string {
+  return `/jobs${buildJobsResultsSearch(filters, selectedId, page)}`;
+}

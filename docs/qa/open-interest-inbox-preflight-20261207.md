@@ -111,3 +111,13 @@ No request, charge or notice is created by this handoff. Runtime/UI, exact CI,
 signed-in desktop/phone journeys and canonical release remain **UNVERIFIED**.
 Switch false, pilot empty. No package, lockfile, schema, migration or production
 setting changed; dependencies are symlinked.
+
+## Update — December 17, 2026 (OPEN-interest-inbox built)
+
+`DeepSeek V4.1 Flash · 94aa` implemented this historical gap on the fresh carrier
+`agent/queue/open-interest-inbox-complete` (code `86dda771b`): `createCompanyReferralRequestInTx(tx, userId, input)` is
+extracted in `server/db.ts` with a server-only `directReferrerId` bound from the locked interest; `server/openToReferralsInterest.ts`
+adds the strict private inbox and decision routes and runs request creation, banded debit, interest state and outbox events in one
+transaction. `InterestedInYou.tsx` and the `MyRequests` four-tab layout mount behind `OPEN_TO_REFERRALS_ENABLED = false`.
+Focused tests and typecheck pass; required CI, real-MySQL concurrency/e2e proof, the outbox email worker, signed-in 1280/390
+captures and activation remain unverified.

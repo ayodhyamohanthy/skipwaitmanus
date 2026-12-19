@@ -178,7 +178,7 @@ db.ts:2556-2561, employerRoutes.ts:114-120 checkout: DB lease (createLeaseExpire
 db.ts:1406 DM send claims by idempotencyKey + fingerprint inside the tx; notifications.eventKey unique index (schemaReconcile.ts:71) makes status notifications replay-safe.
 workEmailOtp.ts:96 SELECT … FOR UPDATE with JS timestamp operand; limits consumed transactionally (:37-48).
 schemaReconcile.ts:186-188 runtime validation is SELECT-only — health traffic can never run DDL; backoff capped (:177).
-containerRecovery.ts:19-25 never replays non-safe methods to a stopped container.
+containerRecovery.ts never replays non-safe methods to a stopped container or after a dropped container connection; a safe method is replayed once (BUG-3184, Dec 18).
 src/worker.ts:58-61 route/host pinning rejects forged Host; deploy-api.yml:27-29 serialized concurrency, :45-57 migration-before-runtime gate.
 
 UNVERIFIED — needs live infra

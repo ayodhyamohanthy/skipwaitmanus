@@ -28,13 +28,22 @@ function report(weekStart) {
   const generatedAt = new Date().toISOString();
   const start = Date.parse(`${weekStart}T00:00:00.000Z`);
   const end = Math.min(start + 7 * 86_400_000, Date.parse(generatedAt));
+  const weekEndExclusive = new Date(end).toISOString();
   return {
-    version: 1, generatedAt, weekStart, weekEndExclusive: new Date(end).toISOString(),
+    version: 1, generatedAt, weekStart, weekEndExclusive,
     collectionStartedAt: `${weekStart}T00:00:00.000Z`, resolvedSearches: 10,
     reachableSearches: 6, presentUnavailableSearches: 2, noReferrerSearches: 1,
     unknownSearches: 1, reach: null, reachLowerBound: 0.6, reachUpperBound: 0.7,
     dailySignedInSearchers: [{ dayUtc: weekStart, count: 2 }], outreachState: "ok",
     topCompaniesWithoutReferrers: [{ companyKey: "directory:fixture-company", companyName: "Fixture Company", companySlug: "fixture-company", domain: "fixture.example", resolvedSearches: 3, noReferrerSearches: 1 }],
+    invitationArrivals: {
+      weekStart, weekEndExclusive, state: "ok",
+      channels: [
+        { channel: "company_coverage_invite", covered: true, coveredFrom: `${weekStart}T00:00:00.000Z` },
+        { channel: "personal_referral_invite", covered: true, coveredFrom: `${weekStart}T00:00:00.000Z` },
+      ],
+      verifiedReferrersArrivedThroughInvite: 3, seekersArrivedThroughInvite: 5,
+    },
   };
 }
 const plugin = {

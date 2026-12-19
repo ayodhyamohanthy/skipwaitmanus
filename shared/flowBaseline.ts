@@ -11,6 +11,7 @@
 // email, a user id or request text — the panel is admin-only, and the columns
 // are counts.
 import { z } from "zod";
+import { isDemandEligibleSeeker } from "./companyDemand";
 
 /** Four weeks: long enough to see a trend, short enough to act on. */
 export const BASELINE_WINDOW_DAYS = 28;
@@ -52,6 +53,12 @@ export const flowBaselineSchema = z.object({
     pausedOrFull: z.number().int().nonnegative(),
     waitingAsks: z.number().int().nonnegative(),
   })),
+  /** Counts over every verified company before the coverage table's top-12 slice (D-729). Optional so older API answers still parse. */
+  coverageSummary: z.object({
+    totalCompanies: z.number().int().nonnegative(),
+    shownCompanies: z.number().int().nonnegative(),
+    atOrAboveThreeAvailable: z.number().int().nonnegative(),
+  }).optional(),
   demand: z.array(z.object({
     companyDomain: z.string(),
     waitingAsks: z.number().int().nonnegative(),
@@ -133,6 +140,67 @@ export function isExternalReferrerDomain(domain: string | null | undefined, oper
   return !operatorDomains.some(operator => operator.trim().toLowerCase() === normalized);
 }
 
+/** Fields the verified-referrer coverage rule reads: counts and dates only, no identity. */
+export type CoverageReferrerCandidate = {
+  accountType?: string | null;
+  workEmailDomain?: string | null;
+  workEmailVerifiedAt?: Date | string | null;
+  workEmailBouncedAt?: Date | string | null;
+  /** Caller-computed D-494 freshness predicate (REVERIFY_ENFORCE on: verified in 30 days and not bounced). */
+  reverifyCurrent?: boolean;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+};
+
+/**
+ * The one verified-referrer rule for coverage (D-018, D-593, D-610): a referrer
+ * profile whose work email is verified and whose account and canonical person
+ * are not suspended. Paused or at-capacity referrers stay verified and are
+ * reported separately; operator and sandbox domains are checked with
+ * isExternalReferrerDomain.
+ */
+export function isVerifiedReferrerProfile(row: CoverageReferrerCandidate): boolean {
+  return row.accountType === "referrer" && Boolean(row.workEmailVerifiedAt) && row.reverifyCurrent !== false && !row.userSuspended && row.personSuspended !== true;
+}
+
+/** Verified, external referrers grouped by normalised work-email domain. */
+export function countVerifiedCoverageByDomain(referrers: readonly CoverageReferrerCandidate[], operatorDomains: readonly string[]): Map<string, number> {
+  const coverage = new Map<string, number>();
+  for (const referrer of referrers) {
+    if (!isVerifiedReferrerProfile(referrer)) continue;
+    if (!isExternalReferrerDomain(referrer.workEmailDomain, operatorDomains)) continue;
+    const domain = (referrer.workEmailDomain ?? "").trim().toLowerCase();
+    coverage.set(domain, (coverage.get(domain) ?? 0) + 1);
+  }
+  return coverage;
+}
+
+/** Flow-health "Company coverage gaps" row (D-610): aggregate counts only. */
+export type CoverageGap = { companyDomain: string; waitingRequests: number; verifiedCoverage: number };
+export type CoverageGapRequest = { companyDomain: string; status: string; referrerId: number | null; role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null };
+
+/**
+ * Flow-health "Company coverage gaps" (D-610): eligible waiting requests (D-086/D-710)
+ * at companies with no verified, external referrer, largest waiting count first, capped at 12.
+ */
+export function computeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = 12): CoverageGap[] {
+  const coverage = countVerifiedCoverageByDomain(referrers, operatorDomains);
+  const operator = new Set(operatorDomains.map(domain => domain.trim().toLowerCase()).filter(Boolean));
+  const waitingByCompany = new Map<string, number>();
+  for (const request of requests) {
+    if (request.status !== "pending" || request.referrerId) continue;
+    if (!isDemandEligibleSeeker(request)) continue;
+    const domain = request.companyDomain.trim().toLowerCase();
+    if (operator.has(domain)) continue;
+    waitingByCompany.set(domain, (waitingByCompany.get(domain) ?? 0) + 1);
+  }
+  return Array.from(waitingByCompany.entries())
+    .map(([companyDomain, waitingRequests]) => ({ companyDomain, waitingRequests, verifiedCoverage: coverage.get(companyDomain) ?? 0 }))
+    .filter(item => item.verifiedCoverage === 0)
+    .sort((a, b) => b.waitingRequests - a.waitingRequests)
+    .slice(0, Math.max(0, limit));
+}
+
 /** Days since the oldest waiting ask, floored at 0. */
 export function daysSince(ms: number, nowMs: number): number {
   return Math.max(0, Math.floor((nowMs - ms) / DAY_MS));
@@ -148,6 +216,7 @@ export function emptyFlowBaseline(nowMs: number, operatorDomains: readonly strin
     expiries: { total: 0, last7Days: 0 },
     decisionLatency: { sampleSize: 0, medianHours: null, p90Hours: null },
     coverage: [],
+    coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveThreeAvailable: 0 },
     demand: [],
     externalReferrers: { activeLast7Days: 0, activeInWindow: 0, excludedOperatorDomains: [...operatorDomains] },
     subscribers: { paid: 0, trialing: 0, byPlan: [] },

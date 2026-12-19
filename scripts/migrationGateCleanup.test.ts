@@ -590,6 +590,11 @@ test("[DB-2] deploy-owned tables drop after the primary push and before both mig
     "referrerSearchInterests", "referrerSearchDailyCounts", "referrerSearchCardGrants", "referrerSearchExclusions", "referrerSearchConsents", // 0153
     "referralDriveCoHosts", "referralDriveRoles", "referralDrives", // 0139
     "referralCircleMembers", "referralCircles", // 0165
+    "preAcceptQuestionOutbox", "preAcceptQuestions", // 0162
+    "seekerVerifiedEmployers", "seekerEmployerVerificationCodes", "askPastEmployers", "askEvidenceBriefs", // 0173
+    "alertChannelDeliveries", "alertChannelDestinations", // 0172
+    "atsEmployerSubmissions", "atsEmployerConnections", // 0174
+    "askReconfirmEmailOutbox", // 0175
   ];
   for (const runId of ["R01", "R16"]) {
     const facts = subjectRuns[runId];

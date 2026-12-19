@@ -138,8 +138,8 @@ describe("OPEN-schema exact 0131 metadata (not production migration proof)", () 
     expect(openReferralInterests.createdAt.mapFromDriverValue("2026-12-02 03:04:05.123")).toEqual(createdAt);
   });
 
-  it("keeps all audience exposure disabled", () => {
-    expect(OPEN_TO_REFERRALS_ENABLED).toBe(false);
+  it("ships the released switch on with the allowlist retired for every listed company", () => {
+    expect(OPEN_TO_REFERRALS_ENABLED).toBe(true);
     expect(OPEN_REFERRAL_PILOT_COMPANIES).toEqual([]);
   });
 });

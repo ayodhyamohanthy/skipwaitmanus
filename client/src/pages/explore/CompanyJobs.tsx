@@ -6,7 +6,7 @@ import type { CatalogJob, CompanyJobsResponse } from "@shared/jobCatalog";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
 import type { JobLevel } from "@shared/jobLevel";
 import { SITE_ORIGIN } from "@shared/publicRoutes";
-import { GoalButton, GoalNum, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
+import { GoalButton, GoalJobTitleLink, GoalNum, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
 import { GoalShareButton } from "@/components/goal/GoalShareButton";
 import { trackClarityEvent } from "@/lib/clarity";
 import { formatDay } from "@/lib/displayPrefs";
@@ -15,15 +15,20 @@ import { jobMatchesLocation } from "@shared/jobLocation";
 import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
 import { useCompanyJobs } from "./companyJobsApi";
 import type { CompanyJobsFilters } from "./companyJobsApi";
+import { useQuery } from "@tanstack/react-query";
+import { companyOpportunityKeys, fetchCompanyOpportunities } from "@/lib/companyOpportunities";
+import type { PublicOpportunityPost } from "@shared/companyOpportunities";
+import { WALL_JOB_MARKER_TEXT, matchWallJobPost } from "@shared/wallJobMarker";
 
 import type { CompanySeoDocument, CompanySeoJob } from "@shared/companySeo";
 import { MeanwhileCompanies } from "./MeanwhileCompanies";
+import { WarmFirstSection } from "@/components/warm-first/WarmFirstSection";
 export interface CompanyJobsProps {
   company: Pick<PublicCompany, "slug" | "name" | "referrerPresence">;
-  onPickJob?: (job: CatalogJob) => void;
+  onPickJob?: (job: CatalogJob, post?: PublicOpportunityPost) => void;
   onPasteJobLink?: () => void;
   bootstrap?: CompanySeoDocument;
-  onPickPublicJob?: (job: CompanySeoJob) => void;
+  onPickPublicJob?: (job: CompanySeoJob, post?: PublicOpportunityPost) => void;
 }
 const EMPTY_FILTERS: CompanyJobsFilters = { location: "", level: "", function: "" };
 const SELECT_CLASS = "h-(--g-control-h) w-full min-w-0 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12";
@@ -50,6 +55,17 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   const online = useOnlineStatus();
   const id = useId();
   const query = useCompanyJobs(company.slug, filters, online);
+  // WALL-job-marker (D-568): a live verified-employee post for one of these jobs, matched by posting link.
+  // Same public company read the door uses; offline keeps the page from any request, like the jobs read.
+  const companyOpportunities = useQuery({
+    queryKey: companyOpportunityKeys.company(company.slug),
+    queryFn: () => fetchCompanyOpportunities(company.slug),
+    enabled: Boolean(company.slug) && online,
+    staleTime: 60_000,
+    retry: count => count < 1,
+  });
+  const livePosts = useMemo(() => companyOpportunities.data ?? [], [companyOpportunities.data]);
+  const markerPostFor = (applyUrl: string) => matchWallJobPost(livePosts, applyUrl, Date.now());
   const first = query.data?.pages[0];
   const snapshot = bootstrap && bootstrap.state === "ready" && bootstrap.identity.kind === "directory" && bootstrap.identity.slug === company.slug && Date.parse(bootstrap.validUntil) > Date.now() ? bootstrap : undefined;
   const catalogOlder = Boolean(snapshot && (!first?.syncedAt || (snapshot.checkedAt && Date.parse(first.syncedAt) < Date.parse(snapshot.checkedAt))));
@@ -124,22 +140,24 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
     body = <>
       {!online ? <p role="status" className="mt-4 text-g-meta text-g-ink-3">You’re offline. Showing the last loaded jobs.</p> : null}
       <ul aria-label="Careers-site jobs" className="mt-2 divide-y divide-g-hairline border-t border-g-hairline">
-        {shownJobs.map(job => <li key={job.id} className="grid min-w-0 gap-x-4 py-3 gdesk:grid-cols-[minmax(0,1fr)_auto] max-gdesk:py-2">
-          <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" aria-label={`View posting for ${job.title}`} className="block min-h-11 min-w-0 hover:[&_h3]:underline underline-offset-[3px]">
-            <h3 aria-label={job.title} className="line-clamp-2 break-words text-g-label text-g-ink">{job.title}</h3>
+        {shownJobs.map(job => { const markerPost = markerPostFor(job.applyUrl); return <li key={job.id} className="grid min-w-0 gap-x-4 py-3 gdesk:grid-cols-[minmax(0,1fr)_auto] max-gdesk:py-2">
+          <div className="min-h-11 min-w-0">
+            <h3 className="line-clamp-2 break-words text-g-label text-g-ink"><GoalJobTitleLink title={job.title} companyName={company.name} applyUrl={job.applyUrl} /></h3>
             <p className="mt-1 flex min-w-0 items-baseline gap-2 text-g-meta text-g-ink-3"><span className="min-w-0 truncate" title={job.locations.join(" · ") || ("rawLocation" in job ? job.rawLocation : "") || "Location not stated"}>{job.locations.join(" · ") || ("rawLocation" in job ? job.rawLocation : "") || "Location not stated"}</span><span className="shrink-0"> · {levelLabel(job.level)}</span></p>
-          </a>
+            {markerPost ? <p data-testid="wall-job-marker" className="mt-1 text-g-meta text-g-ink-2">{WALL_JOB_MARKER_TEXT}</p> : null}
+          </div>
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 gdesk:col-start-2 gdesk:row-span-2 gdesk:row-start-1 gdesk:flex-col gdesk:items-end gdesk:justify-center">
-            {"companyId" in job ? onPickJob ? <GoalButton variant="outline" size="sm" onClick={() => { trackClarityEvent("journey_job_picked"); onPickJob(job); }}>Ask for a referral</GoalButton> : null : onPickPublicJob ? <GoalButton variant="outline" size="sm" onClick={() => { trackClarityEvent("journey_job_picked"); onPickPublicJob(job); }}>Ask for a referral</GoalButton> : null}
-            <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" aria-label={`Apply on the careers site for ${job.title}`} className={`inline-flex min-h-11 items-center text-g-meta ${TEXT_LINK}`}>Apply on the careers site<span className="sr-only"> (opens in a new tab)</span></a>
+            {"companyId" in job ? onPickJob ? <GoalButton variant="outline" size="sm" onClick={() => { trackClarityEvent("journey_job_picked"); if (markerPost) onPickJob(job, markerPost); else onPickJob(job); }}>Ask for a referral</GoalButton> : null : onPickPublicJob ? <GoalButton variant="outline" size="sm" onClick={() => { trackClarityEvent("journey_job_picked"); if (markerPost) onPickPublicJob(job, markerPost); else onPickPublicJob(job); }}>Ask for a referral</GoalButton> : null}
             {job.publishedAt ? <p className="shrink-0 text-g-meta text-g-ink-3">Posted <GoalNum>{formatDay(job.publishedAt)}</GoalNum></p> : null}
           </div>
-        </li>)}
+        </li>; })}
       </ul>
     </>;
   }
 
-  return <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
+  return <>
+  <WarmFirstSection company={{ slug: company.slug, name: company.name }} variant="company" />
+  <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
     <h2 className="text-g-heading text-g-ink">Jobs at {company.name}</h2>
     {company.referrerPresence ? <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{company.referrerPresence === "none" ? referrerPresenceLabel("none", company.name) : "Verified referrers have joined"}</p> : null}
     {company.referrerPresence === "none" ? <p data-testid="company-jobs-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(company.name)}</p> : null}
@@ -176,5 +194,6 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
       {first?.completeness === "partial" ? null : <p className="mt-1">This list covers this source only, not every company opening.</p>}
     </details> : null}
     <p className="mt-2 text-g-meta text-g-ink-3">Have another role in mind?{onPasteJobLink ? <GoalButton variant="ghost" flush className="ml-1" onClick={() => onPasteJobLink()}>Paste a job link</GoalButton> : <> <Link href="/ask" className={`inline-flex min-h-11 items-center ${TEXT_LINK}`}>Paste a job link</Link></>}</p>
-  </section>;
+  </section>
+  </>;
 }

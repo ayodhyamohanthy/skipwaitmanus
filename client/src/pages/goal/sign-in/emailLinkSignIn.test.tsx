@@ -28,6 +28,11 @@ function stubFetch(reply: (url: string) => { status: number; body: unknown }) {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input);
+    // The released referrer passkey button probes its own availability when the referrer form mounts.
+    // ReferrerPasskeySignIn.test.tsx pins that probe; these D-406 cases count email-link/OTP calls.
+    if (url === "/api/auth/passkey/referrer/availability") {
+      return { ok: true, status: 200, url: `http://localhost${url}`, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ enabled: false }) };
+    }
     calls.push({ url, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
     const next = reply(url);
     return { ok: next.status < 400, status: next.status, url: `http://localhost${url}`, headers: new Headers({ "content-type": "application/json" }), json: async () => next.body };
@@ -227,6 +232,8 @@ describe("D-406 seeker email sign-in", () => {
     expect(screen.getByTestId("seeker-email-code").textContent).toContain("asha@gmail.com");
     fireEvent.change(codeInput, { target: { value: "48 29 13" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    // D-494 on: the first sign-in offers the browser-saved password sheet; Not now continues to the destination.
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/explore"));
     expect(calls).toEqual([
       { url: "/api/auth/workos/email-code/send", body: { email: "asha@gmail.com" } },
@@ -241,7 +248,7 @@ describe("D-406 seeker email sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(screen.getByLabelText("Password")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Email me a sign-in link instead" }));
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code instead" }));
     expect(screen.getByRole("button", { name: "Email me a sign-in link" })).toBeTruthy();
   });
 

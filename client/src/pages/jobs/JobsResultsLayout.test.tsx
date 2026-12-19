@@ -143,7 +143,9 @@ describe("jobs-results viewport layout regressions", () => {
     expect(dock.className).toContain("safe-area-inset-bottom");
     expect(dialog.querySelectorAll("[data-g-primary]")).toHaveLength(1);
     expect(within(scroll).getByRole("heading", { name: longTitle })).toBeTruthy();
-    expect(within(dialog).getByRole("link", { name: "Apply on the careers site" }).getAttribute("rel")).toBe("noopener noreferrer");
+    // D-562 (#3031): the title is the posting link; no separate careers-site link.
+    expect(within(dialog).getByRole("link", { name: longTitle }).getAttribute("rel")).toBe("noopener noreferrer");
+    expect(within(dialog).queryByRole("link", { name: /careers site/ })).toBeNull();
   });
 
   it("keeps storage recovery alongside the visible phone request action, outside scrolling content", async () => {
@@ -194,17 +196,18 @@ describe("full description on the job detail panel (SEARCH-full-description, swi
     return () => fetchMock.mock.calls.map(call => String(call[0])).filter(url => url.includes("/description"));
   }
 
-  it("off: the panel is the summary and the careers site link, with no description request", async () => {
+  it("off: the panel is the summary and the title's posting link, with no description request", async () => {
     window.history.replaceState(null, "", "/jobs?job=1");
     const reads = mountWithDescription(() => jsonResponse(DESCRIPTION));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("heading", { name: "Summary" })).toBeTruthy();
     expect(within(dialog).queryByRole("region", { name: "Full description" })).toBeNull();
+    expect(within(dialog).getByRole("link", { name: "Platform Engineer 1" }).getAttribute("href")).toBe("https://careers.synthetic.example/jobs/1");
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(reads()).toEqual([]);
   });
 
-  it("on: the posting's own text sits under the summary, and the summary, Apply and the referral step stay", async () => {
+  it("on: the posting's own text sits under the summary, and the summary, the title's posting link and the referral step stay", async () => {
     fullDescription.on = true;
     window.history.replaceState(null, "", "/jobs?job=1");
     const reads = mountWithDescription(() => jsonResponse(DESCRIPTION));
@@ -214,19 +217,19 @@ describe("full description on the job detail panel (SEARCH-full-description, swi
     const summary = within(dialog).getByRole("heading", { name: "Summary" });
     expect(summary.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(dialog).getByText("Build reliable systems.")).toBeTruthy();
-    expect(within(dialog).getByRole("link", { name: "Apply on the careers site" }).getAttribute("href")).toBe("https://careers.synthetic.example/jobs/1");
+    expect(within(dialog).getByRole("link", { name: "Platform Engineer 1" }).getAttribute("href")).toBe("https://careers.synthetic.example/jobs/1");
     expect(within(dialog).getAllByRole("button", { name: "Request a referral" })).toHaveLength(1);
     expect(reads()).toEqual(["/api/jobs/1/description"]);
   });
 
-  it("on: when the description fails, the summary, Apply and the referral step are untouched", async () => {
+  it("on: when the description fails, the summary, the title's posting link and the referral step are untouched", async () => {
     fullDescription.on = true;
     window.history.replaceState(null, "", "/jobs?job=1");
     mountWithDescription(() => jsonResponse({ error: "down" }, 503));
     const dialog = await screen.findByRole("dialog");
-    expect((await within(dialog).findByRole("status")).textContent).toBe("The full description didn’t load. The summary and the careers site link above still work.");
+    expect((await within(dialog).findByRole("status")).textContent).toBe("The full description didn’t load. The summary and the posting link in the title above still work.");
     expect(within(dialog).getByText("Build reliable systems.")).toBeTruthy();
-    expect(within(dialog).getByRole("link", { name: "Apply on the careers site" })).toBeTruthy();
+    expect(within(dialog).getByRole("link", { name: "Platform Engineer 1" })).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Request a referral" })).toBeTruthy();
   });
 });

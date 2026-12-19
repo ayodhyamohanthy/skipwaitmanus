@@ -44,6 +44,16 @@ try {
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await page.locator("[data-g-primary]").count(), 1, "Keep the existing single commit action");
     assert.equal(await panel.getByText("60%–70%", { exact: true }).count(), 1);
+    const invitations = panel.getByRole("region", { name: "Weekly invitation arrivals" });
+    await invitations.waitFor({ timeout: 20_000 });
+    assert.equal(await invitations.getByText("Verified referrers arrived through an invite", { exact: true }).count(), 1);
+    assert.equal(await invitations.getByText("Seekers arrived through an invite", { exact: true }).count(), 1);
+    assert.equal(await invitations.getByText("3", { exact: true }).count(), 1);
+    assert.equal(await invitations.getByText("5", { exact: true }).count(), 1);
+    assert.equal(await invitations.getByText("Both invitation channels are covered for this week.", { exact: true }).count(), 1);
+    const invitationText = (await invitations.textContent()) ?? "";
+    assert.equal(invitationText.includes("Unavailable"), false, "Covered invitation counts must not read as unavailable");
+    assert.equal(invitationText.match(/covered since/g)?.length, 2, "Both invitation channels state their coverage start");
     const measure = await page.evaluate(() => ({ viewport: { width: innerWidth, height: innerHeight },
       horizontalOverflowPx: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
     assert.equal(measure.horizontalOverflowPx, 0, "The page must not overflow the viewport");
@@ -65,7 +75,7 @@ try {
       assert.equal(await open.evaluate(element => document.activeElement === element), true, "Sheet close restores trigger focus");
     }
     assert.deepEqual(pageErrors, [], "No page errors in the synthetic surface");
-    proof.views.push({ ...measure, details, pageErrors });
+    proof.views.push({ ...measure, details, invitations: { referrers: 3, seekers: 5, coverage: "ok, both channels" }, pageErrors });
     console.log(JSON.stringify({ captured: width, overflowPx: measure.horizontalOverflowPx, details }));
     await context.close();
   }

@@ -39,11 +39,13 @@ Prices, plan contents, money rules, legal text (Terms, Privacy, Refund wording, 
 
 ## Remaining work routing
 
-The work-email-only referrer's Find personal-login nudge remains unbuilt, as merged
-[#1744](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1744) records. Its registered
-[`D-057-referrer-continuity.find` child](D-057-referrer-continuity-find.md) consumes the real
-personal-login linking/UI result before adding the nudge on both existing discovery frames.
-Registration is neither nudge nor release completion and does not reopen completed `MOBILE-both-prompt`.
+The work-email-only referrer's Find personal-login nudge is built but switched off
+(`REFERRER_CONTINUITY_ENABLED=false`), as its
+[`D-057-referrer-continuity.find` child](D-057-referrer-continuity-find.md) records. It consumes the
+real hook and reusable personal-login sheet from its merged UI dependency on `/explore`,
+`/explore/:slug`, `/companies/:domain`, `/jobs` and `/wall`; local 1280/390/320 captures live in
+`design/goal-ui/captures/d057-continuity/find/`. Activation and its own proof remain with
+`D-057-referrer-continuity.release`; the build does not reopen completed `MOBILE-both-prompt`.
 D-421 kept `MOBILE_LANDING_V2`, `MOBILE_SIGNIN_V2` and `BOTH_ROLES_PROMPT` off; D-435 (4) then released the first two
 in MOBILE-v2-release after agent journeys at 390 and 320, with the comparison after launch and the real-phone check the founder's (D-434).
 

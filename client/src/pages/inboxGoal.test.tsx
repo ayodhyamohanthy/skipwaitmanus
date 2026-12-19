@@ -99,6 +99,38 @@ describe("goal inbox", () => {
     expect(screen.getByRole("link", { name: /2 unread/ })).toBeTruthy();
   });
 
+  it("keeps withdrawn, closed, declined and expired requests out of the active inbox groups", async () => {
+    stubFetch((url) => {
+      if (url.includes("/api/company-referrals/mine")) return {
+        requests: [
+          askingRow(1, { status: "withdrawn", referrerId: null }),
+          askingRow(2, { status: "closed", referrerId: null }),
+          askingRow(3, { status: "declined", referrerId: 42 }),
+          askingRow(4, { status: "pending", referrerId: null, queueStatus: "available_for_review" }),
+        ],
+      };
+      return { requests: [] };
+    });
+    render(<Page />);
+    expect(await screen.findByText(/Product Designer 4/)).toBeTruthy();
+    expect(screen.queryByText("Withdrawn")).toBeNull();
+    expect(screen.queryByText("Closed")).toBeNull();
+    expect(screen.queryByText("Declined")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Product Designer 1/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Product Designer 2/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^All.*1/ }) ?? screen.getByRole("button", { name: /^All/ })).toBeTruthy();
+  });
+
+  it("gives a verified referrer with no conversations a role-aware empty state that never says Find a referrer", async () => {
+    accessState.status = "verified";
+    stubFetch(() => ({ requests: [] }));
+    render(<Page />);
+    expect(await screen.findByText("No conversations yet.")).toBeTruthy();
+    const cta = screen.getByRole("link", { name: "Review new requests" });
+    expect(cta.getAttribute("href")).toBe("/queue");
+    expect(screen.queryByRole("link", { name: "Find a referrer" })).toBeNull();
+  });
+
   it("shows the loading skeleton while the lists are still in flight, never an empty inbox", async () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
     render(<Page />);
@@ -196,11 +228,13 @@ describe("goal inbox", () => {
     expect(screen.queryByRole("button", { name: /^Referring/ })).toBeNull();
   });
 
-  it("gates a signed-out visitor on one sign-in commit and fetches nothing", async () => {
+  it("gates a signed-out visitor on one sign-in commit, offers the referrer work-email sign-in and fetches nothing", async () => {
     authState.isSignedIn = false;
     const fetchMock = stubFetch(() => ({ requests: [] }));
     const { container } = render(<Page />);
     expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+    const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
+    expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Finbox");
     expect(() => assertGoalPage(container, { goalLine: GOAL_LINE })).not.toThrow();
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/company-referrals")).length).toBe(0);
   });

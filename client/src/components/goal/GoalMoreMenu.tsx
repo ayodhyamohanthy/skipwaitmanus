@@ -5,7 +5,9 @@
 import { Ellipsis } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
+import { useThemeOptional } from "@/contexts/ThemeContext";
 import { cn } from "@/lib/utils";
+import { GoalButton } from "./GoalButton";
 import { GoalFeedbackModal } from "./GoalFeedbackModal";
 import { InstallSheet } from "@/components/install/InstallPrompt";
 import { useInstallMenuItem } from "@/components/install/InstallMenuOffer";
@@ -17,10 +19,11 @@ const MORE_LINKS = [
   { label: "Support", href: "/support" },
 ] as const;
 
-export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { variant: "rail" | "bar"; feedbackEnabled?: boolean }) {
+export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED, radarHref = null }: { variant: "rail" | "bar"; feedbackEnabled?: boolean; radarHref?: string | null }) {
   const [open, setOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const appearance = useThemeOptional();
   const installItem = useInstallMenuItem(variant === "bar");
   useEffect(() => {
     if (!open) return;
@@ -62,6 +65,15 @@ export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED 
             variant === "rail" ? "left-0" : "right-0",
           )}
         >
+          {radarHref ? (
+            <a
+              role="menuitem"
+              href={radarHref}
+              className="flex h-11 items-center border-b border-g-hairline px-4 text-sm text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover"
+            >
+              My radar
+            </a>
+          ) : null}
           {variant === "bar" ? (
             <a
               role="menuitem"
@@ -106,6 +118,24 @@ export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED 
             >
               Give Feedback
             </button>
+          ) : null}
+          {appearance?.switchable ? (
+            <>
+              <div role="separator" className="border-t border-g-hairline" />
+              <GoalButton
+                variant="ghost"
+                role="menuitem"
+                aria-label={`Appearance: ${appearance.theme === "dark" ? "Dark" : "Light"}`}
+                onClick={() => {
+                  appearance.toggleTheme?.();
+                  setOpen(false);
+                }}
+                className="h-11 w-full justify-between rounded-none px-4 text-sm font-normal"
+              >
+                Appearance
+                <span className="text-g-ink-3">{appearance.theme === "dark" ? "Dark" : "Light"}</span>
+              </GoalButton>
+            </>
           ) : null}
         </div>
       ) : null}
