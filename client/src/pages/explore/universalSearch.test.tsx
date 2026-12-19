@@ -115,6 +115,16 @@ describe("fetchUniversalSearch", () => {
     stub(200, { ...answer(), jobs: [{ ...job(), applyUrl: "not a url" }] });
     await expect(fetchUniversalSearch("x")).rejects.toThrow();
   });
+
+  it("marks locDefault=1 only for the connection's country default (D-514, BUG-2671)", async () => {
+    const fetchMock = stub(200, answer());
+    await fetchUniversalSearch("Engineer in Bengaluru", "United States", "off", undefined, true);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1&locDefault=1");
+    await fetchUniversalSearch("Engineer in Bengaluru", "United States");
+    expect(String(fetchMock.mock.calls[1]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1");
+    await fetchUniversalSearch("Engineer in Bengaluru", "", "off", undefined, true);
+    expect(String(fetchMock.mock.calls[2]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru");
+  });
 });
 
 describe("useUniversalSearch", () => {
@@ -153,10 +163,24 @@ describe("useUniversalSearch", () => {
     expect(result.current.status).toBe("idle");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("reports the place the server ranked when a typed place won over the connection default (D-514, BUG-2671)", async () => {
+    const fetchMock = stub(200, answer({
+      query: "Engineer in Bengaluru",
+      jobs: [job({ title: "Engineering Manager", locations: ["Bengaluru"], locationMatch: true })],
+      locationResult: { location: "Bengaluru", state: "matched" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("Engineer in Bengaluru", true, "United States", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1&locDefault=1");
+    expect(result.current.location).toBe("United States");
+    expect(result.current.rankedLocation).toBe("Bengaluru");
+    expect(result.current.noMatch).toBe(false);
+  });
 });
 
 describe("UniversalSearchResults", () => {
-  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions">> = {}) => ({
+  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation">> = {}) => ({
     status: "ready" as const, query: "product designer", kind: "job-title" as const,
     suggestions: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" as const, noMatch: false,
     retry: () => undefined, ...over,
@@ -335,6 +359,16 @@ describe("UniversalSearchResults", () => {
     expect(screen.getByRole("region", { name: "Search results" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Alert me to new matching jobs" })).toBeTruthy();
     expect(container.textContent).toContain("Saves “product designer”.");
+  });
+
+  it("labels matching jobs with the place the server ranked while the alert keeps the saved place (BUG-2671)", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "Engineer in Bengaluru", location: "United States", rankedLocation: "Bengaluru",
+        jobs: [job({ title: "Engineering Manager", locations: ["Bengaluru"], locationMatch: true })] })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in Bengaluru" })).getByText("Engineering Manager")).toBeTruthy();
+    expect(screen.getByText(/Saves “Engineer in Bengaluru” in United States\./)).toBeTruthy();
   });
 });
 

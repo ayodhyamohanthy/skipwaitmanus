@@ -19,6 +19,15 @@ export type JobsIndexSeedBoard = { readonly provider: "greenhouse" | "ashby" | "
 /** The headquarters country is recorded only where a source states it (JOBS-index-seed-boards-3); the sweep never reads it. */
 export type JobsIndexSeedBoardEntry = Omit<JobsIndexSeedEntry, "country"> & { readonly country?: string; readonly board: JobsIndexSeedBoard };
 
+// Indian employers whose public board their own site names, read first by the recorded lane so the owner's
+// 19 Dec 2026 request ("add Indian readable boards now") reaches them before the rest of the pending batches.
+// Each board still passes the D-424 (3) proof at check time (the Lever/Ashby page links the official domain).
+const JOBS_INDEX_SEED_BOARD_ENTRIES_INDIA: readonly JobsIndexSeedBoardEntry[] = [
+  { name: "Fam", domain: "famapp.in", country: "IN", board: { provider: "lever", token: "fampay" } },
+  { name: "Athena Education", domain: "athenaeducation.co.in", country: "IN", board: { provider: "lever", token: "athena-education" } },
+  { name: "Playpower Labs", domain: "playpowerlabs.com", country: "IN", board: { provider: "ashby", token: "playpowerlabs" } },
+];
+
 const JOBS_INDEX_SEED_BOARD_ENTRIES_BASE: readonly JobsIndexSeedBoardEntry[] = [
   { name: "Lucid Motors", domain: "lucidmotors.com", country: "US", board: { provider: "greenhouse", token: "lucidmotors" } },
   { name: "Legora", domain: "legora.com", country: "SE", board: { provider: "ashby", token: "legora" } },
@@ -1354,7 +1363,6 @@ const JOBS_INDEX_SEED_BOARD_ENTRIES_BASE: readonly JobsIndexSeedBoardEntry[] = [
   { name: "Coin Market Cap Ltd", domain: "coinmarketcap.com", board: { provider: "lever", token: "coinmarketcap" } },
   { name: "Cubic\u00b3", domain: "cubic3.com", board: { provider: "ashby", token: "cubic3" } },
   { name: "Ethyca", domain: "ethyca.com", board: { provider: "ashby", token: "ethyca" } },
-  { name: "Fam", domain: "famapp.in", board: { provider: "lever", token: "fampay" } },
   { name: "FinAgra", domain: "finagra.com", board: { provider: "ashby", token: "finagra" } },
   { name: "Flagstone", domain: "flagstoneim.com", board: { provider: "ashby", token: "flagstone" } },
   { name: "Blood", domain: "getblood.com", board: { provider: "lever", token: "pslove-pte" } },
@@ -1816,7 +1824,6 @@ const JOBS_INDEX_SEED_BOARD_ENTRIES_BASE: readonly JobsIndexSeedBoardEntry[] = [
   { name: "Almabase", domain: "almabase.com", board: { provider: "ashby", token: "almabase" } },
   { name: "Altura", domain: "altura.io", board: { provider: "ashby", token: "altura" } },
   { name: "Arkose Labs", domain: "arkoselabs.com", board: { provider: "ashby", token: "arkoselabs" } },
-  { name: "Athena Education", domain: "athenaeducation.co.in", board: { provider: "lever", token: "athena-education" } },
   { name: "Aurora Solar", domain: "aurorasolar.com", board: { provider: "ashby", token: "aurorasolar" } },
   { name: "Birdie", domain: "birdie.care", board: { provider: "ashby", token: "birdie" } },
   { name: "Bitstack", domain: "bitstack-app.com", board: { provider: "ashby", token: "bitstack" } },
@@ -1909,7 +1916,6 @@ const JOBS_INDEX_SEED_BOARD_ENTRIES_BASE: readonly JobsIndexSeedBoardEntry[] = [
   { name: "Permutive", domain: "permutive.com", board: { provider: "ashby", token: "permutive" } },
   { name: "pganalyze", domain: "pganalyze.com", board: { provider: "ashby", token: "pganalyze" } },
   { name: "Platformed", domain: "platformed.com", board: { provider: "ashby", token: "platformed" } },
-  { name: "Playpower Labs", domain: "playpowerlabs.com", country: "IN", board: { provider: "ashby", token: "playpowerlabs" } },
   { name: "Ravio", domain: "ravio.com", board: { provider: "ashby", token: "ravio" } },
   { name: "Recraft", domain: "recraft.ai", board: { provider: "ashby", token: "recraft" } },
   { name: "Reson8", domain: "reson8.dev", board: { provider: "ashby", token: "reson8" } },
@@ -2841,6 +2847,7 @@ const JOBS_INDEX_SEED_BOARD_ENTRIES_STORESIGNAL: readonly JobsIndexSeedBoardEntr
 ];
 
 export const JOBS_INDEX_SEED_BOARD_ENTRIES: readonly JobsIndexSeedBoardEntry[] = [
+  ...JOBS_INDEX_SEED_BOARD_ENTRIES_INDIA,
   ...JOBS_INDEX_SEED_BOARD_ENTRIES_BASE,
   ...JOBS_INDEX_SEED_BOARD_ENTRIES_COMMON_CRAWL,
   ...JOBS_INDEX_SEED_BOARD_ENTRIES_STORESIGNAL,

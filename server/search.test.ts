@@ -787,6 +787,51 @@ describe("D-463 location result contract", () => {
   });
 });
 
+describe("D-514 country default keeps the D-441 inline-city search (BUG-2671)", () => {
+  const local = job({ id: 201, title: "Engineering Manager", locations: ["Bengaluru"] });
+  const elsewhere = job({ id: 202, title: "Engineering Manager", locations: ["London, UK"] });
+  const reads = () => vi.fn(async (_q: string, _limit: number, location?: string) => location ? [local] : [elsewhere]);
+
+  it("splits a place typed in the one box when loc is only the connection's country default", async () => {
+    const searchJobs = reads();
+    const result = await runUniversalSearch("Engineer in Bengaluru", deps({ searchJobs }), undefined, "United States", true, false, true);
+    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "matched" });
+    expect(result.query).toBe("Engineer in Bengaluru");
+    expect(result.kind).toBe("job-title");
+    expect(result.jobs.map(hit => hit.id)).toEqual([local.id, elsewhere.id]);
+    expect(result.jobs.map(hit => hit.locationMatch)).toEqual([true, false]);
+    expect(searchJobs).toHaveBeenCalledWith("Engineer", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+    expect(searchJobs).not.toHaveBeenCalledWith("Engineer in Bengaluru", expect.anything(), expect.anything());
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("keeps the connection's country first when no place is typed, and an explicit place still wins", async () => {
+    const country = reads();
+    const kept = await runUniversalSearch("engineer", deps({ searchJobs: country }), undefined, "India", true, false, true);
+    expect(kept).toHaveProperty("locationResult", { location: "India", state: "matched" });
+    expect(country).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "India");
+    const explicit = vi.fn(async () => [{ ...local, title: "Engineer London" }]);
+    const chosen = await runUniversalSearch("engineer london", deps({ searchJobs: explicit }), undefined, "Bengaluru", true);
+    expect(chosen).toHaveProperty("locationResult", { location: "Bengaluru", state: "matched" });
+    expect(explicit).toHaveBeenCalledWith("engineer london", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+  });
+
+  it("the route passes locDefault only when a loc says where, and refuses other values", async () => {
+    const search = vi.fn((q: string, key?: string, location?: string, details?: boolean, typos?: boolean, locationDefault?: boolean) => runUniversalSearch(q, deps({ searchJobs: async () => [local] }), key, location, details, typos, locationDefault));
+    const app = express();
+    registerSearchRoutes(app, { search });
+    const defaulted = await request(app).get("/api/search").query({ q: "Engineer in Bengaluru", loc: "United States", locationDetails: "1", locDefault: "1" });
+    expect(defaulted.status).toBe(200);
+    expect(defaulted.body).toMatchObject({ query: "Engineer in Bengaluru", locationResult: { location: "Bengaluru", state: "matched" } });
+    expect(search).toHaveBeenLastCalledWith("Engineer in Bengaluru", expect.anything(), "United States", true, false, true);
+    expect((await request(app).get("/api/search").query({ q: "Engineer in Bengaluru", loc: "United States", locationDetails: "1" })).status).toBe(200);
+    expect(search).toHaveBeenLastCalledWith("Engineer in Bengaluru", expect.anything(), "United States", true);
+    expect((await request(app).get("/api/search").query({ q: "engineer", locDefault: "1" })).status).toBe(200);
+    expect(search).toHaveBeenLastCalledWith("engineer", expect.anything(), undefined);
+    expect((await request(app).get("/api/search").query({ q: "engineer", loc: "India", locDefault: "0" })).status).toBe(400);
+  });
+});
+
 describe("D-500 follow-up: a company search lists that company's jobs, and a term is a word", () => {
   const coinbase = company({ id: 6, slug: "coinbase", name: "Coinbase" });
   const tcs = company({ id: 7, slug: "tcs", name: "TCS" });
@@ -1194,5 +1239,66 @@ describe("issue #3054: a pasted Ashby or Lever link finds its catalog job as the
     const { ids, sent } = await lookup([job({ id: 10, title: "Engineer", applyUrl: `${greenhouse}/application` })], greenhouse);
     expect(ids).toEqual([]);
     expect(sent[0]).not.toContain(`${greenhouse}/application`);
+  });
+});
+
+describe("SEARCH-job-link-location: a pasted job link carries the location verdict", () => {
+  const pasted = "https://stripe.com/jobs/search?gh_jid=8447237";
+  const bengaluruJob = job({
+    id: 8447237,
+    title: "People Support Associate (Talent Mobility)",
+    companyId: stripe.id,
+    companySlug: "stripe",
+    companyName: "Stripe",
+    locations: ["Bengaluru"],
+    applyUrl: pasted,
+  });
+  const usJob = job({
+    id: 8447238,
+    title: "People Support Associate (Talent Mobility)",
+    companyId: stripe.id,
+    companySlug: "stripe",
+    companyName: "Stripe",
+    locations: ["New York, NY"],
+    applyUrl: pasted,
+  });
+
+  it("labels a pasted Bengaluru job link as matching India when location details are requested", async () => {
+    const result = await runUniversalSearch(pasted, deps({ findCatalogJobByUrl: async () => bengaluruJob }), undefined, "India", true);
+    expect(result.kind).toBe("job-link");
+    expect(result.jobs).toHaveLength(1);
+    expect(result.jobs[0]?.locationMatch).toBe(true);
+    expect(result.locationResult).toEqual({ location: "India", state: "matched" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("labels a pasted US job link as outside India when location details are requested", async () => {
+    const result = await runUniversalSearch(pasted, deps({ findCatalogJobByUrl: async () => usJob }), undefined, "India", true);
+    expect(result.kind).toBe("job-link");
+    expect(result.jobs).toHaveLength(1);
+    expect(result.jobs[0]?.locationMatch).toBe(false);
+    expect(result.locationResult).toEqual({ location: "India", state: "none" });
+  });
+
+  it("keeps the legacy shape without locationDetails or without a location", async () => {
+    const source = deps({ findCatalogJobByUrl: async () => bengaluruJob });
+    const withoutDetails = await runUniversalSearch(pasted, source, undefined, "India");
+    expect(withoutDetails.jobs[0]).not.toHaveProperty("locationMatch");
+    expect(withoutDetails).not.toHaveProperty("locationResult");
+    const withoutLocation = await runUniversalSearch(pasted, source, undefined, undefined, true);
+    expect(withoutLocation.jobs[0]).not.toHaveProperty("locationMatch");
+    expect(withoutLocation).not.toHaveProperty("locationResult");
+  });
+
+  it("P0-search-500: a failed place resolver reports unavailable without a 500", async () => {
+    const resolver = vi.spyOn(jobPlaces, "loadJobPlaceResolver").mockRejectedValue(new Error("place resolver failed"));
+    try {
+      const result = await runUniversalSearch(pasted, deps({ findCatalogJobByUrl: async () => bengaluruJob }), undefined, "India", true);
+      expect(result.catalogState).toBe("unavailable");
+      expect(result.locationResult).toEqual({ location: "India", state: "unavailable" });
+      expect(searchResponseSchema.parse(result)).toEqual(result);
+    } finally {
+      resolver.mockRestore();
+    }
   });
 });
