@@ -39,11 +39,14 @@ as before and waiting-ask hand-off returns to most-remaining-capacity order. Pac
 - Focused suites pass with the flag on; `pnpm check`, design-token audit, migration lint,
   deploy-trigger check and `pnpm build` pass on the branch merged with current `main`; required CI
   on the exact head.
-- **Live verification (after deploy):** canonical web/API expected SHAs and readiness, the switch
-  readback, and the existing sandbox journey; the 24-hour Sentry watch follows as monitoring
-  (D-497, no date gate). **Time to first claim before/after:** the admin flow-health baseline's
-  median time to first decision is the readback; no admin credentials in this session, so the
-  before/after numbers remain unverified here and the 14-day review is monitoring only.
+- **Live verification (after deploy):** `GET https://skipwait.me/api/health/ready` and
+  `GET https://skipwait.me/api/health` at 2026-12-19 00:10 UTC answer `state: "ready"`,
+  `schemaReconciled: true` and `commitSha: "218edd25056b8c06f146290db60d24753b4cbafa"` (the merge
+  commit carrying the `wrangler.jsonc` switch flip); the web deploy is unchanged (server-side
+  switch only). The 24-hour Sentry watch follows as monitoring (D-497, no date gate); Sentry is
+  not readable from this session. **Time to first claim before/after:** the admin flow-health
+  baseline's median time to first decision is the readback; no admin credentials in this session,
+  so the before/after numbers remain unverified here and the 14-day review is monitoring only.
 
 ## Rollback
 

@@ -1,6 +1,6 @@
 # ASK-evidence-signed-out: a signed-out seeker sees "Loading your verified employers…" forever on /ask and in the ask drawer
 
-Registered by the CEO review of 19 Dec 2026 (D-625, D-200, D-010, D-026, D-572). Tier 2, lane
+Registered by the CEO review of 19 Dec 2026 (D-626, D-200, D-010, D-026, D-572). Tier 2, lane
 `ask-evidence-signed-out`, branch `agent/queue/ask-evidence-signed-out`.
 
 ## Evidence (live, 19 Dec 2026, API `052b8149f`, web `f58b48be8`)
@@ -71,5 +71,5 @@ identity, privacy, legal, matching or ranking change; no new dependency, switch 
 
 ## Status
 
-- ASK-evidence-signed-out: registered — CEO review D-625, DeepSeek V4.1 Flash 1214 · e3ce, 2026-12-19 —
+- ASK-evidence-signed-out: registered — CEO review D-626, DeepSeek V4.1 Flash 1214 · e3ce, 2026-12-19 —
   not yet claimed.
