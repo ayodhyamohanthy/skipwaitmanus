@@ -7,7 +7,9 @@
 // SEARCH-jobs-index (D-432 (3), D-452 (8)) adds verified boards every day, and every proven board is re-read
 // hourly so a closed job leaves search on the next read. The job runs hourly and reads boards that are due
 // (never fetched, or last fetched 50 minutes ago; a failing board 20 hours after its failure), oldest first,
-// within its budget, so boards left over are read first in the next run. The board's evidence URL
+// within its budget, so boards left over are read first in the next run. JOBS-sync-busy-first (D-614): a board
+// that gained a job in the last 48 hours is read before other due boards, and a board with jobs but none new in
+// 14 days waits 3 hours between reads, so fresher busy boards cost the hosts no extra reads. The board's evidence URL
 // travels with it, so a Lever board on jobs.eu.lever.co is read from the EU API.
 //
 // JOBS-catalog-sync-scale (D-503 (5)): boards of different providers are read side by side, one lane a
@@ -33,7 +35,7 @@ import { createDrizzleCatalogSyncStore, JOB_CATALOG_SYNC_BUDGET_MS } from "./cat
 import { fitCatalogFields, fitsCatalogIdentity } from "./catalogText";
 
 export {
-  createDrizzleCatalogSyncStore, dueOldestFirst, statusAfterSuccessfulFetch, planCatalogDedupe,
+  createDrizzleCatalogSyncStore, dueOldestFirst, dueBusyFirst, statusAfterSuccessfulFetch, planCatalogDedupe,
   JOB_CATALOG_REFRESH_MS, JOB_CATALOG_FAILING_RETRY_MS, JOB_CATALOG_SYNC_BUDGET_MS,
   JOB_CATALOG_SYNC_BATCH, JOB_CATALOG_WRITE_CHUNK, JOB_CATALOG_CLOSE_CHUNK, SYNCABLE_SOURCE_STATUSES,
   planCatalogPublication, type CatalogPublicationPlan, type StoredCatalogJob,
@@ -92,7 +94,7 @@ export type CatalogFetchOutcome =
   | { applied: false; closed: 0; count: 0 };
 
 export type CatalogSyncStore = {
-  /** Due boards, oldest first (see JOB_CATALOG_REFRESH_MS). */
+  /** Due boards: never fetched, then busy, then the rest, oldest first inside each; quiet boards every 3 hours (D-614). */
   loadSources(now?: Date): Promise<CatalogSourceRow[]>;
   /** Lock and compare the pre-fetch source, then publish the complete response atomically. */
   applyFetch(expected: CatalogSourceRow, publication: CatalogFetchPublication, now: Date): Promise<CatalogFetchOutcome>;
@@ -149,7 +151,8 @@ export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind 
   if (result.reason === "http_error") {
     if (status === 429) return "throttled";
     if (status === 403) return "refused";
-    return status !== undefined && (status >= 500 || status === 408 || status === 425) ? "passing" : "lasting";
+    // The raw career readers report a failed feed without an HTTP status; like a 5xx it may clear by itself.
+    return status === undefined || status >= 500 || status === 408 || status === 425 ? "passing" : "lasting";
   }
   return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" ? "passing" : "lasting";
 }
@@ -252,7 +255,7 @@ export function createJobCatalogSync(
       firstError ??= error;
       captureServerError(error, { lane: "job-catalog-sync", sourceId: source.id, provider: source.provider });
     };
-    // Due order (oldest first) is kept inside each lane.
+    // Due order (busy first, then oldest first, D-614) is kept inside each lane.
     const lanes = new Map<string, CatalogSourceRow[]>();
     for (const source of sources) {
       const lane = catalogSourceLane(source);
@@ -264,7 +267,7 @@ export function createJobCatalogSync(
       let refusals = 0;
       let lastRequestAt: number | undefined;
       for (const source of queue) {
-        // Boards left over are still due, oldest first, in the next hourly run.
+        // Boards left over are still due, busy first, in the next hourly run.
         if (clock() - started >= budgetMs) break;
         if (gapMs > 0 && lastRequestAt !== undefined) {
           const wait = gapMs - (Date.now() - lastRequestAt);
