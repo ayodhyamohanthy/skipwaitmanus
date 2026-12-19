@@ -111,6 +111,16 @@ describe("network workflow boundary", () => {
     expect(job).not.toContain("REVIEWER_REFERRER_PASSWORD");
     expect(job).not.toContain("REVIEWER_EMPLOYER_PASSWORD");
   });
+
+  it("waits for deploys to settle before measuring and skips bug filing when the settle bound times out (#3635)", () => {
+    const start = workflowText.indexOf("\n  network:");
+    const nextJob = start < 0 ? -1 : workflowText.slice(start + 1).search(/\n  [A-Za-z0-9_-]+:\n/);
+    const job = start < 0 ? "" : workflowText.slice(start, nextJob < 0 ? undefined : start + 1 + nextJob);
+    expect(job).toContain("node scripts/liveQaWaitForDeploys.mjs");
+    expect(job).toMatch(/id: settle[\s\S]*?liveQaWaitForDeploys\.mjs/);
+    expect(job).toMatch(/id: network\n\s+if: \$\{\{ steps\.settle\.outputs\.settled == 'true' \}\}/);
+    expect(job).toMatch(/name: File network bugs\n\s+if: \$\{\{ always\(\) && job\.status != 'cancelled' && steps\.settle\.outputs\.settled != 'false' \}\}/);
+  });
 });
 
 
