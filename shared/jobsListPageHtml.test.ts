@@ -37,6 +37,19 @@ describe("jobsListMarkup", () => {
     expect(nav.match(/<a /g)?.length).toBe(9);
   });
 
+  it("D-755/D-452 (8): shows when the list was last updated beside the count, with the absolute time in <time datetime>", () => {
+    const now = new Date("2026-12-19T14:52:00.000Z");
+    const timed = (updatedAt: string) => jobsListMarkup(page({ updatedAt }), { q: "" }, null, 1, now);
+    expect(timed("2026-12-19T14:40:00.000Z")).toContain('<strong>5,000</strong> jobs match this search. <time datetime="2026-12-19T14:40:00.000Z">Updated 12 min ago</time>');
+    expect(timed("2026-12-19T11:40:00.000Z")).toContain('<time datetime="2026-12-19T11:40:00.000Z">Updated 3 hours ago</time>');
+    expect(timed("2026-12-17T14:40:00.000Z")).toContain('<time datetime="2026-12-17T14:40:00.000Z">Updated 2 days ago</time>');
+    expect(timed("2026-12-19T14:51:30.000Z")).toContain("Updated just now");
+    // Omitted state: no time and no "Updated" line when the API gives no freshness time.
+    const untimed = jobsListMarkup(page(), { q: "" }, null, 1, now);
+    expect(untimed).not.toContain("Updated ");
+    expect(untimed).not.toContain("2026-12-19T14:40:00.000Z");
+  });
+
   it("states an honest empty page and lists every page for small totals", () => {
     const empty = jobsListMarkup(page({ jobs: [], total: 0 }), { q: "" }, null, 1);
     expect(empty).toContain("No jobs match this search.");

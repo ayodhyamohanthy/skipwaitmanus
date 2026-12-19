@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SearchJobHit, SearchResponse } from "@shared/search";
-import { UNIVERSAL_SEARCH_DEBOUNCE_MS, fetchUniversalSearch, isUniversalSearchInvalid, useUniversalSearch } from "./universalSearch";
+import { UNIVERSAL_SEARCH_DEBOUNCE_MS, fetchUniversalSearch, isUniversalSearchInvalid, searchNoMatchLine, useUniversalSearch } from "./universalSearch";
 import { UniversalSearchResults } from "./UniversalSearchResults";
 import type { UniversalSearchState } from "./universalSearch";
 import { jsonResponse, resultJob, resultPage } from "@/pages/jobs/jobsResults.fixtures";
@@ -168,19 +168,42 @@ describe("useUniversalSearch", () => {
     const fetchMock = stub(200, answer({
       query: "Engineer in Bengaluru",
       jobs: [job({ title: "Engineering Manager", locations: ["Bengaluru"], locationMatch: true })],
-      locationResult: { location: "Bengaluru", state: "matched" },
+      locationResult: { location: "Bengaluru", state: "matched", query: "Engineer" },
     }));
     const { result } = renderHook(() => useUniversalSearch("Engineer in Bengaluru", true, "United States", undefined, true), { wrapper });
     await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1&locDefault=1");
     expect(result.current.location).toBe("United States");
     expect(result.current.rankedLocation).toBe("Bengaluru");
+    expect(result.current.rankedQuery).toBe("Engineer");
+    expect(result.current.noMatch).toBe(false);
+  });
+
+  it("D-759: exposes no rankedQuery when the server did not split an inline place", async () => {
+    stub(200, answer({ query: "engineer", locationResult: { location: "India", state: "matched" } }));
+    const { result } = renderHook(() => useUniversalSearch("engineer", true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.rankedLocation).toBe("India");
+    expect(result.current.rankedQuery).toBeUndefined();
+  });
+
+  it("D-765: a company-name answer for 'stripe careers' is not a no-match and carries the company and its jobs", async () => {
+    stub(200, answer({
+      kind: "company-name", query: "stripe careers",
+      companies: [{ slug: "stripe", name: "Stripe", initials: "ST", industry: "Payments", location: "Global", functions: ["Engineering"], blurb: "x", domains: ["stripe.com"], referrerPresence: "present" }],
+      jobs: [job({ id: 9, companySlug: "stripe", companyName: "Stripe", title: "Payments Engineer" })],
+    }));
+    const { result } = renderHook(() => useUniversalSearch("stripe careers", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.kind).toBe("company-name");
+    expect(result.current.suggestions.map(company => company.slug)).toEqual(["stripe"]);
+    expect(result.current.jobs.map(item => item.id)).toEqual([9]);
     expect(result.current.noMatch).toBe(false);
   });
 });
 
 describe("UniversalSearchResults", () => {
-  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation">> = {}) => ({
+  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation" | "rankedQuery">> = {}) => ({
     status: "ready" as const, query: "product designer", kind: "job-title" as const,
     suggestions: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" as const, noMatch: false,
     retry: () => undefined, ...over,
@@ -202,6 +225,16 @@ describe("UniversalSearchResults", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1");
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("D-755/D-452 (8): shows when the job list was last updated and nothing when the answer has no time", () => {
+    const updatedAt = new Date(Date.now() - 12 * 60_000).toISOString();
+    const { unmount } = renderResults(<UniversalSearchResults state={ready({ jobs: [job()], updatedAt })} onOpenJobLink={vi.fn()} />);
+    const time = screen.getByText("Updated 12 min ago").closest("time");
+    expect(time?.getAttribute("datetime")).toBe(updatedAt);
+    unmount();
+    renderResults(<UniversalSearchResults state={ready({ jobs: [job()] })} onOpenJobLink={vi.fn()} />);
+    expect(screen.queryByText(/Updated /)).toBeNull();
   });
 
   it("WALL-job-marker (D-568): shows the plain sentence for a job with a live post and opens that post's ask link", async () => {
@@ -288,6 +321,22 @@ describe("UniversalSearchResults", () => {
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=India&offset=550");
   });
 
+  it("D-755/D-452 (8): the paged /explore list shows the updatedAt from /api/jobs/results", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const updatedAt = new Date(Date.now() - 12 * 60_000).toISOString();
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 120, nextOffset: 50, updatedAt });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "London" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    const time = (await screen.findByText("Updated 12 min ago")).closest("time");
+    expect(time?.getAttribute("datetime")).toBe(updatedAt);
+  });
+
   it("says a request goes to the company's employees as they join when it has none (D-439)", () => {
     renderResults(<UniversalSearchResults state={ready({ jobs: [job({ referrerPresence: "none" })] })} onOpenJobLink={vi.fn()} />);
     expect(screen.getByText(/Request now · goes to .+ employees as they join/)).toBeTruthy();
@@ -370,6 +419,28 @@ describe("UniversalSearchResults", () => {
     expect(screen.queryByText(/Other jobs that mention/)).toBeNull();
   });
 
+  it("D-768: a company-website answer names the resolved company and links See all jobs by its name", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "stripe.com", kind: "company-website", suggestions: [company("stripe", "Stripe")],
+        jobs: Array.from({ length: 20 }, (_, index) => job({ id: index + 1, companySlug: "stripe", companyName: "Stripe", title: `Stripe Role ${index + 1}` })) })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(listNames()).toEqual(["Jobs at Stripe"]);
+    expect(screen.getByRole("link", { name: "See all jobs for “Stripe”" }).getAttribute("href")).toBe("/jobs?q=Stripe");
+  });
+
+  it("D-768: a company-website answer labels other companies' mentions by the company name, not the URL", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "stripe.com", kind: "company-website", suggestions: [company("stripe", "Stripe")],
+        jobs: [
+          job({ id: 1, companySlug: "stripe", companyName: "Stripe", title: "Data Analyst" }),
+          job({ id: 2, companySlug: "acme", companyName: "Acme", title: "Stripe Payments Integrator" }),
+        ] })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(listNames()).toEqual(["Jobs at Stripe", "Other jobs that mention “Stripe”"]);
+  });
+
   it("a title search keeps the one plain job list", () => {
     renderResults(<UniversalSearchResults state={ready({ query: "data analyst", jobs: [job({ title: "Data Analyst" })] })} onOpenJobLink={vi.fn()} />);
     expect(listNames()).toEqual(["Jobs"]);
@@ -383,14 +454,43 @@ describe("UniversalSearchResults", () => {
     expect(container.textContent).toContain("Saves “product designer”.");
   });
 
-  it("labels matching jobs with the place the server ranked while the alert keeps the saved place (BUG-2671)", () => {
+  it("labels matching jobs with the place the server ranked and saves the split words and place (BUG-2671, D-759)", () => {
     renderResults(<UniversalSearchResults
-      state={ready({ query: "Engineer in Bengaluru", location: "United States", rankedLocation: "Bengaluru",
+      state={ready({ query: "Engineer in Bengaluru", location: "United States", rankedLocation: "Bengaluru", rankedQuery: "Engineer",
         jobs: [job({ title: "Engineering Manager", locations: ["Bengaluru"], locationMatch: true })] })}
       onOpenJobLink={vi.fn()}
     />);
     expect(within(screen.getByRole("list", { name: "Matching jobs in Bengaluru" })).getByText("Engineering Manager")).toBeTruthy();
-    expect(screen.getByText(/Saves “Engineer in Bengaluru” in United States\./)).toBeTruthy();
+    expect(screen.getByText(/Saves “Engineer” in Bengaluru\./)).toBeTruthy();
+  });
+
+  it("D-759: uses the split words and place for the paged list, the See all jobs link and the alert offer", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({
+      jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1, { locations: ["Bengaluru"], locationMatch: true })),
+      total: 11706, locationTotal: 334, nextOffset: 50,
+    });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ query: "Engineer in Bengaluru", location: "India", rankedLocation: "Bengaluru", rankedQuery: "Engineer", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
+    await screen.findByRole("list", { name: "Matching jobs in Bengaluru" });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=Engineer&sort=relevant&loc=Bengaluru&offset=0");
+    const count = screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"));
+    expect(count).toBe("334 in Bengaluru · 11,706 across all locations");
+    expect(screen.getByRole("link", { name: "See all jobs for “Engineer in Bengaluru”" }).getAttribute("href")).toBe("/jobs?q=Engineer&location=Bengaluru");
+    expect(screen.getByText(/Saves “Engineer” in Bengaluru\./)).toBeTruthy();
+  });
+
+  it("D-759: without a split keeps the raw query and the explicit place for the link and alert", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    renderResults(<UniversalSearchResults state={ready({ query: "product designer", location: "India", rankedLocation: "India", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "See all jobs for “product designer”" }).getAttribute("href")).toBe("/jobs?q=product+designer&location=India");
+    expect(screen.getByText(/Saves “product designer” in India\./)).toBeTruthy();
   });
 });
 
@@ -555,5 +655,59 @@ describe("Explore resolved-company reach actions", () => {
     const results = await screen.findByTestId("universal-search-results");
     fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
     expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2&company=wipro", { replace: true });
+  });
+});
+
+// SEARCH-board-job-link (D-763): a pasted job link that matched no open catalog job must not tell the
+// seeker to paste the link they just pasted; it carries the link to /ask?jobUrl=... instead.
+describe("SEARCH-board-job-link (D-763): the job-link no-match line", () => {
+  const link = "https://boards.greenhouse.io/stripe/jobs/8467511";
+  const stripeHit = { slug: "stripe", name: "Stripe", initials: "ST", industry: "Technology", location: "Global", functions: ["Engineering"], blurb: "Stripe.", domains: ["stripe.com"], referrerPresence: "none" as const };
+  function exploreFetch(searchAnswer: SearchResponse) {
+    const fetchMock = vi.fn(async (input: string) => {
+      const path = String(input);
+      if (path.startsWith("/api/search?")) return json(200, searchAnswer);
+      if (path === "/api/companies") return json(200, { companies: [stripeHit], openCount: 1 });
+      if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
+      if (path === "/api/profile/setup") return json(200, { goal: "", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "", resume: null });
+      if (path === "/api/ask-drafts") return json(200, { draft: null });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  const renderExplore = () => render(<QueryClientProvider client={client()}><Explore /></QueryClientProvider>);
+
+  it("names the action for a job link and keeps the paste-a-link line for words", () => {
+    expect(searchNoMatchLine(`  ${link}  `, "job-link")).toEqual({
+      href: `/ask?jobUrl=${encodeURIComponent(link)}`,
+      label: "Request a referral with this job link",
+      note: "We couldn’t match this link to an open job in our catalog.",
+    });
+    expect(searchNoMatchLine("Qwerty Works", "company-name")).toEqual({ href: "/ask", label: "Paste a job link to request a referral" });
+    expect(searchNoMatchLine("product designer", "job-title")).toEqual({ href: "/ask", label: "Paste a job link to request a referral" });
+  });
+
+  it("carries a pasted job link to /ask?jobUrl= and never tells the seeker to paste it again", async () => {
+    exploreFetch(answer({ query: link, kind: "job-link" }));
+    renderExplore();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: link } });
+    const empty = await screen.findByTestId("company-search-no-match");
+    const action = within(empty).getByRole("link", { name: "Request a referral with this job link" });
+    expect(action.getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent(link)}`);
+    expect(screen.queryByText(/Paste a https?:\/\//)).toBeNull();
+    expect(within(empty).getByText("We couldn’t match this link to an open job in our catalog.")).toBeTruthy();
+    expect(within(empty).getByRole("link", { name: "Request a company" }).getAttribute("href")).toBe("/invite");
+  });
+
+  it("shows the catalog job card for a pasted board link and no no-match line", async () => {
+    const hit = job({ id: 491182, companySlug: "stripe", companyName: "Stripe", title: "Head of Specialist Solutions Architecture, Revenue Suite (Billing)", locations: ["Bengaluru"], applyUrl: "https://stripe.com/jobs/search?gh_jid=8467511" });
+    exploreFetch(answer({ query: link, kind: "job-link", companies: [stripeHit], jobs: [hit] }));
+    renderExplore();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: link } });
+    const results = await screen.findByTestId("universal-search-results");
+    expect(within(results).getByRole("link", { name: /Head of Specialist Solutions Architecture/ }).getAttribute("href")).toBe(hit.applyUrl);
+    expect(screen.queryByTestId("company-search-no-match")).toBeNull();
+    expect(screen.queryByText("No matching companies yet")).toBeNull();
   });
 });

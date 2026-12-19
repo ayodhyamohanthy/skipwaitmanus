@@ -113,6 +113,22 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.decisionLatency).toEqual({ sampleSize: 2, medianHours: 30, p90Hours: 30 });
   });
 
+  it("counts a rules-post decline as a first decision beside approve, review and pass (D-757)", async () => {
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        request(1, "acme.com", "declined", Date.UTC(2026, 9, 12, 9)),
+        request(2, "acme.com", "approved", Date.UTC(2026, 9, 12, 9)),
+      ],
+      loadTransitionsSince: async () => [
+        { requestId: 1, actorUserId: 11, action: "decline", createdAt: new Date(Date.UTC(2026, 9, 13, 15)) }, // +30 h
+        { requestId: 2, actorUserId: 11, action: "approve", createdAt: new Date(Date.UTC(2026, 9, 13, 15)) }, // +30 h
+      ],
+      loadCompanyDomains: async () => [{ companyId: 1, domain: "acme.com" }],
+      loadReferrerProfiles: async () => [referrer(11, "acme.com")],
+    }), { nowMs: NOW, operatorDomains: [] });
+    expect(baseline.decisionLatency).toEqual({ sampleSize: 2, medianHours: 30, p90Hours: 30 });
+  });
+
   it("counts uncovered asks from current coverage, and only asks inside the window", async () => {
     const baseline = await buildFlowBaseline(fixture({
       loadRequests: async () => [

@@ -72,7 +72,7 @@ const json = (status: number, body: unknown) => ({ ok: status >= 200 && status <
 type SearchAnswer = { status: number; body: unknown };
 /** D-394: /explore now reads GET /api/search; the legacy company body is wrapped into the universal answer so every existing pin keeps its meaning. */
 function universalAnswer(q: string, body: unknown): unknown {
-  const legacy = body as { companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string; correctedQuery?: string; suggestions?: unknown[]; catalogState?: "ok" | "unavailable" };
+  const legacy = body as { companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string; correctedQuery?: string; suggestions?: unknown[]; catalogState?: "ok" | "unavailable"; jobs?: unknown[]; updatedAt?: string };
   const companies = (legacy.companies ?? []).map(row => {
     const { openToReferrals: _drop, ...rest } = row;
     return { ...rest, referrerPresence: "none" };
@@ -87,7 +87,8 @@ function universalAnswer(q: string, body: unknown): unknown {
     ...(legacy.correctedQuery ? { correctedQuery: legacy.correctedQuery } : {}),
     ...(legacy.suggestions ? { suggestions: legacy.suggestions } : {}),
     jobLink: null,
-    jobs: [],
+    jobs: legacy.jobs ?? [],
+    ...(legacy.updatedAt ? { updatedAt: legacy.updatedAt } : {}),
     // A healthy empty answer proves no-match; an unavailable catalog must opt in explicitly below.
     catalogState: legacy.catalogState ?? "ok",
   };
@@ -407,7 +408,7 @@ describe("switch on: typeahead on /explore", () => {
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
     fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "Zeta Labs" } });
-    const primary = await screen.findByRole("link", { name: "Paste a Zeta Labs job link to request a referral" });
+    const primary = await screen.findByRole("link", { name: "Paste a job link to request a referral" });
     expect(primary.getAttribute("href")).toBe("/ask");
     const quiet = screen.getAllByRole("link", { name: "Request a company" });
     expect(quiet).toHaveLength(1);
@@ -521,11 +522,29 @@ describe("switch on: typeahead on /explore", () => {
     expect(recordReach).not.toHaveBeenCalled();
     fireEvent.change(box, { target: { value: "Qwerty Works" } });
     const empty = await screen.findByTestId("company-search-no-match");
-    expect(within(empty).getByRole("link", { name: "Paste a Qwerty Works job link to request a referral" }).getAttribute("href")).toBe("/ask");
+    expect(within(empty).getByRole("link", { name: "Paste a job link to request a referral" }).getAttribute("href")).toBe("/ask");
     expect(screen.queryByTestId("company-search-loading")).toBeNull();
     expect(events).toEqual(["journey_company_no_match"]);
     expectNoAvailabilityText();
     expectNoQueryInEvents("Qwerty Works");
+  });
+});
+
+describe("switch on: D-755/D-452 (8) list freshness on /explore", () => {
+  beforeEach(() => { flag.on = true; });
+
+  it("shows when the job list was last updated on /explore search results", async () => {
+    const updatedAt = new Date(Date.now() - 12 * 60_000).toISOString();
+    const hit = {
+      id: 1, companySlug: "stripe", companyName: "Stripe", title: "Product Designer", locations: ["Remote"],
+      applyUrl: "https://stripe.com/jobs/1", publishedAt: null, level: 5, referrerPresence: "none",
+    };
+    stub(() => ({ status: 200, body: { companies: [], jobs: [hit], updatedAt } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "product designer" } });
+    const time = (await screen.findByText("Updated 12 min ago")).closest("time");
+    expect(time?.getAttribute("datetime")).toBe(updatedAt);
   });
 });
 

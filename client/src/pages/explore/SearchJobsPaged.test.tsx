@@ -161,6 +161,16 @@ describe("SearchJobsPaged location split and truthful count (D-441, D-728)", () 
     expect(within(screen.getByRole("list", { name: "Matching jobs in other locations" })).getByText("Platform Engineer 2")).toBeTruthy();
   });
 
+  it("D-759: requests the split words and place and shows the real count", async () => {
+    const jobs = Array.from({ length: 50 }, (_, index) => resultJob(index + 1, { locations: ["Bengaluru"], locationMatch: true }));
+    const fetchMock = stubJobs(() => resultPage({ jobs, total: 11706, locationTotal: 334, nextOffset: 50 }));
+    render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }), { query: "Engineer", location: "Bengaluru" }));
+    await screen.findByRole("list", { name: "Matching jobs in Bengaluru" });
+    expect(callsTo(fetchMock)).toContain("/api/jobs/results?q=Engineer&sort=relevant&loc=Bengaluru&offset=0");
+    const count = screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"));
+    expect(count).toBe("334 in Bengaluru · 11,706 across all locations");
+  });
+
   it("without a location keeps the single list and the worldwide count", async () => {
     stubJobs(() => resultPage({ jobs: [resultJob(1)], total: 120, nextOffset: null }));
     render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }), { query: "dev", location: "" }));

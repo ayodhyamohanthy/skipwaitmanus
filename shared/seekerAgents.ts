@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { BandedAskQuote } from "./acceptedAskCost";
+import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
@@ -282,6 +283,83 @@ export type AgentEventView = {
   createdAt: string;
 };
 
+/**
+ * D-443 (2), D-764 (AGENT-ACT-profile): strict body for `PUT /api/agent/v1/profile`.
+ * Every field is optional and bounded to what `updateMyProfile` accepts; handle
+ * uniqueness, the reserved words, the open-to ceiling, visibility and trimming stay
+ * single-sourced in `updateMyProfile`, so an agent changes the same rows the person does.
+ */
+export const agentProfileUpdateSchema = z.strictObject({
+  headline: z.string().max(180).optional(),
+  currentTitle: z.string().max(180).optional(),
+  location: z.string().max(180).optional(),
+  bio: z.string().max(2000).optional(),
+  skills: z.string().max(1000).optional(),
+  openTo: z.array(z.string().trim().min(1).max(60)).max(5).optional(),
+  handle: z.string().max(64).nullable().optional(),
+  profileVisibility: z.enum(["public", "link", "private"]).optional(),
+});
+export type AgentProfileUpdate = z.infer<typeof agentProfileUpdateSchema>;
+
+/**
+ * D-443 (2), D-764: strict body for `POST /api/agent/v1/work-items`, and for
+ * `PATCH /api/agent/v1/work-items/<itemId>` with every field optional. The same
+ * fields and bounds `validateWorkItemInput` in server/db.ts accepts; the plan's
+ * showcase cap and every ownership rule stay in `createWorkItem`/`updateWorkItem`.
+ */
+export const agentWorkItemCreateSchema = z.strictObject({
+  title: z.string().trim().min(1).max(160),
+  kind: z.enum(ASK_WORK_ITEM_KINDS).optional(),
+  source: z.string().max(80).optional(),
+  url: z.string().trim().max(2048).regex(/^https?:\/\/[^\s/$.?#].[^\s]*$/i).nullable().optional(),
+  pinned: z.boolean().optional(),
+  visibleOnProfile: z.boolean().optional(),
+});
+export type AgentWorkItemCreate = z.infer<typeof agentWorkItemCreateSchema>;
+export const agentWorkItemUpdateSchema = agentWorkItemCreateSchema.partial();
+export type AgentWorkItemUpdate = z.infer<typeof agentWorkItemUpdateSchema>;
+
+/** D-443 (2), D-764: one work item as an agent reads it; no user id, so another account's row never leaks. */
+export const agentWorkItemSchema = z.strictObject({
+  id: z.number().int().positive(),
+  title: z.string().max(160),
+  kind: z.enum(ASK_WORK_ITEM_KINDS),
+  source: z.string().max(80).nullable(),
+  url: z.string().max(2048).nullable(),
+  pinned: z.boolean(),
+  visibleOnProfile: z.boolean(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type AgentWorkItemView = z.infer<typeof agentWorkItemSchema>;
+
+/**
+ * D-443 (2), D-774 (AGENT-ACT-data-export): the person's own data-export summary as
+ * the agent routes return it, matching the fields the Privacy section reads
+ * (`id`, `status`, timestamps, byte size and file name). Never carries file bytes,
+ * storage keys or another person's export.
+ */
+export const agentDataExportStatusSchema = z.enum(["requested", "ready", "failed", "expired"]);
+export const agentDataExportSummarySchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  status: agentDataExportStatusSchema,
+  requestedAt: z.string().datetime(),
+  readyAt: z.string().datetime().nullable(),
+  expiresAt: z.string().datetime().nullable(),
+  byteSize: z.number().int().nonnegative(),
+  fileName: z.string().min(1).max(255).nullable(),
+});
+export type AgentDataExportSummary = z.infer<typeof agentDataExportSummarySchema>;
+export const agentDataExportStatusResponseSchema = z.strictObject({
+  export: agentDataExportSummarySchema.nullable(),
+});
+export type AgentDataExportStatusResponse = z.infer<typeof agentDataExportStatusResponseSchema>;
+export const agentDataExportRequestResponseSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  alreadyRequested: z.boolean(),
+});
+export type AgentDataExportRequestResponse = z.infer<typeof agentDataExportRequestResponseSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -334,4 +412,8 @@ export const AGENT_ERROR = {
   shareLinkScope: "This agent cannot share referral requests",
   /** D-443 (2), D-722: adding or removing a block needs the same `send` scope a send needs. */
   blocksScope: "This agent cannot manage blocks",
+  /** D-443 (2), D-764 (AGENT-ACT-profile): changing the profile, setup answers or work items needs the same `send` scope a send needs. */
+  profileScope: "This agent cannot change your profile or work",
+  /** D-443 (2), D-774 (AGENT-ACT-data-export): requesting or downloading the personal data export needs the `send` scope. */
+  dataExportScope: "This agent cannot request or download your data export",
 } as const;

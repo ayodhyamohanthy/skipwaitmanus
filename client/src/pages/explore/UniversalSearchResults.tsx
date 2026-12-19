@@ -14,7 +14,7 @@ import { ALERTS_DIGEST_ENABLED } from "@shared/seekerJobAlerts";
 import { SaveSearchAlertButton } from "./SaveSearchAlertButton";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { WALL_JOB_MARKER_TEXT, wallJobAskHref } from "@shared/wallJobMarker";
-import { JobList, LocatedJobs } from "./SearchJobList";
+import { JobList, ListUpdatedLine, LocatedJobs } from "./SearchJobList";
 import { SearchJobsPaged } from "./SearchJobsPaged";
 
 const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
@@ -27,7 +27,12 @@ const fold = (value: string) => value.normalize("NFKD").replace(/[\u0300-\u036f]
  * suggestion (whose own jobs carry its slug) or a worldwide candidate (no catalog jobs of its own). Null for a title
  * or keyword search, which keeps the one plain list.
  */
-export function namedCompany(state: Pick<UniversalSearchState, "query" | "suggestions" | "discovered">): { name: string; slug: string | null } | null {
+export function namedCompany(state: Pick<UniversalSearchState, "query" | "suggestions" | "discovered" | "kind">): { name: string; slug: string | null } | null {
+  // D-768: a pasted company website resolves one directory company; name it like a typed company name.
+  if (state.kind === "company-website" && state.suggestions.length === 1) {
+    const resolved = state.suggestions[0]!;
+    return { name: resolved.name, slug: resolved.slug };
+  }
   const q = fold(state.query);
   if (!q) return null;
   const listed = state.suggestions.find(company => fold(company.name) === q || fold(company.slug) === q);
@@ -78,37 +83,46 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   // A search that names a company shows its own jobs first; another company's job that only mentions the name is
   // labelled, never listed as the named company's (D-360 (3)).
   const named = namedCompany(state);
+  // D-759: when the server split an inline place from the words, the full list, the link and the alert use the
+  // words it actually searched and the split place; without a split every value stays as today.
+  // D-768: a pasted company website searches the resolved company's name, never the URL.
+  const splitQuery = state.rankedQuery;
+  const rankedQuery = splitQuery ?? (named && state.kind === "company-website" ? named.name : state.query.trim());
+  const alertLocation = splitQuery ? rankedLocation : location;
   // ALERTS-ui: a job-title search can become a saved alert, whether or not anything matches yet (hidden while the
   // digest switch is off). A company or a job link is not a title search, so it never offers one.
-  const alert = ALERTS_DIGEST_ENABLED && state.kind === "job-title" && !jobLink && !named && state.query.trim().length >= 2
-    ? <SaveSearchAlertButton filters={{ query: state.query, location: location || null }} /> : null;
+  const alert = ALERTS_DIGEST_ENABLED && state.kind === "job-title" && !jobLink && !named && rankedQuery.length >= 2
+    ? <SaveSearchAlertButton filters={{ query: rankedQuery, location: alertLocation || null }} /> : null;
   // No result of its own: the box's existing no-match line already says what to
   // try next (paste the job link, request the company), so this section stays
   // silent instead of repeating it, apart from the alert offer.
   if (!jobLink && jobs.length === 0) return alert ? <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">{alert}</section> : null;
   // #3396: the box shows the first SEARCH_JOB_LIMIT jobs; a full page means more may match, so the whole list (with
   // paging, filters and sort) is one link away on /jobs, for the same words and place.
-  const seeAll = !jobLink && jobs.length >= SEARCH_JOB_LIMIT && state.query.trim()
-    ? `/jobs?${new URLSearchParams({ q: state.query.trim(), ...(location ? { location } : {}) }).toString()}` : null;
+  const seeAll = !jobLink && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery
+    ? `/jobs?${new URLSearchParams({ q: rankedQuery, ...(alertLocation ? { location: alertLocation } : {}) }).toString()}` : null;
   // #3396 follow-up: a full first page opens the whole list here with numbered pages and Next, ranked by
   // relevance with the chosen place first (D-441). Short answers keep the plain list below.
-  const paged = !jobLink && !named && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && state.query.trim().length > 0;
+  const paged = !jobLink && !named && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery.length > 0;
   const own = named?.slug ? jobs.filter(job => job.companySlug === named.slug) : [];
   const others = named ? jobs.filter(job => !own.includes(job)) : [];
+  // D-768: a pasted company website names the resolved company, never the URL, in the headings and link.
+  const namedLabel = state.kind === "company-website" && named ? named.name : state.query.trim();
   const plainList = jobs.length > 0 ? (rankedLocation ? <LocatedJobs jobs={jobs} label="Matching jobs" location={rankedLocation} markers={markers} onOpenJobLink={askFor} /> : <JobList jobs={jobs} label="Jobs" heading={false} markers={markers} onOpenJobLink={askFor} />) : null;
   return (
     <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">
       {jobLink ? <JobLinkCard link={jobLink} onOpen={askFor} marked={markers.has(jobLink.url)} /> : null}
       {alert}
+      {!jobLink && jobs.length > 0 && !paged ? <ListUpdatedLine updatedAt={state.updatedAt} /> : null}
       {named ? (
         <>
           {own.length > 0 ? <LocatedJobs jobs={own} label={`Jobs at ${named.name}`} location={rankedLocation} markers={markers} onOpenJobLink={askFor} /> : null}
-          {others.length > 0 ? <JobList jobs={others} label={`Other jobs that mention “${state.query.trim()}”`} heading markers={markers} onOpenJobLink={askFor} /> : null}
+          {others.length > 0 ? <JobList jobs={others} label={`Other jobs that mention “${namedLabel}”`} heading markers={markers} onOpenJobLink={askFor} /> : null}
         </>
       ) : paged ? (
-        <SearchJobsPaged key={`${state.query.trim()}|${rankedLocation}`} query={state.query.trim()} location={rankedLocation} onOpenJobLink={onOpenJobLink} fallback={plainList} />
+        <SearchJobsPaged key={`${rankedQuery}|${rankedLocation}`} query={rankedQuery} location={rankedLocation} onOpenJobLink={onOpenJobLink} fallback={plainList} />
       ) : plainList}
-      {seeAll ? <p className="mt-4 text-g-body"><Link href={seeAll} className={TEXT_LINK}>See all jobs for “{state.query.trim()}”</Link></p> : null}
+      {seeAll ? <p className="mt-4 text-g-body"><Link href={seeAll} className={TEXT_LINK}>See all jobs for “{namedLabel}”</Link></p> : null}
     </section>
   );
 }

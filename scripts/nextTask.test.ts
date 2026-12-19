@@ -1861,8 +1861,16 @@ describe("PICKER-owns-scope: the scope check", () => {
   });
 
   it("fails open when it cannot run at all, and says so", () => {
-    // Outside a pull request the queue gate stands aside, so this tests scope-check's own fail-open on any branch.
-    const run = spawnSync(process.execPath, ["scripts/scope-check.mjs", "no-such-task"], { encoding: "utf8", cwd: root, env: { ...process.env, GITHUB_EVENT_NAME: "push" } });
+    // Outside a pull request every gate in scope-check stands aside, so this tests scope-check's own fail-open on any
+    // branch. GITHUB_EVENT_PATH must be cleared with GITHUB_EVENT_NAME: the spawn inherits the real CI event file, and
+    // test-integrity reads the pull-request body from it and judges the pull request under test before scope-check
+    // reaches its fail-open path (PROCESS-nextTask-failopen, 19 Dec 2026 - it failed on #3589, #3663, #3664 and passed
+    // on #3658, #3659, #3665, #3668). Clearing it keeps this case deterministic locally and in CI.
+    const run = spawnSync(process.execPath, ["scripts/scope-check.mjs", "no-such-task"], {
+      encoding: "utf8",
+      cwd: root,
+      env: { ...process.env, GITHUB_EVENT_NAME: "push", GITHUB_EVENT_PATH: "", GITHUB_HEAD_REF: "", GITHUB_BASE_REF: "" },
+    });
     expect(run.status).toBe(0);
     expect(`${run.stdout}${run.stderr}`).toContain("could not run");
   });

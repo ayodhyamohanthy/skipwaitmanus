@@ -1,0 +1,325 @@
+{
+  "region": "INTL",
+  "currency": "USD",
+  "priceNote": null,
+  "free": {
+    "openRequests": 3,
+    "creditsPerMonth": 3
+  },
+  "plans": [
+    {
+      "id": "keep_warm",
+      "tier": "keep_warm",
+      "level": 1,
+      "label": "Keep warm",
+      "levelLabel": null,
+      "displayName": "Keep warm",
+      "openRequests": 5,
+      "creditsPerMonth": 4,
+      "carryover": 1,
+      "humanTime": {
+        "writtenReviews": 0,
+        "liveSessions": 0,
+        "hours": 0
+      },
+      "humanTimeOffered": true,
+      "byApplication": false,
+      "recommended": false,
+      "terms": [
+        {
+          "interval": "yearly",
+          "days": null,
+          "amount": 2900,
+          "available": false,
+          "autoExtend": []
+        }
+      ]
+    },
+    {
+      "id": "start",
+      "tier": "start",
+      "level": 1,
+      "label": "Start",
+      "levelLabel": null,
+      "displayName": "Start",
+      "openRequests": 8,
+      "creditsPerMonth": 10,
+      "carryover": 1,
+      "humanTime": {
+        "writtenReviews": 0,
+        "liveSessions": 0,
+        "hours": 0
+      },
+      "humanTimeOffered": true,
+      "byApplication": false,
+      "recommended": false,
+      "terms": [
+        {
+          "interval": "30d",
+          "days": 30,
+          "amount": 800,
+          "available": false,
+          "autoExtend": []
+        },
+        {
+          "interval": "90d",
+          "days": 90,
+          "amount": 1900,
+          "available": false,
+          "autoExtend": []
+        }
+      ]
+    },
+    {
+      "id": "momentum",
+      "tier": "momentum",
+      "level": 1,
+      "label": "Momentum",
+      "levelLabel": null,
+      "displayName": "Momentum",
+      "openRequests": 15,
+      "creditsPerMonth": 36,
+      "carryover": 3,
+      "humanTime": {
+        "writtenReviews": 0,
+        "liveSessions": 0,
+        "hours": 0
+      },
+      "humanTimeOffered": true,
+      "byApplication": false,
+      "recommended": true,
+      "terms": [
+        {
+          "interval": "30d",
+          "days": 30,
+          "amount": 2400,
+          "available": false,
+          "autoExtend": []
+        },
+        {
+          "interval": "90d",
+          "days": 90,
+          "amount": 5900,
+          "available": false,
+          "autoExtend": []
+        }
+      ]
+    },
+    {
+      "id": "land_focus",
+      "tier": "land",
+      "level": 1,
+      "label": "Land",
+      "levelLabel": "Focus",
+      "displayName": "Land Focus",
+      "openRequests": 30,
+      "creditsPerMonth": 120,
+      "carryover": "subscribed",
+      "humanTime": {
+        "writtenReviews": 1,
+        "liveSessions": 0,
+        "hours": 0
+      },
+      "humanTimeOffered": false,
+      "byApplication": false,
+      "recommended": false,
+      "terms": [
+        {
+          "interval": "30d",
+          "days": 30,
+          "amount": 10000,
+          "available": false,
+          "autoExtend": []
+        },
+        {
+          "interval": "90d",
+          "days": 90,
+          "amount": 24900,
+          "available": false,
+          "autoExtend": []
+        }
+      ]
+    },
+    {
+      "id": "land_sprint",
+      "tier": "land",
+      "level": 2,
+      "label": "Land",
+      "levelLabel": "Sprint",
+      "displayName": "Land Sprint",
+      "openRequests": 50,
+      "creditsPerMonth": 300,
+      "carryover": "subscribed",
+      "humanTime": {
+        "writtenReviews": 1,
+        "liveSessions": 1,
+        "hours": 0
+      },
+      "humanTimeOffered": false,
+      "byApplication": false,
+      "recommended": false,
+      "terms": [
+        {
+          "interval": "30d",
+          "days": 30,
+          "amount": 20000,
+          "available": false,
+          "autoExtend": []
+        },
+        {
+          "interval": "90d",
+          "days": 90,
+          "amount": 49900,
+          "available": false,
+          "autoExtend": []
+        }
+      ]
+    },
+    {
+      "id": "land_concierge",
+      "tier": "land",
+      "level": 3,
+      "label": "Land",
+      "levelLabel": "Concierge",
+      "displayName": "Land Concierge",
+      "openRequests": 75,
+      "creditsPerMonth": 1000,
+      "carryover": "subscribed",
+      "humanTime": {
+        "writtenReviews": 0,
+        "liveSessions": 0,
+        "hours": 6
+      },
+      "humanTimeOffered": true,
+      "byApplication": true,
+      "recommended": false,
+      "terms": [
+        {
+          "interval": "30d",
+          "days": 30,
+          "amount": 75000,
+          "available": false,
+          "autoExtend": []
+        },
+        {
+          "interval": "90d",
+          "days": 90,
+          "amount": 199000,
+          "available": false,
+          "autoExtend": []
+        }
+      ]
+    }
+  ],
+  "packs": [
+    {
+      "id": "pack_5",
+      "credits": 5,
+      "amount": 500,
+      "available": false,
+      "firstPack": true,
+      "recommended": false
+    },
+    {
+      "id": "pack_25",
+      "credits": 25,
+      "amount": 2200,
+      "available": false,
+      "firstPack": false,
+      "recommended": true
+    },
+    {
+      "id": "pack_60",
+      "credits": 60,
+      "amount": 4800,
+      "available": false,
+      "firstPack": false,
+      "recommended": false
+    },
+    {
+      "id": "pack_150",
+      "credits": 150,
+      "amount": 10500,
+      "available": false,
+      "firstPack": false,
+      "recommended": false
+    }
+  ],
+  "sessions": [
+    {
+      "id": "written_review",
+      "label": "Written expert review",
+      "detail": "Returned within 48 hours",
+      "amount": 4900,
+      "available": false
+    },
+    {
+      "id": "live_session",
+      "label": "Live 45-minute session",
+      "detail": "Mock interview or search strategy",
+      "amount": 9900,
+      "available": false
+    }
+  ],
+  "creditCosts": [
+    {
+      "id": "ask_rewrite",
+      "label": "Ask rewrite",
+      "credits": 1
+    },
+    {
+      "id": "profile_check",
+      "label": "Profile check",
+      "credits": 1
+    },
+    {
+      "id": "thank_you_pack",
+      "label": "Thank-you pack",
+      "credits": 1
+    },
+    {
+      "id": "ask_one_pager",
+      "label": "Ask One-Pager",
+      "credits": 2
+    },
+    {
+      "id": "extra_open_ask",
+      "label": "Extra open ask for 30 days",
+      "credits": 2
+    },
+    {
+      "id": "company_research",
+      "label": "Company research",
+      "credits": 3
+    },
+    {
+      "id": "resume_overhaul",
+      "label": "Resume overhaul",
+      "credits": 3
+    },
+    {
+      "id": "offer_comparison",
+      "label": "Offer comparison",
+      "credits": 3
+    },
+    {
+      "id": "interview_dossier",
+      "label": "Interview dossier",
+      "credits": 4
+    },
+    {
+      "id": "mock_interview",
+      "label": "AI mock interview",
+      "credits": 5
+    },
+    {
+      "id": "salary_coach",
+      "label": "Salary coach",
+      "credits": 5
+    }
+  ],
+  "fairness": {
+    "maxOpenAsksPerCompany": 2,
+    "planVisibleToReferrers": false
+  }
+}
