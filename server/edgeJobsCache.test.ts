@@ -102,4 +102,18 @@ describe("edge cache for the default jobs first page", () => {
     }
     expect(fetchSpy).toHaveBeenCalledTimes(3);
   });
+
+  it("rewrites only a redirect whose parsed origin is the API origin, never a lookalike host", async () => {
+    const cache = memoryCache();
+    vi.stubGlobal("caches", { default: cache });
+    fetchSpy.mockImplementationOnce(async () => new Response(null, { status: 302, headers: { location: "https://api.example/next?x=1" } }));
+    const { value } = context("https://skipwait.me/api/jobs/results", { cache });
+    const rewritten = await onRequest(value as never);
+    expect(rewritten.headers.get("location")).toBe("https://skipwait.me/next?x=1");
+
+    fetchSpy.mockImplementationOnce(async () => new Response(null, { status: 302, headers: { location: "https://api.example.evil.test/next" } }));
+    const { value: lookalike } = context("https://skipwait.me/api/jobs/results", { cache });
+    const kept = await onRequest(lookalike as never);
+    expect(kept.headers.get("location")).toBe("https://api.example.evil.test/next");
+  });
 });

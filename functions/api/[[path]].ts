@@ -70,8 +70,16 @@ export const onRequest: PagesFunction<{ API_ORIGIN?: string; CF_PAGES_COMMIT_SHA
     responseHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
     responseHeaders.set("Content-Security-Policy-Report-Only", "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'");
     const location = responseHeaders.get("location");
-    if (location && location.startsWith(apiOrigin)) {
-      responseHeaders.set("location", location.replace(apiOrigin, url.origin));
+    if (location) {
+      try {
+        const redirect = new URL(location);
+        // Compare the parsed origin, never a string prefix: a lookalike host must not be rewritten.
+        if (redirect.origin === new URL(apiOrigin).origin) {
+          responseHeaders.set("location", `${url.origin}${redirect.pathname}${redirect.search}${redirect.hash}`);
+        }
+      } catch {
+        // A relative or malformed Location is left as the upstream sent it.
+      }
     }
     return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
   };
