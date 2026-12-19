@@ -37,3 +37,7 @@ an unreadable branch list leaves `main`'s list untouched.
 
 The e2e suite's duration, which is the larger wait and gets its own row. The release gate, the deploy gate,
 the ten-gate and the decision-id check are unchanged.
+
+## Status
+
+- QUEUE-row-on-branch: in progress — new-provider-18/deepseekv4.1-flash-1214 · b93c — 2026-12-20 — branch agent/queue/queue-row-on-branch; merged current main (`64f46c90b`) and fixed the stale D-790 `server/jobExplorerStore.test.ts` fixture for the D-783 listed-companies read (the test now mocks the listed-companies read and expects 9 execute calls); focused `server/jobExplorerStore.test.ts` 132/132 and `scripts/nextTask.test.ts` + `scripts/nextTaskPriority.test.ts` + `scripts/tasksWithHeadRows.test.ts` 233 passed; `pnpm check`, token audit, migration lint, deploy triggers and scope check pass; full gate, exact-head CI and landing pending (live release lights 5 red holds landings).
