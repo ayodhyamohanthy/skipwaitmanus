@@ -20,13 +20,14 @@
 // 4 WAIT, 5 NOTHING TO PICK (both only for an unnamed preview: a named session gets the CEO review
 // instead, PICKER-never-idle), 6 requested task NOT ELIGIBLE (nothing claimed).
 //
-// It reads the task list from origin/main, never a local copy, and never
-// switches branches or touches the working tree. It does read the local clone
+// Only origin/main can authorize work. A local copy can suggest read-only checks.
+// The picker never switches branches or edits the working tree. It reads the local clone
 // to report work that origin cannot see (D-085). NEXT_TASK_LIST_REF=<ref> reads
 // the list from another ref; it exists only to test the picker itself.
 import { loadTrustedProvenance, markerReferences, parseProvenanceLog, PROVENANCE_LOG_FORMAT, resolveTaskProvenance, routeIdentity } from "./modelProvenance.mjs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -42,7 +43,7 @@ import { MODEL_ROUTES_ENFORCED } from "./sessionPolicy.mjs";
 import { classifyTier, tierReasonPaths } from "./tierClassifyCore.mjs";
 import { classifyLocal } from "./branchHygieneCore.mjs";
 import { ROADMAP_VERSIONS, laterRowsOf } from "./nextTaskPriority.mjs";
-import { neverIdle } from "./nextTaskStandIn.mjs";
+import { localReview, neverIdle } from "./nextTaskStandIn.mjs";
 
 // Cloud sandboxes reach GitHub only through HTTPS_PROXY, which Node's fetch
 // ignores unless NODE_USE_ENV_PROXY=1 (Node >= 22.21); without it the CI read
@@ -119,8 +120,8 @@ const fail = (message, code = 1) => {
 
 /**
  * PICKER-single-flight (D-324, D-321 (11)), amended by PICKER-run-queue (D-470 (3)(b), (3)(c)):
- * one picker run at a time per clone, and a second run waits its turn inside the command (oldest
- * first, with zero Git or GitHub reads while waiting) instead of answering WAIT (exit 4).
+ * One scan per clone. Ordinary claims get local work while busy. Other runs queue oldest
+ * first, with zero Git or GitHub reads while waiting.
  * A live holder older than RUN_LOCK_HUNG_MS (15 minutes) is taken over as hung, and releaseRunLock
  * removes the lock file only when it still names this process's pid.
  */
@@ -267,6 +268,7 @@ export function waitForRunTurn(commonDir, {
   now = () => Date.now(),
   sleep = sleepSync,
   log = console.log,
+  yieldIfBusy = false,
   maxWaitMs = RUN_QUEUE_MAX_MS,
   pollMs = RUN_QUEUE_POLL_MS,
   ownerPid = process.pid,
@@ -313,6 +315,9 @@ export function waitForRunTurn(commonDir, {
         }
       }
 
+      // A general claim can do local work immediately. Never join or jump the FIFO
+      // queue, probe a second time, or start another remote scan on a busy clone.
+      if (yieldIfBusy) return { acquired: false, busy: true };
       if (!queued) {
         mkdirSync(queueDir, { recursive: true });
         writeFileSync(entryPath, "");
@@ -1398,6 +1403,23 @@ function keepClaim(pick, who, branches, provenanceBody) {
   return true;
 }
 
+// Concurrent restorations can publish the very same task twice (e.g. #3740 and #3741).
+// Keep the first position in memory. Any difference, even a status change, must reach
+// the strict validator below. Neither the registry on disk nor the CI validator changes.
+function distinctQueueRows(tasks) {
+  const first = new Map();
+  return tasks.filter(row => {
+    if (!row?.id) return true;
+    if (!first.has(row.id)) {
+      first.set(row.id, row);
+      return true;
+    }
+    if (!isDeepStrictEqual(first.get(row.id), row)) return true;
+    console.error(`next-task: ignoring an identical copy of ${row.id} on ${LIST_REF}. Check for an existing cleanup PR before opening one.`);
+    return false;
+  });
+}
+
 async function state({ withRelease = false } = {}) {
   const refreshedRefs = refreshAuthoritativeRefs();
   const listCommit = tryGit("rev-parse", "--verify", `${LIST_REF}^{commit}`);
@@ -1412,6 +1434,7 @@ async function state({ withRelease = false } = {}) {
   if (registerRaw === null) fail(`${REGISTER} is missing on ${LIST_REF}; the picker cannot tell which decision is newest`);
   let register;
   try { register = parseDecisionRegister(registerRaw); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
+  if (Array.isArray(doc?.tasks)) doc.tasks = distinctQueueRows(doc.tasks);
   const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
   if (errors.length) fail(`${LIST} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
   // PICKER-priority (D-509): the roadmap's v1.1 and v2 tables name the later rows (P3). It is read with the list, from
@@ -1600,6 +1623,20 @@ function autoSyncSetup() {
   if (lines) console.log(`AUTO-PUSH (D-375): ${lines.split("\n").join("\n  ")}\n`);
 }
 
+// A request for a specific task or an operational command must keep its own result.
+const generalClaim = args => Boolean(args.claim && !args.task && !args.status && !args.autoLand &&
+  !args.verdict && !args.fixed && !args.landed && !args.report && !args.heartbeat);
+
+function giveLocalReview(args, reason) {
+  let tasks;
+  try { tasks = JSON.parse(readFileSync(LIST, "utf8")).tasks; }
+  catch { /* A missing local list cannot authorize any work on a branch. */ }
+  // This review creates no session record or new claim.
+  const loop = loopSessionName({ requested: args.claim, newSession: args.newSession, env: process.env[LOOP_SESSION_ENV] });
+  const seed = loop?.name ?? sessionName(args.claim, randomBytes(2).toString("hex"));
+  console.log(localReview(seed, reason, tasks, avoidSetOf(args.avoid)));
+}
+
 async function main() {
   if (LIST_REF.startsWith("origin/") && LIST_REF !== "origin/main" && !LIST_REF.startsWith("origin/agent/")) {
     const branch = LIST_REF.slice(7);
@@ -1609,16 +1646,21 @@ async function main() {
   }
   const args = argsOf(process.argv.slice(2));
   // PICKER-single-flight: one run per clone, taken before any Git or GitHub read and released on
-  // every exit path below, so a second run waits instead of starving the first (D-324). The two
+  // every exit path below, so no second scan can starve the first (D-324). The two
   // short marker writes are exempt: blocking a --heartbeat behind a long scan would let the very
   // claim it protects decay (D-085), and neither one does the expensive reads.
   const lightMarker = Boolean(args.report || args.heartbeat);
   if (!lightMarker) {
     // PICKER-common-dir-lock + PICKER-run-queue (D-470 (3)(b)): one lock per Git common directory;
-    // a second run waits its turn inside the command with zero Git/GitHub reads instead of exiting 4.
+    // general claims get local work under contention. Other operations retain FIFO order.
     const commonDir = commonDirOf();
-    const turn = waitForRunTurn(commonDir);
+    const turn = waitForRunTurn(commonDir, { yieldIfBusy: generalClaim(args) });
     if (!turn.acquired) {
+      if (generalClaim(args)) {
+        return giveLocalReview(args, turn.unreadableLegacy
+          ? `An older picker lock is unreadable or malformed (${turn.unreadableLegacy.file}). Leave it intact for inspection.`
+          : "Another picker has the turn on this clone.");
+      }
       if (turn.unreadableLegacy) {
         console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${turn.unreadableLegacy.file} is unreadable or malformed, so it is treated as live); if no picker is running in that worktree, a person removes that file and reruns. Nothing was picked.\n`);
       } else {
@@ -1787,12 +1829,16 @@ async function runCommand(args) {
     const avoid = avoidSetOf(args.avoid);
     const provenance = { ...loadTrustedProvenance(tryGit), git: tryGit, routeId: args.provenance };
     // PICKER-claim-task (D-353 (2)): --task restricts the pick to that one task.
-    // PICKER-never-idle (owner, Dec 13 2026: "no matter what no waiting"): a WAIT or NOTHING TO PICK becomes the CEO
-    // review for a named session, with the hold it would have waited on attached (scripts/nextTaskStandIn.mjs).
-    const pick = neverIdle(
-      pickNextTask({ provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, release, now, claimant: who, avoid, register, later, ...(args.task ? { only: args.task } : {}) }),
-      { claimant: who, only: args.task },
-    );
+    // Supply the same snapshot to the stand-in so it can select real work before a review.
+    const session = { claimant: who, only: args.task };
+    const input = {
+      provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks,
+      prCi, prFacts, prBehind, reports, release, now, avoid, register, later, ...session,
+    };
+    const pick = neverIdle(pickNextTask(input), input);
+    if (pick.deferredLandings) {
+      console.log(`Deferred landing of ${pick.deferredLandings.join(", ")} because ${pick.landingHold}. Keep your existing claims and retry after this task.`);
+    }
     if (args.provenance) pick.provenanceRoute = args.provenance;
     // D-085: every agent starts from the same picture — the priorities top down, green or not (in summary, D-358).
     const board = statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now, register, later });
@@ -1864,6 +1910,7 @@ async function runCommand(args) {
     }
     console.error(`next-task: another agent pushed first (attempt ${attempt}); picking again`);
   }
+  if (generalClaim(args)) return giveLocalReview(args, "Six picks changed before a claim could be confirmed.");
   fail("six claims in a row were taken by other agents; run again in a minute");
 }
 
