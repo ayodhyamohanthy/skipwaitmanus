@@ -6,7 +6,7 @@
 | Lane / branch | `agent-mcp-llms-truth` / `agent/queue/agent-mcp-llms-truth` |
 | Depends on | none (shares `client/public/llms.txt` with the todo agent rows `AGENT-ACT-data-export` / `AGENT-ACT-job-alerts`; whoever lands second merges current main and keeps both changes, D-309/D-314) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-443, D-153, D-178, D-444) |
-| Checked | main `187afcc59`, live web `c4fc4ce79` / API `367d3d4c1`, D-778 |
+| Checked | main `187afcc59`, live web `c4fc4ce79` / API `367d3d4c1`, D-780 |
 
 ## Why
 
@@ -145,4 +145,4 @@ legal-text change. The scope changes are response metadata only: OAuth still iss
 
 ## Status
 
-- AGENT-mcp-llms-truth: todo — registered by CEO review (D-778), 2026-12-20.
+- AGENT-mcp-llms-truth: todo — registered by CEO review (D-780), 2026-12-20.
