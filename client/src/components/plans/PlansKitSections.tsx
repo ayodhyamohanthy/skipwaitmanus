@@ -6,12 +6,12 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { ArrowRight, Check, Clock3, Crown, LoaderCircle, Pause } from "lucide-react";
+import { ArrowRight, Check, Clock3, Crown, Pause } from "lucide-react";
 import { z } from "zod";
 import type { PlanCatalogResponse } from "@shared/billingCatalog";
 import type { CatalogCurrency } from "@shared/planCatalog";
 import { CREDIT_RULE_SHORT } from "@shared/moneyCopy";
-import { Button } from "@/components/kit/button";
+import { GoalButton } from "@/components/goal/GoalButton";
 import { useAuth } from "@/_core/auth";
 import { openChargebeeCheckout } from "@/lib/chargebeeCheckout";
 import { plansCatalogKeys } from "./plansCatalogApi";
@@ -99,23 +99,25 @@ export function useKitCheckout(input: { role: Role; currency: CatalogCurrency; i
   };
 }
 
+const CARD_GRID = "mt-4 grid gap-4 gdesk:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]";
+
 /** Credit packs for the catalog's currency; prices and availability are the server's answers. */
 export function PacksSection({ catalog, checkout }: { catalog: PlanCatalogResponse; checkout: KitCheckout }) {
   const packs = catalogPackCards(catalog);
   if (packs.length === 0) return null;
-  return <section className="plans-section" id="packs" aria-label="Credit packs">
-    <span className="eyebrow">CREDIT PACKS</span>
-    <h2>Add credits that never expire<span className="brand-dot">.</span></h2>
-    <p className="plan-grid-note">Pay once per pack. Each ask a verified employee can see uses 1 credit; {CREDIT_RULE_SHORT}.</p>
-    <div className="plan-grid">
+  return <section className="mt-8 gdesk:mt-12" id="packs" aria-label="Credit packs">
+    <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">CREDIT PACKS</p>
+    <h2 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-g-ink gdesk:text-[28px]">Add credits that never expire.</h2>
+    <p className="mt-2 max-w-[720px] text-[14px] leading-5 text-g-ink-2">Pay once per pack. Each referral request a verified employee can see uses 1 credit; {CREDIT_RULE_SHORT}.</p>
+    <div className={CARD_GRID}>
       {packs.map(pack => {
         const key = `pack:${pack.id}`;
-        return <article key={pack.id} className={`plan-card ${pack.recommended ? "featured" : ""}`}>
-          {pack.recommended ? <span className="plan-flag"><Crown />Best value</span> : null}
-          <h3>{pack.credits} credits</h3>
-          <div className="plan-price"><strong>{pack.price}</strong><span>one time</span></div>
-          <ul><li><Check />{pack.credits} private asks a verified employee can see</li><li><Check />Credits never expire</li></ul>
-          <PackBuy pack={pack} itemKey={key} checkout={checkout} />
+        return <article key={pack.id} data-featured={pack.recommended ? "true" : undefined} className={`flex flex-col rounded-2xl bg-g-surface p-4 gdesk:p-6 ${pack.recommended ? "border-2 border-g-ink" : "border border-g-hairline"}`}>
+          {pack.recommended ? <span className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-g-ink px-2.5 py-0.5 text-g-badge font-semibold text-g-surface"><Crown aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.75} />Best value</span> : null}
+          <h3 className="text-[20px] font-semibold leading-tight text-g-ink">{pack.credits} credits</h3>
+          <div className="mt-3 flex items-baseline gap-2"><strong className="text-[32px] font-semibold leading-none tracking-[-0.02em] text-g-ink">{pack.price}</strong><span className="text-g-badge text-g-ink-3">one time</span></div>
+          <ul className="mt-4 flex-1 space-y-1.5 border-t border-g-hairline pt-4"><li className="flex items-start gap-2 text-g-meta text-g-ink-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-g-ink" strokeWidth={1.75} />{pack.credits} private referral requests a verified employee can see</li><li className="flex items-start gap-2 text-g-meta text-g-ink-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-g-ink" strokeWidth={1.75} />Credits never expire</li></ul>
+          <div className="mt-auto pt-5"><PackBuy pack={pack} itemKey={key} checkout={checkout} /></div>
         </article>;
       })}
     </div>
@@ -124,12 +126,18 @@ export function PacksSection({ catalog, checkout }: { catalog: PlanCatalogRespon
 
 function PackBuy({ pack, itemKey, checkout }: { pack: PackCardCopy; itemKey: string; checkout: KitCheckout }) {
   const unavailable = checkout.unavailable.has(itemKey);
+  const blocked = !pack.available || unavailable;
+  const buying = checkout.buying === itemKey;
+  const busyElsewhere = checkout.buying !== null && !buying;
   return <div className="grid gap-2">
-    <Button className="brand-button w-full" disabled={!pack.available || unavailable || checkout.buying !== null} onClick={() => void checkout.buyPack(pack)}>
-      {checkout.buying === itemKey ? <LoaderCircle className="animate-spin" /> : null}
-      {unavailable || !pack.available ? "Not on sale yet" : checkout.buying === itemKey ? "Opening secure checkout…" : pack.firstPack ? "Start with this pack" : "Buy pack"}
-    </Button>
-    {checkout.failure?.key === itemKey ? <p role="alert" className="text-xs leading-5 text-destructive">{checkout.failure.message}</p> : null}
+    <GoalButton
+      variant="outline"
+      className="w-full"
+      busy={buying}
+      disabledReason={blocked ? "Not on sale yet." : busyElsewhere ? "Another checkout is already opening." : undefined}
+      onClick={() => void checkout.buyPack(pack)}
+    >{blocked ? "Not on sale yet" : buying ? "Opening secure checkout…" : pack.firstPack ? "Start with this pack" : "Buy pack"}</GoalButton>
+    {checkout.failure?.key === itemKey ? <p role="alert" className="text-g-meta text-destructive">{checkout.failure.message}</p> : null}
   </div>;
 }
 
@@ -138,33 +146,37 @@ export function PassesSection({ catalog, activePlan, checkout }: { catalog: Plan
   const [term, setTerm] = useState<PassTerm>("30d");
   const cards = catalogPassCards(catalog, term, activePlan);
   if (cards.length === 0 || !cards.some(card => card.available)) return null;
-  return <section className="plans-section" aria-label="Passes and yearly plans">
-    <span className="eyebrow">PASSES &amp; YEARLY</span>
-    <div className="page-heading"><div>
-      <h2>More help, for exactly as long as you need<span className="brand-dot">.</span></h2>
-      <p>Every pass is paid once and never renews by itself. You can switch or level up anytime; a pass simply ends when its days are over.</p>
+  return <section className="mt-8 gdesk:mt-12" aria-label="Passes and yearly plans">
+    <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">PASSES &amp; YEARLY</p>
+    <div className="mt-2 flex flex-col gap-4 min-[900px]:flex-row min-[900px]:items-end min-[900px]:justify-between">
+      <div className="min-w-0">
+        <h2 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-g-ink gdesk:text-[28px]">More help, for exactly as long as you need.</h2>
+        <p className="mt-2 max-w-[720px] text-[14px] leading-5 text-g-ink-2">Every pass is paid once and never renews by itself. You can switch or level up anytime; a pass simply ends when its days are over.</p>
+      </div>
+      <div role="group" aria-label="Pass length" className="inline-flex w-fit shrink-0 items-center rounded-[10px] border border-g-control-edge bg-g-surface p-1">
+        {(["30d", "90d"] as const).map(value => <button key={value} type="button" aria-pressed={term === value} onClick={() => setTerm(value)} className={`h-9 rounded-[8px] px-3 text-g-label font-semibold transition-colors max-gdesk:h-10 ${term === value ? "bg-g-ink text-g-surface" : "text-g-ink-2 hover:text-g-ink"}`}>{value === "30d" ? "30 days" : "90 days"}</button>)}
+      </div>
     </div>
-    <div role="group" aria-label="Pass length" className="heading-aside">
-      <Button variant={term === "30d" ? "default" : "outline"} size="sm" aria-pressed={term === "30d"} onClick={() => setTerm("30d")}>30 days</Button>
-      <Button variant={term === "90d" ? "default" : "outline"} size="sm" aria-pressed={term === "90d"} onClick={() => setTerm("90d")}>90 days</Button>
-    </div></div>
-    <div className="plan-grid">
+    <div className={CARD_GRID}>
       {cards.map(card => {
         const key = `plan:${card.id}:${card.interval}`;
         const isActive = activePlan !== null && card.id === activePlan.id;
-        return <article key={`${card.id}-${card.interval}`} className={`plan-card ${isActive || card.recommended ? "featured" : ""}`}>
-          {isActive ? <span className="plan-flag"><Crown />Your plan</span> : card.recommended ? <span className="plan-flag">Popular</span> : null}
-          <h3>{card.displayName}</h3>
-          <p className="plan-tag">{card.tagline}</p>
-          <div className="plan-price"><strong>{card.price}</strong><span>{card.per}</span></div>
-          <ul>{card.features.map(feature => <li key={feature}><Check />{feature}</li>)}</ul>
-          {card.byApplication
-            ? <Button asChild variant="outline" className="brand-button w-full"><Link href="/support">Request application<ArrowRight /></Link></Button>
-            : isActive
-              ? <p role="status" className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-[18px] border-2 border-foreground px-5 text-sm font-semibold"><Check className="size-4 text-primary" />Your current plan</p>
-              : !card.buyable
-                ? <p role="status" className="plan-grid-note">Included in your current plan.</p>
-                : <PassBuy card={card} itemKey={key} checkout={checkout} />}
+        const featured = isActive || card.recommended;
+        return <article key={`${card.id}-${card.interval}`} data-featured={featured ? "true" : undefined} className={`flex flex-col rounded-2xl bg-g-surface p-4 gdesk:p-6 ${featured ? "border-2 border-g-ink" : "border border-g-hairline"}`}>
+          {isActive ? <span className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-g-ink px-2.5 py-0.5 text-g-badge font-semibold text-g-surface"><Crown aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.75} />Your plan</span> : card.recommended ? <span className="mb-2 inline-flex w-fit items-center rounded-full border border-g-hairline bg-g-surface-sunken px-2.5 py-0.5 text-g-badge font-semibold text-g-ink">Popular</span> : null}
+          <h3 className="text-[20px] font-semibold leading-tight text-g-ink">{card.displayName}</h3>
+          <p className="mt-1 text-g-meta text-g-ink-2">{card.tagline}</p>
+          <div className="mt-3 flex items-baseline gap-2"><strong className="text-[32px] font-semibold leading-none tracking-[-0.02em] text-g-ink">{card.price}</strong><span className="text-g-badge text-g-ink-3">{card.per}</span></div>
+          <ul className="mt-4 flex-1 space-y-1.5 border-t border-g-hairline pt-4">{card.features.map(feature => <li key={feature} className="flex items-start gap-2 text-g-meta text-g-ink-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-g-ink" strokeWidth={1.75} />{feature}</li>)}</ul>
+          <div className="mt-auto pt-5">
+            {card.byApplication
+              ? <GoalButton asChild variant="outline" className="w-full"><Link href="/support">Request application<ArrowRight aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} /></Link></GoalButton>
+              : isActive
+                ? <p role="status" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-g-control border border-g-ink bg-g-surface px-4 text-g-label font-semibold text-g-ink"><Check aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />Your current plan</p>
+                : !card.buyable
+                  ? <p role="status" className="text-g-meta text-g-ink-2">Included in your current plan.</p>
+                  : <PassBuy card={card} itemKey={key} checkout={checkout} />}
+          </div>
         </article>;
       })}
     </div>
@@ -173,12 +185,18 @@ export function PassesSection({ catalog, activePlan, checkout }: { catalog: Plan
 
 function PassBuy({ card, itemKey, checkout }: { card: PassCardCopy; itemKey: string; checkout: KitCheckout }) {
   const unavailable = checkout.unavailable.has(itemKey);
+  const blocked = !card.available || unavailable;
+  const buying = checkout.buying === itemKey;
+  const busyElsewhere = checkout.buying !== null && !buying;
   return <div className="grid gap-2">
-    <Button className="brand-button w-full" disabled={!card.available || unavailable || checkout.buying !== null} onClick={() => void checkout.buyPass(card)}>
-      {checkout.buying === itemKey ? <LoaderCircle className="animate-spin" /> : null}
-      {unavailable || !card.available ? "Not on sale yet" : checkout.buying === itemKey ? "Opening secure checkout…" : `Get ${card.displayName}`}
-    </Button>
-    {checkout.failure?.key === itemKey ? <p role="alert" className="text-xs leading-5 text-destructive">{checkout.failure.message}</p> : null}
+    <GoalButton
+      variant="outline"
+      className="w-full"
+      busy={buying}
+      disabledReason={blocked ? "Not on sale yet." : busyElsewhere ? "Another checkout is already opening." : undefined}
+      onClick={() => void checkout.buyPass(card)}
+    >{blocked ? "Not on sale yet" : buying ? "Opening secure checkout…" : `Get ${card.displayName}`}</GoalButton>
+    {checkout.failure?.key === itemKey ? <p role="alert" className="text-g-meta text-destructive">{checkout.failure.message}</p> : null}
   </div>;
 }
 
@@ -198,12 +216,12 @@ const mineAskSchema = z.object({
 type CoverageRow = { key: string; name: string; mark: string; state: "visible" | "waiting" | "held" };
 
 const COVERAGE_COPY: Record<CoverageRow["state"], string> = {
-  visible: "A verified employee can see this ask.",
+  visible: "A verified employee can see this referral request.",
   waiting: "Waits at no cost until a verified employee is available.",
   held: "On hold until you add a credit.",
 };
 
-const rowIcon = (state: CoverageRow["state"]) => state === "visible" ? <Check /> : state === "held" ? <Pause /> : <Clock3 />;
+const rowIcon = (state: CoverageRow["state"]) => state === "visible" ? <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-g-ink" strokeWidth={1.75} /> : state === "held" ? <Pause aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-g-ink-2" strokeWidth={1.75} /> : <Clock3 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-g-ink-3" strokeWidth={1.75} />;
 
 /** The server's own word on one pending request; null when it said nothing we can read (the row is left out, never guessed). */
 function coverageStateOf(ask: { waitingForCoverage?: boolean | null; queueStatus?: "available_for_review" | "waiting_for_coverage" | "held_for_credit" | null }): CoverageRow["state"] | null {
@@ -248,14 +266,16 @@ export function CoverageBlock({ isSignedIn, getToken }: { isSignedIn: boolean; g
   }
   if (rows.length === 0) return null;
 
-  return <section className="plans-section" aria-label="Where your asks stand">
-    <span className="eyebrow">COVERAGE</span>
-    <h2>Where your asks stand<span className="brand-dot">.</span></h2>
-    <ul className="grid gap-2">
-      {rows.map(row => <li key={row.key} className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-muted text-xs font-bold">{row.mark}</span>
-        <span className="min-w-0 flex-1 truncate font-semibold">{row.name}</span>
-        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">{rowIcon(row.state)}{COVERAGE_COPY[row.state]}</span>
+  return <section className="mt-8 gdesk:mt-12" aria-label="Where your referral requests stand">
+    <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">COVERAGE</p>
+    <h2 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-g-ink gdesk:text-[28px]">Where your referral requests stand.</h2>
+    <ul className="mt-3 grid gap-2">
+      {rows.map(row => <li key={row.key} className="flex items-start gap-3 rounded-g-tile border border-g-hairline bg-g-surface p-3">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-g-surface-sunken text-g-badge font-semibold text-g-ink">{row.mark}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-g-label text-g-ink">{row.name}</p>
+          <p className="mt-1 flex items-start gap-1.5 text-g-meta text-g-ink-2">{rowIcon(row.state)}<span>{COVERAGE_COPY[row.state]}</span></p>
+        </div>
       </li>)}
     </ul>
   </section>;

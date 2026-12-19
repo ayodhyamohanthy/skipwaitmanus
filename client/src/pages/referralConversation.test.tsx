@@ -74,7 +74,11 @@ const seekerApproved = { ...seekerPending, status: "approved", referrerId: 77 };
 const referrerPreview = { id: 601, title: "Product Designer", targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com", candidateName: "Asha R.", candidateMessage: "I have led two end-to-end redesigns.", status: "pending", attachments: [] };
 
 function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => handler(String(input), init)));
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    // CLARIFY-release: the pre-accept panel is on; these fixtures have no clarification.
+    if (String(input).includes("/pre-accept-question")) return ok({ state: "unavailable" });
+    return handler(String(input), init);
+  }));
 }
 const ok = (json: unknown) => ({ ok: true, json: async () => json });
 const fail = (status: number, error: string) => ({ ok: false, status, json: async () => ({ error }) });

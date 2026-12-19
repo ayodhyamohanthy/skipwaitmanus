@@ -1,4 +1,4 @@
-// Kit v4 "Upgrade moments" (UPGRADE_NUDGES.md), shown only for a limit this
+// Goal "Upgrade moments" (UPGRADE_NUDGES.md), shown only for a limit this
 // account has really hit: every open slot in use, a credit balance spent down
 // to 0, or plan credits rolling off within 7 days. Each card is derived from
 // the signed-in account's own credit summary; nothing renders when no limit applies.
@@ -20,6 +20,8 @@ export type Moment = { id: string; trigger: string; title: string; copy: string;
 
 const DAY_MS = 86_400_000;
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+const LINK_ACTION = "g-hit inline-flex min-h-9 items-center rounded-g-control border border-g-ink bg-g-surface px-3 text-g-badge font-semibold text-g-ink transition-colors hover:bg-g-surface-hover";
+const QUIET_ACTION = "g-hit inline-flex min-h-9 items-center rounded-g-control px-2 text-g-badge font-semibold text-g-ink-2 transition-colors hover:bg-g-surface-hover hover:text-g-ink";
 
 export function upgradeMoments(summary: CreditSummary, now: Date, creditsHref: string): Moment[] {
   const moments: Moment[] = [];
@@ -70,14 +72,22 @@ export function UpgradeMoments({ moments }: { moments: Moment[] }) {
   const [dismissed, setDismissed] = useState<readonly string[]>([]);
   const visible = moments.filter(moment => !dismissed.includes(moment.id));
   if (!visible.length) return null;
-  return <section className="plans-section" aria-label="Upgrade moments">
-    <span className="eyebrow">SHOWN ONLY WHEN A LIMIT IS HIT</span>
-    <h2>Upgrade moments</h2>
-    <div className="moment-grid">{visible.map(moment => <article key={moment.id} className="moment-card"><Bell /><span className="mini-ghost">{moment.trigger}</span><h3>{moment.title}</h3><p>{moment.copy}</p><div className="moment-actions">
-      {moment.cta ? <ActionLink action={moment.cta} className="mini-btn" /> : null}
-      {moment.alt === "dismiss"
-        ? <button type="button" className="mini-ghost" onClick={() => setDismissed(current => [...current, moment.id])}>{moment.id === "slots" ? "I'll wait" : "Dismiss"}</button>
-        : <ActionLink action={moment.alt} className="mini-ghost" />}
-    </div></article>)}</div>
+  return <section className="mt-8 gdesk:mt-12" aria-label="Upgrade moments">
+    <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">SHOWN ONLY WHEN A LIMIT IS HIT</p>
+    <h2 className="mt-2 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-g-ink gdesk:text-[28px]">Upgrade moments</h2>
+    <div className="mt-3 grid gap-4 gdesk:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
+      {visible.map(moment => <article key={moment.id} className="flex flex-col rounded-2xl border border-g-hairline bg-g-surface p-4 gdesk:p-5">
+        <Bell aria-hidden="true" className="size-5 shrink-0 text-g-ink" strokeWidth={1.75} />
+        <p className="mt-3 w-fit rounded-full border border-g-hairline bg-g-surface-sunken px-2.5 py-0.5 text-g-badge font-medium text-g-ink-2">{moment.trigger}</p>
+        <h3 className="mt-2 text-g-label text-g-ink">{moment.title}</h3>
+        <p className="mt-1 text-g-meta text-g-ink-2">{moment.copy}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {moment.cta ? <ActionLink action={moment.cta} className={LINK_ACTION} /> : null}
+          {moment.alt === "dismiss"
+            ? <button type="button" className={QUIET_ACTION} onClick={() => setDismissed(current => [...current, moment.id])}>{moment.id === "slots" ? "I'll wait" : "Dismiss"}</button>
+            : <ActionLink action={moment.alt} className={QUIET_ACTION} />}
+        </div>
+      </article>)}
+    </div>
   </section>;
 }

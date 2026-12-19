@@ -4,8 +4,11 @@
 import { z } from "zod";
 import { MAX_DIGEST_JOB_ITEMS } from "./seekerJobAlerts";
 
-// Both switches stay off until their own release rows flip them (D-571 (4), (9)).
-export const ALERTS_CHANNELS_ENABLED = false;
+// ALERTS-channels-release (D-571 (9), D-497): free Slack/Microsoft Teams channels are released;
+// setting ALERTS_CHANNELS_ENABLED back to false is the one-line rollback (every route answers 404
+// before body parsing or identity work and the settings section renders nothing). WhatsApp stays
+// owner-gated behind WHATSAPP_ALERTS_ENABLED = false until ALERTS-whatsapp-release.
+export const ALERTS_CHANNELS_ENABLED = true;
 export const WHATSAPP_ALERTS_ENABLED = false;
 
 export const ALERT_CHANNELS_PATH = "/api/alert-channels";

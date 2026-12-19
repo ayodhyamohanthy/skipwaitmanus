@@ -95,6 +95,20 @@ it("seeker Skippy release opens the assistant to every signed-in account and kee
   expect(workerPassthroughKeys()).toContain("SKIPPIE_SEEKER_USER_IDS");
 });
 
+// ADMIN-skippy-release (D-619, D-136, D-143, D-201, D-481): production opens read-only admin Skippy and the
+// low-risk approval cards through wrangler.jsonc `vars`. .env.example stays blank and SKIPPIE_PURCHASE_ENABLED
+// stays off (D-540); setting the switch back to false or removing it is the rollback.
+it("admin Skippy release opens read-only admin Skippy and keeps purchase and local defaults off", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^SKIPPIE_ADMIN_ENABLED=$/m);
+  expect(example).toMatch(/^SKIPPIE_PURCHASE_ENABLED=$/m);
+  const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+  const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+  expect(vars).toMatch(/"SKIPPIE_ADMIN_ENABLED"\s*:\s*"true"/);
+  expect(vars).not.toMatch(/"SKIPPIE_PURCHASE_ENABLED"/);
+  expect(workerPassthroughKeys()).toContain("SKIPPIE_ADMIN_ENABLED");
+});
+
 // QA-admin-demo-access (D-542, owner Dec 17 2026): production ships REVIEWER_ALLOW_ADMIN=true for the fixed
 // admin@reviewer.skipwait.me demo through wrangler.jsonc `vars`. The hash is derived only by the protected
 // reset from the owner's REVIEWER_ADMIN_PASSWORD secret, so without that secret the demo refuses; the local
@@ -445,6 +459,30 @@ describe("browser push config contract", () => {
   });
 });
 
+// ALERTS-channels (D-571): the WhatsApp Business Cloud API provider keys are blank server contracts
+// forwarded to the container; every one stays out of client builds and Wrangler vars until the
+// owner-gated release provisions them.
+describe("alert channels WhatsApp config contract", () => {
+  const keys = [
+    "WHATSAPP_CLOUD_API_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_WEBHOOK_VERIFY_TOKEN",
+    "WHATSAPP_ALERT_TEMPLATE_NAME", "WHATSAPP_VERIFY_TEMPLATE_NAME", "WHATSAPP_MONTHLY_MESSAGE_CAP",
+  ];
+  it("declares each WhatsApp key blank in .env.example", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    for (const key of keys) expect(example).toMatch(new RegExp(`^${key}=$`, "m"));
+  });
+  it("forwards each WhatsApp key to the API container only", () => {
+    const forwarded = workerPassthroughKeys();
+    for (const key of keys) {
+      expect(forwarded).toContain(key);
+      expect(key.startsWith("VITE_")).toBe(false);
+      for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+        expect(readFileSync(join(ROOT, file), "utf8")).not.toContain(key);
+      }
+    }
+  });
+});
+
 // REASONS-coach-provider-route (packet §4.3): coach-only private keys stay blank by default and
 // reach the API container; no coach provider config is a VITE_* key or a free-funding boolean.
 describe("reasons coach provider config contract", () => {
@@ -470,6 +508,23 @@ describe("reasons coach provider config contract", () => {
   });
 });
 
+// ATS-EMPLOYER-store (D-179/D-553): the credential vault key stays blank locally, reaches the
+// API container only, and is never a client build input or Wrangler var.
+describe("employer ATS credential vault config contract", () => {
+  it("declares the vault key blank in .env.example", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^ATS_CREDENTIALS_KEY=$/m);
+  });
+  it("forwards the vault key to the API container only", () => {
+    const key = "ATS_CREDENTIALS_KEY";
+    expect(workerPassthroughKeys()).toContain(key);
+    expect(key.startsWith("VITE_")).toBe(false);
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).not.toContain(key);
+    }
+  });
+});
+
 // FIRSTVISIT-seeker-email-steps (packet §2.4): the one email-steps switch starts off in the local example and
 // production manifest; it is forwarded to the API container so its release row can flip one reviewed value.
 describe("first-visit email steps switch stays off by default and reaches the container", () => {
@@ -480,5 +535,19 @@ describe("first-visit email steps switch stays off by default and reaches the co
     const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
     expect(vars).toMatch(/"FIRSTVISIT_EMAIL_STEPS_ENABLED"\s*:\s*"false"/);
     expect(workerPassthroughKeys()).toContain("FIRSTVISIT_EMAIL_STEPS_ENABLED");
+  });
+});
+
+// FIRSTVISIT-preference-routing-release (D-619, D-481, D-220): production turns preference-first routing on
+// through the reviewed release-time path, wrangler.jsonc `vars`; the local example stays false so a fresh
+// clone is off and setting the switch back to false is the rollback. The key reaches the API container.
+describe("preference routing release turns the switch on in production and keeps the local default off", () => {
+  it("declares the switch false locally, true in production, and forwards it to the container", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^REFERRER_PREFERENCE_ROUTING_ENABLED=false$/m);
+    const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+    const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    expect(vars).toMatch(/"REFERRER_PREFERENCE_ROUTING_ENABLED"\s*:\s*"true"/);
+    expect(workerPassthroughKeys()).toContain("REFERRER_PREFERENCE_ROUTING_ENABLED");
   });
 });

@@ -11,6 +11,7 @@ import { openAskSlotsSchema, type OpenAskSlots } from "@shared/openAskSlots";
 import { referralStatuses } from "@shared/referral";
 import { askInviteMineSchema } from "@shared/askInvites";
 import { readApiJson } from "@/lib/apiResponse";
+import { earlyOrRequest, takePrefetchedRequests } from "@/lib/requestsPrefetch";
 import { askReconfirmResponseSchema } from "@shared/askReconfirm";
 import { ASK_RECONFIRM_ERROR } from "@shared/moneyCopy";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "@shared/acceptedAskCost";
@@ -70,6 +71,8 @@ const referralRequestSchema = z.object({
   unreadMessageCount: z.coerce.number().int().min(0).catch(0),
   createdAt: z.string(),
   updatedAt: z.string(),
+  // FIRSTVISIT-inbox-alerts: latest anonymous pass time on this request; never who passed.
+  passedAt: z.string().nullish().transform(value => value ?? null),
   attachmentCount: z.coerce.number().int().min(0).catch(0),
   expiresAt: z.string().nullish(),
 });
@@ -89,10 +92,10 @@ export type MyRequestsPayload = { requests: ReferralRequest[]; hasEverAsked?: bo
 
 type TokenSource = () => Promise<string | null | undefined>;
 
-async function authedFetch(url: string, getToken: TokenSource): Promise<Response> {
+async function authedFetch(url: string, getToken: TokenSource, early: Promise<Response | null> | null = null): Promise<Response> {
   const token = await getToken();
   try {
-    return await fetch(url, { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    return await earlyOrRequest(early, () => fetch(url, { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} }));
   } catch {
     throw new Error(NETWORK_ERROR);
   }
@@ -103,7 +106,8 @@ function serverMessage(payload: Record<string, unknown>, fallback: string): stri
 }
 
 export async function fetchMyRequests(getToken: TokenSource): Promise<MyRequestsPayload> {
-  const response = await authedFetch("/api/company-referrals/mine", getToken);
+  // PERF-requests-usable (Refs #2665): the early answer index.html started at page load, taken once.
+  const response = await authedFetch("/api/company-referrals/mine", getToken, takePrefetchedRequests("mine"));
   const payload = await readApiJson<Record<string, unknown>>(response, LOAD_ERROR);
   if (!response.ok) throw new Error(serverMessage(payload, LOAD_ERROR));
   const parsed = requestListSchema.safeParse(payload);
@@ -125,7 +129,8 @@ export async function reconfirmRequest(requestId: number, getToken: TokenSource)
 
 /** OPEN-interest-inbox: strict contract parsing; an error never reads as an empty list. */
 export async function fetchOpenReferralInbox(getToken: TokenSource): Promise<OpenReferralSeekerInbox> {
-  const response = await authedFetch(OPEN_REFERRAL_SEEKER_INTERESTS_PATH, getToken);
+  // PERF-requests-usable (Refs #2665): the early answer index.html started at page load, taken once.
+  const response = await authedFetch(OPEN_REFERRAL_SEEKER_INTERESTS_PATH, getToken, takePrefetchedRequests("interests"));
   const payload = await readApiJson<Record<string, unknown>>(response, OPEN_INBOX_LOAD_ERROR);
   if (!response.ok) throw new OpenReferralApiError(typeof payload.code === "string" ? payload.code : null, serverMessage(payload, OPEN_INBOX_LOAD_ERROR));
   const parsed = openReferralSeekerInboxSchema.safeParse(payload);

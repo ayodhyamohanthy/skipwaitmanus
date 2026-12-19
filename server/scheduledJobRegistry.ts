@@ -2,6 +2,7 @@ import { runBillingReviewOutbox } from "./billingReviewOutbox";
 import { createJobCatalogSync } from "./jobSources/sync";
 import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
+import { createJobFreshnessWatchdog } from "./jobFreshnessWatchdog";
 import { createPushNotificationSweep } from "./pushNotificationSweep";
 import { createOpenReferralsSweep } from "./openToReferralsSweep";
 import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
@@ -158,6 +159,16 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createJobCatalogSync(),
+  },
+  {
+    // JOBS-freshness-watchdog (D-611): right after the catalog sync, alerts both administrator addresses
+    // when the newest open job is over 3 hours old or a source has failed 3 syncs in a row; one alert per
+    // condition per UTC day and nothing while JOB_CATALOG_ENABLED is false.
+    name: "jobs-freshness-watchdog",
+    description: "Alerts the administrators when the newest catalog job is over 3 hours old or a source has failed 3 syncs in a row; one alert per condition per UTC day",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createJobFreshnessWatchdog(),
   },
   {
     // REL-review-email-retry (D-212): resends referrer review emails left failed,

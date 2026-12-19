@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-/** D-476: activation belongs to PREP-ui-release, not the backend build. */
-export const INSIDER_PREP_NOTE_ENABLED = false;
+/** D-476: ships on after PREP-ui-release proof; setting false is the rollback. */
+export const INSIDER_PREP_NOTE_ENABLED = true;
 export const INSIDER_PREP_NOTE_PATH = "/api/company-referrals/:requestId/prep-note";
 export const INSIDER_PREP_NOTE_REMINDER = "Share general interview structure only, never confidential questions or internal docs.";
 export const INSIDER_PREP_NOTE_PROMPTS = {
