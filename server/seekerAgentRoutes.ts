@@ -64,7 +64,11 @@ import {
   agentWorkItemSchema,
   agentWorkItemUpdateSchema,
   type AgentWorkItemView,
+  agentDataExportRequestResponseSchema,
+  agentDataExportStatusResponseSchema,
+  type AgentDataExportSummary,
 } from "../shared/seekerAgents";
+import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
 import { SeekerSetupResumeError } from "./seekerSetup";
 import { PlanLimitError } from "./planGates";
@@ -336,6 +340,17 @@ export type SeekerAgentRouteDeps = {
     createItem: typeof createWorkItem;
     updateItem: typeof updateWorkItem;
     deleteItem: typeof deleteWorkItem;
+  };
+  /**
+   * D-443 (2), D-774 (AGENT-ACT-data-export): the person's own personal-data
+   * export store (`server/dataExport.ts`), always on the grant owner's user id;
+   * the 24-hour cooldown, active-key single row, 7-day availability, 10 MB cap
+   * and owner scope stay single-sourced. Optional so an older caller answers 503.
+   */
+  dataExport?: {
+    latest: (userId: number) => Promise<ExportSummary | null>;
+    request: (userId: number) => Promise<RequestExportResult>;
+    file: (userId: number, id: number) => Promise<{ data: Buffer; fileName: string } | null>;
   };
   now?: () => number;
 };
@@ -2067,6 +2082,112 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         return noStore(res).status(404).json({ error: error.message });
       }
       return profileFailure(res, error, "We could not remove this work right now. Try again in a moment.", "agent.work_item_delete", grant, itemId);
+    }
+  });
+
+  // ---- AGENT-ACT-data-export (D-443 (2), D-774): the person's own personal-data export ----
+  // Same owner-scoped store the person's /settings Privacy export calls: the 24-hour cooldown,
+  // active-key single row, 7-day availability and 10 MB cap stay single-sourced. Any live grant
+  // reads the latest status; requesting and downloading need the `send` scope. Audit detail
+  // names only the export id and status/kind — never ZIP bytes, file contents or personal data.
+  const dataExportLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const exportIdOf = (raw: string | undefined): number | null => {
+    if (!raw || !/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
+  };
+  const exportSummaryView = (row: ExportSummary): AgentDataExportSummary => ({
+    id: row.id,
+    status: row.status,
+    requestedAt: isoOf(row.requestedAt) ?? "",
+    readyAt: row.readyAt === null ? null : isoOf(row.readyAt),
+    expiresAt: row.expiresAt === null ? null : isoOf(row.expiresAt),
+    byteSize: row.byteSize,
+    fileName: row.fileName ?? null,
+  });
+
+  app.get("/api/agent/v1/data-export", dataExportLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.data_export_status");
+    if (!grant) return;
+    if (!deps.dataExport) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_status", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Data export is unavailable right now" });
+    }
+    try {
+      const latest = await deps.dataExport.latest(grant.userId);
+      const view = agentDataExportStatusResponseSchema.parse({ export: latest ? exportSummaryView(latest) : null });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_status", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_status", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not load your data export" });
+    }
+  });
+
+  app.post("/api/agent/v1/data-export", dataExportLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.data_export_request");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "denied", detail: AGENT_ERROR.dataExportScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.dataExportScope });
+    }
+    if (!deps.dataExport) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Data export is unavailable right now" });
+    }
+    try {
+      const result = await deps.dataExport.request(grant.userId);
+      if (result.kind === "cooldown") {
+        const wait = setRetryAfter(res, result.retryAfterSeconds ?? 60);
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "denied", detail: `export ${result.id} cooldown` });
+        return noStore(res).status(429).json({
+          error: "You can request one export every 24 hours. Your last one is below.",
+          retryAfterSeconds: wait,
+          id: result.id,
+        });
+      }
+      const view = agentDataExportRequestResponseSchema.parse({ id: result.id, alreadyRequested: result.kind === "active" });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "success", detail: `export ${result.id} ${result.kind}` });
+      return noStore(res).status(result.kind === "created" ? 201 : 200).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_request", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not create your export request" });
+    }
+  });
+
+  app.get("/api/agent/v1/data-export/:exportId/download", dataExportLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.data_export_download");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "denied", detail: AGENT_ERROR.dataExportScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.dataExportScope });
+    }
+    const exportId = exportIdOf(req.params.exportId);
+    if (exportId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "denied", detail: "invalid export" });
+      return noStore(res).status(400).json({ error: "Invalid export reference" });
+    }
+    if (!deps.dataExport) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "failure", detail: `export ${exportId}` });
+      return noStore(res).status(503).json({ error: "Data export is unavailable right now" });
+    }
+    try {
+      const file = await deps.dataExport.file(grant.userId, exportId);
+      if (!file) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "denied", detail: `export ${exportId} unavailable` });
+        return noStore(res).status(404).json({ error: "This export is not available. It may have expired, so request a new one." });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "success", detail: `export ${exportId}` });
+      noStore(res);
+      res.set("Content-Type", "application/zip");
+      res.attachment(file.fileName);
+      return res.status(200).send(file.data);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "failure", detail: `export ${exportId}` });
+      return noStore(res).status(503).json({ error: "We could not download your data export" });
     }
   });
 

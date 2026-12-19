@@ -10,6 +10,7 @@ import { defaultBlockUser, defaultFindCounterpart, defaultListBlocks, defaultUnb
 import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
 import { readReferralOutcomes, writeReferralOutcome } from "./referralOutcomeStore";
 import { getSeekerJobAlertsStore } from "./seekerJobAlertsStore";
+import { getDataExportFile, getLatestDataExport, requestDataExport } from "./dataExport";
 import { ALERTS_DIGEST_ENABLED } from "../shared/seekerJobAlerts";
 import { createRequestShareStore, RequestShareStoreError } from "./requestShareStore";
 import { REQUEST_SHARING_ENABLED } from "../shared/requestSharing";
@@ -215,7 +216,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile"> {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport"> {
   const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
@@ -349,6 +350,17 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       createItem: createWorkItem,
       updateItem: updateWorkItem,
       deleteItem: deleteWorkItem,
+    },
+    /**
+     * D-443 (2), D-774 (AGENT-ACT-data-export): the person's own personal-data
+     * export store (`server/dataExport.ts`), always on the grant owner's user id;
+     * the 24-hour cooldown, active-key single row, 7-day availability and owner
+     * scope stay single-sourced.
+     */
+    dataExport: {
+      latest: userId => getLatestDataExport(userId),
+      request: userId => requestDataExport(userId),
+      file: (userId, id) => getDataExportFile(userId, id),
     },
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a

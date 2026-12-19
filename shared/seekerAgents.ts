@@ -333,6 +333,33 @@ export const agentWorkItemSchema = z.strictObject({
 });
 export type AgentWorkItemView = z.infer<typeof agentWorkItemSchema>;
 
+/**
+ * D-443 (2), D-774 (AGENT-ACT-data-export): the person's own data-export summary as
+ * the agent routes return it, matching the fields the Privacy section reads
+ * (`id`, `status`, timestamps, byte size and file name). Never carries file bytes,
+ * storage keys or another person's export.
+ */
+export const agentDataExportStatusSchema = z.enum(["requested", "ready", "failed", "expired"]);
+export const agentDataExportSummarySchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  status: agentDataExportStatusSchema,
+  requestedAt: z.string().datetime(),
+  readyAt: z.string().datetime().nullable(),
+  expiresAt: z.string().datetime().nullable(),
+  byteSize: z.number().int().nonnegative(),
+  fileName: z.string().min(1).max(255).nullable(),
+});
+export type AgentDataExportSummary = z.infer<typeof agentDataExportSummarySchema>;
+export const agentDataExportStatusResponseSchema = z.strictObject({
+  export: agentDataExportSummarySchema.nullable(),
+});
+export type AgentDataExportStatusResponse = z.infer<typeof agentDataExportStatusResponseSchema>;
+export const agentDataExportRequestResponseSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  alreadyRequested: z.boolean(),
+});
+export type AgentDataExportRequestResponse = z.infer<typeof agentDataExportRequestResponseSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -387,4 +414,6 @@ export const AGENT_ERROR = {
   blocksScope: "This agent cannot manage blocks",
   /** D-443 (2), D-764 (AGENT-ACT-profile): changing the profile, setup answers or work items needs the same `send` scope a send needs. */
   profileScope: "This agent cannot change your profile or work",
+  /** D-443 (2), D-774 (AGENT-ACT-data-export): requesting or downloading the personal data export needs the `send` scope. */
+  dataExportScope: "This agent cannot request or download your data export",
 } as const;
