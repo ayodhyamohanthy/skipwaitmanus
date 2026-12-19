@@ -68,13 +68,25 @@ describe("llms.txt (D-443)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
     expect(acting).toContain("only under that person's own live grant");
-    expect(acting).toContain("sending and withdrawing referral requests through the grant surface");
+    expect(acting).toContain("sending and withdrawing referral requests and reading and answering their \"Interested in you\" inbox through the grant surface");
     expect(acting).toContain("never acts as a referrer");
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/withdraw"));
     expect(line).toBeDefined();
     expect(line).toContain("`/requests/<id>/withdraw`");
     expect(line).toContain("needs the `send` scope");
     expect(line).toContain("same rules as the person's own withdraw");
+  });
+
+  it("documents the agent interests routes on the grant REST surface and their scope and auto-send rules (D-443, D-629)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/interests/<ref>/decision"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/interests`");
+    expect(line).toContain("`/interests/<ref>/quote`");
+    expect(line).toContain("`/interests/<ref>/decision`");
+    expect(line).toContain("same \"Interested in you\" inbox and banded quote");
+    expect(line).toContain("any live grant may read the inbox and quote its own open interests");
+    expect(line).toContain("answering an interest needs the `send` scope");
+    expect(line).toContain("accepting one also needs the grant's auto-send opt-in and stays inside its limits");
   });
 
   it("documents bounded public location suggestions and explicit failure responses", () => {
