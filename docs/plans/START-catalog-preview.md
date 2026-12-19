@@ -99,3 +99,7 @@ Owns: `server/jobLinkPreview.ts`, `server/jobLinkPreview.test.ts`,
   link are recorded in `design/goal-ui/captures/start-catalog-preview/`.
 - No schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy
   or legal-text change.
+
+## Status
+
+- START-catalog-preview: in progress — DeepSeek V4.1 Flash 1214 · f67f — 2026-12-19 — branch agent/queue/start-catalog-preview
