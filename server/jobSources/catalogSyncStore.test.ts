@@ -465,6 +465,23 @@ describe("a not-modified sync re-parses stored places (JOBS-1930-location-repars
     await store.applyFetch(source, { notModified: true }, NOW);
     expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["Pune","Berlin"]', workMode: "hybrid", dedupeKey: row.dedupeKey, updatedAt: NOW });
   });
+
+  // JOBS-1930-location-leftovers (D-769): a company or placeholder label the current parser drops clears the
+  // stale stored places instead of keeping them; the live raw labels are "US - National" and "US - Premium".
+  it("clears stale stored places when the current parser drops a company or placeholder label", async () => {
+    const national = storedJob(1, { rawLocation: "US - National", locations: '["National"]', dedupeKey: "old-key" });
+    const toro = storedJob(2, { rawLocation: "Toro", locations: '["Toro"]', dedupeKey: "old-key-2" });
+    const fixture = fixtureWith([national, toro]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    await store.applyFetch(source, { notModified: true }, NOW);
+    const rows = fixture.rows(catalogJobs);
+    expect(rows.find(row => row.id === 1001)).toMatchObject({ locations: "[]", updatedAt: NOW });
+    expect(rows.find(row => row.id === 1002)).toMatchObject({ locations: "[]", updatedAt: NOW });
+    expect(rows.find(row => row.id === 1001)?.dedupeKey).toBe(computeJobDedupeKey({
+      companyId: 3, title: "Role 1", locations: [], rawLocation: "US - National", applyUrl: "https://careers.example.test/jobs/1",
+    }));
+  });
 });
 
 // JOBS-sync-busy-first (D-614 (3), (3b)): boards that gained a job lately are read first; quiet boards wait 3 hours,
