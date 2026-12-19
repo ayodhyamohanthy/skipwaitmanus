@@ -104,6 +104,8 @@ jobs:
           VITE_BONUS_PAGES: "true"
           # AUTH-one-tap-pay-release (D-095 item 1/D-481/D-766); rollback: set "false" or remove the line.
           VITE_ONE_TAP_PAY_SIGNIN: "true"
+          # SHARE-win-card-release (D-105/D-766); rollback: set "false" or remove the line and redeploy.
+          VITE_SHARE_WIN_CARD: "true"
 
       # REL-rollback-skew (D-212): new client code must not reach an API that is still
       # rolling out (15 to 40 minutes). Wait until /api/health/ready reports this SHA or a
