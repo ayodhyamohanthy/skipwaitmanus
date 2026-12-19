@@ -403,6 +403,61 @@ describe("switch on: typeahead on /explore", () => {
     expect(go).not.toHaveBeenCalled();
   });
 
+  it("SEARCH-top-employer-first: Meta lists Meta Platforms (meta.com) first and Enter opens its confirm card, not /explore/metal", async () => {
+    const metal = { slug: "metal", name: "Metal", initials: "ME", industry: "Technology", location: "Global", functions: ["Engineering"], blurb: "", domains: ["metal.ai"] };
+    stub(() => ({ status: 200, body: { companies: [metal], discovered: [{ name: "Meta Platforms", domain: "meta.com", source: "wikidata" }] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "Meta" } });
+    const listbox = await screen.findByRole("listbox", { name: "Company suggestions" });
+    const options = within(listbox).getAllByRole("option");
+    expect(options[0].textContent).toContain("Meta Platforms");
+    expect(options[0].textContent).toContain("meta.com");
+    expect(options[1].textContent).toBe("Metal");
+    fireEvent.keyDown(box, { key: "Enter" });
+    const confirm = await screen.findByTestId("company-discovery-confirm");
+    expect(confirm.textContent).toContain("Meta Platforms");
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("SEARCH-top-employer-first: Intel lists Intel (intel.com) first and EY lists Ernst & Young (ey.com) first", async () => {
+    const solve = { slug: "solve-intelligence", name: "Solve Intelligence", initials: "SI", industry: "Technology", location: "Global", functions: ["Engineering"], blurb: "", domains: ["solveintelligence.com"] };
+    stub(q => ({ status: 200, body: q === "Intel" ? { companies: [solve], discovered: [{ name: "Intel", domain: "intel.com", source: "wikidata" }] } : { companies: [], discovered: [] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "Intel" } });
+    const intelList = await screen.findByRole("listbox", { name: "Company suggestions" });
+    expect(within(intelList).getAllByRole("option")[0].textContent).toContain("Intel");
+    expect(within(intelList).getAllByRole("option")[0].textContent).toContain("intel.com");
+    cleanup();
+    const beyond = { slug: "beyond-reach-labs", name: "Beyond Reach Labs", initials: "BR", industry: "Technology", location: "Global", functions: ["Engineering"], blurb: "", domains: ["beyondreachlabs.com"] };
+    stub(q => ({ status: 200, body: q === "EY" ? { companies: [beyond], discovered: [{ name: "Ernst & Young", domain: "ey.com", source: "wikidata" }] } : { companies: [], discovered: [] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    const box2 = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box2, { target: { value: "EY" } });
+    const eyList = await screen.findByRole("listbox", { name: "Company suggestions" });
+    expect(within(eyList).getAllByRole("option")[0].textContent).toContain("Ernst & Young");
+    expect(within(eyList).getAllByRole("option")[0].textContent).toContain("ey.com");
+  });
+
+  it("SEARCH-top-employer-first: Stripe keeps its directory exact match first and Enter opens /explore/stripe", async () => {
+    const stripe = { slug: "stripe", name: "Stripe", initials: "ST", industry: "Financial infrastructure", location: "Global", functions: ["Engineering"], blurb: "", domains: ["stripe.com"] };
+    stub(() => ({ status: 200, body: { companies: [stripe], discovered: [{ name: "Stripe Foundation", domain: "stripefoundation.org", source: "wikidata" }] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "Stripe" } });
+    const listbox = await screen.findByRole("listbox", { name: "Company suggestions" });
+    const options = within(listbox).getAllByRole("option");
+    expect(options[0].textContent).toBe("Stripe");
+    expect(options[1].textContent).toContain("Stripe Foundation");
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(go).toHaveBeenCalledWith("/explore/stripe");
+  });
+
   it("no suggestion: the paste-a-link path comes first, Request a company stays the quiet link, and the event has no query text", async () => {
     stub(() => ({ status: 200, body: { companies: [] } }));
     renderExplore();
