@@ -3,6 +3,7 @@ import { Info } from "lucide-react";
 import { PolicyPageShell, PolicySection } from "@/components/PolicyPageShell";
 import { BUSINESS } from "@/lib/business";
 import { FREE_ASKS_CHIP, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { ABOUT_CATEGORY_SUMMARY } from "@shared/landingContent";
 import { CREDIT_PACKS_ON_SALE } from "@shared/planCatalog";
 
 /** /about — who runs skipwait.me and what it sells. Public, no sign-in. */
@@ -12,7 +13,7 @@ export default function About() {
     icon={Info}
     eyebrow="About us"
     title="Private job referrals, made simpler."
-    intro="skipwait.me connects job seekers with verified employees who can refer them for a specific role at their company."
+    intro={ABOUT_CATEGORY_SUMMARY}
     updated="October 18, 2026"
     status="published"
   >
@@ -22,7 +23,7 @@ export default function About() {
     <PolicySection number="02" title="What we sell">
       <p>{CREDIT_PACKS_ON_SALE
         ? `Job seekers get ${FREE_ASKS_CHIP}; more use credits, which they can buy online as one-off credit packs that never expire. `
-        : "Job seekers get 3 free referrals a month; extra referrals are included with monthly plans (one-off credit packs are currently paused). "
+        : "Job seekers get 3 free referrals a month; extra referrals are included with monthly plans (one-off extra referral requests are currently paused). "
       }{REFERRER_MONEY_SENTENCE} Everything we sell is digital and is added to your account once the payment provider confirms the payment. See <Link href="/pricing" className="font-semibold text-black">Pricing</Link>.</p>
     </PolicySection>
     <PolicySection number="03" title="Who runs skipwait.me">

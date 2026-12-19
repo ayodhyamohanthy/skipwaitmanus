@@ -12,6 +12,8 @@ import { ColleagueInviteCard } from "@/components/referrer-home/ColleagueInviteC
 import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { ReferrerDmKit } from "@/components/referrer-home/ReferrerDmKit";
 import { OpenCandidates } from "@/components/referrer-home/OpenCandidates";
+import { WallCareersPicksPanel } from "@/components/wall-picks/WallCareersPicksPanel";
+import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
@@ -20,10 +22,12 @@ import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
 import { displayJobFunction } from "@shared/jobFunctions";
 import { GoalImpactCard } from "./GoalImpactCard";
+import { ReferrerBonusTracker } from "@/components/bonus/referrerBonus";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
-export const GOAL_PAGE = { goalLine: "Help people get referred at your company." } as const;
+export const GOAL_PAGE = { goalLine: REFERRAL_DESK_PITCH } as const;
 
 function GoalIntro({ companyName }: { companyName?: string | null }) {
   return (
@@ -296,10 +300,10 @@ export default function GoalReferrerHome() {
               </section>
             </div>
 
-            {/* OPEN-referrer-cards (D-425/D-471): only mounts while OPEN_TO_REFERRALS_ENABLED is on; off means no UI or fetch. */}
-            {OPEN_TO_REFERRALS_ENABLED ? (
+            {/* WALL-refer-from-careers (D-568): tick open jobs at the verified employer; each tick is a D-022 wall post. */}
+            {home.data?.access ? (
               <div className="mt-6">
-                <OpenCandidates companyDomain={home.data?.access.domain ?? ""} companyName={company?.name ?? home.data?.access.companyName ?? ""} />
+                <WallCareersPicksPanel access={{ ...home.data.access, companyName: company?.name ?? home.data.access.companyName }} />
               </div>
             ) : null}
 
@@ -336,6 +340,7 @@ export default function GoalReferrerHome() {
                   ) : null}
                   <p className="mt-3 text-g-meta text-g-ink-3">Never ranked. Never public.</p>
                 </section>
+                <ReferrerBonusTracker companyName={company?.name ?? home.data?.access.companyName ?? home.data?.access.domain ?? "Your company"} />
                 <TrustScoreCard role="referrer" />
                 <GoalImpactCard companyDomain={home.data?.access.domain ?? ""} verifiedAt={home.data?.verifiedAt ?? null} />
                 <GoalButton variant="ghost" busy={pause.isPending} busyLabel={view.paused ? "Resuming…" : "Pausing…"} disabledReason={!online ? "Reconnect to update your referral settings." : undefined} onClick={() => setPaused(!view.paused)}>
@@ -343,6 +348,20 @@ export default function GoalReferrerHome() {
                 </GoalButton>
               </aside>
             </div>
+
+            {/* OPEN-referrer-cards (D-425/D-471): only mounts while OPEN_TO_REFERRALS_ENABLED is on; off means no UI or fetch.
+                BUG-3154: the server also says whether this referrer's company is admitted to Open to referrals; the
+                card routes answer 403 for everyone else (sandbox, operator, unlisted company), so no request is sent. */}
+            {OPEN_TO_REFERRALS_ENABLED && home.data?.access.openReferralsAvailable === true ? (
+              <div className="mt-6">
+                <OpenCandidates companyDomain={home.data.access.domain} companyName={company?.name ?? home.data.access.companyName ?? ""} />
+              </div>
+            ) : null}
+            {/* RSEARCH-release (D-460/D-526): supply hook and entry to candidate search; hidden while the switch is off.
+                BUG-3347: the server's referrerSearchAvailable verdict gates the mount so an ineligible (demo/sandbox/operator/
+                unlisted) referrer never requests the aggregate route that answers 403. Kept below the request list and
+                capacity anchors so the phone performance-budget readiness anchors stay unchanged. */}
+            <FindCandidatesEntry className="mt-6" getToken={getToken} available={home.data?.access.referrerSearchAvailable === true} />
           </>
         )}
       </div>

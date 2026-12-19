@@ -332,8 +332,8 @@ function OptInEditor({ source, fetchToken, companies, initialSlug, initialOption
         {selectedCompanies.length === 0 ? <p className="text-g-meta text-g-ink-3">Choose at least one company. Up to {OPEN_REFERRAL_LIMITS.companies} companies, {OPEN_REFERRAL_LIMITS.rolesPerCompany} roles each.</p> : null}
         {selectedCompanies.map(slug => (
           <div key={slug} className="rounded-g-control border border-g-hairline p-3">
-            <div className="flex min-h-11 items-center justify-between gap-2">
-              <p className="text-g-label text-g-ink">{companyNames.get(slug) ?? slug}</p>
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+              <p className="min-w-0 break-words text-g-label text-g-ink">{companyNames.get(slug) ?? slug}</p>
               <GoalButton size="sm" variant="ghost" onClick={() => { toggleCompany(slug); }}>Remove {companyNames.get(slug) ?? slug}</GoalButton>
             </div>
             <CompanyRoles

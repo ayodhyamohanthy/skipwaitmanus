@@ -3,6 +3,7 @@ import { jobsIndexCandidateSchema } from "../shared/jobsIndex";
 import { registrableDomain } from "./discoveredCompanyJobs";
 import { JOBS_INDEX_SEED, JOBS_INDEX_SEED_ENTRIES, JOBS_INDEX_SEED_PROVEN_COUNT } from "./jobsIndexSeed";
 import { JOBS_INDEX_SEED as SWEEP_SEED } from "./jobsIndexSweep";
+import { JOBS_INDEX_SEED_BOARD_ENTRIES } from "./jobsIndexSeedBoards";
 
 // JOBS-index-seed-global (D-503, D-501 (4), D-465): the list's shape. Which boards prove is checked against the
 // real public boards before the list lands (packet docs/plans/JOBS-engine.md §3.2); these tests pin what must
@@ -73,8 +74,8 @@ describe("JOBS_INDEX_SEED_ENTRIES", () => {
 });
 
 describe("JOBS_INDEX_SEED", () => {
-  it("is the entries' name and domain in the same order, and the sweep reads exactly this list", () => {
-    expect(JOBS_INDEX_SEED).toEqual(JOBS_INDEX_SEED_ENTRIES.map(({ name, domain }) => ({ name, domain })));
+  it("is the entries' name and domain in the same order, the D-570 board entries last, and the sweep reads exactly this list", () => {
+    expect(JOBS_INDEX_SEED).toEqual([...JOBS_INDEX_SEED_ENTRIES, ...JOBS_INDEX_SEED_BOARD_ENTRIES].map(({ name, domain }) => ({ name, domain })));
     expect(SWEEP_SEED).toBe(JOBS_INDEX_SEED);
   });
 });

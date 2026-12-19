@@ -17,6 +17,10 @@ import * as db from "./db";
 import type { SessionPayload } from "./_core/sdk";
 import { isFreshReferrerPasskeyAccount, referrerPasskeySignInOn, type ReferrerPasskeyAccount, type ReferrerPasskeyProfile } from "./_core/passkeyReferrerPolicy";
 import { isFreshReferrerPasswordAccount, isPasswordCredentialForWorkEmail, passwordEveryoneOn } from "./_core/referrerPassword";
+import { referrerPasskeyWorkEmailSchema } from "../shared/referrerPasskeys";
+import type { ContinuityTx } from "./identityEmailOwnership";
+import { readCurrentReferrerEmploymentTx, type CurrentReferrerEmploymentSnapshot } from "./referrerEmploymentAccess";
+import { workEmailStorageKeys } from "./workEmailKey";
 
 /** `authTime`: D-140 / D-382 interactive sign-in time from the verified cookie (devAuth's identity projection), never minted here. */
 export type GateIdentity = { account: { id: number; openId: string }; sessionAmr?: SessionPayload["amr"]; sessionOpenId?: string; sessionKey?: string; authTime?: number };
@@ -30,7 +34,40 @@ export type ReferrerSessionGateDeps = {
   getProfile: (userId: number) => Promise<(NonNullable<StepUpProfile> & Partial<Pick<ReferrerPasskeyProfile, "userId">> & { workEmailBouncedAt?: Date | null; company?: string | null }) | undefined>;
   /** The progress route is a referrer action only when the actor is the ask's referrer. */
   isReferrerOfRequest?: (userId: number, requestId: number) => Promise<boolean>;
+  /** D-057 step 6: current employment through the guard. Legacy harnesses may omit it; production always wires it. */
+  readEmployment?: (userId: number, nowMs: number) => Promise<ReferrerSessionEmployment>;
 };
+/** Legacy accounts with no continuity employment event keep existing profile checks; managed accounts carry the strict snapshot. */
+export type ReferrerSessionEmployment =
+  | { readonly managed: false }
+  | { readonly managed: true; readonly snapshot: CurrentReferrerEmploymentSnapshot };
+/** undefined = no guard configured (legacy); null = guard read failed and must fail closed. */
+export type EmploymentLookup = { configured: false } | { configured: true; employment: ReferrerSessionEmployment | null };
+
+async function employmentFor(identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<EmploymentLookup> {
+  if (!deps.readEmployment) return { configured: false };
+  try {
+    return { configured: true, employment: await deps.readEmployment(identity.account.id, (deps.now ?? Date.now)()) };
+  } catch {
+    // An unreadable employment guard grants no referrer power.
+    return { configured: true, employment: null };
+  }
+}
+
+/** Whether this work-email credential still belongs to the person's current verified employment. */
+export function workCredentialMatchesEmployment(snapshot: CurrentReferrerEmploymentSnapshot, credential: string | undefined): boolean {
+  if (snapshot.employment !== "verified" || snapshot.companyDomain === null || snapshot.workEmailFingerprint === null) return false;
+  if (!credential?.startsWith("workemail_")) return false;
+  const email = referrerPasskeyWorkEmailSchema.safeParse(credential.slice("workemail_".length));
+  return email.success && email.data.split("@")[1] === snapshot.companyDomain
+    && workEmailStorageKeys(email.data).write === snapshot.workEmailFingerprint;
+}
+function matchesEmployment(employment: EmploymentLookup, credential: string | undefined): boolean {
+  if (!employment.configured) return true;
+  if (employment.employment === null) return false;
+  if (!employment.employment.managed) return true;
+  return workCredentialMatchesEmployment(employment.employment.snapshot, credential);
+}
 type Method = "get" | "post" | "put" | "patch" | "delete";
 export type ReferrerRoute = { method: Method; path: string; when?: "referrer_actor" };
 export type AllowlistedRoute = { method: Method; path: string; reason: string };
@@ -75,6 +112,8 @@ export const REFERRER_ACTION_ROUTES: readonly ReferrerRoute[] = [
   { method: "get", path: "/api/company-referrals/:requestId" },
   // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match.
   { method: "get", path: "/api/company-referrals/:requestId/fit-packet" },
+  // REFER-handoff (D-556, D-577): handing a claimed request to a verified colleague is a referrer action.
+  { method: "post", path: "/api/referrer/handoff" },
   { method: "post", path: "/api/company-referrals/:requestId/claim" },
   // D-090-BYOR §2: taking a one-time invite link is a referrer action too.
   { method: "post", path: "/api/ask-invites/:token/claim" },
@@ -92,34 +131,40 @@ function appSessionCookie(req: Request): string | undefined {
   return parseCookieHeader(req.headers.cookie ?? "")[COOKIE_NAME] || undefined;
 }
 
-/** (A): this session itself is a work-email code session of this same account. */
-export async function hasWorkEmailCodeSession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
-  if (identity.sessionAmr === "work_email_otp") return true;
+/** (A): this session itself is a work-email code session of this same account and its current employment. */
+export async function hasWorkEmailCodeSession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, employment?: EmploymentLookup): Promise<boolean> {
+  const current = employment ?? await employmentFor(identity, deps);
+  if (identity.sessionAmr === "work_email_otp") return matchesEmployment(current, identity.sessionOpenId ?? identity.account.openId);
   const token = appSessionCookie(req);
   if (!token) return false;
   const session = await deps.verifySessionCookie(token);
   if (session?.amr !== "work_email_otp") return false;
   // A cookie of a different account never counts (§0 item 8): it must resolve to this account id.
   const account = await deps.getAccountByOpenId(session.openId);
-  return Boolean(account && !account.suspended && account.id === identity.account.id);
+  return Boolean(account && !account.suspended && account.id === identity.account.id
+    && matchesEmployment(current, session.credentialOpenId ?? session.openId));
 }
 
-/** (B): a fresh step-up proof for this account id and this session key. */
-export async function hasFreshStepUp(identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
+/** (B): a fresh step-up proof for this account id and this session key, under the current employment. */
+export async function hasFreshStepUp(identity: GateIdentity, deps: ReferrerSessionGateDeps, employment?: EmploymentLookup): Promise<boolean> {
   if (!identity.sessionKey) return false;
   const sessionKeyHash = sha256Hex(identity.sessionKey);
   const proof = await deps.store.latestProof(identity.account.id, sessionKeyHash);
   if (!proof) return false;
+  const current = employment ?? await employmentFor(identity, deps);
+  if (current.configured && current.employment === null) return false;
   const [account, profile] = await Promise.all([deps.getAccountByOpenId(identity.account.openId), deps.getProfile(identity.account.id)]);
-  return isFreshStepUpProof(proof, { userId: identity.account.id, sessionKeyHash, account, profile, now: (deps.now ?? Date.now)() });
+  return isFreshStepUpProof(proof, { userId: identity.account.id, sessionKeyHash, account, profile, now: (deps.now ?? Date.now)(),
+    ...(current.configured && current.employment?.managed ? { employment: current.employment.snapshot } : {}) });
 }
 
 /** D-408: bind the authenticated alias to this account before checking its employer proof. */
-async function freshPasskeyAlias(sessionOpenId: string, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
+async function freshPasskeyAlias(sessionOpenId: string, identity: GateIdentity, deps: ReferrerSessionGateDeps, employment: EmploymentLookup): Promise<boolean> {
   const account = await deps.getAccountByOpenId(sessionOpenId);
   if (!account || account.id !== identity.account.id || account.suspended !== false || typeof account.openId !== "string") return false;
   const profile = await deps.getProfile(identity.account.id);
   if (!profile || profile.userId !== account.id || profile.accountType !== "referrer" || profile.workEmailBouncedAt) return false;
+  if (!matchesEmployment(employment, sessionOpenId)) return false;
   return isFreshReferrerPasskeyAccount(
     { id: account.id, openId: account.openId, suspended: account.suspended },
     { userId: profile.userId, accountType: profile.accountType, workEmailDomain: profile.workEmailDomain ?? null, workEmailVerifiedAt: profile.workEmailVerifiedAt ?? null },
@@ -127,22 +172,23 @@ async function freshPasskeyAlias(sessionOpenId: string, identity: GateIdentity, 
   );
 }
 
-async function hasFreshPasskeySession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
+async function hasFreshPasskeySession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, employment: EmploymentLookup): Promise<boolean> {
   if (!referrerPasskeySignInOn()) return false;
-  if (identity.sessionAmr === "passkey" && identity.sessionOpenId && await freshPasskeyAlias(identity.sessionOpenId, identity, deps)) return true;
+  if (identity.sessionAmr === "passkey" && identity.sessionOpenId && await freshPasskeyAlias(identity.sessionOpenId, identity, deps, employment)) return true;
   const token = appSessionCookie(req);
   if (!token) return false;
   const session = await deps.verifySessionCookie(token);
-  return session?.amr === "passkey" && await freshPasskeyAlias(session.openId, identity, deps);
+  return session?.amr === "passkey" && await freshPasskeyAlias(session.openId, identity, deps, employment);
 }
 
-/** D-494: a work-email password session counts while the work email was verified in the last 30 days. */
-async function freshPasswordSession(credentialOpenId: string | undefined, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
+/** D-494: a work-email password session counts while the work email was verified in the last 30 days and is current. */
+async function freshPasswordSession(credentialOpenId: string | undefined, identity: GateIdentity, deps: ReferrerSessionGateDeps, employment: EmploymentLookup): Promise<boolean> {
   if (!passwordEveryoneOn()) return false;
   const account = await deps.getAccountByOpenId(identity.account.openId);
   if (!account || account.id !== identity.account.id || account.suspended !== false || typeof account.openId !== "string") return false;
   const profile = await deps.getProfile(identity.account.id);
   if (!profile || profile.userId !== account.id || profile.accountType !== "referrer") return false;
+  if (!matchesEmployment(employment, account.openId)) return false;
   return isFreshReferrerPasswordAccount(
     { id: account.id, openId: account.openId, suspended: account.suspended },
     { userId: profile.userId, accountType: profile.accountType, workEmailDomain: profile.workEmailDomain ?? null, workEmailVerifiedAt: profile.workEmailVerifiedAt ?? null, workEmailBouncedAt: profile.workEmailBouncedAt ?? null },
@@ -153,6 +199,8 @@ async function freshPasswordSession(credentialOpenId: string | undefined, identi
 /** True when this request's app session is a D-494 work-email password session (fresh or stale). */
 export async function hasPasswordSession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
   if (!passwordEveryoneOn()) return false;
+  const current = await employmentFor(identity, deps);
+  if (!matchesEmployment(current, identity.account.openId)) return false;
   if (identity.sessionAmr === undefined && isPasswordCredentialForWorkEmail(identity.sessionOpenId, identity.account.openId)) return true;
   const token = appSessionCookie(req);
   if (!token) return false;
@@ -163,20 +211,22 @@ export async function hasPasswordSession(req: Request, identity: GateIdentity, d
   return isPasswordCredentialForWorkEmail(session.credentialOpenId, identity.account.openId);
 }
 
-async function hasFreshPasswordSession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
+async function hasFreshPasswordSession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, employment: EmploymentLookup): Promise<boolean> {
   if (!passwordEveryoneOn()) return false;
-  if (identity.sessionAmr === undefined && await freshPasswordSession(identity.sessionOpenId, identity, deps)) return true;
+  if (identity.sessionAmr === undefined && await freshPasswordSession(identity.sessionOpenId, identity, deps, employment)) return true;
   const token = appSessionCookie(req);
   if (!token) return false;
   const session = await deps.verifySessionCookie(token);
   if (!session || session.amr !== undefined || !session.credentialOpenId) return false;
   const cookieAccount = await deps.getAccountByOpenId(session.openId);
   if (!cookieAccount || cookieAccount.id !== identity.account.id || cookieAccount.suspended !== false) return false;
-  return freshPasswordSession(session.credentialOpenId, identity, deps);
+  return freshPasswordSession(session.credentialOpenId, identity, deps, employment);
 }
 
 export async function referrerSessionPasses(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
-  return (await hasWorkEmailCodeSession(req, identity, deps)) || (await hasFreshPasskeySession(req, identity, deps)) || (await hasFreshPasswordSession(req, identity, deps)) || (await hasFreshStepUp(identity, deps));
+  const employment = await employmentFor(identity, deps);
+  return (await hasWorkEmailCodeSession(req, identity, deps, employment)) || (await hasFreshPasskeySession(req, identity, deps, employment))
+    || (await hasFreshPasswordSession(req, identity, deps, employment)) || (await hasFreshStepUp(identity, deps, employment));
 }
 
 /** The production wiring: the session cookie verifier, the canonical account and profile reads, the MySQL store. */
@@ -189,6 +239,16 @@ export async function defaultReferrerSessionGateDeps(): Promise<ReferrerSessionG
     getAccountByOpenId: openId => db.getUserByOpenId(openId),
     getProfile: userId => db.getProfileByUserId(userId),
     isReferrerOfRequest: (userId, requestId) => store.isReferrerOfRequest(userId, requestId),
+    readEmployment: async (userId, nowMs) => {
+      const database = await db.getDb();
+      if (!database) throw new Error("CONTINUITY_DATABASE_UNAVAILABLE");
+      return database.transaction(async tx => {
+        const now = new Date(nowMs);
+        const eligibility = await db.readReferrerCallerEmploymentTx(tx as unknown as ContinuityTx, { userId, now });
+        if (!eligibility.managed) return { managed: false as const };
+        return { managed: true as const, snapshot: await readCurrentReferrerEmploymentTx(tx as unknown as ContinuityTx, { userId, now }) };
+      });
+    },
   };
 }
 

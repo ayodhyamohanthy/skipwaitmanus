@@ -38,9 +38,9 @@ describe("llms.txt (D-443)", () => {
     for (const link of links) for (const prefix of privatePrefixes) expect(link.startsWith(prefix)).toBe(false);
   });
 
-  it("never claims a guaranteed or bought referral, and says agents act only inside the person's own account", () => {
+  it("never claims a guaranteed or bought referral, and says an assistant acts only under the person's own live grant", () => {
     expect(text).toContain("No referral or interview is guaranteed.");
-    expect(text).toContain("only inside that person's own signed-in account");
+    expect(text).toContain("only under that person's own live grant");
     expect(text).not.toMatch(/guaranteed referral|buy a referral|paid referral/i);
   });
 
@@ -60,18 +60,52 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("nothing is sent or spent until the person approves it");
     expect(line).toContain("auto-send within that grant's limits");
     expect(line).toContain("never acts as a referrer");
-    expect(text).toContain("only inside that person's own signed-in account");
+    expect(text).toContain("only under that person's own live grant");
+    expect(text).not.toContain("only inside that person's own signed-in account");
   });
 
-  it("documents bounded public location suggestions and explicit failure responses", () => {
+  it("documents the agent withdraw route on the grant REST surface and the corrected acting sentence (D-443, D-620)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("only under that person's own live grant");
+    expect(acting).toContain("sending and withdrawing referral requests and reading and answering their \"Interested in you\" inbox through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/withdraw"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/withdraw`");
+    expect(line).toContain("needs the `send` scope");
+    expect(line).toContain("same rules as the person's own withdraw");
+  });
+
+  it("documents the agent interests routes on the grant REST surface and their scope and auto-send rules (D-443, D-629)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/interests/<ref>/decision"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/interests`");
+    expect(line).toContain("`/interests/<ref>/quote`");
+    expect(line).toContain("`/interests/<ref>/decision`");
+    expect(line).toContain("same \"Interested in you\" inbox and banded quote");
+    expect(line).toContain("any live grant may read the inbox and quote its own open interests");
+    expect(line).toContain("answering an interest needs the `send` scope");
+    expect(line).toContain("accepting one also needs the grant's auto-send opt-in and stays inside its limits");
+  });
+
+  it("documents the live public location lookup and its explicit failure responses (D-443, D-628)", () => {
     const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
     expect(locationRead).toBeDefined();
-    expect(locationRead).toContain("public, read-only");
+    expect(locationRead).toContain("is live, public, read-only and `no-store`");
     expect(locationRead).toContain("at most 10");
     expect(locationRead).toContain("{ id, kind, label }");
+    expect(locationRead).toContain("Remote in");
     expect(locationRead).toContain("No coordinates or private records");
+    expect(locationRead).toContain("60 calls per client per minute");
+    expect(locationRead).toContain("400");
     expect(locationRead).toContain("429 with `Retry-After`");
     expect(locationRead).toContain("503 rather than an empty success");
+    expect(locationRead).toContain("editable free text");
+    expect(locationRead).toContain("200");
+    for (const stale of ["under construction", "planned endpoint", "release availability", "check availability"]) {
+      expect((locationRead ?? "").toLowerCase()).not.toContain(stale);
+    }
   });
 
   it("documents the public company outcomes read and its truthful limits (D-426, OUTCOME-tracking)", () => {
@@ -101,6 +135,15 @@ describe("llms.txt (D-443)", () => {
     expect(crawlerMayRead("/api/companies/example-works/similar?q=Engineer")).toBe(true);
   });
 
+  it("documents the company reply signal read and its truthful limits (D-556)", () => {
+    const line = text.split("\n").find(entry => entry.includes("GET /api/companies/<slug>/reply-signal"));
+    expect(line).toBeDefined();
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("at least three decisions");
+    expect(line).toContain("no referrer, name, rank or exact duration");
+    expect(crawlerMayRead("/api/companies/example-works/reply-signal")).toBe(true);
+  });
+
   it("allows location reads with query strings while keeping nearby and private API paths blocked", () => {
     for (const target of ["/api/locations", "/api/locations?q=Cambridge", "/api/locations?q=%E6%9D%B1%E4%BA%AC"]) {
       expect(crawlerMayRead(target), target).toBe(true);
@@ -108,5 +151,18 @@ describe("llms.txt (D-443)", () => {
     for (const target of ["/api/locations/near", "/api/locations/near?q=Cambridge", "/api/locations-private", "/api/admin/people", "/api/auth/workos/sign-in", "/api/company-referrals", "/api/credits/summary", "/api/agent/v1", "/api/documents/42"]) {
       expect(crawlerMayRead(target), target).toBe(false);
     }
+  });
+
+  // WALL-front (D-568 (3)(d)): the public wall page and its read-only JSON are documented for agents.
+  it("documents the public wall page and its read-only JSON", () => {
+    expect(links).toContain("/wall");
+    const line = text.split("\n").find(entry => entry.includes("Public wall") && entry.includes("GET /api/opportunities"));
+    expect(line).toBeDefined();
+    expect(line).toContain("GET /api/drives");
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("no-store");
+    expect(line).toContain("404 `not_available`");
+    expect(line).toContain("Neither answers a person");
+    expect(text).toContain("Referrals offered");
   });
 });

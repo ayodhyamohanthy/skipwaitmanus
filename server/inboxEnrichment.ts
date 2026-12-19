@@ -79,3 +79,18 @@ export function enrichInboxRow(input: {
     differentField,
   };
 }
+
+/**
+ * FIRSTVISIT-inbox-alerts: latest anonymous pass time per request. The seeker's request page
+ * says an employee passed without ever naming or identifying them; an unreadable time is skipped.
+ */
+export function latestPassTimes(rows: ReadonlyArray<{ referralRequestId: number; createdAt: Date | string }>): Map<number, Date> {
+  const latest = new Map<number, Date>();
+  for (const row of rows) {
+    const at = row.createdAt instanceof Date ? row.createdAt : new Date(row.createdAt);
+    if (Number.isNaN(at.getTime())) continue;
+    const current = latest.get(row.referralRequestId);
+    if (!current || at.getTime() > current.getTime()) latest.set(row.referralRequestId, at);
+  }
+  return latest;
+}

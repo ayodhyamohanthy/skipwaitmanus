@@ -28,7 +28,10 @@ import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, MONEY_SENTENCE, type AskCostLine }
 import { WHY_ME_MAX } from "@shared/whyMe";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
+import { EvidenceChoices, type EvidenceChoicesState } from "@/components/ask/EvidenceChoices";
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
+import { AskContactFields, type AskContactState } from "@/components/ask/AskContactFields";
+import { PitchCardPanel } from "@/components/pitch-card/PitchCardPanel";
 import type { LinkHint } from "./findModel";
 import type { OpportunityAskRules } from "@shared/opportunityAskRules";
 import { PostRulesGate, type PostRuleAnswerDraft, type PostRuleAnswersDraft } from "@/components/opportunities/PostRulesGate";
@@ -83,8 +86,12 @@ export type AskDrawerProps = {
   reasons: readonly [string, string, string];
   onReasonChange(index: number, value: string): void;
   reasonsError: string;
+  /** FIRSTVISIT-packet-contact (§2.8): non-null only while REFERRAL_PACKET_ENABLED is on. */
+  contact?: AskContactState | null;
   /** Task 13: the pieces this ask carries; the parent owns the state. */
   work: PinnedWorkState;
+  /** VOUCH-ui (D-572): verified past employers and AI summary consent; the parent composer owns the state. */
+  evidence?: EvidenceChoicesState;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
   cost: AskCostLine;
   /** BUG-2030: set while the price check has failed; renders "Try again" beside the cost line. */
@@ -228,7 +235,7 @@ export function AskDrawer(props: AskDrawerProps) {
         <div className="contents" onKeyDown={onKeyDown}>
           <div className="grid gap-2">
             {company ? <GoalVerifiedMark>{`Only verified ${company.name} employees can see it`}</GoalVerifiedMark> : null}
-            <p className="text-pretty text-g-meta text-g-ink-2">Referrers see your job link and reasons. Your name and resume are shared only if one accepts.</p>
+            <p className="text-pretty text-g-meta text-g-ink-2">{props.contact ? "Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts."}</p>
             {!props.signedIn ? <p className="text-pretty text-g-meta text-g-ink">You’ll sign in before it’s sent. We keep your link and reasons.</p> : null}
           </div>
 
@@ -367,9 +374,13 @@ export function AskDrawer(props: AskDrawerProps) {
             <ReasonsCoach reasons={props.reasons} signedIn={props.signedIn} companyName={props.company?.name} />
             <PitchBuilder reasons={props.reasons} onReasonChange={props.onReasonChange}
               companyName={props.company?.name} roleTitle={props.jobSelection?.title} />
+            <PitchCardPanel roleTitle={props.jobSelection?.title} signedIn={props.signedIn} onReasonChange={props.onReasonChange} />
           </fieldset>
 
+          {props.contact ? <AskContactFields contact={props.contact} /> : null}
+
           <PinnedWorkPicker work={props.work} />
+          <EvidenceChoices choices={props.evidence} />
         </div>
       )}
     </GoalDrawer>

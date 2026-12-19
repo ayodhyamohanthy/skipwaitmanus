@@ -15,7 +15,7 @@
 import { HOW_IT_WORKS, LANDING_SUMMARY, LANDING_TITLE, MOBILE_LANDING_V2 } from "./landingContent";
 import { LANDING_ES } from "./landingContentEs";
 import { LANDING_PT_BR } from "./landingContentPtBr";
-import { PAID_PLANS_SENTENCE } from "./moneyCopy";
+import { PAID_PLANS_SENTENCE, PREMIUM_PAGE_DESCRIPTION, PRICING_PAGE_DESCRIPTION } from "./moneyCopy";
 
 export type ChangeFreq = "hourly" | "daily" | "weekly" | "monthly";
 
@@ -42,12 +42,12 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/", title: LANDING_TITLE, description: LANDING_SUMMARY, changefreq: "daily", priority: "1.0" },
   { route: "/jobs", title: "Browse roles worth a referral", description: "Search published roles, save the ones you like, and request a private referral from a verified employee at the company.", changefreq: "daily", priority: "0.9" },
   { route: "/explore", title: "Explore companies", description: "Request a referral at skipwait.me, Wipro, Neutrinos, TCS, and Merkle.", changefreq: "weekly", priority: "0.7" },
-  { route: "/wall", title: "Internal openings shared by verified employees", description: "Hiring-now roles and walk-in events published privately by verified employees, with the company domain and the role details.", changefreq: "hourly", priority: "0.9" },
+  { route: "/wall", title: "Referrals offered by verified employees", description: "Roles and referral drives verified employees offer to refer for. Filter by company, role or location, see the poster's rules, and request a referral.", changefreq: "hourly", priority: "0.9" },
   { route: "/referrer", title: "Verify a work email to review private referrals", description: "Employees verify a company email once, then review private referral requests for their own company and choose whether to help.", changefreq: "weekly", priority: "0.6" },
   { route: "/refer", title: "Give a referral", seoTitle: "Give a referral: does your company allow it? | skipwait.me", description: "Before any work email: what reaches a referrer, and whether your employer lets you refer someone you haven't worked with. Referrers are never paid.", changefreq: "monthly", priority: "0.6" },
-  { route: "/premium", title: "Get more referral requests", description: "Extra referral requests are paused. Existing balances still work. Get help with a recent payment.", changefreq: "weekly", priority: "0.7" },
-  { route: "/plans", title: "Plans and credits", description: PAID_PLANS_SENTENCE, changefreq: "weekly", priority: "0.6" },
-  { route: "/pricing", title: "Pricing", description: "skipwait.me pricing: 3 free referrals a month, extra referral requests priced in INR for India and USD elsewhere, cost shown before checkout.", changefreq: "weekly", priority: "0.6" },
+  { route: "/premium", title: "Get more referral requests", description: PREMIUM_PAGE_DESCRIPTION, changefreq: "weekly", priority: "0.7" },
+  { route: "/plans", title: "Plans and pricing", description: PAID_PLANS_SENTENCE, changefreq: "weekly", priority: "0.6" },
+  { route: "/pricing", title: "Pricing", description: PRICING_PAGE_DESCRIPTION, changefreq: "weekly", priority: "0.6" },
   { route: "/employer", title: "Hire: sponsor roles and find opt-in talent", description: "Sponsor roles to opt-in job seekers, unlock anonymized opt-in talent, and manage a self-serve promotion budget.", changefreq: "monthly", priority: "0.4" },
   { route: "/what-is-skipwait", title: "What is skipwait.me", seoTitle: "What is skipwait.me? A verified job referral website", description: "skipwait.me is a job referral platform where verified employees refer candidates. They decide on a private request. Nobody is paid. 3 free a month.", changefreq: "monthly", priority: "0.8" },
   { route: "/for-employees", title: "Refer people at your company", seoTitle: "Refer people at your company (free, verified) | skipwait.me", description: "Verify your work email, review private referral requests for your company, and refer through its official process. Free; referrers are never paid.", changefreq: "monthly", priority: "0.6" },
@@ -75,6 +75,16 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/pt-br/como-escolher-plataforma-de-indicacoes", lang: "pt-BR", title: "Plataforma de indicações", seoTitle: "O que é uma plataforma de indicações e como escolher", h1: "Plataforma de indicações", description: "Quatro verificações antes de escolher uma plataforma de indicações: se o avaliador trabalha lá, o que fica visível, quando se cobra e sinais de alerta.", changefreq: "monthly", priority: "0.6" },
   // MOBILE-landing-choice (D-414 rule 5): listed (sitemap, prerender) only while MOBILE_LANDING_V2 is on.
   ...(MOBILE_LANDING_V2 ? [{ route: "/how-it-works", title: HOW_IT_WORKS.title, description: HOW_IT_WORKS.description, changefreq: "monthly", priority: "0.6" } satisfies PublicRoute] : []),
+  // QUALITY-public-agent-read (D-528, D-443): public pages that had no HTML of their own and served the home shell.
+  { route: "/help", title: "Help", description: "Answers about referral requests, work-email verification, plans, payments and privacy at skipwait.me, with a support contact when you are stuck.", changefreq: "monthly", priority: "0.4" },
+  { route: "/guidelines", title: "Guidelines", description: "How seekers and referrers treat each other on skipwait.me: no money between them, honest requests, respectful passes, zero tolerance for scams.", changefreq: "monthly", priority: "0.3" },
+  { route: "/safety", title: "Safety", description: "How skipwait.me keeps your referral private: your name and files stay hidden until a verified employee accepts, and how to report or block someone.", changefreq: "monthly", priority: "0.3" },
+  { route: "/report", title: "Report or block", description: "Report a problem or block someone on skipwait.me. Reporting is confidential and the other person is never told who reported them.", changefreq: "monthly", priority: "0.2" },
+  { route: "/suggest-company", title: "Suggest a company", description: "Ask skipwait.me to add a company you want to see. Name the company and its website; suggestions are reviewed before any page or role appears.", changefreq: "monthly", priority: "0.2" },
+  { route: "/for-companies", title: "For companies", description: "How employer accounts work on skipwait.me: labelled Featured listings, opt-in anonymized talent, and no buying referrals or ranking of people.", changefreq: "monthly", priority: "0.4" },
+  { route: "/developers", title: "Developers", description: "Connect an AI assistant with MCP or build with the skipwait.me API: personal tokens, your approval on every request, same rules and costs as people.", changefreq: "monthly", priority: "0.4" },
+  { route: "/app-states", title: "App states", description: "A reference gallery of skipwait.me edge states: offline, slow connection, empty and error screens, and what stays saved on your device.", changefreq: "monthly", priority: "0.2" },
+  { route: "/emails", title: "Email previews", description: "Every email skipwait.me sends: work-email codes, password resets, referral request updates and receipts, and what each one contains.", changefreq: "monthly", priority: "0.3" },
   { route: "/about", title: "About us", description: "skipwait.me connects job seekers with verified employees who can refer them for a specific role at their company. What we do, what we sell, and who runs it.", changefreq: "monthly", priority: "0.4" },
   { route: "/contact", title: "Contact us", description: "Questions about a payment, a referral request, or your account? Email us and a person will reply.", changefreq: "monthly", priority: "0.4" },
   { route: "/support", title: "Support", description: "Most questions are answered by a screen you already have access to. Money, verification, or data questions reach an administrator.", changefreq: "monthly", priority: "0.3" },
@@ -86,7 +96,23 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
   { route: "/shipping", title: "Shipping & Delivery", description: "skipwait.me sells referral credits and plan subscriptions. They are delivered to your account online, usually within seconds of payment.", changefreq: "monthly", priority: "0.3" },
 ];
 
-export const PUBLIC_ROUTE_BY_PATH: ReadonlyMap<string, PublicRoute> = new Map(PUBLIC_ROUTES.map(route => [route.route, route]));
+/**
+ * QUALITY-public-agent-read (D-528, D-443): private entry pages (sign-in, work-email
+ * verification, password reset, reviewer sign-in and the offline screen). Each gets
+ * its own plain HTML (title, canonical, h1, facts and matching JSON-LD) so a fetch
+ * without JavaScript reads the page it asked for, while `noindex` and their absence
+ * from the sitemap keep them out of the public index.
+ */
+export const ENTRY_ROUTES: readonly PublicRoute[] = [
+  { route: "/sign-in", title: "Sign in", description: "Sign in to skipwait.me to find or give a referral: seekers use a personal email or Google, referrers use their work email and a one-time code.", changefreq: "monthly", priority: "0.2" },
+  { route: "/verify", title: "Verify your work email", description: "Referrers verify a company email with a one-time code before they review referral requests, then choose the roles and requests they can take.", changefreq: "monthly", priority: "0.2" },
+  { route: "/reviewer-sign-in", title: "Reviewer sign in", description: "Sign in with a demo review account for website and payment review. These accounts hold demo data only, and this page is not listed in search.", changefreq: "monthly", priority: "0.1" },
+  { route: "/forgot-password", title: "Forgot password", description: "Ask skipwait.me to send a password reset link to the email you use for your account.", changefreq: "monthly", priority: "0.1" },
+  { route: "/reset-password", title: "Reset password", description: "Choose a new password for your skipwait.me account. A reset link works for one hour, once.", changefreq: "monthly", priority: "0.1" },
+  { route: "/offline", title: "Offline", description: "When skipwait.me is offline: reconnect, then retry. What stays saved on your device while the connection is down.", changefreq: "monthly", priority: "0.1" },
+];
+
+export const PUBLIC_ROUTE_BY_PATH: ReadonlyMap<string, PublicRoute> = new Map([...PUBLIC_ROUTES, ...ENTRY_ROUTES].map(route => [route.route, route]));
 
 export function publicRoute(path: string): PublicRoute | undefined {
   return PUBLIC_ROUTE_BY_PATH.get(path);

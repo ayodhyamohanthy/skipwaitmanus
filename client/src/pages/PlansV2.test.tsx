@@ -82,6 +82,13 @@ describe("PlansV2 frozen banded render", () => {
     expect(document.body.textContent).toMatch(/referral requests that reach a verified employee/i);
     expect(document.body.textContent).toMatch(/never promise or guarantee an accepted/i);
   });
+
+  it("reads the free-card condition from shared/planFamily.ts: no card needed while the card switch is off (D-079)", () => {
+    render(<PlansV2 book="INR" />);
+    const free = screen.getByRole("region", { name: "Free" });
+    expect(free.textContent).toContain("₹0 / month · no card needed");
+    expect(document.body.textContent).not.toMatch(/verified card/i);
+  });
 });
 
 describe("PlansV2 on a phone (BUG-1760, D-414 rules 1 and 5)", () => {
@@ -114,9 +121,10 @@ describe("PlansV2 on a phone (BUG-1760, D-414 rules 1 and 5)", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(toggle.getAttribute("aria-controls")).toBe(lines.id);
     expect(lines.className).toContain("max-gdesk:hidden");
-    for (const line of ["Every account starts with 3 free referrals every month at any level, with a verified card. Plans add monthly referrals inside a band of referrer levels.", "Founding-member prices for India", "Plan names say which referrers you can reach, not how senior you are.", "Reach sets who you can ask. It never changes your place in a queue.", "Bands overlap at Mid and Senior on purpose.", "they never promise or guarantee an accepted, submitted or completed referral."]) {
+    for (const line of ["Every account starts with 3 free referrals every month at any level. Plans add monthly referrals inside a band of referrer levels.", "Founding-member prices for India", "Plan names say which referrers you can reach, not how senior you are.", "Reach sets who you can ask. It never changes your place in a queue.", "Bands overlap at Mid and Senior on purpose.", "they never promise or guarantee an accepted, submitted or completed referral."]) {
       expect(lines.textContent).toContain(line);
     }
+    expect(lines.textContent).not.toMatch(/verified card/i);
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(lines.className).not.toContain("max-gdesk:hidden");
@@ -136,7 +144,7 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     window.history.pushState({}, "", "/plans?currency=INR");
     stubFetch(offer);
     renderConnected();
-    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Buy / }).length).toBe(2));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^(?:Buy|Claim) / }).length).toBe(2));
     expect(screen.queryAllByText("Checkout not switched on yet")).toEqual([]);
   });
 
@@ -146,7 +154,7 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     renderConnected();
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/chargebee/banded/offer"))).toBe(true));
     expect(screen.getAllByText("Checkout not switched on yet").length).toBe(PLAN_FAMILY.length);
-    expect(screen.queryAllByRole("button", { name: /^Buy / })).toEqual([]);
+    expect(screen.queryAllByRole("button", { name: /^(?:Buy|Claim) / })).toEqual([]);
   });
 
   it("offers no purchase on the referrer role and never reads the offer (D-055)", async () => {
@@ -156,7 +164,7 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     expect(screen.getAllByText("Checkout not switched on yet").length).toBe(PLAN_FAMILY.length);
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/chargebee/"))).toBe(false);
-    expect(screen.queryAllByRole("button", { name: /^Buy / })).toEqual([]);
+    expect(screen.queryAllByRole("button", { name: /^(?:Buy|Claim) / })).toEqual([]);
   });
 
   it("D-477: shows 4 columns (Free + 3 bands), BETA Early bird pill, highlighted Mid to Senior, and inline INR/USD currency switcher", () => {

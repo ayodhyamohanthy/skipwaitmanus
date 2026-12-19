@@ -48,6 +48,7 @@ export type GoalShellProps = {
   feedbackSlot?: ReactNode;
   /** Flagged sidebar routes shown only when explicitly enabled (`D-153` zero dead ends). */
   warmPathsHref?: string | null;
+  radarHref?: string | null;
   agentsHref?: string | null;
   children: ReactNode;
 };
@@ -171,6 +172,7 @@ export function GoalShell({
   phoneClaimOfferSlot,
   feedbackSlot,
   warmPathsHref = null,
+  radarHref = null,
   agentsHref = null,
   children,
 }: GoalShellProps) {
@@ -178,9 +180,11 @@ export function GoalShell({
   const resolvedPath = currentPath ?? (typeof window !== "undefined" ? window.location.pathname : "");
   const isAskRoute = resolvedPath.startsWith("/ask");
   const isReferrerHome = resolvedPath.startsWith("/referrer") && !resolvedPath.startsWith("/referrer/impact");
+  const isRadarRoute = resolvedPath.startsWith("/radar");
   const isWarmRoute = resolvedPath.startsWith("/warm-paths");
   const isAgentsRoute = resolvedPath.startsWith("/agents");
-  const isFindCurrent = active === "find" && !isAskRoute && !isReferrerHome && !isWarmRoute && !isAgentsRoute;
+  const isWallRoute = resolvedPath.startsWith("/wall");
+  const isFindCurrent = active === "find" && !isAskRoute && !isReferrerHome && !isRadarRoute && !isWarmRoute && !isAgentsRoute && !isWallRoute;
   // D-467: decide by the surface, never by whether this person can also refer.
   const onReferrerSurface = !referralCountLinked || active === "queue";
   const visibleCredits = !onReferrerSurface ? credits : null;
@@ -193,6 +197,7 @@ export function GoalShell({
   );
   const AskIcon = GOAL_SIDEBAR_EXTRAS.ask.icon;
   const ReferIcon = GOAL_SIDEBAR_EXTRAS.refer.icon;
+  const RadarIcon = GOAL_SIDEBAR_EXTRAS.radar.icon;
   const WarmIcon = GOAL_SIDEBAR_EXTRAS.warmPaths.icon;
   const AgentsIcon = GOAL_SIDEBAR_EXTRAS.agents.icon;
   // WCAG 2.4.2 (AUDIT-page-identity): the browser tab names this page. A page
@@ -233,6 +238,10 @@ export function GoalShell({
             <GOAL_NAV.find.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
             <span className="truncate">{GOAL_NAV.find.railLabel}</span>
           </a>
+          <a href={GOAL_NAV.wall.href} aria-current={isWallRoute ? "page" : undefined} className={sidebarLinkClass(isWallRoute)}>
+            <GOAL_NAV.wall.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{GOAL_NAV.wall.label}</span>
+          </a>
           <a href={GOAL_SIDEBAR_EXTRAS.ask.href} aria-current={isAskRoute ? "page" : undefined} className={sidebarLinkClass(isAskRoute)}>
             <AskIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
             <span className="truncate">{GOAL_SIDEBAR_EXTRAS.ask.label}</span>
@@ -259,6 +268,12 @@ export function GoalShell({
             <GOAL_NAV.inbox.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
             <span className="truncate">{GOAL_NAV.inbox.railLabel}</span>
           </a>
+          {radarHref ? (
+            <a href={radarHref} aria-current={isRadarRoute ? "page" : undefined} className={sidebarLinkClass(isRadarRoute)}>
+              <RadarIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{GOAL_SIDEBAR_EXTRAS.radar.label}</span>
+            </a>
+          ) : null}
           {warmPathsHref ? (
             <a href={warmPathsHref} aria-current={isWarmRoute ? "page" : undefined} className={sidebarLinkClass(isWarmRoute)}>
               <WarmIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
@@ -275,13 +290,14 @@ export function GoalShell({
         <div className="mt-auto flex w-full flex-col gap-1.5 border-t border-g-hairline pt-3">
           {!onReferrerSurface ? claimOfferSlot : null}
           {feedbackSlot}
-          <GoalMoreMenu variant="rail" />
+          <GoalMoreMenu variant="rail" radarHref={radarHref} />
           <AccountSlot account={account} variant="sidebar" />
         </div>
       </nav>
 
-      {/* Top bar */}
-      <header className={cn("sticky top-0 z-20 self-start gdesk:col-start-2 gdesk:col-end-[-1] gdesk:row-start-1 flex h-14 items-center gap-2 border-b border-g-hairline bg-g-surface pr-3 pl-6", "max-gdesk:gap-1 max-gdesk:pr-1 max-gdesk:pl-2.5", balanceError && "max-gdesk:h-[88px]")}>
+      {/* Top bar. data-goal-topbar scopes index.css scroll-padding-top so focus and scrollIntoView stop
+          below the sticky bar; data-goal-topbar-tall exposes the 88px phone balance-error height (D-599). */}
+      <header data-goal-topbar="" data-goal-topbar-tall={balanceError ? "" : undefined} className={cn("sticky top-0 z-20 self-start gdesk:col-start-2 gdesk:col-end-[-1] gdesk:row-start-1 flex h-14 items-center gap-2 border-b border-g-hairline bg-g-surface pr-3 pl-6", "max-gdesk:gap-1 max-gdesk:pr-1 max-gdesk:pl-2.5", balanceError && "max-gdesk:h-[88px]")}>
         {/* phone: avatar left, no wordmark (BRIEF.md §149) */}
         <span className="gdesk:hidden mx-0.5 flex items-center gap-2">
           {app.backHref ? (
@@ -297,7 +313,7 @@ export function GoalShell({
         {/* The shell's page name is chrome, never a heading: each page owns its one h1 (AUDIT-page-identity). */}
         <span className="max-gdesk:hidden text-g-meta text-g-ink-3" data-testid="goal-shell-page-title">{pageTitle}</span>
         <span className="ml-auto flex items-center gap-2">
-          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden">{phoneClaimOfferSlot}</span> : null}
+          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden max-[500px]:hidden">{phoneClaimOfferSlot}</span> : null}
           {languagePicker}
           <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={referralCountLinked} /></span>
           <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>
@@ -332,7 +348,7 @@ export function GoalShell({
               onClick={app.enabled ? event => app.onTabClick(event, item.href) : undefined}
               aria-current={item.id === active ? "page" : undefined}
               className={cn(
-                "flex flex-1 flex-col items-center justify-center gap-0.5 text-g-badge text-g-ink-3",
+                "flex flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-g-badge leading-[1.15] text-g-ink-3",
                 item.id === active && "font-semibold text-g-ink",
               )}
             >
@@ -340,7 +356,7 @@ export function GoalShell({
               {item.railLabel}
             </a>
           ))}
-          <GoalMoreMenu variant="bar" />
+          <GoalMoreMenu variant="bar" radarHref={radarHref} />
         </nav>
       ) : null}
     </div>

@@ -126,7 +126,9 @@ function membershipView(
   });
 }
 
-export type CirclePersonRow = { id: number; suspended: boolean };
+/** A person under identity review (reviewReason set) is frozen like a suspended one: it acts and counts nowhere. */
+export type CirclePersonRow = { id: number; suspended: boolean; reviewReason?: string | null };
+const personFrozen = (row: CirclePersonRow | undefined): boolean => Boolean(row && (row.suspended || (row.reviewReason ?? null) !== null));
 export type CircleUserRow = { id: number; canonicalPersonId: number | null; suspended: boolean };
 export type CircleProfileRow = { userId: number; workEmailDomain: string | null; workEmailVerifiedAt: Date | null };
 export type CircleDirectoryRecord = { companyId: number; slug: string; name: string; status: string; domains: readonly string[] };
@@ -171,7 +173,7 @@ export function buildCircleMemberEntries(input: {
     const aliases = usersByPerson.get(personId) ?? [];
     if (aliases.length === 0) continue;
     const userSuspended = aliases.some(alias => alias.suspended);
-    const personSuspended = (peopleById.get(personId)?.suspended ?? false) || userSuspended;
+    const personSuspended = personFrozen(peopleById.get(personId)) || userSuspended;
     members.push({
       userId: aliases[0]!.id,
       canonicalPersonId: personId,
@@ -183,7 +185,30 @@ export function buildCircleMemberEntries(input: {
   return members;
 }
 
-/** Directory-listed companies plus factual opening-only companies; hidden companies never appears. */
+/** A domain and each parent with at least two labels: eu.contoso.com -> eu.contoso.com, contoso.com. */
+function domainSuffixes(domain: string): string[] {
+  const labels = domain.split(".");
+  const suffixes: string[] = [];
+  for (let start = 0; start <= labels.length - 2; start += 1) suffixes.push(labels.slice(start).join("."));
+  return suffixes;
+}
+
+/** Directory domains to read for these work-email or request domains: each one plus its parents. */
+export function circleDomainLookupKeys(domains: readonly string[]): string[] {
+  const keys = new Set<string>();
+  for (const raw of domains) {
+    const domain = normalizeDomain(raw);
+    if (!domainLikePattern.test(domain)) continue;
+    for (const suffix of domainSuffixes(domain)) keys.add(suffix);
+  }
+  return Array.from(keys);
+}
+
+/**
+ * Directory-listed companies plus factual opening-only companies; hidden companies never appear.
+ * A subdomain belongs to the company of its nearest listed or hidden parent (never a separate entry),
+ * and an unlisted subdomain folds into an unlisted parent that is also present.
+ */
 export function buildCircleCompanyEntries(input: {
   domains: readonly string[];
   directory: readonly CircleDirectoryRecord[];
@@ -204,17 +229,22 @@ export function buildCircleCompanyEntries(input: {
   }
   const merged = new Map<string, { slug: string; name: string; domains: Set<string> }>();
   for (const domain of Array.from(wanted).sort()) {
-    const listed = listedByDomain.get(domain);
+    if (!domainLikePattern.test(domain)) continue;
+    const suffixes = domainSuffixes(domain);
+    // The nearest parent decides: a listed parent takes the subdomain, a hidden one hides it.
+    const owner = suffixes.find(suffix => listedByDomain.has(suffix) || hiddenDomains.has(suffix));
+    const listed = owner === undefined ? undefined : listedByDomain.get(owner);
     if (listed) {
       const entry = merged.get(listed.slug) ?? { slug: listed.slug, name: listed.name.trim(), domains: new Set<string>() };
       for (const alias of listed.domains.map(normalizeDomain).filter(Boolean)) entry.domains.add(alias);
       merged.set(listed.slug, entry);
       continue;
     }
-    if (hiddenDomains.has(domain) || !domainLikePattern.test(domain)) continue;
-    const slug = companySlugFromDomain(domain);
+    if (owner !== undefined) continue;
+    const root = suffixes.slice().reverse().find(suffix => wanted.has(suffix)) ?? domain;
+    const slug = companySlugFromDomain(root);
     if (!circleSlugPattern.test(slug) || !companySlugSchema.safeParse(slug).success || listedSlugs.has(slug)) continue;
-    const entry = merged.get(slug) ?? { slug, name: domain, domains: new Set<string>() };
+    const entry = merged.get(slug) ?? { slug, name: root, domains: new Set<string>() };
     entry.domains.add(domain);
     merged.set(slug, entry);
   }
@@ -253,7 +283,7 @@ export function buildCircleOpenRequestEntries(input: {
     if (seen.has(key)) continue;
     seen.add(key);
     const personId = user.canonicalPersonId;
-    const personSuspended = (peopleById.get(personId)?.suspended ?? false)
+    const personSuspended = personFrozen(peopleById.get(personId))
       || (usersByPerson.get(personId) ?? []).some(alias => alias.suspended);
     result.push({
       companyDomain,
@@ -273,9 +303,9 @@ async function activePersonId(tx: ReadDb, userId: number): Promise<number | unde
   const [account] = await tx.select({ canonicalPersonId: users.canonicalPersonId, suspended: users.suspended })
     .from(users).where(eq(users.id, userId)).limit(2);
   if (!account || account.suspended || account.canonicalPersonId === null || !Number.isInteger(account.canonicalPersonId) || account.canonicalPersonId <= 0) return undefined;
-  const [person] = await tx.select({ id: canonicalPeople.id, suspended: canonicalPeople.suspended })
+  const [person] = await tx.select({ id: canonicalPeople.id, suspended: canonicalPeople.suspended, reviewReason: canonicalPeople.reviewReason })
     .from(canonicalPeople).where(eq(canonicalPeople.id, account.canonicalPersonId)).limit(2);
-  if (!person || person.suspended) return undefined;
+  if (!person || personFrozen(person)) return undefined;
   const blocked = await tx.select({ id: users.id }).from(users)
     .where(and(eq(users.canonicalPersonId, person.id), eq(users.suspended, true))).limit(1);
   return blocked.length ? undefined : person.id;
@@ -287,6 +317,7 @@ async function circleCompaniesCoverage(
   tx: ReadDb,
   circleId: number,
   viewerUserId: number,
+  viewerPersonId: number,
 ): Promise<ReferralCircleCompanyAggregate[]> {
   const memberships = await tx.select({ canonicalPersonId: referralCircleMembers.canonicalPersonId })
     .from(referralCircleMembers)
@@ -294,7 +325,7 @@ async function circleCompaniesCoverage(
     .limit(REFERRAL_CIRCLE_MAX_MEMBERS + 1);
   const memberPersonIds = idList(memberships.map(row => row.canonicalPersonId));
   if (memberPersonIds.length === 0) return [];
-  const people = await tx.select({ id: canonicalPeople.id, suspended: canonicalPeople.suspended })
+  const people = await tx.select({ id: canonicalPeople.id, suspended: canonicalPeople.suspended, reviewReason: canonicalPeople.reviewReason })
     .from(canonicalPeople).where(inArray(canonicalPeople.id, memberPersonIds)).limit(REFERRAL_CIRCLE_MAX_MEMBERS + 1);
   const memberUsers = await tx.select({ id: users.id, canonicalPersonId: users.canonicalPersonId, suspended: users.suspended })
     .from(users).where(inArray(users.canonicalPersonId, memberPersonIds)).limit(2000);
@@ -305,10 +336,14 @@ async function circleCompaniesCoverage(
     : [];
   const members = buildCircleMemberEntries({ memberPersonIds, people, users: memberUsers, profiles: memberProfiles });
 
+  // A block made by or against any linked account of the viewer counts, either way (canonical person).
+  const viewerAliasIds = idList([viewerUserId, ...memberUsers.filter(row => row.canonicalPersonId === viewerPersonId).map(row => row.id)]);
+  const viewerAliases = new Set(viewerAliasIds);
   const blockRows = await tx.select({ blockerUserId: userBlocks.blockerUserId, blockedUserId: userBlocks.blockedUserId })
     .from(userBlocks)
-    .where(or(eq(userBlocks.blockerUserId, viewerUserId), eq(userBlocks.blockedUserId, viewerUserId))).limit(2000);
-  const otherUserIds = idList(blockRows.map(row => row.blockerUserId === viewerUserId ? row.blockedUserId : row.blockerUserId));
+    .where(or(inArray(userBlocks.blockerUserId, viewerAliasIds), inArray(userBlocks.blockedUserId, viewerAliasIds))).limit(2000);
+  const otherUserIds = idList(blockRows.map(row => viewerAliases.has(row.blockerUserId) ? row.blockedUserId : row.blockerUserId))
+    .filter(id => !viewerAliases.has(id));
   const blockedUserIds = new Set(otherUserIds);
   const blockedPersonIds = new Set<number>();
   if (otherUserIds.length) {
@@ -335,7 +370,7 @@ async function circleCompaniesCoverage(
   const matched = await tx.select({
     companyId: companies.id, slug: companies.slug, name: companies.name, status: companies.status, domain: companyDomains.domain,
   }).from(companyDomains).innerJoin(companies, eq(companies.id, companyDomains.companyId))
-    .where(inArray(companyDomains.domain, domains)).limit(2000);
+    .where(inArray(companyDomains.domain, circleDomainLookupKeys(domains))).limit(2000);
   const companyIds = idList(matched.map(row => row.companyId));
   const allDomains = companyIds.length
     ? await tx.select({ companyId: companyDomains.companyId, domain: companyDomains.domain })
@@ -354,6 +389,8 @@ async function circleCompaniesCoverage(
   const companiesForAggregate = buildCircleCompanyEntries({ domains, directory });
 
   return aggregateReferralCircleCompanies({
+    viewerUserId,
+    viewerCanonicalPersonId: viewerPersonId,
     viewerSuspended: false,
     blockedPersonIds,
     blockedUserIds,
@@ -594,7 +631,7 @@ export function createReferralCircleStore(
           .limit(100);
         const circles: ReferralCircleSummary[] = [];
         for (const row of rows) {
-          const companies = await circleCompaniesCoverage(tx, row.circle.id, userId);
+          const companies = await circleCompaniesCoverage(tx, row.circle.id, userId, personId);
           const ready = referralCircleSummarySchema.safeParse({
             circle: membershipView(row.circle, row.member),
             companies,

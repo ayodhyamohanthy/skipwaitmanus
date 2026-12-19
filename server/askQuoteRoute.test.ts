@@ -51,6 +51,22 @@ describe("GET /api/company-referrals/quote", () => {
     expect(plain.body).toMatchObject({ level: 2, cost: 2, shortfall: 0 });
   });
 
+  it("quotes a catalog job or opening by its own level when banded sales is off (OPEN accept)", async () => {
+    vi.stubEnv("BANDED_SALES_ENABLED", "false");
+    vi.stubEnv("ASK_LEVEL_COST", "false");
+    const seen: Array<{ catalogJobId?: number; opportunityId?: number }> = [];
+    const { app } = setup(2, {
+      quoteCatalogJobLevel: async input => { seen.push(input); return input.catalogJobId === 42 ? 4 : 5; },
+    });
+    const catalog = await request(app).get("/api/company-referrals/quote?catalogJobId=42").set("x-test-user", "7");
+    expect(catalog.status).toBe(200);
+    expect(catalog.body).toMatchObject({ level: 4, cost: 1, totalAvailable: 2, shortfall: 0 });
+    const opening = await request(app).get("/api/company-referrals/quote?opportunityId=9").set("x-test-user", "7");
+    expect(opening.status).toBe(200);
+    expect(opening.body).toMatchObject({ level: 5, cost: 1, totalAvailable: 2, shortfall: 0 });
+    expect(seen).toEqual([{ catalogJobId: 42 }, { opportunityId: 9 }]);
+  });
+
   it("fails closed when the credit summary cannot load", async () => {
     vi.stubEnv("ASK_LEVEL_COST", "true");
     const app = express();
