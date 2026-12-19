@@ -38,9 +38,9 @@ describe("llms.txt (D-443)", () => {
     for (const link of links) for (const prefix of privatePrefixes) expect(link.startsWith(prefix)).toBe(false);
   });
 
-  it("never claims a guaranteed or bought referral, and says agents act only inside the person's own account", () => {
+  it("never claims a guaranteed or bought referral, and says an assistant acts only under the person's own live grant", () => {
     expect(text).toContain("No referral or interview is guaranteed.");
-    expect(text).toContain("only inside that person's own signed-in account");
+    expect(text).toContain("only under that person's own live grant");
     expect(text).not.toMatch(/guaranteed referral|buy a referral|paid referral/i);
   });
 
@@ -60,7 +60,21 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("nothing is sent or spent until the person approves it");
     expect(line).toContain("auto-send within that grant's limits");
     expect(line).toContain("never acts as a referrer");
-    expect(text).toContain("only inside that person's own signed-in account");
+    expect(text).toContain("only under that person's own live grant");
+    expect(text).not.toContain("only inside that person's own signed-in account");
+  });
+
+  it("documents the agent withdraw route on the grant REST surface and the corrected acting sentence (D-443, D-620)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("only under that person's own live grant");
+    expect(acting).toContain("sending and withdrawing referral requests through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/withdraw"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/withdraw`");
+    expect(line).toContain("needs the `send` scope");
+    expect(line).toContain("same rules as the person's own withdraw");
   });
 
   it("documents bounded public location suggestions and explicit failure responses", () => {
