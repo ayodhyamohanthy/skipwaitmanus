@@ -40,5 +40,6 @@ legal-text change.
 
 ## Status
 
+- SKIPPY-large-job-pages: in progress — DeepSeek V4.1 Flash 1214 · e2e0 — 2026-12-19 — branch agent/queue/skippy-large-job-pages
 - 2026-12-19: registered from open PR #3567 (branch `fix/skippy-large-job-pages`, queue gate) so the fix can
   land on its own `agent/queue/skippy-large-job-pages` branch.
