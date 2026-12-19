@@ -1,7 +1,7 @@
 # JOBS-1930-location-state-codes: US state codes must resolve to their US state, not a foreign country
 
 - **Row:** `JOBS-1930-location-state-codes` · Tier 2 · lane `jobs-1930-location-state-codes` · branch `agent/queue/jobs-1930-location-state-codes`
-- **Registered by:** D-627 CEO review (Dec 19 2026), issue #1930, D-464, D-583, D-594, D-595, D-625, D-153, D-547
+- **Registered by:** D-628 CEO review (Dec 19 2026), issue #1930, D-464, D-583, D-594, D-595, D-625, D-153, D-547
 - **Owns:** `server/jobPlaces.ts`, `server/jobPlaces.test.ts`, `server/jobPlaceFacets.test.ts`, `docs/plans/JOBS-1930-location-state-codes.md`, `docs/plans/assignments.json`
 
 ## Goal contribution

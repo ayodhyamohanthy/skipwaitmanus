@@ -1,7 +1,7 @@
 # AGENT-llms-location-live: llms.txt must state that public location lookup is live
 
 - **Row:** `AGENT-llms-location-live` · Tier 3 · lane `agent-llms-location-live` · branch `agent/queue/agent-llms-location-live`
-- **Registered by:** D-627 CEO review (Dec 19 2026), D-153, D-443, D-464, D-547
+- **Registered by:** D-628 CEO review (Dec 19 2026), D-153, D-443, D-464, D-547
 - **Owns:** `client/public/llms.txt`, `scripts/llmsTxt.test.ts`, `docs/plans/AGENT-llms-location-live.md`, `docs/plans/assignments.json`
 
 ## Goal contribution
@@ -25,7 +25,7 @@ Update `scripts/llmsTxt.test.ts` to pin the live wording on that line (live/publ
 
 ## Overlap note
 
-Row `AGENT-ACT-withdraw` (D-620) also owns `client/public/llms.txt` and `scripts/llmsTxt.test.ts` for its withdraw-route paragraph. Keep both edits: merge current `origin/main` before landing (D-309), touch only the location line and its test, and leave the withdraw paragraph intact.
+Rows `AGENT-ACT-withdraw` (D-620) and `AGENT-ACT-reconfirm-clarify` (D-627) also own `client/public/llms.txt` and `scripts/llmsTxt.test.ts` for their agent-route paragraphs. Keep both edits: merge current `origin/main` before landing (D-309), touch only the location line and its test, and leave the withdraw paragraph intact.
 
 ## Out of scope / unchanged
 
