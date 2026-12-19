@@ -171,4 +171,4 @@ milestone order, notifications and Referred email stay unchanged.
 
 ## Status
 
-- AGENT-ACT-progress: registered — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 077b — 2026-12-19 — CEO review; row registered from live evidence; build, tests and live readback pending.
+- AGENT-ACT-progress: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — branch agent/queue/agent-act-progress
