@@ -45,7 +45,7 @@ MOVED_SURFACES.add("components/bonus/referrerBonus.tsx");
 // D-394 (SEARCH-universal): the one-box results (a resolved posting and careers-site jobs), new and goal-native,
 // rendered only by the already-moved Explore page.
 MOVED_SURFACES.add("pages/explore/UniversalSearchResults.tsx");
-// D-638: the search results' paged job list and its row list, new and goal-native, mounted only by the moved Explore page.
+// D-639: the search results' paged job list and its row list, new and goal-native, mounted only by the moved Explore page.
 MOVED_SURFACES.add("pages/explore/SearchJobList.tsx");
 MOVED_SURFACES.add("pages/explore/SearchJobsPaged.tsx");
 // MOBILE-both-prompt (D-414): the "Where do you work now?" sheet, new and goal-native, mounted only by the moved
