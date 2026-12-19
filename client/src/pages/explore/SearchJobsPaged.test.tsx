@@ -133,6 +133,20 @@ describe("SearchJobsPaged location split and truthful count (D-441, D-728)", () 
     expect(screen.queryByRole("list", { name: "Matching jobs in India" })).toBeNull();
   });
 
+  it("says the in-location jobs are not on this page when locationTotal is positive but the page has none", async () => {
+    const jobs = Array.from({ length: 50 }, (_, index) => resultJob(index + 1, { locations: ["London"], locationMatch: false }));
+    stubJobs(() => resultPage({ jobs, total: 11565, locationTotal: 507, nextOffset: null }));
+    window.history.replaceState({}, "", "/explore?q=dev&location=India&page=12");
+    render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }), { query: "dev", location: "India" }));
+    const notice = await screen.findByTestId("universal-search-no-location-jobs");
+    expect(notice.textContent).toBe("No more jobs in India on this page. Here are jobs in other locations.");
+    expect(notice.textContent).not.toContain("No matching jobs in India right now");
+    const count = screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"));
+    expect(count).toBe("507 in India · 11,565 across all locations");
+    expect(screen.getByRole("list", { name: "Matching jobs in other locations" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Matching jobs in India" })).toBeNull();
+  });
+
   it("shows the location count beside the worldwide count and splits the page", async () => {
     const jobs = [
       resultJob(1, { locations: ["Bengaluru"], locationMatch: true }),

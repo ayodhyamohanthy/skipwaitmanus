@@ -266,6 +266,28 @@ describe("UniversalSearchResults", () => {
     expect(screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"))).toBe("505 in India · 11,565 across all locations");
   });
 
+  it("says the in-location jobs are not on this page on a later paged result (D-750)", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({
+      jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1, { locations: ["London"], locationMatch: false })),
+      total: 11565, locationTotal: 507, nextOffset: null,
+    });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", "/explore?q=product+designer&location=India&page=12");
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "India" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    const notice = await screen.findByTestId("universal-search-no-location-jobs");
+    expect(notice.textContent).toBe("No more jobs in India on this page. Here are jobs in other locations.");
+    expect(notice.textContent).not.toContain("No matching jobs in India right now");
+    expect(screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"))).toBe("507 in India · 11,565 across all locations");
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=India&offset=550");
+  });
+
   it("says a request goes to the company's employees as they join when it has none (D-439)", () => {
     renderResults(<UniversalSearchResults state={ready({ jobs: [job({ referrerPresence: "none" })] })} onOpenJobLink={vi.fn()} />);
     expect(screen.getByText(/Request now · goes to .+ employees as they join/)).toBeTruthy();
