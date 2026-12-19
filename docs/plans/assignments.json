@@ -28425,6 +28425,28 @@
       "epic": "JOBS-engine",
       "priority": "P0",
       "priorityBy": "D-614"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-paged-location-copy.md",
+      "syncedTo": "D-750",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "EXPLORE-paged-location-copy",
+      "title": "The /explore paged results say \"No matching jobs in India right now\" on page 12 while 507 jobs match in India: LocatedJobs prints the no-match sentence whenever the page has no in-location job, contradicting the count line above it",
+      "lane": "explore-paged-location-copy",
+      "branch": "agent/queue/explore-paged-location-copy",
+      "owns": [
+        "client/src/pages/explore/SearchJobList.tsx",
+        "client/src/pages/explore/SearchJobsPaged.tsx",
+        "client/src/pages/explore/SearchJobsPaged.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/EXPLORE-paged-location-copy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-750 CEO review (D-728, D-441, D-153, D-434, D-200, D-085): live 390 signed-out 19 Dec 2026 (web cbc6c597b, API 00e40bd34) /explore?q=dev&page=12 shows the count line \"507 in India · 11,565 across all locations\" and then \"No matching jobs in India right now. Here are jobs in other locations.\"; /explore?q=dev&page=11 shows \"Matching jobs in India\" (7) and \"Matching jobs in other locations\" (43); GET /api/jobs/results?q=dev&loc=India&offset=550 returns total 11565, locationTotal 507, 50 jobs, 0 with locationMatch true; /explore?q=welder&page=2 shows \"0 in India · 36 across all locations\" with the same sentence (truthful there). LocatedJobs (client/src/pages/explore/SearchJobList.tsx:34-45) takes no locationTotal and always prints the no-match sentence when here.length is 0; SearchJobsPaged.tsx:98-112 knows data.locationTotal and prints the truthful count line but passes only jobs to LocatedJobs; UniversalSearchResults.tsx:92-107 renders LocatedJobs for short answers where the server ranks in-location jobs first; server/jobExplorerStore.ts:440,516,529 returns the full in-location count independent of offset and shared/jobsResults.ts:208,215-216 already carries it. Add optional locationTotal to LocatedJobs: when here.length is 0 and locationTotal > 0 say the in-location jobs are not on this page (for example \"No more jobs in {location} on this page. Here are jobs in other locations.\"), keeping \"No matching jobs in {location} right now.\" only when locationTotal is 0 or absent; pass locationTotal from SearchJobsPaged; red-first tests in SearchJobsPaged.test.tsx and universalSearch.test.tsx; keep the data-testid hook, headings, older-API fallback, loading/error/offline states and every existing case unchanged. Shares SearchJobList.tsx with EXPLORE-paged-location follow-ups and SearchJobsPaged.tsx with EXPLORE-pager-url; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking order, count or /jobs change."
     }
   ]
 }
