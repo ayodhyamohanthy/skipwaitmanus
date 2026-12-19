@@ -137,11 +137,27 @@ export type JobsResultsFilters = Omit<JobsResultsQuery, "offset">;
 /** D-772: the job-search words a seeker adds after a leading "remote" ("remote jobs data analyst"). */
 const REMOTE_PREFIX_WORDS: ReadonlySet<string> = new Set(["jobs", "roles", "openings", "careers", "hiring", "vacancies", "positions"]);
 
+/** D-777: the words that, right after "remote" and nothing else, mean the Remote work mode with no title words. */
+const REMOTE_JOBS_WORDS: ReadonlySet<string> = new Set([...Array.from(REMOTE_PREFIX_WORDS), "work"]);
+
+/**
+ * D-777: "remote jobs", "remote roles", "remote openings", "remote careers", "remote hiring", "remote
+ * vacancies", "remote positions" or "remote work" — only a leading "remote" plus a job-search word — is
+ * the Remote work mode with no title words. Returns the typed place token; null for every other query
+ * ("remote" alone stays the company Remote; "remote data analyst" keeps its D-772 reading).
+ */
+export function isRemoteJobsQuery(query: string): { location: string } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length !== 2 || tokens[0]?.toLowerCase() !== "remote") return null;
+  if (!REMOTE_JOBS_WORDS.has(tokens[1]!.toLowerCase())) return null;
+  return { location: tokens[0]! };
+}
+
 /**
  * D-772: "remote data analyst", "remote jobs data analyst", "Remote software engineer" — a leading
  * "remote" is the place Remote, not a required title word. Returns the remaining words and the typed
- * place; null when the query does not start with "remote" followed by a role ("Remote roles" stays
- * unchanged, and "remote" alone is left to the existing search).
+ * place; null when the query does not start with "remote" followed by a role ("remote" alone and the
+ * bare D-777 phrases answered by isRemoteJobsQuery stay unchanged).
  */
 export function splitLeadingRemote(query: string): { query: string; location: string } | null {
   const tokens = query.trim().split(/\s+/).filter(Boolean);
@@ -190,6 +206,8 @@ export function stripJobSearchWord(query: string): { query: string; words: reado
  * D-772: the effective /jobs query for a leading "remote". Only when the seeker chose no work mode and
  * no explicit place (a connection default, `locDefault=1`, does not count as a chosen place, D-514):
  * the leading "remote" becomes the Remote work mode and the rest of the words the title search.
+ * D-777: a bare remote-job phrase ("remote jobs", "remote roles", "remote work") is the Remote work
+ * mode with no title words, so no `splitQuery` is returned.
  */
 export function splitLeadingRemoteQuery(query: JobsResultsQuery): {
   query: JobsResultsQuery;
@@ -198,6 +216,14 @@ export function splitLeadingRemoteQuery(query: JobsResultsQuery): {
 } {
   if (query.workMode !== undefined) return { query };
   if ((query.location !== undefined || query.loc !== undefined) && query.locDefault !== "1") return { query };
+  const remoteJobs = isRemoteJobsQuery(query.q);
+  if (remoteJobs) {
+    const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+    return {
+      query: { ...rest, location: undefined, q: "", workMode: "remote" },
+      splitWorkMode: "remote",
+    };
+  }
   const leading = splitLeadingRemote(query.q);
   if (!leading) return { query };
   const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;

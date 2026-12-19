@@ -394,6 +394,22 @@ describe("SEARCH-remote-prefix-query (D-772): a leading remote becomes the Remot
   });
 });
 
+describe("SEARCH-remote-jobs-query (D-777): bare remote-job phrases become the Remote work mode", () => {
+  it("clears the query box and applies the Remote filter and /jobs?workMode=remote URL", async () => {
+    window.history.replaceState(null, "", "/jobs?q=remote+jobs");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitWorkMode: "remote" }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+  });
+});
+
 describe("D-770 inline place split", () => {
   it("applies the split to the search box, the Location filter and the URL", async () => {
     respond(resultPage({ splitQuery: "Engineer", splitLocation: "Bengaluru" }));

@@ -81,20 +81,23 @@ export default function JobsResultsPage() {
   const jobs = first?.jobs ?? [];
   // D-772: a leading "remote" in the words is the Remote work mode; the server answers the split words and
   // the filter, so the page shows the Work mode filter and the URL ?q=data+analyst&workMode=remote.
+  // D-777: a bare remote-job phrase comes back with splitWorkMode only; clear the words and apply Remote.
   const splitQuery = first?.splitQuery;
   const splitWorkMode = first?.splitWorkMode;
   const splitLocation = first?.splitLocation;
   // D-772/D-770: a leading "remote" is the Work mode filter; an inline place is the Location filter;
   // the box shows the split words and the address carries ?q=data+analyst&workMode=remote or ?q=Engineer&location=Bengaluru.
+  // D-777: a bare remote-job phrase comes back with splitWorkMode only; clear the words and apply Remote.
+  const nextQuery = splitLocation ? splitQuery : splitQuery ?? (splitWorkMode === "remote" ? "" : undefined);
   useEffect(() => {
-    if (!splitQuery || (!splitLocation && splitWorkMode !== "remote")) return;
+    if (nextQuery === undefined || (!splitLocation && splitWorkMode !== "remote")) return;
     const nextWorkMode = splitLocation ? (splitWorkMode === "remote" ? "remote" as const : nav.filters.workMode) : "remote" as const;
     const nextLocation = splitLocation ?? undefined;
-    if (nav.filters.q === splitQuery && nav.filters.workMode === nextWorkMode && nav.filters.location === nextLocation) return;
+    if (nav.filters.q === nextQuery && nav.filters.workMode === nextWorkMode && nav.filters.location === nextLocation) return;
     if (splitLocation) locationTouched.current = true;
-    try { nav.filter({ ...nav.filters, q: splitQuery, workMode: nextWorkMode, location: nextLocation }, true, 1); }
+    try { nav.filter({ ...nav.filters, q: nextQuery, workMode: nextWorkMode, location: nextLocation }, true, 1); }
     catch { /* the split answer still shows the jobs */ }
-  }, [splitQuery, splitWorkMode, splitLocation, nav]);
+  }, [nextQuery, splitWorkMode, splitLocation, nav]);
   // D-783: the server stripped a job-search word ("engineer jobs", "data analyst roles") and answered the
   // kept words. Mirror them into the box and URL once, keeping the page and every other filter, so the
   // alert, paging and filters use the words actually searched.

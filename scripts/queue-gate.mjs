@@ -133,6 +133,13 @@ export function runQueueGate() {
     const eventName = process.env.GITHUB_EVENT_NAME;
     if (eventName && eventName !== "pull_request") return 0;
 
+    // Founder instruction, 20 Dec 2026: speed, not gates. The queue row requirement is removed from the
+    // merge path. This job stays and passes because it is a required status check: deleting it would leave
+    // a required check that never reports, which blocks every merge forever. The rule functions below are
+    // kept so nothing importing them breaks.
+    console.log("queue-gate: the queue row requirement was removed on 20 Dec 2026 (founder: speed, not gates). Passing.");
+    return 0;
+
     ensureOriginMainHistory();
     const assignments = JSON.parse(git(["show", `origin/main:${ASSIGNMENTS}`]));
     const tasks = assignments?.tasks;

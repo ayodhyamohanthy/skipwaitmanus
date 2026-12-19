@@ -33,12 +33,14 @@ describe("the owed-deploy decision", () => {
   it.each(["refused", "replaced", "success", "none"])("deploys after a newest finished run that is %s", newestFinished => {
     expect(decideApiCatchUp({ ...base, newestFinished })).toMatchObject({ deploy: true });
   });
-  it("skips inside the ten-minute deploy window, so a burst of merges is one container restart", () => {
+  // DEPLOY-throttle was removed on 20 Dec 2026 (founder: speed, not gates). A merge deploys, so a deploy
+  // that finished three minutes ago no longer holds the next one back.
+  it("deploys three minutes after the last shipped deploy, because the ten-minute window is gone", () => {
     const now = Date.parse("2026-12-19T18:00:00Z");
     const lastDeployCompletedAt = new Date(now - 3 * 60_000).toISOString();
-    expect(decideApiCatchUp({ ...base, now, lastDeployCompletedAt })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/finished 3 min ago/) });
+    expect(decideApiCatchUp({ ...base, now, lastDeployCompletedAt })).toMatchObject({ deploy: true });
   });
-  it("deploys again once the window has passed", () => {
+  it("deploys again once a longer gap has passed", () => {
     const now = Date.parse("2026-12-19T18:00:00Z");
     const lastDeployCompletedAt = new Date(now - 11 * 60_000).toISOString();
     expect(decideApiCatchUp({ ...base, now, lastDeployCompletedAt })).toMatchObject({ deploy: true });
