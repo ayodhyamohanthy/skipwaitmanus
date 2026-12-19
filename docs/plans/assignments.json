@@ -28768,6 +28768,36 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-759 CEO review (D-514, D-441, D-728, D-153, D-437, D-434, D-200, D-085): live 19 Dec 2026 (web 1fe9f1173, API 8e6aab03b) signed out at 390 /explore?q=Engineer%20in%20Bengaluru shows Alert me to new matching jobs / Sign in to save “Engineer in Bengaluru” in India, 1 in Bengaluru · 1 across all locations, Matching jobs in Bengaluru / Application Engineer, Bengaluru, and See all jobs for “Engineer in Bengaluru” linking to /jobs?q=Engineer+in+Bengaluru&location=India (1 job matches this search). GET /api/search?q=Engineer+in+Bengaluru&loc=India&locationDetails=1&locDefault=1&typos=1 answers locationResult {location: Bengaluru, state: matched} and 20 jobs; GET /api/jobs/results?q=Engineer%20in%20Bengaluru&loc=Bengaluru answers total 1; GET /api/jobs/results?q=Engineer&loc=Bengaluru answers total 11706, locationTotal 334. searchLocationResultSchema (shared/search.ts:93-96) carries only location and state; SearchJobsPaged is given query={state.query.trim()} and location={rankedLocation} (UniversalSearchResults.tsx:109), seeAll uses q: state.query.trim() and the explicit location (:89-91), and the alert uses filters={{ query: state.query, location: location || null }} (:84). Fix: add an optional query to locationResult (the words the server actually searched when it split an inline place; absent when no split), expose it in universalSearch.ts, and use the split words and place for SearchJobsPaged, the See all jobs link and the alert offer, so Engineer in Bengaluru shows the 334 Engineer jobs in Bengaluru and the link opens /jobs?q=Engineer&location=Bengaluru; no split leaves every value as today. Red-first tests in server/search.test.ts, universalSearch.test.tsx, SearchJobsPaged.test.tsx and UniversalSearchResults tests; 1280/390 captures in design/goal-ui/captures/search-split-query-handoff/. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "P0-jobs-results-remote-503",
+      "title": "P0: /api/jobs/results answers 503 for location=India&workMode=remote because one catalog job has 23 locations over the 20-location cap; clamp stored locations and guard the page parse",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-jobs-results-remote-503.md",
+      "tier": 2,
+      "syncedTo": "D-761",
+      "lane": "p0-jobs-results-remote-503",
+      "branch": "agent/queue/p0-jobs-results-remote-503",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "shared/jobCatalog.ts",
+        "shared/jobCatalog.test.ts",
+        "server/jobSources/catalogSyncStore.ts",
+        "server/jobSources/catalogSyncStore.test.ts",
+        "server/jobSources/sync.ts",
+        "server/jobSources/sync.test.ts",
+        "docs/plans/P0-jobs-results-remote-503.md",
+        "docs/qa/p0-jobs-results-remote-503.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet docs/plans/P0-jobs-results-remote-503.md. Live 19 Dec 2026 (web/API 65f91bf0f): GET /api/jobs/results?location=India&workMode=remote&offset=0 answers 503 (the Remote roles preset now opens /jobs?workMode=remote, which with the India default requests this URL and shows 'We could not load the job results'); the same for location=Remote&workMode=remote, location=Bengaluru&workMode=remote, workMode=remote&level=2&function=Marketing and company=paytm&workMode=remote&level=2&function=Marketing; offset=50 answers 200 with total 38/1 and the locations facet for the Paytm query lists 23 India places each count 1 while total is 1. One Paytm remote level 2 Marketing catalog job has 23 locations, over the 20-location cap in jobsResultsJobSchema/catalogJobSchema, so pageRow fails the Zod parse and the route returns 503. Fix: clamp locations to 20 at the sync boundary and normalize existing rows, make the page parse resilient, add a red-first regression test, verify live 200 and /jobs?workMode=remote at 390/1280. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
