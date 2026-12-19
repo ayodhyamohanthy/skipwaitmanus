@@ -3,23 +3,47 @@
 // Function re-exports these helpers for its own route. Only the default view is cached: any filter, search,
 // paging or sort parameter bypasses the cache, and so does a request that carries an Authorization header.
 
+import { canonicalCountryLabel } from "./countryLabels";
+
 export const JOBS_RESULTS_PATH = "/api/jobs/results";
 /** How long an edge copy is fresh. After this it is served stale once and refreshed in the background. */
 export const JOBS_CACHE_FRESH_MS = 60_000;
-/** The only query the cache answers: the default first page, with no filter, search, paging or sort. */
-export const JOBS_CACHE_QUERY_KEYS = ["offset"] as const;
+/**
+ * The only query the cache answers: the default first page, with no filter, search, paging or sort.
+ * `location` is allowed because the page fills in the visitor's country before its first request, so
+ * every real signed-out visit carries it; it joins the key only for a country label (see
+ * `cacheableJobsLocation`), which keeps the entry count bounded by the country list.
+ */
+export const JOBS_CACHE_QUERY_KEYS = ["offset", "location"] as const;
 export const STORED_AT_HEADER = "x-edge-stored-at";
 export const CACHE_HEADER = "x-edge-cache";
 
-/** True only for the default first page: `offset=0` or absent, and nothing else in the query. */
-export function isDefaultJobsResultsRequest(url: URL): boolean {
-  if (url.pathname !== JOBS_RESULTS_PATH) return false;
-  let allowed = true;
+/**
+ * The default first page, as the cache can answer it: `offset=0` or absent, and a `location` that
+ * names a country. Anything else - a search term, a level, a page, a city or postcode in `location` -
+ * is a different view and goes to the container.
+ */
+export function cacheableJobsLocation(url: URL): { cacheable: boolean; location: string | null } {
+  if (url.pathname !== JOBS_RESULTS_PATH) return { cacheable: false, location: null };
+  let cacheable = true;
+  let location: string | null = null;
   url.searchParams.forEach((value, key) => {
-    if (!(JOBS_CACHE_QUERY_KEYS as readonly string[]).includes(key)) allowed = false;
-    else if (key === "offset" && value !== "0") allowed = false;
+    if (!(JOBS_CACHE_QUERY_KEYS as readonly string[]).includes(key)) cacheable = false;
+    else if (key === "offset" && value !== "0") cacheable = false;
+    else if (key === "location") {
+      // Only a country label from the closed set may join the key, so free text cannot fragment it.
+      const country = canonicalCountryLabel(value);
+      if (country === null) cacheable = false;
+      else if (location !== null && location !== country) cacheable = false;
+      else location = country;
+    }
   });
-  return allowed;
+  return { cacheable, location };
+}
+
+/** True only for the default first page: `offset=0` or absent, and a country or no location. */
+export function isDefaultJobsResultsRequest(url: URL): boolean {
+  return cacheableJobsLocation(url).cacheable;
 }
 
 /** A request that carries a bearer token is answered from the container, never from the shared edge copy. */
@@ -27,8 +51,9 @@ export function isPersonalisedRequest(request: Request): boolean {
   return request.headers.has("authorization");
 }
 
-function edgeCacheKey(buildId: string): Request {
-  return new Request(`https://skipwait.me/__edge-cache${JOBS_RESULTS_PATH}?build=${encodeURIComponent(buildId)}`, { method: "GET" });
+function edgeCacheKey(buildId: string, location: string | null): Request {
+  const suffix = location === null ? "" : `&location=${encodeURIComponent(location)}`;
+  return new Request(`https://skipwait.me/__edge-cache${JOBS_RESULTS_PATH}?build=${encodeURIComponent(buildId)}${suffix}`, { method: "GET" });
 }
 
 export type EdgeJobsCacheContext = {
@@ -51,12 +76,13 @@ export async function serveEdgeCachedJobs(
   // Cloudflare's CacheStorage exposes the default cache as `caches.default`; the DOM lib does not type it.
   const edgeCaches = typeof caches !== "undefined" ? caches as CacheStorage & { default?: Cache } : undefined;
   const cache = edgeCaches?.default;
+  const view = cacheableJobsLocation(url);
   const cacheable = request.method === "GET"
-    && isDefaultJobsResultsRequest(url)
+    && view.cacheable
     && !isPersonalisedRequest(request)
     && Boolean(cache);
   if (!cacheable || !cache) return fetchUpstream();
-  const key = edgeCacheKey(context.buildId);
+  const key = edgeCacheKey(context.buildId, view.location);
   const now = context.now ?? (() => Date.now());
   const hit = await cache.match(key);
   if (hit) {
