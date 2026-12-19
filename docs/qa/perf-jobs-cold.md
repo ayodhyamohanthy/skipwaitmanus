@@ -9,7 +9,7 @@
 ## Fixes landed on `agent/queue/perf-jobs-cold`
 
 - **Company page single fetch (#3594):** `useCompanyJobs` gains an `enabled` flag; `CompanyJobs` holds the first fetch while the defaulted-location lookup is still out (`awaitingDefault = !filters.location && settling`), bounded by that lookup's own timeout. With no default to apply the request goes immediately. `client/src/pages/explore/companyJobsGate.test.tsx` pins no request while waiting and exactly one after.
-- **Notification badge after first paint (#3595):** `useAfterFirstPaint` (idle callback, 1.2 s fallback) gates the notification bell's read; nothing is removed and the badge appears after first paint.
+- **Notification badge after first paint (#3595):** `useAfterFirstPaint` (idle callback, 1.2 s fallback) gates the notification bell's read; nothing is removed and the badge appears after first paint. The landing fix also adds `afterFirstPaint` to the effect dependencies so the read actually runs once the signal flips, and updates the three existing timing tests (`explore.test.tsx`, `shellParts.goal.test.tsx`, `accountMenu.test.tsx`) to wait for the after-first-paint load.
 - **Edge cache for the default jobs first page (#3600):** `functions/api/[[path]].ts` caches only the default first `/api/jobs/results` page for 60 s fresh, stale-while-revalidate, keyed with `CF_PAGES_COMMIT_SHA`; filters, pages, `Authorization` and `set-cookie` bypass it; `x-edge-cache: hit | stale | miss` for live readback. `server/edgeJobsCache.test.ts` covers fresh hit, stale refresh, Authorization bypass and filtered/paged bypass.
 
 ## Verification
