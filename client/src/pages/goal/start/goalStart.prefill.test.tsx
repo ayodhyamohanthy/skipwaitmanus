@@ -51,6 +51,17 @@ describe("extension entry on the real Goal start page", () => {
     expect(readReferralDraft()?.targetUrl).toBe(saved);
   });
 
+  it("D-785: a saved draft never says From Sample role, even with a stale sample flag", async () => {
+    saveReferralDraft({ name: "Asha", targetUrl: LINK });
+    localStorage.setItem("skipwait-job-source", "sample");
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(preview())));
+    render(<GoalStart />);
+    const line = screen.getByText(/Draft saved on this device/);
+    expect(line.textContent).toMatch(/^Draft saved on this device · /);
+    expect(line.textContent).not.toContain("From Sample role");
+    expect(screen.getByRole("button", { name: "Clear and start new" })).toBeTruthy();
+  });
+
   it("shows a recoverable error for a refused handoff and previews no unsafe URL", async () => {
     enter("https://127.0.0.1/private");
     const fetchMock = vi.fn();
