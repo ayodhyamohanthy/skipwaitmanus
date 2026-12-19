@@ -27817,6 +27817,26 @@
       "note": "D-723 CEO review (money and funnel numbers; D-393, D-641, D-481, D-593, D-018, D-153, D-085): QA-demo-test-billing is marked done and D-641 tells the owner to add the webhook endpoint in the Chargebee TEST dashboard, but only checkout was built. Build commit 26023e0e4 says Webhook, ledger marking, daily money check and recovery are remaining parts; docs/plans/QA-demo-test-billing.md:31-38 names them; server/demoTestBilling.ts:45-56 defines resolveDemoTestWebhookSecret and demoTestReference with no source caller outside server/demoTestBilling.test.ts:65-75; server/chargebeeRoutes.ts:417-418 registers only /api/chargebee/webhook authenticated by resolveChargebeeWebhookSecret (live secret in production, server/chargebeeEnvironment.ts:48-50), no test-webhook route; demo checkout persists site test intents (server/bandedCheckout.ts:156,187,255,289 via resolveBillingRuntimeForAccount server/demoTestBilling.ts:36-41); server/dailyMoneyCheck.ts and server/chargebeePendingReconcile.ts have no demo-test reference; server/demoTestBillingRoutes.test.ts covers checkout only. Also D-393 (4) report exclusion is absent: getRevenueSummary sums all fulfilled bandedCheckoutIntents with no site filter (server/db.ts:6826) and loadSubscriberWallets reads all tokenBalances without sandbox exclusion (server/flowBaselineSource.ts:59). Build POST /api/chargebee/test-webhook behind demoTestBillingEnabled() with resolveDemoTestWebhookSecret, map only TEST intents/subscriptions for the fixed demo account (unmapped/real events record once, grant nothing, alert; live webhook keeps refusing TEST events); apply TEST grants/debits/refunds/cancellations through existing banded handlers with site test and demoTestReference markers; make chargebeePendingReconcile and refund recovery read TEST runtime for TEST-marked intents only; dailyMoneyCheck flags TEST-marked rows on non-demo accounts and excludes demo TEST activity; filter getRevenueSummary banded rows to resolveBillingEnvironment() and exclude the two fixed sandbox accounts from loadSubscriberWallets (null-safe SQL). Red-first server/demoTestBillingWebhook.test.ts, server/demoTestBillingRecovery.test.ts, server/dailyMoneyCheck.test.ts, server/adminRevenueBanded.test.ts and server/flowBaselineSource.test.ts; existing suites stay green. Make QA-demo-test-billing-release dependOn this row (syncedTo D-723), keep it owner-parked. No schema, migration, new env key, dependency, price, plan content, legal, login, identity or privacy change; DEMO_TEST_BILLING_ENABLED stays off on main."
     },
     {
+      "id": "FIX-red-main-0175-deploy-owned",
+      "title": "Red main: drop the 0175 ask-reconfirm email outbox table from the e2e base so the migration creates it",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-0175-deploy-owned.md",
+      "tier": 2,
+      "lane": "fix-red-main-0175-deploy-owned",
+      "branch": "agent/queue/fix-main-899c764f",
+      "status": "todo",
+      "syncedTo": "D-722",
+      "dependsOn": [],
+      "owns": [
+        "scripts/e2e-server.mjs",
+        "scripts/e2eServerBase.test.ts",
+        "scripts/migrationGateCleanup.test.ts",
+        "docs/plans/FIX-red-main-0175-deploy-owned.md"
+      ],
+      "note": "Red main: e2e journeys migration gate fails at deploy migrations run 1 with 0175_ask_reconfirm_email_outbox.sql ERROR 3141 at line 197, because PR #3505 added the askReconfirmEmailOutbox Drizzle model and the e2e base schema built from the base revision pushes that table with the wrong shape, so 0175 strict preflight refuses. PR #3521 and main CI runs 50446722468 (88c7d146c) and 50445894171 (5e4af62b4) all fail this way. Add askReconfirmEmailOutbox to DEPLOY_OWNED_TABLES (scripts/e2e-server.mjs) so the base drops it and 0175 creates it itself, with the completeness pin in scripts/e2eServerBase.test.ts and the drop-order pin in scripts/migrationGateCleanup.test.ts. Registered like FIX-red-main-0162/0174 because the D-166 queue gate refuses an unregistered branch; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-surface-signin-intent.md",
       "syncedTo": "D-721",
