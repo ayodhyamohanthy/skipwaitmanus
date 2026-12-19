@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Messages from "../../Messages";
 
@@ -37,8 +38,10 @@ const fetchMock = vi.fn(async (url: string) => {
     return response({ threads: view.state === "chat" ? [chat] : [] });
   }
   if (url === "/api/dms/threads/33") return response({ thread: { counterpartUserId: 33, counterpartLabel: chat.counterpartLabel, messages: [] } });
+  if (url === "/api/employer/account") return response({ account: null });
   throw new Error(`Unexpected request: ${url}`);
 });
+const renderMessages = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })}><Messages /></QueryClientProvider>);
 
 beforeEach(() => {
   auth.loaded = true; auth.signedIn = true; view.state = "empty";
@@ -62,7 +65,7 @@ describe("Messages shared account menu", () => {
   it.each(["loading", "empty", "failed", "offline", "chat"])("keeps the menu usable in the %s state", async state => {
     view.state = state;
     if (state === "offline") Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
-    render(<Messages />);
+    renderMessages();
     if (state === "loading") await screen.findByText("Loading your chats…");
     else if (state === "failed") await screen.findByText("Chats are unavailable");
     else if (state === "chat") {
@@ -81,7 +84,7 @@ describe("Messages shared account menu", () => {
   });
 
   it("clears private browser data before signing out once", async () => {
-    render(<Messages />);
+    renderMessages();
     await screen.findByText("No chats yet.");
     await openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
@@ -92,7 +95,7 @@ describe("Messages shared account menu", () => {
 
   it.each([false, undefined])("preserves the sign-in boundary when signedIn is %s", signedIn => {
     auth.loaded = signedIn === false; auth.signedIn = signedIn;
-    render(<Messages />);
+    renderMessages();
     expect(screen.queryByRole("button", { name: "Account menu" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(openSignIn.mock.calls).toEqual([[]]);
