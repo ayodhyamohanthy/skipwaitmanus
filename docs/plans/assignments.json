@@ -28333,6 +28333,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-746 CEO review (D-200, D-057, D-245, D-398, D-400, D-406, D-408, D-414, D-415, D-433, D-434, D-547, D-618, D-085): the QA row landed the first composed real-MySQL slice in PR #1835 (9bfd0cffb, 3/3 local pass) and the QA report says the row stays todo with the remaining matrix unfinished, but because PR #1835 merged the picker treats the QA row as done (landed evidence) while its status stays todo, so the remaining QA matrix is not pickable and the blocked D-057-referrer-continuity.release row held the queue. Finish the remaining QA packet journey matrix items 3-12 (two-connection races, response-loss/crash, revocation/suspension, employer change and gap, old-work policy refusal, own-employer, founder protection, Find, flags-off) and the D-433 journeys on a fresh branch agent/queue/d057-continuity-qa-matrix, with signed-in 1280/390 captures and the real-MySQL composed server; update the QA and release packet evidence checklists with exact results and any named gap. Both creation switches stay off; simulated provider attestations stay explicit and are not release proof. No production source, switch, schema, migration, provider, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-multi-city.md",
+      "syncedTo": "D-747",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "JOBS-1930-location-country-region",
+        "JOBS-1930-location-apac-uganda"
+      ],
+      "id": "JOBS-1930-location-multi-city",
+      "title": "Location filter still shows multi-city lists and country abbreviations as raw labels: Cardiff, London 32, U.S. 51, San Francisco, New York City 16, EU 11, Denver (CO), New York 8, MX- Mexico City 7, Dublin, London 4, Dublin/London 4, London, Berlin 4, NYC, Oakland 4, SF, NY 4, SEA, NY 2, Madrid, Barcelona 2, Berlin, Munich 1, Berlin and Munich 1, London, Dublin 1, Sydney, Melbourne 1, Washington DC metro area 2/2, Multiple 8, available 1 — normalize them in the shared parser (issue #1930)",
+      "lane": "jobs-1930-location-multi-city",
+      "branch": "agent/queue/jobs-1930-location-multi-city",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/JOBS-1930-location-multi-city.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-747 CEO review (issue #1930, D-625, D-632, D-726, D-741, D-743): live GET /api/jobs/results (36,905 jobs, 2,093 labels) shows multi-city lists and country abbreviations as raw labels: Cardiff, London 32 (Monzo), U.S. 51 (Lattice, Flexport), San Francisco, New York City 16 (Vercel), EU 11, Denver (CO), New York 8 (Candid Health), MX- Mexico City 7, Dublin, London 4, Dublin/London 4, London, Berlin 4 (Vercel), NYC, Oakland 4 (Recidiviz), SF, NY 4 (OpenRouter, Stripe), SEA, NY 2 (Stripe), Madrid, Barcelona 2, Berlin, Munich 1, Berlin and Munich 1, London, Dublin 1, Sydney, Melbourne 1, Washington DC metro area 2, Washington DC-metro area 2, Multiple 8, available 1. parseGreenhouseLocation keeps them unchanged (SF, NY and SEA, NY grouped as city+USPS state suffix; comma/and/slash city lists whose second city is not in LOCATION_CITIES stay; U.S./U.S.A/U.S. Anywhere not mapped; EU, MX- Mexico City, metro suffix, Multiple/available kept); San Francisco, New York City already splits to [San Francisco, New York]. Fix: do not group a second comma part as a region suffix when it is a known city alias different from the first city; split comma/slash/and city lists into separate places when the second part is not a region/country suffix of the first; map U.S., U.S.A, U.S. Anywhere to United States; drop bare EU; strip a leading two-letter country code with a hyphen and space (MX- Mexico City -> Mexico City); normalize Washington DC metro area / Washington DC-metro area to Washington, DC; drop Multiple and available; keep every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets after deploy and the affected boards next sync. Shares server/jobSources/greenhouse.ts and its test with the in-progress JOBS-1930-location-country-region (D-743) and JOBS-1930-location-apac-uganda (D-741) rows; land after them. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
     }
   ]
 }
