@@ -19747,7 +19747,7 @@
       "lane": "group-recovery",
       "branch": "agent/queue/group-recovery",
       "status": "todo",
-      "syncedTo": "D-542",
+      "syncedTo": "D-730",
       "dependsOn": [
         "GROUP-grants",
         "GROUP-notifications"
@@ -27354,6 +27354,32 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/P0-jobs-page-fallback.md",
+      "syncedTo": "D-645",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "P0-jobs-page-fallback",
+      "title": "P0: /jobs and every job page answer the home app shell instead of their roles whenever the jobs API is busy — one 2.5 s read with no retry falls back to the SPA shell (no roles, no count, no page links) and a job URL claims the home page's canonical",
+      "lane": "jobs-page-fallback",
+      "branch": "agent/queue/jobs-page-fallback",
+      "owns": [
+        "shared/publicPageRead.ts",
+        "shared/publicPageRead.test.ts",
+        "functions/jobs/index.ts",
+        "functions/jobs/[id].ts",
+        "functions/explore/[slug].ts",
+        "scripts/jobsListPageFunction.test.ts",
+        "scripts/jobPageFunction.test.ts",
+        "scripts/companyPageFunction.test.ts",
+        "docs/plans/P0-jobs-page-fallback.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-645 CEO review (D-612, D-443, D-545, D-547, D-528, D-240, D-434, D-085): functions/jobs/index.ts:9,15 read /api/jobs/results with one 2.5 s AbortSignal and :60,:67,:76,:86 call context.next() on any failure, serving the SPA shell with no job links, no count and no page links; functions/jobs/[id].ts:12,157,190,201 and functions/explore/[slug].ts:19,36,68,83 do the same. Live 2026-12-19 (main ad00f0649, live API a9fe35884): /jobs?page=2 answered the shell in 60/60 requests across three 20-way bursts and the full page in 20/20 when the API was quiet; /api/jobs/results?offset=50 ttfb was p50 1.02 s sequential but 10/18 reads exceeded 2.5 s at only three-way concurrency (slowest 12.8 s) while /api/health/ready answered 12 concurrent reads in 0.75-0.83 s; /jobs/516643-product-marketing-manager answered the home page (canonical https://skipwait.me/, no JobPosting) in 1 of 16 sequential reads on a URL in /sitemap-jobs.xml (36,761 URLs). Build exactly packet docs/plans/P0-jobs-page-fallback.md: one bounded shared/publicPageRead.ts that retries once with a longer bound (2.5 s then 6 s) on a timeout/5xx/network error and never on a real 4xx or a schema-invalid 200, used by all three page functions; a real fallback answers x-skipwait-snapshot-fallback: 1 with cache-control: no-store, and a job URL never answers the home canonical. Red-first tests in shared/publicPageRead.test.ts and the three scripts/*PageFunction.test.ts. No change to shared/jobsResults.ts, the API, the query, the parser, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal text. Live acceptance: /jobs?page=2 answers x-skipwait-snapshot: jobs with 50 job links and the page links under the load that reproduced it, and any fallback says so."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-outcomes.md",
       "syncedTo": "D-701",
       "status": "todo",
@@ -27625,29 +27651,6 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/REFER-inbox-conversation-signin.md",
-      "syncedTo": "D-716",
-      "status": "todo",
-      "epic": "ROADMAP",
-      "tier": 2,
-      "dependsOn": [],
-      "id": "REFER-inbox-conversation-signin",
-      "title": "The signed-out Inbox and conversation gates keep the referrer work-email sign-in: /inbox and /conversation/:id offer the work-email path instead of openSignIn alone",
-      "lane": "refer-inbox-conversation-signin",
-      "branch": "agent/queue/refer-inbox-conversation-signin",
-      "owns": [
-        "client/src/pages/goal/inbox/GoalInbox.tsx",
-        "client/src/pages/conversation/SeekerConversation.tsx",
-        "client/src/pages/loginRule.test.tsx",
-        "client/src/pages/inboxGoal.test.tsx",
-        "client/src/pages/referralConversation.test.tsx",
-        "docs/plans/REFER-inbox-conversation-signin.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-716 CEO review (D-030, D-081, D-511, D-153, D-434, D-085): signed-out /inbox (GoalInbox.tsx:89,125-131) and /conversation/:id (SeekerConversation.tsx:270-282 ConversationSignInGate) call useAuth().openSignIn, so at 1280 /sign-in?returnTo=%2Finbox or %2Fconversation%2F123%3Ffrom%3Dinbox opens with the seeker Find a referral card selected (aria-pressed true), Use your personal email or Google and placeholder you@example.com, and at 390 asks What brings you here?; the page itself says Every referrer is work-email verified. /sign-in?intent=referrer&returnTo=%2Finbox opens Give a referral selected and you@company.com. Give the /inbox gate a visible work-email path to referrerSignInHref('/inbox') (or role-aware chooser), and in ConversationSignInGate use the work-email sign-in when returnPath is /inbox and offer the work-email link on the generic gate (referrer reply emails link to /conversation/<id> without from=inbox). Extend loginRule.test.tsx:160-175 pins to both files and update inboxGoal.test.tsx:199-207 and referralConversation.test.tsx:97-106 signed-out assertions; keep copy, layout, login rule and all other surfaces unchanged. Red-first, pnpm check, focused tests, pnpm build, exact-head required CI, live 1280/390 readback with Gauge 8/8 and Human line. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
-    },
-    {
-      "row": "ROADMAP",
       "packet": "docs/plans/OPS-status-probes.md",
       "syncedTo": "D-717",
       "status": "done",
@@ -27868,7 +27871,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-share-link.md",
       "syncedTo": "D-725",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27935,7 +27938,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-flow-no-transition-window.md",
       "syncedTo": "D-727",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -28007,7 +28010,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/COPY-about-plans-on-sale.md",
       "syncedTo": "D-732",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -28044,6 +28047,112 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-732 CEO review (D-153, D-219, D-367, D-370, D-434 (3), D-588, D-085): live web 3665fafca /terms says Legacy referral packs are paused, and new paid plans are not on sale right now; /refunds says New paid plans are not on sale right now; extra credits are sold as one-off packs that never expire; /cancellations says New paid plans are not on sale right now. These cancellation rights continue to apply to existing renewing plans. while /pricing, /premium and /plans sell the banded plans and extra referrals. Source lines: Terms.tsx:56, RefundPolicy.tsx:42, CancellationPolicy.tsx:30. Legal text is owner-reserved (D-434 (3)): parked at owner for a one-line yes to the exact proposed sentences in docs/plans/LEGAL-banded-plans-copy.md (plans on sale: Early to Mid and Mid to Senior can be bought, Senior to Executive by application; extra referrals can be bought for the referral levels a plan covers with volume discounts; legacy packs paused; no price stated). After the owner's yes, apply only the approved wording and update policyPages.test.tsx red-first. No schema, migration, switch, env, dependency, price, money, login, identity, privacy or route change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-inbox-conversation-signin.md",
+      "syncedTo": "D-716",
+      "status": "done",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REFER-inbox-conversation-signin",
+      "title": "The signed-out Inbox and conversation gates keep the referrer work-email sign-in: /inbox and /conversation/:id offer the work-email path instead of openSignIn alone",
+      "lane": "refer-inbox-conversation-signin",
+      "branch": "agent/queue/refer-inbox-conversation-signin",
+      "owns": [
+        "client/src/pages/goal/inbox/GoalInbox.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/loginRule.test.tsx",
+        "client/src/pages/inboxGoal.test.tsx",
+        "client/src/pages/referralConversation.test.tsx",
+        "docs/plans/REFER-inbox-conversation-signin.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-716 CEO review (D-030, D-081, D-511, D-153, D-434, D-085): signed-out /inbox (GoalInbox.tsx:89,125-131) and /conversation/:id (SeekerConversation.tsx:270-282 ConversationSignInGate) call useAuth().openSignIn, so at 1280 /sign-in?returnTo=%2Finbox or %2Fconversation%2F123%3Ffrom%3Dinbox opens with the seeker Find a referral card selected (aria-pressed true), Use your personal email or Google and placeholder you@example.com, and at 390 asks What brings you here?; the page itself says Every referrer is work-email verified. /sign-in?intent=referrer&returnTo=%2Finbox opens Give a referral selected and you@company.com. Give the /inbox gate a visible work-email path to referrerSignInHref('/inbox') (or role-aware chooser), and in ConversationSignInGate use the work-email sign-in when returnPath is /inbox and offer the work-email link on the generic gate (referrer reply emails link to /conversation/<id> without from=inbox). Extend loginRule.test.tsx:160-175 pins to both files and update inboxGoal.test.tsx:199-207 and referralConversation.test.tsx:97-106 signed-out assertions; keep copy, layout, login rule and all other surfaces unchanged. Implemented at 1c94383f3: GoalInbox signed-out gate adds the referrerSignInHref(\"/inbox\") work-email link beside Sign in; ConversationSignInGate uses the work-email sign-in on returnPath === \"/inbox\" and adds the work-email link beside the seeker sign-in on the generic gate; loginRule.test.tsx pins both files; inboxGoal.test.tsx and referralConversation.test.tsx updated; 119 focused tests pass, pnpm check 0, token audit OK, scope-check clean, pnpm build 0. Exact-head required CI, landing and live 1280/390 readback follow. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-waiting-coverage-flag.md",
+      "syncedTo": "D-733",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-waiting-coverage-flag",
+      "title": "Flow-health 'Waiting for coverage' counts every pending unclaimed request instead of the request's waitingForCoverage flag: count the flag and correct the detail line",
+      "lane": "admin-waiting-coverage-flag",
+      "branch": "agent/queue/admin-waiting-coverage-flag",
+      "owns": [
+        "server/flowHealthFunnel.ts",
+        "server/flowHealthFunnel.test.ts",
+        "server/db.ts",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "docs/plans/ADMIN-waiting-coverage-flag.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-733 CEO review (money and funnel numbers; D-054, D-637, D-018, D-153, D-437, D-528, D-085): flowHealthFunnel.ts:76 computes waitingForCoverage as status === pending && !referrerId and server/db.ts:4551 never selects referralRequests.waitingForCoverage, while GoalAdminFlowHealth.tsx:78,82-83 labels it Waiting for coverage, detail Pending requests with no employee claim., and pill N waiting for coverage. The schema has waitingForCoverage boolean not null default false (drizzle/schema.ts:1311), set true only when companyCoverageStatus is waiting_for_company_coverage at creation (server/db.ts:3086,3142), cleared on coverage delivery (:4333) and expiry (:3944). Fixture: two pending asks with referrerId null and waitingForCoverage false (covered unclaimed ask and passed reopened ask) return waitingForCoverage 2 where true count is 0; one pending flagged true returns 1. Add waitingForCoverage boolean to FlowHealthFunnelRequest and count status === pending && request.waitingForCoverage === true; select referralRequests.waitingForCoverage at server/db.ts:4551; keep other three numbers and field names; change detail line to Pending requests at companies with no available verified employee yet.; keep label/pill. Red-first server/flowHealthFunnel.test.ts cases (flag false pending not counted; claimed-then-passed flag false not counted; flag true pending counted once; approved/closed flag true not counted; personal-link flag false not counted; existing fixtures updated) and flowHealth.goal.test.tsx pins updated detail and existing 17/0 pill copy. Admin copy change: build PR carries D-528 Gauge/Agent evidence lines and 1280/390 captures. No API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/CIRCLE-coverage-signed-out.md",
+      "syncedTo": "D-735",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "CIRCLE-coverage-signed-out",
+      "title": "Every signed-out company page makes a 401 /api/circles request: gate the warm-first circle coverage read on the signed-in auth state (D-019, D-153, BUGFREE_GATE 6.3)",
+      "lane": "circle-coverage-signed-out",
+      "branch": "agent/queue/circle-coverage-signed-out",
+      "owns": [
+        "client/src/components/warm-first/CircleCoverage.tsx",
+        "client/src/components/warm-first/warmFirst.test.tsx",
+        "docs/plans/CIRCLE-coverage-signed-out.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-735 CEO review (D-019, D-153, D-476, D-553, D-434, D-085; BUGFREE_GATE 6.3): live web 235d56ee9 signed-out /explore/openai and /explore/stripe each record one failed response 401 /api/circles; GET /api/circles signed out answers 401 {\"error\":\"Sign in to use circles.\",\"code\":\"sign_in_required\"}; signed-out /ask makes no request because the drawer is closed. CircleCoverage.tsx:31-37 enables the query on REFERRAL_CIRCLES_ENABLED && online without checking auth; fetchCircles (:19-27) returns [] on 401/404 but still sends the request. WarmFirstSection is mounted on CompanyJobs.tsx:159 and AskDrawer.tsx:243. warmFirst.test.tsx:109-140 has no signed-out case and mounts without an auth mock. Read useAuth() (isLoaded, isSignedIn) in CircleCoverage and enable the query only when signed in (enabled && online && isLoaded && isSignedIn); signed-out renders nothing and makes no request; keep signed-in coverage, 401/404 [] handling, quiet retry and aggregate-only output unchanged; update warmFirst.test.tsx with a controllable auth mock, a red-first signed-out no-request test and the signed-in circles tests. No schema, migration, route, API, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-hired-outcome.md",
+      "syncedTo": "D-736",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-hired-outcome",
+      "title": "D-018 baseline weekly outcome counts a Hired (closed-by-progress) ask as Expired, not Accepted: classify closed asks by their closing transition",
+      "lane": "admin-baseline-hired-outcome",
+      "branch": "agent/queue/admin-baseline-hired-outcome",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-hired-outcome.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-736 CEO review (money and funnel numbers; D-018, D-174, D-434, D-085): server/flowBaseline.ts:40-45 outcomeOf maps status closed to expired, but an accepted request reaches closed through progress only at the Hired milestone (server/db.ts:5423-5427, :5441 action progress toStatus closed; shared/referrerRecord.ts:80 maps closed to hired; getPublicReferralImpact server/db.ts:4511 counts closed only with an acceptance transition). Fixture on main eee280ce3: a Hired ask (approve -> progress intro_made -> interview -> closed), an expired ask (expire) and a legacy closed ask give latest week accepted 0, expired 3 while expiries.total 1 and referredWithin7Days 1. Build hiredClosedIds from transitions where action progress and resultingStatus closed in buildFlowBaseline, pass wasHired to outcomeOf so closed + progress-closed counts accepted and closed otherwise stays expired; update server/flowBaseline.test.ts red-first (hired closed accepted; expire closed expired; legacy closed no transition expired). No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity or privacy change."
+    },
+    {
+      "id": "AGENT-copy-auto-send-snapshot",
+      "title": "AGENT-copy-auto-send follow-up: the no-JS /developers prerender snapshot still says \"You approve every send\"",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-copy-auto-send.md",
+      "tier": 2,
+      "lane": "agent-copy-auto-send-snapshot",
+      "branch": "agent/queue/agent-copy-auto-send-snapshot",
+      "status": "todo",
+      "syncedTo": "D-733",
+      "dependsOn": [],
+      "owns": [
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "docs/plans/AGENT-copy-auto-send.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Live verification of AGENT-copy-auto-send (merged 4ebd144c1) found the /developers no-JS prerender snapshot in scripts/prerender-public-pages.tsx:378 still says \"drafts referral requests and tracks replies. You approve every send.\" and \"A proposed referral request waits...\" while the client page was made truthful (approval by default, or auto-send inside a grant's limits once turned on; live grant REST surface). Update the /developers snapshot markup to the truthful copy and add a red-first pin in scripts/prerenderPublicPages.test.ts asserting the snapshot carries the auto-send and REST-surface wording and none of the old universal claims; then verify live /developers no-JS HTML after deploy. No runtime, route, API, switch, schema, migration, env, dependency, price, money, login, identity, privacy or legal-text change.",
+      "epic": "ROADMAP"
     }
   ]
 }

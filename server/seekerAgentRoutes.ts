@@ -93,6 +93,15 @@ import {
   type SavedJobAlert,
 } from "../shared/seekerJobAlerts";
 import { SeekerJobAlertsStoreError } from "./seekerJobAlertsStore";
+import {
+  REQUEST_SHARING_ENABLED,
+  requestShareCreateInputSchema,
+  requestShareRevokeInputSchema,
+  type RequestShareCreateResponse,
+  type RequestShareOwnerMetadata,
+  type RequestSharePreview,
+} from "../shared/requestSharing";
+import { requestShareFailure } from "./requestSharing";
 
 export type GrantRow = {
   id: number;
@@ -237,6 +246,19 @@ export type SeekerAgentRouteDeps = {
     create: (userId: number, input: unknown) => Promise<{ alert: SavedJobAlert; replayed: boolean }>;
     setPaused: (userId: number, alertId: number, input: unknown) => Promise<SavedJobAlert>;
     remove: (userId: number, alertId: number) => Promise<{ deleted: true; id: number }>;
+  };
+  /**
+   * D-443 (2), D-725 (AGENT-ACT-share-link): the person's own waiting-request
+   * share-link store (`preview`, `metadata`, `create`, `revoke`), always on the
+   * grant owner's user id. Optional so an older caller answers 503 until wired;
+   * `enabled` defaults to REQUEST_SHARING_ENABLED.
+   */
+  shareLinks?: {
+    enabled?: () => boolean;
+    preview: (input: { userId: number; requestId: number }) => Promise<RequestSharePreview>;
+    metadata: (input: { userId: number; requestId: number }) => Promise<RequestShareOwnerMetadata>;
+    create: (input: { userId: number; requestId: number; operationId: string; publicationDigest: string }) => Promise<RequestShareCreateResponse>;
+    revoke: (input: { userId: number; requestId: number }) => Promise<{ revoked: boolean }>;
   };
   /**
    * D-443 (2), D-635 (AGENT-ACT-progress): the person's own progress transaction
@@ -1328,6 +1350,142 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof SeekerJobAlertsStoreError && error.status < 500;
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: denied ? "denied" : "failure", detail: `alert ${alertId}` });
       return jobAlertsError(res, error, "We could not remove this alert.");
+    }
+  });
+
+  // ---- AGENT-ACT-share-link (D-443 (2), D-725): the waiting request's public share link ----
+  // Same request-share store and rules as the person's own /api/company-referrals/:id/share-link
+  // routes: any live grant may preview and read the owner metadata, while creating or revoking the
+  // link needs the `send` scope. Responses are the store's own schemas; audit detail names only the
+  // request id — never the token, URL, company name, role title, note or any person data.
+  const shareLinksOn = () => (deps.shareLinks?.enabled ? deps.shareLinks.enabled() : REQUEST_SHARING_ENABLED);
+  const shareRequestIdOf = (value: string | undefined): number | null => {
+    if (!value || !/^[1-9]\d{0,9}$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
+  };
+  const shareTrack = (grant: GrantRow, action: string, outcome: "success" | "denied" | "failure", detail: string) =>
+    event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome, detail });
+  const shareFailure = (res: Response, error: unknown): Response => {
+    const failure = requestShareFailure(error);
+    if (failure.body.error === "weekly_link_cap") {
+      const seconds = Math.ceil((Date.parse(failure.body.nextSlotAt) - nowMs()) / 1_000);
+      if (Number.isFinite(seconds) && seconds > 0) res.set("Retry-After", String(seconds));
+    }
+    return noStore(res).status(failure.status).json(failure.body);
+  };
+
+  app.get("/api/agent/v1/requests/:requestId/share-link/preview", agentActLimit, async (req, res) => {
+    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.share_link_preview");
+    if (!grant) return;
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      shareTrack(grant, "agent.share_link_preview", "denied", "invalid request id");
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    if (!deps.shareLinks) {
+      shareTrack(grant, "agent.share_link_preview", "failure", `request ${requestId}`);
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const preview = await deps.shareLinks.preview({ userId: grant.userId, requestId });
+      shareTrack(grant, "agent.share_link_preview", "success", `request ${requestId}`);
+      return noStore(res).status(200).json(preview);
+    } catch (error) {
+      const failure = requestShareFailure(error);
+      shareTrack(grant, "agent.share_link_preview", failure.status < 500 ? "denied" : "failure", `request ${requestId}`);
+      return shareFailure(res, error);
+    }
+  });
+
+  app.get("/api/agent/v1/requests/:requestId/share-link", agentActLimit, async (req, res) => {
+    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.share_link_read");
+    if (!grant) return;
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      shareTrack(grant, "agent.share_link_read", "denied", "invalid request id");
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    if (!deps.shareLinks) {
+      shareTrack(grant, "agent.share_link_read", "failure", `request ${requestId}`);
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const metadata = await deps.shareLinks.metadata({ userId: grant.userId, requestId });
+      shareTrack(grant, "agent.share_link_read", "success", `request ${requestId}`);
+      return noStore(res).status(200).json(metadata);
+    } catch (error) {
+      const failure = requestShareFailure(error);
+      shareTrack(grant, "agent.share_link_read", failure.status < 500 ? "denied" : "failure", `request ${requestId}`);
+      return shareFailure(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/share-link", agentActLimit, async (req, res) => {
+    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.share_link_create");
+    if (!grant) return;
+    if (!grant.canSend) {
+      shareTrack(grant, "agent.share_link_create", "denied", AGENT_ERROR.shareLinkScope);
+      return noStore(res).status(403).json({ error: AGENT_ERROR.shareLinkScope });
+    }
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      shareTrack(grant, "agent.share_link_create", "denied", "invalid request id");
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const body = requestShareCreateInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (!body.success) {
+      shareTrack(grant, "agent.share_link_create", "denied", `request ${requestId}`);
+      return noStore(res).status(400).json({ error: "invalid_input" });
+    }
+    if (!deps.shareLinks) {
+      shareTrack(grant, "agent.share_link_create", "failure", `request ${requestId}`);
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const result = await deps.shareLinks.create({ userId: grant.userId, requestId, ...body.data });
+      shareTrack(grant, "agent.share_link_create", "success", `request ${requestId}`);
+      return noStore(res).status(result.state === "created" ? 201 : 200).json(result);
+    } catch (error) {
+      const failure = requestShareFailure(error);
+      shareTrack(grant, "agent.share_link_create", failure.status < 500 ? "denied" : "failure", `request ${requestId}`);
+      return shareFailure(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/share-link/revoke", agentActLimit, async (req, res) => {
+    if (!deps.enabled() || !shareLinksOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.share_link_revoke");
+    if (!grant) return;
+    if (!grant.canSend) {
+      shareTrack(grant, "agent.share_link_revoke", "denied", AGENT_ERROR.shareLinkScope);
+      return noStore(res).status(403).json({ error: AGENT_ERROR.shareLinkScope });
+    }
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      shareTrack(grant, "agent.share_link_revoke", "denied", "invalid request id");
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const body = requestShareRevokeInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (!body.success) {
+      shareTrack(grant, "agent.share_link_revoke", "denied", `request ${requestId}`);
+      return noStore(res).status(400).json({ error: "invalid_input" });
+    }
+    if (!deps.shareLinks) {
+      shareTrack(grant, "agent.share_link_revoke", "failure", `request ${requestId}`);
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const result = await deps.shareLinks.revoke({ userId: grant.userId, requestId });
+      shareTrack(grant, "agent.share_link_revoke", "success", `request ${requestId}`);
+      return noStore(res).status(200).json(result);
+    } catch (error) {
+      const failure = requestShareFailure(error);
+      shareTrack(grant, "agent.share_link_revoke", failure.status < 500 ? "denied" : "failure", `request ${requestId}`);
+      return shareFailure(res, error);
     }
   });
 

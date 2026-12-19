@@ -23,12 +23,14 @@ import { AtsSubmitStatus } from "@/components/requests/AtsSubmitStatus";
 import { isUnknownCompany } from "@shared/companies";
 import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 import type { ThreadMessage, ThreadRequest } from "@/lib/threadApi";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
 import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
 
 const HONESTY = "A referral is an introduction. It never promises an interview or a job. Companies decide hiring.";
+const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
 
 /** PREP-ui-release (D-476): the referrer's optional three-bullet prep note arrives as a private message. */
@@ -271,16 +273,34 @@ export function SeekerConversation(props: Props) {
 /** Signed-out gate: the /ask pattern. One line, one black Sign in, one quiet privacy line. */
 export function ConversationSignInGate({ returnPath }: { returnPath: string }) {
   const { openSignIn } = useAuth();
+  const referrerPath = returnPath === "/inbox";
+  // D-716: keep the exact conversation URL (with its ?from=inbox) so the work-email sign-in comes back to it.
+  const conversationPath = typeof window !== "undefined" && window.location.pathname.startsWith("/conversation")
+    ? `${window.location.pathname}${window.location.search}`
+    : returnPath;
+  const workEmailHref = referrerSignInHref(conversationPath);
   return (
-    <GoalAppShell active={returnPath === "/inbox" ? "inbox" : "asks"} pageTitle="Conversation">
+    <GoalAppShell active={referrerPath ? "inbox" : "asks"} pageTitle="Conversation">
       <div data-skipwait-screen="referral-conversation-sign-in" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
         <Link href={returnPath} className="inline-flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2 hover:text-g-ink">
-          <ArrowLeft aria-hidden="true" className="size-4" />{returnPath === "/inbox" ? "Inbox" : "My referrals"}
+          <ArrowLeft aria-hidden="true" className="size-4" />{referrerPath ? "Inbox" : "My referrals"}
         </Link>
         <h1 className="mt-6 text-g-display text-g-ink">Sign in to see this conversation.</h1>
         <p className="mt-3 text-pretty text-g-meta text-g-ink-2">Conversations stay private to the two people in them.</p>
         <div className="mt-6 max-gdesk:grid">
-          <GoalButton variant="primary" touch="large" className="max-gdesk:w-full" onClick={() => { openSignIn(); }}>Sign in</GoalButton>
+          {referrerPath ? (
+            <GoalButton variant="primary" touch="large" className="max-gdesk:w-full" asChild>
+              <a href={workEmailHref}>Sign in with your work email</a>
+            </GoalButton>
+          ) : (
+            <>
+              <GoalButton variant="primary" touch="large" className="max-gdesk:w-full" onClick={() => { openSignIn(); }}>Sign in</GoalButton>
+              {/* D-716: referrer reply emails link to /conversation/<id> without from=inbox, so offer the work-email sign-in beside the seeker one. */}
+              <p className="mt-4 text-g-meta leading-relaxed text-g-ink-3">
+                Give referrals? You can <a href={workEmailHref} className={INLINE_LINK}>sign in with your work email</a>.
+              </p>
+            </>
+          )}
         </div>
       </div>
     </GoalAppShell>
