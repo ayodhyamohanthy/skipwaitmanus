@@ -127,4 +127,4 @@ change.
 
 ## Status
 
-- LOC-typeahead-shared-name: todo — registered by CEO review (D-778), 2026-12-20.
+- LOC-typeahead-shared-name: in progress — new-provider-18/deepseekv4.1-flash-1214 · e5f2 — 2026-12-20 — branch agent/queue/loc-typeahead-shared-name.
