@@ -520,6 +520,40 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       owner = host ? companyForHost(snapshot, host) : undefined;
     }
     owner ??= host && !forbidden ? companyForHost(snapshot, host) : undefined;
+    // D-768: a pasted company website answers like a typed company name: its own open jobs first,
+    // with the same page read, total/nextOffset and location ranking.
+    let pageTotal: number | undefined;
+    let pageLocalTotal: number | undefined;
+    let pageUpdatedAt: string | undefined;
+    if (shape === "company-website" && owner && deps.catalogEnabled()) {
+      const validator = createCatalogRowValidator();
+      const own = [owner.id];
+      try {
+        if (offset !== undefined) {
+          const page = await rankedSearchPage(deps, owner.name, offset, location, own, validator);
+          pageTotal = page.total;
+          pageLocalTotal = page.localTotal;
+          pageUpdatedAt = page.updatedAt;
+          jobs = page.jobs.map(row => jobHit(row, snapshot.presentIds, locationDetails));
+        } else {
+          const rows = await rankedSearchJobs(deps, owner.name, location, own, validator);
+          jobs = rows.map(row => jobHit(row, snapshot.presentIds, locationDetails));
+          updatedAt = latestUpdatedAt(rows);
+        }
+        if (pageUpdatedAt) updatedAt = pageUpdatedAt;
+        if (locationDetails && location) {
+          const locationMatched = offset !== undefined
+            ? (pageLocalTotal !== undefined ? pageLocalTotal > 0 : jobs.some(job => job.locationMatch === true))
+            : jobs.some(job => job.locationMatch === true);
+          locationResult = { location, state: catalogState === "unavailable" ? "unavailable" : locationMatched ? "matched" : "none" };
+        }
+      } catch (error) {
+        catalogState = "unavailable";
+        if (!(error instanceof SearchRecoveryError && error.reported)) {
+          reportSearchFailure(error instanceof SearchRecoveryError ? error.failure : "catalog_read");
+        }
+      }
+    }
     let discovered: DiscoveredCompany[] = [];
     let discoveryState: "ok" | "degraded" | undefined;
     if (!owner && host && !forbidden && !board) {
@@ -535,7 +569,9 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         if (match) discovered = [match];
       }
     }
-    const pagedJobs = offset !== undefined ? jobs.slice(offset, offset + SEARCH_JOB_LIMIT) : jobs;
+    const websiteJobs = shape === "company-website" && owner && deps.catalogEnabled();
+    const pagedJobs = websiteJobs ? jobs : offset !== undefined ? jobs.slice(offset, offset + SEARCH_JOB_LIMIT) : jobs;
+    const total = pageTotal ?? jobs.length;
     return searchResponseSchema.parse({
       kind: shape,
       query,
@@ -547,7 +583,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       catalogState,
       ...(updatedAt ? { updatedAt } : {}),
       ...(locationResult ? { locationResult } : {}),
-      ...(offset !== undefined ? { total: jobs.length, nextOffset: searchNextOffset(offset, pagedJobs.length, jobs.length) } : {}),
+      ...(offset !== undefined ? { total, nextOffset: searchNextOffset(offset, pagedJobs.length, total) } : {}),
     });
   }
 

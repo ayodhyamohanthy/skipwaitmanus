@@ -982,6 +982,18 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(screen.getByText(/Saves “Engineer in Bengaluru” in United States\./)).toBeTruthy();
   });
 
+  it("D-768: a pasted company website shows the resolved company's directory row and its jobs", async () => {
+    searchState.value = "?q=wipro.com";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "company-website", query: "wipro.com", companies: [{ slug: "wipro", name: "Wipro", initials: "W", industry: "Technology services", location: "Global", functions: ["Engineering", "Data", "Operations"], blurb: "Explore roles across technology, consulting, and business operations.", domains: ["wipro.com"], referrerPresence: "none" }], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Engineering Manager", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none" }],
+    } });
+    renderWithQuery(<Explore />);
+    await waitFor(() => expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/));
+    expect(screen.getByTestId("goal-company-wipro")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Jobs at Wipro" })).toBeTruthy();
+  });
+
   it("shows no place field when the universal search is off: there is nothing to rank there", async () => {
     flags.typeahead = false;
     stubDirectory();

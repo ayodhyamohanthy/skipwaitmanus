@@ -278,6 +278,48 @@ describe("runUniversalSearch", () => {
     expect(result.jobLink).toBeNull();
   });
 
+  it("D-768: answers a company website with the company's own open jobs, total and nextOffset", async () => {
+    const rows = Array.from({ length: 25 }, (_, index) => job({
+      id: 300 + index, title: `Stripe Role ${index + 1}`, companyId: stripe.id, companySlug: "stripe", companyName: "Stripe",
+      applyUrl: `https://stripe.com/jobs/${300 + index}`,
+    }));
+    const searchJobsPage = vi.fn(async (q: string, _limit: number, offset: number, _loc?: string, own?: readonly number[]) => {
+      expect(q).toBe("Stripe");
+      expect(own).toEqual([stripe.id]);
+      return { jobs: rows.slice(offset, offset + 20), total: rows.length };
+    });
+    const first = await runUniversalSearch("stripe.com", deps({ searchJobsPage }), undefined, undefined, false, false, false, 0);
+    expect(first.kind).toBe("company-website");
+    expect(first.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(first.jobs).toHaveLength(20);
+    expect(first.jobs[0]?.companySlug).toBe("stripe");
+    expect(first.total).toBe(25);
+    expect(first.nextOffset).toBe(20);
+    const second = await runUniversalSearch("stripe.com", deps({ searchJobsPage }), undefined, undefined, false, false, false, 20);
+    expect(second.jobs).toHaveLength(5);
+    expect(second.total).toBe(25);
+    expect(second.nextOffset).toBeNull();
+  });
+
+  it("D-768: keeps location ranking and locationResult on a company website page", async () => {
+    const local = job({ id: 401, title: "Stripe Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe", locations: ["Bengaluru"] });
+    const elsewhere = job({ id: 402, title: "Stripe Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe", locations: ["London"] });
+    const searchJobsPage = vi.fn(async () => ({ jobs: [local, elsewhere], total: 2, localTotal: 1 }));
+    const result = await runUniversalSearch("stripe.com", deps({ searchJobsPage }), undefined, "Bengaluru", true, false, false, 0);
+    expect(result.jobs.map(hit => hit.locationMatch)).toEqual([true, false]);
+    expect(result.locationResult).toEqual({ location: "Bengaluru", state: "matched" });
+    expect(searchJobsPage).toHaveBeenCalledWith("Stripe", SEARCH_JOB_LIMIT, 0, "Bengaluru", [stripe.id]);
+  });
+
+  it("D-768: an unresolved company website keeps empty jobs and companies", async () => {
+    const result = await runUniversalSearch("unknown.example", deps({ discover: async () => ({ companies: [], degraded: false }) }), undefined, undefined, false, false, false, 0);
+    expect(result.kind).toBe("company-website");
+    expect(result.companies).toEqual([]);
+    expect(result.jobs).toEqual([]);
+    expect(result.total).toBe(0);
+    expect(result.nextOffset).toBeNull();
+  });
+
   it("applies the work-domain rules to a discovered website (about.google -> google.com)", async () => {
     const result = await runUniversalSearch("about.google", deps());
     expect(result.kind).toBe("company-website");
@@ -714,9 +756,9 @@ describe("D-463 location result contract", () => {
     expect(result.jobs[0]).not.toHaveProperty("locationMatch");
   });
 
-  it.each(["https://boards.greenhouse.io/acme/jobs/123", "https://www.stripe.com"])("omits a location verdict for URL input %s", async query => {
+  it("omits a location verdict for a job-link URL input", async () => {
     const reads = vi.fn(async () => [local]);
-    const result = await runUniversalSearch(query, deps({ searchJobs: reads }), undefined, "Bengaluru", true);
+    const result = await runUniversalSearch("https://boards.greenhouse.io/acme/jobs/123", deps({ searchJobs: reads }), undefined, "Bengaluru", true);
     expect(result).not.toHaveProperty("locationResult");
     expect(result.jobs).toEqual([]);
     expect(reads).not.toHaveBeenCalled();
