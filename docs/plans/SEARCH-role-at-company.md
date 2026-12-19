@@ -4,9 +4,9 @@
 |---|---|
 | Task / tier | `SEARCH-role-at-company` / Tier 2 |
 | Lane / branch | `search-role-at-company` / `agent/queue/search-role-at-company` |
-| Depends on | none (shares the search files with the todo `SEARCH-*` and `JOBS-*` rows, D-785) |
+| Depends on | none (shares the search files with the todo `SEARCH-*` and `JOBS-*` rows, D-786) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-503, D-500, D-783, D-765) |
-| Checked | main `cc5a6471d` (live API read 2026-12-20), D-785 |
+| Checked | main `cc5a6471d` (live API read 2026-12-20), D-786 |
 
 ## Why
 
@@ -121,4 +121,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-role-at-company: todo — registered by CEO review (D-785), 2026-12-20.
+- SEARCH-role-at-company: todo — registered by CEO review (D-786), 2026-12-20.
