@@ -40,10 +40,10 @@ pnpm build
 /Users/ayodhya/.local/node22/bin/node design/goal-ui/captures/ats-employer-release/capture.mjs
 ```
 
-`proof.mjs` writes `proof-results.json` (86 checks); `capture.mjs` writes `results.json` and the 34
+`proof.mjs` writes `proof-results.json` (89 checks); `capture.mjs` writes `results.json` and the 34
 PNG captures beside this file.
 
-## Composed sandbox proof (`proof.mjs`, 86 checks)
+## Composed sandbox proof (`proof.mjs`, 89 checks)
 
 Two fictional companies (one Greenhouse, one Ashby), fictional representative/seeker/referrer
 accounts created through the real dev sign-in plane.
@@ -116,14 +116,12 @@ other 4xx/5xx fails the proof.
 
 ## Defects found
 
-- **Greenhouse 429 retry wedges at `reconcile_pending` (registered as follow-up row
-  `ATS-EMPLOYER-429-retry`).** After a pre-write 429 the receipt is
-  `reconcile_pending/rate_limited` as designed, but the next send claims the row — and
-  `claimSubmission` clears `errorCode` — so `dispatchGreenhouse`'s
-  "`errorCode === "rate_limited"` is safe to retry the create afresh" branch never matches, and the
-  retry answers `reconcile_pending/provider_unavailable` instead of creating. Safety holds: the
-  proof asserts the retry never posts a second candidate. The fix is in `server/atsEmployerSubmit.ts`
-  (outside this release row's owns), so it is recorded here and queued rather than patched here.
+- **Greenhouse 429 retry wedge — fixed by follow-up row `ATS-EMPLOYER-429-retry`.** After a
+  pre-write 429 the receipt is `reconcile_pending/rate_limited`; the next send now carries the
+  pre-claim `errorCode` into `dispatchGreenhouse`, so a `rate_limited` retry with no stored
+  candidate posts the create afresh and settles `sent` with one candidate create (the proof asserts
+  the retry posts exactly one candidate, makes no reconcile read and replays without a second
+  create). An ambiguous 5xx still keeps `reconcile_pending` and never posts a second candidate.
 - **Reconcile limits recorded honestly:** Greenhouse's ambiguous 5xx cannot read back from a fresh
   send because no candidate id is stored until a create succeeds (the retry stays `reconcile_pending`
   and never duplicates); Ashby's read-back reconcile works end to end and is proven above. The

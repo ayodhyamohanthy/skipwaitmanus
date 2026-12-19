@@ -6,7 +6,7 @@
 | Lane / branch | `admin-demand-eligibility` / `agent/queue/admin-demand-eligibility` |
 | Depends on | none |
 | Tracked issue | none open |
-| Checked | main `7f0023dd5`, D-709 |
+| Checked | main `7f0023dd5`, D-710 |
 
 ## Why
 
@@ -95,4 +95,4 @@ dependency, no provider call, no price, money-rule, login, identity or privacy c
 
 ## Status
 
-- ADMIN-demand-eligibility: todo — registered by CEO review (D-709), 2026-12-19.
+- ADMIN-demand-eligibility: todo — registered by CEO review (D-710), 2026-12-19.
