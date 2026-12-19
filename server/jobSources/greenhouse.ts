@@ -209,6 +209,7 @@ const LOCATION_CITIES: LocationCity[] = [
 const LOCATION_ALIASES = new Map(LOCATION_CITIES.flatMap(city =>
   [city.name, ...city.aliases].map(name => [name.toLowerCase(), city] as const),
 ));
+const LOCATION_CANONICAL_NAMES = new Set(LOCATION_CITIES.map(city => city.name.toLowerCase()));
 
 function canonicalOfficeLocation(value: string): string {
   const usPrefix = /^us\s*[-:]\s*/i.test(value);
@@ -237,10 +238,55 @@ const TRAILING_IN_OFFICE = /\s*[-–—]?\s*\bin[\s-]?office\s*$/i;
 // JOBS-1930-location-office-suffix (D-726): a trailing Office/HQ/Headquarters word is an office
 // suffix, not a place; a label that is only an office word or "Multiple Locations" names no place.
 const TRAILING_OFFICE_SUFFIX = /(?:^|[\s\-–—]+)(?:office(?:\s+optional)?|hq|headquarters)\s*$/i;
-const NO_PLACE_OFFICE_LABEL = /^(?:office(?:\s+location)?|hq|headquarters|multiple\s+locations)$/i;
+// JOBS-1930-location-multi-city (D-747): "Multiple" and "available" name no place either.
+const NO_PLACE_OFFICE_LABEL = /^(?:office(?:\s+location)?|hq|headquarters|multiple(?:\s+locations)?|available)$/i;
 // JOBS-1930-location-apac-uganda (D-741): a bare region code (AMER, EMEA, NAMER, S.AMER, APAC, LATAM) names
 // no place; it is dropped as a label, never offered as a place in the Location filter.
-const REGION_CODE_LABEL = /^(?:AMER|APAC|EMEA|LATAM|NAMER|S\.AMER)$/i;
+// JOBS-1930-location-multi-city (D-747): EU is the same kind of bare region code.
+const REGION_CODE_LABEL = /^(?:AMER|APAC|EMEA|EU|LATAM|NAMER|S\.AMER)$/i;
+// A county suffix ("Co. Dublin", "County Dublin") stays with its town, like a state or country suffix.
+const COUNTY_SUFFIX = /^(?:co\.?|county)\s+\S/i;
+// Regional names outside REGION_TOKENS that still name a region, not a second city.
+const EXTRA_REGION_NAMES = new Set([
+  "queensland", "new south wales", "victoria", "tasmania", "south australia",
+  "western australia", "northern territory", "australian capital territory",
+  "british columbia", "alberta", "manitoba", "saskatchewan", "nova scotia",
+  "new brunswick", "newfoundland and labrador", "prince edward island",
+]);
+const COUNTY_NAME = /shire$/i;
+
+/** JOBS-1930-location-multi-city (D-747): U.S. spellings map to the country name; US/USA stay as written. */
+function mapCountryAbbreviation(value: string): string {
+  const text = value.trim();
+  if (/^U\.S\.\s+Anywhere$/i.test(text)) return "United States";
+  if (/^U\.S\.(?:A\.?)?$/i.test(text)) return "United States";
+  return value;
+}
+
+/**
+ * JOBS-1930-location-multi-city (D-747): a second comma part is a region/country suffix of the
+ * first place (London, UK; Toronto, Ontario; Lucan, Co. Dublin; Luxembourg, Luxembourg) unless it
+ * is a known city alias different from the first city (SF, NY; Denver (CO), New York).
+ */
+function isRegionOrCountrySuffix(first: string, second: string): boolean {
+  const firstKey = first.trim().toLowerCase();
+  const secondKey = second.trim().toLowerCase();
+  if (!firstKey || !secondKey) return false;
+  if (firstKey === secondKey) return true;
+  if (LOCATION_ALIASES.has(`${firstKey}, ${secondKey}`)) return true;
+  const firstCity = LOCATION_ALIASES.get(canonicalOfficeLocation(first).toLowerCase());
+  const secondCity = LOCATION_ALIASES.get(canonicalOfficeLocation(second).toLowerCase());
+  if (secondCity && secondCity !== firstCity) {
+    // A canonical city plus a conflicting two-letter state code ("Chicago, NY") stays as the
+    // board wrote it (existing fixture); an abbreviated city alias ("SF, NY", "SEA, NY") splits.
+    const stateCode = secondKey.length === 2 && REGION_TOKENS.has(secondKey);
+    return stateCode && LOCATION_CANONICAL_NAMES.has(firstKey);
+  }
+  if (COUNTY_SUFFIX.test(second.trim())) return true;
+  if (REGION_TOKENS.has(secondKey)) return true;
+  if (firstCity && (firstCity.regions.includes(secondKey) || firstCity.countries.includes(secondKey))) return true;
+  return EXTRA_REGION_NAMES.has(secondKey) || COUNTY_NAME.test(second.trim());
+}
 
 /** Strip a trailing office/HQ word and collapse a repeated "X - X" label left behind ("Singapore - Singapore Office"). */
 function stripOfficeSuffix(value: string): string {
@@ -323,6 +369,11 @@ function normalizeLocationSegment(raw: string): string {
   // not a place; a label that is only a work-mode word is dropped.
   text = text.replace(TRAILING_IN_OFFICE, "").trim();
   if (!text || WORK_MODE_ONLY_LABEL.test(text)) return "";
+  // JOBS-1930-location-multi-city (D-747): the Washington metro label names Washington, DC.
+  text = text.replace(/^Washington,?\s*D\.?C\.?\s*[-–—]?\s*metro\s+area$/i, "Washington, DC");
+  // JOBS-1930-location-multi-city (D-747): strip a leading two-letter code before "- " ("MX- Mexico City").
+  const hyphenPrefix = /^[A-Za-z]{2}-\s+(.+)$/.exec(text);
+  if (hyphenPrefix) text = hyphenPrefix[1]!.trim();
   const prefixed = LOCATION_COUNTRY_PREFIX.exec(text);
   const afterPrefix = prefixed?.[1];
   if (afterPrefix !== undefined) {
@@ -344,10 +395,29 @@ function normalizeLocationSegment(raw: string): string {
   return text;
 }
 
+// JOBS-1930-location-multi-city (D-747): country names that contain "and" are one place, not a list.
+const AND_PLACE_NAMES = [
+  "trinidad and tobago",
+  "bosnia and herzegovina",
+  "antigua and barbuda",
+  "saint kitts and nevis",
+  "saint vincent and the grenadines",
+  "sao tome and principe",
+  "são tomé and príncipe",
+  "turks and caicos islands",
+  "wallis and futuna",
+];
+
+function containsAndPlaceName(text: string): boolean {
+  const lower = text.toLowerCase();
+  return AND_PLACE_NAMES.some(name => lower.includes(name));
+}
+
 function splitTopLevel(text: string, kind: "list" | "comma"): string[] {
   const parts: string[] = [];
   let current = "";
   let depth = 0;
+  const keepAnd = kind === "list" && containsAndPlaceName(text);
   for (let i = 0; i < text.length; i += 1) {
     const char = text[i] ?? "";
     if (char === "(") { depth += 1; current += char; continue; }
@@ -356,11 +426,19 @@ function splitTopLevel(text: string, kind: "list" | "comma"): string[] {
       if (kind === "comma" && char === ",") { parts.push(current); current = ""; continue; }
       if (kind === "list") {
         if (char === ";" || char === "|") { parts.push(current); current = ""; continue; }
-        if (char === "/" && i > 0 && /\s/.test(text[i - 1] ?? "") && i + 1 < text.length && /\s/.test(text[i + 1] ?? "")) {
-          parts.push(current); current = ""; continue;
-        }
+        // JOBS-1930-location-multi-city (D-747): split "/" and " and " city lists ("Dublin/London").
+        if (char === "/") { parts.push(current); current = ""; continue; }
         if ((char === "o" || char === "O") && i > 0 && /\s/.test(text[i - 1] ?? "")) {
           const match = /^or\s+/i.exec(text.slice(i));
+          if (match) {
+            parts.push(current);
+            i += match[0].length - 1;
+            current = "";
+            continue;
+          }
+        }
+        if ((char === "a" || char === "A") && !keepAnd && i > 0 && /\s/.test(text[i - 1] ?? "")) {
+          const match = /^and\s+/i.exec(text.slice(i));
           if (match) {
             parts.push(current);
             i += match[0].length - 1;
@@ -419,10 +497,15 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
   // comma parts are separate places, not a city-region label.
   const rawParts: string[] = [];
   for (const rawSegment of splitTopLevel(text, "list")) {
+    // A trailing parenthetical qualifier ("Cardiff, London (UK)") applies to the whole comma list,
+    // so the list stays as the board wrote it (existing fixture).
+    const hadTrailingParen = /\)\s*$/.test(rawSegment);
     const segment = normalizeLocationSegment(rawSegment);
     if (!segment) continue;
     const commaParts = splitTopLevel(segment, "comma")
       .map(stripOfficeSuffix)
+      .map(dropTrailingParenQualifier)
+      .map(mapCountryAbbreviation)
       .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part));
     if (commaParts.length === 0) continue;
     if (qualifierRemoved) {
@@ -431,6 +514,8 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     }
     if (commaParts.length === 2 && commaParts.some(part => !LOCATION_ALIASES.has(canonicalOfficeLocation(part).toLowerCase()))) {
       if (hasPipe && canonicalOfficeLocation(segment) === segment) rawParts.push(...commaParts);
+      else if (hadTrailingParen) rawParts.push(commaParts.join(", "));
+      else if (!isRegionOrCountrySuffix(commaParts[0]!, commaParts[1]!)) rawParts.push(...commaParts);
       else rawParts.push(commaParts.join(", "));
       continue;
     }
@@ -441,7 +526,12 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
       const nextCity = LOCATION_ALIASES.get(partKey);
       const stateCode = part.length === 2 && REGION_TOKENS.has(partKey);
       const regionSuffix = REGION_TOKENS.has(partKey) || previousCity?.regions.includes(partKey) || previousCity?.countries.includes(partKey);
-      if (group && regionSuffix && (stateCode || !previousCity || !nextCity || previousCity === nextCity)) {
+      // JOBS-1930-location-multi-city (D-747): a known city alias different from the first city
+      // ("SF, NY", "SEA, NY") is another place, never a state suffix. A canonical city plus a
+      // conflicting two-letter state code ("Chicago, NY") stays as the board wrote it (existing fixture).
+      const nextCityIsDifferent = nextCity !== undefined && nextCity !== previousCity;
+      const conflictingStateCode = nextCityIsDifferent && stateCode && LOCATION_CANONICAL_NAMES.has(group.trim().toLowerCase());
+      if (group && regionSuffix && (!nextCityIsDifferent || conflictingStateCode) && (stateCode || !previousCity || !nextCity || previousCity === nextCity)) {
         group += `, ${part}`;
       } else {
         if (group) rawParts.push(group);
@@ -455,6 +545,7 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     .filter(Boolean)
     .map(part => part.replace(TRAILING_IN_OFFICE, "").trim())
     .map(stripOfficeSuffix)
+    .map(mapCountryAbbreviation)
     .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part))
     .map(canonicalOfficeLocation);
   return { locations: Array.from(new Set(parts)), workMode };
