@@ -118,4 +118,4 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- SEARCH-location-total: todo — registered by CEO review (D-788), 2026-12-20.
+- SEARCH-location-total: in progress — new-provider-18/deepseekv4.1-flash-1214 · a081 — 2026-12-20 — branch agent/queue/search-location-total
