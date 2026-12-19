@@ -11,6 +11,7 @@
 // email, a user id or request text — the panel is admin-only, and the columns
 // are counts.
 import { z } from "zod";
+import { isDemandEligibleSeeker } from "./companyDemand";
 
 /** Four weeks: long enough to see a trend, short enough to act on. */
 export const BASELINE_WINDOW_DAYS = 28;
@@ -167,11 +168,11 @@ export function countVerifiedCoverageByDomain(referrers: readonly CoverageReferr
 
 /** Flow-health "Company coverage gaps" row (D-610): aggregate counts only. */
 export type CoverageGap = { companyDomain: string; waitingRequests: number; verifiedCoverage: number };
-export type CoverageGapRequest = { companyDomain: string; status: string; referrerId: number | null };
+export type CoverageGapRequest = { companyDomain: string; status: string; referrerId: number | null; role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null };
 
 /**
- * Flow-health "Company coverage gaps" (D-610): waiting requests at companies
- * with no verified, external referrer, largest waiting count first, capped at 12.
+ * Flow-health "Company coverage gaps" (D-610): eligible waiting requests (D-086/D-710)
+ * at companies with no verified, external referrer, largest waiting count first, capped at 12.
  */
 export function computeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = 12): CoverageGap[] {
   const coverage = countVerifiedCoverageByDomain(referrers, operatorDomains);
@@ -179,6 +180,7 @@ export function computeCoverageGaps(referrers: readonly CoverageReferrerCandidat
   const waitingByCompany = new Map<string, number>();
   for (const request of requests) {
     if (request.status !== "pending" || request.referrerId) continue;
+    if (!isDemandEligibleSeeker(request)) continue;
     const domain = request.companyDomain.trim().toLowerCase();
     if (operator.has(domain)) continue;
     waitingByCompany.set(domain, (waitingByCompany.get(domain) ?? 0) + 1);

@@ -12,6 +12,7 @@
 //  - an outcome bucket is only counted from a row that proves it. Nothing is
 //    inferred from a missing value.
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
+import { isDemandEligibleSeeker } from "../shared/companyDemand";
 import { BASELINE_WINDOW_DAYS, baselineWeekStarts, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
 import { SANDBOX_DOMAIN } from "../shared/sandboxRequests";
 import { isOpenReferrer } from "./companyDirectory";
@@ -85,8 +86,9 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     const domain = request.companyDomain.trim().toLowerCase();
     // Waiting demand is current state, not a weekly outcome: a pending unassigned
     // request counts regardless of the week it was created (D-174/D-624), except
-    // operator domains, which are not external market demand (D-704).
-    if (request.status === "pending" && request.referrerId === null && !operatorSet.has(domain)) {
+    // operator domains, which are not external market demand (D-704), and an admin
+    // or suspended seeker, which is never live demand (D-086/D-710).
+    if (request.status === "pending" && request.referrerId === null && !operatorSet.has(domain) && isDemandEligibleSeeker(request)) {
       const demand = waitingByDomain.get(domain) ?? { waiting: 0, oldestMs: toMs(request.createdAt) };
       demand.waiting += 1;
       demand.oldestMs = Math.min(demand.oldestMs, toMs(request.createdAt));

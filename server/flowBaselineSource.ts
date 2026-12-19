@@ -12,7 +12,7 @@ import type { getDb } from "./db";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
-export type BaselineRequestRow = { id: number; companyDomain: string; status: string; referrerId: number | null; createdAt: Date | string; coverageVisibleAt?: Date | string | null };
+export type BaselineRequestRow = { id: number; companyDomain: string; status: string; referrerId: number | null; createdAt: Date | string; coverageVisibleAt?: Date | string | null; role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null };
 export type BaselineReferrerRow = { userId: number; accountType: string | null; workEmailDomain: string | null; workEmailVerifiedAt: Date | null; paused: boolean; referralCapacity: number | null; userSuspended: boolean; personSuspended: boolean | null };
 export type BaselineTransitionRow = { requestId: number; actorUserId: number; action: string; createdAt: Date | string; resultingStatus?: string | null };
 export type BaselineWalletRow = { plan: string; trialEndsAt: Date | null; subscriptionCurrentTermEnd: Date | null };
@@ -34,8 +34,8 @@ export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
     // D-393 (a): a sandbox request is invisible to the weekly baseline's real totals.
     loadRequests: async () => {
       const sandboxSeekerId = (await db.select({ id: users.id }).from(users).where(eq(users.email, SANDBOX_SEEKER_EMAIL)).limit(1))[0]?.id ?? null;
-      const base = db.select({ id: referralRequests.id, companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId, createdAt: referralRequests.createdAt, coverageVisibleAt: referralRequests.coverageVisibleAt })
-        .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id));
+      const base = db.select({ id: referralRequests.id, companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId, createdAt: referralRequests.createdAt, coverageVisibleAt: referralRequests.coverageVisibleAt, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+        .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId));
       return sandboxSeekerId === null ? base : base.where(ne(referralRequests.jobSeekerId, sandboxSeekerId));
     },
     // D-038-A/B (§4.2): a lapse writes a pass row so every exclusion applies, but it is not a pass the
