@@ -27415,7 +27415,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-demand-operator-excluded.md",
       "syncedTo": "D-704",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],

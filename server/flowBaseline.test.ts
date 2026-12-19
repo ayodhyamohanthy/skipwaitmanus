@@ -124,6 +124,25 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.demand[1]).toEqual({ companyDomain: "beta.com", waitingAsks: 1, oldestWaitingDays: 1, verifiedReferrers: 0 });
   });
 
+  it("excludes operator-domain waiting asks from demand and coverage waitingAsks (D-704)", async () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        request(1, "skipwait.me", "pending", NOW - 2 * DAY),
+        request(2, "reviewer.skipwait.me", "pending", NOW - 2 * DAY),
+        request(3, "acme.com", "pending", NOW - 2 * DAY),
+      ],
+      loadReferrerProfiles: async () => [referrer(99, "skipwait.me"), referrer(20, "acme.com")],
+    }), { nowMs: NOW, operatorDomains: operator });
+
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1 }]);
+    expect(baseline.coverage.find(row => row.companyDomain === "acme.com")).toMatchObject({ waitingAsks: 1 });
+    // Weekly history still counts operator asks as asks and uncovered.
+    const current = baseline.weeks[baseline.weeks.length - 1];
+    expect(current.asks).toBe(3);
+    expect(current.uncovered).toBe(2);
+  });
+
   it("counts a pending unassigned ask older than the 28-day window in demand and coverage", async () => {
     const baseline = await buildFlowBaseline(fixture({
       loadRequests: async () => [
