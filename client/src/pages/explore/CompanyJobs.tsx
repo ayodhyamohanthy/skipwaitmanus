@@ -12,7 +12,7 @@ import { trackClarityEvent } from "@/lib/clarity";
 import { formatDay } from "@/lib/displayPrefs";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { jobMatchesLocation } from "@shared/jobLocation";
-import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
+import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { useCompanyJobs } from "./companyJobsApi";
 import type { CompanyJobsFilters } from "./companyJobsApi";
 import { useQuery } from "@tanstack/react-query";
@@ -54,7 +54,13 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   const [knownFacets, setKnownFacets] = useState<CompanyJobsResponse["facets"]>();
   const online = useOnlineStatus();
   const id = useId();
-  const query = useCompanyJobs(company.slug, filters, online);
+  // PERF-jobs-cold (19 Dec 2026): the location default arrives after first paint, and applying it refetched the
+  // whole first page — a second /api/companies/<slug>/jobs?location=… measured 1.2 s after the first on a 390
+  // load. Wait for that one lookup instead (bounded by its own timeout), so the list loads once with the place
+  // already applied. With no default to apply, the first request goes immediately.
+  const { location: preferredLocation, settling } = useDefaultedPreferredLocationState();
+  const awaitingDefault = !filters.location && settling;
+  const query = useCompanyJobs(company.slug, filters, online, !awaitingDefault);
   // WALL-job-marker (D-568): a live verified-employee post for one of these jobs, matched by posting link.
   // Same public company read the door uses; offline keeps the page from any request, like the jobs read.
   const companyOpportunities = useQuery({
@@ -81,7 +87,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
   const showFilters = available || Boolean(query.isError && knownFacets);
   // D-441: the location picked on /explore pre-picks the busiest matching place once per company and choice;
   // with no job there, the full list stays and one line says so. Clearing or changing the filter is never undone.
-  const preferred = useDefaultedPreferredLocation();
+  const preferred = preferredLocation;
   const [located, setLocated] = useState<{ preferred: string; place: string | null; others: number } | null>(null);
   useEffect(() => {
     if (!preferred || located?.preferred === preferred || !available || !first || query.isPlaceholderData || hasFilters) return;

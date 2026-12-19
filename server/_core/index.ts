@@ -74,6 +74,7 @@ import { preAcceptQuestionFeatureGateMiddleware, registerPreAcceptQuestionRoutes
 import { registerPublicProofRoutes } from "../publicProofRoutes";
 import { referralDrivesFeatureGateMiddleware, registerReferralDrivesRoutes } from "../referralDrivesRoutes";
 import { referralCirclesFeatureGateMiddleware, registerReferralCirclesRoutes } from "../referralCirclesRoutes";
+import { createGroupPlanWebhookSettler, registerGroupPlanRoutes } from "../groupPlanRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
@@ -402,6 +403,10 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerPublicProofRoutes(app, {});
   registerReferralDrivesRoutes(app, { resolveIdentity });
   registerReferralCirclesRoutes(app, { resolveIdentity });
+  // GROUP-api (D-413, §6.9): buyer orders/quotes/checkout, candidate claim/delegation/send and
+  // recovery routes mount with real storage/provider/identity adapters. Both switches stay off
+  // by default; recovery routes keep working while new creation is off (D-042).
+  registerGroupPlanRoutes(app, { resolveIdentity });
   // REFERRAL-proof-link (D-556, D-558, D-569): participant list/create/consent/revoke and the
   // token-only public proof read; the token is never proof and every read re-checks eligibility.
   registerReferralProofRoutes(app, { resolveIdentity });
@@ -650,6 +655,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
       const pending = await db.listPendingChargebeePaymentIntents();
       return resolveChargebeeHostedPageForPayment({ ...input, pendingHostedPageIds: pending.flatMap(row => row.hostedPageId ? [row.hostedPageId] : []) });
     },
+    // GROUP-payments (D-413, §6.5): a durably bound group event is owned here and never falls
+    // through to legacy buyer crediting; unbound events keep the existing consumer obligations.
+    settleGroupPayment: createGroupPlanWebhookSettler(),
   });
   // tRPC API — tRPC handles errors internally and never calls Express
   // error middleware, so report them to Sentry here explicitly.

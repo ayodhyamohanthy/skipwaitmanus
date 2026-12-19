@@ -1,0 +1,256 @@
+// GROUP-recovery (§6.7, D-413): the daily money check reconciles Group Plan money rows
+// (paid totals, allocation shares, seat and founding counts, grant receipts, revocation
+// ledger rows and durable review obligations) without writing anything.
+import { getTableColumns } from "drizzle-orm";
+import type { MySqlTable } from "drizzle-orm/mysql-core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  bandedFoundingCounters, bandedFoundingMemberships, groupPlanAllocations, groupPlanEmailOutbox,
+  groupPlanGrantReceipts, groupPlanOrders, groupPlanPaymentComponents, tokenTransactions,
+} from "../drizzle/schema";
+import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
+import { createDailyMoneyCheck, listGroupPlanMoneyCheckFindings, type DailyMoneyCheckDeps } from "./dailyMoneyCheck";
+
+const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn(), sendEmail: vi.fn(), recordActivity: vi.fn() }));
+vi.mock("drizzle-orm/mysql2", () => ({ drizzle: mocks.drizzle }));
+vi.mock("mysql2/promise", () => ({ createPool: mocks.createPool }));
+vi.mock("./emailDelivery", () => ({ sendTransactionalEmail: mocks.sendEmail }));
+vi.mock("./db", async importOriginal => ({
+  ...await importOriginal<typeof import("./db")>(),
+  getFullCreditLedgerAudit: vi.fn(async () => ({ checkedWallets: 0, mismatches: [], integrity: [] })),
+  recordOperationalActivity: mocks.recordActivity,
+}));
+
+const store = createInMemoryDrizzle();
+const full = (table: MySqlTable, values: Row): Row => ({
+  ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])), ...values,
+});
+const NOW = Date.parse("2026-12-19T12:00:00.000Z");
+const DAY_MS = 24 * 60 * 60 * 1000;
+const GROUP = "44444444-4444-4444-8444-444444444444";
+const ORDER = "55555555-5555-4555-8555-555555555555";
+const ALLOCATION_A = "11111111-1111-4111-8111-111111111111";
+const ALLOCATION_B = "11111111-1111-4111-8111-222222222222";
+const PLAN_COMPONENT = "22222222-2222-4222-8222-111111111111";
+const REFERRAL_COMPONENT = "22222222-2222-4222-8222-222222222222";
+
+function seed(over: { orderState?: string; allocationState?: string; componentState?: string } = {}) {
+  store.reset([
+    [groupPlanOrders, [full(groupPlanOrders, {
+      id: ORDER, groupId: GROUP, buyerCanonicalPersonId: 1, kind: "initial", state: over.orderState ?? "complete",
+      site: "test", environment: "test", currency: "INR", billingRoute: "chargebee_hosted", policyVersion: "v1",
+      catalogVersion: "v1", quoteFingerprint: "f".repeat(64), idempotencyKey: "e".repeat(64), recipientCount: 2,
+      subtotal: BigInt(80000), discount: BigInt(0), total: BigInt(80000),
+      normalizedRecipients: [{ email: "a@example.test", plan: "mid_to_senior", extras: [] }, { email: "b@example.test", plan: "mid_to_senior", extras: [] }],
+      createdAt: new Date(NOW), updatedAt: new Date(NOW),
+    })]],
+    [groupPlanAllocations, [
+      full(groupPlanAllocations, {
+        id: ALLOCATION_A, groupId: GROUP, orderId: ORDER, recipientIndex: 0, normalizedEmail: "a@example.test",
+        buyerCanonicalPersonId: 1, plan: "mid_to_senior", extras: [], currency: "INR",
+        subtotal: BigInt(40000), discount: BigInt(0), total: BigInt(40000), state: over.allocationState ?? "active",
+        createdAt: new Date(NOW), updatedAt: new Date(NOW),
+      }),
+      full(groupPlanAllocations, {
+        id: ALLOCATION_B, groupId: GROUP, orderId: ORDER, recipientIndex: 1, normalizedEmail: "b@example.test",
+        buyerCanonicalPersonId: 1, plan: "mid_to_senior", extras: [], currency: "INR",
+        subtotal: BigInt(40000), discount: BigInt(0), total: BigInt(40000), state: "active",
+        createdAt: new Date(NOW), updatedAt: new Date(NOW),
+      }),
+    ]],
+    [groupPlanPaymentComponents, [
+      full(groupPlanPaymentComponents, {
+        id: PLAN_COMPONENT, orderId: ORDER, site: "test", environment: "test", purpose: "plan", kind: "recurring",
+        itemPriceId: "plan_mid", quantity: BigInt(2), amount: BigInt(80000), currency: "INR",
+        state: over.componentState ?? "paid", idempotencyKey: "p".repeat(64), paidAt: new Date(NOW),
+        createdAt: new Date(NOW), updatedAt: new Date(NOW),
+      }),
+    ]],
+    [groupPlanGrantReceipts, [
+      full(groupPlanGrantReceipts, {
+        id: 1, allocationId: ALLOCATION_A, componentId: PLAN_COMPONENT, providerTermKey: "t:1", level: "mid",
+        grantKind: "included", ledgerTransactionId: 400, grantedUnits: BigInt(5), remainingUnits: BigInt(5),
+        revokedUnits: BigInt(0), candidateProofAt: new Date(NOW), createdAt: new Date(NOW),
+      }),
+      full(groupPlanGrantReceipts, {
+        id: 2, allocationId: ALLOCATION_A, componentId: REFERRAL_COMPONENT, providerTermKey: "l:1", level: "mid",
+        grantKind: "purchased", ledgerTransactionId: 500, grantedUnits: BigInt(2), remainingUnits: BigInt(2),
+        revokedUnits: BigInt(0), candidateProofAt: new Date(NOW), createdAt: new Date(NOW),
+      }),
+    ]],
+    [tokenTransactions, [
+      full(tokenTransactions, { id: 500, userId: 10, role: "job_seeker", tokenCount: 2, kind: "purchase", source: "banded:purchased:mid", referenceType: "group_plan_allocation", referenceId: `${ALLOCATION_A}:mid`, idempotencyKey: "pur" }),
+    ]],
+    [bandedFoundingCounters, [
+      full(bandedFoundingCounters, { site: "test", planId: "mid_to_senior", issuedCount: 0, reservedCount: 1, updatedAt: new Date(NOW) }),
+    ]],
+    [bandedFoundingMemberships, [
+      full(bandedFoundingMemberships, { id: 1, site: "test", planId: "mid_to_senior", userId: 10, checkoutIntentId: "gf:one:0", status: "reserved", expiresAt: new Date(NOW + DAY_MS), createdAt: new Date(NOW) }),
+    ]],
+    [groupPlanEmailOutbox, []],
+  ]);
+}
+
+beforeEach(() => {
+  vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+  mocks.createPool.mockResolvedValue({});
+  mocks.drizzle.mockReturnValue(store.db);
+  seed();
+});
+afterEach(() => { vi.unstubAllEnvs(); });
+
+describe("listGroupPlanMoneyCheckFindings (GROUP-recovery §6.7)", () => {
+  it("returns zero findings on a clean Group Plan state", async () => {
+    expect(await listGroupPlanMoneyCheckFindings(NOW, 50)).toEqual([]);
+  });
+
+  it("flags a payment component total that differs from the order total and allocations whose shares disagree", async () => {
+    const order = store.rows(groupPlanOrders)[0]!;
+    order.total = 90000n;
+    const component = store.rows(groupPlanPaymentComponents)[0]!;
+    component.amount = 85000n;
+    store.reset([
+      [groupPlanOrders, [order]],
+      [groupPlanPaymentComponents, [component]],
+      [groupPlanAllocations, store.rows(groupPlanAllocations).map((row, index) => index === 0 ? { ...row, total: 30000n, subtotal: 30000n } : row)],
+    ]);
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings).toEqual(expect.arrayContaining([
+      expect.stringContaining("group_plan_component_total_mismatch: order"),
+      expect.stringContaining("group_plan_allocation_share_mismatch: order"),
+    ]));
+  });
+
+  it("flags seat count and index mismatches", async () => {
+    const order = store.rows(groupPlanOrders)[0]!;
+    order.recipientCount = 3;
+    store.reset([
+      [groupPlanOrders, [order]],
+      [groupPlanAllocations, store.rows(groupPlanAllocations)],
+    ]);
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings.filter(line => line.startsWith("group_plan_seat_count_mismatch"))).toHaveLength(2);
+  });
+
+  it("flags a paid order with an unpaid allocation or component", async () => {
+    seed({ orderState: "paid", allocationState: "awaiting_payment", componentState: "pending_payment" });
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual(expect.stringContaining(`group_plan_paid_order_unpaid_allocation: order ${ORDER} is paid but allocation ${ALLOCATION_A} is awaiting_payment`));
+    expect(findings).toContainEqual(expect.stringContaining(`group_plan_paid_order_unpaid_component: order ${ORDER} is paid but component ${PLAN_COMPONENT} is pending_payment`));
+  });
+
+  it("flags a purchased receipt whose remaining units disagree with its spend ledger", async () => {
+    const rows = store.rows(groupPlanGrantReceipts);
+    rows[1]!.remainingUnits = 2n;
+    store.reset([
+      [groupPlanOrders, store.rows(groupPlanOrders)],
+      [groupPlanAllocations, store.rows(groupPlanAllocations)],
+      [groupPlanPaymentComponents, store.rows(groupPlanPaymentComponents)],
+      [groupPlanGrantReceipts, rows],
+      [tokenTransactions, [
+        ...store.rows(tokenTransactions),
+        full(tokenTransactions, { id: 501, userId: 10, role: "job_seeker", tokenCount: -1, kind: "credit_spend", creditGrantId: 500, referenceType: "ask", referenceId: "1", idempotencyKey: "spend" }),
+      ]],
+    ]);
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual(expect.stringContaining("group_plan_grant_receipt_mismatch: purchased receipt #2"));
+  });
+
+  it("flags revoked units with no matching ledger reversal row", async () => {
+    const rows = store.rows(groupPlanGrantReceipts);
+    rows[1]!.revokedUnits = 2n;
+    rows[1]!.remainingUnits = 0n;
+    store.reset([
+      [groupPlanOrders, store.rows(groupPlanOrders)],
+      [groupPlanAllocations, store.rows(groupPlanAllocations)],
+      [groupPlanPaymentComponents, store.rows(groupPlanPaymentComponents)],
+      [groupPlanGrantReceipts, rows],
+      [tokenTransactions, store.rows(tokenTransactions)],
+      [bandedFoundingCounters, store.rows(bandedFoundingCounters)],
+      [bandedFoundingMemberships, store.rows(bandedFoundingMemberships)],
+    ]);
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual(expect.stringContaining(`group_plan_revocation_ledger_missing: receipt #2 (allocation ${ALLOCATION_A}, level mid)`));
+  });
+
+  it("flags founding reserved counts that disagree with reserved membership rows", async () => {
+    const counters = store.rows(bandedFoundingCounters);
+    counters[0]!.reservedCount = 3;
+    store.reset([
+      [groupPlanOrders, store.rows(groupPlanOrders)],
+      [groupPlanAllocations, store.rows(groupPlanAllocations)],
+      [groupPlanPaymentComponents, store.rows(groupPlanPaymentComponents)],
+      [groupPlanGrantReceipts, store.rows(groupPlanGrantReceipts)],
+      [tokenTransactions, store.rows(tokenTransactions)],
+      [bandedFoundingCounters, counters],
+      [bandedFoundingMemberships, store.rows(bandedFoundingMemberships)],
+    ]);
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual(expect.stringContaining("group_plan_founding_reserved_count_mismatch: test/mid_to_senior counter has 3 reserved but memberships table has 1"));
+  });
+
+  it("lists allocation and activation-email review obligations older than a day", async () => {
+    seed({ allocationState: "requires_review" });
+    const old = new Date(NOW - 2 * DAY_MS);
+    const allocations = store.rows(groupPlanAllocations);
+    allocations[0]!.updatedAt = old;
+    store.reset([
+      [groupPlanOrders, store.rows(groupPlanOrders)],
+      [groupPlanAllocations, allocations],
+      [groupPlanPaymentComponents, store.rows(groupPlanPaymentComponents)],
+      [groupPlanGrantReceipts, store.rows(groupPlanGrantReceipts)],
+      [tokenTransactions, store.rows(tokenTransactions)],
+      [bandedFoundingCounters, store.rows(bandedFoundingCounters)],
+      [bandedFoundingMemberships, store.rows(bandedFoundingMemberships)],
+      [groupPlanEmailOutbox, [full(groupPlanEmailOutbox, {
+        id: 77, allocationId: ALLOCATION_A, purpose: "activation", destination: "a@example.test",
+        attempts: 5, nextAttemptAt: old, providerState: "review", failureCode: "delivery_failed",
+        createdAt: old, updatedAt: old,
+      })]],
+    ]);
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings).toContainEqual(expect.stringContaining(`group_plan_review_required: allocation ${ALLOCATION_A}`));
+    expect(findings).toContainEqual(expect.stringContaining("group_plan_email_review: activation email outbox #77"));
+  });
+});
+
+describe("daily money check includes Group Plan findings", () => {
+  function deps(overrides: Partial<DailyMoneyCheckDeps> = {}) {
+    const sent: Array<{ subject: string; text: string }> = [];
+    const value: DailyMoneyCheckDeps = {
+      auditWallets: vi.fn(async () => ({ checkedWallets: 1, mismatches: [], integrity: [] })),
+      listCreditedPayments: vi.fn(async () => []),
+      countPaymentCreditRows: vi.fn(async () => []),
+      listParkedPayments: vi.fn(async () => []),
+      listUnmatchedRefunds: vi.fn(async () => []),
+      listStaleCheckouts: vi.fn(async () => []),
+      summarizeStaleCheckouts: vi.fn(async () => ({ total: 0, users: 0, oldest: null, newest: null })),
+      listAllocatedAsks: vi.fn(async () => []),
+      listLegacyPlanWallets: vi.fn(async () => []),
+      listAskDeliverySpendsWhileWaiting: vi.fn(async () => []),
+      listDoublyReversedSpends: vi.fn(async () => []),
+      listAskCostMismatches: vi.fn(async () => []),
+      listRefundsAfterPickup: vi.fn(async () => []),
+      listReferredPastDeadline: vi.fn(async () => []),
+      sendEmail: vi.fn(async (input: { subject: string; text: string }) => { sent.push(input); return true; }),
+      recordActivity: vi.fn(async () => undefined),
+      ...overrides,
+    };
+    return { deps: value, sent };
+  }
+
+  it("emails a Group Plan reconciliation finding through the existing alert path", async () => {
+    const { deps: value, sent } = deps({
+      listGroupPlanFindings: vi.fn(async () => ["group_plan_component_total_mismatch: order fixture"]),
+    });
+    await createDailyMoneyCheck(value)({ nowMs: NOW, windowKey: "2026-12-19T12:00Z" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain("group_plan_component_total_mismatch: order fixture");
+  });
+
+  it("sends nothing when Group Plan findings are empty", async () => {
+    const { deps: value, sent } = deps({ listGroupPlanFindings: vi.fn(async () => []) });
+    await createDailyMoneyCheck(value)({ nowMs: NOW, windowKey: "2026-12-19T12:00Z" });
+    expect(sent).toEqual([]);
+  });
+});
