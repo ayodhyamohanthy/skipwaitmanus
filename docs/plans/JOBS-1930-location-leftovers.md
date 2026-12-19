@@ -101,3 +101,4 @@ Live evidence, 19 Dec 2026:
 ## Status
 
 - 19 Dec 2026: registered by CEO review D-769 (Claude Sonnet 4.5 · b607) under D-200; docs-only carrier.
+- JOBS-1930-location-leftovers: in progress — new-provider-18/deepseekv4.1-flash-1214 · 81f1 — 2026-12-20 — branch agent/queue/jobs-1930-location-leftovers
