@@ -129,4 +129,4 @@ switch, dependency, route, layout or behaviour change.
 
 ## Status
 
-- COPY-credit-words-pages: todo — registered by CEO review (D-787), 2026-12-20.
+- COPY-credit-words-pages: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 4449 — 2026-12-20 — branch agent/queue/copy-credit-words-pages.
