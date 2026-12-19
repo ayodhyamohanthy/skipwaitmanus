@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-12-18",
+  "updated": "2026-12-19",
   "rules": "The picker computes each open row's priority, P0 to P3, on every run (D-509); list order decides inside a level. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -26907,7 +26907,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-withdraw.md",
       "syncedTo": "D-620",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -26935,7 +26935,7 @@
       "tier": 2,
       "lane": "admin-waiting-demand-all",
       "branch": "agent/queue/admin-waiting-demand-all",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-624",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -26966,6 +26966,97 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-626 CEO review (issue #1930, D-583, D-594, D-595): live GET /api/jobs/results (36,702 jobs) facets.locations has 2,193 labels, 96 of them non-place labels covering 1,790 jobs: Ontario, Canada (DNU) 666; US > Arizona > Phoenix 164; UK: London 120; San Francisco (HQ) 82; (North America) 57; South Korea > Hwaseong 43; Cardiff, London (UK) 32; US > Oregon > Hillsboro 28; US: Select locations 28; CAN: Vancouver (333 Seymour St) 25; Taiwan > Hsinchu 25; US > Texas >… 25; New York (NY) 23; Japan > Tokyo (Tama-shi) 22; AU: Melbourne: (260 Burwood Rd) 21; Bangalore (EcoWorld) 17; Netherlands > Almere 16. parseGreenhouseLocation keeps them as-is. Normalize: strip a leading country-code prefix (AU:, CAN:, UK:, US:, NZ:) before a place; strip a trailing parenthesised office/address/region qualifier ((HQ), (DNU), (260 Burwood Rd), (West Coast/PT), (US), (NY), (EcoWorld), (Tama-shi)) while keeping a parenthesised place qualifier that is the place itself (Germany (Berlin)); treat a > hierarchy as its place (US > Arizona > Phoenix -> Phoenix); drop labels that name no place (Select locations, All locations); keep every current fixture unchanged and the place matching/filters/API shape unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets before issue #1930 closes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-reconfirm-clarify.md",
+      "syncedTo": "D-627",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-reconfirm-clarify",
+      "title": "An agent acting for a seeker cannot confirm a waiting request over 30 days or read and answer the pre-accept clarification question: both 404 on the grant API (D-443)",
+      "lane": "agent-act-reconfirm-clarify",
+      "branch": "agent/queue/agent-act-reconfirm-clarify",
+      "owns": [
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-reconfirm-clarify.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-627 CEO review (D-443, D-434, D-200): live POST /api/agent/v1/requests/1/reconfirm, GET /api/agent/v1/requests/1/pre-accept-question and POST /api/agent/v1/requests/1/pre-accept-question/reply answer 404 Not found while GET /api/agent/v1/requests answers 401 This agent key is not valid; shared/seekerAgents.ts:23 AGENT_SCOPES is lookup, draft, send; AgentRequestView (138-152) and requestView (server/seekerAgentRoutes.ts:151) drop awaitingReconfirm which listJobSeekerCompanyReferrals already sets (server/db.ts:4071-4078); ASK_RECONFIRM_ENABLED (shared/askReconfirm.ts:4) and PRE_ACCEPT_QUESTION_ENABLED (shared/preAcceptQuestion.ts:7) are live. Add behind the existing switch and agentGuard: POST /api/agent/v1/requests/:requestId/reconfirm calling reconfirmWaitingAsk (server/db.ts:4166) through a new reconfirmRequest dep; GET /api/agent/v1/requests/:requestId/pre-accept-question calling readPreAcceptQuestion (server/preAcceptQuestionStore.ts:258) for the grant owner; POST /api/agent/v1/requests/:requestId/pre-accept-question/reply parsing preAcceptQuestionReplySchema and calling replyPreAcceptQuestion (store reply, 376). The two writes require the existing send scope (no new scope, column, migration or consent change); invalid body answers closed invalid_input 400; refusals carry the stores own closed codes and next steps (404/409/503); clarification routes answer 404 not_available_yet when PRE_ACCEPT_QUESTION_ENABLED is false; replies are idempotent on the same key and text; audit events name only the request id and never question or reply text. Add awaitingReconfirm boolean to AgentRequestView/requestView; wire the three deps in createSeekerAgentSourceDeps (server/seekerAgentDeps.ts:199; server/_core/index.ts already spreads it); update client/public/llms.txt lines 51 and 67 and pin in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool (the agent never asks a question; that is the referrer action and needs the referrer work-email session). Owns shared/seekerAgents.ts, server/seekerAgentRoutes.ts, server/seekerAgentDeps.ts, server/seekerAgentRequests.test.ts, client/public/llms.txt, scripts/llmsTxt.test.ts, the packet and docs/plans/assignments.json. No schema, migration, switch, environment key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-state-codes.md",
+      "syncedTo": "D-628",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-state-codes",
+      "title": "Location filter sends US state jobs to foreign countries: bare USPS state codes GA/AZ/PA/WA and a trailing CA after an unmatched venue resolve to Gabon/Azerbaijan/Burkina Faso/Ghana/Canada, so US jobs vanish from state searches and show under wrong countries (issue #1930)",
+      "lane": "jobs-1930-location-state-codes",
+      "branch": "agent/queue/jobs-1930-location-state-codes",
+      "owns": [
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "server/jobPlaceFacets.test.ts",
+        "docs/plans/JOBS-1930-location-state-codes.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-628 CEO review (issue #1930, D-464, D-625, D-583, D-594, D-595, D-153): live GET /api/jobs/results (36,702 jobs, 2,193 labels) facets include Gabon 32, Azerbaijan 30, Pa, Boucle du Mouhoun, Burkina Faso 38, Wa, Upper West, Ghana 81 and Canada 1,643 beside Georgia, United States 247, Pennsylvania, United States 184 and California, United States 3,219. On main eeef2b3f0 loadJobPlaceResolver().option returns GA->Gabon, AZ->Azerbaijan, PA->Pa, Boucle du Mouhoun, Burkina Faso, WA->Wa, Upper West, Ghana, CA->Canada; 25 state codes (AL, AZ, AR, CA, CO, DE, GA, ID, IL, IN, KY, LA, ME, MD, MA, MS, MO, MT, NE, NC, PA, SC, SD, VA, WA) resolve to a foreign country or city. Live location=Gabon returns 32/32 jobs, 26 raw GA/Georgia and 15 Samsara jobs from [AZ,FL,GA,PA,TX]; location=Azerbaijan returns 30 jobs with 0 overlap with location=Arizona, United States (178); Burkina Faso label returns 38 with 0 overlap with location=Pennsylvania, United States (184); location=Canada first page includes [San Francisco Bay Area, CA] (6 of 50 US-looking). Root cause: server/jobPlaces.ts extraNames adds US region postal codes, but candidatesFor returns a same-named city before aliases (PA->city Pa, WA->city Wa) and then a unique country (countries.length === 1 ? countries : direct) discards the US region for the country ISO alias (GA, AZ, CA, IN, DE); sourceIdsOnce falls through to the trailing part on an unmatched venue. Fix: resolve a bare two-letter USPS state code (50 states + DC) to its US region ahead of a same-named city or country ISO alias, both standalone and as trailing part after an unmatched venue (San Francisco Bay Area, CA -> California); keep full names (Georgia alone stays ambiguous; Germany/India/Canada still countries; Lancaster, PA still city); option labels <State>, United States and facets follow the matcher; compile/matcher make Georgia/Pennsylvania/Arizona/California, United States match the state-code jobs and stop Gabon/Azerbaijan/Pa, Boucle du Mouhoun, Burkina Faso/Wa, Upper West, Ghana/Canada returning them while genuine country jobs still match; red-first tests in server/jobPlaces.test.ts and server/jobPlaceFacets.test.ts; live facet and query readback after deploy. No schema, migration, route, API shape, ranking, switch, env key, dependency, money, login, identity, privacy or legal change; server/jobSources/greenhouse.ts stays with JOBS-1930-location-places."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-llms-location-live.md",
+      "syncedTo": "D-628",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 3,
+      "dependsOn": [],
+      "id": "AGENT-llms-location-live",
+      "title": "llms.txt still calls the live public location lookup under construction and a planned endpoint: document GET /api/locations?q= as live and truthful (D-443, D-153, issue #1930)",
+      "lane": "agent-llms-location-live",
+      "branch": "agent/queue/agent-llms-location-live",
+      "owns": [
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-llms-location-live.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-628 CEO review (D-443, D-464, D-153): live GET https://skipwait.me/api/locations?q=lond and ?q=remote answer 200 cache-control: no-store with suggestions; missing or blank q answers 400 Invalid location search; LOC-typeahead merged as PR #2313 (750465de1) on 2026-12-09. client/public/llms.txt:62 still says Location suggestions are under construction (LOC-typeahead; release availability unverified) ... Check availability before depending on this planned endpoint. Rewrite line 62 as the live endpoint fact: live, public, read-only and no-store, at most 10 strictly validated { id, kind, label } suggestions from bundled GeoNames including Remote and Remote in <country>, no coordinates or private records, 60 calls per client per minute, invalid input 400, throttling 429 with Retry-After, unavailable data 503 rather than empty success, selected label editable free text up to 200 characters; remove under construction, release availability unverified, planned endpoint and Check availability; update scripts/llmsTxt.test.ts to pin the live wording and forbid those phrases on the line. Overlaps AGENT-ACT-withdraw (D-620) and AGENT-ACT-reconfirm-clarify (D-627), which also own client/public/llms.txt and scripts/llmsTxt.test.ts: keep all edits and merge current main before landing (D-309); do not change other llms.txt lines or runtime code, switch, env key, dependency, price, money, login, identity, privacy or legal text. Live llms.txt readback after the Pages deploy."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-interests.md",
+      "syncedTo": "D-629",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-interests",
+      "title": "An agent acting for a seeker cannot see or answer the Interested in you inbox: the open-referral interest routes ignore the grant bearer and the agent API has no interests route (D-443)",
+      "lane": "agent-act-interests",
+      "branch": "agent/queue/agent-act-interests",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/seekerAgentStore.ts",
+        "shared/seekerAgents.ts",
+        "server/openToReferralsInterest.ts",
+        "server/seekerAgentInterests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-interests.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-629 CEO review (D-434/D-443): live GET /api/open-referrals/seeker/interests with a well-formed swa_ grant bearer answers 401 Sign in to continue while GET /api/referrer-search/interests/mine reads the same bearer and /api/agent/v1/interests answers 404; OPEN_TO_REFERRALS_ENABLED is true (D-425/D-497). Add GET /api/agent/v1/interests (own openReferralSeekerInboxSchema inbox), GET /api/agent/v1/interests/:interestRef/quote (same bandedAskQuoteSchema) and POST /api/agent/v1/interests/:interestRef/decision behind the existing agent switch and agentGuard, requiring the existing send scope for the decision; accept calls the same store.decide with openReferralDecisionInputSchema and runs only inside an opted-in auto-send grant within its limits, decline closes without creating a request; typed 402/404/409/503 errors, audit events without personal data, llms.txt and its pinned test updated, red-first server/seekerAgentInterests.test.ts. No new scope, MCP tool, schema, migration, switch, env key, dependency, price, money, identity, privacy or legal-text change."
     }
   ]
 }
