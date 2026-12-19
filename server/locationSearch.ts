@@ -20,16 +20,27 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
   });
   const matches = places.search(query, { limit: LOCATION_SEARCH_LIMIT });
   const folded = foldLocation(query);
-  const items: LocationSuggestion[] = folded.length > 0 && "remote".startsWith(folded) ? [remote] : [];
+  const items: LocationSuggestion[] = [];
   const termsMatch = (match: GazetteerMatch) => [match.place.name, match.place.asciiName, ...match.place.aliases]
     .some(term => foldLocation(term) === folded);
   const exactMatches = !query.includes(",") && folded.length > 0 ? matches.filter(termsMatch) : [];
   const exactKinds = new Set(exactMatches.map(match => match.place.kind));
-  // D-762: a bare query that names a region (state) and another kind ("New York" city and region,
-  // "Washington" city and state, "Georgia" country and state) gets one bare-name suggestion first,
-  // labelled with the query's canonical name, so it matches every spelling the facet groups under it.
-  // A country name whose only other exact match is a city alias ("India") keeps today's suggestions.
-  const bareName = exactKinds.size > 1 && exactKinds.has("region")
+  // D-778: a bare query that names a region and another place with the same canonical name
+  // ("Ontario" city and region, "Georgia" country and region, "Washington" cities and state)
+  // suggests the region first and adds no bare-name suggestion: the bare label stays ambiguous in
+  // the resolver (D-628), so it matches only raw text instead of the region's jobs.
+  const regionMatch = exactMatches.find(match => match.place.kind === "region" && foldLocation(match.place.name) === folded)
+    ?? exactMatches.find(match => match.place.kind === "region");
+  const sharedRegion = regionMatch && exactMatches.some(match => match.place.id !== regionMatch.place.id && foldLocation(match.place.name) === foldLocation(regionMatch.place.name))
+    ? regionMatch
+    : undefined;
+  if (sharedRegion) items.push(suggestion(sharedRegion));
+  if (folded.length > 0 && "remote".startsWith(folded)) items.push(remote);
+  // D-762: a bare query that names a region (state) and another kind ("New York" city and region)
+  // gets one bare-name suggestion first, labelled with the query's canonical name, so it matches
+  // every spelling the facet groups under it. A country name whose only other exact match is a city
+  // alias ("India") keeps today's suggestions.
+  const bareName = !sharedRegion && exactKinds.size > 1 && exactKinds.has("region")
     ? (exactMatches.find(match => foldLocation(match.place.name) === folded) ?? exactMatches[0])
     : undefined;
   const bareIds = new Set<string>();
@@ -42,13 +53,14 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
   // D-756: a bare ambiguous city name ("San Francisco", "SF", "Dublin") gets one bare-name
   // suggestion first, matching every spelling the facet groups under that name; the specific
   // City, Region, Country suggestions stay after it, and a qualified query stays precise.
-  const exactCity = exactMatches.find(match => match.place.kind === "city");
+  const exactCity = sharedRegion ? undefined : exactMatches.find(match => match.place.kind === "city");
   if (exactCity) {
     const sameName = places.search(exactCity.place.name, { exact: true, kinds: ["city"], limit: 2 });
     if (sameName.length > 1) addBareName(exactCity.place.name, "city");
   }
   if (bareName) addBareName(bareName.place.name, bareName.place.kind);
   for (const match of matches) {
+    if (sharedRegion && match.place.id === sharedRegion.place.id) continue;
     items.push(suggestion(match));
     if (match.place.kind === "country") items.push(remoteCountry(match));
   }
