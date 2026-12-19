@@ -129,4 +129,4 @@ switch, dependency, route, layout or behaviour change.
 
 ## Status
 
-- COPY-credit-words-pages: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 4449 — 2026-12-20 — branch agent/queue/copy-credit-words-pages.
+- COPY-credit-words-pages: done — bf7749094 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 4449 — 2026-12-20 — branch agent/queue/copy-credit-words-pages — referral words on `/developers`, `propose_ask`, the three guides and the `/employer` snapshot; 86 focused tests pass (dev, guides, trust, policy, prerender), full local suite green except 3 pre-existing macOS script-env tests; live readback pending after deploy.
