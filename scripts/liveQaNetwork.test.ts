@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { evaluateBudget, offlineProblems, runOfflineJourney, throttleSlow4G } from "./liveQaNetwork.mjs";
-import { installNetworkGuard, runNetwork } from "./live-qa-network.mjs";
+import { NETWORK_RELEASE_ATTEMPTS, NETWORK_RETRY_WAIT_MS, installNetworkGuard, networkAttemptClean, runNetwork, shouldRetryNetwork } from "./live-qa-network.mjs";
 
 const row = (refund = false) => ({ id: refund ? 2 : 1, kind: refund ? "withdrawal_refund" : "credit_spend", credits: refund ? 1 : -1, bucket: "cycle", reference: { type: "referral_request", id: `91#${refund ? "refund#1" : "1"}` }, createdAt: "2026-12-02T10:00:00.000Z" });
 const workflowText = readFileSync(new URL("../.github/workflows/live-qa.yml", import.meta.url), "utf8");
@@ -111,6 +111,23 @@ describe("network workflow boundary", () => {
     expect(job).not.toContain("REVIEWER_REFERRER_PASSWORD");
     expect(job).not.toContain("REVIEWER_EMPLOYER_PASSWORD");
   });
+
+  // BUG-3629 (Refs #3629): the 12:17 UTC scheduled network run measured while Deploy API/Web runs were rolling,
+  // /api/health/ready was not ready, and it filed /run, /release and every "did not run" bug. The network job
+  // now waits for active deploys like the navigation and a11y jobs.
+  it("waits for active deploys to settle before measuring, gates capture and bug filing, and sizes the timeout (BUG-3629)", () => {
+    const start = workflowText.indexOf("\n  network:");
+    const nextJob = start < 0 ? -1 : workflowText.slice(start + 1).search(/\n  [A-Za-z0-9_-]+:\n/);
+    const job = start < 0 ? "" : workflowText.slice(start, nextJob < 0 ? undefined : start + 1 + nextJob);
+    expect(job).toMatch(/    permissions:\n      contents: read\n      issues: write\n      actions: read\n    timeout-minutes: 30\n/);
+    const settle = job.indexOf("node scripts/liveQaWaitForDeploys.mjs");
+    const measure = job.indexOf("node scripts/live-qa-network.mjs");
+    expect(settle).toBeGreaterThan(0);
+    expect(measure).toBeGreaterThan(settle);
+    expect(job).toContain("      - name: Wait for deploys to settle\n        id: settle\n        env:\n          GH_TOKEN: ${{ github.token }}\n        run: node scripts/liveQaWaitForDeploys.mjs\n");
+    expect(job).toContain("      - name: Measure slow-network and offline journeys\n        id: network\n        if: ${{ steps.settle.outputs.settled == 'true' }}\n");
+    expect(job).toContain("      - name: File network bugs\n        if: ${{ always() && job.status != 'cancelled' && steps.settle.outputs.settled != 'false' }}\n");
+  });
 });
 
 
@@ -134,17 +151,87 @@ describe("network runner safety and evidence", () => {
 
   it("does not launch a browser when release identity is unavailable", async () => {
     const launch = vi.fn();
-    const result = await runNetwork({ launch, fetchText: async () => "not-json", persist: async () => {}, makeDir: async () => {} });
+    const result = await runNetwork({ launch, fetchText: async () => "not-json", persist: async () => {}, makeDir: async () => {}, wait: async () => {} });
     expect(result.code).toBe(1);
     expect(launch).not.toHaveBeenCalled();
     expect(result.summary.roles[0].routes.some((entry: { route: string }) => entry.route === "/release")).toBe(true);
+  });
+
+  // BUG-3629 (Refs #3629): a deploy can leave the ready release unreadable or move it mid-run (issue #2882,
+  // run 50062405100: API 1f69e189 / web 2c84dc36 at the start, a deploy landed, /release failed at the end).
+  // Retry the whole run on one stable release, mirroring a11y #3139 and seeker-journey #2888.
+  const shaOf = (letter: string) => letter.repeat(40);
+  const releaseFetch = ({ api = [], web = [] }: { api?: string[]; web?: string[] }) => {
+    let apiReads = 0, webReads = 0;
+    const fetchText = async (url: string) => url.endsWith("/api/health/ready")
+      ? JSON.stringify({ ok: true, state: "ready", commitSha: api[Math.min(apiReads++, api.length - 1)] ?? shaOf("a") })
+      : `<meta name="git-commit" content="${web[Math.min(webReads++, web.length - 1)] ?? shaOf("b")}">`;
+    return { fetchText, reads: () => ({ api: apiReads, web: webReads }) };
+  };
+  const run = (fetchText: (url: string) => Promise<string>, wait = async (_ms: number) => {}) => {
+    const launch = vi.fn().mockRejectedValue(Error("fixture launch"));
+    return runNetwork({ launch, fetchText, wait, persist: async () => {}, makeDir: async () => {} }).then(result => ({ result, launch }));
+  };
+
+  it("retries the whole run when the web release moved mid-run and passes on the stable second attempt", async () => {
+    const release = releaseFetch({ web: [shaOf("b"), shaOf("c"), shaOf("c"), shaOf("c")] });
+    const { result, launch } = await run(release.fetchText);
+    expect(release.reads()).toEqual({ api: 4, web: 4 });
+    expect(launch).toHaveBeenCalledTimes(2);
+    expect(result.summary.release).toEqual({ api: shaOf("a"), web: shaOf("c") });
+    expect(result.summary.roles[0].routes.some((entry: { route: string }) => entry.route === "/release")).toBe(false);
+  });
+
+  it("retries when the API release moved mid-run and passes on the stable second attempt", async () => {
+    const release = releaseFetch({ api: [shaOf("a"), shaOf("d"), shaOf("d"), shaOf("d")] });
+    const { result, launch } = await run(release.fetchText);
+    expect(release.reads()).toEqual({ api: 4, web: 4 });
+    expect(launch).toHaveBeenCalledTimes(2);
+    expect(result.summary.release).toEqual({ api: shaOf("d"), web: shaOf("b") });
+    expect(result.summary.roles[0].routes.some((entry: { route: string }) => entry.route === "/release")).toBe(false);
+  });
+
+  it("retries at most three times and records the /release failure when the release keeps moving", async () => {
+    const release = releaseFetch({ web: ["b", "c", "d", "e", "f", "g"].map(shaOf) });
+    const { result, launch } = await run(release.fetchText);
+    expect(result.code).toBe(1);
+    expect(release.reads()).toEqual({ api: 6, web: 6 });
+    expect(launch).toHaveBeenCalledTimes(3);
+    expect(result.summary.release.web).toBe(shaOf("f"));
+    expect(result.summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["Exact ready releases were missing or changed during QA"] }));
+  });
+
+  it("waits between attempts when the release was missing or moved", async () => {
+    const waits: number[] = [];
+    const release = releaseFetch({ web: [shaOf("b"), shaOf("c"), shaOf("c"), shaOf("c")] });
+    await run(release.fetchText, async ms => { waits.push(ms); });
+    expect(waits).toEqual([NETWORK_RETRY_WAIT_MS]);
+  });
+
+  it("never stacks a retry when the attempt's own offline request cleanup was not confirmed", async () => {
+    const release = releaseFetch({ web: [shaOf("b"), shaOf("c"), shaOf("c"), shaOf("c")] });
+    expect(shouldRetryNetwork({ start: { api: shaOf("a"), web: shaOf("b") }, after: { api: shaOf("a"), web: shaOf("c") }, cleanedUp: false, attempt: 1 })).toBe(false);
+    expect(networkAttemptClean({ roles: [{ routes: [{ route: "/offline", cleanedUp: false }] }] })).toBe(false);
+    expect(networkAttemptClean({ roles: [{ routes: [{ route: "/offline", cleanedUp: true }] }] })).toBe(true);
+    expect(networkAttemptClean({ roles: [{ routes: [{ route: "/run", fails: ["failed"] }] }] })).toBe(true);
+    const { result, launch } = await run(release.fetchText);
+    expect(launch).toHaveBeenCalledTimes(2);
+    expect(result.summary.release.web).toBe(shaOf("c"));
+  });
+
+  it("decides retries only for a missing or moved release with a clean attempt and attempts left", () => {
+    expect(shouldRetryNetwork({ start: { api: null, web: null }, after: { api: null, web: null }, cleanedUp: true, attempt: 1 })).toBe(true);
+    expect(shouldRetryNetwork({ start: { api: shaOf("a"), web: shaOf("b") }, after: { api: shaOf("a"), web: shaOf("c") }, cleanedUp: true, attempt: 1 })).toBe(true);
+    expect(shouldRetryNetwork({ start: { api: shaOf("a"), web: shaOf("b") }, after: { api: shaOf("a"), web: shaOf("b") }, cleanedUp: true, attempt: 1 })).toBe(false);
+    expect(shouldRetryNetwork({ start: { api: shaOf("a"), web: shaOf("b") }, after: { api: shaOf("a"), web: shaOf("c") }, cleanedUp: true, attempt: NETWORK_RELEASE_ATTEMPTS })).toBe(false);
+    expect(shouldRetryNetwork({ start: { api: null, web: null }, after: { api: shaOf("a"), web: shaOf("b") }, cleanedUp: true, attempt: 1 })).toBe(true);
   });
 
   // BUG-3632 (Refs #3632): an unreadable release aborts before measuring; the summary must not fabricate a
   // per-route "Required network check did not run" cascade (one bug per route) and must mark the role incomplete
   // so the filer never closes its open route issues as passed.
   it("records an unreadable release as /run and /release only, never a per-route cascade", async () => {
-    const result = await runNetwork({ launch: vi.fn(), fetchText: async () => "not-json", persist: async () => {}, makeDir: async () => {} });
+    const result = await runNetwork({ launch: vi.fn(), fetchText: async () => "not-json", persist: async () => {}, makeDir: async () => {}, wait: async () => {} });
     expect(result.code).toBe(1);
     expect(result.summary.roles[0].routes.map((entry: { route: string }) => entry.route)).toEqual(["/run", "/release"]);
     expect(result.summary.roles[0].complete).toBe(false);
