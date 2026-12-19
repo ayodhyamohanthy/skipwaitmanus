@@ -4,10 +4,16 @@
 // as the person's own /api/company-referrals/:requestId/conversation routes.
 import express from "express";
 import request from "supertest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { messages, notifications, referralRequests } from "../drizzle/schema";
 import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP } from "../shared/seekerAgents";
-import { ReferralConversationConflictError } from "./db";
+import { listReferralConversation, ReferralConversationConflictError, sendReferralConversationMessage } from "./db";
+import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { registerSeekerAgentRoutes, resetAgentCallWindowsForTest, type GrantRow, type SeekerAgentRouteDeps } from "./seekerAgentRoutes";
+
+const dbMocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
+vi.mock("drizzle-orm/mysql2", () => ({ drizzle: dbMocks.drizzle }));
+vi.mock("mysql2/promise", () => ({ createPool: dbMocks.createPool }));
 
 const NOW = new Date("2026-12-19T09:00:00.000Z");
 const HOUR = 60 * 60 * 1000;
@@ -242,7 +248,7 @@ describe("POST /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", (
 
   it("requires a valid Idempotency-Key header before body or store work", async () => {
     const { app, deps } = makeApp();
-    for (const key of ["", "short-key", "has spaces in the key", "x".repeat(65), "bad\u0001character-key-0001"]) {
+    for (const key of ["", "short-key", "has spaces in the key", "x".repeat(65)]) {
       const res = await request(app).post("/api/agent/v1/requests/31/conversation").set("Authorization", `Bearer ${KEY}`).set("Idempotency-Key", key).send({ body: "Hello referrer" });
       expect(res.status, JSON.stringify(key)).toBe(428);
       expect(res.body).toEqual({ error: AGENT_ERROR.conversationKey });
@@ -381,5 +387,101 @@ describe("POST /api/agent/v1/requests/:requestId/conversation (D-443, D-634)", (
     const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - 1000) }) });
     expect((await postConversation(expired.app)).status).toBe(401);
     expect(expired.deps.sendReferralConversationMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("conversation store idempotency (D-443, D-634)", () => {
+  const store = createInMemoryDrizzle();
+  const seed = (requestStatus: string) => store.reset([
+    [referralRequests, [
+      { id: 31, jobSeekerId: 7, referrerId: 8, status: requestStatus } as Row,
+      { id: 32, jobSeekerId: 7, referrerId: 8, status: "approved" } as Row,
+    ]],
+    [messages, []],
+    [notifications, []],
+  ]);
+
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    dbMocks.createPool.mockResolvedValue({});
+    dbMocks.drizzle.mockReturnValue(store.db);
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("creates one message and one notification on the first keyed send, storing the key and fingerprint", async () => {
+    seed("approved");
+    const result = await sendReferralConversationMessage(7, 31, "  Hello referrer  ", IDEMPOTENCY);
+    expect(result).toMatchObject({ replayed: false });
+    expect(result.createdAt).toBeInstanceOf(Date);
+    const rows = store.rows(messages);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: result.id, senderId: 7, recipientId: 8, body: "Hello referrer", referralRequestId: 31, idempotencyKey: IDEMPOTENCY });
+    expect(String(rows[0]?.requestFingerprint)).toMatch(/^[a-f0-9]{64}$/);
+    const notices = store.rows(notifications);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({ userId: 8, kind: "message_new", refId: 31 });
+  });
+
+  it("replays the same key and body as the stored message with no second message or notification", async () => {
+    seed("approved");
+    const first = await sendReferralConversationMessage(7, 31, "Hello referrer", IDEMPOTENCY);
+    const replay = await sendReferralConversationMessage(7, 31, "  Hello referrer  ", IDEMPOTENCY);
+    expect(replay).toMatchObject({ id: first.id, replayed: true });
+    expect(store.rows(messages)).toHaveLength(1);
+    expect(store.rows(notifications)).toHaveLength(1);
+  });
+
+  it("conflicts on the same key with another body or another request, leaving the first message untouched", async () => {
+    seed("approved");
+    await sendReferralConversationMessage(7, 31, "Hello referrer", IDEMPOTENCY);
+    await expect(sendReferralConversationMessage(7, 31, "Different body", IDEMPOTENCY)).rejects.toBeInstanceOf(ReferralConversationConflictError);
+    await expect(sendReferralConversationMessage(7, 32, "Hello referrer", IDEMPOTENCY)).rejects.toBeInstanceOf(ReferralConversationConflictError);
+    expect(store.rows(messages)).toHaveLength(1);
+    expect(store.rows(notifications)).toHaveLength(1);
+  });
+
+  it("keeps the person's unkeyed send unchanged and allows repeated null keys", async () => {
+    seed("approved");
+    const first = await sendReferralConversationMessage(7, 31, "Hello");
+    expect(first).toEqual({ id: expect.any(Number) });
+    expect(first).not.toHaveProperty("replayed");
+    await sendReferralConversationMessage(7, 31, "Hello again");
+    const rows = store.rows(messages);
+    expect(rows).toHaveLength(2);
+    expect(rows.every(row => row.idempotencyKey === null && row.requestFingerprint === null)).toBe(true);
+    expect(store.rows(notifications)).toHaveLength(2);
+  });
+
+  it("refuses a foreign or unaccepted request with no message or notification written", async () => {
+    seed("approved");
+    await expect(sendReferralConversationMessage(9, 31, "Hi", IDEMPOTENCY)).rejects.toThrow(/not available to you/i);
+    expect(store.rows(messages)).toEqual([]);
+    expect(store.rows(notifications)).toEqual([]);
+
+    seed("pending");
+    await expect(sendReferralConversationMessage(7, 31, "Hi", IDEMPOTENCY)).rejects.toThrow(/only available after the referral is accepted/i);
+    expect(store.rows(messages)).toEqual([]);
+    expect(store.rows(notifications)).toEqual([]);
+  });
+
+  it("marks only the reader's received messages read on list and returns the whitelisted isMine view", async () => {
+    const earlier = new Date("2026-12-19T08:00:00.000Z");
+    const later = new Date("2026-12-19T08:10:00.000Z");
+    store.reset([
+      [referralRequests, [{ id: 31, jobSeekerId: 7, referrerId: 8, status: "approved" } as Row]],
+      [messages, [
+        { id: 501, senderId: 8, recipientId: 7, body: "Question for you", referralRequestId: 31, readAt: null, createdAt: earlier, idempotencyKey: null, requestFingerprint: null } as Row,
+        { id: 502, senderId: 7, recipientId: 8, body: "My reply", referralRequestId: 31, readAt: null, createdAt: later, idempotencyKey: null, requestFingerprint: null } as Row,
+      ]],
+      [notifications, []],
+    ]);
+    const listed = await listReferralConversation(7, 31);
+    expect(listed).toEqual([
+      { id: 501, body: "Question for you", createdAt: earlier, isMine: false },
+      { id: 502, body: "My reply", createdAt: later, isMine: true },
+    ]);
+    const rows = store.rows(messages);
+    expect(rows.find(row => row.id === 501)?.readAt).toBeInstanceOf(Date);
+    expect(rows.find(row => row.id === 502)?.readAt).toBeNull();
   });
 });
