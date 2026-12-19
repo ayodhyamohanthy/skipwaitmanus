@@ -8,7 +8,7 @@ import {
   jobsResultsSalaryPeriodSchema, splitLeadingRemoteQuery,
   type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
-import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords } from "../shared/jobTitleTerms";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
 import { JOB_CATALOG_MAX_LOCATIONS } from "../shared/jobCatalog";
 import { buildTitleFulltext } from "./jobTitleFulltext";
 import { computePresentCompanyIds } from "./companyDirectory";
@@ -117,7 +117,8 @@ function companyNameSearchSql(rawQuery: string): SQL | undefined {
     return sql`LOWER(c.name) LIKE ${likeSearchPattern(normalized).slice(1)}`;
   }
   // Mixed query ("stripe frontend engineer"): the non-role words may be the company's own name.
-  const companyWords = normalizeTitleText(trimmed).split(" ").filter(word => word && !JOB_TITLE_VOCABULARY.has(word));
+  // SEARCH-tech-skill-queries (D-775): a skill word ("C++", ".NET") is a title word, never a company word.
+  const companyWords = tokenizeJobTitleWords(trimmed).filter(word => word && !JOB_TITLE_VOCABULARY.has(word));
   if (companyWords.length === 0) return undefined;
   return sql.join(companyWords.map(word => sql`LOWER(c.name) LIKE ${`%${likeSearchPattern(word).slice(1, -1)}%`}`), sql` AND `);
 }
@@ -138,10 +139,13 @@ function mixedTitleTermsSql(rawQuery: string, title: SQL, companyName: SQL): SQL
 function titleExpandedGroupsSql(rawQuery: string): SQL | undefined {
   if (/[%_'\\;]/.test(rawQuery) || /--/.test(rawQuery)) return undefined;
   const groups = buildJobTitleTermGroups(rawQuery);
-  const needsExpansion = groups.length > 1 || (groups.length === 1 && (groups[0]!.length > 1 || groups[0]![0] !== rawQuery.trim().toLowerCase()));
+  const needsExpansion = queryHasTechnicalSkill(rawQuery) || groups.length > 1 || (groups.length === 1 && (groups[0]!.length > 1 || groups[0]![0] !== rawQuery.trim().toLowerCase()));
   if (!needsExpansion) return undefined;
+  // SEARCH-tech-skill-queries (D-775): a technical skill expands to its reviewed raw spellings (bounded,
+  // title-only LIKE through likeSearchPattern); every other term is its own pattern as before.
+  const spellingsOf = (group: readonly string[]) => Array.from(new Set(group.flatMap(term => [...technicalSkillLikeSpellings(term)])));
   const renderGroups = (gList: string[][]) => sql`(${sql.join(
-    gList.map(group => sql`(${sql.join(group.map(term => sql`j.title LIKE ${likeSearchPattern(term)}`), sql` OR `)})`),
+    gList.map(group => sql`(${sql.join(spellingsOf(group).map(term => sql`j.title LIKE ${likeSearchPattern(term)}`), sql` OR `)})`),
     sql` AND `,
   )})`;
   const everyWordInTitle = renderGroups(groups);
@@ -150,6 +154,12 @@ function titleExpandedGroupsSql(rawQuery: string): SQL | undefined {
 }
 
 function titleSearchPredicate(rawQuery: string): SQL {
+  // SEARCH-tech-skill-queries (D-775): a skill query matches only the real skill titles, never the broad
+  // snippet/company/location LIKE or the full-text tokenizer's dropped "c" or "net*" reading.
+  if (queryHasTechnicalSkill(rawQuery)) {
+    const skillExpanded = titleExpandedGroupsSql(rawQuery);
+    if (skillExpanded) return skillExpanded;
+  }
   // JOBS-search-scale (section 4.4): MATCH ... AGAINST in boolean mode over the P0-title-search terms and
   // synonyms on the FULLTEXT index; LIKE is the fallback only for the queries the minimum word length drops.
   const fulltext = buildTitleFulltext(rawQuery);
