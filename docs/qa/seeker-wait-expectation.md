@@ -3,7 +3,7 @@
 Status: release on the release branch, ready to land — `Claude Code · ec9f` — 2026-12-19 —
 branch `agent/queue/seeker-wait-expectation-release-20261218`, merged current `origin/main`
 `600bdef8e` (after the build-ahead of `DeepSeek V4.1 Flash 1214 · 9cec`;
-`D-637` replaces the earlier `D-616` number because main landed other release rows D-622 through D-634 and D-636 (`D-623`, `D-625`, `D-162`);
+`D-635` replaces the earlier `D-616` number and sits in the free ID main left between `D-634` and `D-636`, clear of the rows still landing on main (`D-623`, `D-625`, `D-162`);
 `COMPANY_RESPONSE_TIME_ENABLED = true` in `shared/companyResponseTime.ts` (setting it
 `false` is the one-line rollback: both routes answer 404 before identity or storage work and the
 client makes no optional read and renders nothing). The takeover updated the two stale switch
