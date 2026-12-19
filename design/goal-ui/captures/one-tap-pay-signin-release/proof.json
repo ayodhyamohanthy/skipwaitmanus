@@ -1,0 +1,171 @@
+{
+  "mode": "on",
+  "origin": "http://127.0.0.1:3145",
+  "startedAt": "2026-12-19T18:50:04.219Z",
+  "premium": [
+    {
+      "width": 1280,
+      "height": 900,
+      "method": "code",
+      "state": "credited",
+      "landed": "/premium?role=job_seeker&payment=pending&plan=mid&quantity=7&currency=INR&source=balance",
+      "recoveryCalls": 1,
+      "shot": "premium-return-credited-code-1280.png",
+      "overflow": 0,
+      "axeViolations": []
+    },
+    {
+      "width": 1280,
+      "height": 900,
+      "method": "google",
+      "state": "credited",
+      "landed": "/premium?role=job_seeker&payment=pending&plan=mid&quantity=7&currency=INR&source=balance",
+      "recoveryCalls": 1,
+      "shot": "premium-return-credited-google-1280.png",
+      "overflow": 0,
+      "axeViolations": []
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "method": "code",
+      "state": "credited",
+      "landed": "/premium?role=job_seeker&payment=pending&plan=mid&quantity=7&currency=INR&source=balance",
+      "recoveryCalls": 1,
+      "shot": "premium-return-credited-code-390.png",
+      "overflow": 0,
+      "axeViolations": []
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "method": "google",
+      "state": "credited",
+      "landed": "/premium?role=job_seeker&payment=pending&plan=mid&quantity=7&currency=INR&source=balance",
+      "recoveryCalls": 1,
+      "shot": "premium-return-credited-google-390.png",
+      "overflow": 0,
+      "axeViolations": []
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "method": "code",
+      "state": "requires_review",
+      "landed": "/premium?role=job_seeker&payment=pending&plan=mid&quantity=7&currency=INR&source=balance",
+      "recoveryCalls": 1,
+      "shot": "premium-return-requires_review-code-390.png",
+      "overflow": null,
+      "axeViolations": []
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "method": "code",
+      "state": "error",
+      "landed": "/premium?role=job_seeker&payment=pending&plan=mid&quantity=7&currency=INR&source=balance",
+      "recoveryCalls": 1,
+      "shot": "premium-return-error-code-390.png",
+      "overflow": null,
+      "axeViolations": []
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "method": "code",
+      "state": "missing",
+      "landed": "/premium?role=job_seeker&payment=pending&plan=mid&quantity=7&currency=INR&source=balance",
+      "recoveryCalls": 0,
+      "shot": "premium-return-missing-code-390.png",
+      "overflow": null,
+      "axeViolations": []
+    },
+    {
+      "width": 1280,
+      "height": 900,
+      "method": "code",
+      "state": "requires_review",
+      "landed": "/premium?role=job_seeker&payment=pending&plan=mid&quantity=7&currency=INR&source=balance",
+      "recoveryCalls": 1,
+      "shot": "premium-return-requires_review-code-1280.png",
+      "overflow": null,
+      "axeViolations": []
+    }
+  ],
+  "otherReturns": [
+    {
+      "width": 1280,
+      "height": 900,
+      "method": "code",
+      "label": "ask",
+      "requested": "/ask?company=acme&jobUrl=https%3A%2F%2Fjobs.ashbyhq.com%2Facme%2F1",
+      "landed": "/ask?company=acme&jobUrl=https%3A%2F%2Fjobs.ashbyhq.com%2Facme%2F1",
+      "shot": null
+    },
+    {
+      "width": 1280,
+      "height": 900,
+      "method": "google",
+      "label": "explore",
+      "requested": "/explore/acme?open=1",
+      "landed": "/explore/acme?open=1",
+      "shot": null
+    },
+    {
+      "width": 1280,
+      "height": 900,
+      "method": "code",
+      "label": "passkey",
+      "requested": "/sign-in?passkeys=manage",
+      "landed": "/sign-in?passkeys=manage",
+      "shot": null
+    },
+    {
+      "width": 1280,
+      "height": 900,
+      "method": "code",
+      "label": "settings",
+      "requested": "/settings?section=privacy",
+      "landed": "/settings?section=privacy",
+      "shot": null
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "method": "code",
+      "label": "ask",
+      "requested": "/ask?company=acme&jobUrl=https%3A%2F%2Fjobs.ashbyhq.com%2Facme%2F1",
+      "landed": "/ask?company=acme&jobUrl=https%3A%2F%2Fjobs.ashbyhq.com%2Facme%2F1",
+      "shot": "return-ask-code-390.png"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "method": "google",
+      "label": "explore",
+      "requested": "/explore/acme?open=1",
+      "landed": "/explore/acme?open=1",
+      "shot": null
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "method": "code",
+      "label": "passkey",
+      "requested": "/sign-in?passkeys=manage",
+      "landed": "/sign-in?passkeys=manage",
+      "shot": null
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "method": "code",
+      "label": "settings",
+      "requested": "/settings?section=privacy",
+      "landed": "/settings?section=privacy",
+      "shot": null
+    }
+  ],
+  "offFallback": null,
+  "finishedAt": "2026-12-19T18:50:33.037Z"
+}

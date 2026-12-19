@@ -60,6 +60,8 @@ export default function JobsResultsPage() {
   const [defaulted, setDefaulted] = useState<string | null>(null);
   const defaultApplies = !locationTouched.current && !nav.error && nav.selectedId === null && nav.filters.location === undefined;
   const awaitingDefault = defaultApplies && (settling || Boolean(preferred));
+  // D-514/D-772: the location is only the connection's country default, not a place the seeker chose.
+  const locationDefault = defaulted !== null && nav.filters.location === defaulted && preferredSource === "network";
   useEffect(() => {
     if (locationTouched.current || !preferred || nav.error || nav.selectedId !== null || nav.filters.location !== undefined) return;
     locationTouched.current = true;
@@ -69,7 +71,7 @@ export default function JobsResultsPage() {
   // JOBS-numbered-pages (D-612): one server page of 50 roles at a time, with `page=<n>` in the address.
   const results = useQuery({
     queryKey: ["jobs-results", nav.filters, nav.page],
-    queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal),
+    queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal, locationDefault),
     enabled: !nav.error && online && !awaitingDefault,
     retry: false,
     staleTime: 60_000,
@@ -77,6 +79,16 @@ export default function JobsResultsPage() {
   });
   const first = results.data;
   const jobs = first?.jobs ?? [];
+  // D-772: a leading "remote" in the words is the Remote work mode; the server answers the split words and
+  // the filter, so the page shows the Work mode filter and the URL ?q=data+analyst&workMode=remote.
+  const splitQuery = first?.splitQuery;
+  const splitWorkMode = first?.splitWorkMode;
+  useEffect(() => {
+    if (!splitQuery || splitWorkMode !== "remote") return;
+    if (nav.filters.q === splitQuery && nav.filters.workMode === "remote" && nav.filters.location === undefined) return;
+    try { nav.filter({ ...nav.filters, q: splitQuery, workMode: "remote", location: undefined }, true, 1); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [splitQuery, splitWorkMode, nav]);
   // D-755/D-452 (8): the list's newest catalog source fetch time; nothing when the API gives no time.
   const updatedLabel = first?.updatedAt ? searchListUpdatedLabel(first.updatedAt) : null;
   const pagination = first ? jobsResultsPagination(nav.page, first.total) : null;

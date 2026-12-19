@@ -443,7 +443,17 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     expect(buyerProposal.status).toBe(200);
     expect(buyerProposal.body).toMatchObject({ role: "buyer", proposal: { state: "sent" } });
     expect(JSON.stringify(buyerProposal.body)).not.toContain("My own final note");
-    expect(JSON.stringify(buyerProposal.body)).not.toContain(String(requestIds[0]));
+    // The request id never appears as a JSON value; a small id like 11 can occur inside a UUID.
+    const buyerProposalNumbers: number[] = [];
+    const collectNumbers = (value: unknown): void => {
+      if (typeof value === "number") buyerProposalNumbers.push(value);
+      else if (Array.isArray(value)) value.forEach(collectNumbers);
+      else if (value && typeof value === "object") Object.values(value as Record<string, unknown>).forEach(collectNumbers);
+    };
+    collectNumbers(buyerProposal.body);
+    expect(buyerProposalNumbers).not.toContain(requestIds[0]);
+    expect(buyerProposal.body).not.toHaveProperty("requestId");
+    expect(buyerProposal.body.proposal).not.toHaveProperty("requestId");
     const outsiderProposal = await request(qa.app).get(`/api/group-plans/proposals/${firstApproval.id}`).set(qaHeaders("outsider"));
     expect(outsiderProposal.status).toBe(404);
     // The candidate view exposes no buyer email/name, document bytes or request id before approval; the

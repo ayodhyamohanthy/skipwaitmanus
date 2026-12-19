@@ -37,6 +37,41 @@ describe("worldwide location lookup", () => {
     const qualified = await findLocationSuggestions("San Francisco, California, United States", index);
     expect(qualified.suggestions[0]).toEqual({ id: "city:5391959", kind: "city", label: "San Francisco, California, United States" });
   });
+  it("D-762: a bare query that exactly names places of more than one kind suggests the bare canonical name first", async () => {
+    const ny = await findLocationSuggestions("New York", index);
+    expect(ny.suggestions[0]).toEqual({ id: "name:new york", kind: "region", label: "New York" });
+    expect(ny.suggestions).toContainEqual({ id: "city:5128581", kind: "city", label: "New York City, New York, United States" });
+    expect(ny.suggestions).toContainEqual({ id: "region:5128638", kind: "region", label: "New York, United States" });
+    expect(ny.suggestions.length).toBeLessThanOrEqual(10);
+    const washington = await findLocationSuggestions("Washington", index);
+    expect(washington.suggestions[0]).toEqual({ id: "name:washington", kind: "city", label: "Washington" });
+    expect(washington.suggestions.filter(place => place.id.startsWith("name:"))).toHaveLength(1);
+    expect(washington.suggestions).toContainEqual({ id: "region:5815135", kind: "region", label: "Washington, United States" });
+    expect(washington.suggestions.length).toBeLessThanOrEqual(10);
+    const georgia = await findLocationSuggestions("Georgia", index);
+    expect(georgia.suggestions[0]).toEqual({ id: "name:georgia", kind: "country", label: "Georgia" });
+    expect(georgia.suggestions).toContainEqual({ id: "country:614540", kind: "country", label: "Georgia" });
+    expect(georgia.suggestions).toContainEqual({ id: "region:4197000", kind: "region", label: "Georgia, United States" });
+    expect(georgia.suggestions.length).toBeLessThanOrEqual(10);
+  });
+  it("D-762: unique single-kind places, qualified, Remote and prefix queries keep today's suggestions", async () => {
+    for (const [query, firstId] of [
+      ["Seattle", "city:5809844"],
+      ["Bengaluru", "city:1277333"],
+      ["Karnataka", "region:1267701"],
+      ["India", "country:1269750"],
+      ["New York, United States", "city:5128581"],
+      ["Remote", "remote"],
+      ["New Yor", "city:5128581"],
+    ] as const) {
+      expect((await findLocationSuggestions(query, index)).suggestions[0]?.id, query).toBe(firstId);
+    }
+    expect((await findLocationSuggestions("Seattle", index)).suggestions.map(place => place.id)).toEqual(["city:5809844"]);
+    for (const query of ["India", "New York, United States", "New Yor"]) {
+      expect((await findLocationSuggestions(query, index)).suggestions.filter(place => place.id.startsWith("name:")), query).toEqual([]);
+    }
+    expect((await findLocationSuggestions("San", index)).suggestions[0]).toEqual({ id: "name:san diego", kind: "city", label: "San Diego" });
+  });
   it.each([
     ["software engineer in Austin", { query: "software engineer", location: "austin" }],
     ["designer São Paulo", { query: "designer", location: "sao paulo" }],

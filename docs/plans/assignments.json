@@ -28545,7 +28545,7 @@
         "docs/plans/WARM-jobs-page.md",
         "docs/plans/assignments.json"
       ],
-      "note": "19 Dec 2026: #3668 made the country view cacheable (first 3.02 s miss, then 0.085 s and 0.073 s HIT on the deployed commit b4454422), but the first visitor in a region still pays the container start - 5 to 7 s from Cloudflare Mumbai and Bengaluru probes. A scheduled workflow every 12 minutes opens https://skipwait.me/jobs (the URL a visitor opens) and the API leg the page asks for (location=India, United States, United Kingdom, Germany, Canada), records every TTFB and cache status in the run summary, and keeps the container and that colo warm at no cost on a public repo. It cannot warm another region's colo and the packet says so. Kill condition: if a day of runs shows no measurable effect on first-visitor timings, delete the workflow rather than leave a job that only looks like a fix. No paid service, no change to the app, the cache or any endpoint."
+      "note": "19 Dec 2026: #3668 made the country view cacheable (first 3.02 s miss, then 0.085 s and 0.073 s HIT on the deployed commit b4454422), but the first visitor in a region still pays the container start - 5 to 7 s from Cloudflare Mumbai and Bengaluru probes. A scheduled workflow every 12 minutes opens https://skipwait.me/jobs (the URL a visitor opens) and the API leg the page asks for (location=India, United States, United Kingdom, Germany, Canada), records every TTFB and cache status in the run summary, and keeps the container and that colo warm at no cost on a public repo. It cannot warm another region's colo and the packet says so. Kill condition: if a day of runs shows no measurable effect on first-visitor timings, delete the workflow rather than leave a job that only looks like a fix. No paid service, no change to the app, the cache or any endpoint. BILLING, checked 19 Dec 2026 on Cloudflare's Containers pricing page: containers are billed for every 10 ms they are running, charges start when a request reaches the container, the free plan has no Containers allowance, and the $5 Workers Paid plan includes 25 GiB-hours of memory a month, so an always-warm basic instance (about 730 GiB-hours) is paid usage at roughly $6-8 a month. Warming is therefore NOT a free route and is not built; the schedule was removed after GitHub ran only 3 of a possible 288 runs a day (api-health-watch */5: 3 runs, drift-watch */15: 3 runs). The free fix for the first visitor is a country-keyed KV or D1 snapshot of the default first page, written by the jobs tick, not a warmer."
     },
     {
       "id": "DEPLOY-restart-503",
@@ -28565,6 +28565,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "19 Dec 2026: two production 503s on GET /api/jobs/results (1,785 ms at 22:16:19 and 1,926 ms at 22:45:28 IST) plus two at 05:49 and 05:54, each inside or within a minute of a deploy. Deploy API catch-up never deploys itself; it dispatches deploy-api.yml, which replaces the container, and a starting container answers 503. A visitor asking in that window gets an error and nothing retries it. Fix: in src/containerRecovery.ts, a safe request (GET/HEAD/OPTIONS) that answers 503 is sent once more after 400 ms; mutations are never retried, on the same reasoning as the existing stopped-container path. Every retry logs '[container] 503 answered while the container was starting; retried once' with the path and retry status so the restart stays visible in the log and alert stream - the visitor gets a 200 and we still see that it happened. A 503 that persists returns the original response after exactly one retry, so a broken dependency is never retried in a loop. Tests: a 503 then 200 returns the 200 and logs once; 503 twice returns the 503 and logs once; each mutation on a 503 is sent once. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "DEPLOY-throttle",
+      "title": "P0: catch-up dispatched a deploy after nearly every green CI completion, so the container restarted continuously; wait ten minutes after a deploy that actually shipped",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-throttle.md",
+      "tier": 1,
+      "syncedTo": "D-759",
+      "lane": "deploy-throttle",
+      "branch": "agent/queue/deploy-throttle",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "scripts/deployApiCatchUp.mjs",
+        "scripts/deployApiCatchUp.test.ts",
+        "docs/plans/DEPLOY-throttle.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "19 Dec 2026: five 503s on two routes (GET /api/jobs/results four times, GET /api/jobs/:id once), each inside or within minutes of a deploy. Deploy API catch-up never deploys itself; it dispatches deploy-api.yml, which replaces the container, and main took merges every few minutes so a dispatch followed nearly every green CI completion. Fix: the decision also reads when the newest finished Deploy API run whose release-gate job succeeded finished, and skips inside ten minutes with a reason naming the window; a run that only skipped at the tip gate does not start the window because it never replaced the container. Nothing is dropped, because the next green main CI re-evaluates. Existing checks untouched. Tests: three minutes after a shipped deploy is a skip naming the window; eleven minutes after it deploys again. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     },
     {
       "id": "P0-jobs-sweeps-overdue",
@@ -28816,13 +28835,13 @@
         "docs/qa/p0-jobs-results-remote-503.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet docs/plans/P0-jobs-results-remote-503.md. Live 19 Dec 2026 (web/API 65f91bf0f): GET /api/jobs/results?location=India&workMode=remote&offset=0 answers 503 (the Remote roles preset now opens /jobs?workMode=remote, which with the India default requests this URL and shows 'We could not load the job results'); the same for location=Remote&workMode=remote, location=Bengaluru&workMode=remote, workMode=remote&level=2&function=Marketing and company=paytm&workMode=remote&level=2&function=Marketing; offset=50 answers 200 with total 38/1 and the locations facet for the Paytm query lists 23 India places each count 1 while total is 1. One Paytm remote level 2 Marketing catalog job has 23 locations, over the 20-location cap in jobsResultsJobSchema/catalogJobSchema, so pageRow fails the Zod parse and the route returns 503. Fix: clamp locations to 20 at the sync boundary and normalize existing rows, make the page parse resilient, add a red-first regression test, verify live 200 and /jobs?workMode=remote at 390/1280. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+      "note": "Packet docs/plans/P0-jobs-results-remote-503.md. Live 19 Dec 2026 (web/API 65f91bf0f): GET /api/jobs/results?location=India&workMode=remote&offset=0 answers 503 (the Remote roles preset now opens /jobs?workMode=remote, which with the India default requests this URL and shows 'We could not load the job results'); the same for location=Remote&workMode=remote, location=Bengaluru&workMode=remote, workMode=remote&level=2&function=Marketing and company=paytm&workMode=remote&level=2&function=Marketing; offset=50 answers 200 with total 38/1 and the locations facet for the Paytm query lists 23 India places each count 1 while total is 1. One Paytm remote level 2 Marketing catalog job has 23 locations, over the 20-location cap in jobsResultsJobSchema/catalogJobSchema, so pageRow fails the Zod parse and the route returns 503. Fix: clamp locations to 20 at the sync boundary and normalize existing rows, make the page parse resilient, add a red-first regression test, verify live 200 and /jobs?workMode=remote at 390/1280. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. D-767 CEO review (19 Dec 2026, API b44544221): the same 503 hits more locations and a second job: loc=Georgia, loc=Florida, loc=Delhi, loc=Hyderabad, loc=Chennai, loc=Kolkata, loc=Ahmedabad, loc=Jaipur, loc=Surat, loc=Telangana, loc=Gujarat, loc=West Bengal, loc=Rajasthan and loc=Andhra Pradesh all answer 503 at offset=0; loc=Georgia&workMode=remote&function=Engineering&level=5&company=databricks answers 503 while offset=50 answers 200 with total 9 and 31 locations in the facet (the Databricks remote Engineering level 5 job has 31 locations, over the 20 cap). The clamp and normalization must cover every stored job over 20 locations (not only the Paytm job), and the page parse must stay resilient."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/LOC-typeahead-new-york.md",
       "syncedTo": "D-762",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -28837,6 +28856,323 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-762 CEO review (D-756, D-464, D-441, D-153, D-434, D-200, D-085): live 19 Dec 2026 (API b44544221, 390 signed-out) GET /api/locations?q=New%20York first suggestion is city:5128581 New York City, New York, United States, second region:5128638 New York, United States; GET /api/jobs/results?q=engineer&loc=New%20York returns locationTotal 956 while loc=New%20York%20City%2C%20New%20York%2C%20United%20States returns locationTotal 1 and loc=New%20York%2C%20United%20States returns 948; /explore?q=engineer&location=New+York+City%2C+New+York%2C+United+States shows 1 in New York City, New York, United States · 11,706 across all locations. Source: server/locationSearch.ts:19-40 adds the bare-name suggestion only when the query exactly matches a city name/alias whose canonical city name is shared by more than one gazetteer city; New York matches the city alias of New York City (unique city name) and the region New York, so no bare suggestion is added; server/jobPlaces.ts:268-296 keeps the qualified label precise; server/jobPlaceFacets.ts:36-44 groups every spelling under the name option. Fix: also add the bare-name suggestion when a bare query exactly matches a place name/alias and the matches include more than one place kind (New York city+region, Washington city+state, Georgia country+state), using the query's canonical name as the label; keep the ambiguous-city rule, unique single-kind places (Seattle, Bengaluru, Karnataka, India), qualified queries, Remote and prefix queries unchanged; red-first tests in server/locationSearch.test.ts. Shares server/locationSearch.ts with LOC-typeahead; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching order or /jobs change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-profile.md",
+      "syncedTo": "D-764",
+      "status": "done",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-profile",
+      "title": "An agent acting for a seeker cannot read or update their profile, setup answers or work history: the profile, setup and work-item routes are session-only and the agent API has no profile route (D-443)",
+      "lane": "agent-act-profile",
+      "branch": "agent/queue/agent-act-profile",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-profile.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-764 CEO review (D-443, D-178, D-141, D-434, D-085): live API 7a3c6408f with a well-formed unknown swa_ key answers 401 This agent key is not valid on GET /api/agent/v1/me, 401 Sign in to view your profile on GET /api/profile/me, 401 Sign in to update your profile on PUT /api/profile/me, 401 Sign in to view your setup on GET /api/profile/setup, 401 Sign in to save your setup on PATCH /api/profile/setup, 401 Sign in to view your work on GET /api/work-items, and 404 Not found on GET/POST /api/agent/v1/profile. server/profileRoutes.ts:43,79,54,63,103,162,178,195 are session-only; server/db.ts:610 getMyProfile, :619 updateMyProfile, :737 listMyWorkItems, :1175 createWorkItem, :1191 updateWorkItem, :1212 deleteWorkItem; server/seekerSetup.ts:50,56 getSeekerSetup/updateSeekerSetup; shared/seekerSetup.ts:20 seekerSetupPatchSchema; server/seekerAgentRoutes.ts:464 /api/agent/v1/me returns only the grant view and :1666 POST /api/agent/v1/drafts takes no profile facts; client/public/llms.txt:67 lists the grant REST surface with no profile path; server/mcpServer.ts:35-59 exposes search_jobs, list_my_requests, list_my_alerts, list_my_resumes, propose_ask with no profile tool. Add GET /api/agent/v1/profile (any live grant: own profile, setup and work items), PUT /api/agent/v1/profile (send scope, strict schema for headline/currentTitle/location/bio/skills/openTo/handle/profileVisibility), PATCH /api/agent/v1/profile/setup (send scope, strict seekerSetupPatchSchema), GET /api/agent/v1/work-items (any live grant), POST/PATCH/DELETE /api/agent/v1/work-items[/:itemId] (send scope) behind the existing agent switch and agentGuard, calling the same getMyProfile, updateMyProfile, getSeekerSetup, updateSeekerSetup, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem with userId: grant.userId; AGENT_ERROR.profileScope; PlanLimitError 409; 404 on a foreign work item; one audit event per call naming only the action and item id; list the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; referrer preferences and account email/password/passkeys stay person-only."
+    },
+    {
+      "id": "SEARCH-board-job-link",
+      "title": "A pasted Greenhouse job link finds its catalog job in the one search box: look up the open catalog job by (provider, boardToken, externalId) and fix the job-link no-match line",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-board-job-link.md",
+      "tier": 2,
+      "syncedTo": "D-763",
+      "lane": "search-board-job-link",
+      "branch": "agent/queue/search-board-job-link",
+      "status": "done",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobLinkCatalogLookup.ts",
+        "server/jobLinkCatalogLookup.test.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "docs/plans/SEARCH-board-job-link.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet docs/plans/SEARCH-board-job-link.md. Live 19 Dec 2026 (web/API 7a3c6408f): GET /api/search?q=https://boards.greenhouse.io/stripe/jobs/8467511 answers kind job-link with companies [], jobLink null, jobs [] and catalogState ok, and /explore shows \"No matching companies yet\" plus \"Paste a https://boards.greenhouse.io/stripe/jobs/8467511 job link to request a referral\"; the catalog holds that job (id 491182, externalId 8467511, applyUrl https://stripe.com/jobs/search?gh_jid=8467511, source greenhouse boardToken stripe) and POST /api/job-link/preview with the same URL answers catalogListed true. The same gap hits https://boards.greenhouse.io/spacex/jobs/8994268002 and https://job-boards.greenhouse.io/spacex/jobs/8994268002 (jobs 0) while the stored spelling with ?gh_jid= answers jobs 1. Cause: findCatalogJobByApplyUrl matches only the canonical apply URL (query string and host kept) and readJobPostingFromPage cannot read the board page because Greenhouse redirects cross-site to the company own site and permittedCareerRead follows only same-site redirects; the preview route already resolves it via createJobLinkCatalogLookup by (provider, boardToken, externalId). Fix: use that lookup in server/search.ts job-link path before the posting read, keep the exact applyUrl match first and forbidden hosts unread, fix the job-link no-match line to carry the link to /ask?jobUrl=..., add red-first tests and 1280/390 captures. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "SEARCH-company-careers-query",
+      "title": "A company name plus careers or jobs in the one search box finds the company and its jobs: strip a company-search word for company matching and fix the text no-match line",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-company-careers-query.md",
+      "tier": 2,
+      "syncedTo": "D-765",
+      "lane": "search-company-careers-query",
+      "branch": "agent/queue/search-company-careers-query",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/companySearch.ts",
+        "server/companySearch.test.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/pages/explore/companySearch.test.tsx",
+        "design/goal-ui/captures/search-company-careers-query/",
+        "docs/plans/SEARCH-company-careers-query.md",
+        "docs/plans/assignments.json",
+        "e2e/group-plan.e2e.ts"
+      ],
+      "note": "Packet docs/plans/SEARCH-company-careers-query.md. Live 19 Dec 2026 (web 65f91bf0f, API 7a3c6408f): GET /api/search?q=stripe%20careers answers kind job-title with companies [], discovered [], jobs [] and catalogState ok, while GET /api/search?q=stripe answers kind company-name with Stripe and 20 jobs; the same empty answer comes for stripe jobs, stripe openings, stripe hiring, jobs at stripe, careers at stripe, stripe careers india, google careers, google jobs, google careers india, amazon jobs, microsoft careers and openai careers; live /explore?q=stripe+careers shows No matching companies yet and Paste a stripe careers job link to request a referral. Cause: searchCompanies matches the whole normalized query against the company name and aliases (stripe careers matches neither), splitTrailingLocation skips careers/jobs via JOB_SEARCH_WORDS (D-758), queryHasJobTitleWords is false so classifyTextSearchKind answers job-title, and rankJobTitleWithSynonyms requires every term to match the title or the company name. Fix: in server/search.ts text branch, when the whole query names no company and no job title, try the query with the company-search word removed (trailing careers, jobs, openings, hiring, vacancies, positions or leading jobs at / careers at) and when the remaining words name a directory company answer as that company (kind company-name, company hit, its own open jobs first via companiesNamedBy); keep the whole-query match first, never strip when the whole query already matches a company, a job title or a job link, never strip a word that is part of a company own name, keep Remote roles (D-758) and the location split (D-441/D-759) unchanged; for stripe careers india / stripe jobs in bengaluru strip the company-search word and let the trailing-location split handle the place; fix the text no-match line so it never says Paste a <query> job link for a query that is not a job link (coordinate with SEARCH-board-job-link, D-763); red-first tests in server/search.test.ts, client/src/pages/explore/universalSearch.test.tsx and client/src/pages/explore.test.tsx; 1280/390 captures in design/goal-ui/captures/search-company-careers-query/. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "SHARE-win-card-release",
+      "title": "Release the seeker win card: prove the opt-in copy card on an accepted ask at 1280/390, then flip VITE_SHARE_WIN_CARD=true in the Pages build env (D-105, D-481)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-dark-releases-client.md",
+      "tier": 1,
+      "syncedTo": "D-768",
+      "lane": "share-win-card-release",
+      "branch": "agent/queue/share-win-card-release",
+      "status": "done",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-pages.yml",
+        "docs/qa/share-win-card-release.md",
+        "docs/plans/FINAL-dark-releases-client.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-766 CEO review (D-481 focus: a switched-off feature with no finishing row; D-105, D-097, D-393, D-434, D-085): the seeker win card is built on main (client/src/components/thread/ShareWinCard.tsx, mounted on client/src/pages/ReferralConversation.tsx:132 for an accepted ask; copy verbatim from design/goal-ui/content.json shareWin, pinned in shared/shareWinCard.test.ts; D-105-win-card done with the flag off), but VITE_SHARE_WIN_CARD is empty in .env.example:385 and absent from the .github/workflows/deploy-pages.yml build env (:88-104 sets every other live VITE_* switch), and no row or open pull request names it. Prove the card in the D-393 sandbox as the seeker at 1280/390 (shows only on an accepted ask, Accepted until Referred truthfully, copy buttons copy the exact text, a blocked clipboard keeps the text selectable, never names the referrer, posts nothing), then set VITE_SHARE_WIN_CARD: \"true\" in the Pages build env; .env.example stays empty; the rollback removes the line or sets \"false\". No price, money, login, identity, privacy, legal, schema, migration, dependency or API-shape change."
+    },
+    {
+      "id": "AUTH-one-tap-pay-release",
+      "title": "Release the one-tap pay sign-in return: prove a signed-out /premium payment confirmation returns to its pack after sign-in at 1280/390, then flip VITE_ONE_TAP_PAY_SIGNIN=true in the Pages build env (D-095 item 1, D-481)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-dark-releases-client.md",
+      "tier": 1,
+      "syncedTo": "D-766",
+      "lane": "auth-one-tap-pay-release",
+      "branch": "agent/queue/auth-one-tap-pay-release",
+      "status": "done",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-pages.yml",
+        "docs/qa/one-tap-pay-signin-release.md",
+        "docs/plans/FINAL-dark-releases-client.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json",
+        "server/configContract.test.ts",
+        "design/goal-ui/captures/one-tap-pay-signin-release/**"
+      ],
+      "note": "D-766 CEO review (D-481 focus: a switched-off feature with no finishing row; D-095 item 1, D-097, D-393, D-434, D-085): the one-tap pay sign-in return is built on main (client/src/lib/oneTap.ts:6 ONE_TAP_PAY_SIGNIN from VITE_ONE_TAP_PAY_SIGNIN; client/src/pages/goal/sign-in/seekerReturnTo.ts:15-21 honours /premium only with the flag on and otherwise returns the seeker to /explore; client/src/pages/goal/premium/GoalPremium.tsx:71-72 sends a signed-out buyer on a pending payment to the in-app /sign-in with returnTo: /premium${search}; D-095-one-tap done with the flag off), but VITE_ONE_TAP_PAY_SIGNIN is empty in .env.example:372 and absent from the .github/workflows/deploy-pages.yml build env (:88-104), and no row or open pull request names it. Prove in the D-393 sandbox at 1280/390 that a signed-out seeker sent to /sign-in from a pending /premium payment returns to the same /premium?… with the pack kept after sign-in (code and Google), and that every other sign-in return is unchanged, then set VITE_ONE_TAP_PAY_SIGNIN: \"true\" in the Pages build env; .env.example stays empty; the rollback removes the line or sets \"false\". No price, money-rule, login-rule, identity, privacy, legal, schema, migration, dependency or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-website-search-jobs.md",
+      "syncedTo": "D-768",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-website-search-jobs",
+      "title": "A pasted company website resolves the company but answers no company row and none of its open jobs: answer a company website like a typed company name (stripe.com answers companies [stripe], jobs [] and total 0 while stripe answers 20 jobs and total 725)",
+      "lane": "search-website-search-jobs",
+      "branch": "agent/queue/search-website-search-jobs",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "docs/plans/SEARCH-website-search-jobs.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-768 CEO review (D-363, D-394, D-360, D-500, D-441, D-748, D-434, D-200, D-085): live 2026-12-19 on main 64ece4cee, GET /api/search?q=stripe.com answers 200, kind company-website, companies [stripe], jobs [], no total; ?q=stripe.com&offset=0 answers total 0, nextOffset null, jobs []; ?q=notion.so and ?q=openai.com answer the company with jobs []; ?q=stripe&offset=0 answers kind company-name, companies [stripe], 20 jobs, total 725, nextOffset 20. Live web at 1280 signed out /explore?q=stripe.com shows the Stripe suggestion and no company row, no jobs, no See all jobs; /explore?q=stripe shows Updated 15 min ago, Jobs at Stripe in Bengaluru, 20 jobs, See all jobs for stripe and 1 company Stripe. Code: server/search.ts:444-551 — the non-text branch resolves owner with companyForHost (:522) but only an exact job-link match fills jobs at :479-487 and the return sends jobs: pagedJobs at :538,546 with no job read; client/src/pages/explore/UniversalSearchResults.tsx:30-37,93 — namedCompany matches fold(query) to a name or slug only and the component returns null while jobs.length is 0; client/src/pages/Explore.tsx:181,187,311 — filterCompanies matches no row for stripe.com and the directory is hidden while the search speaks; client/src/pages/explore/findModel.ts:16-27 — companyMatches folds only name, industry and functions. D-363 (2) says a pasted company website resolves to that company, like a typed company name. No open row or PR covers this: SEARCH-universal (todo) is the one-box contract; SEARCH-website-brand-match (done) is the other-country domain match; SEARCH-company-careers-query (D-765) is a company name plus careers or jobs words. In server/search.ts runUniversalSearch, a company-website search that resolves a directory owner reads that company's open jobs with the same page read a company-name search uses (the company's name as the search text, ownCompanyIds [owner.id], offset, location/loc, locationDetails), answering its own jobs first with total and nextOffset when offset is sent, updatedAt, and locationResult/locationMatch with loc and locationDetails=1; keep kind company-website, companies [owner], discovered, jobLink null and catalogState, keep empty jobs for an unresolved website, and keep every job-link, company-name and title answer unchanged. In client/src/pages/explore/UniversalSearchResults.tsx, namedCompany recognises the single company of a company-website answer and rankedQuery uses that company's name so the heading reads Jobs at <Company> and See all jobs and the paged list search the name not the URL; in client/src/pages/Explore.tsx show that company's directory row (respecting the active function filter) instead of a blank results page. Red-first tests in server/search.test.ts, client/src/pages/explore/universalSearch.test.tsx and client/src/pages/explore.test.tsx; keep every existing fixture unchanged. Shares server/search.ts and server/search.test.ts with SEARCH-universal, P0-title-search, SEARCH-description-words, SEARCH-api-paging, SEARCH-board-job-link, SEARCH-company-careers-query, JOBS-url-any and LOC-typeahead, and client/src/pages/Explore.tsx and client/src/pages/explore/UniversalSearchResults.tsx with those and REACH-ui, SEARCH-try-chips and the EXPLORE-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "JOBS-1930-location-leftovers",
+      "title": "Location filter still shows 28 raw labels covering 77 jobs: Ashby office/building names (Berlin-Trion Building 9, Bangalore-MSO 5, Munich-MSO 4, Tel Aviv-MSO 4, Berlin-Das Center 2, Mumbai-MSO 2, Fins Only-AU-Sydney 2, FutureSite-DE-Berlin 2, Fins Only-DE-Munich-MSO 1), Ontario-Toronto 7, East Coast 6, NJ Metro 6, VA Metro 3, PA Metro 1, WV Metro 1, US East Coast 1, FL-Jacksonville 2, UT-Cottonwood Heights 1, SF-San Francisco. TX-Frisco 1, Toro 5, NYC-Privy 5, Premium 1, National 1, REM 1, New York Privy 1, IL & New York 1, Berlin, Sweden 1 and San Francsico 1 — normalize them in the shared parser and resolver (issue #1930)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-leftovers.md",
+      "tier": 2,
+      "syncedTo": "D-769",
+      "lane": "jobs-1930-location-leftovers",
+      "branch": "agent/queue/jobs-1930-location-leftovers",
+      "status": "done",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "docs/plans/JOBS-1930-location-leftovers.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-769 CEO review (issue #1930, D-625, D-626, D-726, D-741, D-743, D-747): live GET /api/jobs/results?offset=0 (38,227 jobs, 2,127 labels) shows 28 raw labels covering 77 jobs: Berlin-Trion Building 9, Ontario-Toronto 7, East Coast 6, NJ Metro 6, Bangalore-MSO 5, NYC-Privy 5, Toro 5, Munich-MSO 4, Tel Aviv-MSO 4, VA Metro 3, Berlin-Das Center 2, Fins Only-AU-Sydney 2, FutureSite-DE-Berlin 2, Mumbai-MSO 2, Fins Only-DE-Munich-MSO 1, IL & New York 1, National 1, New York Privy 1, PA Metro 1, Premium 1, REM 1, San Francsico 1, US East Coast 1, WV Metro 1, Berlin, Sweden 1, FL-Jacksonville 2, UT-Cottonwood Heights 1, SF-San Francisco. TX-Frisco 1. GET /api/companies/snowflake/jobs (Ashby) shows stored locations IN-Bangalore-MSO to Bangalore-MSO, DE-Berlin-Das Center to Berlin-Das Center, PL-Warsaw-Lixa C, SE-Stockholm-MSO, CN-Beijing-MSO, US-NY-New York, US-VA-McLean and the facets above; GET /api/companies/stripe/jobs (Greenhouse) facets show NYC-Privy 5, Toro 5, East Coast 1, Premium 1, National 1, REM 1, Berlin, Sweden 1, IL & New York 1, New York Privy 1, San Francsico 1. parseGreenhouseLocation on main 64ece4cee keeps the live strings unchanged (reproduced); server/jobPlaces.ts option() returns kind text for all 28 facet labels (reproduced); server/jobSources/ashby.ts:64-91 parses every Ashby location through parseGreenhouseLocation. Fix: strip a trailing Ashby office/building/site name after a dash when the part before names a city (Berlin-Trion Building to Berlin, Berlin-Das Center to Berlin, Bangalore-MSO to Bangalore, Munich-MSO to Munich, Tel Aviv-MSO to Tel Aviv, Mumbai-MSO to Mumbai, PL-Warsaw-Lixa C to Warsaw, SE-Stockholm-MSO to Stockholm, CN-Beijing-MSO to Beijing, NZ-Auckland-MSO to Auckland); strip a leading office name before a country code and city (FutureSite-DE-Berlin to Berlin, Fins Only-AU-Sydney to Sydney, Fins Only-DE-Munich-MSO to Munich); strip a leading region name before a dash when a city follows (Ontario-Toronto to Toronto, US-NY-New York to New York, US-VA-McLean to McLean); normalize hyphen-coded state and city labels (FL-Jacksonville to Jacksonville, UT-Cottonwood Heights to Cottonwood Heights); split SF-San Francisco. TX-Frisco into San Francisco and Frisco; map NJ Metro, VA Metro, PA Metro, WV Metro to their US state, East Coast and US East Coast to United States, Berlin, Sweden to Berlin; fix San Francsico to San Francisco; drop Toro, Premium, National, REM, NYC-Privy, New York Privy and IL & New York (keep New York where the label names it); resolve each new label to its place option in server/jobPlaces.ts; keep every existing fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts and server/jobPlaces.test.ts with the live strings; live readback of /api/jobs/results facets after deploy and the affected boards next sync. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "id": "JOBS-inline-place-query",
+      "title": "The /jobs search box does not split an inline place from the query: \"Engineer in Bengaluru\" answers 1 job instead of 333 (and the D-514 default country competes with the typed place)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-inline-place-query.md",
+      "tier": 2,
+      "lane": "jobs-inline-place-query",
+      "branch": "agent/queue/jobs-inline-place-query",
+      "status": "todo",
+      "syncedTo": "D-770",
+      "dependsOn": [],
+      "owns": [
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "shared/jobsListPageHtml.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/jobs/jobsResultsClient.ts",
+        "docs/plans/JOBS-inline-place-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-770 CEO review (D-503, D-441, D-514, D-759, D-463, D-153, D-437, D-434, D-200, D-085): live 2026-12-19/20 on main 86a2fcbe7 (web 336b9b0a8, API 65f91bf0f), GET /api/jobs/results?q=Engineer%20in%20Bengaluru answers total 1 while ?q=Engineer&location=Bengaluru answers total 333; ?q=Engineer%20in%20Bengaluru&location=India (the D-514 default country sent as location) answers total 1; ?q=designer%20in%20London 0 vs ?q=designer&location=London 27; ?q=product%20manager%20in%20Bengaluru 0 vs ?q=product%20manager&location=Bengaluru 39; ?q=software%20engineer%20in%20London 16 vs ?q=software%20engineer&location=London 159; GET /jobs?q=Engineer%20in%20Bengaluru renders 1 job matches this search. (Application Engineer, Bengaluru). Code: server/jobExplorerStore.ts:196-221 predicates matches query.q literally and never calls splitTrailingLocation; server/jobExplorerRoutes.ts:35 parses the query as sent; server/locationSearch.ts:34-53 splitTrailingLocation is used only by server/search.ts:585-588; client/src/pages/jobs/JobsResultsFilters.tsx:249-251 submits q as typed; client/src/pages/jobs/JobsResultsPage.tsx:54-67 applies the D-514 default location as location; client/src/pages/jobs/jobsResultsClient.ts:24-38 sends q, location, loc, offset with no default marker; functions/jobs/index.ts:20-29 reads the same API answer. In server/jobExplorerStore.ts/server/jobExplorerRoutes.ts, when q has a trailing place (splitTrailingLocation) and the request has no location/loc or location is marked as only the connection default (locDefault=1, the same marker /api/search uses, D-514/BUG-2671), split the query, search the words and apply the place as the location filter (the same filter the Location box sets); an explicit location/loc the seeker chose wins (D-463), a company name ending in a place (Acme London) stays whole, and a query with no trailing place is unchanged; return the split words and place in optional additive response fields (splitQuery, splitLocation; absent when no split) on jobsResultsResponseSchema. In client/src/pages/jobs/JobsResultsPage.tsx/jobsResultsClient.ts, send locDefault=1 when the location is only the connection default (preferredSource === network), and when the response carries a split set the query box to the split words, the Location filter to the split place and the URL to ?q=Engineer&location=Bengaluru so the person sees the filter and can clear it. Red-first tests in server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, shared/jobsResults.test.ts and client/src/pages/jobs/JobsResultsPage.test.tsx; keep every existing fixture unchanged. Shares server/jobExplorerStore.ts, server/jobExplorerRoutes.ts, shared/jobsResults.ts and client/src/pages/jobs/JobsResultsPage.tsx with the todo EXPLORE-* and JOBS-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "TEST-group-plan-leak-assert",
+      "title": "Fix the Group Plan request-id privacy assertion so it tests the body instead of substring-matching a small integer, which fails whenever a UUID contains the same digits and blocked every merge on 19 Dec 2026",
+      "row": "GROUP",
+      "packet": "docs/plans/TEST-group-plan-leak-assert.md",
+      "tier": 1,
+      "syncedTo": "D-766",
+      "lane": "test-group-plan-leak-assert",
+      "branch": "agent/queue/group-plan-leak-assert",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "e2e/group-plan.e2e.ts",
+        "e2e/privacyLeak.ts",
+        "scripts/privacyLeak.test.ts",
+        "docs/plans/TEST-group-plan-leak-assert.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-766 review of the 19 Dec 2026 merge block: e2e/group-plan.e2e.ts:446 asserted the absence of a numeric referral request id with JSON.stringify(body).includes(String(id)), which matches the same digits inside any generated UUID or ISO timestamp. Main failed this line on 26c4178b and 8cff7b7c (1 failed, 863 passed, 10.7m), and both open pull requests failed on it too, so no merge could land. The buyer proposal view was clean: id, groupId, state, createdAt, updatedAt, no request id. Replace the substring with a walk (e2e/privacyLeak.ts) that reports a leaf equal to the id as a number or string at any depth, inside arrays, or a requestId/requestIds key, and pin it with scripts/privacyLeak.test.ts, which requires the check to fail on each kind of planted leak and to pass the real body that broke the substring check. The distinctive-string check stays. No product, price, money-rule, login-rule, identity, privacy, legal, schema, migration, dependency or API-shape change."
+    },
+    {
+      "id": "JOBS-company-careers-query",
+      "title": "The /jobs search box answers 0 jobs for \"stripe careers\" or \"google jobs\" while \"stripe\" finds 725: strip a company-search word for company matching on /api/jobs/results",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-company-careers-query.md",
+      "tier": 2,
+      "lane": "jobs-company-careers-query",
+      "branch": "agent/queue/jobs-company-careers-query",
+      "status": "todo",
+      "syncedTo": "D-771",
+      "dependsOn": [],
+      "owns": [
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "docs/plans/JOBS-company-careers-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-771 CEO review (D-503, D-765, D-770, D-758, D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main 106450a5e (API 65f91bf0f), GET /api/jobs/results?q=stripe%20careers answers total 0; ?q=stripe%20jobs 0; ?q=google%20careers 0; ?q=amazon%20jobs 0; ?q=microsoft%20careers 0; ?q=openai%20careers 0; ?q=stripe answers total 725; ?q=openai 909; ?q=amazon 5; ?q=microsoft 7; ?q=google 4; GET /jobs?q=stripe%20careers renders 0 jobs match this search and No jobs match this search. Code: server/jobExplorerStore.ts:111-122 companyNameSearchSql matches the whole trimmed query against c.name; :152-164 titleSearchPredicate and :197-221 predicates match every word against title, snippet, company and locations, so careers matches nothing; server/locationSearch.ts:61 JOB_SEARCH_WORDS exists for the D-758 split guard and is never used for company matching; client/src/pages/jobs/JobsResultsFilters.tsx:249-251 submits q as typed; client/src/pages/jobs/JobsResultsPage.tsx:149 is the empty state. D-765 (SEARCH-company-careers-query, in progress, PR #3701) owns server/search.ts, server/companySearch.ts and client/src/pages/Explore.tsx for /explore; JOBS-inline-place-query (D-770, todo) is the inline-place split on /jobs; no open row or PR covers company-search words on /jobs. In server/jobExplorerStore.ts, when the whole q names no company and no job title, try the query with a company-search word removed — a trailing careers, jobs, openings, hiring, vacancies, positions (the same JOB_SEARCH_WORDS list from D-758/D-765) or a leading jobs at/careers at — and when the remaining words name a company (companyNameSearchSql), search those words so the company own jobs lead (companyFirst), newest first; keep the whole-query match first, never strip when the whole query already names a company or a job title, never strip a word that is part of a company own name, and keep Remote roles (D-758), the inline-place split (D-770) and every filter, sort, page and facet unchanged; reuse the D-765 helper (stripCompanySearchWord in server/companySearch.ts) if it has landed, otherwise keep the word list local and note it for the merge. Red-first tests in server/jobExplorerStore.test.ts and server/jobExplorerRoutes.test.ts; keep every existing fixture unchanged. Shares server/jobExplorerStore.ts and server/jobExplorerRoutes.ts with the todo JOBS-inline-place-query and EXPLORE-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "SEARCH-remote-prefix-query",
+      "title": "A leading \"remote\" in the one search box and on /jobs finds the remote jobs: \"remote data analyst\" answers 0 jobs while 10 remote data analyst jobs exist",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-remote-prefix-query.md",
+      "tier": 2,
+      "lane": "search-remote-prefix-query",
+      "branch": "agent/queue/search-remote-prefix-query",
+      "status": "todo",
+      "syncedTo": "D-772",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/jobs/jobsResultsClient.ts",
+        "docs/plans/SEARCH-remote-prefix-query.md",
+        "docs/plans/assignments.json",
+        "design/goal-ui/captures/search-remote-prefix-query/",
+        "client/src/pages/jobs/jobsLocationDefault.test.tsx"
+      ],
+      "note": "D-772 CEO review (D-503, D-441, D-514, D-758, D-759, D-765, D-770, D-771, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 3d23f29a9, API 65f91bf0f): GET /api/search?q=remote%20data%20analyst&offset=0 answers kind job-title, jobs [], total 0, nextOffset null; ?q=data%20analyst&loc=Remote&locationDetails=1 answers 20 jobs with locationResult {location: Remote, state: matched}; GET /api/jobs/results?q=data%20analyst&workMode=remote answers total 10; ?q=remote%20software%20engineer&offset=0 answers total 11 (only titles containing Remote); ?q=software%20engineer&workMode=remote answers total 475; ?q=remote%20jobs%20data%20analyst&offset=0 answers total 0; ?q=remote%20data%20analyst&loc=India&locationDetails=1&locDefault=1 answers 0 jobs with locationResult {location: India, state: none}; GET /api/jobs/results?q=remote%20data%20analyst answers total 0; ?q=data%20analyst&offset=0 answers total 103. Cause: server/search.ts:620-660 calls splitTrailingLocation (trailing places only) and searches the query as typed, so a leading remote is a required title term in rankJobTitleWithSynonyms; server/locationSearch.ts:64-69 splits only a trailing place; server/jobExplorerStore.ts:152-164,197-221 matches every word of q against title, snippet, company and locations; server/jobExplorerRoutes.ts:35 parses q as sent; shared/jobsResults.ts:274 keeps workMode a separate filter. Fix: in server/search.ts text branch, when the query starts with remote followed by more words and no explicit location (or only the connection default, locDefault=1), treat remote as the place and search the remaining words with the remote location (strip a following job-search word: remote jobs data analyst to data analyst); in server/jobExplorerStore.ts/server/jobExplorerRoutes.ts/shared/jobsResults.ts do the same for /api/jobs/results with the existing workMode=remote filter and additive splitQuery/splitWorkMode response fields; the client shows the split place/filter and URL; an explicit location or work mode the seeker chose wins; a company named Remote still matches whole; Remote roles (D-758) stays unchanged; red-first tests in server/search.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, shared/jobsResults.test.ts, client/src/pages/explore/universalSearch.test.tsx, client/src/pages/explore.test.tsx, client/src/pages/jobs/JobsResultsPage.test.tsx; 1280/390 captures in design/goal-ui/captures/search-remote-prefix-query/. Shares server/search.ts with the done D-765 row and server/jobExplorerStore.ts, server/jobExplorerRoutes.ts, shared/jobsResults.ts, client/src/pages/jobs/JobsResultsPage.tsx with the todo JOBS-inline-place-query and JOBS-company-careers-query rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "JOBS-company-typo-query",
+      "title": "The /jobs search box answers 0 jobs for a misspelled company name (\"stirpe\", \"googel\") while /explore corrects it: forgive a clear company-name typo on /api/jobs/results with a correctedQuery field and the /explore correction line",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-company-typo-query.md",
+      "tier": 2,
+      "lane": "jobs-company-typo-query",
+      "branch": "agent/queue/jobs-company-typo-query",
+      "status": "todo",
+      "syncedTo": "D-773",
+      "dependsOn": [],
+      "owns": [
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/jobs/jobsResultsClient.ts",
+        "shared/jobsListPageHtml.ts",
+        "docs/plans/JOBS-company-typo-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-773 CEO review (D-498, D-503, D-770, D-771, D-772, D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main e83b049ec (API d0dddbc7e), GET /api/jobs/results?q=stirpe answers total 0; ?q=googel 0; ?q=amazn 0; ?q=microsft 0; ?q=stripe answers total 725; ?q=google 4; ?q=amazon 5; ?q=microsoft 7; GET /jobs?q=stirpe renders 0 jobs match this search and No jobs match this search.; GET /api/search?q=stirpe&typos=1 answers kind company-name, companies [stripe], correctedQuery Stripe, 20 jobs, total 725. Code: server/jobExplorerStore.ts:111-122 companyNameSearchSql matches the whole trimmed query against c.name; :152-164 titleSearchPredicate and :197-221 predicates match every word against title, snippet, company and locations; server/companySearch.ts:103 searchCompaniesForgiving is used only by server/search.ts:720 for /api/search; client/src/pages/Explore.tsx:674 and client/src/pages/explore/SearchCorrection.tsx:32-34 are the /explore correction line; client/src/pages/jobs/JobsResultsPage.tsx:149 is the empty state; client/src/pages/jobs/JobsResultsFilters.tsx:249-251 submits q as typed. No open row or PR covers a misspelled company name on /jobs: SEARCH-company-typos (done, D-498) is the /explore one search box; JOBS-inline-place-query (D-770, todo), JOBS-company-careers-query (D-771, todo) and SEARCH-remote-prefix-query (D-772, todo) are other query normalizations. In server/jobExplorerStore.ts/server/jobExplorerRoutes.ts, when q names no company and no job title and the literal search returns 0 jobs, try searchCompaniesForgiving (server/companySearch.ts:103) over the listed companies; when it returns a clear correctedQuery naming a company, search that company name (the existing companyNameSearchSql path) and return correctedQuery (optional additive field on jobsResultsResponseSchema, absent when no correction); a query that already names a company or a job title, a query with no clear correction, and a query with results stay unchanged; the exact=1 request (the Search instead link) skips the correction and searches the typed words exactly, like /api/search exact=1 (D-498). In client/src/pages/jobs/JobsResultsPage.tsx/jobsResultsClient.ts, when the response carries correctedQuery, show the same line as /explore (Showing results for <Company>. Search instead for the typed words) above the count, and the Search instead link re-asks with the typed words and exact=1; the server-rendered /jobs HTML shows the corrected count and list from the same API answer. Red-first tests in server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, shared/jobsResults.test.ts and client/src/pages/jobs/JobsResultsPage.test.tsx; keep every existing fixture unchanged. Shares server/jobExplorerStore.ts, server/jobExplorerRoutes.ts, shared/jobsResults.ts and client/src/pages/jobs/JobsResultsPage.tsx with the todo JOBS-inline-place-query, JOBS-company-careers-query, SEARCH-remote-prefix-query and EXPLORE-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "AGENT-ACT-data-export",
+      "title": "An agent acting for a seeker cannot request, check or download their personal data export: add the agent data-export routes on the same owner-scoped store (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-data-export.md",
+      "tier": 2,
+      "lane": "agent-act-data-export",
+      "branch": "agent/queue/agent-act-data-export",
+      "status": "todo",
+      "syncedTo": "D-774",
+      "dependsOn": [],
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentDataExport.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-data-export.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-774 CEO review (D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (main c60e16f8e), with a well-formed unknown swa_ grant bearer: GET /api/agent/v1/requests answers 401 This agent key is not valid; POST /api/privacy/export-requests answers 401 Sign in to request your data export; GET /api/privacy/export-requests/latest answers 401 Sign in to view your data export; GET /api/privacy/export-requests/1/download answers 401 Sign in to download your data export; GET /api/privacy/export answers 401 Sign in to export your data; GET /api/privacy/requests answers 401 Sign in to view privacy requests; POST /api/privacy/requests/erasure answers 401 Sign in to request account deletion; GET/POST /api/agent/v1/privacy/export-requests and GET /api/agent/v1/exports answer 404 Not found. Code: server/privateReferralRoutes.ts:846,854,865,872,881,884 are the session-only privacy routes with deps types :269-272; server/dataExport.ts:12-14 has EXPORT_MAX_BYTES 10 MB, EXPORT_TTL_MS 7 days, EXPORT_COOLDOWN_MS 24 hours, :41-42 ExportStatus/ExportSummary, :50 requestDataExport (active-key row, 24-hour cooldown), :69 getLatestDataExport, :76 getDataExportFile (owner, ready, unexpired); server/_core/index.ts:33,419 wires requestDataExport, getLatestDataExport and getDataExportFile; client/src/pages/goal/settings/PrivacySection.tsx:1,19-23,44-48 makes the data export the Privacy next step (Request my data / Download my data); client/src/components/settings/settingsApi.ts:68-77,200-210 holds the shape; server/seekerAgentRoutes.ts has no data-export route; shared/seekerAgents.ts:28 has scopes lookup/draft/send and :336 AGENT_ERROR; server/mcpServer.ts:35-59 exposes search_jobs, list_my_requests, list_my_alerts, list_my_resumes and propose_ask; client/public/llms.txt:51,67 lists the grant REST surface with no export path. Fix: GET /api/agent/v1/data-export (any live grant: the grant owner own latest export summary or { export: null }, same shape as /api/privacy/export-requests/latest), POST /api/agent/v1/data-export (send scope; same requestDataExport: 201 created, 200 active, 429 cooldown with Retry-After and id, retries never create a second row), GET /api/agent/v1/data-export/:exportId/download (send scope; strict positive id; same getDataExportFile: 200 ZIP with private no-store and attachment headers, 404 expired/not ready/not owner) behind the existing agent switch, agentGuard and a 30/min limiter; AGENT_ERROR.dataExportScope and strict shared summary/result schemas; wire the store in server/seekerAgentDeps.ts; llms.txt and scripts/llmsTxt.test.ts pins; audit each call with only export id/status/kind; red-first server/seekerAgentDataExport.test.ts. Account deletion/erasure stays person-only; no MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }

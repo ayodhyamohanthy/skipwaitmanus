@@ -50,6 +50,27 @@ function useDebounced(value: string, ms: number): string {
   return settled;
 }
 
+/**
+ * SEARCH-board-job-link (D-763): a pasted job link that matched nothing must not tell the seeker to
+ * "Paste a <url> job link"; it carries the link to /ask?jobUrl=... and says so honestly.
+ * SEARCH-company-careers-query (D-765): a text query that matched nothing is not a job link either,
+ * so the line says "Paste a job link to request a referral" without calling the query a link.
+ */
+export interface SearchNoMatchLine {
+  href: string;
+  label: string;
+  note?: string;
+}
+export function searchNoMatchLine(query: string, kind: SearchResponse["kind"] | null): SearchNoMatchLine {
+  const text = query.trim();
+  if (kind !== "job-link") return { href: "/ask", label: "Paste a job link to request a referral" };
+  return {
+    href: `/ask?jobUrl=${encodeURIComponent(text)}`,
+    label: "Request a referral with this job link",
+    note: "We couldn’t match this link to an open job in our catalog.",
+  };
+}
+
 export type UniversalSearchStatus = "idle" | "loading" | "error" | "invalid" | "ready";
 /** "too-long" when the shared schema refuses it (never sent, never truncated); "refused" when the route answered 400 to a query the schema accepts. */
 export type UniversalSearchInvalidReason = "too-long" | "refused";
