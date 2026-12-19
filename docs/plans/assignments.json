@@ -28506,6 +28506,7 @@
         ".github/workflows/deploy-api.yml",
         "docs/plans/DEPLOY-tip-only.md",
         "server/deployTipOnly.test.ts",
+        "scripts/requireGreenRelease.test.ts",
         "docs/plans/assignments.json"
       ],
       "note": "Measured 19 Dec 2026: main received merges every few minutes from several lanes while .github/workflows/deploy-api.yml runs with `concurrency: group: deploy-api, cancel-in-progress: false` (lines 33-35), so every push queued its own serial run, each doing typecheck, build, two-phase Cloudflare deploy and release verification of its own commit; /api/health stayed on 9f66257c0 while main was b4454422, and the catch-up runs report success while skipping ('main moved on to ...; that commit's own CI decides'). Fix: a resolve-target job that reads the tip of origin/main and the deployed commit from https://skipwait.me/api/health and stops a run whose commit is no longer the tip before it does any work; the run for the current tip deploys exactly its own verified commit. cancel-in-progress stays false: migrate-db and source-retirement must never be cancelled mid-flight. Manual dispatch bypasses the skip. No change to what is deployed, verified, tagged or migrated."
