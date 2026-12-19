@@ -133,6 +133,61 @@ export function isExternalReferrerDomain(domain: string | null | undefined, oper
   return !operatorDomains.some(operator => operator.trim().toLowerCase() === normalized);
 }
 
+/** Fields the verified-referrer coverage rule reads: counts and dates only, no identity. */
+export type CoverageReferrerCandidate = {
+  accountType?: string | null;
+  workEmailDomain?: string | null;
+  workEmailVerifiedAt?: Date | string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
+};
+
+/**
+ * The one verified-referrer rule for coverage (D-018, D-593, D-610): a referrer
+ * profile whose work email is verified and whose account and canonical person
+ * are not suspended. Paused or at-capacity referrers stay verified and are
+ * reported separately; operator and sandbox domains are checked with
+ * isExternalReferrerDomain.
+ */
+export function isVerifiedReferrerProfile(row: CoverageReferrerCandidate): boolean {
+  return row.accountType === "referrer" && Boolean(row.workEmailVerifiedAt) && !row.userSuspended && row.personSuspended !== true;
+}
+
+/** Verified, external referrers grouped by normalised work-email domain. */
+export function countVerifiedCoverageByDomain(referrers: readonly CoverageReferrerCandidate[], operatorDomains: readonly string[]): Map<string, number> {
+  const coverage = new Map<string, number>();
+  for (const referrer of referrers) {
+    if (!isVerifiedReferrerProfile(referrer)) continue;
+    if (!isExternalReferrerDomain(referrer.workEmailDomain, operatorDomains)) continue;
+    const domain = (referrer.workEmailDomain ?? "").trim().toLowerCase();
+    coverage.set(domain, (coverage.get(domain) ?? 0) + 1);
+  }
+  return coverage;
+}
+
+/** Flow-health "Company coverage gaps" row (D-610): aggregate counts only. */
+export type CoverageGap = { companyDomain: string; waitingRequests: number; verifiedCoverage: number };
+export type CoverageGapRequest = { companyDomain: string; status: string; referrerId: number | null };
+
+/**
+ * Flow-health "Company coverage gaps" (D-610): waiting requests at companies
+ * with no verified, external referrer, largest waiting count first, capped at 12.
+ */
+export function computeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = 12): CoverageGap[] {
+  const coverage = countVerifiedCoverageByDomain(referrers, operatorDomains);
+  const waitingByCompany = new Map<string, number>();
+  for (const request of requests) {
+    if (request.status !== "pending" || request.referrerId) continue;
+    const domain = request.companyDomain.trim().toLowerCase();
+    waitingByCompany.set(domain, (waitingByCompany.get(domain) ?? 0) + 1);
+  }
+  return Array.from(waitingByCompany.entries())
+    .map(([companyDomain, waitingRequests]) => ({ companyDomain, waitingRequests, verifiedCoverage: coverage.get(companyDomain) ?? 0 }))
+    .filter(item => item.verifiedCoverage === 0)
+    .sort((a, b) => b.waitingRequests - a.waitingRequests)
+    .slice(0, Math.max(0, limit));
+}
+
 /** Days since the oldest waiting ask, floored at 0. */
 export function daysSince(ms: number, nowMs: number): number {
   return Math.max(0, Math.floor((nowMs - ms) / DAY_MS));

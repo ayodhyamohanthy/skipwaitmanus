@@ -11,6 +11,7 @@ import { EARLY_BIRD_OFFER_COPY, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBi
 import {
   BAND_LEVELS,
   FOUNDING_TERMS,
+  FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD,
   FREE_REFERRALS_PER_MONTH,
   LEVEL_DISPLAY_NAME,
   PLAN_FAMILY,
@@ -24,6 +25,7 @@ import {
   type ReferralLevel,
 } from "@shared/planFamily";
 import { money } from "@/components/plans/format";
+import { FREE_ALLOWANCE_EVERY_MONTH } from "@shared/moneyCopy";
 import type { BandedSales } from "@/components/plans/bandedSales";
 import { BandedPlanAction, bandedPrimaryTarget, outlineButton } from "@/components/plans/BandedPlanAction";
 import { BandedExtraReferrals } from "@/components/plans/BandedExtraReferrals";
@@ -79,7 +81,7 @@ function FreePlanCard({ book }: { book: PlanPriceBook }) {
         Start with {FREE_REFERRALS_PER_MONTH} free referrals every month.
       </h2>
       <p className="mt-1 text-g-small text-g-ink-2">
-        {money(0, book)} / month · verified card required
+        {money(0, book)} / month · {FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD ? "verified card required" : "no card needed"}
       </p>
       <p className="mt-3 rounded-g-control bg-g-surface-sunken px-2.5 py-1.5 text-g-badge font-medium text-g-ink">
         {FREE_REFERRALS_PER_MONTH} referral requests every month at any level
@@ -145,7 +147,7 @@ function TopUpTable({ book }: { book: PlanPriceBook }) {
       <p className="mt-2 max-w-[640px] text-g-small text-g-ink-3">
         One price per level, the same in every plan. Buy only within your band. Volume saves up to {maxDiscount.savePct}% at {maxDiscount.minQuantity}+ referrals.
       </p>
-      <div className="mt-4 grid grid-cols-2 gap-3 gdesk:grid-cols-4 gdesk:gap-4">
+      <div className="mt-4 grid grid-cols-2 gap-3 min-[1024px]:grid-cols-4 min-[1024px]:gap-4">
         {(Object.keys(TOPUP_PRICE) as ReferralLevel[]).map(level => (
           <div key={level} className="rounded-2xl border border-g-hairline bg-g-surface p-4">
             <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">{LEVEL_DISPLAY_NAME[level]}</p>
@@ -201,7 +203,7 @@ export default function PlansV2({ book = "INR", onBookChange, sales, offerHighli
   const recommended = PLAN_FAMILY.find(plan => plan.id === target)?.id ?? PLAN_FAMILY.find(plan => CARD_COPY[plan.id].primary)?.id ?? PLAN_FAMILY[0].id;
   const [picked, setPicked] = useState<PlanFamilyId | null>(null);
   const shown = picked ?? recommended;
-  const planIntroduction = `Every account starts with ${FREE_REFERRALS_PER_MONTH} free referrals every month at any level, with a verified card. Plans add monthly referrals inside a band of referrer levels.`;
+  const planIntroduction = `Every account starts with ${FREE_ALLOWANCE_EVERY_MONTH}. Plans add monthly referrals inside a band of referrer levels.`;
   return (
     <div className="mx-auto max-w-[1200px] px-5 py-2 gdesk:px-8 gdesk:py-12">
       {earlyBirdEnabled ? (
@@ -222,7 +224,7 @@ export default function PlansV2({ book = "INR", onBookChange, sales, offerHighli
           </details>
         </section>
       ) : null}
-      <div className="mt-4 flex flex-col gap-4 gdesk:flex-row gdesk:items-end gdesk:justify-between">
+      <div className="mt-4 flex flex-col gap-4 min-[1024px]:flex-row min-[1024px]:items-end min-[1024px]:justify-between">
         <div>
           <h1 className="text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">Choose your referrers.</h1>
           <p className="mt-3 max-w-[640px] text-g-body text-g-ink-2 max-gdesk:hidden">{planIntroduction}</p>
@@ -274,7 +276,7 @@ export default function PlansV2({ book = "INR", onBookChange, sales, offerHighli
           ))}
         </div>
       </fieldset>
-      <div className="mt-8 grid gap-4 max-gdesk:mt-3 gdesk:grid-cols-4">
+      <div className="mt-8 grid gap-4 max-gdesk:mt-3 gdesk:grid-cols-2 min-[1024px]:grid-cols-4">
         <FreePlanCard book={activeBook} />
         {PLAN_FAMILY.map(plan => <PlanCard key={plan.id} planId={plan.id} book={activeBook} sales={sales} phoneHidden={plan.id !== shown} earlyBirdEnabled={earlyBirdEnabled} />)}
       </div>

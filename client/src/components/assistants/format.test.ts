@@ -53,7 +53,7 @@ describe("assistant display helpers", () => {
   it("maps real activity rows without inventing details", () => {
     const base = { outcome: "success", resourceType: "assistant_approval", createdAt: at(HOUR) };
     expect(describeEvent({ ...base, action: "assistant.approval_approved", metadata: { kind: "credit_spend" } }, NOW)).toMatchObject({ what: "Asked to use credits", note: "Approved by you", blocked: false });
-    expect(describeEvent({ ...base, action: "assistant.approval_requested", metadata: { kind: "ask_send", provider: "ChatGPT" } }, NOW)).toMatchObject({ who: "ChatGPT", what: "Drafted an ask", note: "" });
+    expect(describeEvent({ ...base, action: "assistant.approval_requested", metadata: { kind: "ask_send", provider: "ChatGPT" } }, NOW)).toMatchObject({ who: "ChatGPT", what: "Drafted a referral request", note: "" });
     expect(describeEvent({ ...base, resourceType: "assistant_token", action: "assistant.mcp.tool", outcome: "failure", metadata: { tool: "search_jobs" } }, NOW)).toMatchObject({ who: "API token", what: "Searched roles", note: "Did not complete", blocked: true });
     expect(describeEvent({ ...base, resourceType: "assistant_token", action: "assistant.mcp.denied", outcome: "denied", metadata: {} }, NOW)).toMatchObject({ blocked: true, note: "Blocked: your plan does not include assistants" });
     expect(describeEvent({ ...base, action: "assistant.something_new", metadata: {} }, NOW).what).toBe("assistant.something_new");

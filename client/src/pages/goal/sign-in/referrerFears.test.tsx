@@ -41,8 +41,12 @@ const ok = (body: unknown) => ({ ok: true, status: 200, url: "http://localhost/a
 function stubFetch(routes: Record<string, unknown | (() => unknown)> = {}) {
   const calls: Array<[string, RequestInit | undefined]> = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-    calls.push([String(url), init]);
-    const route = routes[String(url)];
+    const target = String(url);
+    // The released referrer passkey button probes its own availability on mount; these fear/sign-in
+    // cases count the OTP route calls. ReferrerPasskeySignIn.test.tsx pins the availability probe.
+    if (target === "/api/auth/passkey/referrer/availability") return ok({ enabled: false });
+    calls.push([target, init]);
+    const route = routes[target];
     if (typeof route === "function") return route();
     if (route !== undefined) return ok(route);
     return ok({});
@@ -101,9 +105,10 @@ describe("REFER-fears-signin: GoalReferrerCodeForm", () => {
     const { container } = render(<GoalReferrerCodeForm compact={compact} />);
     const field = container.querySelector("#goal-otp-referrer-email") as HTMLElement;
     expectFearsBesideField(container, field, compact);
-    // Sign-in method unchanged: no personal email, social or password option on this form.
+    // Work-email only: no personal email or social login; D-494's work-email password is one tap away.
     expect(container.querySelector("input[type=password]")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Continue with|Google|Microsoft|GitHub|LinkedIn|Slack|password/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Continue with|Google|Microsoft|GitHub|LinkedIn|Slack/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign in with password instead" })).toBeTruthy();
   });
 
   it("sends the work-email code through the unchanged OTP route and records a sign-in finish only after verify succeeds", async () => {
@@ -120,6 +125,8 @@ describe("REFER-fears-signin: GoalReferrerCodeForm", () => {
     expect(telemetry.signInFinish).not.toHaveBeenCalled();
     fireEvent.change(codeInput, { target: { value: "654321" } });
     fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    // D-494 on: the first sign-in offers the password sheet; Not now finishes the sign-in.
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     await waitFor(() => expect(onSignedIn).toHaveBeenCalled());
     expect(telemetry.signInFinish).toHaveBeenCalledTimes(1);
     expect(calls.map(([url]) => url)).toEqual(["/api/auth/otp/send", "/api/auth/otp/verify"]);
@@ -157,6 +164,7 @@ describe("REFER-fears-signin: GoalOtpSignIn", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send my code" }));
     fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "654321" } });
     fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     await waitFor(() => expect(onSignedIn).toHaveBeenCalled());
     expect(telemetry.signInFinish).toHaveBeenCalledTimes(1);
     expect(calls.map(([url]) => url)).toEqual(["/api/auth/otp/send", "/api/auth/otp/verify"]);

@@ -63,9 +63,9 @@ The living system map is in [`docs/SYSTEM_MAP.md`](./docs/SYSTEM_MAP.md) and the
 
 The fears brief `docs/TRUST.md` binds all three; packet `docs/plans/REFER-concerns.md`.
 
-## The link-first front door (D-508, owner, Dec 10 2026)
+## The homepage job field (D-508, D-617, owner, Dec 19 2026)
 
-The homepage bar opens on **Job link** ("Paste job link", "Request a referral" to `/ask?jobUrl=`), with **Search** as a BETA tab ("Beta: can be buggy. A job link always works."). The approved globe hero stays; its cards link to company pages; "How it goes" is told in pictures, with the FAQ kept as closed questions. A referrer meets `/refer` before any work email: the employer-policy question (No is told to pass), the five employer-rules points, then the unchanged work-email sign-in. The fears brief is `docs/TRUST.md`; the reference prototype is `design/vibecode-front-door/` on branch `vibecode/link-first-front-door` until `LANDING-link-first` carries it onto `main`; rows `LANDING-link-first` and `REFER-door`, packet `docs/plans/LANDING-link-first.md`.
+Use one field for a title or company (`/explore?q=`) or a direct job link (`/ask?jobUrl=`). The button follows the input. D-617 retires the two tabs and search warning. The approved globe hero stays; its cards link to company pages; "How it goes" is told in pictures, with the FAQ kept as closed questions. A referrer meets `/refer` before any work email: the employer-policy question (No is told to pass), the five employer-rules points, then the unchanged work-email sign-in. The fears brief is `docs/TRUST.md`; the reference prototype is `design/vibecode-front-door/` on branch `vibecode/link-first-front-door` until `LANDING-link-first` carries it onto `main`; rows `LANDING-link-first` and `REFER-door`, packet `docs/plans/LANDING-link-first.md`.
 
 ## A job-search engine, not a company directory (D-503, owner, Dec 10 2026)
 
@@ -159,16 +159,15 @@ Money rules in `docs/DECISIONS.md`:
 
 ## Login rule (FOUNDER-LOCKED, owner, Oct 16 2026 - do not change without his explicit say-so)
 - **D-495 (owner, Dec 9 2026): biometrics first.** Registration is one proof (code, link or Google), then one step offering the device's face or fingerprint passkey before the destination; every later sign-in leads with "Sign in with Face ID / fingerprint", password and code as fallbacks. Referrer passkeys stay bound to the work-email account (D-408) with D-494's background 30-day freshness. Built by `AUTH-passkey-first`.
-- **D-494 (owner's explicit say-so, Dec 9 2026): email + password from the second sign-in, for seekers and referrers.** The first sign-in stays as below and proves the email; then a browser-saveable password is offered, and later visits are email + password first with "Email me a code instead" kept. A referrer's username is the work email and opens only that work-email account; referrer surfaces still never accept a personal email, social login or personal-address password. The work email is re-checked in the background: verified within 30 days, a one-click confirm email at day 25, a confirm step on referrer surfaces after 30, a bounce counts as stale. WorkOS holds every password. Built behind `PASSWORD_EVERYONE_ENABLED` (off) by `AUTH-password-everyone`, released by `AUTH-password-everyone-release`; until then sign-in stays as described below.
-- **D-406 (owner's explicit say-so, Nov 25 2026): email link + code for everyone.** Any user enters an email and gets one SkipWait email with a six-digit code and a one-click sign-in link (code and email in the URL fragment; a button click spends the code). Seekers: this is the default, with social and "Use a password instead" kept. Referrers: the work-email code stays the sign-in on every visit and its email now also carries the link; nothing else on referrer surfaces changes. It supersedes D-049's "no six-digit code" for seekers. Built behind a switch that starts off (`AUTH-email-link-code`), released by `AUTH-email-link-release`; until then sign-in stays as described below.
-- **Amended by D-049 (owner's explicit say-so, Oct 18 2026):** seekers sign in with social logins or **personal email + password** (WorkOS password auth with forgot/reset; queue task 2). The six-digit seeker email code below is retired when task 2 ships: each code is an email SkipWait pays for, password and social sign-in are free (owner, Oct 18). Referrers are unchanged by the owner's choice: the work-email code is their sign-in on every visit — never personal email, social login or password. Until task 2 ships, sign-in stays exactly as described below.
+- **D-494 (owner's explicit say-so, Dec 9 2026): email + password from the second sign-in, for seekers and referrers.** The first sign-in stays as below and proves the email; then a browser-saveable password is offered, and later visits are email + password first with "Email me a code instead" kept. A referrer's username is the work email and opens only that work-email account; referrer surfaces still never accept a personal email, social login or personal-address password. The work email is re-checked in the background: verified within 30 days, a one-click confirm email at day 25, a confirm step on referrer surfaces after 30, a bounce counts as stale. WorkOS holds every password. `PASSWORD_EVERYONE_ENABLED` is true since `AUTH-password-everyone-release` (setting it back to false is the rollback); the rule is in effect for seekers and referrers.
+- **D-406 (owner's explicit say-so, Nov 25 2026): email link + code for everyone.** Any user enters an email and gets one SkipWait email with a six-digit code and a one-click sign-in link (code and email in the URL fragment; a button click spends the code). Seekers: this is the default, with social and "Use a password instead" kept. Referrers: the work-email code stays the first sign-in and the fallback on every visit and its email carries the link; D-494 adds the saved password for that work email from the second sign-in. It supersedes D-049's "no six-digit code" for seekers. Built behind a switch that starts off (`AUTH-email-link-code`), released by `AUTH-email-link-release`; until then sign-in stays as described below.
+- **Amended by D-049 (owner's explicit say-so, Oct 18 2026):** seekers sign in with social logins or **personal email + password** (WorkOS password auth with forgot/reset; queue task 2). The six-digit seeker email code below is retired when task 2 ships: each code is an email SkipWait pays for, password and social sign-in are free (owner, Oct 18). Referrers never use personal email or social login; D-494 adds a work-email password from the second sign-in (the work-email code stays the first sign-in and fallback).
 - **Job seeker login = personal emails + social logins**, hosted on skipwait.me (no authkit.app page): Google, Microsoft, GitHub, LinkedIn, Slack go straight to the provider via WorkOS; email uses a six-digit WorkOS magic-auth code (`SeekerSignIn`, `server/_core/seekerEmailCode.ts`). Changed Oct 16 2026 (owner: users may not trust an authkit.app address).
-- **D-057 (owner, Oct 18):** a referrer may add a personal login (personal email + password, or Google) from inside the portal so their private track record survives a job change or a gap; a new employer is added by verifying its work email with a code inside the portal. The referrer-facing sign-in stays the work-email code, and reviewing or accepting asks needs a work-email code in that session. Linking never merges two people who each have their own credits, asks or referrals. **D-245 (Oct 30):** in a personal-login session that code is an in-session step-up (`/api/referrer/step-up/send|verify`): a server-side proof bound to the account, session, exact work email and purpose, never the standalone code login (which would make another account); packet `docs/plans/D-057-session-gate.md` §0b.
-- **Referrer login = work email org verification ONLY** (work-email OTP). No personal email, no social logins, on any referrer-facing sign-in (`/sign-in` with "Give a referral", `/referrer` dialog, `/referrer-setup`, `/referrer-home`, `/referrer/impact`, `/verify`). Use `referrerSignInHref()` (`client/src/lib/referrerSignIn.ts`), never `SignInButton` or `openSignIn` on a referrer surface.
+- **D-057 (owner, Oct 18):** a referrer may add a personal login (personal email + password, or Google) from inside the portal so their private track record survives a job change or a gap; a new employer is added by verifying its work email with a code inside the portal. The referrer-facing sign-in stays work-email only; under D-494 a work-email password or passkey session inside the 30-day window reviews and accepts without a fresh code, while a personal-login session still needs the in-session work-email step-up. Linking never merges two people who each have their own credits, asks or referrals. **D-245 (Oct 30):** in a personal-login session that code is an in-session step-up (`/api/referrer/step-up/send|verify`): a server-side proof bound to the account, session, exact work email and purpose, never the standalone code login (which would make another account); packet `docs/plans/D-057-session-gate.md` §0b.
+- **Referrer login = the work-email account ONLY** (first sign-in by work-email code; then email + password for that work email or a work-email passkey, D-494/D-408). No personal email, no social logins, on any referrer-facing sign-in (`/sign-in` with "Give a referral", `/referrer` dialog, `/referrer-setup`, `/referrer-home`, `/referrer/impact`, `/verify`). Use `referrerSignInHref()` (`client/src/lib/referrerSignIn.ts`), never `SignInButton` or `openSignIn` on a referrer surface.
 - Pinned by `client/src/pages/loginRule.test.tsx` and `client/src/pages/signIn.test.tsx`; a failing pin means the rule drifted. Decision register: D-030.
-- **D-408 (owner's explicit say-so, Nov 26 2026): passkeys and device biometrics for seekers and referrers.** Seekers get the built passkey sign-in after a real-device release (`DEVICE-SIGNIN-seeker-release`). A referrer adds a passkey only in a work-email-code session; it signs into that work-email account only and works only while the work email was verified in the last 30 days (then one code renews it); referrer surfaces still never offer personal email, social or password (`DEVICE-SIGNIN-referrer-passkeys`, switch off until released). This supersedes D-333 (a) below.
-- **D-172/D-209 (Oct 23-26): device-saved sign-in is a separate build, and it does not move this rule.** The owner wants the device's saved passkey/account offered on arrival (D-172) and approved SimpleWebAuthn (MIT) for native passkey sign-in on skipwait.me (Oct 25); row `DEVICE-SIGNIN-passkeys` (`docs/plans/DEVICE-SIGNIN-passkeys.md`) is the only place that lands, never a sign-in fix's branch. Until it does: seekers use the methods above, referrers keep the work-email code only, and the owner answered both D-209 (4) points on Nov 13 (D-333): no passkey for a referrer, and no Sign in with Apple.
-
+- **D-408 (owner's explicit say-so, Nov 26 2026): passkeys and device biometrics for seekers and referrers.** Seekers get the built passkey sign-in after a real-device release (`DEVICE-SIGNIN-seeker-release`). A referrer adds a passkey only in a work-email-code session; it signs into that work-email account only and works only while the work email was verified in the last 30 days (then one code renews it); referrer surfaces show "Use a passkey" beside the work-email code only when server availability is on and still never offer personal email, social or a personal-address password; the D-494 work-email password sits beside the passkey on the same `workemail_` account (`DEVICE-SIGNIN-referrer-passkeys-release`, released: `REFERRER_PASSKEY_SIGNIN_ENABLED = true`; setting it false is the rollback). This supersedes D-333 (a) below.
+- **D-172/D-209 (Oct 23-26): device-saved sign-in is a separate build, and it does not move this rule.** The owner wants the device's saved passkey/account offered on arrival (D-172) and approved SimpleWebAuthn (MIT) for native passkey sign-in on skipwait.me (Oct 25); row `DEVICE-SIGNIN-passkeys` (`docs/plans/DEVICE-SIGNIN-passkeys.md`) is the only place that lands, never a sign-in fix's branch. Until then: seekers use the methods above, referrers use their work-email sign-in (code, D-494 password or D-408 passkey), and the owner answered both D-209 (4) points on Nov 13 (D-333): no passkey for a referrer at the time (D-408 released work-email referrer passkeys), and no Sign in with Apple.
 ## Team rules (owner standing instructions, Oct 16 2026, relayed by the parent - numbered, binding for every agent and model)
 0. **Frozen decisions bind.** once the founder freezes a decision it is the single source every agent follows from then on. No agent builds against anything older unless the founder reopens it. Record it in DECISIONS.md first. (D-146)
 - **Writing rule (D-153, frozen).** Intent should reach users faster anywhere: names, CTAs and benefit wording state the actual action, outcome and cost plainly, and promise only what works today.
@@ -666,13 +665,37 @@ built-in deterministic fallback text (features never hard-fail).
 
 P0 refund repair authorization (parent, Oct 16): four behavioral regressions reproduced (actual claim/pass/withdraw and expiry, historical claim controls); never-claimed refunds/retries pass. Extend exact scope to `@server/db.ts` only in addition to existing test/plan/summary. No pickedUpAt or claimedAt column exists in declared referral schema; claimCompanyReferralRequest records durable action=claim in referralTransitionEvents in the same request-lock transaction, and pass preserves it. Use that authoritative history under the already-held request lock with a locking read; never infer pickup from pass rows. Preserve eligible reopened withdrawal: transition to withdrawn successfully without refund after historical pickup; expiry closes reopened ask without refund and with truthful notice. Preserve never-claimed and legacy debit refunds and reversal idempotency. No new schema, migration, env, UI or dependencies. First reproduce red, repair, focused suites + full quality gate after latest-main integration, normal main push only, exact deployment pending.
 
+## Pre-accept anonymous clarification (CLARIFY, D-475)
+
+`PRE_ACCEPT_QUESTION_ENABLED = true` (released by `CLARIFY-release`, D-475, D-497; setting it `false` is the one-line rollback: every route answers 404 before body parsing or identity work and both panels render nothing): one anonymous question (max 280 chars) and one reply (max 500)
+per claim before acceptance, behind `GET/POST /api/company-referrals/:requestId/pre-accept-question`
+and `POST .../reply`. The store (`server/preAcceptQuestionStore.ts`) locks the request then exchange,
+rechecks the current claim, both canonical participants, two-way blocks, own-employer exclusion and
+current work-email proof, moves no credits or documents and extends no claim deadline. One durable
+outbox row per operation delivers at most one D-060 email per person per UTC day and a transactional
+in-app notice; erasure removes every exchange where either owner is erased. Proof: composed
+real-server/MySQL journey `e2e/pre-accept-question.e2e.ts` and 1280/390/320 captures in
+`design/goal-ui/captures/pre-accept-question/PROOF.md`.
+
 ## Skippy (in-product assistant)
-The build brief, rules, step-by-step tests and proof, name decision and pre-launch checklist live in `docs/SKIPPY.md` (decisions D-136 to D-143, D-201 and D-540 in `docs/DECISIONS.md`, product summary in `docs/PRD.md`). Read it before touching anything named Skippy or Skippie. Code name Skippie; user-facing name Skippy. **D-540 (Dec 17 2026, SKIPPY-surface):** the D-201 gates passed (`OPS-ai-model-on` set `AI_MODEL=gpt-5.4-mini`, `OPS-ai-durable-caps`, `SKIPPY-fix`, and the `skippy` goal surface is released), so seeker Skippy is open to every signed-in seeker: `SKIPPIE_SEEKER_ENABLED=true` and `SKIPPIE_SEEKER_USER_IDS=all` in `wrangler.jsonc` vars, with `.env.example` blank and setting the switch false or removing it as the rollback (the API answers 404 and every entry hides). Explore, Ask, My referrals and the account menu show a real `/skippy` link only when `GET /api/skippie/access` returns `{ "available": true }` (D-153 zero dead links). `SKIPPIE_PURCHASE_ENABLED` stays off; money, privacy, identity, the sign-in rule and D-201's red-team rules are unchanged. Skippy work comes only from the picker; packets `docs/plans/SKIPPY-fix.md`, `docs/plans/SKIPPY-next.md` and `docs/plans/FIRSTVISIT-fixes.md` §2.29.
+The build brief, rules, step-by-step tests and proof, name decision and pre-launch checklist live in `docs/SKIPPY.md` (decisions D-136 to D-143, D-201 and D-540 in `docs/DECISIONS.md`, product summary in `docs/PRD.md`). Read it before touching anything named Skippy or Skippie. Code name Skippie; user-facing name Skippy. **D-540 (Dec 17 2026, SKIPPY-surface):** the D-201 gates passed (`OPS-ai-model-on` set `AI_MODEL=gpt-5.4-mini`, `OPS-ai-durable-caps`, `SKIPPY-fix`, and the `skippy` goal surface is released), so seeker Skippy is open to every signed-in seeker: `SKIPPIE_SEEKER_ENABLED=true` and `SKIPPIE_SEEKER_USER_IDS=all` in `wrangler.jsonc` vars, with `.env.example` blank and setting the switch false or removing it as the rollback (the API answers 404 and every entry hides). Explore, Ask, My referrals and the account menu show a real `/skippy` link only when `GET /api/skippie/access` returns `{ "available": true }` (D-153 zero dead links). `SKIPPIE_PURCHASE_ENABLED` stays off; money, privacy, identity, the sign-in rule and D-201's red-team rules are unchanged. Skippy work comes only from the picker; packets `docs/plans/SKIPPY-fix.md`, `docs/plans/SKIPPY-next.md` and `docs/plans/FIRSTVISIT-fixes.md` §2.29. **ADMIN-skippy-release (Dec 19 2026, D-619):** read-only admin Skippy and its low-risk approval cards are released: `SKIPPIE_ADMIN_ENABLED=true` in `wrangler.jsonc` vars, `.env.example` blank, and setting it false or removing it is the rollback (both `/api/admin/skippie/*` routes answer 404). `SKIPPIE_PURCHASE_ENABLED` stays off; no money card exists. Sandbox proof and captures: `docs/qa/admin-skippy.md` and `design/goal-ui/captures/admin-skippy/release-20261219/`.
 
 ## Claim-your-company (D-107, released)
 Free aggregate-only company dashboard, live behind `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM`: `"true"` in `wrangler.jsonc` vars and the Pages build env (`COMPANY-claim-release`, D-481); `.env.example` keeps both false, and setting both back to false is the rollback. No per-person data or account-role changes. Same-account, single-use email link. Current-month aggregates hidden below 3 referrers or answered asks. See docs/DECISIONS.md D-107. Sandbox proof, 1280/390 captures and the contract pin are in `design/goal-ui/captures/claim-company/release-20261216/PROOF.md` and `server/configContract.test.ts`.
 
 Under D-332, the three existing company-claim seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained ([full execution evidence, §5d](docs/plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
+
+## Open to referrals (D-425, released by OPEN-release)
+
+Released Dec 18 2026 (D-497): `OPEN_TO_REFERRALS_ENABLED = true` in `shared/openToReferrals.ts`; setting it `false` is the one-line rollback. The pilot allowlist is retired: `OPEN_REFERRAL_PILOT_COMPANIES` stays empty and every consumer treats an empty list as every listed company. Seekers opt in from Settings or after a request, preview the ceiling card, and can revoke at once; verified referrers see only anonymous cards at their own company (k = 3) and send one role-tied interest for an open role (5 per ISO week); the seeker decides under **Interested in you**, and Accept creates the normal referral request at the normal price. The hourly `open-referrals-sweep` job closes interests after 14 days and sends at most one D-060 interest email per person per UTC day. Proof: `design/goal-ui/captures/open-to-referrals/PROOF.md`, `e2e/open-referrals-release.e2e.ts`, `e2e/open-referrals-sweep.e2e.ts`.
+
+## Referrer candidate search (D-460, D-475, D-526; released by RSEARCH-release)
+
+Released Dec 18 2026 (D-497): `REFERRER_SEARCH_ENABLED = true` in `shared/referrerSearch.ts`; setting it `false` is the one-line rollback (the D-526 Privacy sentence stays on `/privacy` if rolled back). A seeker opts in from Settings → Privacy ("Let verified employees find me"), previews the approved snapshot, excludes companies and is always hidden from their own employers; interests arrive under their Settings list with the normal quote and accept through the existing request creator. A verified referrer at a listed company finds opted-in people from `/referrer/find-candidates` (also linked from referrer home and the verify done state) using job-fact filters: anonymous cards only (no name, photo, email, current employer or resume), k = 3 aggregate counts, own-employer exclusion, 5 interests per UTC day, one live interest per pair, 7-day expiry and 90-day quiet after a decline; the seeker sees only the company and role. The D-526 Privacy sentence is live in `TrustPrivacy.tsx` §05, pinned in `trustPrivacy.test.tsx`. Proof: `design/goal-ui/captures/rsearch-release/PROOF.md`, `e2e/referrer-search-release.e2e.ts`; packet `docs/plans/REFERRER-search.md`.
+
+## Referrer evidence (D-572, released by VOUCH-evidence)
+
+`VOUCH_EVIDENCE_ENABLED = true` in `shared/vouchEvidence.ts`; setting it `false` is the one-line rollback (all evidence routes 404, the UI renders nothing, send refuses any `evidence` field with `400 evidence_unavailable`). A signed-in seeker verifies a past employer by 6-digit work-email code (max 5, corporate domain only; only `{companyName, emailDomain, verifiedAt}` is stored — the raw email is deleted with the code row) and can tick up to 3 for a request. Every verification note states exactly: "SkipWait confirmed control of an email address at this domain on this date. It does not confirm a job title, dates or current employment." The shared `VouchEvidence` section on the queue detail and claimed review card renders the send-time pinned work snapshot, snapshotted past-employer domains/dates and an opt-in AI summary written through the existing `modelRouter` under its durable caps, the 12 s deadline, 700 tokens and strict validation (`ready`/`pending`/`unavailable`/absent); it never shows the raw resume, work email or seeker name before acceptance (D-019(e)). Accepted conversations show **Suggest a 15-min call**, which only fills an editable message draft and never sends; no calendar/video service. Routes `GET/POST/DELETE /api/seeker/verified-employers...` and `GET /api/company-referrals/:requestId/evidence`; migration `0173_vouch_evidence.sql` (four tables); no new env key, provider, dependency, price, legal text, login or acceptance change. Proof: `design/goal-ui/captures/vouch-evidence/PROOF.md`.
 
 ## Company SEO doors (D-430, released by SEO-company-pages)
 
@@ -695,10 +718,11 @@ captures in `design/goal-ui/captures/seo-company-pages/`, and local origin smoke
 `pnpm exec tsx server/companySeoEdge.smoke.ts` (deployed Cloudflare
 route-to-origin proof remains separate).
 
-## Request sharing API (D-507, SHARE-api; off)
+## Request sharing API (D-427/D-507, released by SHARE-waiting-request)
 
 `server/requestShareRoutes.ts` exposes six routes behind the shared
-`REQUEST_SHARING_ENABLED = false` switch: owner `GET /api/company-referrals/:id/share-link/preview`,
+`REQUEST_SHARING_ENABLED` switch (`true` since `SHARE-waiting-request`; setting it `false` is the
+one-line rollback): owner `GET /api/company-referrals/:id/share-link/preview`,
 `POST /api/company-referrals/:id/share-link` (`{operationId, publicationDigest}`),
 `GET /api/company-referrals/:id/share-link`, `POST /api/company-referrals/:id/share-link/revoke`,
 the minimal public landing `GET /api/request-shares/:token` and the
@@ -708,8 +732,48 @@ SHARE-storage eligibility chain and store (`server/requestShareEligibility.ts`,
 and resolve paths carry the 60/min bounded per-IP rail, and token routes always answer
 `private, no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow, noarchive`.
 Telemetry scrubs `/api/request-shares/:token`, `/request-share/:token` and the raw token in request
-logs. Sharing stays off until SHARE-ui, SHARE-qa and the retained release row; no delivery,
-charging, claim or notification path changes.
+logs. The manual `request-sharing` Live QA mode runs the D-393 demo-only enabled journey (share ->
+public landing -> work-email-code resolve -> accept -> owner revoke -> cleanup) once sharing is on;
+no delivery, charging, claim or notification path changes.
+
+## Seeker answer-time context (D-438; released by SEEKER-wait-expectation)
+
+`COMPANY_RESPONSE_TIME_ENABLED = true` in `shared/companyResponseTime.ts` (setting it `false` is the
+one-line rollback: `GET /api/company-response-time` and `GET /api/admin/company-response-time`
+answer 404 before body parsing, identity or storage work, the client makes no optional read and
+renders nothing). The backend: `server/companyResponseTimeSource.ts` reads one consistent
+read-only MySQL snapshot inside the 0166 reporting indexes, resolves directory domain aliases to one
+stable company, maps deciding accounts to canonical people and excludes sandbox, operator, admin and
+suspended accounts and operator companies through `isOutcomeCountsExcludedAccount` /
+`outcomeOperatorDomains` (D-582). `server/companyResponseTimeRoutes.ts` (mounted in
+`server/_core/index.ts`) serves the strict coarse company state (`insufficient`, or a shown median
+only once there are at least 3 answered requests and 3 distinct canonical deciding people in 90
+days) for a listed slug or a canonical-owner request id, plus the counts-only admin answered and
+visibility-matured cohorts; everyone else gets the same 404/401/403/400 outcomes, `private, no-store`
+on every reply, and sanitized 503s with closed Sentry codes for missing or failed sources. It reads
+only: no request lifecycle, wallet, provider, document or notification path is called. Proof:
+`server/companyResponseTimeSource.test.ts` and `server/companyResponseTimeRoutes.test.ts` (38 new
+tests), the unchanged pure builder suite (48), and `e2e/company-response-time.e2e.ts` on real MySQL
+(34 deterministic fictional requests, both privacy floors, canonical aliases, exact 90-day/72-hour/now
+boundaries, owner/admin isolation and zero lifecycle/money/notification delta). Release proof:
+`e2e/company-response-time.e2e.ts` passed with the switch on (34 fictional requests, 31.5s), 9
+focused suites / 370 tests passed, and `design/goal-ui/captures/seeker-wait/` holds 21 fictional
+1280/390/320 captures (0 overflow, 0 clipped, 0 serious axe); `docs/qa/seeker-wait-expectation.md`
+records the proof and the remaining live acceptance. Rollback is the existing shared switch.
+
+## Public proof (D-088, D-426 floors, PROOF-public; on)
+
+`shared/publicProof.ts` (`PUBLIC_PROOF_ENABLED = true`; setting it false is the one-line rollback:
+the route answers 404 and the UI renders nothing) and `server/publicProofRoutes.ts` serve the public,
+read-only `GET /api/public-proof`: accept rate and median first answer over the last 90 days,
+referrals completed, and consented shared company outcome buckets, each with its `source` and `asOf`
+UTC date. A block below its k-anonymity floor (3 distinct answered requests, 3 distinct deciding
+referrers, 3 completed referrals, or the existing 3-seeker/3-referrer company outcome floor) answers
+`insufficient` with no number; sandbox, operator, admin and suspended accounts are excluded. The
+response is cached `public, max-age=300`, limited to 60 calls a client a minute, and answers 503
+`temporarily_unavailable` rather than a fabricated zero. `client/src/pages/goal/home/PublicProof.tsx`
+renders the four blocks on `/how-it-works` with loading, error and offline states; the landing page
+fetches nothing (D-508).
 
 ## Saved job search alerts API (D-455, ALERTS-referrer-joins; released)
 
@@ -726,30 +790,40 @@ under which every route answers 404 and the sweep does nothing. Erasure removes 
 tables and their idempotency records; `server/emailDelivery.ts` accepts optional provider
 headers (`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
 
-## Trusted Referral Circles API (D-476, CIRCLE-backend; off)
+## Alert channels (D-571, ALERTS-channels-release; released)
+
+`ALERTS_CHANNELS_ENABLED = true` in `shared/alertChannels.ts` (released by `ALERTS-channels-release`, D-571, D-497; setting it `false` is the one-line rollback: every `/api/alert-channels` route answers 404 before body parsing or identity work and `AlertChannelsSettings` renders nothing). A signed-in seeker connects one free destination — a Slack incoming webhook or a Microsoft Teams webhook — through `GET/PUT/DELETE /api/alert-channels`, `PUT /api/alert-channels/slack` and `PUT /api/alert-channels/teams`; destinations are stored encrypted (AES-256-GCM with a keyed lookup and masked hint, never returned raw), and the hourly `seeker-alerts-digest` sweep delivers at most one channel message per canonical person per UTC day after the authoritative email (best-effort, no same-day retry after failure or uncertainty, never blocks email or another person). `WHATSAPP_ALERTS_ENABLED` stays `false` (its routes answer 404 and the UI hides it) until the owner-gated `ALERTS-whatsapp-release`. Proof: `e2e/alert-channels-release.e2e.ts`, `docs/qa/alert-channels.md`, captures and `results.json` in `design/goal-ui/captures/alert-channels/` (12 captures at 1280/390/320, 0 overflow, 0 axe WCAG 2.2 AA).
+
+## Trusted Referral Circles API (D-476, CIRCLE-backend; on since CIRCLE-release, D-565)
 
 `server/referralCirclesRoutes.ts` mounts `GET|POST /api/circles`, `POST /api/circles/join`,
 `POST /api/circles/:circleId/invite/revoke` and `POST /api/circles/:circleId/leave` behind the shared
-`REFERRAL_CIRCLES_ENABLED = false` switch, after the early gate
-(`referralCirclesFeatureGateMiddleware` before the JSON parser) that answers 404 while off. Every
+`REFERRAL_CIRCLES_ENABLED` switch (`true`; rollback is `false`), after the early gate
+(`referralCirclesFeatureGateMiddleware` before the JSON parser) that answers 404 while off; `/circles`
+and `/circles/join/:code` (`client/src/pages/goal/circles/GoalCircles.tsx`) render the app's 404 while off. Every
 response is `private, no-store`; POSTs require trusted same-origin and 60/min per-route limits. The
 actor's canonical person and invite digests come only from the server; invite codes are derived
 (HMAC-SHA256, never stored) and only their SHA-256 hex lives in `referralCircles`, so create/rotate
 replays return the same bearer path. `server/referralCirclesStore.ts` owns create/join/rotate/leave
 and aggregate-only summaries; `aggregateReferralCircleCompanies` enforces canonical dedupe, D-414
 own-employer exclusion, blocks, suspension and the k=3 floor, and no member, seeker, request,
-email or resume identity appears in a circle response. The 0165 `referralCircles` and
+email or resume identity appears in a circle response. D-565: the viewer (every linked account) is
+never counted in their own view and never shown a company where they hold a verified work email; no
+company line appears until 3 other active people are in the circle; a work-email subdomain belongs to
+its nearest listed or hidden parent (`circleDomainLookupKeys` reads parents); blocks match every
+linked account of the viewer; a person under identity review (`reviewReason`) acts and counts nowhere. The share panel sends the full `https://skipwait.me/circles/join/<code>`
+address. Real-MySQL proof: `e2e/referral-circles.e2e.ts`. The 0165 `referralCircles` and
 `referralCircleMembers` tables stay in Drizzle/schemaReconcile parity; privacy erasure removes the
-person's memberships and any circle they own. No money, priority, payout or automatic message;
-`CIRCLE-ui` and `CIRCLE-release` follow.
+person's memberships and any circle they own. No money, priority, payout or automatic message.
+No navigation entry links `/circles` yet; people reach it by URL or an invite link.
 
-## Private referral outcomes API (D-426, OUTCOME-api; off)
+## Private referral outcomes API (D-426, OUTCOME-tracking; released)
 
 `server/referralOutcomeRoutes.ts` mounts `GET|PUT /api/company-referrals/:id/outcomes` and the
 anonymous `GET /api/companies/:slug/outcomes` behind the shared
-`REFERRAL_OUTCOMES_ENABLED = false` switch. Its early gate
-(`referralOutcomeFeatureGateMiddleware`, mounted before the JSON parser in
-`server/_core/index.ts`) answers 404 before identity, schema or store work while off; private
+`REFERRAL_OUTCOMES_ENABLED` switch (`true` since `OUTCOME-tracking`; `false` is the one-line
+rollback). Its early gate (`referralOutcomeFeatureGateMiddleware`, mounted before the JSON parser
+in `server/_core/index.ts`) answers 404 before identity, schema or store work while off; private
 responses carry `private, no-store` and company counts `no-store`. Every eligibility, replay,
 revision and projection rule stays in `server/referralOutcomeStore.ts` and
 `server/companyOutcomeCounts.ts`; the referrer session proof (`referrerSessionPasses`) runs only
@@ -759,8 +833,14 @@ come only from the strict contracts in `shared/referralOutcomes.ts` (`400 invali
 `401 sign_in_required`, neutral `404 not_available`, `403 work_email_code_required`, `409
 not_referred` / `operation_conflict` / `revision_conflict`, `429 rate_limited` with
 `Retry-After`, sanitized `503 temporarily_unavailable`), with 60/min per-route bounded limits
-and closed-code diagnostics. OUTCOME-ui, OUTCOME-qa and the retained release row remain; the
-switch stays false.
+and closed-code diagnostics. The UI (`client/src/components/outcomes/OutcomePanel.tsx` in both
+moved conversations and `CompanyOutcomesLine.tsx` on the moved `ExploreCompany`) renders nothing
+and fetches nothing off. Proof: composed MySQL e2e 3/3, 21 enabled captures at 1280/390/320 in
+`design/goal-ui/captures/referral-outcomes/`, and `docs/qa/referral-outcomes.md`; the public
+`GET /api/companies/:slug/outcomes` read is documented in `client/public/llms.txt` and allowed by
+robots.txt, and writes are strict, typed and `operationId`-idempotent. Live flip verified Dec 17 2026 on API/web `a35d33a3` (contains merge `1e4dc8ee4`): public counts
+200 `no-store`, signed-out private 401, manual `referral-outcomes` Live QA run 50134516216 passed;
+the 24 h Sentry watch follows as monitoring.
 
 ## Resume suggestions (D-475; on since AUTOFILL-release)
 
@@ -774,6 +854,22 @@ switch stays false.
 
 `ATS_RECEIPT_PROOF_ENABLED=true` (shared/atsReferralProof.ts) has released the candidate-uploaded receipt path (`ATS-CONFIRM-release`, Dec 17 2026; `false` is the one-line rollback that makes the routes answer 404 and hides the badge). `server/atsReferralProof.ts` mounts `GET` (reported/confirmed provenance only) and `POST` (bounded original `.eml`) at `/api/company-referrals/:requestId/ats-proof`, after the off-switch 404; `0163_ats_referral_proofs.sql` plus `atsReferralProofs`/`schemaReconcile` store only the verified boolean, provider, signed header time and globally unique SHA-256 Message-ID digest, never raw email or parsed identity. `AtsProofBadge` on both accepted conversations renders reported vs confirmed provenance after actual reported submission and offers the seeker the optional in-memory upload; erasure removes the rows. No money, lifecycle, timer, login or public-crawler rule changes (D-469 unchanged).
 
+## Best referral bets (D-456/D-475/D-539; released)
+
+`GET /api/best-bets` and the "Your best bets" block on `/explore` and `/jobs` are on since `MATCH-best-bets-release` (`BEST_BETS_ENABLED = true` in `shared/bestBets.ts`; setting it false is the one-line rollback). `shared/bestBets.ts` owns the strict contract and deterministic ranking; `server/bestBetsStore.ts` reads only the saved seeker profile, open catalog jobs and current referrer capacity; `server/bestBetsRoutes.ts` answers `private, no-store` (404 while off, 401 signed out, 400 on any filter, sanitized 503 on failure). A seeker with no saved profile sees one prompt to add title and city; up to ten bets rank fit before current referrer visibility, explain the match in one line and link to `/ask?jobUrl=`. No paid AI call, no write and no claim that a referral is likely. Proof: `design/goal-ui/captures/match-best-bets/` (fictional local 1280/390/320 enabled and zero-profile captures; reproduce with `pnpm build && pnpm exec tsx design/goal-ui/captures/match-best-bets/capture.mjs`).
+
 ## Program registrations (moved)
 
 The dated program-registration notes (D-426 to D-478 execution plans, the Oct 22 owner-registered follow-ups and merge-policy amendment, and the Oct 31 Group Plan direction) moved verbatim to [`docs/PROGRAMS.md`](./docs/PROGRAMS.md) by D-520. Their packets and `docs/DECISIONS.md` remain the authority.
+
+## Referral packet contact (FIRSTVISIT-packet-contact, §2.8)
+
+Behind the existing `REFERRAL_PACKET_ENABLED = false` source switch (D-456, unchanged), the seeker may add up to three contact fields when sending: email (defaulted to the sign-in email in the composer), phone and LinkedIn. Both `useAskComposer` surfaces (`/ask` and the Explore/company ask drawers) render the same `AskContactFields`; nothing is put in drafts or browser storage. The route validates trimmed values (`shared/referrerAskView.ts`) and 0167 adds nullable `contactEmail`/`contactPhone`/`contactLinkedIn` columns to `referralRequests` (schema, readiness, guarded migration; no backfill). They appear only in the accepting referrer's accepted-view allow-list (`server/referrerAskView.ts`) and the referral packet's copy buttons; nothing leaks before acceptance, after a pass, or when the switch is off. Erasure (`server/privacyErasureSteps.ts`) clears all three fields. No new switch, dependency, provider or production activation.
+
+## Preference-first routing (D-619, D-481, D-220; released by FIRSTVISIT-preference-routing-release)
+
+`REFERRER_PREFERENCE_ROUTING_ENABLED: "true"` in `wrangler.jsonc` vars only (`.env.example` stays `false`; the key is forwarded through `src/worker.ts`; setting it back to `false` is the one-line rollback: creation notifies everyone and waiting hand-off returns to most-remaining-capacity order). When on, creation notifies only verified employees whose saved `preferAreas`/`preferLevels` match the request's `jobFunction` and level band when any match, and notifies everyone as before when none match (no request becomes undeliverable); a blocked matching referrer is never notified and a reachable colleague receives it; the poster's 24 h first look (D-220) is unchanged; `tryDeliverWaitingAsk` sorts matching referrer candidates before remaining capacity and falls back to capacity order when none match. No paid priority: D-196/D-219 (7) stays unimplemented and unsold; no price, plan, money, legal, login, identity or dependency change. Proof: `server/db.preferenceRouting.test.ts` (12 flag-on tests), `server/configContract.test.ts` release pin and `docs/qa/firstvisit-preference-routing.md`; live verification and the 24 h Sentry watch follow the deploy.
+
+## Admin unmatched work domains (D-101, released by ADMIN-unmatched-domains-release)
+
+`UNMATCHED_DOMAINS_ENABLED: "true"` in `wrangler.jsonc` vars (`.env.example` stays blank; the key is forwarded through `src/worker.ts`; setting it back to `false` or removing it is the one-line rollback: the route answers 404 and the panel renders nothing). The admin-only `GET /api/admin/companies/unmatched-domains` on `/admin/flow-health` (`UnmatchedCompanyDomains`) lists verified work domains that no company owns, each once, with only the domain, verified-referrer count and first-verified date — no ids, names or emails; a suggested company whose suffix matches is a reason to check, never proof. Non-admins get 401/403 before any read; the off switch answers 404. Attaching is an explicit `PATCH /api/admin/companies/:id` with `{ addDomains: [domain] }` only, maps the domain once and removes the row on reload (duplicate 409, unknown company 404). Proof: `docs/qa/unmatched-domains.md`, `design/goal-ui/captures/unmatched-domains/`, `server/companyDirectoryRoutes.test.ts`, `server/unmatchedWorkDomains.test.ts` and `client/src/pages/goal/admin-ops/unmatchedCompanyDomains.test.tsx`.

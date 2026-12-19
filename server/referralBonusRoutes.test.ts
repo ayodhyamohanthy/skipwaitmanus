@@ -114,6 +114,7 @@ const ALL_ROUTES: Array<[string, string]> = [
   ["post", "/api/admin/company-bonuses/10/withdraw"],
   ["get", "/api/admin/company-bonus-reports"],
   ["post", "/api/admin/company-bonus-reports/1/decision"],
+  ["get", "/api/referrer/bonus-tracker"],
 ];
 
 describe("flag off (D-097, §10 review 1)", () => {
@@ -330,5 +331,68 @@ describe("admin reports", () => {
     const { app } = appWith({}, { reports: 1 });
     await request(app).post("/api/admin/company-bonus-reports/1/decision").set("x-test-user", "admin").send({ decision: "fixed" });
     expect((await request(app).post("/api/admin/company-bonus-reports/1/decision").set("x-test-user", "admin").send({ decision: "dismissed" })).status).toBe(404);
+  });
+});
+
+describe("GET /api/referrer/bonus-tracker (REFERRER-why-bonus)", () => {
+  const verifiedTracker = async (userId: number) =>
+    userId === 2
+      ? { tracker: { referred: 4, interview: 3, hired: 1 }, domain: "wipro.com" }
+      : { tracker: { referred: 9, interview: 9, hired: 9 }, domain: "tcs.com" };
+
+  it("answers 404 while the bonus flag is off and never calls the tracker", async () => {
+    const trackerSpy = vi.fn(verifiedTracker);
+    const { app } = appWith({ enabled: () => false, referrerTracker: trackerSpy });
+    expect((await request(app).get("/api/referrer/bonus-tracker").set("x-test-user", "member")).status).toBe(404);
+    expect(trackerSpy).not.toHaveBeenCalled();
+  });
+
+  it("answers 401 signed out before any tracker read", async () => {
+    const trackerSpy = vi.fn(verifiedTracker);
+    const { app } = appWith({ referrerTracker: trackerSpy });
+    const response = await request(app).get("/api/referrer/bonus-tracker");
+    expect(response.status).toBe(401);
+    expect(trackerSpy).not.toHaveBeenCalled();
+  });
+
+  it("answers 403 with no-store for a caller without a verified work email", async () => {
+    const { app } = appWith({ referrerTracker: async () => undefined });
+    const response = await request(app).get("/api/referrer/bonus-tracker").set("x-test-user", "member");
+    expect(response.status).toBe(403);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(JSON.stringify(response.body)).not.toContain("wipro.com");
+  });
+
+  it("returns only the caller's own counts and their employer's published bonus on their domain", async () => {
+    const { app } = appWith({ referrerTracker: verifiedTracker }, { bonuses: new Map([[10, fresh()], [11, fresh({ companyId: 11, sourceUrl: "https://tcs.com/referrals" })]]) });
+    const response = await request(app).get("/api/referrer/bonus-tracker").set("x-test-user", "member");
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body).toEqual({
+      tracker: { referred: 4, interview: 3, hired: 1 },
+      bonus: expect.objectContaining({ amountMinor: 5_000_000, currency: "INR", sourceUrl: "https://www.wipro.com/careers/referrals", sourceHost: "www.wipro.com" }),
+    });
+    expect(Object.keys(response.body).sort()).toEqual(["bonus", "tracker"]);
+    expect(Object.keys(response.body.tracker).sort()).toEqual(["hired", "interview", "referred"]);
+    expect(Object.keys(response.body.bonus).sort()).toEqual(["amountMinor", "checkedAt", "currency", "scopeNote", "sourceHost", "sourceUrl", "upTo"]);
+  });
+
+  it("returns a null bonus when the employer has no fresh figure on their own domain", async () => {
+    const stale = fresh({ checkedAt: new Date(Date.now() - 400 * 24 * 60 * 60 * 1000) });
+    const { app } = appWith(
+      { referrerTracker: async () => ({ tracker: { referred: 1, interview: 0, hired: 0 }, domain: "wipro.com" }) },
+      { bonuses: new Map([[10, stale], [11, fresh({ companyId: 11, sourceUrl: "https://tcs.com/referrals" })]]) },
+    );
+    const response = await request(app).get("/api/referrer/bonus-tracker").set("x-test-user", "member");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ tracker: { referred: 1, interview: 0, hired: 0 }, bonus: null });
+  });
+
+  it("answers 503 with no-store when the tracker read fails", async () => {
+    const { app } = appWith({ referrerTracker: async () => { throw new Error("db down"); } });
+    const response = await request(app).get("/api/referrer/bonus-tracker").set("x-test-user", "member");
+    expect(response.status).toBe(503);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.body).toEqual({ error: "We could not load your referral progress" });
   });
 });

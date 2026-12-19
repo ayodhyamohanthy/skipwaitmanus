@@ -36,7 +36,7 @@ function RuleList({ title, items }: { title: string; items: readonly string[] })
 export default function GoalDevelopers() {
   useGoalPageTitle("developers");
   return (
-    <GoalStaticFrame status="For Land and Concierge members">
+    <GoalStaticFrame status="Open to every account">
       <div data-skipwait-screen="developers" data-goal-page="developers">
         <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">Use skipwait.me from ChatGPT, Claude, or your own code. Your assistant finds companies, drafts asks and tracks replies. You approve every send.</p>
@@ -68,13 +68,13 @@ export default function GoalDevelopers() {
         </div>
 
         <h2 className="mt-10 text-g-heading text-g-ink">Quick start</h2>
-        <pre className="mt-3 overflow-x-auto border border-g-hairline bg-g-surface p-4 font-g-mono text-g-meta leading-relaxed text-g-ink">{QUICK_START}</pre>
+        <pre role="region" aria-label="Quick start code" tabIndex={0} className="mt-3 overflow-x-auto border border-g-hairline bg-g-surface p-4 font-g-mono text-g-meta leading-relaxed text-g-ink focus-visible:shadow-g-focus focus-visible:outline-none">{QUICK_START}</pre>
 
         <div className="mt-10 grid gap-4 gdesk:grid-cols-2">
           <RuleList title="Same rules as people" items={SAME_RULES} />
           <RuleList title="Never possible" items={NEVER} />
         </div>
-        <p className="mt-4 text-g-meta text-g-ink-2"><span className="text-g-ink">Open platform:</span> any app, AI agent or MCP client (job trackers, assistants) can integrate. Register in the <Link href="/developer-console" className="text-g-ink underline underline-offset-[3px] hover:no-underline">developer console</Link> for a verified badge. Users on Land and Concierge get full send and tool access through apps.</p>
+        <p className="mt-4 text-g-meta text-g-ink-2"><span className="text-g-ink">Open platform:</span> any app, AI agent or MCP client (job trackers, assistants) can integrate. Register in the <Link href="/developer-console" className="text-g-ink underline underline-offset-[3px] hover:no-underline">developer console</Link> for a verified badge. Assistant access needs no plan: every account can connect, and each referral is sent only after you approve it.</p>
       </div>
     </GoalStaticFrame>
   );

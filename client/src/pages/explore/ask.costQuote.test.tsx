@@ -23,6 +23,11 @@ vi.mock("@shared/companySeo", async importOriginal => ({
   ...await importOriginal<typeof import("@shared/companySeo")>(),
   COMPANY_SEO_ENABLED: false,
 }));
+// SEEKER-wait-expectation (D-438) ships the answer-time switch on; these journeys keep their composer isolated from its optional read.
+vi.mock("@shared/companyResponseTime", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companyResponseTime")>(),
+  COMPANY_RESPONSE_TIME_ENABLED: false,
+}));
 vi.mock("./useAskComposer", async importOriginal => {
   const actual = await importOriginal<typeof import("./useAskComposer")>();
   return { ...actual, useAskComposer: (...args: Parameters<typeof useRealAskComposer>) => {
@@ -112,6 +117,7 @@ function stub(options: { quote?: { status: number; body: QuoteBody | { error: st
     if (path.startsWith("/api/plans/catalog")) return json(200, options.catalog ?? defaultCatalog(true));
     if (path === "/api/profile/setup") return json(200, setup);
     if (path === "/api/work-items") return json(200, { items: options.workItems ?? [] });
+    if (path === "/api/seeker/verified-employers") return json(200, { employers: [] });
     if (path === "/api/ask-drafts" && method === "GET") return json(200, { draft: savedDraft });
     if (path === "/api/ask-drafts" && method === "PUT") {
       if (options.draftPut) return json(options.draftPut.status, options.draftPut.body);
@@ -148,7 +154,7 @@ const workItems = [
 ];
 const pickCustomResume = (scope: HTMLElement | typeof document.body = document.body) => {
   const file = new File(["selected resume bytes"], "selected-resume.pdf", { type: "application/pdf", lastModified: 123456789 });
-  fireEvent.change(within(scope as HTMLElement).getByLabelText(/resume/i), { target: { files: [file] } });
+  fireEvent.change(within(scope as HTMLElement).getByLabelText(/^Resume/i), { target: { files: [file] } });
   return file;
 };
 const pickNonDefaultWork = async (scope: HTMLElement | typeof document.body = document.body) => {

@@ -11,17 +11,20 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import { ArrowLeftRight, BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, LogOut, MessageSquare, MessageSquarePlus, Settings, Share2, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { useAuth, useUser } from "@/_core/auth";
 import { NotificationBell } from "@/components/NotificationBell";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
+import { usePersistFn } from "@/hooks/usePersistFn";
+import { readApiJson } from "@/lib/apiResponse";
 import { accountEmailOf, displayNameOf, roleSwitchFor, signedInRoleOf } from "@/components/goal/SignedInAs";
 import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
 import { useSkippyAvailable } from "@/lib/skippyAccess";
 import { GoalFeedbackModal } from "@/components/goal/GoalFeedbackModal";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
+import { selectableLanguages } from "@/lib/i18n";
 import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
-import { visibleLanguages } from "@shared/languages";
 
 /** One menu row: the goal label type in ink-2, tinted on hover and on keyboard highlight. */
 function MenuItem({ icon: Icon, label, disabled = false, onSelect, className = "" }: { icon: LucideIcon; label: string; disabled?: boolean; onSelect: (event: Event) => void; className?: string }) {
@@ -100,6 +103,43 @@ function SkippyMenuItem() {
   return <MenuItem icon={Sparkles} label="Skippy" onSelect={() => setLocation("/skippy")} />;
 }
 
+/** FIRSTVISIT-inbox-alerts: internal openings are shared by verified employees, so only they see the entry. */
+function InternalOpeningsMenuItem() {
+  const [, setLocation] = useLocation();
+  const access = useReferrerAccess();
+  if (access.status !== "verified" && access.status !== "code_required") return null;
+  return <MenuItem icon={Bookmark} label="Internal openings" onSelect={() => setLocation("/wall")} />;
+}
+
+/** FIRSTVISIT-inbox-alerts: the employer dashboard entry is shown only to accounts that already have an employer account. */
+function EmployerMenuItem() {
+  const [, setLocation] = useLocation();
+  const { isSignedIn, userId, getToken } = useAuth();
+  const fetchToken = usePersistFn(getToken);
+  const query = useQuery({
+    queryKey: ["account-menu-employer", userId ?? null],
+    enabled: Boolean(isSignedIn),
+    retry: false,
+    refetchOnWindowFocus: false,
+    staleTime: 5 * 60 * 1000,
+    queryFn: async (): Promise<boolean> => {
+      const token = await fetchToken();
+      let response: Response;
+      try {
+        response = await fetch("/api/employer/account", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : undefined });
+      } catch { return false; }
+      if (!response.ok) return false;
+      try {
+        const payload = await readApiJson<{ account?: unknown }>(response, "Could not check your employer account", { report: false });
+        const account = payload.account;
+        return Boolean(account && typeof account === "object" && typeof (account as { id?: unknown }).id === "number");
+      } catch { return false; }
+    },
+  });
+  if (!isSignedIn || query.data !== true) return null;
+  return <MenuItem icon={Building2} label="Employer dashboard" onSelect={() => setLocation("/employer")} />;
+}
+
 export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedbackEnabled?: boolean } = {}) {
   const { isLoaded, isSignedIn, signOut } = useAuth();
   const { user } = useUser();
@@ -111,7 +151,7 @@ export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedb
   const menuTrigger = useRef<HTMLButtonElement>(null);
   // Closing the dropdown must not steal focus from the language popover.
   const openingLanguage = useRef(false);
-  const showLanguage = visibleLanguages().length > 1;
+  const showLanguage = selectableLanguages().length > 1;
   const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
@@ -159,8 +199,8 @@ export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedb
                 <MenuItem icon={MessageSquare} label="Direct messages" onSelect={() => setLocation("/messages")} />
                 <MenuItem icon={FileText} label="My requests" onSelect={() => setLocation("/requests")} />
                 <SkippyMenuItem />
-                <MenuItem icon={Bookmark} label="Internal openings" onSelect={() => setLocation("/wall")} />
-                <MenuItem icon={Building2} label="Employer dashboard" onSelect={() => setLocation("/employer")} />
+                <InternalOpeningsMenuItem />
+                <EmployerMenuItem />
                 <MenuItem icon={Share2} label="Share skipwait.me" onSelect={() => setLocation("/share")} />
                 <MenuItem icon={Settings} label="Settings" onSelect={() => setLocation("/settings")} />
                 {showLanguage && <MenuItem icon={Languages} label="Language" className="min-h-11" onSelect={() => { openingLanguage.current = true; setLanguageOpen(true); }} />}
