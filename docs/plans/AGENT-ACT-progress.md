@@ -171,4 +171,4 @@ milestone order, notifications and Referred email stay unchanged.
 
 ## Status
 
-- AGENT-ACT-progress: registered — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 077b — 2026-12-19 — CEO review; row registered from live evidence; build, tests and live readback pending.
+- AGENT-ACT-progress: done — 7339ce727 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — branch agent/queue/agent-act-progress — added `POST /api/agent/v1/requests/:requestId/progress` behind the existing switch and `agentGuard`: needs the `send` scope, validates the request id/status/reference id with the person's own messages, applies the same block check, and calls the same `updateReferralProgress` transaction the conversation route calls; answers the strict `{ progress: { status, revision, replayed, changed } }` view with the store's 403/409/503 codes; one `agent.progress` audit event names only the request id and status; `llms.txt` lists the route; red-first `server/seekerAgentRequests.test.ts` 32/32 and affected agent/open-referral/llms/progress suites pass; exact-head CI, landing and live readback pending.

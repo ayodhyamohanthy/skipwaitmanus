@@ -5,7 +5,7 @@
 | Task / tier | `REFER-company-verify-return` / Tier 2 |
 | Lane / branch | `refer-company-verify-return` / `agent/queue/refer-company-verify-return` |
 | Depends on | none |
-| Checked | main `ad00f0649`, D-701 |
+| Checked | main `a71e79d6b`, D-702 |
 | Goal / loop | L1 demand-to-supply: turn seeker demand at the companies they ask for most into reachable verified referrers (D-064, D-429) |
 
 ## Why

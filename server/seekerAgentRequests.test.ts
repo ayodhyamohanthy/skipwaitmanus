@@ -66,6 +66,8 @@ type Deps = {
   reconfirmRequest: ReturnType<typeof vi.fn> | undefined;
   readClarification: ReturnType<typeof vi.fn> | undefined;
   replyClarification: ReturnType<typeof vi.fn> | undefined;
+  recordProgress: ReturnType<typeof vi.fn> | undefined;
+  getBlockedRequestIds: ReturnType<typeof vi.fn>;
 };
 
 function makeApp(options: {
@@ -78,6 +80,9 @@ function makeApp(options: {
   readClarification?: ReturnType<typeof vi.fn> | false;
   replyClarification?: ReturnType<typeof vi.fn> | false;
   clarificationEnabled?: () => boolean;
+  recordProgress?: ReturnType<typeof vi.fn> | false;
+  blockedIds?: number[];
+  blockCheckError?: boolean;
 } = {}) {
   const deps: Deps = {
     listRequests: vi.fn(async () => options.rows ?? [sourceRow()]),
@@ -94,6 +99,13 @@ function makeApp(options: {
     replyClarification: options.replyClarification === false
       ? undefined
       : (options.replyClarification ?? vi.fn(async () => ({ ok: true, result: { replayed: false, clarification: answeredExchange() } }))),
+    recordProgress: options.recordProgress === false
+      ? undefined
+      : (options.recordProgress ?? vi.fn(async () => ({ status: "interview", revision: 3, replayed: false, changed: true, jobSeekerId: 7, companyDomain: "wipro.com", roleTitle: "Senior Designer" }))),
+    getBlockedRequestIds: vi.fn(async () => {
+      if (options.blockCheckError) throw new Error("Block checks are temporarily unavailable");
+      return new Set(options.blockedIds ?? []);
+    }),
   };
   const grant = "grant" in options ? options.grant : grantFor();
   const store = {
@@ -121,6 +133,8 @@ function makeApp(options: {
     ...(deps.readClarification ? { readClarification: deps.readClarification as unknown as SeekerAgentRouteDeps["readClarification"] } : {}),
     ...(deps.replyClarification ? { replyClarification: deps.replyClarification as unknown as SeekerAgentRouteDeps["replyClarification"] } : {}),
     ...(options.clarificationEnabled ? { clarificationEnabled: options.clarificationEnabled } : {}),
+    ...(deps.recordProgress ? { recordProgress: deps.recordProgress as unknown as SeekerAgentRouteDeps["recordProgress"] } : {}),
+    getBlockedRequestIds: deps.getBlockedRequestIds as unknown as NonNullable<SeekerAgentRouteDeps["getBlockedRequestIds"]>,
     now: () => NOW.getTime(),
   });
   return { app, deps };
@@ -730,6 +744,140 @@ describe("POST /api/agent/v1/requests/:requestId/pre-accept-question/reply (D-44
     expect(thrown.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.clarify_reply", outcome: "failure", detail: "request 31" }));
 
     const unwired = makeApp({ replyClarification: false });
+    expect((await post(unwired.app, 31)).status).toBe(503);
+  });
+});
+
+describe("POST /api/agent/v1/requests/:requestId/progress (D-443, D-635)", () => {
+  const post = (app: express.Express, id: string | number = 31, body: Record<string, unknown> = { status: "interview" }, key = KEY) =>
+    request(app).post(`/api/agent/v1/requests/${id}/progress`).set("Authorization", `Bearer ${key}`).send(body);
+
+  it("records a later milestone on the grant owner's own request through the person-owned function", async () => {
+    const { app, deps } = makeApp();
+    const res = await post(app, 31);
+    expect(res.status).toBe(200);
+    expect(deps.recordProgress).toHaveBeenCalledTimes(1);
+    expect(deps.recordProgress).toHaveBeenCalledWith(7, { requestId: 31, status: "interview", referenceId: null });
+    // The strict view keeps only the progress fields; internal ids/company/role are stripped.
+    expect(res.body).toEqual({ progress: { status: "interview", revision: 3, replayed: false, changed: true } });
+    expect(JSON.stringify(res.body)).not.toMatch(/jobSeekerId|companyDomain|roleTitle|wipro|Senior Designer/i);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 7, grantId: 1, agentName: "hunt-bot", action: "agent.progress", outcome: "success", detail: "request 31 interview",
+    }));
+  });
+
+  it("passes a reference id only with intro_made", async () => {
+    const { app, deps } = makeApp({ recordProgress: vi.fn(async () => ({ status: "intro_made", revision: 2, replayed: false, changed: true, jobSeekerId: 7, companyDomain: "wipro.com", roleTitle: "Senior Designer" })) });
+    const res = await post(app, 31, { status: "intro_made", referenceId: "  REF-42  " });
+    expect(res.status).toBe(200);
+    expect(deps.recordProgress).toHaveBeenCalledWith(7, { requestId: 31, status: "intro_made", referenceId: "REF-42" });
+    expect(deps.recordEvent.mock.calls.map(call => call[0].detail)).toEqual(["request 31 intro_made"]);
+    expect(JSON.stringify(deps.recordEvent.mock.calls)).not.toContain("REF-42");
+  });
+
+  it("answers a replay as replayed true, changed false", async () => {
+    const { app, deps } = makeApp({ recordProgress: vi.fn(async () => ({ status: "interview", revision: 3, replayed: true, changed: false })) });
+    const res = await post(app, 31);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ progress: { status: "interview", revision: 3, replayed: true, changed: false } });
+    expect(deps.recordProgress).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers 409 with the store's currentState for an earlier or same milestone", async () => {
+    const conflict = Object.assign(new Error("Choose a later real progress milestone"), { currentState: { status: "interview", revision: 2 } });
+    const { app, deps } = makeApp({ recordProgress: vi.fn(async () => { throw conflict; }) });
+    const res = await post(app, 31, { status: "offer" });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "Choose a later real progress milestone", currentState: { status: "interview", revision: 2 } });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.progress", outcome: "denied" }));
+  });
+
+  it("refuses invalid status, a non-integer request id or a reference id on a non-intro_made milestone with 400", async () => {
+    const { app, deps } = makeApp();
+    for (const body of [{ status: "hired" }, {}, { status: "interview", referenceId: "REF-1" }, { status: "offer", referenceId: "REF-1" }]) {
+      const res = await post(app, 31, body);
+      expect(res.status).toBe(400);
+      expect([ "Choose a real referral progress milestone", "Use up to 40 letters, numbers, spaces or . _ / # - for the reference ID" ]).toContain(res.body.error);
+    }
+    for (const id of ["abc", "0", "-1", "1.5", "7e2", "01"]) {
+      expect((await post(app, id)).status, id).toBe(400);
+    }
+    expect(deps.recordProgress).not.toHaveBeenCalled();
+  });
+
+  it("answers the store's refusal for an unaccepted or foreign request with 403", async () => {
+    const unaccepted = makeApp({ recordProgress: vi.fn(async () => { throw new Error("Conversation is only available after the referral is accepted"); }) });
+    const first = await post(unaccepted.app, 31);
+    expect(first.status).toBe(403);
+    expect(first.body.error).toBe("Conversation is only available after the referral is accepted");
+    expect(unaccepted.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.progress", outcome: "denied" }));
+
+    const foreign = makeApp({ recordProgress: vi.fn(async () => { throw new Error("This conversation is not available to you"); }) });
+    const second = await post(foreign.app, 31);
+    expect(second.status).toBe(403);
+    expect(second.body.error).toBe("This conversation is not available to you");
+  });
+
+  it("requires the send scope and never calls the store without it", async () => {
+    const recordProgress = vi.fn();
+    const { app, deps } = makeApp({ grant: grantFor({ canSend: false }), recordProgress });
+    const res = await post(app, 31);
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe(AGENT_ERROR.progressScope);
+    expect(recordProgress).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.progress", outcome: "denied" }));
+  });
+
+  it("refuses a blocked pair with the neutral 404 and a block-check failure with 503, never calling the store", async () => {
+    const blocked = makeApp({ blockedIds: [31] });
+    const res = await post(blocked.app, 31);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "This private request is not available" });
+    expect(blocked.deps.recordProgress).not.toHaveBeenCalled();
+    expect(blocked.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.progress", outcome: "denied" }));
+
+    const unavailable = makeApp({ blockCheckError: true });
+    const down = await post(unavailable.app, 31);
+    expect(down.status).toBe(503);
+    expect(unavailable.deps.recordProgress).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 while the agent switch is off, before identity or store work", async () => {
+    const { app, deps } = makeApp({ enabled: false });
+    const res = await post(app, 31);
+    expect(res.status).toBe(404);
+    expect(deps.recordProgress).not.toHaveBeenCalled();
+  });
+
+  it("refuses revoked, expired and paused grants and a call over the per-grant cap", async () => {
+    const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
+    expect((await post(revoked.app, 31)).status).toBe(401);
+    expect(revoked.deps.recordProgress).not.toHaveBeenCalled();
+
+    const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - HOUR) }) });
+    expect((await post(expired.app, 31)).status).toBe(401);
+    expect(expired.deps.recordProgress).not.toHaveBeenCalled();
+
+    const paused = makeApp({ paused: true });
+    expect((await post(paused.app, 31)).status).toBe(403);
+    expect(paused.deps.recordProgress).not.toHaveBeenCalled();
+
+    resetAgentCallWindowsForTest();
+    const capped = makeApp();
+    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await post(capped.app, 31)).status).toBe(200);
+    const over = await post(capped.app, 31);
+    expect(over.status).toBe(429);
+    expect(capped.deps.recordProgress).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
+  });
+
+  it("answers 503 when the store is unavailable or unwired and records a failure", async () => {
+    const down = makeApp({ recordProgress: vi.fn(async () => { throw new Error("Database unavailable"); }) });
+    const res = await post(down.app, 31);
+    expect(res.status).toBe(503);
+    expect(res.body.error).toMatch(/unavailable right now/i);
+    expect(down.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.progress", outcome: "failure", detail: "request 31 interview" }));
+
+    const unwired = makeApp({ recordProgress: false });
     expect((await post(unwired.app, 31)).status).toBe(503);
   });
 });
