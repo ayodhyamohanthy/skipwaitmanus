@@ -29286,7 +29286,7 @@
       "tier": 2,
       "lane": "agent-mcp-llms-truth",
       "branch": "agent/queue/agent-mcp-llms-truth",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-780",
       "dependsOn": [],
       "owns": [
