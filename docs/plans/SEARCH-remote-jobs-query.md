@@ -128,4 +128,4 @@ Owns: `shared/jobsResults.ts`, `shared/jobsResults.test.ts`, `server/search.ts`,
 ## Status
 
 - 20 Dec 2026: registered by CEO review D-777 under D-200; docs-only carrier.
-- SEARCH-remote-jobs-query: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 2831 — 2026-12-20 — branch agent/queue/search-remote-jobs-query.
+- SEARCH-remote-jobs-query: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 2831 — 2026-12-20 — branch agent/queue/search-remote-jobs-query. Owns widened to add client/src/pages/explore/UniversalSearchResults.tsx (the See all jobs link to /jobs?workMode=remote).
