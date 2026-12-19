@@ -102,6 +102,8 @@ jobs:
           VITE_COMPANY_CLAIM: "true"
           # D-099-bonus-release (D-099/D-374/D-538); rollback: set "false" here and BONUS_PAGES_ENABLED in the API Worker vars.
           VITE_BONUS_PAGES: "true"
+          # SHARE-win-card-release (D-105/D-766); rollback: set "false" or remove the line and redeploy.
+          VITE_SHARE_WIN_CARD: "true"
 
       # REL-rollback-skew (D-212): new client code must not reach an API that is still
       # rolling out (15 to 40 minutes). Wait until /api/health/ready reports this SHA or a

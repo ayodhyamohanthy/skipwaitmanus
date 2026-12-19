@@ -28937,10 +28937,10 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FINAL-dark-releases-client.md",
       "tier": 1,
-      "syncedTo": "D-766",
+      "syncedTo": "D-768",
       "lane": "share-win-card-release",
       "branch": "agent/queue/share-win-card-release",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         ".github/workflows/deploy-pages.yml",
@@ -29017,6 +29017,33 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-769 CEO review (issue #1930, D-625, D-626, D-726, D-741, D-743, D-747): live GET /api/jobs/results?offset=0 (38,227 jobs, 2,127 labels) shows 28 raw labels covering 77 jobs: Berlin-Trion Building 9, Ontario-Toronto 7, East Coast 6, NJ Metro 6, Bangalore-MSO 5, NYC-Privy 5, Toro 5, Munich-MSO 4, Tel Aviv-MSO 4, VA Metro 3, Berlin-Das Center 2, Fins Only-AU-Sydney 2, FutureSite-DE-Berlin 2, Mumbai-MSO 2, Fins Only-DE-Munich-MSO 1, IL & New York 1, National 1, New York Privy 1, PA Metro 1, Premium 1, REM 1, San Francsico 1, US East Coast 1, WV Metro 1, Berlin, Sweden 1, FL-Jacksonville 2, UT-Cottonwood Heights 1, SF-San Francisco. TX-Frisco 1. GET /api/companies/snowflake/jobs (Ashby) shows stored locations IN-Bangalore-MSO to Bangalore-MSO, DE-Berlin-Das Center to Berlin-Das Center, PL-Warsaw-Lixa C, SE-Stockholm-MSO, CN-Beijing-MSO, US-NY-New York, US-VA-McLean and the facets above; GET /api/companies/stripe/jobs (Greenhouse) facets show NYC-Privy 5, Toro 5, East Coast 1, Premium 1, National 1, REM 1, Berlin, Sweden 1, IL & New York 1, New York Privy 1, San Francsico 1. parseGreenhouseLocation on main 64ece4cee keeps the live strings unchanged (reproduced); server/jobPlaces.ts option() returns kind text for all 28 facet labels (reproduced); server/jobSources/ashby.ts:64-91 parses every Ashby location through parseGreenhouseLocation. Fix: strip a trailing Ashby office/building/site name after a dash when the part before names a city (Berlin-Trion Building to Berlin, Berlin-Das Center to Berlin, Bangalore-MSO to Bangalore, Munich-MSO to Munich, Tel Aviv-MSO to Tel Aviv, Mumbai-MSO to Mumbai, PL-Warsaw-Lixa C to Warsaw, SE-Stockholm-MSO to Stockholm, CN-Beijing-MSO to Beijing, NZ-Auckland-MSO to Auckland); strip a leading office name before a country code and city (FutureSite-DE-Berlin to Berlin, Fins Only-AU-Sydney to Sydney, Fins Only-DE-Munich-MSO to Munich); strip a leading region name before a dash when a city follows (Ontario-Toronto to Toronto, US-NY-New York to New York, US-VA-McLean to McLean); normalize hyphen-coded state and city labels (FL-Jacksonville to Jacksonville, UT-Cottonwood Heights to Cottonwood Heights); split SF-San Francisco. TX-Frisco into San Francisco and Frisco; map NJ Metro, VA Metro, PA Metro, WV Metro to their US state, East Coast and US East Coast to United States, Berlin, Sweden to Berlin; fix San Francsico to San Francisco; drop Toro, Premium, National, REM, NYC-Privy, New York Privy and IL & New York (keep New York where the label names it); resolve each new label to its place option in server/jobPlaces.ts; keep every existing fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts and server/jobPlaces.test.ts with the live strings; live readback of /api/jobs/results facets after deploy and the affected boards next sync. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "id": "JOBS-inline-place-query",
+      "title": "The /jobs search box does not split an inline place from the query: \"Engineer in Bengaluru\" answers 1 job instead of 333 (and the D-514 default country competes with the typed place)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-inline-place-query.md",
+      "tier": 2,
+      "lane": "jobs-inline-place-query",
+      "branch": "agent/queue/jobs-inline-place-query",
+      "status": "todo",
+      "syncedTo": "D-770",
+      "dependsOn": [],
+      "owns": [
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "shared/jobsListPageHtml.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/jobs/jobsResultsClient.ts",
+        "docs/plans/JOBS-inline-place-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-770 CEO review (D-503, D-441, D-514, D-759, D-463, D-153, D-437, D-434, D-200, D-085): live 2026-12-19/20 on main 86a2fcbe7 (web 336b9b0a8, API 65f91bf0f), GET /api/jobs/results?q=Engineer%20in%20Bengaluru answers total 1 while ?q=Engineer&location=Bengaluru answers total 333; ?q=Engineer%20in%20Bengaluru&location=India (the D-514 default country sent as location) answers total 1; ?q=designer%20in%20London 0 vs ?q=designer&location=London 27; ?q=product%20manager%20in%20Bengaluru 0 vs ?q=product%20manager&location=Bengaluru 39; ?q=software%20engineer%20in%20London 16 vs ?q=software%20engineer&location=London 159; GET /jobs?q=Engineer%20in%20Bengaluru renders 1 job matches this search. (Application Engineer, Bengaluru). Code: server/jobExplorerStore.ts:196-221 predicates matches query.q literally and never calls splitTrailingLocation; server/jobExplorerRoutes.ts:35 parses the query as sent; server/locationSearch.ts:34-53 splitTrailingLocation is used only by server/search.ts:585-588; client/src/pages/jobs/JobsResultsFilters.tsx:249-251 submits q as typed; client/src/pages/jobs/JobsResultsPage.tsx:54-67 applies the D-514 default location as location; client/src/pages/jobs/jobsResultsClient.ts:24-38 sends q, location, loc, offset with no default marker; functions/jobs/index.ts:20-29 reads the same API answer. In server/jobExplorerStore.ts/server/jobExplorerRoutes.ts, when q has a trailing place (splitTrailingLocation) and the request has no location/loc or location is marked as only the connection default (locDefault=1, the same marker /api/search uses, D-514/BUG-2671), split the query, search the words and apply the place as the location filter (the same filter the Location box sets); an explicit location/loc the seeker chose wins (D-463), a company name ending in a place (Acme London) stays whole, and a query with no trailing place is unchanged; return the split words and place in optional additive response fields (splitQuery, splitLocation; absent when no split) on jobsResultsResponseSchema. In client/src/pages/jobs/JobsResultsPage.tsx/jobsResultsClient.ts, send locDefault=1 when the location is only the connection default (preferredSource === network), and when the response carries a split set the query box to the split words, the Location filter to the split place and the URL to ?q=Engineer&location=Bengaluru so the person sees the filter and can clear it. Red-first tests in server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, shared/jobsResults.test.ts and client/src/pages/jobs/JobsResultsPage.test.tsx; keep every existing fixture unchanged. Shares server/jobExplorerStore.ts, server/jobExplorerRoutes.ts, shared/jobsResults.ts and client/src/pages/jobs/JobsResultsPage.tsx with the todo EXPLORE-* and JOBS-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
