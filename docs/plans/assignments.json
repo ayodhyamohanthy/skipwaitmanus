@@ -19747,7 +19747,7 @@
       "lane": "group-recovery",
       "branch": "agent/queue/group-recovery",
       "status": "todo",
-      "syncedTo": "D-542",
+      "syncedTo": "D-730",
       "dependsOn": [
         "GROUP-grants",
         "GROUP-notifications"
