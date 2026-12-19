@@ -655,12 +655,17 @@ export async function main() {
     await setMode("greenhouse", "ok");
     sim.log = [];
     const retryAfter429 = await call("POST", `/api/company-referrals/${rateLimited.request.requestId}/ats-submit`, ghReferrer.cookie);
-    // DEFECT FOUND (follow-up row ATS-EMPLOYER-429-retry): a 429 before any write is meant to retry the
-    // create afresh, but claimSubmission clears errorCode, so the "rate_limited" branch never matches and
-    // the retry stays reconcile_pending/provider_unavailable. Safety holds (no duplicate create); the
-    // retry wedge is recorded honestly here and in PROOF.md and registered as a follow-up row.
-    check("429 retry never duplicates the create (safety)", ghCalls().filter(entry => entry.method === "POST" && entry.path === "/gh-harvest/v3/candidates").length === 0 && retryAfter429.status === 200, JSON.stringify(retryAfter429.json));
-    defectNotes.push(`429 retry after reconcile_pending answers ${retryAfter429.json.receipt.state}/${retryAfter429.json.receipt.errorCode} instead of retrying the create (claimSubmission clears errorCode before dispatchGreenhouse checks it). Follow-up row ATS-EMPLOYER-429-retry.`);
+    // ATS-EMPLOYER-429-retry: a 429 before any write retries the create afresh (the pre-claim errorCode
+    // is carried into the dispatch check), posting one candidate and settling sent; no reconcile read.
+    const retry429Calls = ghCalls();
+    const retry429Candidates = retry429Calls.filter(entry => entry.method === "POST" && entry.path === "/gh-harvest/v3/candidates");
+    check("429 retry posts the candidate create afresh and settles sent", retryAfter429.status === 200 && retryAfter429.json.receipt.state === "sent" && retryAfter429.json.receipt.errorCode === null && Boolean(retryAfter429.json.receipt.providerReference) && retry429Candidates.length === 1, JSON.stringify(retryAfter429.json));
+    check("429 retry does not read back or duplicate the create", retry429Calls.filter(entry => entry.path === "/gh-harvest/v3/applications" && entry.method === "GET").length === 0 && retry429Calls.filter(entry => entry.method === "POST" && entry.path === "/gh-harvest/v3/candidates").length === 1, JSON.stringify(retry429Calls.map(entry => `${entry.method} ${entry.path}`)));
+    const after429 = await call("GET", `/api/company-referrals/${rateLimited.request.requestId}/ats-submit`, ghReferrer.cookie);
+    check("429 retry label is sent_to_ats with the provider reference", after429.status === 200 && after429.json.submit.label.state === "sent_to_ats" && after429.json.submit.label.providerReference === retryAfter429.json.receipt.providerReference, JSON.stringify(after429.json.submit.label));
+    sim.log = [];
+    const replay429 = await call("POST", `/api/company-referrals/${rateLimited.request.requestId}/ats-submit`, ghReferrer.cookie);
+    check("a sent 429 retry replays without a second create", replay429.status === 200 && replay429.json.receipt.state === "sent" && ghCalls().filter(entry => entry.method === "POST" && entry.path === "/gh-harvest/v3/candidates").length === 0, JSON.stringify(replay429.json));
 
     const unavailable = await ghFailureScenario("provider_unavailable", "unavailable");
     check("5xx on create leaves reconcile_pending/provider_unavailable", unavailable.response.json.receipt.state === "reconcile_pending" && unavailable.response.json.receipt.errorCode === "provider_unavailable", JSON.stringify(unavailable.response.json));
