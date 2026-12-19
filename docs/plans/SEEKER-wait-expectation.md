@@ -34,7 +34,7 @@ Find symbols again before editing; these locations refer to the audited main.
 | Source | Verified behavior / consequence |
 |---|---|
 | `drizzle/schema.ts:743-785`, `referralRequests` / `referralTransitionEvents` | Durable visibility clock, event id, actor, action, revision and timestamps exist. No new event writer or retention table is needed. |
-| `server/db.ts:2623-2644`, `passReferralRequestTx` | Accept writes `approve`; voluntary decline writes `pass` while reopening the request as pending. Status alone cannot identify the first decision. Claim/review/automated lapse/expiry are not answers. |
+| `server/db.ts:2623-2644`, `passReferralRequestTx` | Accept writes `approve` (one-click review) or `review` (claimed review, `reviewReferralRequest`); voluntary decline writes `pass` while reopening the request as pending. Status alone cannot identify the first decision. Claim/automated lapse/expiry are not answers. |
 | `server/companyResponseSignal.ts:12-25`, `loadCompanyResponseSignal` | UTC-month decisions, current profile count and `visibleAt ?? createdAt`; `shared/companyResponseSignal.ts:16-25` clamps negative intervals and rounds to at least one day. Preserve this separate signal; its result cannot supply D-438. |
 | `server/flowBaseline.ts:100-118`, `buildFlowBaseline` | Existing 28-day latency subtracts creation time. `server/flowBaselineSource.ts:35-48` loads requests/events separately. Do not relabel it as the new metric. |
 | `client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:44` | Existing median reads `baseline.decisionLatency`; add a separately labelled 90-day section. |
@@ -49,7 +49,7 @@ No fresh production sample, answer-time figure or conversion improvement was mea
 
 ### 4.1 One answer and one clock
 
-Capture one app `nowMs`; all cutoffs are UTC app timestamps, never DB `NOW()`. For each request, find its earliest durable voluntary `approve` or `pass` over its whole event history, ordered by `(createdAt,id)`, before applying the reporting window. A later answer never brings an old first answer back into the sample. Event replay, claim/review, automatic release/lapse, expiry, seeker confirmation, mark-referred and status alone contribute nothing. Existing authenticated transition records are the decision provenance; never infer an employee's historical company from their current employer.
+Capture one app `nowMs`; all cutoffs are UTC app timestamps, never DB `NOW()`. For each request, find its earliest durable voluntary `approve`, `review` or `pass` over its whole event history, ordered by `(createdAt,id)`, before applying the reporting window. A later answer never brings an old first answer back into the sample. Event replay, claim, automatic release/lapse, expiry, seeker confirmation, mark-referred and status alone contribute nothing. Existing authenticated transition records are the decision provenance; never infer an employee's historical company from their current employer.
 
 A valid sample requires non-null finite `coverageVisibleAt`, finite decision time `visibleAt <= firstDecisionAt <= nowMs`, a known company and an unambiguous canonical deciding person. No creation-time fallback, negative clamp, fabricated timestamp or request deduplication by current status. Resolve user aliases to canonical people before distinct-referrer counting; three accounts belonging to one person count as one. Unresolvable/erased/ambiguous actors or clocks are excluded with count-only admin quality totals. Exclude sandbox requests/actors and operator/test companies through the existing sandbox/operator helpers, not a new email list. Referrer departure never resets a valid historical decision; all current routing permissions remain separate.
 
@@ -152,7 +152,7 @@ WHERE coverageVisibleAt >= '2026-09-06 00:00:00'
   AND coverageVisibleAt <= '2026-12-02 00:00:00';
 
 SELECT referralRequestId FROM referralTransitionEvents
-WHERE action IN ('approve', 'pass')
+WHERE action IN ('approve', 'review', 'pass')
   AND createdAt >= '2026-09-06 00:00:00'
   AND createdAt <= '2026-12-05 00:00:00';
 ```
