@@ -27551,6 +27551,33 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-710 CEO review (D-515 stand-in, D-064 supply focus; D-086, D-018, D-434, D-153): shared/companyDemand.ts:81-85 countsAsDemand excludes admin role, suspended user and suspended canonical person (pinned by shared/companyDemand.test.ts:124-127); the admin corridor list does not: flowBaselineSource.loadRequests and getReferralFlowHealth's requests select exclude only the sandbox seeker, BaselineRequestRow/CoverageGapRequest carry no eligibility fields, buildFlowBaseline counts every pending unassigned non-operator request into waitingByDomain and computeCoverageGaps reports them as gaps. Fixture on main 7f0023dd5: an admin or suspended seeker pending request gives countDemandPeople 0 / toPublicDemand none, while buildFlowBaseline returns demand [{companyDomain:acme.com,waitingAsks:1,oldestWaitingDays:2,verifiedReferrers:0}]. Share one eligibility predicate; load role/suspension fields; exclude ineligible requests from waitingByDomain and computeCoverageGaps; keep weekly asks/outcomes/uncovered, funnel and sandbox exclusion. Red-first server/flowBaseline.test.ts and server/flowHealth.test.ts. Shares server/db.ts with open agent rows. No schema, migration, API shape, copy, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-copy-auto-send.md",
+      "syncedTo": "D-711",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-copy-auto-send",
+      "title": "Agent pages still promise the assistant never sends on its own and that the person approves every send while opt-in auto-send is live: make the agent copy truthful about auto-send and the live grant REST surface (D-153, D-444)",
+      "lane": "agent-copy-auto-send",
+      "branch": "agent/queue/agent-copy-auto-send",
+      "owns": [
+        "client/src/pages/goal/agents/GoalAgents.tsx",
+        "client/src/pages/goal/developers/GoalDevelopers.tsx",
+        "client/src/pages/goal/assistants/ConnectionPanels.tsx",
+        "client/src/pages/goal/assistants/GoalConnectAssistant.tsx",
+        "client/src/pages/goal/assistants/GoalAssistants.tsx",
+        "client/src/pages/seekerAgents.test.tsx",
+        "client/src/pages/goal/developers/developersGoal.test.tsx",
+        "client/src/pages/goal/assistants/retirement.behavior.test.tsx",
+        "client/src/pages/goal/assistants/retirement.test.tsx",
+        "docs/plans/AGENT-copy-auto-send.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-711 CEO review (D-153, D-444, D-443, D-434, D-085): live web/API 2f889486a renders on signed-out /agents \"It never sends on its own and never buys referrals or plans\", on /developers \"You approve every send\", \"Every ask it drafts waits for your approval\", \"You approve every ask before it is sent\" and \"each referral is sent only after you approve it\", and on /assistants \"You stay in control of every referral\" with the signed-in panel \"Always ask before a referral is sent\"; GoalConnectAssistant.tsx:21 labels the send scope \"Send a referral — only after you approve each one\". Yet wrangler.jsonc:87-89 has SKIPPIE_AGENT_ENABLED=true, SKIPPIE_AGENT_USER_IDS=all and SKIPPIE_AGENT_AUTOSEND_ENABLED=true, src/worker.ts:29 forwards it, server/seekerAgentRoutes.ts:1314 executes an auto-send grant's send without a tap, and GoalAgents.tsx:155-166 offers \"Turn on auto-send\" with \"Your assistant will send referral requests without asking you each time, within this grant's limits\". GoalDevelopers.tsx:20-24,42,44,77 also understate the live grant REST surface (llms.txt:67 lists send-request, withdraw, progress, reconfirm, confirm-referred, job alerts, interests). Update GoalAgents.tsx, GoalDevelopers.tsx, ConnectionPanels.tsx, GoalConnectAssistant.tsx and (only if needed) GoalAssistants.tsx; update the pinned tests seekerAgents.test.tsx:97-98,165, developersGoal.test.tsx:98, retirement.behavior.test.tsx:75-76,206 and retirement.test.tsx red-first and assert the old universal claims are gone. No behaviour, route, API, switch, schema, migration, env, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
