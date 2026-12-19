@@ -77,12 +77,13 @@ const PROVINCE_CODES: Readonly<Record<string, Readonly<Record<string, string>>>>
     "Tasmania": "TAS", "Australian Capital Territory": "ACT", "Northern Territory": "NT" },
 };
 // The everyday names job boards write for a country whose gazetteer name differs ("London, UK", "Seoul, Korea").
-const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
+// D-793: shared with the location typeahead (`server/locationSearch.ts`), so both resolve the same names.
+export const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
   GB: ["UK", "Great Britain"], KR: ["Korea", "Republic of Korea"], AE: ["UAE"], CZ: ["Czech Republic"],
   US: ["United States of America"], TR: ["Türkiye"],
 };
 /** Names a place also answers to: a region's postal code, a country's everyday name or name without "The". */
-function extraNames(place: Place): readonly string[] {
+export function extraNames(place: Place): readonly string[] {
   if (place.kind === "country") {
     return [...(/^the\s+/i.test(place.name) ? [place.name.replace(/^the\s+/i, "")] : []), ...(COUNTRY_NAMES[place.countryCode] ?? [])];
   }
