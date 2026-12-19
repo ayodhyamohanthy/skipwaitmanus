@@ -67,6 +67,24 @@ const fixture = () => ({
     city(1835848, "Seoul", "Seoul", "KR", "KR.11"),
     region(6269131, "England", "GB.ENG", "GB"),
     city(2643743, "London", "London", "GB", "GB.ENG"),
+    // JOBS-1930-location-state-codes: country ISO aliases and same-named cities that collide with USPS state codes.
+    country(2660541, "Gabon", "GA", 2_300_000),
+    country(587116, "Azerbaijan", "AZ", 10_000_000),
+    country(2361809, "Burkina Faso", "BF", 21_000_000),
+    country(2300660, "Ghana", "GH", 31_000_000),
+    country(2921044, "Germany", "DE", 83_000_000),
+    region(6254927, "Pennsylvania", "US.PA", "US"),
+    region(5551752, "Arizona", "US.AZ", "US"),
+    region(4142224, "Delaware", "US.DE", "US"),
+    region(4155751, "Florida", "US.FL", "US"),
+    region(4921868, "Indiana", "US.IN", "US"),
+    region(1006, "District of Columbia", "US.DC", "US"),
+    region(2356765, "Boucle du Mouhoun", "BF.01", "BF"),
+    region(2294206, "Upper West", "GH.11", "GH"),
+    city(5197079, "Lancaster", "Lancaster", "US", "US.PA"),
+    city(4140963, "Washington", "Washington", "US", "US.DC"),
+    city(2356766, "Pa", "Pa", "BF", "BF.01"),
+    city(2294207, "Wa", "Wa", "GH", "GH.11"),
   ],
 });
 
@@ -172,8 +190,8 @@ describe("job place resolution", () => {
     expect(places.resolve(["Amsterdam, Netherlands"]).placeIds).toContain(2759794);
     expect(places.resolve(["Netherlands"]).placeIds).toEqual([2750405]);
     expect(places.matcher("Austin, Texas, United States")(["Austin, TX"])).toBe(true);
-    // A code qualifies a named place; on its own it stays what it was.
-    expect(places.resolve(["TX"]).placeIds).toEqual([]);
+    // JOBS-1930-location-state-codes: a bare USPS state code resolves to its US state (D-628).
+    expect(places.resolve(["TX"]).placeIds).toEqual(expect.arrayContaining([1002, 6252001]));
     expect(places.resolve(["Vancouver"]).placeIds).toEqual([]);
   });
 
@@ -257,5 +275,69 @@ describe("job place resolution", () => {
     expect(places.matcher("France")(["Paris, France"])).toBe(true);
     expect(places.resolve([])).toEqual({ placeIds: [], remote: false });
     expect(places.matcher("")([])).toBe(false);
+  });
+});
+
+// JOBS-1930-location-state-codes (D-628): a bare USPS state code is a US state, never a country ISO alias
+// or a same-named foreign city; full names and qualified cities keep their meaning.
+describe("US state codes (JOBS-1930-location-state-codes, D-628)", () => {
+  it("labels bare state codes with their US state, ahead of country aliases and same-named cities", () => {
+    const places = resolver();
+    expect(places.option("GA")).toEqual({ label: "Georgia, United States", kind: "place", name: "georgia", city: false });
+    expect(places.option("AZ")?.label).toBe("Arizona, United States");
+    expect(places.option("PA")?.label).toBe("Pennsylvania, United States");
+    expect(places.option("WA")?.label).toBe("Washington, United States");
+    expect(places.option("CA")?.label).toBe("California, United States");
+    expect(places.option("DE")?.label).toBe("Delaware, United States");
+    expect(places.option("IN")?.label).toBe("Indiana, United States");
+    expect(places.option("TX")?.label).toBe("Texas, United States");
+    expect(places.option("ga")?.label).toBe("Georgia, United States");
+    expect(places.option("San Francisco Bay Area, CA")?.label).toBe("California, United States");
+    expect(places.resolve(["GA"]).placeIds).toEqual(expect.arrayContaining([1003, 6252001]));
+    expect(places.resolve(["GA"]).placeIds).not.toContain(614540);
+    expect(places.resolve(["San Francisco Bay Area, CA"]).placeIds).toEqual(expect.arrayContaining([1004, 6252001]));
+    expect(places.resolve(["San Francisco Bay Area, CA"]).placeIds).not.toContain(6251999);
+  });
+
+  it("keeps full names, qualified cities and genuine country jobs unchanged", () => {
+    const places = resolver();
+    expect(places.resolve(["Georgia"]).placeIds).toEqual([]);
+    expect(places.matcher("Georgia")(["Atlanta, USA"])).toBe(false);
+    expect(places.resolve(["Georgia, United States"]).placeIds).toContain(1003);
+    expect(places.resolve(["Germany"]).placeIds).toEqual([2921044]);
+    expect(places.resolve(["India"]).placeIds).toEqual([1269750]);
+    expect(places.resolve(["Canada"]).placeIds).toEqual([6251999]);
+    expect(places.resolve(["Lancaster, PA"]).placeIds).toContain(5197079);
+    expect(places.option("Lancaster, PA")?.label).toBe("Lancaster, Pennsylvania, United States");
+    expect(places.resolve(["Atlanta, GA"]).placeIds).toContain(4180439);
+    expect(places.resolve(["Pa, Boucle du Mouhoun, Burkina Faso"]).placeIds).toContain(2356766);
+    expect(places.resolve(["Wa, Upper West, Ghana"]).placeIds).toContain(2294207);
+    expect(places.matcher("Gabon")(["Libreville, Gabon"])).toBe(true);
+    expect(places.matcher("Azerbaijan")(["Baku, Azerbaijan"])).toBe(true);
+    expect(places.matcher("Canada")(["Toronto, Canada"])).toBe(true);
+  });
+
+  it("matches state-code jobs under the state label and stops foreign countries returning them", () => {
+    const places = resolver();
+    const samsara = ["AZ", "FL", "GA", "PA", "TX"];
+    expect(places.matcher("Georgia, United States")(samsara)).toBe(true);
+    expect(places.matcher("Pennsylvania, United States")(samsara)).toBe(true);
+    expect(places.matcher("Arizona, United States")(samsara)).toBe(true);
+    expect(places.matcher("Texas, United States")(samsara)).toBe(true);
+    expect(places.matcher("Georgia, United States")(["Fulton County, GA"])).toBe(true);
+    expect(places.matcher("California, United States")(["San Francisco Bay Area, CA"])).toBe(true);
+    expect(places.matcher("Washington, United States")(["WA"])).toBe(true);
+    expect(places.matcher("Gabon")(samsara)).toBe(false);
+    expect(places.matcher("Azerbaijan")(samsara)).toBe(false);
+    expect(places.matcher("Pa, Boucle du Mouhoun, Burkina Faso")(samsara)).toBe(false);
+    expect(places.matcher("Wa, Upper West, Ghana")(["WA"])).toBe(false);
+    expect(places.matcher("Canada")(["San Francisco Bay Area, CA"])).toBe(false);
+  });
+
+  it("compiles a qualified state name to its region even when US cities share the name", () => {
+    const places = resolver();
+    expect(places.compile("Washington, United States").placeIds).toEqual([2007]);
+    expect(places.compile("Georgia, United States").placeIds).toEqual([1003]);
+    expect(places.compile("Georgia").placeIds).toEqual([]);
   });
 });
