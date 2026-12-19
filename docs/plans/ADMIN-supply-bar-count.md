@@ -105,3 +105,4 @@ so the build PR carries the D-528 `Gauge:`/`Agent:` lines with evidence and 1280
 ## Status
 
 - ADMIN-supply-bar-count: registered — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 9761 — 2026-12-19 — CEO review (D-729); build, tests and admin readback pending.
+- ADMIN-supply-bar-count: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 0e05 — 2026-12-19 — branch agent/queue/admin-supply-bar-count
