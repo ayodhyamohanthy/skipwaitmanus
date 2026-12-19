@@ -27835,6 +27835,58 @@
       ],
       "note": "Red main: e2e journeys migration gate fails at deploy migrations run 1 with 0175_ask_reconfirm_email_outbox.sql ERROR 3141 at line 197, because PR #3505 added the askReconfirmEmailOutbox Drizzle model and the e2e base schema built from the base revision pushes that table with the wrong shape, so 0175 strict preflight refuses. PR #3521 and main CI runs 50446722468 (88c7d146c) and 50445894171 (5e4af62b4) all fail this way. Add askReconfirmEmailOutbox to DEPLOY_OWNED_TABLES (scripts/e2e-server.mjs) so the base drops it and 0175 creates it itself, with the completeness pin in scripts/e2eServerBase.test.ts and the drop-order pin in scripts/migrationGateCleanup.test.ts. Registered like FIX-red-main-0162/0174 because the D-166 queue gate refuses an unregistered branch; no owner-direct label or bypass.",
       "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REVERIFY-enforce-release.md",
+      "syncedTo": "D-724",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "REVERIFY-enforce-release",
+      "title": "Release the work-email stale-routing stop: align REVERIFY_ENFORCE to D-494's 30-day window and bounce staleness, prove it, then flip it on",
+      "lane": "reverify-enforce-release",
+      "branch": "agent/queue/reverify-enforce-release",
+      "owns": [
+        "wrangler.jsonc",
+        "shared/reverify.ts",
+        "server/db.ts",
+        "server/workEmailReverifySweep.ts",
+        "server/workEmailReverify.test.ts",
+        "shared/flowBaseline.ts",
+        "shared/flowBaseline.test.ts",
+        "server/companyDirectory.ts",
+        "server/configContract.test.ts",
+        "docs/plans/REVERIFY-enforce-release.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-724 CEO review (D-481, D-494, D-030, D-408, D-064, D-153, D-434, D-085): wrangler.jsonc:92 sets REVERIFY_ENFORCE=false despite PR #2959 merging d407ea632 (FIRSTVISIT-reverify-enforce) and its row counting done; server/db.ts:6196 reads it and referrerReverifyCurrent (:6202-6211) returns true for all while off; no release row exists because FINAL-open-all §5/§5.2 recount only *_ENABLED=false constants, missing this env string. The built routing stop uses REVERIFY_DAYS=90 (shared/reverify.ts:2) and checks only workEmailVerifiedAt (not workEmailBouncedAt), while D-494 (owner, 9 Dec) sets 30 days with the live day-25 confirm (PASSWORD_EVERYONE_ENABLED=true, workEmailReverifySweep.ts:84-88) and says nothing is routed to them past 30 days and a bounce is stale at once; routing calls referrerReverifyCurrent at db.ts:2498,2820,3076,3353,3998,4200,4281,4396 and coverage predicates in shared/flowBaseline.ts / server/companyDirectory.ts ignore staleness. Align shared/reverify.ts to 30 days, treat workEmailBouncedAt as stale, use the same freshness predicate in coverage, flip wrangler.jsonc REVERIFY_ENFORCE to true (.env.example stays false; false is the rollback) after focused tests, composed real-MySQL/sandbox proof of stale -> notice -> confirm -> routed, 1280/390 captures, config-contract pin, FINAL-open-all §5 and exact-head CI, then live readback and 24h Sentry watch. Shared db.ts/wrangler.jsonc rows already open: build ahead, merge at landing. No schema, migration, route, API shape, env key, dependency, price, money, login method, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-share-link.md",
+      "syncedTo": "D-725",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-share-link",
+      "title": "An agent acting for a seeker cannot preview, create, read or revoke the share link for a waiting request: the share-link routes are session-only and the agent API has no share-link route (D-443)",
+      "lane": "agent-act-share-link",
+      "branch": "agent/queue/agent-act-share-link",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-share-link.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-725 CEO review (D-443, D-427, D-507, D-178, D-141, D-434, D-085): live API cf8a46954 with a well-formed unknown swa_ key answers 401 This agent key is not valid on GET /api/agent/v1/requests, 401 sign_in_required on GET /api/company-referrals/1/share-link/preview, GET /api/company-referrals/1/share-link, POST /api/company-referrals/1/share-link and POST /api/company-referrals/1/share-link/revoke (with Origin https://skipwait.me), and 404 Not found on GET/POST /api/agent/v1/requests/1/share-link and POST /api/agent/v1/requests/1/share-link/revoke. shared/requestSharing.ts:4 has REQUEST_SHARING_ENABLED = true, :87-97 the strict create input (operationId, publicationDigest) and response (created with url/expiresAt, or already_created), :99-105 owner metadata, :106-107 strict empty revoke input and { revoked }, :117-125 the closed error union including weekly_link_cap with nextSlotAt. server/requestShareRoutes.ts:143,158,173,205 are session-only (signedInUserId at :127-141), :72-86 the early gate, :104-114 the error mapping with Retry-After. server/requestShareStore.ts:197,206,276,311 are preview, create, metadata and revoke taking { userId, requestId }. Add GET /api/agent/v1/requests/:requestId/share-link/preview, GET /api/agent/v1/requests/:requestId/share-link, POST /api/agent/v1/requests/:requestId/share-link and POST /api/agent/v1/requests/:requestId/share-link/revoke behind the existing agent switch, agentGuard and REQUEST_SHARING_ENABLED; preview/metadata for any live grant, create/revoke need the send scope (403 AGENT_ERROR.shareLinkScope); call the same requestShareStore methods with userId: grant.userId through new optional deps in server/seekerAgentDeps.ts; map RequestShareStoreError to its own status and closed body (weekly_link_cap 429 with Retry-After), 400 malformed input, 404 missing/foreign, 503 unavailable; one audit event per call naming only the request id; list the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
