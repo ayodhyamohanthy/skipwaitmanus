@@ -159,7 +159,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
   // A degraded discovery or unavailable catalog says nothing about whether the query matches.
   const noMatch = data.companies.length === 0 && data.discovered.length === 0 && data.jobs.length === 0 && data.jobLink === null && data.discoveryState !== "degraded" && data.catalogState === "ok";
   return {
-    status: "ready", query, location, rankedLocation: data.locationResult?.location, rankedQuery: data.locationResult?.query, remoteJobs: Boolean(data.kind === "job-title" && isRemoteJobsQuery(query) && data.locationResult), kind: data.kind, suggestions: data.companies, discovered: data.discovered,
+    status: "ready", query, location, rankedLocation: data.locationResult?.location, rankedQuery: data.splitQuery ?? data.locationResult?.query, remoteJobs: Boolean(data.kind === "job-title" && isRemoteJobsQuery(query) && data.locationResult), kind: data.kind, suggestions: data.companies, discovered: data.discovered,
     discoveryState: data.discoveryState, jobLink: data.jobLink, jobs: data.jobs, catalogState: data.catalogState,
     updatedAt: data.updatedAt,
     correctedQuery: data.correctedQuery ?? null, didYouMean: data.suggestions ?? [], noMatch, retry,
