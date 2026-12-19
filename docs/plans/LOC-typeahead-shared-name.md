@@ -6,7 +6,7 @@
 | Lane / branch | `loc-typeahead-shared-name` / `agent/queue/loc-typeahead-shared-name` |
 | Depends on | none (completes the D-762 bare-name promise for shared names; D-756/D-762 are done) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-756, D-762, D-464, D-441) |
-| Checked | main `c4fc4ce79` (live API `106450a5e`, 20 Dec 2026), D-776 |
+| Checked | main `187afcc59` (live API `106450a5e`, 20 Dec 2026), D-778 |
 
 ## Why
 
@@ -33,7 +33,7 @@ The full suggestion lists keep the region later (`Ontario, Canada` third; `Georg
 fourth; `Washington, United States` tenth), so a seeker who picks the first suggestion gets a
 near-empty list.
 
-Source on main `c4fc4ce79`:
+Source on main `187afcc59`:
 
 - `server/locationSearch.ts:26-50` — D-762's bare suggestion: `bareName` is the first exact match
   whose canonical name equals the folded query, so for Ontario and Washington it picks the city and
@@ -127,4 +127,4 @@ change.
 
 ## Status
 
-- LOC-typeahead-shared-name: todo — registered by CEO review (D-776), 2026-12-20.
+- LOC-typeahead-shared-name: todo — registered by CEO review (D-778), 2026-12-20.
