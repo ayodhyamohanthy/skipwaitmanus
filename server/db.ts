@@ -4620,22 +4620,37 @@ export async function getCreditLedgerAudit(limit = 200) {
   return {checkedWallets:wallets.length,mismatches:findings.mismatches,integrity,readOnly:true};
 }
 
-/** D-065: the daily money check reads every wallet in id order, not the 200-latest admin page. Same bucket rules as getCreditLedgerAudit. */
+/**
+ * D-393 (a) / D-065 / D-707: the reviewer demo accounts are left out of the daily check. QA and the
+ * reviewer drive the demo seeker all day, and its sandbox top-up sets the free bucket back to the
+ * allowance while writing only the difference to the ledger, so that one bucket can drift by design.
+ * The account holds no payment and no customer money, and reporting the same drift every morning
+ * buries real findings; the admin page (getCreditLedgerAudit) still shows it.
+ */
+async function sandboxWalletUserIds(db: LedgerAuditDb): Promise<Set<number>> {
+  const rows=await db.select({id:users.id}).from(users).where(inArray(users.email,[SANDBOX_SEEKER_EMAIL,SANDBOX_REFERRER_EMAIL]));
+  return new Set(rows.map(row=>row.id));
+}
+
+/** D-065: the daily money check reads every wallet in id order, not the 200-latest admin page. Same bucket rules as getCreditLedgerAudit, minus the reviewer demo accounts. */
 export async function getFullCreditLedgerAudit(batch = 200) {
-  const db=await getDb();if(!db)return {mismatches:[] as Array<Record<string,unknown>>,integrity:[] as Array<Record<string,unknown>>,checkedWallets:0};
+  const db=await getDb();if(!db)return {mismatches:[] as Array<Record<string,unknown>>,integrity:[] as Array<Record<string,unknown>>,checkedWallets:0,skippedSandboxWallets:0};
   const size=Math.max(1,Math.min(batch,500));
-  let afterId=0;let checkedWallets=0;
+  let afterId=0;let checkedWallets=0;let skippedSandboxWallets=0;
   const mismatches:Array<Record<string,unknown>>=[];const integrity:Array<Record<string,unknown>>=[];
+  const sandboxIds=await sandboxWalletUserIds(db);
   for(;;){
     const wallets=await db.select().from(tokenBalances).where(gt(tokenBalances.id,afterId)).orderBy(asc(tokenBalances.id)).limit(size);
     if(wallets.length===0)break;
-    const part=await auditLedgerWallets(db,wallets);
+    const auditable=wallets.filter(wallet=>!sandboxIds.has(wallet.userId));
+    skippedSandboxWallets+=wallets.length-auditable.length;
+    const part=await auditLedgerWallets(db,auditable);
     mismatches.push(...part.mismatches);integrity.push(...part.integrity);
-    checkedWallets+=wallets.length;afterId=wallets[wallets.length-1]!.id;
+    checkedWallets+=auditable.length;afterId=wallets[wallets.length-1]!.id;
     if(wallets.length<size)break;
   }
   integrity.push(...(await auditOrphanLedgerDebits(db)));
-  return {checkedWallets,mismatches,integrity,readOnly:true};
+  return {checkedWallets,skippedSandboxWallets,mismatches,integrity,readOnly:true};
 }
 
 export async function claimCompanyReferralRequest(userId: number, requestId: number) {
