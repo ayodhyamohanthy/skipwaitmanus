@@ -28926,6 +28926,8 @@
         "client/src/pages/explore/universalSearch.ts",
         "client/src/pages/explore/universalSearch.test.tsx",
         "client/src/pages/explore.test.tsx",
+        "client/src/pages/explore/companySearch.test.tsx",
+        "design/goal-ui/captures/search-company-careers-query/",
         "docs/plans/SEARCH-company-careers-query.md",
         "docs/plans/assignments.json"
       ],
