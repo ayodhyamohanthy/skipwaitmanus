@@ -1,11 +1,11 @@
-# JOBS-freshness-watchdog-condition: the jobs-freshness watchdog email names which condition fired (D-783)
+# JOBS-freshness-watchdog-condition: the jobs-freshness watchdog email names which condition fired (D-784)
 
 | Field | Value |
 |---|---|
 | Task / tier | `JOBS-freshness-watchdog-condition` / Tier 3 |
 | Lane / branch | `watchdog-say-which-condition` / `agent/owner/watchdog-say-which-condition` (the merged PR #3660 branch was `watchdog-say-which-condition`) |
 | Status | done — merged as dd9d40ad5 (PR #3660, 19 Dec 2026 16:00 UTC) |
-| Checked | main `a74ec94f7`, D-783 |
+| Checked | main `a74ec94f7`, D-784 |
 
 ## Why
 
@@ -36,5 +36,5 @@ Already merged — no new build; this row is the audit trail for the merged chan
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-783 (Claude Code · 8972) under D-166/D-199/D-200;
+- 20 Dec 2026: registered by CEO review D-784 (Claude Code · 8972) under D-166/D-199/D-200;
   the change already merged as PR #3660 (dd9d40ad5); docs-only carrier.

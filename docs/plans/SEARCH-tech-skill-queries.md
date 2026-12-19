@@ -187,4 +187,4 @@ legal or ranking-order change; only the false matches leave.
 
 ## Status
 
-- SEARCH-tech-skill-queries: todo — registered by CEO review (D-775), 2026-12-20.
+- SEARCH-tech-skill-queries: done — a3f878e0d — DeepSeek V4.1 Flash · 6bea — 2026-12-20 — branch agent/queue/search-tech-skill-queries. Technical skill families (C++/CPP/cplusplus, C#/CSharp, .NET/DotNet/ASP.NET/ASPNet, Node.js/NodeJS/Node JS, Next.js/React.js/Vue.js) stay whole tokens through `shared/jobTitleTerms.ts`, `server/jobTitleFulltext.ts`, `server/jobExplorerStore.ts` and `server/search.ts`; dotted skills fall back to the text answer and `/api/search` no longer lists false C/net companies; red-first tests in all five suites; focused 378/378 and related 613/613; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` green; full local vitest 25,759 passed/59 skipped with 10 failures in 8 unrelated files (2 rerun green in isolation); live readback after deploy follows.

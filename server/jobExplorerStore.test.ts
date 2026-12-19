@@ -953,6 +953,95 @@ describe("SEARCH-remote-prefix-query (D-772): a leading remote becomes the Remot
   });
 });
 
+describe("SEARCH-tech-skill-queries (D-775): technical skill terms stay whole tokens in /api/jobs results", () => {
+  const summaryFor = (q: string) => render(buildJobExplorerQueries(query({ q }), now).summary);
+  const pageFor = (q: string, sort?: "newest" | "relevant") => render(buildJobExplorerQueries(query({ q, ...(sort ? { sort } : {}) }), now).page);
+  const plansFor = (q: string) => buildJobExplorerQueries(query({ q }), now);
+  const everyStatement = (q: string) => {
+    const plan = plansFor(q);
+    return [plan.summary, plan.locations, plan.companies, plan.industries, plan.facetUnion, plan.page].map(statement => render(statement));
+  };
+
+  it("C++ matches only C++/CPP/cplusplus titles, never the old single-letter scan", () => {
+    const summary = summaryFor("C++");
+    expect(summary.sql).not.toContain("MATCH(j.title)");
+    expect(summary.sql).toContain("j.title LIKE ?");
+    for (const other of ["j.snippet LIKE ?", "c.name LIKE ?", "j.locations LIKE ?", "LOWER(c.name) LIKE ?"]) {
+      expect(summary.sql).not.toContain(other);
+    }
+    expect(summary.params).toEqual(expect.arrayContaining(["%c++%", "%cpp%", "%cplusplus%"]));
+    expect(summary.params).not.toContain("%c%");
+  });
+
+  it("C# matches only C#/CSharp titles, never the old single-letter scan", () => {
+    const summary = summaryFor("C#");
+    expect(summary.sql).not.toContain("MATCH(j.title)");
+    expect(summary.params).toEqual(expect.arrayContaining(["%c#%", "%csharp%"]));
+    expect(summary.params).not.toContain("%c%");
+  });
+
+  it(".NET matches only .NET/DotNet/ASP.NET/ASPNet titles, never Network or net*", () => {
+    const summary = summaryFor(".NET");
+    expect(summary.sql).not.toContain("MATCH(j.title)");
+    expect(summary.params).toEqual(expect.arrayContaining(["%.net%", "%dotnet%", "%asp.net%", "%aspnet%"]));
+    expect(summary.params).not.toContain("%net%");
+  });
+
+  it.each([
+    ["C++ developer", ["%c++%", "%cpp%", "%cplusplus%", "%developer%", "%engineer%", "%dev%"]],
+    ["C# developer", ["%c#%", "%csharp%", "%developer%", "%engineer%", "%dev%"]],
+    [".NET developer", ["%.net%", "%dotnet%", "%asp.net%", "%aspnet%", "%developer%", "%engineer%", "%dev%"]],
+    ["Node.js developer", ["%node.js%", "%nodejs%", "%node js%", "%developer%", "%engineer%", "%dev%"]],
+  ])("%s keeps every skill and role term AND-ed", (q, expected) => {
+    const summary = summaryFor(q);
+    expect(summary.sql).not.toContain("MATCH(j.title)");
+    expect(summary.params).toEqual(expect.arrayContaining(expected));
+    expect(summary.sql).toContain(" AND ");
+    expect(summary.sql).not.toContain("j.snippet LIKE ?");
+  });
+
+  it("a skill query matches only its real spellings in every count, facet and page read", () => {
+    for (const statement of everyStatement("C++")) {
+      expect(statement.sql).not.toContain("MATCH(j.title)");
+      expect(statement.sql).toContain("j.title LIKE ?");
+      expect(statement.params).toContain("%c++%");
+      expect(statement.params).not.toContain("%c%");
+    }
+    const newest = pageFor("C++", "newest");
+    const relevant = pageFor("C++", "relevant");
+    for (const page of [newest, relevant]) {
+      expect(page.sql).not.toContain("MATCH(j.title)");
+      expect(page.params).toContain("%c++%");
+      expect(page.params).not.toContain("%c%");
+    }
+    // The relevant order ranks the exact skill title, its prefix and drivers first, never a broad LIKE '%c%'.
+    expect(relevant.sql).toContain("(j.title LIKE ?) DESC");
+    expect(relevant.sql).not.toContain("LOWER(c.name) LIKE ?");
+  });
+
+  it("nodejs and Node.js match the same reviewed spellings", () => {
+    for (const q of ["Node.js", "nodejs", "Node JS"]) {
+      const summary = summaryFor(q);
+      expect(summary.params).toEqual(expect.arrayContaining(["%node.js%", "%nodejs%", "%node js%"]));
+      expect(summary.params).not.toContain("%node%");
+      expect(summary.sql).not.toContain("MATCH(j.title)");
+    }
+  });
+
+  it("leaves a plain one-letter query and existing short-term queries unchanged", () => {
+    const single = summaryFor("c");
+    expect(single.sql).toContain("j.title LIKE ?");
+    expect(single.sql).toContain("j.snippet LIKE ?");
+    expect(single.sql).toContain("c.name LIKE ?");
+    expect(single.sql).toContain("j.locations LIKE ?");
+    expect(single.params).toContain("%c%");
+
+    const short = summaryFor("sr frontend developer");
+    expect(short.sql).not.toContain("MATCH(j.title)");
+    expect(short.params).toEqual(expect.arrayContaining(["%frontend%", "%front-end%", "%engineer%", "%developer%"]));
+  });
+});
+
 describe("D-770 inline place split", () => {
   it("splits a trailing place from q when no location is set and returns the split fields", async () => {
     const test = fixture({ total: 3, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
