@@ -29180,7 +29180,7 @@
       "tier": 2,
       "lane": "search-tech-skill-queries",
       "branch": "agent/queue/search-tech-skill-queries",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-775",
       "dependsOn": [],
       "owns": [
