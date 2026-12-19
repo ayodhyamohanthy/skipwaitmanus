@@ -217,6 +217,40 @@ function emptyTabCopy(tab: Exclude<OpenReferralTab, "Interested in you">): { tit
   return { title: "Nothing closed yet.", body: "Referred, declined, withdrawn and closed requests appear here." };
 }
 
+/**
+ * GROUP-candidate-ui (D-413 §6.10, D-475): the candidate's approval entry. It appears only when the
+ * Group Plan API is on (404 while off) and a buyer proposal is waiting for this candidate's decision;
+ * the permissions page owns the exact request, document and current-cost approval.
+ */
+function GroupProposalEntry() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const query = useQuery({
+    queryKey: ["group-candidate-proposals"],
+    enabled: isLoaded && isSignedIn,
+    retry: false,
+    queryFn: async () => {
+      const response = await fetch("/api/group-plans/proposals", { credentials: "include" });
+      if (response.status === 404) return [] as { id: string; state: string; expiresAt: string }[];
+      if (!response.ok) throw new Error("unavailable");
+      const payload = await response.json().catch(() => ({})) as { proposals?: { id: string; state: string; expiresAt: string }[] };
+      return Array.isArray(payload.proposals) ? payload.proposals : [];
+    },
+  });
+  const waiting = (query.data ?? []).filter(proposal => proposal.state === "proposed" && Date.now() < Date.parse(proposal.expiresAt));
+  if (waiting.length === 0) return null;
+  return (
+    <section aria-labelledby="group-proposals-entry" className="mx-4 mt-4 border border-g-hairline p-4 gdesk:mx-5">
+      <h2 id="group-proposals-entry" className="text-g-label text-g-ink">Group Plan proposals waiting for you</h2>
+      <p className="mt-1 text-g-meta text-g-ink-2">
+        {waiting.length === 1 ? "1 buyer proposal needs your decision." : `${waiting.length} buyer proposals need your decision.`} Nothing is sent or charged until you approve.
+      </p>
+      <GoalButton variant="outline" size="sm" className="mt-3" asChild>
+        <Link href="/groups/permissions">Review proposals</Link>
+      </GoalButton>
+    </section>
+  );
+}
+
 export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnabled: boolean }) {
   const [, go] = useLocation();
   const { isLoaded, isSignedIn, userId, getToken, openSignIn } = useAuth();
@@ -407,6 +441,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   return shell(
     <main data-skipwait-screen="my-requests" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
       <PageHeading slots={slots} loading={false} failed={Boolean(loadError)} onReload={() => { void requestsQuery.refetch(); }} />
+      {ready ? <GroupProposalEntry /> : null}
       {body}
       <TrustScoreCard role="seeker" />
     </main>,

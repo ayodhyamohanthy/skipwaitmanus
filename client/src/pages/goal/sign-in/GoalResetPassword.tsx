@@ -1,7 +1,6 @@
-// Goal /reset-password (D-048-p3-signin, packet section 6 step 4). The same
-// three server routes as the kit page: GET /api/auth/password/reset/verify to
-// check the link, POST /api/auth/password/reset/confirm to finish, and the
-// server's three password rules. The token is read once from the address bar,
+// Goal /reset-password (D-048-p3-signin, packet section 6 step 4).
+// A token opens the form; POST /api/auth/password/reset/confirm validates it
+// and applies the server's rules. The token is read once from the address bar,
 // kept in memory and never rendered, logged or put in a link (section 4 rule
 // 10). The done panel says only what the server did: the confirm route signs
 // other sessions out and grants none, so this page never says "You're signed
@@ -66,15 +65,8 @@ function OrdinaryResetPassword() {
   const [busy, setBusy] = useState(false);
 
   const checkLink = useCallback(async (signal: { active: boolean }) => {
-    setLinkState("checking");
-    try {
-      const response = await fetch(`/api/auth/password/reset/verify?token=${encodeURIComponent(token)}`, { credentials: "include" });
-      const payload: unknown = await response.json().catch(() => ({}));
-      const valid = response.ok && Boolean(payload && typeof payload === "object" && (payload as { valid?: unknown }).valid === true);
-      if (signal.active) setLinkState(valid ? "valid" : "invalid");
-    } catch {
-      if (signal.active) setLinkState("unreachable");
-    }
+    // The confirmation endpoint validates the token; do not preflight a retired URL.
+    if (signal.active && token) setLinkState("valid");
   }, [token]);
 
   useEffect(() => {
