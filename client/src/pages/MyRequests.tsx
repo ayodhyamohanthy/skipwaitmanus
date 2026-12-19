@@ -219,14 +219,17 @@ function emptyTabCopy(tab: Exclude<OpenReferralTab, "Interested in you">): { tit
 
 /**
  * GROUP-candidate-ui (D-413 §6.10, D-475): the candidate's approval entry. It appears only when the
- * Group Plan API is on (404 while off) and a buyer proposal is waiting for this candidate's decision;
- * the permissions page owns the exact request, document and current-cost approval.
+ * Group Plan is on (VITE_GROUP_PLAN, the same client switch as the /groups pages and the account menu;
+ * the API answers 404 while off, so the request is never sent while the switch is off) and a buyer
+ * proposal is waiting for this candidate's decision; the permissions page owns the exact request,
+ * document and current-cost approval.
  */
 function GroupProposalEntry() {
   const { isLoaded, isSignedIn } = useAuth();
+  const groupPlanEnabled = import.meta.env.VITE_GROUP_PLAN === "true";
   const query = useQuery({
     queryKey: ["group-candidate-proposals"],
-    enabled: isLoaded && isSignedIn,
+    enabled: groupPlanEnabled && isLoaded && isSignedIn,
     retry: false,
     queryFn: async () => {
       const response = await fetch("/api/group-plans/proposals", { credentials: "include" });
