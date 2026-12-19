@@ -1802,6 +1802,48 @@ describe("SEARCH-api-paging: opt-in offset, total and nextOffset on GET /api/sea
   });
 });
 
+describe("SEARCH-location-total: opt-in locationTotal on GET /api/search (D-788)", () => {
+  const local = job({ id: 101, title: "Engineer", locations: ["Bengaluru"], publishedAt: "2026-11-01T00:00:00.000Z" });
+  const elsewhere = job({ id: 102, title: "Engineer", locations: ["London"], publishedAt: "2026-11-30T00:00:00.000Z" });
+
+  it("offset=0 with loc and a page read returning localTotal answers total and locationTotal", async () => {
+    const searchJobsPage = vi.fn(async () => ({ jobs: [local, elsewhere], total: 11876, localTotal: 545 }));
+    const result = await runUniversalSearch("engineer", deps({ searchJobsPage }), undefined, "India", true, false, false, 0);
+    expect(result.total).toBe(11876);
+    expect(result.locationTotal).toBe(545);
+    expect(result.nextOffset).toBe(2);
+    expect(result.locationResult).toEqual({ location: "India", state: "matched" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("has no locationTotal without loc or without offset", async () => {
+    const searchJobsPage = vi.fn(async () => ({ jobs: [local, elsewhere], total: 11876, localTotal: 545 }));
+    const noLocation = await runUniversalSearch("engineer", deps({ searchJobsPage }), undefined, undefined, false, false, false, 0);
+    expect("locationTotal" in noLocation).toBe(false);
+    expect(noLocation.total).toBe(11876);
+    const plain = await runUniversalSearch("engineer", deps({ searchJobsPage }), undefined, "India", true);
+    expect("locationTotal" in plain).toBe(false);
+    expect("total" in plain).toBe(false);
+  });
+
+  it("refuses a locationTotal above total in the schema", () => {
+    const base = {
+      kind: "job-title" as const,
+      query: "engineer",
+      companies: [],
+      discovered: [],
+      jobLink: null,
+      jobs: [],
+      catalogState: "ok" as const,
+      total: 10,
+      nextOffset: null,
+    };
+    expect(searchResponseSchema.safeParse({ ...base, locationTotal: 10 }).success).toBe(true);
+    expect(searchResponseSchema.safeParse({ ...base, locationTotal: 11 }).success).toBe(false);
+    expect(searchResponseSchema.safeParse({ ...base, locationTotal: -1 }).success).toBe(false);
+  });
+});
+
 describe("D-755/D-452 (8): list-level freshness", () => {
   it("returns the catalog snapshot's newest source fetch time with the job hits and omits it when absent", async () => {
     const timed = await runUniversalSearch("product designer", deps({
