@@ -140,3 +140,4 @@ Owns: `server/search.ts`, `server/search.test.ts`, `server/jobExplorerStore.ts`,
 ## Status
 
 - 20 Dec 2026: registered by CEO review D-772 under D-200; docs-only carrier.
+- 20 Dec 2026: in progress — new-provider-18/deepseekv4.1-flash-1214 · e5f2 — 2026-12-20 — branch agent/queue/search-remote-prefix-query. Owns widened to add `design/goal-ui/captures/search-remote-prefix-query/` (the 1280/390 captures the ruling names); no other runtime change.
