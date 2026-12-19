@@ -14,9 +14,13 @@ D-173/D-180 make the user-facing object a **referral request** and forbid the no
 user-facing surfaces ("ask" stays an internal word; verbs such as "ask for a referral" stay).
 The completed sweeps left the noun "ask" on public pages that no open row covers:
 
-- `/sign-in` (live chunk `assets/SignIn-Cey3rX5s.js`): seeker sub "Sign in to send your ask -
-  or keep exploring first, no account needed." and referrer sub "You choose every ask."
-  (`client/src/pages/GoalSignIn.tsx:131,133`).
+- `/sign-in?passkeys=manage&intent=referrer` (the passkey management view with the referrer
+  intent, `GoalSignIn`; live chunk `assets/SignIn-Cey3rX5s.js`): referrer sub "You choose every
+  ask." (`client/src/pages/GoalSignIn.tsx:133`). The seeker sub "Sign in to send your ask - or
+  keep exploring first, no account needed." (`:131`) is in the same component but unreachable on
+  the live routes: `SignIn.tsx` renders `GoalSignIn` only for `passkeys=manage`, and the seeker
+  branch returns `PasskeyManagement`; the default `/sign-in` page (`GoalSignInPage`) has no noun
+  "ask". Both subs are fixed as copy.
 - `/guidelines` (live chunk `assets/Guidelines-BPF7QEmQ.js`): "Don't send identical asks in
   bulk or follow up more than once if there's no reply." (`client/src/pages/Guidelines.tsx:41`).
 - `/ask` (live chunk `assets/Ask-vR8iwj9v.js`): "The employee who posted this role sees your
@@ -79,6 +83,11 @@ covers these strings.
 
 ## Status
 
-- COPY-ask-words-public: in progress — new-provider-19/deepseekv4.1-flash-1214 · 2680 — 2026-12-20 — branch agent/queue/copy-ask-words-public
+- COPY-ask-words-public: built — new-provider-19/deepseekv4.1-flash-1214 · 2680 — 2026-12-20 — branch agent/queue/copy-ask-words-public — copy changed in GoalSignIn.tsx, Guidelines.tsx, Ask.tsx and useAskComposer.tsx; red-first pins in 6 test files; focused 101/101, pnpm check, token audit, migration lint, deploy triggers and pnpm build pass; full vitest 25,877 passed with 4 unrelated failures (3 known macOS script flakes + referrerStepUp load flake, passes alone); 8 synthetic 1280/390 captures in design/goal-ui/captures/copy-ask-words-public/; required CI and live readback follow the PR.
 - 20 Dec 2026: registered by CEO review D-791 (new-provider-19/deepseekv4.1-flash-1214 · 2680)
   under D-173, D-180, D-153, D-554, D-588, D-787, D-434, D-200, D-085.
+- 20 Dec 2026: build note — the live referrer sub renders on `/sign-in?passkeys=manage&intent=referrer`
+  (`SignIn.tsx` renders `GoalSignIn` only for `passkeys=manage`; the seeker branch returns
+  `PasskeyManagement`, so the seeker sub is dead copy; the default `/sign-in` renders
+  `GoalSignInPage`, which has no noun "ask"). The captures use `/sign-in` (default) and
+  `/sign-in?passkeys=manage&intent=referrer`; the seeker sub is pinned by `GoalSignIn.test.tsx`.
