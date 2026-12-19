@@ -71,4 +71,4 @@ identity, privacy, legal, matching or ranking change; no new dependency, switch 
 
 ## Status
 
-- ASK-evidence-signed-out: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 9761 — 2026-12-19 — branch agent/queue/ask-evidence-signed-out
+- ASK-evidence-signed-out: done — 38dfa5aa2 — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 9761 — 2026-12-19 — branch agent/queue/ask-evidence-signed-out — `useAskComposer` evidence state is `"signed-out"` once auth is loaded and signed out; `EvidenceChoices` shows "Sign in to add verified past employers and share them with a request." with a Sign in button that saves the ask prefill and uses the existing seeker sign-in handoff, never the loading spinner or the signed-in empty copy; AI consent stays. Red-first `evidenceChoices` 6/6 and `ask` 19/19 pass (before: Loading your verified employers…), related ask/drawer suites 8 files/56 tests, `pnpm check` 0; full gate, exact-head CI, landing and live signed-out readback pending.
