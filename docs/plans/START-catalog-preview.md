@@ -102,4 +102,5 @@ Owns: `server/jobLinkPreview.ts`, `server/jobLinkPreview.test.ts`,
 
 ## Status
 
+- START-catalog-preview: owns widened — DeepSeek V4.1 Flash 1214 · f67f — 2026-12-19 — added `design/goal-ui/captures/start-catalog-preview/**` to owns: the packet's acceptance requires 1280/390 captures of `/start` and `/ask` for the Ashby link in that folder; no runtime change.
 - START-catalog-preview: in progress — DeepSeek V4.1 Flash 1214 · f67f — 2026-12-19 — branch agent/queue/start-catalog-preview
