@@ -48,47 +48,52 @@ So a seeker who picks San Francisco from the location box sees 2 jobs instead of
 
 ## What to build (`owns`)
 
-- **`server/jobPlaces.ts`**:
-  - make a qualified city query match a job whose stored location text names that city but resolves
-    to no place id because the bare city name is ambiguous (for example `San Francisco` matches
-    `San Francisco, California, United States`), while a job that explicitly names a different
-    region/country (`San Francisco, Caraga, Philippines`) still does not match the US query;
-  - keep the existing hierarchy (country/region queries, aliases, remote, placeholders, region
-    codes) and the `compile` contract unchanged for single-part queries;
-  - add a focused regression in `server/jobPlaces.test.ts` for the qualified-city match, the
-    conflicting-country negative, and the unchanged single-part facet behaviour.
-- **`server/jobPlaceFilter.test.ts`** and **`server/jobExplorerStore.test.ts`** (red first): a
-  qualified city filter includes jobs whose stored location is the bare city name and excludes the
-  same-named city in another country; keep existing cases unchanged.
+The matcher stays precise: a qualified query such as `Dublin, IE` must keep matching only jobs that
+resolve to that place (the existing `server/discoveredCompanyJobs.test.ts` contract). The bug is on
+the suggestion side: the location box offers only the qualified `City, Region, Country` label for an
+ambiguous city name, while the facet groups all spellings under the bare name.
+
+- **`server/locationSearch.ts`**:
+  - when a bare query (no comma) exactly matches a city name or alias whose canonical city name is
+    shared by more than one gazetteer city (for example `San Francisco`, `SF`, `Dublin`, `London`,
+    `Paris`), prepend one bare-name suggestion `{ id: "name:<folded name>", kind: "city", label: "<canonical name>" }`
+    (for example `San Francisco`) before the specific city suggestions, so selecting it matches every
+    spelling the facet counts;
+  - keep the specific city suggestions after it, keep qualified queries (with a comma), unique city
+    names (`Seattle`, `Bengaluru`), regions, countries, `Remote` and prefix queries unchanged, and
+    keep the response within `LOCATION_SEARCH_LIMIT`.
+- **`server/locationSearch.test.ts`** (red first): a bare ambiguous city query (`San Francisco`, `SF`,
+  `Dublin`) returns the bare-name suggestion first and still lists the specific cities; a unique city
+  (`Seattle`), a qualified query (`San Francisco, California, United States`) and `Remote` keep
+  today's suggestions; keep existing cases unchanged.
 - **This packet**: Status line and evidence.
 - **`docs/plans/assignments.json`**: row state only.
 
-No other files are in this row. Shares `server/jobPlaces.ts` with the todo `LOC-typeahead` and
-`LOC-job-places` rows; whoever lands second merges current `main` and keeps both changes. No schema,
-migration, switch, environment key, dependency, price, money, login, identity, privacy, legal,
-matching order or `/jobs` change.
+No other files are in this row. Shares `server/locationSearch.ts` with the todo `LOC-typeahead`
+row; whoever lands second merges current `main` and keeps both changes. No schema, migration,
+switch, environment key, dependency, price, money, login, identity, privacy, legal, matching order
+or `/jobs` change.
 
 ## 10/10 precheck (D-437)
 
-- **Any seeker picking a city** sees the jobs that city's facet already counts: the typeahead
+- **Any seeker picking a city** sees the jobs that city's facet already counts: the first typeahead
   suggestion and the facet agree, and the count line is truthful.
 - **Truth:** a job explicitly in another country's same-named city is never counted for the chosen
-  city; a bare ambiguous city name matches the chosen city; no job is invented or dropped silently.
-- **No regression:** single-part queries (`San Francisco`, `India`, `Remote`), hierarchy queries and
-  the `/jobs` filter keep their current counts; the location box label and URL stay unchanged.
+  city; the bare-name suggestion matches every spelling the facet groups; no job is invented or
+  dropped silently.
+- **No regression:** qualified queries stay precise, unique city names, regions, countries,
+  `Remote`, prefix queries and the `/jobs` filter keep their current suggestions and counts.
 - **Failure stays honest:** the existing loading, error and offline states are unchanged.
-- **No new cost or risk:** matcher logic and tests only; no new read, provider, dependency, table or
-  key.
+- **No new cost or risk:** one extra in-memory gazetteer lookup and tests only; no new read,
+  provider, dependency, table or key.
 
 ## Acceptance
 
-- Red-first `server/jobPlaces.test.ts`, `server/jobPlaceFilter.test.ts` and
-  `server/jobExplorerStore.test.ts`; affected location/job-explorer suites pass; `pnpm check`,
+- Red-first `server/locationSearch.test.ts`; affected location/job-explorer suites pass; `pnpm check`,
   design-token audit and `pnpm build` pass; required CI green on the exact head (D-082).
-- After deploy, live `GET /api/jobs/results?q=engineer&loc=San%20Francisco%2C%20California%2C%20United%20States`
-  returns `locationTotal` at least the 1,745 the `San Francisco` facet counts (and the same for
-  London/Paris), while a same-named city in another country stays excluded; `/explore?q=engineer&location=San+Francisco%2C+California%2C+United+States`
-  shows the matching count.
+- After deploy, live `GET /api/locations?q=San%20Francisco` returns a bare `San Francisco` suggestion
+  first (and `SF` returns the same), selecting it gives the 1,745 the `San Francisco` facet counts,
+  while `GET /api/locations?q=Seattle` and a qualified query keep today's suggestions.
 - No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy,
   legal, matching order or `/jobs` change.
 
@@ -100,11 +105,12 @@ matching order or `/jobs` change.
   `/explore?q=engineer&location=San+Francisco%2C+California%2C+United+States` shows
   `2 in San Francisco, California, United States · 11,703 across all locations`; London 481 vs 274,
   Paris 124 vs 70, Toronto 233 vs 230, New York 955 vs 945, Seattle 507 vs 507.
-- `server/jobPlaces.ts:203-245,268-296`; `server/jobPlaceFilter.ts:17-40`;
-  `server/locationRoutes.ts:18`; `server/jobPlaces.test.ts`; `server/jobPlaceFilter.test.ts`;
-  `server/jobExplorerStore.test.ts`.
+- `server/locationSearch.ts:19-33`; `server/locationRoutes.ts:18`; `server/jobPlaces.ts:268-296`;
+  `server/discoveredCompanyJobs.test.ts:397-410` (qualified-query contract); `server/locationSearch.test.ts`.
 - D-464, D-441, D-153, D-434, D-200, D-085.
 
 ## Status
 
-- LOC-typeahead-city-match: todo — registered by CEO review (D-756), 2026-12-19.
+- LOC-typeahead-city-match: todo — registered by CEO review (D-756), 2026-12-19; owns widened to the
+  typeahead suggestion side after the matcher approach conflicted with the existing qualified-query
+  contract in `server/discoveredCompanyJobs.test.ts`.
