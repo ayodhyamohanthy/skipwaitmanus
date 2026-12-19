@@ -109,5 +109,5 @@ privacy, legal or ranking-order change: the server answer is unchanged; only the
 
 ## Status
 
-- SEARCH-top-employer-first: in progress — new-provider-19/deepseekv4.1-flash-1214 · 2680 — 2026-12-20 — branch agent/queue/search-top-employer-first
+- SEARCH-top-employer-first: built — new-provider-19/deepseekv4.1-flash-1214 · 2680 — 2026-12-20 — branch agent/queue/search-top-employer-first — new pure orderCompanyOptions (client/src/pages/explore/companyOptionOrder.ts) wired into Explore.tsx CompanyTypeahead; red-first companyOptionOrder.test.ts and companySearch.test.tsx; Explore suites 539/539; 4 synthetic 1280/390 captures in design/goal-ui/captures/search-top-employer-first/; full gate and required CI follow the PR.
 - Registered by CEO review (D-797), 2026-12-20.
