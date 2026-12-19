@@ -27666,6 +27666,61 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-717 CEO review (D-019, D-153, D-212, D-406, D-443, D-434, D-085): live web/API 46641d085 /status shows Search degraded and Email codes degraded while GET / is 200 with git-commit meta and GET /api/health/ready is 200 ready. functions/status.ts:135-136 passes context.env.API (the skipwaitmanus API Worker service binding in wrangler.toml) to readProbeStatus, which uses it for every probe; src/worker.ts:104-110 allows only /api/*, sitemaps and company SEO paths and answers 404 for /, so the home probe always fails. watchdog/src/index.ts:42-48 and functions/status.ts:77-83 send no Origin or Sec-Fetch-Site on POST probes, so /api/auth/workos/email-code/send answers 403 through isTrustedAuthPost (server/_core/seekerEmailCode.ts:66, server/_core/authPostGuard.ts:37-49) instead of the 400 evaluateProbe expects (watchdog/src/core.ts:124-128); with Origin: https://skipwait.me or Sec-Fetch-Site: same-origin it answers 400 Enter a valid email address. The external watchdog runs the same probe, so it stays down with hourly email-code-send (403) alerts. Add probeRequestHeaders(spec, baseUrl) in watchdog/src/core.ts (Origin for POST), use it in watchdog/src/index.ts and functions/status.ts, use the API binding only for /api/ probes and public fetch (or ASSETS) for home, and add red-first tests in scripts/watchdogCore.test.ts and scripts/statusPage.test.ts. No schema, migration, route, API, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/COMPANY-response-review-action.md",
+      "syncedTo": "D-719",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "COMPANY-response-review-action",
+      "title": "Company reply signal, answer-time context and D-018 decision latency miss the review acceptance action: count a claimed-review approval as a decision beside approve and pass",
+      "lane": "company-response-review-action",
+      "branch": "agent/queue/company-response-review-action",
+      "owns": [
+        "shared/referral.ts",
+        "server/flowBaseline.ts",
+        "server/flowBaselineSource.ts",
+        "server/flowBaseline.test.ts",
+        "server/companyResponseTime.ts",
+        "server/companyResponseTime.test.ts",
+        "server/companyResponseTimeSource.ts",
+        "server/companyResponseTimeSource.test.ts",
+        "server/companyReplySignal.ts",
+        "server/companyReplySignal.test.ts",
+        "server/companyResponseSignal.ts",
+        "server/companyResponseSignal.fixture.test.ts",
+        "server/companyResponseSignalRoute.test.ts",
+        "docs/plans/SEEKER-wait-expectation.md",
+        "docs/plans/COMPANY-response-review-action.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-719 CEO review (money and funnel numbers, D-018, D-438, D-556, D-434, D-085): a claimed review approved by reviewReferralRequest (server/db.ts:5348,5385; POST /api/company-referrals/:requestId/review called from GoalReferrer.tsx:392) writes action review with toStatus approved, and db.ts:5256-5260 already calls pending -> approved by approve or review an acceptance; but flowBaseline.ts:24 DECISION_ACTIONS is [approve, pass] (decisionLatency), companyResponseTime.ts:90 and companyResponseTimeSource.ts:118,184,237 filter approve/pass (D-438 answer time released D-700), companyReplySignal.ts:17 COMPANY_REPLY_SIGNAL_DECISION_ACTIONS is [approve, pass] (live D-556 reply signal) and companyResponseSignal.ts:22 filters approve/pass. Fixture on main 7d9da6651: three review approvals give company state insufficient and admin answered sampleSize 0 where three approve give shown 24h and sampleSize 3; baseline review latency sampleSize 0 where approve gives 1. Add shared REFERRAL_DECISION_ACTIONS = [approve, review, pass] in shared/referral.ts and use it in those four surfaces; correct flowBaselineSource.ts:46 and docs/plans/SEEKER-wait-expectation.md:37,52,155; update tests that pin review ignored (companyResponseTime.test.ts:103, companyResponseTimeSource.test.ts:128-138, companyReplySignal.test.ts:61-66) red-first and add flowBaseline/companyResponseSignal review cases. No schema, migration, route, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity or privacy change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-pager-url.md",
+      "syncedTo": "D-720",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "EXPLORE-pager-url",
+      "title": "The /explore search pager keeps its page only in component state: Page 2/Next change results but the address keeps no page, reload resets to page 1, Back skips it, and closing the Ask drawer rewrites the address to /explore while results stay",
+      "lane": "explore-pager-url",
+      "branch": "agent/queue/explore-pager-url",
+      "owns": [
+        "client/src/pages/explore/SearchJobsPaged.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore/SearchJobsPaged.test.tsx",
+        "docs/plans/EXPLORE-pager-url.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-720 CEO review (D-612, D-639, D-441, D-153, D-434, D-085): live web/API cf8a46954 signed-out 1280 and 390 /explore?q=dev loads /explore?q=dev&location=India with 11,567 jobs and pages 1 2 3 232; Page 2 shows Software Development Engineer 2, IT Security (Sarvam AI) and Next shows Lead Forward Deployed Engineer (Snowflake) while the address never changes; reload returns to page 1 (DevOps Engineer, JFrog), Back leaves the site, and closing the Ask drawer rewrites the address to /explore while page-3 results stay (SearchJobsPaged.tsx:26 useState page, :68-69 onGo setPage and linkMode buttons; UniversalSearchResults.tsx:106 no page URL state; Explore.tsx:201-203,209 close and another navigate /explore). Keep page=<n> in the /explore address with the /jobs history pattern (useJobsResultsNavigation.ts:25-28,42-44; JobsResultsPage.tsx:80-84 past-end clamp; JobsResultsPagination.tsx:39 anchors), push on page change so Back and reload restore the page, reset on query/location change, and keep q/location/page when the Ask drawer closes. No API, schema, migration, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
