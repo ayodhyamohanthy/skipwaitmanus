@@ -552,3 +552,33 @@ describe("preference routing release turns the switch on in production and keeps
     expect(workerPassthroughKeys()).toContain("REFERRER_PREFERENCE_ROUTING_ENABLED");
   });
 });
+
+// REVERIFY-enforce-release (D-494, D-724): production turns the 30-day work-email stale-routing stop on through
+// wrangler.jsonc vars; the local example stays false so a fresh clone keeps the dry run and setting it false is the rollback.
+it("REVERIFY-enforce-release turns the stale-routing stop on in production and keeps the local default off", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^REVERIFY_ENFORCE=false$/m);
+  const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+  const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+  expect(vars).toMatch(/"REVERIFY_ENFORCE"\s*:\s*"true"/);
+  expect(workerPassthroughKeys()).toContain("REVERIFY_ENFORCE");
+});
+
+// ANALYTICS-mixpanel-consent (D-715): the Mixpanel project token is a public client build input,
+// declared blank in .env.example so a fresh clone and an unset build load no third-party script;
+// the Mixpanel secret stays out of the repo and the key is never a server or Worker value.
+describe("mixpanel consent-gated journey sink config contract (D-715)", () => {
+  it("declares VITE_MIXPANEL_TOKEN blank in .env.example and no Mixpanel secret", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^VITE_MIXPANEL_TOKEN=$/m);
+    expect(example).not.toMatch(/^MIXPANEL_(SECRET|SERVICE_ACCOUNT|API_KEY)=/m);
+    expect(readFileSync(join(ROOT, "client/src/lib/mixpanelConfig.ts"), "utf8")).toContain("VITE_MIXPANEL_TOKEN");
+  });
+
+  it("keeps the client token out of the Worker and the API container", () => {
+    expect(workerPassthroughKeys()).not.toContain("VITE_MIXPANEL_TOKEN");
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).not.toContain("VITE_MIXPANEL_TOKEN");
+    }
+  });
+});
