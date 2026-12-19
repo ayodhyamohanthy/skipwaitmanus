@@ -28333,6 +28333,32 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-746 CEO review (D-200, D-057, D-245, D-398, D-400, D-406, D-408, D-414, D-415, D-433, D-434, D-547, D-618, D-085): the QA row landed the first composed real-MySQL slice in PR #1835 (9bfd0cffb, 3/3 local pass) and the QA report says the row stays todo with the remaining matrix unfinished, but because PR #1835 merged the picker treats the QA row as done (landed evidence) while its status stays todo, so the remaining QA matrix is not pickable and the blocked D-057-referrer-continuity.release row held the queue. Finish the remaining QA packet journey matrix items 3-12 (two-connection races, response-loss/crash, revocation/suspension, employer change and gap, old-work policy refusal, own-employer, founder protection, Find, flags-off) and the D-433 journeys on a fresh branch agent/queue/d057-continuity-qa-matrix, with signed-in 1280/390 captures and the real-MySQL composed server; update the QA and release packet evidence checklists with exact results and any named gap. Both creation switches stay off; simulated provider attestations stay explicit and are not release proof. No production source, switch, schema, migration, provider, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "JOBS-india-readable-boards",
+      "title": "Add Indian readable boards first and keep the recorded lane running after a ladder-host throttle",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-india-readable-boards.md",
+      "tier": 2,
+      "lane": "jobs-india-readable-boards",
+      "branch": "agent/queue/jobs-india-readable-boards",
+      "status": "todo",
+      "syncedTo": "D-747",
+      "dependsOn": [],
+      "owns": [
+        "docs/DECISIONS.md",
+        "docs/plans/JOBS-engine.md",
+        "docs/plans/JOBS-india-readable-boards.md",
+        "docs/plans/assignments.json",
+        "server/jobsIndexSeedBoards.ts",
+        "server/jobsIndexSeedBoards.test.ts",
+        "server/jobsIndexSweep.ts",
+        "server/jobsIndexSweep.test.ts"
+      ],
+      "note": "Owner request 19 Dec 2026: add Indian readable boards now. Moves Fam, Athena Education and Playpower Labs to the front of the recorded seed and keeps the recorded lane running after a ladder-host throttle (Workable 429) so the pending batches are admitted.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-614"
     }
   ]
 }
