@@ -28175,7 +28175,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/PERF-jobs-lcp.md",
-      "syncedTo": "D-738",
+      "syncedTo": "D-742",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -28193,9 +28193,78 @@
         "client/src/pages/jobs/**",
         "docs/plans/PERF-jobs-lcp.md",
         "docs/qa/perf-jobs-lcp.md",
-        "design/goal-ui/captures/perf-jobs-lcp/**"
+        "design/goal-ui/captures/perf-jobs-lcp/**",
+        "functions/jobs/index.ts",
+        "shared/jobsListPageHtml.ts",
+        "shared/jobsListPageHtml.test.ts",
+        "scripts/jobsListPageFunction.test.ts",
+        "docs/plans/assignments.json"
       ],
-      "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass."
+      "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass. D-742 CEO review (D-515 stand-in): blocked report cleared; owns widened with functions/jobs/index.ts, shared/jobsListPageHtml.ts, shared/jobsListPageHtml.test.ts, scripts/jobsListPageFunction.test.ts and docs/plans/assignments.json so the measured streaming fix (send the /jobs shell immediately and inject the server-rendered list when /api/jobs/results answers, keeping the no-JS list and the same visible page) can land; P0-jobs-page-fallback PR #3571 merged so functions/jobs/index.ts is free."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-job-link-location.md",
+      "syncedTo": "D-740",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-job-link-location",
+      "title": "A pasted job link in the seeker location is labelled in other locations and the page says No matching jobs in India right now: the job-link search path omits locationMatch and locationResult",
+      "lane": "search-job-link-location",
+      "branch": "agent/queue/search-job-link-location",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-job-link-location.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-740 CEO review (D-441, D-153, D-360, D-434, D-085): live 390 signed-out /explore (default location India) with https://stripe.com/jobs/search?gh_jid=8447237 pasted into the search box shows No matching jobs in India right now. Here are jobs in other locations. and Matching jobs in other locations People Support Associate (Talent Mobility) Stripe Bengaluru, although the role is in Bengaluru India; GET /api/search?q=<url>&loc=India&locationDetails=1&typos=1 returns kind job-link, no locationResult, jobs[0].locationMatch absent (same with loc=Bengaluru or loc=United States), while q=dev&loc=India&locationDetails=1 returns locationResult {location India, state matched} and jobs[0].locationMatch true. server/search.ts:376 calls jobHit(exact, snapshot.presentIds, false) (hardcoded locationDetails false) and the job-link branch returns at :431-440 without locationResult; the text branch passes locationDetails at :513, computes locationMatch in rankedSearchJobs (:122-145) and locationResult (:514-518); jobHit (:207-220) includes locationMatch only when locationDetails && row.locationMatch !== undefined; client/src/pages/explore/SearchJobList.tsx:34-45 LocatedJobs splits locationMatch === true and prints the No matching jobs in <place> line when none match; UniversalSearchResults.tsx:95 uses LocatedJobs when a location is set. Fix: in the job-link branch, when locationDetails is true and a location is set, compute the place match for the exact catalog job with loadJobPlaceResolver().matcher(location) as rankedSearchJobs does, pass the request locationDetails to jobHit, and include locationResult (matched/none/unavailable) as the text branch does; keep the legacy shape without locationDetails or a location; no schema, migration, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-apac-uganda.md",
+      "syncedTo": "D-741",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-apac-uganda",
+      "title": "Location filter resolves the region code APAC to a Ugandan town: Apac, Northern Region, Uganda (36 jobs) and bare region codes AMER 117, EMEA 38, NAMER 5, S.AMER 1 stay as labels — drop bare region codes in the parser and never resolve them to a gazetteer place (issue #1930)",
+      "lane": "jobs-1930-location-apac-uganda",
+      "branch": "agent/queue/jobs-1930-location-apac-uganda",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "docs/plans/JOBS-1930-location-apac-uganda.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-741 CEO review (issue #1930, D-625, D-632, D-726, D-628): live GET /api/jobs/results (36,905 jobs) shows the Location filter option Apac, Northern Region, Uganda (36 jobs); filtering by it returns 36 jobs whose stored locations contain APAC (19 [Bengaluru, APAC], 16 [APAC], 1 [Sydney, New South Wales, Australia, APAC], e.g. Supabase SecOps Engineer (New Zealand/Australia/Japan) with locations [APAC]). server/jobPlaces.ts folds APAC to apac and matches the gazetteer town Apac, Northern Region, Uganda; parseGreenhouseLocation keeps bare region codes APAC, AMER 117, EMEA 38, NAMER 5, S.AMER 1 as labels, and /api/search?q=dev returns raw AMER, APAC, Any, United States and Canada - Toronto labels. Fix: in parseGreenhouseLocation drop bare region codes (AMER, EMEA, NAMER, S.AMER, APAC, LATAM, case-insensitive) as labels that name no place; in server/jobPlaces.ts never resolve a bare region code to a gazetteer place so stored APAC rows stop showing Apac, Northern Region, Uganda while a title-case Apac still resolves to the town; red-first tests in server/jobSources/greenhouse.test.ts and server/jobPlaces.test.ts with the live strings; keep every existing fixture unchanged; live readback of /api/jobs/results facets and /api/search hits after deploy. Shares server/jobSources/greenhouse.ts and its test with the completed location rows; no open location PR. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-country-region.md",
+      "syncedTo": "D-743",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-country-region",
+      "title": "Location filter still shows country-prefix and multi-country labels as raw strings (Canada-Toronto 44, Americas 59, USA/Canada 8, Canada Locations 4, US/LATAM 4, Europe, Americas 3, Any, United States): normalize them in the shared parser and resolver (issue #1930)",
+      "lane": "jobs-1930-location-country-region",
+      "branch": "agent/queue/jobs-1930-location-country-region",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "docs/plans/JOBS-1930-location-country-region.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-743 CEO review (D-434, D-200, D-741, D-625, D-632, D-726): live API f13d1ede8 /api/jobs/results facets (2,131 labels) show Americas 59, Canada-Toronto 44 (stored Canada - Toronto from Greenhouse capco), USA/Canada 8, Canada Locations 4, Canada, United States 4, US, Canada 4, US/Canada 4, US/LATAM 4, Europe, Americas 3, Europe/ Americas 3, Mapbox Japan 3, Americas, Europe 2, United States & Canada 2, Americas, EU 1, APAC - Australia 1, Australia, Singapore, Malaysia, Hong Kong 1, Canada (EST) 1, Canada (Ontario) 1, Canada, - India 1, Canada, UK 1, Japan - APAC 1, Korea, Japan 1, New York, US, Canada 1, Singapore, - APAC 1, Singapore, Australia 1, US and Canada time zones 1, USA - Boston, MA 1; /api/search?q=dev hits show Any, United States and Canada - Toronto. parseGreenhouseLocation on main 79eef5e6a keeps them; server/jobPlaces.ts option() returns kind text for all but Canada - Toronto (which resolves to Toronto). D-741 (JOBS-1930-location-apac-uganda, todo) covers only bare region codes and the APAC->Uganda gazetteer match. Normalize in parseGreenhouseLocation: strip leading country/region prefix before - when a place follows (Canada - Toronto -> Toronto, USA - Boston, MA -> Boston, MA, APAC - Australia -> Australia), strip trailing - <region code> / , - <region code> (Japan - APAC -> Japan, Singapore, - APAC -> Singapore), drop trailing timezone qualifier (Canada (EST) -> Canada) while keeping Canada (Ontario), split multi-country labels on /, &, and, and comma when both sides are countries/regions (USA/Canada, US, Canada, US/Canada, Canada, United States, United States & Canada, US and Canada time zones, Canada, UK, Korea, Japan, Singapore, Australia, Australia, Singapore, Malaysia, Hong Kong, New York, US, Canada, Canada, - India), drop bare region words/multi-region labels (Americas, Europe, Americas, Europe/ Americas, Americas, Europe, Americas, EU), drop US/LATAM region-code part, strip Locations (Canada Locations -> Canada), drop leading Any, (Any, United States -> United States), strip leading company brand before a country name (Mapbox Japan -> Japan) only when the remainder is a known country/region; in server/jobPlaces.ts never resolve a multi-country or region-word label to a gazetteer town while keeping Canada - Toronto -> Toronto; red-first tests in greenhouse.test.ts and jobPlaces.test.ts; keep every existing fixture unchanged. Shares greenhouse.ts and jobPlaces.ts with D-741; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
     },
     {
       "id": "SKIPPY-large-job-pages",
