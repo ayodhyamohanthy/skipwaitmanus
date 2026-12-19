@@ -12,13 +12,14 @@ import { useAuth } from "@/_core/auth";
 import { GoalAppShell, GoalButton, GoalErrorState, GoalMiniStepper, GoalNextStep, GoalNum, GoalStatus } from "@/components/goal";
 import { GivingCardBesideName } from "@/components/giving-card";
 import { referrerGreeting } from "@/components/landed/landedModel";
-import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
+import { isPostApprovalReferralStatus, REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { seekerTerminalLine, withdrawConfirmLine } from "@shared/conversationCopy";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { askView } from "@/components/requests/askView";
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
 import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
+import { AtsSubmitStatus } from "@/components/requests/AtsSubmitStatus";
 import { isUnknownCompany } from "@shared/companies";
 import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
@@ -156,6 +157,7 @@ export function SeekerConversation(props: Props) {
           {view.stepper ? <GoalMiniStepper stage={view.stepper.stage} terminal={view.stepper.terminal} label={`Stage ${view.stepper.stage + 1} of 4: ${view.label}`} /> : null}
         </div>
         <AtsProofBadge requestId={request.id} viewer="seeker" reported={["intro_made", "interview", "offer", "closed"].includes(request.status)} />
+        {isPostApprovalReferralStatus(request.status) && request.referrerId !== null ? <AtsSubmitStatus requestId={request.id} jobUrl={request.targetRoleUrl ?? null} /> : null}
         {line ? (
           <div className="mt-4">
             <GoalNextStep reason={line}>

@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-12-18",
+  "updated": "2026-12-19",
   "rules": "The picker computes each open row's priority, P0 to P3, on every run (D-509); list order decides inside a level. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -1315,8 +1315,8 @@
       "tier": 2,
       "lane": "jobs-index-seed-boards-5",
       "branch": "agent/queue/jobs-index-seed-boards-5",
-      "status": "todo",
-      "syncedTo": "D-608",
+      "status": "owner",
+      "syncedTo": "D-637",
       "dependsOn": [
         "JOBS-index-seed-boards-4"
       ],
@@ -1434,7 +1434,7 @@
       "lane": "jobs-sources-open-lists",
       "branch": "agent/queue/jobs-sources-open-lists",
       "status": "todo",
-      "syncedTo": "D-616",
+      "syncedTo": "D-637",
       "dependsOn": [
         "JOBS-index-seed-boards-5"
       ],
@@ -25277,8 +25277,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
-      "syncedTo": "D-569",
-      "status": "todo",
+      "syncedTo": "D-629",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 1,
       "dependsOn": [
@@ -25306,8 +25306,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
-      "syncedTo": "D-569",
-      "status": "todo",
+      "syncedTo": "D-636",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [
@@ -25329,7 +25329,7 @@
         "docs/plans/ATS-employer-submit.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from ATS-employer-submit (D-179, D-553). Goal-UI referrer send card with exact fields preview and consent, seeker allow/decline and status, employer connection states; honest sent-to-ATS vs reported-not-ATS-confirmed labels (D-179, D-323); loading, empty, error, offline and retry; self-report fallback always available; 1280/390 captures; no goal primitive or copy-rule change.",
+      "note": "BUILT — ATS-EMPLOYER-ui: AtsSubmitCard.tsx (referrer truth labels/preview/send/fallback) and AtsSubmitStatus.tsx (seeker allow/not-now/withdraw/sent/failed) mounted after acceptance in ReferrerConversation/SeekerConversation, behind ATS_EMPLOYER_SUBMIT_ENABLED=false; 20 component tests, boundary 82/82, conversation suites 52/52, pnpm check 0; 32 captures (16 states x 1280/390) under design/goal-ui/captures/ats-employer-submit with PROOF.md, results.json overflow 0 and console errors 0. ATS_EMPLOYER_SUBMIT_ENABLED stays false; release/sandbox proof belong to ATS-EMPLOYER-release. Build row split from ATS-employer-submit (D-179, D-553). Goal-UI referrer send card with exact fields preview and consent, seeker allow/decline and status, employer connection states; honest sent-to-ATS vs reported-not-ATS-confirmed labels (D-179, D-323); loading, empty, error, offline and retry; self-report fallback always available; 1280/390 captures; no goal primitive or copy-rule change.",
       "priority": "P0",
       "priorityBy": "D-614"
     },
@@ -26801,7 +26801,7 @@
       "tier": 1,
       "lane": "firstvisit-email-steps-release",
       "branch": "agent/queue/firstvisit-email-steps-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-619",
       "dependsOn": [
         "FIRSTVISIT-seeker-email-steps",
@@ -26861,7 +26861,7 @@
       "tier": 1,
       "lane": "admin-unmatched-domains-release",
       "branch": "agent/queue/admin-unmatched-domains-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-619",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -26886,8 +26886,8 @@
       "tier": 1,
       "lane": "admin-skippy-release",
       "branch": "agent/queue/admin-skippy-release",
-      "status": "todo",
-      "syncedTo": "D-619",
+      "status": "done",
+      "syncedTo": "D-627",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -26907,7 +26907,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-withdraw.md",
       "syncedTo": "D-620",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -26935,7 +26935,7 @@
       "tier": 2,
       "lane": "admin-waiting-demand-all",
       "branch": "agent/queue/admin-waiting-demand-all",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-624",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -26951,7 +26951,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-places.md",
       "syncedTo": "D-626",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -26990,6 +26990,257 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-627 CEO review (D-443, D-434, D-200): live POST /api/agent/v1/requests/1/reconfirm, GET /api/agent/v1/requests/1/pre-accept-question and POST /api/agent/v1/requests/1/pre-accept-question/reply answer 404 Not found while GET /api/agent/v1/requests answers 401 This agent key is not valid; shared/seekerAgents.ts:23 AGENT_SCOPES is lookup, draft, send; AgentRequestView (138-152) and requestView (server/seekerAgentRoutes.ts:151) drop awaitingReconfirm which listJobSeekerCompanyReferrals already sets (server/db.ts:4071-4078); ASK_RECONFIRM_ENABLED (shared/askReconfirm.ts:4) and PRE_ACCEPT_QUESTION_ENABLED (shared/preAcceptQuestion.ts:7) are live. Add behind the existing switch and agentGuard: POST /api/agent/v1/requests/:requestId/reconfirm calling reconfirmWaitingAsk (server/db.ts:4166) through a new reconfirmRequest dep; GET /api/agent/v1/requests/:requestId/pre-accept-question calling readPreAcceptQuestion (server/preAcceptQuestionStore.ts:258) for the grant owner; POST /api/agent/v1/requests/:requestId/pre-accept-question/reply parsing preAcceptQuestionReplySchema and calling replyPreAcceptQuestion (store reply, 376). The two writes require the existing send scope (no new scope, column, migration or consent change); invalid body answers closed invalid_input 400; refusals carry the stores own closed codes and next steps (404/409/503); clarification routes answer 404 not_available_yet when PRE_ACCEPT_QUESTION_ENABLED is false; replies are idempotent on the same key and text; audit events name only the request id and never question or reply text. Add awaitingReconfirm boolean to AgentRequestView/requestView; wire the three deps in createSeekerAgentSourceDeps (server/seekerAgentDeps.ts:199; server/_core/index.ts already spreads it); update client/public/llms.txt lines 51 and 67 and pin in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool (the agent never asks a question; that is the referrer action and needs the referrer work-email session). Owns shared/seekerAgents.ts, server/seekerAgentRoutes.ts, server/seekerAgentDeps.ts, server/seekerAgentRequests.test.ts, client/public/llms.txt, scripts/llmsTxt.test.ts, the packet and docs/plans/assignments.json. No schema, migration, switch, environment key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-state-codes.md",
+      "syncedTo": "D-628",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-state-codes",
+      "title": "Location filter sends US state jobs to foreign countries: bare USPS state codes GA/AZ/PA/WA and a trailing CA after an unmatched venue resolve to Gabon/Azerbaijan/Burkina Faso/Ghana/Canada, so US jobs vanish from state searches and show under wrong countries (issue #1930)",
+      "lane": "jobs-1930-location-state-codes",
+      "branch": "agent/queue/jobs-1930-location-state-codes",
+      "owns": [
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "server/jobPlaceFacets.test.ts",
+        "docs/plans/JOBS-1930-location-state-codes.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-628 CEO review (issue #1930, D-464, D-625, D-583, D-594, D-595, D-153): live GET /api/jobs/results (36,702 jobs, 2,193 labels) facets include Gabon 32, Azerbaijan 30, Pa, Boucle du Mouhoun, Burkina Faso 38, Wa, Upper West, Ghana 81 and Canada 1,643 beside Georgia, United States 247, Pennsylvania, United States 184 and California, United States 3,219. On main eeef2b3f0 loadJobPlaceResolver().option returns GA->Gabon, AZ->Azerbaijan, PA->Pa, Boucle du Mouhoun, Burkina Faso, WA->Wa, Upper West, Ghana, CA->Canada; 25 state codes (AL, AZ, AR, CA, CO, DE, GA, ID, IL, IN, KY, LA, ME, MD, MA, MS, MO, MT, NE, NC, PA, SC, SD, VA, WA) resolve to a foreign country or city. Live location=Gabon returns 32/32 jobs, 26 raw GA/Georgia and 15 Samsara jobs from [AZ,FL,GA,PA,TX]; location=Azerbaijan returns 30 jobs with 0 overlap with location=Arizona, United States (178); Burkina Faso label returns 38 with 0 overlap with location=Pennsylvania, United States (184); location=Canada first page includes [San Francisco Bay Area, CA] (6 of 50 US-looking). Root cause: server/jobPlaces.ts extraNames adds US region postal codes, but candidatesFor returns a same-named city before aliases (PA->city Pa, WA->city Wa) and then a unique country (countries.length === 1 ? countries : direct) discards the US region for the country ISO alias (GA, AZ, CA, IN, DE); sourceIdsOnce falls through to the trailing part on an unmatched venue. Fix: resolve a bare two-letter USPS state code (50 states + DC) to its US region ahead of a same-named city or country ISO alias, both standalone and as trailing part after an unmatched venue (San Francisco Bay Area, CA -> California); keep full names (Georgia alone stays ambiguous; Germany/India/Canada still countries; Lancaster, PA still city); option labels <State>, United States and facets follow the matcher; compile/matcher make Georgia/Pennsylvania/Arizona/California, United States match the state-code jobs and stop Gabon/Azerbaijan/Pa, Boucle du Mouhoun, Burkina Faso/Wa, Upper West, Ghana/Canada returning them while genuine country jobs still match; red-first tests in server/jobPlaces.test.ts and server/jobPlaceFacets.test.ts; live facet and query readback after deploy. No schema, migration, route, API shape, ranking, switch, env key, dependency, money, login, identity, privacy or legal change; server/jobSources/greenhouse.ts stays with JOBS-1930-location-places."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-llms-location-live.md",
+      "syncedTo": "D-628",
+      "status": "done",
+      "epic": "ROADMAP",
+      "tier": 3,
+      "dependsOn": [],
+      "id": "AGENT-llms-location-live",
+      "title": "llms.txt still calls the live public location lookup under construction and a planned endpoint: document GET /api/locations?q= as live and truthful (D-443, D-153, issue #1930)",
+      "lane": "agent-llms-location-live",
+      "branch": "agent/queue/agent-llms-location-live",
+      "owns": [
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-llms-location-live.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-628 CEO review (D-443, D-464, D-153): live GET https://skipwait.me/api/locations?q=lond and ?q=remote answer 200 cache-control: no-store with suggestions; missing or blank q answers 400 Invalid location search; LOC-typeahead merged as PR #2313 (750465de1) on 2026-12-09. client/public/llms.txt:62 still says Location suggestions are under construction (LOC-typeahead; release availability unverified) ... Check availability before depending on this planned endpoint. Rewrite line 62 as the live endpoint fact: live, public, read-only and no-store, at most 10 strictly validated { id, kind, label } suggestions from bundled GeoNames including Remote and Remote in <country>, no coordinates or private records, 60 calls per client per minute, invalid input 400, throttling 429 with Retry-After, unavailable data 503 rather than empty success, selected label editable free text up to 200 characters; remove under construction, release availability unverified, planned endpoint and Check availability; update scripts/llmsTxt.test.ts to pin the live wording and forbid those phrases on the line. Overlaps AGENT-ACT-withdraw (D-620) and AGENT-ACT-reconfirm-clarify (D-627), which also own client/public/llms.txt and scripts/llmsTxt.test.ts: keep all edits and merge current main before landing (D-309); do not change other llms.txt lines or runtime code, switch, env key, dependency, price, money, login, identity, privacy or legal text. Live llms.txt readback after the Pages deploy."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-interests.md",
+      "syncedTo": "D-629",
+      "status": "done",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-interests",
+      "title": "An agent acting for a seeker cannot see or answer the Interested in you inbox: the open-referral interest routes ignore the grant bearer and the agent API has no interests route (D-443)",
+      "lane": "agent-act-interests",
+      "branch": "agent/queue/agent-act-interests",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/seekerAgentStore.ts",
+        "shared/seekerAgents.ts",
+        "server/openToReferralsInterest.ts",
+        "server/seekerAgentInterests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-interests.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-629 CEO review (D-434/D-443): live GET /api/open-referrals/seeker/interests with a well-formed swa_ grant bearer answers 401 Sign in to continue while GET /api/referrer-search/interests/mine reads the same bearer and /api/agent/v1/interests answers 404; OPEN_TO_REFERRALS_ENABLED is true (D-425/D-497). Add GET /api/agent/v1/interests (own openReferralSeekerInboxSchema inbox), GET /api/agent/v1/interests/:interestRef/quote (same bandedAskQuoteSchema) and POST /api/agent/v1/interests/:interestRef/decision behind the existing agent switch and agentGuard, requiring the existing send scope for the decision; accept calls the same store.decide with openReferralDecisionInputSchema and runs only inside an opted-in auto-send grant within its limits, decline closes without creating a request; typed 402/404/409/503 errors, audit events without personal data, llms.txt and its pinned test updated, red-first server/seekerAgentInterests.test.ts. No new scope, MCP tool, schema, migration, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-confirm-referred.md",
+      "syncedTo": "D-630",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-confirm-referred",
+      "title": "An agent acting for a seeker cannot confirm the referral email they received: the person route ignores the grant bearer and the agent API has no confirm-referred route (D-443)",
+      "lane": "agent-act-confirm-referred",
+      "branch": "agent/queue/agent-act-confirm-referred",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-confirm-referred.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-630 CEO review (D-434/D-443): live POST /api/company-referrals/1/confirm-referred with a well-formed swa_ grant bearer answers 401 Sign in to confirm this referral while GET /api/agent/v1/requests answers 401 This agent key is not valid and POST /api/agent/v1/requests/1/confirm-referred answers 404; REFERRED_DEADLINE_ENABLED = true and REFERRED_LAPSE_DAYS = 5 (shared/referral.ts:96,125); confirmReferredBySeeker moves approved to intro_made and stops the 5-day clock, idempotent on seeker-confirmed:<acceptEventId> (server/db.ts:4993), wrapper confirmReferredBySeekerForUser at server/db.ts:5032. Add POST /api/agent/v1/requests/:requestId/confirm-referred behind the existing agent switch and agentGuard, requiring the existing send scope and calling the same confirmReferredBySeekerForUser via a new confirmReferredRequest dep in server/seekerAgentDeps.ts; 200 { confirmed, replayed }, 404 foreign, 409 store conflict with currentState, 409 not_available_yet when REFERRED_DEADLINE_ENABLED is false, 503 unavailable, one agent.confirm_referred audit event naming only the request id; llms.txt and its pinned test updated; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "id": "WAIT-reconfirm-email",
+      "title": "A waiting request over 30 days stops for the seeker's reconfirm with no email: send one D-060 email with a direct link when a verified employee can first see it (D-061, D-060)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/WAIT-reconfirm-email.md",
+      "tier": 1,
+      "lane": "wait-reconfirm-email",
+      "branch": "agent/queue/wait-reconfirm-email",
+      "status": "todo",
+      "syncedTo": "D-631",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/deploy/0175_ask_reconfirm_email_outbox.sql",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "shared/askReconfirmEmail.ts",
+        "server/askReconfirmEmail.ts",
+        "server/db.ts",
+        "server/askReconfirm.test.ts",
+        "server/askReconfirmEmail.test.ts",
+        "server/scheduledJobRegistry.ts",
+        "shared/scheduledJobs.ts",
+        "e2e/reconfirm-money.e2e.ts",
+        "docs/plans/WAIT-reconfirm-email.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-631 CEO review (D-060, D-061, D-174, D-193, D-411, D-064, D-153, D-434, D-085): D-060 names a seeker confirming a waiting ask (D-061) as a pending action that gets one transactional email with a direct link, at most one per person per UTC day; D-061 says the seeker is emailed to confirm. With D-174 no-expiry and D-411 reconfirm on (shared/askReconfirm.ts:4, shared/askNoExpiry.ts:15), deliverWaitingAskTx records reconfirm_requested, inserts only an in-app notification (server/db.ts:4239, kind ask_reconfirm) and enqueues a web push (server/db.ts:4240) before returning awaiting_reconfirm; WEB_PUSH_ENABLED is false (shared/pushNotifications.ts:8) and PUSH-notifications is parked at owner; no scheduled job (server/scheduledJobRegistry.ts:57-316, shared/scheduledJobs.ts:10) emails ask_reconfirm/reconfirm_requested, and docs/plans/D-174-expiry-clock-removal.md:17 records the D-061 email never reached runtime. So at a company seekers ask for most, a new verified employee's handoff stops at awaiting_reconfirm and a seeker who does not open /requests never confirms, so the ask never reaches the referrer (Confirm control: client/src/components/requests/ReconfirmRequest.tsx:24, client/src/pages/MyRequests.tsx:136; endpoint server/privateReferralRoutes.ts:1740; e2e/reconfirm-money.e2e.ts:56 asserts only the notification row). Build: additive guarded migration 0175 (next free number on main at build time) for askReconfirmEmailOutbox keyed unique on requestId, Drizzle model and schemaReconcile declarations; in the same reconfirm_requested transaction insert one outbox row (idempotent on repeat delivery); new pure shared/askReconfirmEmail.ts copy/decision/cap and server/askReconfirmEmail.ts leased sweep modeled on preAcceptQuestionStore.sweepOutbox (server/preAcceptQuestionStore.ts:453-520) that sends one sendTransactionalEmail with the direct link ${origin}/requests, skips confirmed/withdrawn/closed/suspended/erased/no-email requests, enforces at most one pending-action email per person per UTC day counting preAcceptQuestionOutbox, records sent/failed/unknown with backoff and retries idempotently, and is inert while ASK_RECONFIRM_ENABLED is false; register hourly scheduled job ask-reconfirm-email in server/scheduledJobRegistry.ts and shared/scheduledJobs.ts. Red-first server/askReconfirm.test.ts and new server/askReconfirmEmail.test.ts; e2e/reconfirm-money.e2e.ts shows one outbox row and one test-transport email for the 31-day request; real-MySQL migration lint and schema reconcile, pnpm check, design-token audit, pnpm build and required CI on the exact head. No change to when reconfirm is asked, credit spend or refund rules, switch, env key, dependency, provider, price, login, identity, privacy or legal text."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-in-office.md",
+      "syncedTo": "D-632",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "JOBS-1930-location-places"
+      ],
+      "id": "JOBS-1930-location-in-office",
+      "title": "Location filter shows work-mode labels as places: In-Office (82 jobs), San Francisco - In Office (82) and Onsite (11) — normalize them in the shared parser (issue #1930)",
+      "lane": "jobs-1930-location-in-office",
+      "branch": "agent/queue/jobs-1930-location-in-office",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/JOBS-1930-location-in-office.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-632 CEO review (issue #1930, D-625): live GET /api/jobs/results (36,702 jobs) facets.locations includes work-mode labels as places: In-Office 82 (Cloudflare), San Francisco - In Office 82 (Hedge), Onsite 11; parseGreenhouseLocation keeps them as-is and the in-progress JOBS-1930-location-places row (D-625) covers country prefixes, > hierarchies, parenthesised qualifiers and trailing HQ/Office words but not In-Office/Onsite. Normalize: strip a trailing \"- In Office\"/\"- In-Office\"/\"In Office\"/\"In-Office\" phrase to the place (San Francisco - In Office -> San Francisco), drop a label that is only a work-mode word (In-Office, Onsite) while keeping workMode onsite, keep every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets before issue #1930 closes. Shares server/jobSources/greenhouse.ts and its test with the in-progress JOBS-1930-location-places row; land after it. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-verify-fixed-bug-issues.md",
+      "syncedTo": "D-634",
+      "status": "in-review",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "QA-verify-fixed-bug-issues",
+      "title": "Verify and close the open bug issues already fixed in code on live: #3329, #3328, #3177, #3054, #3031, #2387, #2382, #1760, #1731, #1996, #2935, #2914, #2890, #2850 (reopen a fix row for any that still reproduces)",
+      "lane": "qa-verify-fixed-bug-issues",
+      "branch": "agent/queue/qa-verify-fixed-bug-issues",
+      "owns": [
+        "docs/qa/fixed-bug-issues-verification.md",
+        "docs/plans/QA-verify-fixed-bug-issues.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-633 CEO review (focus: open GitHub issues labelled bug or incident that no queue row covers yet; D-591, D-409, D-434, D-085): every remaining open bug issue is covered by an open PR/row, an auto-closing live-QA issue, or already fixed in code on main but still open because nobody verified the fix on the live canonical release and closed it. Evidence on main 51bcc2a80 and live (API 1341d952c, 2026-12-19): #3328 fixed in server/companyDirectoryRoutes.ts (live /api/companies/search?q=zscaler answers companies:[] with discovered Zscaler, not Scaler); #3054 fixed in server/jobSources/ashby.ts and lever.ts (live /api/companies/openai/jobs returns posting URLs, not /application); #3329 fixed in server/jobLinkPreviewRoutes.ts + server/employerSuggestion.ts (da2de9af5; live preview returns companySuggestion when the tenant resolves, NVIDIA depends on discovery which was degraded/unavailable at check time); #3177 fixed in server/creditLedger.ts ledgerIdempotencyKey (hashes long keys to h:<sha256>#<n> <=64 chars); #2387/#2382 fixed in client/src/components/CookieConsent.tsx (live Playwright at 1366x768, 1280x800, 390x664, 320x568: notice clear of the primary commit, 84px tall on phones); #1760 live /plans at 390x664 shows Claim Mid to Senior at y=441 within the first screen (page height 2,284 px, down from 3,756); #1731 live /explore/stripe shows 'Request now · goes to Stripe employees as they join' and no 'can't start an ask'; #1996 live /api/companies/stripe/jobs has 76 location facets (down from 204) with one Chicago entry; #3031 fixed in client/src/pages/explore/UniversalSearchResults.tsx; #2935/#2914/#2890/#2850 fixed in server/_core/googleOneTapIdentity.ts, DeviceAutoPrompt.tsx and e2e/one-tap-session.e2e.ts. Covered elsewhere: #3449 (PR #3451), #3396 (JOBS-numbered-pages), #2671/#2908 (PR #2906), #2879/#2661 (PERF-explore-lcp), #2823 (FIX-red-main-install-bar-outcomes), #2240 (PROCESS-git-stdout-bounds), #2239 (GROWTH-perf-budget), #2184/#2888 (auto-closing live-QA, D-409), #3404/#2912 (P0-seo-failing-source-reread), #102 (owner-provisioned analytics). Task: for each of the 14 issues record the exact live check (URL/command, response or measurement, release SHA, date), the fixing commit and the outcome in docs/qa/fixed-bug-issues-verification.md; close verified-fixed issues with an evidence comment; leave any that still reproduces open with the exact failing check and report blocked so a fix row can be registered. No code, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; no issue closed on code reading alone; docs-only, focused script tests and required CI."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-conversation.md",
+      "syncedTo": "D-634",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-conversation",
+      "title": "An agent acting for a seeker cannot read or reply in the accepted referral conversation: the conversation routes are session-only and the agent API has no conversation route (D-443)",
+      "lane": "agent-act-conversation",
+      "branch": "agent/queue/agent-act-conversation",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/db.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentConversation.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-conversation.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-634 CEO review (D-434/D-443): live GET/POST /api/company-referrals/1/conversation with a well-formed swa_ grant bearer answer 401 Sign in to open/send while GET/POST /api/agent/v1/requests/1/conversation answer 404; GET /api/agent/v1/requests exposes unreadMessageCount (server/seekerAgentRoutes.ts:170) but no conversation route; conversation routes are session-only (server/privateReferralRoutes.ts:1900,1928), participants-only after approval (server/db.ts:5366), 30/hour and 1-3,000 chars, block check and money guard preserved; messages table already has idempotencyKey and requestFingerprint with unique (senderId, idempotencyKey) (drizzle/schema.ts:1906; dmRoutes.ts:94-95 pattern). Add GET /api/agent/v1/requests/:requestId/conversation (any live grant; same view and rules, isMine relative to grant, marks read) and POST /api/agent/v1/requests/:requestId/conversation (existing send scope, required Idempotency-Key header, trimmed 1-3,000 chars, same block/30-hour/money-request rules) behind the existing switch and agentGuard; extend sendReferralConversationMessage to dedupe on the existing columns with a requestFingerprint (same body replays 200 without a second notice, different body/request 409), message and notification in one transaction; audit events carry only request id, message count, body length and replayed; llms.txt and its pinned test updated; red-first server/seekerAgentConversation.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-index-deadlock-retry-backoff.md",
+      "syncedTo": "D-636",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-index-deadlock-retry-backoff",
+      "title": "Jobs-index admission deadlock retry can exhaust three immediate attempts under the sweep's 3-way concurrency, making e2e/jobs-index.e2e.ts:328 (switched on) flaky and blocking release PRs: add bounded jittered backoff",
+      "lane": "jobs-index-deadlock-retry-backoff",
+      "branch": "agent/queue/jobs-index-deadlock-retry-backoff",
+      "owns": [
+        "server/jobsIndex.ts",
+        "server/jobsIndex.test.ts",
+        "e2e/jobs-index.e2e.ts",
+        "docs/plans/JOBS-index-deadlock-retry-backoff.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-636 CEO review (D-547, D-520, D-434, D-085): PR #3433 FIRSTVISIT-email-steps-release e2e journeys attempt 1 failed e2e/jobs-index.e2e.ts:328 in 19.1s: sweep(context) returned processed 5, added 2, failed 1 with firstError Failed query: select count(*) from operationalActivityLogs FORCE INDEX (operational_activity_action_idx) where action/outcome/createdAt between 2031-03-01 and 2031-03-02 for update, params jobs_index.source_added,success,...; same code passed full e2e on main runs 50418913164 and 50420521200 and passed rerun attempt 2 of the same head a5927de15 (success). server/jobsIndex.ts:269-281 registerSource retries isDuplicateKeyError||isRolledBackLockError only while attempt < 2 (three total) with no delay/jitter; countIndexAdditions (:226-234, lock true) runs SELECT count(*) ... FORCE INDEX (operational_activity_action_idx) ... FOR UPDATE; createJobsIndexSweep (server/jobsIndexSweep.ts:351,498) runs JOBS_INDEX_CONCURRENCY = 3 (shared/jobsIndex.ts:23) admissions concurrently and each locks the same action gap before its audit insert, so a 3-way collision can exhaust the immediate retries. Existing coverage tests one deadlock then success (server/jobsIndex.test.ts:405-430) and a 3-way race with cap 1 (e2e/jobs-index.e2e.ts:115), not three distinct admissions with room (:328). Fix: add bounded jittered backoff (for example 4-5 total attempts with 10-80ms jitter) or an equally bounded deterministic serialization for rolled-back lock errors (errno 1213/1205 including nested causes), keep duplicate-key retry bounded, preserve daily cap, atomic admission and returned outcomes; keep JOBS_INDEX_CONCURRENCY, limits, seed, predicates and schema unchanged; red-first server/jobsIndex.test.ts: three consecutive deadlocks then success adds once, exhaustion after final attempt rethrows, existing cases stay green; prove e2e/jobs-index.e2e.ts:328 strictly ({processed:5, added:3, failed:0}) over at least 3 runs. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal change; never weaken the test expectation."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-progress.md",
+      "syncedTo": "D-635",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-progress",
+      "title": "An agent acting for a seeker cannot record a referral milestone (interview, offer, hire): the progress route is session-only and the agent API has no progress route (D-443)",
+      "lane": "agent-act-progress",
+      "branch": "agent/queue/agent-act-progress",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-progress.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-635 CEO review (D-434/D-443): live POST /api/company-referrals/1/progress with {\"status\":\"interview\"} and a well-formed swa_ grant bearer answers 401 Sign in to record private referral progress while POST /api/agent/v1/requests/1/progress answers 404 and GET /api/agent/v1/requests answers 401 This agent key is not valid; referralProgressUpdateStatuses is intro_made/interview/offer/closed (shared/referral.ts:23); the person route is session-only (server/privateReferralRoutes.ts:1862); updateReferralProgress authorizes accepted participants, uses the idempotent progress:<userId>:<status> operation key, later-milestone order and notification (server/db.ts:5381); requestView exposes status but no progress route. Add POST /api/agent/v1/requests/:requestId/progress behind the existing switch and agentGuard, requiring the existing send scope and validating requestId/status/referenceId with the shared helpers, same block check, calling the same updateReferralProgress via a recordProgress dep in server/seekerAgentDeps.ts; 200 { progress: { status, revision, replayed, changed } }, 400 plain messages, 403/409 store refusal with currentState, 503 unavailable, one agent.progress audit event with request id and status only; llms.txt and its pinned test updated; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "id": "REFER-queue-race-credit-copy",
+      "title": "The referrer queue's accept-race error says \"Nothing was charged to your credits\": referrers are never charged (D-055) and \"credit(s)\" is retired from user-facing copy (D-173/D-180)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-queue-race-credit-copy.md",
+      "tier": 2,
+      "lane": "refer-queue-race-credit-copy",
+      "branch": "agent/queue/refer-queue-race-credit-copy",
+      "status": "todo",
+      "syncedTo": "D-638",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "docs/plans/REFER-queue-race-credit-copy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-638 CEO review (D-055, D-173, D-180, D-153, D-434, D-085): MyCompanyInbox.tsx:233 maps any one-click-review error containing \"no longer available\" (server 409 for a request another employee just accepted, server/db.ts:3441) to \"Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to your credits.\"; the same page footer at :380 says \"Referrers are never charged.\" Live web bundle assets/MyCompanyInbox-B_iiLRV4.js (web bdce7acda) contains both sentences; myCompanyInbox.pendingStates.test.tsx:123 pins the wrong sentence. Replace the race-error sentence with referrer-true copy that uses no money term, for example \"Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you.\", keeping the Accept failed prefix, the race explanation and the queue-in-view behaviour; update the pinned assertion and add a guard that the referrer queue race alert contains no credit word; red-first, pnpm check, focused queue tests, pnpm build, required exact-head CI, live readback that the live MyCompanyInbox-*.js chunk no longer contains the sentence. No server, schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
