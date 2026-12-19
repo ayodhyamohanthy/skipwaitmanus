@@ -27868,7 +27868,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-share-link.md",
       "syncedTo": "D-725",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
