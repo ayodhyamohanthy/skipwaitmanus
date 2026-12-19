@@ -84,4 +84,4 @@ identity, a missing secret or an unmapped TEST event fails closed and alerts.
 
 ## Status
 
-- QA-demo-test-billing-release: registered — DeepSeek V4.1 Flash 1214 — 2026-12-19 — CEO review (D-641); parked at owner for the TEST site secrets and webhook endpoint; sandbox QA and flip pending.
+- QA-demo-test-billing-release: in progress — DeepSeek V4.1 Flash 1214 · 8590 — 2026-12-19 — branch agent/queue/qa-demo-test-billing-release — build-ahead of the owner hold (D-399): prepared the pending QA checklist and recorded the release row; the production switch stays as written. **Owner question:** please set the Chargebee TEST site API key and webhook secret as production secrets through the release-time secrets file path (`OPS-deploy-secrets-file`; `QA_CHARGEBEE_TEST_API_KEY` already exists as a repository secret, D-387 (4)) and add the TEST webhook endpoint in the Chargebee TEST dashboard, then confirm; the sandbox QA on the deployed exact SHA and the `DEMO_TEST_BILLING_ENABLED` flip follow.
