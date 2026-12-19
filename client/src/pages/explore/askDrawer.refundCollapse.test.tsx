@@ -7,6 +7,12 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AskDrawer, type AskDrawerProps } from "./AskDrawer";
 
+// SEEKER-wait-expectation (D-438) ships the answer-time switch on; this sheet test isolates the refund paragraph from its optional read.
+vi.mock("@shared/companyResponseTime", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companyResponseTime")>(),
+  COMPANY_RESPONSE_TIME_ENABLED: false,
+}));
+
 const COST_DETAIL = "The charge is refunded if you withdraw before anyone picks it up, only if its original balance or allowance has not expired, ended or been revoked and has room for the refund. Once picked up, it stays charged, even if they pass.";
 const props: AskDrawerProps = {
   open: true, onOpenChange: vi.fn(), company: null, context: null, signedIn: true, url: "", onUrlChange: vi.fn(), onUrlBlur: vi.fn(), hint: null,
