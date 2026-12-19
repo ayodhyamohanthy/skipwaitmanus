@@ -28070,6 +28070,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-716 CEO review (D-030, D-081, D-511, D-153, D-434, D-085): signed-out /inbox (GoalInbox.tsx:89,125-131) and /conversation/:id (SeekerConversation.tsx:270-282 ConversationSignInGate) call useAuth().openSignIn, so at 1280 /sign-in?returnTo=%2Finbox or %2Fconversation%2F123%3Ffrom%3Dinbox opens with the seeker Find a referral card selected (aria-pressed true), Use your personal email or Google and placeholder you@example.com, and at 390 asks What brings you here?; the page itself says Every referrer is work-email verified. /sign-in?intent=referrer&returnTo=%2Finbox opens Give a referral selected and you@company.com. Give the /inbox gate a visible work-email path to referrerSignInHref('/inbox') (or role-aware chooser), and in ConversationSignInGate use the work-email sign-in when returnPath is /inbox and offer the work-email link on the generic gate (referrer reply emails link to /conversation/<id> without from=inbox). Extend loginRule.test.tsx:160-175 pins to both files and update inboxGoal.test.tsx:199-207 and referralConversation.test.tsx:97-106 signed-out assertions; keep copy, layout, login rule and all other surfaces unchanged. Implemented at 1c94383f3: GoalInbox signed-out gate adds the referrerSignInHref(\"/inbox\") work-email link beside Sign in; ConversationSignInGate uses the work-email sign-in on returnPath === \"/inbox\" and adds the work-email link beside the seeker sign-in on the generic gate; loginRule.test.tsx pins both files; inboxGoal.test.tsx and referralConversation.test.tsx updated; 119 focused tests pass, pnpm check 0, token audit OK, scope-check clean, pnpm build 0. Exact-head required CI, landing and live 1280/390 readback follow. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/CIRCLE-coverage-signed-out.md",
+      "syncedTo": "D-734",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "CIRCLE-coverage-signed-out",
+      "title": "Every signed-out company page makes a 401 /api/circles request: gate the warm-first circle coverage read on the signed-in auth state (D-019, D-153, BUGFREE_GATE 6.3)",
+      "lane": "circle-coverage-signed-out",
+      "branch": "agent/queue/circle-coverage-signed-out",
+      "owns": [
+        "client/src/components/warm-first/CircleCoverage.tsx",
+        "client/src/components/warm-first/warmFirst.test.tsx",
+        "docs/plans/CIRCLE-coverage-signed-out.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-734 CEO review (D-019, D-153, D-476, D-553, D-434, D-085; BUGFREE_GATE 6.3): live web 235d56ee9 signed-out /explore/openai and /explore/stripe each record one failed response 401 /api/circles; GET /api/circles signed out answers 401 {\"error\":\"Sign in to use circles.\",\"code\":\"sign_in_required\"}; signed-out /ask makes no request because the drawer is closed. CircleCoverage.tsx:31-37 enables the query on REFERRAL_CIRCLES_ENABLED && online without checking auth; fetchCircles (:19-27) returns [] on 401/404 but still sends the request. WarmFirstSection is mounted on CompanyJobs.tsx:159 and AskDrawer.tsx:243. warmFirst.test.tsx:109-140 has no signed-out case and mounts without an auth mock. Read useAuth() (isLoaded, isSignedIn) in CircleCoverage and enable the query only when signed in (enabled && online && isLoaded && isSignedIn); signed-out renders nothing and makes no request; keep signed-in coverage, 401/404 [] handling, quiet retry and aggregate-only output unchanged; update warmFirst.test.tsx with a controllable auth mock, a red-first signed-out no-request test and the signed-in circles tests. No schema, migration, route, API, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
