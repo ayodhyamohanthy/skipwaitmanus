@@ -104,4 +104,4 @@ login, identity, privacy, legal, matching, ranking, filter or API-shape change.
 
 ## Status
 
-- JOBS-1930-location-places: registered — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-19 — row registered by D-625 (CEO review); live facets still show 96 non-place labels covering 1,790 jobs; parser normalization, tests and live readback pending.
+- JOBS-1930-location-places: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 77e7 — 2026-12-19 — branch agent/queue/jobs-1930-location-places
