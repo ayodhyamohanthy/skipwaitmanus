@@ -120,19 +120,52 @@ describe("functions/jobs/[id]", () => {
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
-  it("falls back to today's page unchanged on an API failure, a wrong job, a broken shell or a non-GET request", async () => {
+  it("answers a role it cannot read with the job's own address, noindex and no-store, never the home canonical (D-645)", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const cases: Array<[() => { ctx: unknown; next: ReturnType<typeof vi.fn> }, { api?: string }?]> = [
-      [() => context("91-senior-software-engineer", { api: new Response("{}", { status: 503 }) })],
-      [() => context("91-senior-software-engineer", { api: "throw" })],
-      [() => context("91-senior-software-engineer", { api: new Response(JSON.stringify({ job: { id: 91 } })) })],
-      [() => context("91-senior-software-engineer", { api: new Response(JSON.stringify({ job: { ...JOB, id: 92 } })) })],
-      [() => context("91-senior-software-engineer", { shell: new Response(LANDING) })],
-      [() => context("91-senior-software-engineer", { shell: "throw" })],
+    const cases = [
+      () => context("91-senior-software-engineer", { api: new Response("{}", { status: 503 }) }),
+      () => context("91-senior-software-engineer", { api: "throw" }),
+      () => context("91-senior-software-engineer", { api: new Response(JSON.stringify({ job: { id: 91 } })) }),
+      () => context("91-senior-software-engineer", { api: new Response(JSON.stringify({ job: { ...JOB, id: 92 } })) }),
     ];
-    for (const [arrange] of cases) {
+    for (const arrange of cases) {
       vi.unstubAllGlobals();
       const { ctx, next } = arrange();
+      const response = await run(ctx);
+      const html = await response.text();
+      expect(response.headers.get("x-skipwait-snapshot")).toBeNull();
+      expect(response.headers.get("x-skipwait-snapshot-fallback")).toBe("1");
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(html).toContain('<link rel="canonical" href="https://skipwait.me/jobs/91-senior-software-engineer" />');
+      expect(html).not.toContain('href="https://skipwait.me/jobs"');
+      expect(html).toContain('<meta name="robots" content="noindex" />');
+      expect(next).not.toHaveBeenCalled();
+    }
+  });
+
+  it("retries one slow or failing role read before it falls back (D-645)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let calls = 0;
+    const next = vi.fn(async () => new Response(LANDING, { status: 200 }));
+    const assets = vi.fn(async () => new Response(SHELL, { status: 200 }));
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      calls += 1;
+      return calls === 1 ? new Response("busy", { status: 503 }) : new Response(JSON.stringify({ job: JOB }), { status: 200 });
+    }));
+    const ctx = { params: { id: "91-senior-software-engineer" }, request: new Request("https://skipwait.me/jobs/91-senior-software-engineer"),
+      env: { ASSETS: { fetch: assets } }, next };
+    const response = await run(ctx);
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("job");
+    expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
+    expect(calls).toBe(2);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it("keeps today's page when the shell itself is unreadable or is not the expected template", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const options of [{ shell: "throw" as const }, { shell: new Response(LANDING) }]) {
+      vi.unstubAllGlobals();
+      const { ctx, next } = context("91-senior-software-engineer", options);
       const response = await run(ctx);
       expect(next).toHaveBeenCalledTimes(1);
       expect(response.status).toBe(200);

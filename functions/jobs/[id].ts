@@ -4,12 +4,13 @@
 // can break the page.
 import { jobPath, jobPathSegment, parseJobPathSegment } from "../../shared/jobPath";
 import { jobsResultsJobSchema, type JobsResultsJob } from "../../shared/jobsResults";
+import { PUBLIC_PAGE_READ_BOUNDS, publicPageFallback, readPublicPageJson, rewriteShellForFallback } from "../../shared/publicPageRead";
 
 const SITE = "https://skipwait.me";
 /** The pristine SPA shell the build saves (scripts/prerender-public-pages.tsx). */
 export const APP_SHELL_PATH = "/app-shell";
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
-const API_TIMEOUT_MS = 2500;
+const READ_HEADERS = { accept: "application/json", "user-agent": "skipwait-job-page/1.0 (+https://skipwait.me/llms.txt)" };
 
 type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
 type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
@@ -153,21 +154,28 @@ function notFoundDocument(shell: string | null): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${title}</title><meta name="description" content="${description}"></head><body>${body}</body></html>`;
 }
 
-function init(): RequestInit {
-  return { headers: { accept: "application/json", "user-agent": "skipwait-job-page/1.0 (+https://skipwait.me/llms.txt)" }, signal: AbortSignal.timeout(API_TIMEOUT_MS) };
+async function readJob(api: Fetcher | undefined, url: string): Promise<{ status: number; job: JobsResultsJob | null } | null> {
+  const read = await readPublicPageJson(api, url, { ...PUBLIC_PAGE_READ_BOUNDS, headers: READ_HEADERS });
+  if (read === null) return null;
+  if (read.status === 404) return { status: 404, job: null };
+  if (read.status !== 200) return { status: read.status, job: null };
+  const job = jobsResultsJobSchema.safeParse((read.json as { job?: unknown } | null)?.job);
+  // An answer that is not this role is unreadable, exactly as an invalid payload was before (D-645).
+  return job.success ? { status: 200, job: job.data } : null;
 }
 
-async function readJob(api: Fetcher | undefined, url: string): Promise<{ status: number; job: JobsResultsJob | null } | null> {
-  try {
-    const response = await (api ? api.fetch(url, init()) : fetch(url, init()));
-    if (response.status === 404) return { status: 404, job: null };
-    if (!response.ok) return { status: response.status, job: null };
-    const payload: unknown = await response.json();
-    const job = jobsResultsJobSchema.safeParse((payload as { job?: unknown } | null)?.job);
-    return job.success ? { status: 200, job: job.data } : null;
-  } catch {
-    return null;
-  }
+/**
+ * A job URL must not answer the home page when its role cannot be read (D-645): the fallback shell keeps
+ * the app working for a person, rewritten to this job's own canonical, a neutral title and noindex.
+ */
+function fallbackPage(shell: string | null, request: Request, id: number): Response | null {
+  if (shell === null) return null;
+  const path = new URL(request.url).pathname.replace(/\/+$/, "");
+  return publicPageFallback(rewriteShellForFallback(shell, {
+    canonicalUrl: `${SITE}${path}`,
+    title: `Job ${id} — skipwait.me`,
+    description: "This role could not be read just now. Open the page to see it, or browse the other open roles on skipwait.me.",
+  }));
 }
 
 export const onRequest: PagesFunction<Env> = async context => {
@@ -185,8 +193,13 @@ export const onRequest: PagesFunction<Env> = async context => {
   if (read?.status === 404) {
     return new Response(notFoundDocument(shell), { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
   }
-  if (!read || read.status !== 200 || !read.job || read.job.id !== parsed.id || shell === null) {
+  if (!read || read.status !== 200 || !read.job || read.job.id !== parsed.id) {
     console.error(`[job-page] fell back for ${segment}: shell=${shellResponse?.status ?? "error"} job=${read?.status ?? "error"}`);
+    const fallback = fallbackPage(shell, context.request, parsed.id);
+    return fallback ?? context.next();
+  }
+  if (shell === null) {
+    console.error(`[job-page] fell back for ${segment}: app shell unreadable`);
     return context.next();
   }
   const canonicalSegment = jobPathSegment(read.job);

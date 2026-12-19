@@ -1,32 +1,33 @@
 // JOBS-numbered-pages (D-612, D-443): server-rendered /jobs HTML so crawlers and agents without JavaScript read the
 // same 50-role page, total count and numbered page links the app renders. Every failure falls back to today's page.
+// P0-jobs-page-fallback (D-645): the API read is retried once with a longer bound, and a real fallback says so
+// instead of answering a 200 that claims a rendered page.
 import { buildJobsResultsSearch, jobsResultsPageCount, jobsResultsPageOffset, jobsResultsResponseSchema, readJobsResultsUrl, type JobsResultsFilters, type JobsResultsResponse } from "../../shared/jobsResults";
 import { renderJobsListPage } from "../../shared/jobsListPageHtml";
+import { PUBLIC_PAGE_READ_BOUNDS, publicPageFallback, readPublicPageJson } from "../../shared/publicPageRead";
 
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
 /** The pristine SPA shell the build saves (scripts/prerender-public-pages.tsx). */
 export const APP_SHELL_PATH = "/app-shell";
-const API_TIMEOUT_MS = 2500;
+const READ_HEADERS = { accept: "application/json", "user-agent": "skipwait-jobs-page/1.0 (+https://skipwait.me/llms.txt)" };
 
 type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
 type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
-
-function init(): RequestInit {
-  return { headers: { accept: "application/json", "user-agent": "skipwait-jobs-page/1.0 (+https://skipwait.me/llms.txt)" }, signal: AbortSignal.timeout(API_TIMEOUT_MS) };
-}
 
 async function readResults(env: Env, apiOrigin: string, filters: JobsResultsFilters, offset: number): Promise<JobsResultsResponse | null> {
   const params = new URLSearchParams(buildJobsResultsSearch(filters));
   params.set("offset", String(offset));
   const target = `${apiOrigin}/api/jobs/results?${params}`;
-  try {
-    const response = await (env.API ? env.API.fetch(target, init()) : fetch(target, init()));
-    if (!response.ok) return null;
-    const parsed = jobsResultsResponseSchema.safeParse(await response.json());
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
+  const read = await readPublicPageJson(env.API, target, { ...PUBLIC_PAGE_READ_BOUNDS, headers: READ_HEADERS });
+  if (read === null) return null;
+  const parsed = jobsResultsResponseSchema.safeParse(read.json);
+  return parsed.success ? parsed.data : null;
+}
+
+/** The shell as this fallback must answer it, or null when it could not be read. */
+async function fallbackShell(shellPromise: Promise<Response | null>): Promise<string | null> {
+  const shellResponse = await shellPromise.then(response => response, () => null);
+  return shellResponse?.ok ? shellResponse.text().catch(() => null) : null;
 }
 
 export const onRequest: PagesFunction<Env> = async context => {
@@ -42,7 +43,8 @@ export const onRequest: PagesFunction<Env> = async context => {
   let results = await readResults(context.env, apiOrigin, state.filters, jobsResultsPageOffset(page));
   if (results === null) {
     console.error(`[jobs-page] fell back: results unreadable for page ${page}`);
-    return context.next();
+    const fallback = publicPageFallback(await fallbackShell(shellPromise));
+    return fallback ?? context.next();
   }
   // A page past the end shows the last page (D-612).
   const lastPage = jobsResultsPageCount(results.total);
@@ -51,7 +53,8 @@ export const onRequest: PagesFunction<Env> = async context => {
     const clamped = await readResults(context.env, apiOrigin, state.filters, jobsResultsPageOffset(page));
     if (clamped === null) {
       console.error(`[jobs-page] fell back: last page ${lastPage} unreadable`);
-      return context.next();
+      const fallback = publicPageFallback(await fallbackShell(shellPromise));
+      return fallback ?? context.next();
     }
     results = clamped;
   }

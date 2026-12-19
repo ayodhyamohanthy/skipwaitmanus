@@ -96,11 +96,38 @@ describe("functions/jobs (numbered pages)", () => {
     }
   });
 
-  it("falls back to today's response when the API, the shell or the parsed results fail", async () => {
+  it("answers an unreadable API with the marked, uncached shell instead of a 200 that claims a rendered page (D-645)", async () => {
     for (const options of [
       { api: () => new Response("nope", { status: 503 }) },
       { api: () => new Response(JSON.stringify({ jobs: [] }), { status: 200 }) },
       { api: () => "throw" as const },
+    ]) {
+      const { ctx, next } = context("?page=2", options);
+      const response = await run(ctx);
+      expect(await response.text()).toContain("<div id=\"root\"></div>");
+      expect(response.headers.get("x-skipwait-snapshot")).toBeNull();
+      expect(response.headers.get("x-skipwait-snapshot-fallback")).toBe("1");
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(next).not.toHaveBeenCalled();
+    }
+  });
+
+  it("retries one slow or failing read before it falls back (D-645)", async () => {
+    for (const first of [() => "throw" as const, () => new Response("busy", { status: 503 })]) {
+      let calls = 0;
+      const { ctx, next, fetchMock } = context("?page=2", {
+        api: () => (calls++ === 0 ? first() : new Response(JSON.stringify(results()), { status: 200 })),
+      });
+      const response = await run(ctx);
+      expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
+      expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(next).not.toHaveBeenCalled();
+    }
+  });
+
+  it("keeps today's response when the shell itself cannot be read", async () => {
+    for (const options of [
       { shell: "throw" as const },
       { shell: new Response("<html>no root</html>", { status: 200 }) },
     ]) {

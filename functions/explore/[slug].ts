@@ -4,6 +4,7 @@
 // it for people. Every failure falls back to exactly today's response; nothing here can break the page.
 import { COMPANY_PAGE_SLUG, companyPageCompanySchema, companyPageJobsSchema, companyPageOpeningsSchema, renderCompanyPage, type CompanyPageJob, type CompanyPageOpening } from "../../shared/companyPageHtml";
 import { companyDetailResponseSchema } from "../../shared/companies";
+import { PUBLIC_PAGE_READ_BOUNDS, readPublicPageJson } from "../../shared/publicPageRead";
 import { z } from "zod";
 
 /**
@@ -12,28 +13,20 @@ import { z } from "zod";
  * `API` service binding (wrangler.toml) calls the API Worker directly; the canonical URL it receives passes
  * src/worker.ts's host check. Without the binding, the configured origin is tried, and any failure serves the
  * page unchanged.
+ *
+ * P0-jobs-page-fallback (D-645): each read is retried once with a longer bound, read through the one shared helper.
  */
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
 /** The pristine SPA shell the build saves (scripts/prerender-public-pages.tsx); index.html holds the landing page. */
 export const APP_SHELL_PATH = "/app-shell";
-const API_TIMEOUT_MS = 2500;
+const READ_HEADERS = { accept: "application/json", "user-agent": "skipwait-company-page/1.0 (+https://skipwait.me/llms.txt)" };
 
 type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
 type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
 
 async function readJson(api: Fetcher | undefined, url: string): Promise<{ status: number; body: unknown } | null> {
-  try {
-    const response = await (api ? api.fetch(url, init()) : fetch(url, init()));
-    if (response.status === 404) return { status: 404, body: null };
-    if (!response.ok) return { status: response.status, body: null };
-    return { status: 200, body: await response.json() };
-  } catch {
-    return null;
-  }
-}
-
-function init(): RequestInit {
-  return { headers: { accept: "application/json", "user-agent": "skipwait-company-page/1.0 (+https://skipwait.me/llms.txt)" }, signal: AbortSignal.timeout(API_TIMEOUT_MS) };
+  const read = await readPublicPageJson(api, url, { ...PUBLIC_PAGE_READ_BOUNDS, headers: READ_HEADERS });
+  return read === null ? null : { status: read.status, body: read.json };
 }
 
 export const onRequest: PagesFunction<Env> = async context => {

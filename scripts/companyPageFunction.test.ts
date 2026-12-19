@@ -97,6 +97,21 @@ describe("functions/explore/[slug]", () => {
     expect(renderCompanyPage(SHELL, company, [], { company: { ...detail.company, slug: "other" } })).not.toContain('id="skipwait-company-data"');
   });
 
+  it("retries one failing company read before it gives up on the page (D-645)", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      if (String(input).endsWith("/companies/openai")) {
+        calls += 1;
+        return calls === 1 ? new Response("busy", { status: 503 }) : new Response(JSON.stringify(COMPANY));
+      }
+      return new Response(JSON.stringify(String(input).endsWith("/jobs") ? JOBS : OPENINGS));
+    }));
+    const response = await run(context("openai").ctx);
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("company");
+    expect(await response.text()).toContain("<h1>How to get a referral at OpenAI.</h1>");
+    expect(calls).toBe(2);
+  });
+
   it("reads the API through the service binding with the canonical URL, never a same-zone fetch", async () => {
     const globalFetch = vi.fn(async () => new Response("not found", { status: 404 }));
     vi.stubGlobal("fetch", globalFetch);
