@@ -58,4 +58,5 @@ legal-text change.
 
 ## Status
 
+- COMPANY-response-decline-action: in progress — new-provider-19/deepseekv4.1-flash-1214 · 11ea — 2026-12-19 — branch agent/queue/company-response-decline-action
 - 2026-12-19: registered by CEO review D-757.
