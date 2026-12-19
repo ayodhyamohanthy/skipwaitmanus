@@ -168,9 +168,12 @@ describe("login rule: referrer", () => {
       expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/SignInButton|openSignIn|auth\/workos/);
     }
     expect(readFileSync("client/src/components/refer/PolicyCheck.tsx", "utf8")).toContain("referrerSignInHref");
-    for (const file of ["pages/goal/referrer/GoalReferrer.tsx", "pages/goal/referrer/GoalReferrerImpact.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx", "components/referrer/ReferrerSignInDialog.tsx", "components/ReferrerOtpSignIn.tsx"]) {
+    for (const file of ["pages/goal/referrer/GoalReferrer.tsx", "pages/goal/referrer/GoalReferrerImpact.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx", "components/referrer/ReferrerSignInDialog.tsx", "components/ReferrerOtpSignIn.tsx", "pages/goal/referrer/FindCandidates.tsx", "components/AppShell.tsx"]) {
       expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/SignInButton|openSignIn|auth\/workos/);
     }
+    // D-721: the AppShell signed-out menu and the Find-candidates gate keep the work-email intent on referrer routes.
+    expect(readFileSync("client/src/pages/goal/referrer/FindCandidates.tsx", "utf8")).toContain('referrerSignInHref("/referrer/find-candidates")');
+    expect(readFileSync("client/src/components/AppShell.tsx", "utf8")).toMatch(/onReferrerSurface\s*\?\s*referrerSignInHref\(\)\s*:\s*"\/sign-in"/);
   });
 
   // D-510 (owner, Dec 10 2026): no Google One Tap, FedCM sheet or personal-account prompt on any referrer surface.
