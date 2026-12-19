@@ -27400,7 +27400,7 @@
       "tier": 2,
       "lane": "qa-verify-newer-fixed-bug-issues",
       "branch": "agent/queue/qa-verify-newer-fixed-bug-issues",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-703",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -27415,7 +27415,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-demand-operator-excluded.md",
       "syncedTo": "D-704",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27452,6 +27452,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-644 CEO review (money and funnel numbers; D-054, D-393, D-153): shared/activationFunnel.ts ACTIVATION_SIGN_IN_ACTIONS includes auth.work_email_code_verified and auth.password_sign_in/passkey_sign_in; parseMetadata (:101-112) drops metadata.plane (recorded by server/authEvents.ts:180-184) and buildActivationFunnel (:136-152) counts every successful event of those actions. Referrer sign-ins record plane referrer (otpLogin.ts:70-72, referrerPassword.ts:78-80, passkeyReferrer.ts:174); seeker sign-ins record plane seeker (passwordResponses.ts:151, seekerEmailCode.ts:61, passkeyLogin.ts:143, workosAuth.ts:626). The activation funnel is seeker activation (D-054); referrer sign-ins inflate sign_in and understate conversion to request sent. Parse plane; count only plane === seeker; other recorded planes never count; when plane is absent count only seeker-only actions (auth.social_sign_in, auth.seeker_email_code not check_email, auth.password_sign_up), never work_email_code_verified or ambiguous password/passkey without plane. Keep person key, action set, window, schema and other steps unchanged. Red-first shared/activationFunnel.test.ts; admin readback after deploy; no client, copy, API-shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/MONEY-check-housekeeping.md",
+      "syncedTo": "D-707",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "MONEY-check-housekeeping",
+      "title": "MONEY-check housekeeping: stop reporting the reviewer demo wallets and the all-zero coverage line",
+      "lane": "money-check-housekeeping",
+      "branch": "agent/queue/money-check-housekeeping",
+      "owns": [
+        "server/dailyMoneyCheck.ts",
+        "server/dailyMoneyCheck.test.ts",
+        "server/db.ts",
+        "server/sandboxTopUp.test.ts",
+        "server/scheduledJobRunner.ts",
+        "docs/plans/MONEY-check-housekeeping.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-707 CEO review (money, D-065/D-393/D-085/D-457): dailyMoneyCheck.ts:1009 pushes provider_recon_coverage into findings on every check (a zero-counter line sends the founder an email on a clean day) and auditWallets reads the two reviewer demo wallets (the sandbox top-up drift, D-393 (a)). Add notes?: string[] to JobRunOutput; a clean coverage line is a note, a real gap a finding; skip SANDBOX_SANDBOX_EMAIL and SANDBOX_REFERRER_EMAIL wallets. Branch money-check-housekeeping (aa43bad6e) predates main by 300 commits: merge current main. No balance, payment, transaction, price, ledger, switch, schema, migration, login, identity, privacy or legal change."
     }
   ]
 }
