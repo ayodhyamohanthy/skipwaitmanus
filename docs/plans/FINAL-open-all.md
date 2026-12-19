@@ -194,7 +194,9 @@ scanned only `*_ENABLED = false` code constants, so this env string was missed. 
 older 90-day window and ignores `workEmailBouncedAt`, while the newer owner decision D-494 sets the work-email
 freshness rule at 30 days (day-25 confirm email, nothing routed past 30 days, a bounced address stale at once).
 
-- `REVERIFY_ENFORCE` → `REVERIFY-enforce-release` (D-724, Tier 1): align the routing/coverage freshness check to
-  D-494's 30-day window, treat a bounced work email as stale, prove the stale → notice → confirm → routed
-  journey on the D-393 sandbox, then flip `"REVERIFY_ENFORCE": "true"` in `wrangler.jsonc` (false is the
-  rollback). Packet: `docs/plans/REVERIFY-enforce-release.md`.
+- `REVERIFY_ENFORCE` → `REVERIFY-enforce-release` (D-724, Tier 1) — released: routing, coverage (`isOpenReferrer`,
+  `isVerifiedReferrerProfile`) and the sweep now use D-494's 30-day window and treat a bounced work email as stale
+  at once; `"REVERIFY_ENFORCE": "true"` in `wrangler.jsonc` vars, `.env.example` stays false, and setting it false
+  is the one-line rollback that restores the dry run and routing. Proof: `server/workEmailReverify.test.ts`,
+  `shared/flowBaseline.test.ts`, `server/configContract.test.ts` and `e2e/reverify-enforce.e2e.ts`; packet:
+  `docs/plans/REVERIFY-enforce-release.md`.

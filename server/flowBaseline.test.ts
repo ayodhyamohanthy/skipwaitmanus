@@ -125,6 +125,48 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.coverage[0].companyDomain).toBe("acme.com");
   });
 
+  it("counts every verified company and the D-037 three-available bar across the full list before the top-12 slice (D-729)", async () => {
+    // 12 companies with one waiting ask and one available referrer, plus 3 companies with three
+    // available referrers and no waiting ask. Sorting by waiting asks puts all 12 waiting companies
+    // first, so the 3-referrer companies fall below MAX_COMPANY_ROWS = 12.
+    const waitingDomains = Array.from({ length: 12 }, (_, index) => `waiting${String(index + 1).padStart(2, "0")}.example`);
+    const floorDomains = ["floor1.example", "floor2.example", "floor3.example"];
+    const waitingReferrers = waitingDomains.map((domain, index) => referrer(100 + index, domain));
+    const floorReferrers = floorDomains.flatMap((domain, company) => [1, 2, 3].map(slot => referrer(200 + company * 10 + slot, domain)));
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => waitingDomains.map((domain, index) => request(index + 1, domain, "pending", Date.UTC(2026, 9, 12, 9))),
+      loadReferrerProfiles: async () => [...waitingReferrers, ...floorReferrers],
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    // The table stays the same top 12 waiting companies; no 3-referrer company is visible in it,
+    // so counting only those rows reads 0 while the D-037 supply bar is met by 3 companies.
+    expect(baseline.coverage.map(row => row.companyDomain)).toEqual(waitingDomains);
+    expect(baseline.coverage.filter(row => row.availableReferrers >= 3)).toHaveLength(0);
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 3 });
+
+    // An empty baseline reports zeros, never a missing count.
+    const none = await buildFlowBaseline(fixture(), { nowMs: NOW, operatorDomains: [] });
+    expect(none.coverageSummary).toEqual({ totalCompanies: 0, shownCompanies: 0, atOrAboveThreeAvailable: 0 });
+  });
+
+  it("counts a company at three available referrers the same inside and outside the top-12 slice (D-729)", async () => {
+    const waitingDomains = Array.from({ length: 12 }, (_, index) => `waiting${String(index + 1).padStart(2, "0")}.example`);
+    // waiting01 has three available referrers and stays in the table (it has a waiting ask);
+    // the three floor companies have three available referrers each and are sliced out.
+    const referrers = [
+      ...[1, 2, 3].map(slot => referrer(300 + slot, waitingDomains[0])),
+      ...waitingDomains.slice(1).map((domain, index) => referrer(400 + index, domain)),
+      ...["floor1.example", "floor2.example", "floor3.example"].flatMap((domain, company) => [1, 2, 3].map(slot => referrer(500 + company * 10 + slot, domain))),
+    ];
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => waitingDomains.map((domain, index) => request(index + 1, domain, "pending", Date.UTC(2026, 9, 12, 9))),
+      loadReferrerProfiles: async () => referrers,
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    expect(baseline.coverage[0]).toMatchObject({ companyDomain: "waiting01.example", availableReferrers: 3 });
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 4 });
+  });
+
   it("reports waiting demand with the age of the oldest ask", async () => {
     const baseline = await buildFlowBaseline(fixture({
       loadRequests: async () => [
@@ -238,6 +280,20 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.subscribers.trialing).toBe(1); // the expired trial and the plain Free wallet are not trialing
     expect(baseline.subscribers.byPlan).toEqual([{ plan: "keep_warm", count: 1 }, { plan: "momentum", count: 1 }, { plan: "start", count: 1 }]);
     expect(baseline.dataQuality).toEqual([{ id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: 1, hint: expect.any(String) }]);
+  });
+
+  it("counts unrecorded asks for the baseline window and says so in the hint", async () => {
+    let sinceMs: number | undefined;
+    const baseline = await buildFlowBaseline(fixture({
+      countRequestsWithoutTransitions: async (since: number) => { sinceMs = since; return 1; },
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    expect(sinceMs).toBe(NOW - baseline.windowDays * DAY);
+    expect(baseline.windowDays).toBe(BASELINE_WINDOW_DAYS);
+    const row = baseline.dataQuality.find(item => item.id === "asks_without_transition");
+    expect(row?.count).toBe(1);
+    expect(row?.hint).toContain("in this window");
+    expect(row?.hint).toContain("sandbox excluded");
   });
 
   it("surfaces data-quality rows and stays empty when every check passes", async () => {

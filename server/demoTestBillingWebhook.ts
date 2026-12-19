@@ -9,7 +9,8 @@
  * stays untouched and still never applies a TEST-site event.
  */
 import { and, eq, or, type SQL } from "drizzle-orm";
-import type { Express, Request, Response } from "express";
+import type { Express, Request, RequestHandler, Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import { bandedCheckoutIntents, operationalActivityLogs, users } from "../drizzle/schema";
 import {
   basicAuthMatches,
@@ -26,6 +27,8 @@ import { applyChargebeePaymentRefund, applyChargebeeSubscriptionEvent, fulfillCh
 import { sendAdminAlertEmail } from "./errorAlerting";
 
 export const DEMO_TEST_WEBHOOK_PATH = "/api/chargebee/test-webhook";
+/** D-393 route limit: webhooks are server-to-server and low volume; this bounds abuse of the secret endpoint. */
+export const DEMO_TEST_WEBHOOK_RATE_LIMIT_PER_MINUTE = 120;
 const DEMO_TEST_EVENT_REFUSED_ACTION = "billing.demo_test_webhook_refused";
 
 export type DemoTestWebhookIntent = { id: number; userId: number | null; kind: "plan" | "referral"; status: string };
@@ -203,6 +206,16 @@ export function createDemoTestWebhookHandler(deps: DemoTestWebhookDeps) {
   };
 }
 
-export function registerDemoTestBillingWebhookRoute(app: Express, deps: DemoTestWebhookDeps = defaultDemoTestWebhookDeps): void {
-  app.post(DEMO_TEST_WEBHOOK_PATH, createDemoTestWebhookHandler(deps));
+export function registerDemoTestBillingWebhookRoute(app: Express, deps: DemoTestWebhookDeps = defaultDemoTestWebhookDeps, limiter?: RequestHandler): void {
+  const limit = limiter ?? rateLimit({
+    windowMs: 60_000,
+    limit: DEMO_TEST_WEBHOOK_RATE_LIMIT_PER_MINUTE,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    handler: (_req: Request, res: Response) => {
+      res.set("Retry-After", "60");
+      res.status(429).json({ error: "Too many requests. Try again in a moment." });
+    },
+  });
+  app.post(DEMO_TEST_WEBHOOK_PATH, limit, createDemoTestWebhookHandler(deps));
 }

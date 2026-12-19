@@ -15,6 +15,7 @@ import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { BASELINE_WINDOW_DAYS, baselineWeekStarts, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
 import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import { SANDBOX_DOMAIN } from "../shared/sandboxRequests";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import { isOpenReferrer } from "./companyDirectory";
 import { getDb } from "./db";
 import { drizzleFlowBaselineSource, type BaselineReferrerRow, type BaselineRequestRow, type FlowBaselineSource } from "./flowBaselineSource";
@@ -56,7 +57,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
 
   const [requests, passedIds, transitions, referrerProfiles, domainRows, wallets, requestsWithoutTransitions] = await Promise.all([
     source.loadRequests(), source.loadPassedRequestIds(), source.loadTransitionsSince(windowStartMs),
-    source.loadReferrerProfiles(), source.loadCompanyDomains(), source.loadSubscriberWallets(), source.countRequestsWithoutTransitions(),
+    source.loadReferrerProfiles(), source.loadCompanyDomains(), source.loadSubscriberWallets(), source.countRequestsWithoutTransitions(windowStartMs),
   ]);
 
   const passed = new Set(passedIds);
@@ -64,7 +65,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
 
   // Coverage: external verified referrers with the directory's own availability predicate.
   // Sandbox (D-393) and operator-domain accounts are not marketplace supply and never get a coverage row.
-  const verified = referrerProfiles.filter(row => isVerifiedReferrerProfile(row) && isExternalReferrerDomain(row.workEmailDomain, operator));
+  const verified = referrerProfiles.filter(row => isVerifiedReferrerProfile({ ...row, reverifyCurrent: isReferrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt) }) && isExternalReferrerDomain(row.workEmailDomain, operator));
   const slots = await source.loadAllocatedSlotCounts(verified.map(row => row.userId));
   const coverageByDomain = new Map<string, { verified: number; available: number; pausedOrFull: number }>();
   for (const referrer of verified) {
@@ -72,7 +73,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     if (!domain) continue;
     const entry = coverageByDomain.get(domain) ?? { verified: 0, available: 0, pausedOrFull: 0 };
     entry.verified += 1;
-    if (isOpenReferrer(referrer, domain, slots.get(referrer.userId) ?? 0)) entry.available += 1;
+    if (isOpenReferrer(referrer, domain, slots.get(referrer.userId) ?? 0, nowMs)) entry.available += 1;
     else entry.pausedOrFull += 1;
     coverageByDomain.set(domain, entry);
   }
@@ -169,9 +170,15 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     if (at >= nowMs - WEEK_MS) activeLast7.add(referrer.userId);
   }
 
-  const coverage = Array.from(coverageByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, verifiedReferrers: entry.verified, availableReferrers: entry.available, pausedOrFull: entry.pausedOrFull, waitingAsks: waitingByDomain.get(companyDomain)?.waiting ?? 0 }))
-    .sort((a, b) => b.waitingAsks - a.waitingAsks || b.availableReferrers - a.availableReferrers || a.companyDomain.localeCompare(b.companyDomain))
-    .slice(0, MAX_COMPANY_ROWS);
+  const coverageRows = Array.from(coverageByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, verifiedReferrers: entry.verified, availableReferrers: entry.available, pausedOrFull: entry.pausedOrFull, waitingAsks: waitingByDomain.get(companyDomain)?.waiting ?? 0 }))
+    .sort((a, b) => b.waitingAsks - a.waitingAsks || b.availableReferrers - a.availableReferrers || a.companyDomain.localeCompare(b.companyDomain));
+  const coverage = coverageRows.slice(0, MAX_COMPANY_ROWS);
+  // D-729: the D-037 supply-bar count covers every verified company, not only the top-12 rows the table shows.
+  const coverageSummary = {
+    totalCompanies: coverageRows.length,
+    shownCompanies: coverage.length,
+    atOrAboveThreeAvailable: coverageRows.filter(row => row.availableReferrers >= 3).length,
+  };
 
   const demand = Array.from(waitingByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, waitingAsks: entry.waiting, oldestWaitingDays: daysSince(entry.oldestMs, nowMs), verifiedReferrers: coverageByDomain.get(companyDomain)?.verified ?? 0 }))
     .sort((a, b) => b.waitingAsks - a.waitingAsks || b.oldestWaitingDays - a.oldestWaitingDays || a.companyDomain.localeCompare(b.companyDomain))
@@ -194,7 +201,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
 
   const unmappedCompanies = new Set(requests.map(request => request.companyDomain.trim().toLowerCase()).filter(domain => domain && !companyByDomain.has(domain)));
   const dataQuality = [
-    { id: "asks_without_transition", label: "Asks with no state-machine record", count: requestsWithoutTransitions, hint: "A request row with no transition event at all; the next read of that ask should be audited." },
+    { id: "asks_without_transition", label: "Asks with no state-machine record", count: requestsWithoutTransitions, hint: "A request row in this window with no transition event at all, sandbox excluded; the next read of that ask should be audited." },
     { id: "companies_off_directory", label: "Company domains not in the directory", count: unmappedCompanies.size, hint: "Asks carry a domain the company directory does not list, so availability cannot be derived for them." },
     { id: "paid_wallet_without_term", label: "Paid wallets with no term end", count: paidWallets.filter(wallet => wallet.subscriptionCurrentTermEnd === null).length, hint: "A paid plan whose entitlement clock is missing; plan credits would not expire." },
   ].filter(row => row.count > 0);
@@ -206,6 +213,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     expiries: { total: expiriesTotal, last7Days: expiriesLast7 },
     decisionLatency: { sampleSize: latencySamples.length, medianHours: latency.medianHours, p90Hours: latency.p90Hours },
     coverage,
+    coverageSummary,
     demand,
     externalReferrers: { activeLast7Days: activeLast7.size, activeInWindow: activeInWindow.size, excludedOperatorDomains: [...operator] },
     subscribers,

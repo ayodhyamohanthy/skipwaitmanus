@@ -1,13 +1,14 @@
 import express from "express";
 import request from "supertest";
-import { getTableColumns } from "drizzle-orm";
+import { eq, getTableColumns } from "drizzle-orm";
 import type { MySqlTable } from "drizzle-orm/mysql-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ReferralTitleModule from "./referralTitle";
 import { notifications, profiles, referralAttachments, tokenBalances, users } from "../drizzle/schema";
 import { REVERIFY_DAYS, REVERIFY_EPOCH_MS, effectiveVerifiedMs, reverifyDaysLeft, reverifyDueCutoff } from "../shared/reverify";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
-import { createCompanyReferralRequest, renewVerifiedWorkEmail } from "./db";
+import { createCompanyReferralRequest, referrerReverifyCurrent, renewVerifiedWorkEmail } from "./db";
+import { isOpenReferrer } from "./referrerAvailability";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { createWorkEmailReverifySweep, runDay25WorkEmailConfirmations } from "./workEmailReverifySweep";
 import { isFreshReferrerPasswordAccount, passwordEveryoneOn, passwordSessionCredentialOpenId } from "./_core/referrerPassword";
@@ -31,17 +32,17 @@ const DAY = 24 * 60 * 60 * 1000;
 
 describe("reverify policy (grandfathered)", () => {
   it("counts from the epoch for anyone verified before it", () => {
-    expect(REVERIFY_DAYS).toBe(90);
+    expect(REVERIFY_DAYS).toBe(30);
     expect(effectiveVerifiedMs("2026-01-01T00:00:00Z")).toBe(REVERIFY_EPOCH_MS);
     expect(effectiveVerifiedMs(new Date(REVERIFY_EPOCH_MS + 5 * DAY))).toBe(REVERIFY_EPOCH_MS + 5 * DAY);
     expect(effectiveVerifiedMs(null)).toBeNull();
     expect(effectiveVerifiedMs("not a date")).toBeNull();
   });
-  it("nobody has less than 90 days on the day the feature starts", () => {
-    expect(reverifyDaysLeft("2025-01-01T00:00:00Z", REVERIFY_EPOCH_MS)).toBe(90);
-    expect(reverifyDaysLeft("2026-10-20T00:00:00Z", REVERIFY_EPOCH_MS + 10 * DAY)).toBe(84);
-    expect(reverifyDaysLeft("2026-10-16T00:00:00Z", REVERIFY_EPOCH_MS + 85 * DAY)).toBe(5);
-    expect(reverifyDaysLeft("2026-10-16T00:00:00Z", REVERIFY_EPOCH_MS + 90 * DAY)).toBe(0);
+  it("nobody has less than 30 days on the day the feature starts", () => {
+    expect(reverifyDaysLeft("2025-01-01T00:00:00Z", REVERIFY_EPOCH_MS)).toBe(30);
+    expect(reverifyDaysLeft("2026-10-20T00:00:00Z", REVERIFY_EPOCH_MS + 10 * DAY)).toBe(24);
+    expect(reverifyDaysLeft("2026-10-16T00:00:00Z", REVERIFY_EPOCH_MS + 25 * DAY)).toBe(5);
+    expect(reverifyDaysLeft("2026-10-16T00:00:00Z", REVERIFY_EPOCH_MS + 30 * DAY)).toBe(0);
     expect(reverifyDaysLeft(null, REVERIFY_EPOCH_MS)).toBeNull();
   });
 });
@@ -311,7 +312,7 @@ describe("work-email-reverify-sweep enforcement (REVERIFY_ENFORCE)", () => {
   it("sends nothing before the grandfathering window closes", async () => {
     const listDue = vi.fn(async () => [{ ...candidate }]);
     const sendNotice = vi.fn(async () => ({ sent: true }));
-    const out = await createWorkEmailReverifySweep({ listDue, log: () => {}, enforce: () => true, sendNotice, markNotified: async () => {}, passwordEveryone: () => false })({ nowMs: REVERIFY_EPOCH_MS + 89 * DAY, windowKey: "w" });
+    const out = await createWorkEmailReverifySweep({ listDue, log: () => {}, enforce: () => true, sendNotice, markNotified: async () => {}, passwordEveryone: () => false })({ nowMs: REVERIFY_EPOCH_MS + 29 * DAY, windowKey: "w" });
     expect(out).toEqual({ processed: 0, failed: 0 });
     expect(listDue).not.toHaveBeenCalled();
     expect(sendNotice).not.toHaveBeenCalled();
@@ -339,7 +340,7 @@ describe("work-email re-verify enforcement in request routing", () => {
   const SEEKER = 7;
   const REFERRER = 8;
   const store = createInMemoryDrizzle();
-  const CYCLE = currentMonthlyCycleKey(new Date(REVERIFY_EPOCH_MS + 89 * DAY));
+  const CYCLE = currentMonthlyCycleKey(new Date(REVERIFY_EPOCH_MS + 29 * DAY));
   const full = (table: MySqlTable, values: Row): Row => ({ ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])), ...values });
   const send = (key: string, attachmentId: number) => createCompanyReferralRequest(SEEKER, {
     selectedCompany: { name: "Fictional Company", domains: [DOMAIN] },
@@ -365,15 +366,15 @@ describe("work-email re-verify enforcement in request routing", () => {
 
   it("grandfathers an old verification until the epoch window, then stops routing new requests until re-verified", async () => {
     vi.stubEnv("REVERIFY_ENFORCE", "true");
-    vi.useFakeTimers({ now: REVERIFY_EPOCH_MS + 89 * DAY });
+    vi.useFakeTimers({ now: REVERIFY_EPOCH_MS + 29 * DAY });
     await send("reverify-request-0001", 77);
     expect(askNotices()).toHaveLength(1);
 
-    vi.useFakeTimers({ now: REVERIFY_EPOCH_MS + 91 * DAY });
+    vi.useFakeTimers({ now: REVERIFY_EPOCH_MS + 31 * DAY });
     await send("reverify-request-0002", 78);
     expect(askNotices()).toHaveLength(1);
 
-    expect(await renewVerifiedWorkEmail(REFERRER, DOMAIN, REVERIFY_EPOCH_MS + 91 * DAY)).toBe(true);
+    expect(await renewVerifiedWorkEmail(REFERRER, DOMAIN, REVERIFY_EPOCH_MS + 31 * DAY)).toBe(true);
     await send("reverify-request-0003", 79);
     expect(askNotices()).toHaveLength(2);
   });
@@ -383,5 +384,47 @@ describe("work-email re-verify enforcement in request routing", () => {
     vi.useFakeTimers({ now: REVERIFY_EPOCH_MS + 91 * DAY });
     await send("reverify-off-request-0001", 77);
     expect(askNotices()).toHaveLength(1);
+  });
+
+  it("stops routing at once when the work email bounced and resumes after renewal (D-494)", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const nowMs = REVERIFY_EPOCH_MS + 29 * DAY;
+    vi.useFakeTimers({ now: nowMs });
+    await store.db.update(profiles).set({ workEmailVerifiedAt: new Date(REVERIFY_EPOCH_MS + 25 * DAY), workEmailBouncedAt: new Date(REVERIFY_EPOCH_MS + 10 * DAY) }).where(eq(profiles.userId, REFERRER));
+    await send("reverify-bounced-0001", 77);
+    expect(askNotices()).toHaveLength(0);
+    expect(await renewVerifiedWorkEmail(REFERRER, DOMAIN, nowMs)).toBe(true);
+    await send("reverify-bounced-0002", 78);
+    expect(askNotices()).toHaveLength(1);
+  });
+});
+
+describe("D-494 30-day freshness predicate under REVERIFY_ENFORCE (D-724)", () => {
+  const nowMs = REVERIFY_EPOCH_MS + 40 * DAY;
+  const candidate = {
+    accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date(nowMs - 29 * DAY),
+    workEmailBouncedAt: null as Date | null, paused: false, userSuspended: false, personSuspended: false, referralCapacity: 3,
+  };
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("routes a verified referrer inside 30 days, never one past 30 days or bounced, and restores today's rule when off", () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    expect(referrerReverifyCurrent(candidate.workEmailVerifiedAt, nowMs)).toBe(true);
+    expect(referrerReverifyCurrent(new Date(nowMs - 31 * DAY), nowMs)).toBe(false);
+    expect(referrerReverifyCurrent(candidate.workEmailVerifiedAt, nowMs, new Date(nowMs - 1_000))).toBe(false);
+    expect(isOpenReferrer(candidate, "acme.com", 0, nowMs)).toBe(true);
+    expect(isOpenReferrer({ ...candidate, workEmailVerifiedAt: new Date(nowMs - 31 * DAY) }, "acme.com", 0, nowMs)).toBe(false);
+    expect(isOpenReferrer({ ...candidate, workEmailBouncedAt: new Date(nowMs - 1_000) }, "acme.com", 0, nowMs)).toBe(false);
+    vi.stubEnv("REVERIFY_ENFORCE", "");
+    expect(referrerReverifyCurrent(new Date(nowMs - 31 * DAY), nowMs)).toBe(true);
+    expect(referrerReverifyCurrent(candidate.workEmailVerifiedAt, nowMs, new Date(nowMs - 1_000))).toBe(true);
+    expect(isOpenReferrer({ ...candidate, workEmailVerifiedAt: new Date(nowMs - 31 * DAY) }, "acme.com", 0, nowMs)).toBe(true);
+  });
+
+  it("never makes a grandfathered referrer due before the epoch plus 30 days", () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    const old = new Date(REVERIFY_EPOCH_MS - 400 * DAY);
+    expect(referrerReverifyCurrent(old, REVERIFY_EPOCH_MS + 29 * DAY)).toBe(true);
+    expect(referrerReverifyCurrent(old, REVERIFY_EPOCH_MS + 31 * DAY)).toBe(false);
   });
 });

@@ -27817,7 +27817,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REVERIFY-enforce-release.md",
       "syncedTo": "D-724",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 1,
       "dependsOn": [],
@@ -27839,7 +27839,7 @@
         "docs/plans/FINAL-open-all.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-724 CEO review (D-481, D-494, D-030, D-408, D-064, D-153, D-434, D-085): wrangler.jsonc:92 sets REVERIFY_ENFORCE=false despite PR #2959 merging d407ea632 (FIRSTVISIT-reverify-enforce) and its row counting done; server/db.ts:6196 reads it and referrerReverifyCurrent (:6202-6211) returns true for all while off; no release row exists because FINAL-open-all §5/§5.2 recount only *_ENABLED=false constants, missing this env string. The built routing stop uses REVERIFY_DAYS=90 (shared/reverify.ts:2) and checks only workEmailVerifiedAt (not workEmailBouncedAt), while D-494 (owner, 9 Dec) sets 30 days with the live day-25 confirm (PASSWORD_EVERYONE_ENABLED=true, workEmailReverifySweep.ts:84-88) and says nothing is routed to them past 30 days and a bounce is stale at once; routing calls referrerReverifyCurrent at db.ts:2498,2820,3076,3353,3998,4200,4281,4396 and coverage predicates in shared/flowBaseline.ts / server/companyDirectory.ts ignore staleness. Align shared/reverify.ts to 30 days, treat workEmailBouncedAt as stale, use the same freshness predicate in coverage, flip wrangler.jsonc REVERIFY_ENFORCE to true (.env.example stays false; false is the rollback) after focused tests, composed real-MySQL/sandbox proof of stale -> notice -> confirm -> routed, 1280/390 captures, config-contract pin, FINAL-open-all §5 and exact-head CI, then live readback and 24h Sentry watch. Shared db.ts/wrangler.jsonc rows already open: build ahead, merge at landing. No schema, migration, route, API shape, env key, dependency, price, money, login method, identity, privacy or legal-text change."
+      "note": "D-724 CEO review (D-481, D-494, D-030, D-408, D-064, D-153, D-434, D-085): wrangler.jsonc:92 sets REVERIFY_ENFORCE=false despite PR #2959 merging d407ea632 (FIRSTVISIT-reverify-enforce) and its row counting done; server/db.ts:6196 reads it and referrerReverifyCurrent (:6202-6211) returns true for all while off; no release row exists because FINAL-open-all §5/§5.2 recount only *_ENABLED=false constants, missing this env string. The built routing stop uses REVERIFY_DAYS=90 (shared/reverify.ts:2) and checks only workEmailVerifiedAt (not workEmailBouncedAt), while D-494 (owner, 9 Dec) sets 30 days with the live day-25 confirm (PASSWORD_EVERYONE_ENABLED=true, workEmailReverifySweep.ts:84-88) and says nothing is routed to them past 30 days and a bounce is stale at once; routing calls referrerReverifyCurrent at db.ts:2498,2820,3076,3353,3998,4200,4281,4396 and coverage predicates in shared/flowBaseline.ts / server/companyDirectory.ts ignore staleness. Align shared/reverify.ts to 30 days, treat workEmailBouncedAt as stale, use the same freshness predicate in coverage, flip wrangler.jsonc REVERIFY_ENFORCE to true (.env.example stays false; false is the rollback) after focused tests, composed real-MySQL/sandbox proof of stale -> notice -> confirm -> routed, 1280/390 captures, config-contract pin, FINAL-open-all §5 and exact-head CI, then live readback and 24h Sentry watch. Shared db.ts/wrangler.jsonc rows already open: build ahead, merge at landing. No schema, migration, route, API shape, env key, dependency, price, money, login method, identity, privacy or legal-text change. — Released: shared/reverify.ts 30 days + bounce stale; routing/coverage use referrerReverifyCurrent; wrangler.jsonc REVERIFY_ENFORCE=true (.env.example false = rollback); tests 173 passed incl. new e2e/reverify-enforce.e2e.ts (2 passed real MySQL); build exit 0; config contract pinned."
     },
     {
       "row": "ROADMAP",
@@ -27889,7 +27889,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-supply-bar-count.md",
       "syncedTo": "D-729",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27912,7 +27912,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-flow-no-transition-window.md",
       "syncedTo": "D-727",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27979,6 +27979,48 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-721 CEO review (D-030, D-081/D-511, D-064, D-153, D-434, D-085): live signed-out /referrer/find-candidates at 1280 has one page action Sign in calling window.location.assign(\"/sign-in\") (client/src/pages/goal/referrer/FindCandidates.tsx:301-308) and lands on /sign-in with no intent or returnTo, where Find a referral is pressed, \"Use your personal email or Google.\" and you@example.com show; at 390 the AppShell top banner shows Sign in -> /sign-in beside Give a referral Work email only. client/src/components/AppShell.tsx:61-70 builds its signed-out menu as an unconditional Link href=\"/sign-in\" although it already computes onReferrerSurface (:25,48) from REFERRER_SURFACE and GoalAppShell.tsx:60 uses onReferrerSurface ? referrerSignInHref() : \"/sign-in\"; live /referrer shows the work-email dialog while its sidebar Sign in points at /sign-in, and the same AppShell wraps /verify, /referrer-home, /referrer-setup, /referrer/impact and /referrer/find-candidates. Use referrerSignInHref() in the AppShell signed-out referrer menu (and add onReferrerSurface to the useMemo deps) and referrerSignInHref(\"/referrer/find-candidates\") for the FindCandidates gate; add FindCandidates.tsx and AppShell.tsx to the loginRule.test.tsx pin and add signed-out assertions in findCandidates.test.tsx and appShell.test.tsx (seeker /requests stays /sign-in). Shared-file rows already open: SHELL-who-signed-in, OFFER-claim-button-shell, RADAR-seeker-home on AppShell.tsx; REFER-fears-signin and AUTH-password-everyone-release on loginRule.test.tsx. Red-first, pnpm check, focused tests, pnpm build, exact-head required CI, live 1280/390 readback with Gauge 8/8 and Human line. No login method, sign-in page, server, route, API shape, schema, migration, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/COPY-about-plans-on-sale.md",
+      "syncedTo": "D-732",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "COPY-about-plans-on-sale",
+      "title": "/about says extra referrals are paused while banded plans and extra referrals are on sale: render the live money truth from shared/moneyCopy and update the pins (D-153, D-219)",
+      "lane": "copy-about-plans-on-sale",
+      "branch": "agent/queue/copy-about-plans-on-sale",
+      "owns": [
+        "client/src/pages/About.tsx",
+        "client/src/pages/policyPages.test.tsx",
+        "docs/plans/COPY-about-plans-on-sale.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-732 CEO review (D-153, D-219, D-367, D-370, D-434, D-588, D-085): live web 3665fafca /about §02 says Job seekers get 3 free referrals a month; extra referrals are included with monthly plans (one-off extra referral requests are currently paused) while /pricing says Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application. Extra referrals can be bought for the referral levels your plan covers, with volume discounts. Legacy referral packs are paused..., /premium says Extra referrals come with a plan. and /plans sells them. About.tsx:26 branches on CREDIT_PACKS_ON_SALE (shared/planCatalog.ts:98, false) and never reads BANDED_SALES_ON or shared/moneyCopy.ts:36-41 ON_SALE_SENTENCE; policyPages.test.tsx:322 pins the stale paused sentence. Make About.tsx §02 render the live money truth from shared/moneyCopy.ts (free allowance + ON_SALE_SENTENCE or its three lines), keep REFERRER_MONEY_SENTENCE; update policyPages.test.tsx red-first (old paused pin fails, on-sale truth pinned, no credit/credits). Shares About.tsx and policyPages.test.tsx with the in-progress COPY-credit-words-public (D-588, not on origin): keep its referral words and /plans title/footer changes if it lands first; if this row lands first, COPY-credit-words-public must not reintroduce paused. No schema, migration, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/LEGAL-banded-plans-copy.md",
+      "syncedTo": "D-732",
+      "status": "owner",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "LEGAL-banded-plans-copy",
+      "title": "/terms, /refunds and /cancellations still say new paid plans are not on sale and extra credits are sold as one-off packs: owner-approved wording for the banded plans (D-153, D-219, D-434 (3))",
+      "lane": "legal-banded-plans-copy",
+      "branch": "agent/queue/legal-banded-plans-copy",
+      "owns": [
+        "client/src/pages/Terms.tsx",
+        "client/src/pages/RefundPolicy.tsx",
+        "client/src/pages/CancellationPolicy.tsx",
+        "client/src/pages/policyPages.test.tsx",
+        "docs/plans/LEGAL-banded-plans-copy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-732 CEO review (D-153, D-219, D-367, D-370, D-434 (3), D-588, D-085): live web 3665fafca /terms says Legacy referral packs are paused, and new paid plans are not on sale right now; /refunds says New paid plans are not on sale right now; extra credits are sold as one-off packs that never expire; /cancellations says New paid plans are not on sale right now. These cancellation rights continue to apply to existing renewing plans. while /pricing, /premium and /plans sell the banded plans and extra referrals. Source lines: Terms.tsx:56, RefundPolicy.tsx:42, CancellationPolicy.tsx:30. Legal text is owner-reserved (D-434 (3)): parked at owner for a one-line yes to the exact proposed sentences in docs/plans/LEGAL-banded-plans-copy.md (plans on sale: Early to Mid and Mid to Senior can be bought, Senior to Executive by application; extra referrals can be bought for the referral levels a plan covers with volume discounts; legacy packs paused; no price stated). After the owner's yes, apply only the approved wording and update policyPages.test.tsx red-first. No schema, migration, switch, env, dependency, price, money, login, identity, privacy or route change."
     },
     {
       "row": "ROADMAP",

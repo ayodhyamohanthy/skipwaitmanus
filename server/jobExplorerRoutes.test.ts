@@ -196,6 +196,28 @@ describe("GET /api/jobs/results", () => {
     expect(response.headers["set-cookie"]).toBeUndefined();
   });
 
+  it("passes loc through and serves the location-matched count and per-job locationMatch (D-441, D-728)", async () => {
+    const located: JobsResultsResponse = {
+      ...resultsBody,
+      locationTotal: 1,
+      jobs: [{ ...resultsBody.jobs[0]!, locationMatch: true }],
+    };
+    const results = vi.fn(async () => located);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results?q=dev&loc=India&sort=relevant");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(located);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "dev", loc: "India", sort: "relevant", offset: 0 });
+  });
+
+  it("rejects a locationTotal larger than total as an invalid response (D-441, D-728)", async () => {
+    const bad = { ...resultsBody, locationTotal: 2 };
+    const test = resultsApp({ store: fullStore({ results: async () => bad }) });
+    const response = await request(test.app).get("/api/jobs/results?loc=India");
+    expect(response.status).toBe(500);
+    expect(response.body).toEqual({ error: "We could not load jobs right now. Please try again." });
+  });
+
   it("passes employment type, posted salary, verified referrer, industry and company filters (JOBS-filters-more)", async () => {
     const test = resultsApp();
     const response = await request(test.app).get("/api/jobs/results").query({
