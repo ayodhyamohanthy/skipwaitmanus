@@ -267,6 +267,63 @@ function stripOuterParentheses(text: string): string {
   return value;
 }
 
+// JOBS-1930-location-places (D-625): live labels also carry a country-code prefix ("UK: London"),
+// a trailing office/address/region note in parentheses ("San Francisco (HQ)") or a country > region >
+// city hierarchy ("US > Arizona > Phoenix"). Normalize each to the one place it names; anything that
+// does not match stays as the board wrote it.
+const LOCATION_COUNTRY_PREFIX = /^[A-Za-z]{2,3}\s*:\s*(.+)$/;
+const LOCATION_NO_PLACE_LABEL = /\b(?:select|all)\s+locations?\b/i;
+const LOCATION_TRAILING_WORD = /\s+(?:HQ|Headquarters|Office)$/i;
+const LOCATION_HIERARCHY_ELLIPSIS = /^[.…]+$/;
+// A single place name such as "Berlin" or "Ontario", never a code, address, region phrase or tag.
+const LOCATION_PLACE_QUALIFIER = /^[A-Z][a-z][A-Za-z'’-]*$/;
+
+/** Drop trailing parenthesised qualifiers, keeping "Germany (Berlin)" where the bracket names the place itself. */
+function dropTrailingParenQualifier(text: string): string {
+  let value = text.trim();
+  while (value.endsWith(")")) {
+    let depth = 0;
+    let open = -1;
+    for (let i = value.length - 1; i >= 0; i -= 1) {
+      const char = value[i];
+      if (char === ")") depth += 1;
+      else if (char === "(") {
+        depth -= 1;
+        if (depth === 0) { open = i; break; }
+      }
+    }
+    if (open <= 0) break;
+    const base = value.slice(0, open).replace(/[\s:;,/\u2013\u2014-]+$/, "").trim();
+    const contents = value.slice(open + 1, -1).trim();
+    if (!base || !contents) break;
+    if (REGION_TOKENS.has(base.toLowerCase()) && LOCATION_PLACE_QUALIFIER.test(contents)) break;
+    value = base;
+  }
+  return value;
+}
+
+function normalizeLocationSegment(raw: string): string {
+  let text = raw.trim();
+  if (!text || LOCATION_NO_PLACE_LABEL.test(text)) return "";
+  const prefixed = LOCATION_COUNTRY_PREFIX.exec(text);
+  const afterPrefix = prefixed?.[1];
+  if (afterPrefix !== undefined) {
+    // Drop the country code and any office name after a second colon ("AU: Melbourne: (260 Burwood Rd)").
+    text = afterPrefix.trim();
+    const officeColon = text.indexOf(":");
+    if (officeColon >= 0) text = text.slice(0, officeColon).trim();
+  }
+  if (text.includes(">")) {
+    const parts = text
+      .split(">")
+      .map(part => part.trim())
+      .filter(part => part.length > 0 && !LOCATION_HIERARCHY_ELLIPSIS.test(part));
+    text = parts[parts.length - 1] ?? "";
+  }
+  text = dropTrailingParenQualifier(text).replace(LOCATION_TRAILING_WORD, "").trim();
+  return text;
+}
+
 function splitTopLevel(text: string, kind: "list" | "comma"): string[] {
   const parts: string[] = [];
   let current = "";
@@ -341,7 +398,9 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
   // After an in/from qualifier ("Remote in the US, Canada"), the remaining
   // comma parts are separate places, not a city-region label.
   const rawParts: string[] = [];
-  for (const segment of splitTopLevel(text, "list")) {
+  for (const rawSegment of splitTopLevel(text, "list")) {
+    const segment = normalizeLocationSegment(rawSegment);
+    if (!segment) continue;
     const commaParts = splitTopLevel(segment, "comma");
     if (qualifierRemoved) {
       rawParts.push(...commaParts);
