@@ -1114,10 +1114,8 @@ describe("SEARCH-role-at-company (D-790): engineer at stripe searches engineer +
     const atAndTSummary = render(atAndT.execute.mock.calls[0]![0] as SQL);
     expect(atAndTSummary.params).toContain("%at%");
     expect(atAndTSummary.params).toContain("%t%");
-    // "jobs at stripe" keeps D-765's company-search-word path (no job-title word, so it resolves the company).
-    const jobsAt = companySearchFixture({ checks: [[], ["Stripe"]] });
-    await jobsAt.store.results(query({ q: "jobs at stripe" }));
-    expect(jobsAt.execute).toHaveBeenCalledTimes(8);
+    // "jobs at stripe" is covered by the D-765/D-783 company-search-word tests; it never reaches the
+    // role-at connector strip because no role word sits before "at".
   });
 });
 
