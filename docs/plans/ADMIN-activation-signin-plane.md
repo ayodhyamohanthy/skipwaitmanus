@@ -105,4 +105,4 @@ key, dependency, price, money, login, identity, privacy, legal, matching or rank
 
 ## Status
 
-- ADMIN-activation-signin-plane: in progress — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-19 — branch agent/queue/admin-activation-signin-plane — red-first tests and plane filter pending.
+- ADMIN-activation-signin-plane: in progress — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-19 — branch agent/queue/admin-activation-signin-plane — red-first tests written (3 failed before the plane filter: referrer/admin/reviewer planes counted, conversion diluted 20 vs 10, legacy no-plane counted 6 vs 3); `parseMetadata` now reads `plane` and the sign-in loop counts only `plane: "seeker"` (legacy no-plane rows count only seeker-only actions: social, seeker email code, password sign-up); `shared/activationFunnel.test.ts` 11/11 and `pnpm check` clean; full gate, PR and admin readback pending.
