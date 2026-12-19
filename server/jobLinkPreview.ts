@@ -29,13 +29,13 @@ export const PUBLIC_JOB_LINK_TIMEOUT_MS = 5_000;
 export const PUBLIC_JOB_LINK_MAX_BYTES_CAP = 2_000_000;
 export const PUBLIC_JOB_LINK_TIMEOUT_MS_CAP = 15_000;
 export type PublicJobLinkFetchOptions = { maxBytes?: number; timeoutMs?: number };
-function boundedFetchOption(value: number | undefined, fallback: number, cap: number): number {
+export function boundedPublicJobLinkOption(value: number | undefined, fallback: number, cap: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
   return Math.min(Math.max(1, Math.floor(value)), cap);
 }
 export async function fetchPublicJobLink(input:string, options:PublicJobLinkFetchOptions={}){
-  const maxBytes=boundedFetchOption(options.maxBytes,PUBLIC_JOB_LINK_MAX_BYTES,PUBLIC_JOB_LINK_MAX_BYTES_CAP);
-  const timeoutMs=boundedFetchOption(options.timeoutMs,PUBLIC_JOB_LINK_TIMEOUT_MS,PUBLIC_JOB_LINK_TIMEOUT_MS_CAP);
+  const maxBytes=boundedPublicJobLinkOption(options.maxBytes,PUBLIC_JOB_LINK_MAX_BYTES,PUBLIC_JOB_LINK_MAX_BYTES_CAP);
+  const timeoutMs=boundedPublicJobLinkOption(options.timeoutMs,PUBLIC_JOB_LINK_TIMEOUT_MS,PUBLIC_JOB_LINK_TIMEOUT_MS_CAP);
   let current=new URL(input);
   for(let redirect=0;redirect<8;redirect++){
     if(!["http:","https:"].includes(current.protocol))throw Error("unsupported_protocol");
