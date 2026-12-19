@@ -28243,6 +28243,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-741 CEO review (issue #1930, D-625, D-632, D-726, D-628): live GET /api/jobs/results (36,905 jobs) shows the Location filter option Apac, Northern Region, Uganda (36 jobs); filtering by it returns 36 jobs whose stored locations contain APAC (19 [Bengaluru, APAC], 16 [APAC], 1 [Sydney, New South Wales, Australia, APAC], e.g. Supabase SecOps Engineer (New Zealand/Australia/Japan) with locations [APAC]). server/jobPlaces.ts folds APAC to apac and matches the gazetteer town Apac, Northern Region, Uganda; parseGreenhouseLocation keeps bare region codes APAC, AMER 117, EMEA 38, NAMER 5, S.AMER 1 as labels, and /api/search?q=dev returns raw AMER, APAC, Any, United States and Canada - Toronto labels. Fix: in parseGreenhouseLocation drop bare region codes (AMER, EMEA, NAMER, S.AMER, APAC, LATAM, case-insensitive) as labels that name no place; in server/jobPlaces.ts never resolve a bare region code to a gazetteer place so stored APAC rows stop showing Apac, Northern Region, Uganda while a title-case Apac still resolves to the town; red-first tests in server/jobSources/greenhouse.test.ts and server/jobPlaces.test.ts with the live strings; keep every existing fixture unchanged; live readback of /api/jobs/results facets and /api/search hits after deploy. Shares server/jobSources/greenhouse.ts and its test with the completed location rows; no open location PR. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-country-region.md",
+      "syncedTo": "D-743",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-country-region",
+      "title": "Location filter still shows country-prefix and multi-country labels as raw strings (Canada-Toronto 44, Americas 59, USA/Canada 8, Canada Locations 4, US/LATAM 4, Europe, Americas 3, Any, United States): normalize them in the shared parser and resolver (issue #1930)",
+      "lane": "jobs-1930-location-country-region",
+      "branch": "agent/queue/jobs-1930-location-country-region",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "docs/plans/JOBS-1930-location-country-region.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-743 CEO review (D-434, D-200, D-741, D-625, D-632, D-726): live API f13d1ede8 /api/jobs/results facets (2,131 labels) show Americas 59, Canada-Toronto 44 (stored Canada - Toronto from Greenhouse capco), USA/Canada 8, Canada Locations 4, Canada, United States 4, US, Canada 4, US/Canada 4, US/LATAM 4, Europe, Americas 3, Europe/ Americas 3, Mapbox Japan 3, Americas, Europe 2, United States & Canada 2, Americas, EU 1, APAC - Australia 1, Australia, Singapore, Malaysia, Hong Kong 1, Canada (EST) 1, Canada (Ontario) 1, Canada, - India 1, Canada, UK 1, Japan - APAC 1, Korea, Japan 1, New York, US, Canada 1, Singapore, - APAC 1, Singapore, Australia 1, US and Canada time zones 1, USA - Boston, MA 1; /api/search?q=dev hits show Any, United States and Canada - Toronto. parseGreenhouseLocation on main 79eef5e6a keeps them; server/jobPlaces.ts option() returns kind text for all but Canada - Toronto (which resolves to Toronto). D-741 (JOBS-1930-location-apac-uganda, todo) covers only bare region codes and the APAC->Uganda gazetteer match. Normalize in parseGreenhouseLocation: strip leading country/region prefix before - when a place follows (Canada - Toronto -> Toronto, USA - Boston, MA -> Boston, MA, APAC - Australia -> Australia), strip trailing - <region code> / , - <region code> (Japan - APAC -> Japan, Singapore, - APAC -> Singapore), drop trailing timezone qualifier (Canada (EST) -> Canada) while keeping Canada (Ontario), split multi-country labels on /, &, and, and comma when both sides are countries/regions (USA/Canada, US, Canada, US/Canada, Canada, United States, United States & Canada, US and Canada time zones, Canada, UK, Korea, Japan, Singapore, Australia, Australia, Singapore, Malaysia, Hong Kong, New York, US, Canada, Canada, - India), drop bare region words/multi-region labels (Americas, Europe, Americas, Europe/ Americas, Americas, Europe, Americas, EU), drop US/LATAM region-code part, strip Locations (Canada Locations -> Canada), drop leading Any, (Any, United States -> United States), strip leading company brand before a country name (Mapbox Japan -> Japan) only when the remainder is a known country/region; in server/jobPlaces.ts never resolve a multi-country or region-word label to a gazetteer town while keeping Canada - Toronto -> Toronto; red-first tests in greenhouse.test.ts and jobPlaces.test.ts; keep every existing fixture unchanged. Shares greenhouse.ts and jobPlaces.ts with D-741; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
     }
   ]
 }
