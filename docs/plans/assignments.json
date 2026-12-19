@@ -1316,7 +1316,7 @@
       "lane": "jobs-index-seed-boards-5",
       "branch": "agent/queue/jobs-index-seed-boards-5",
       "status": "owner",
-      "syncedTo": "D-637",
+      "syncedTo": "D-739",
       "dependsOn": [
         "JOBS-index-seed-boards-4"
       ],
@@ -1326,7 +1326,7 @@
         "docs/plans/JOBS-engine.md",
         "scripts/jobs-discovery/**"
       ],
-      "note": "Packet docs/plans/JOBS-engine.md §3.10 (D-606, D-570). Uses the Firecrawl key saved on the cloud environment; one account at a time, never past the balance. Lands after -4.",
+      "note": "Packet docs/plans/JOBS-engine.md §3.10 (D-606, D-570). Uses the Firecrawl key saved on the cloud environment; one account at a time, never past the balance. Lands after -4. D-739: JOBS-sources-open-lists is unblocked from this row; this row stays owner-blocked on Firecrawl credits.",
       "epic": "JOBS-engine",
       "priority": "P0",
       "priorityBy": "D-606"
@@ -1433,18 +1433,16 @@
       "tier": 2,
       "lane": "jobs-sources-open-lists",
       "branch": "agent/queue/jobs-sources-open-lists",
-      "status": "todo",
-      "syncedTo": "D-637",
-      "dependsOn": [
-        "JOBS-index-seed-boards-5"
-      ],
+      "status": "done",
+      "syncedTo": "D-739",
+      "dependsOn": [],
       "owns": [
         "scripts/jobs-discovery/**",
         "server/jobsIndexSeedBoards.ts",
         "server/jobsIndexSeedBoards.test.ts",
         "docs/plans/JOBS-engine.md"
       ],
-      "note": "Packet docs/plans/JOBS-engine.md §3.15 (D-609). Lands after JOBS-index-seed-boards-5 (shared file).",
+      "note": "Packet docs/plans/JOBS-engine.md §3.15 (D-609, D-739). D-739 unblocks it from JOBS-index-seed-boards-5; lands 134 new StoreSignal boards with the CC BY 4.0 credit; monthly run and admission of the entries remain unverified.",
       "epic": "JOBS-engine",
       "priority": "P0",
       "priorityBy": "D-614"
@@ -20713,8 +20711,8 @@
       "tier": 1,
       "lane": "d057-continuity-release",
       "branch": "agent/queue/d057-continuity-release",
-      "status": "todo",
-      "syncedTo": "D-620",
+      "status": "owner",
+      "syncedTo": "D-746",
       "dependsOn": [
         "D-057-referrer-continuity.qa"
       ],
@@ -20733,7 +20731,7 @@
         "server/referrerEmploymentAccess.test.ts",
         "server/referrerEmploymentCallers.test.ts"
       ],
-      "note": "Parent section 4, release packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change.",
+      "note": "Parent section 4, release packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change. D-746 CEO review: moved to owner (waits for the owner) for the real WorkOS password/inbox and Google attestations, same-account later sign-ins, exact-release verification and 24-hour Sentry watch; the remaining composed QA matrix is registered as D-057-referrer-continuity.qa-matrix on a fresh branch; both creation switches stay false.",
       "priority": "P0",
       "priorityBy": "D-614"
     },
@@ -27353,10 +27351,33 @@
       "note": "D-641 CEO review (D-481 focus: a switched-off feature with no finishing row; D-393, D-387 (4), D-619, D-079, D-042, D-055, D-219, D-540, D-434, D-085): DEMO_TEST_BILLING_ENABLED is built on main (server/demoTestBilling.ts runtime selection by identity, demo checkout/webhook/recovery paths, server/demoTestBilling.test.ts, server/demoTestBillingRoutes.test.ts, config contract at server/configContract.test.ts:172-173; QA-demo-test-billing done) but false in .env.example, absent from wrangler.jsonc vars, and no queue row or open PR flips it. The packet's owner actions are the only missing inputs: set the Chargebee TEST site API key and webhook secret as production secrets through the release-time secrets file path (OPS-deploy-secrets-file; QA_CHARGEBEE_TEST_API_KEY already exists as a repository secret, D-387 (4)); add the webhook endpoint the build names in the Chargebee TEST dashboard; turn DEMO_TEST_BILLING_ENABLED on after QA. Parked at owner with the release condition: owner provisions the TEST site secrets and webhook endpoint -> the row returns to todo for the sandbox QA on the deployed exact SHA (demo seeker buys one plan and one extra referral with test Visa 4012 8888 8888 1881 on the TEST site from skipwait.me, the grant lands, one paid referral is spent on a sandbox request to a real company, a refund settles, the subscription is cancelled; a real account's /plans still reads onSale:false; captures at 1280/390; 24 h Sentry watch) -> flip DEMO_TEST_BILLING_ENABLED: \"true\" in wrangler.jsonc vars only (.env.example stays false; false rollback), update the config pin, verify live. Every other off switch is deliberate or has a row: REFERRER_ACCEPT_REWARDS_ENABLED off for good (D-055), PASS_SALES_ENABLED off (D-219), REFERRER_PURCHASES_ENABLED unimplemented/unsold (D-219 (7)), SKIPPIE_PURCHASE_ENABLED off (D-540), CREDIT_PACKS_ON_SALE false (D-219), COMPANY_RESPONSE_SIGNAL_ENABLED deliberately not registered (D-619), PROMO_GRANTS_ENABLED off until the #35 rebuild (D-079), ENABLE_ADMIN_BOOTSTRAP off by design, and the remaining off switches have their own release rows. No price, plan, legal, login, identity or dependency change; never a real card, never the live site for a demo TEST checkout, never a TEST checkout for a real account."
     },
     {
+      "id": "AUTH-reset-link-preflight",
+      "title": "P0: /reset-password preflights the retired /api/auth/password/reset/verify route (live 404), so every valid reset link reads \"This link has expired or was already used\" before the person types anything (issue #3458)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-reset-link-preflight.md",
+      "tier": 1,
+      "lane": "auth-reset-link-preflight",
+      "branch": "agent/queue/auth-reset-link-preflight",
+      "status": "todo",
+      "syncedTo": "D-643",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "priority": "P0",
+      "priorityBy": "D-643",
+      "owns": [
+        "client/src/pages/goal/sign-in/GoalResetPassword.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "client/src/components/continuity/LinkPersonalPassword.test.tsx",
+        "docs/plans/AUTH-reset-link-preflight.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-643 CEO review (D-019, D-049, D-494, D-153, D-437, D-434, D-085): live GET https://skipwait.me/api/auth/password/reset/verify?token=abc answers 404 {\"error\":\"Not found\"} (live API 30c19f00ca9a77922d5f6efb9d1709a67519c6bc), while client/src/pages/goal/sign-in/GoalResetPassword.tsx:71 still fetches that retired route in checkLink and maps any non-OK answer to the invalid panel (:133-137 \\\"This link has expired or was already used\\\"); the live web chunk assets/ResetPassword-Mzl1N63O.js (web d09f386ee767e22e54c27a8dd3add85b7cb66fb5) contains reset/verify, reset/confirm and that sentence. POST /api/auth/password/reset/confirm is alive (server/passwordResetRoutes.ts:41) and classifies expired (:56); the page already maps code expired/consumed to the invalid panel after submit (:109). Issue #3458 (the founder hit: valid link showed expired at once, and two reset emails) carries the ready rebased branch fix/reset-form-preflight-removal at 1446d3a1f (four commits, only GoalResetPassword.tsx and its two tests; issue reports 36/36 and 34/34 local tests), no PR. Remove the retired preflight so a token opens the form and confirm validates it; update signInGoal.test.tsx and LinkPersonalPassword.test.tsx red-first; pnpm check, focused tests, pnpm build, required exact-head CI; live readback that the live ResetPassword-*.js chunk no longer contains reset/verify. The double-email half is WorkOS createPasswordReset plus SkipWait's own email (server/passwordLinks.ts:49,54; D-078 ruling 6): the WorkOS dashboard Password reset URL and disabling WorkOS's own reset email is the owner's provider-dashboard step, recorded on #3458, not code. No server, schema, migration, route, API-shape, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change; no replacement preflight route."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/P0-jobs-page-fallback.md",
       "syncedTo": "D-645",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 1,
       "dependsOn": [],
@@ -27382,7 +27403,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-outcomes.md",
       "syncedTo": "D-701",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27559,7 +27580,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-demand-eligibility.md",
       "syncedTo": "D-710",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -28153,6 +28174,279 @@
       ],
       "note": "Live verification of AGENT-copy-auto-send (merged 4ebd144c1) found the /developers no-JS prerender snapshot in scripts/prerender-public-pages.tsx:378 still says \"drafts referral requests and tracks replies. You approve every send.\" and \"A proposed referral request waits...\" while the client page was made truthful (approval by default, or auto-send inside a grant's limits once turned on; live grant REST surface). Update the /developers snapshot markup to the truthful copy and add a red-first pin in scripts/prerenderPublicPages.test.ts asserting the snapshot carries the auto-send and REST-surface wording and none of the old universal claims; then verify live /developers no-JS HTML after deploy. No runtime, route, API, switch, schema, migration, env, dependency, price, money, login, identity, privacy or legal-text change.",
       "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-drawer-refund-phone.md",
+      "syncedTo": "D-737",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ASK-drawer-refund-phone",
+      "title": "The phone Ask sheet truncates the refund rule mid-sentence: show 'after pickup it stays charged' in full at 390 and 320 beside the Refund policy link",
+      "lane": "ask-drawer-refund-phone",
+      "branch": "agent/queue/ask-drawer-refund-phone",
+      "owns": [
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/askDrawer.refundCollapse.test.tsx",
+        "docs/plans/ASK-drawer-refund-phone.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-737 CEO review (D-147, D-038, D-153, D-437, D-085): live web 235d56ee9 at 390x844 and 320x640 signed-out /explore?q=product+designer, Ask drawer: [data-testid=goal-refund-collapsed] span.min-w-0.truncate shows 'Refunded if you withdraw before pickup; after pickup it stays charged.' beside the Refund policy link; span.clientWidth 268 (390) and 198 (320) against scrollWidth 426, text-overflow ellipsis, so the rendered line stops around '...before pickup; a...' and the post-pickup charge term never appears. Main 3089ebd43: client/src/pages/explore/AskDrawer.tsx:183-186 (span :184) uses truncate; askDrawer.refundCollapse.test.tsx:36-45 pins .truncate at :45; desktop gdesk:block shows the full paragraph from shared/moneyCopy.ts:180. Fix: on phones show the whole rule without truncation beside Refund policy (wrap: drop truncate, keep link shrink-0; or shorten to fit at 320 with no ellipsis), keep desktop paragraph, gdesk:hidden phone line and /refunds link unchanged; update askDrawer.refundCollapse.test.tsx red-first (truncate pin fails; complete sentence with 'after pickup it stays charged.' pinned; link href stays /refunds); prove 1280, 390 and 320 with captures. No schema, migration, route, API, switch, env, dependency, price, money logic, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-jobs-lcp.md",
+      "syncedTo": "D-747",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "PERF-jobs-lcp",
+      "title": "`/jobs` at 390 slow 4G: bring LCP under 4000 ms and the commit-usable action under 5000 ms without changing what a seeker sees",
+      "lane": "perf-jobs-lcp",
+      "branch": "agent/queue/perf-jobs-lcp",
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/JobExplorer.tsx",
+        "client/src/pages/jobs/**",
+        "docs/plans/PERF-jobs-lcp.md",
+        "docs/qa/perf-jobs-lcp.md",
+        "design/goal-ui/captures/perf-jobs-lcp/**",
+        "functions/jobs/index.ts",
+        "shared/jobsListPageHtml.ts",
+        "shared/jobsListPageHtml.test.ts",
+        "scripts/jobsListPageFunction.test.ts",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass. D-742 CEO review (D-515 stand-in): blocked report cleared; owns widened with functions/jobs/index.ts, shared/jobsListPageHtml.ts, shared/jobsListPageHtml.test.ts, scripts/jobsListPageFunction.test.ts and docs/plans/assignments.json so the measured streaming fix (send the /jobs shell immediately and inject the server-rendered list when /api/jobs/results answers, keeping the no-JS list and the same visible page) can land; P0-jobs-page-fallback PR #3571 merged so functions/jobs/index.ts is free."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-job-link-location.md",
+      "syncedTo": "D-740",
+      "status": "done",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-job-link-location",
+      "title": "A pasted job link in the seeker location is labelled in other locations and the page says No matching jobs in India right now: the job-link search path omits locationMatch and locationResult",
+      "lane": "search-job-link-location",
+      "branch": "agent/queue/search-job-link-location",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-job-link-location.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-740 CEO review (D-441, D-153, D-360, D-434, D-085): live 390 signed-out /explore (default location India) with https://stripe.com/jobs/search?gh_jid=8447237 pasted into the search box shows No matching jobs in India right now. Here are jobs in other locations. and Matching jobs in other locations People Support Associate (Talent Mobility) Stripe Bengaluru, although the role is in Bengaluru India; GET /api/search?q=<url>&loc=India&locationDetails=1&typos=1 returns kind job-link, no locationResult, jobs[0].locationMatch absent (same with loc=Bengaluru or loc=United States), while q=dev&loc=India&locationDetails=1 returns locationResult {location India, state matched} and jobs[0].locationMatch true. server/search.ts:376 calls jobHit(exact, snapshot.presentIds, false) (hardcoded locationDetails false) and the job-link branch returns at :431-440 without locationResult; the text branch passes locationDetails at :513, computes locationMatch in rankedSearchJobs (:122-145) and locationResult (:514-518); jobHit (:207-220) includes locationMatch only when locationDetails && row.locationMatch !== undefined; client/src/pages/explore/SearchJobList.tsx:34-45 LocatedJobs splits locationMatch === true and prints the No matching jobs in <place> line when none match; UniversalSearchResults.tsx:95 uses LocatedJobs when a location is set. Fix: in the job-link branch, when locationDetails is true and a location is set, compute the place match for the exact catalog job with loadJobPlaceResolver().matcher(location) as rankedSearchJobs does, pass the request locationDetails to jobHit, and include locationResult (matched/none/unavailable) as the text branch does; keep the legacy shape without locationDetails or a location; no schema, migration, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-apac-uganda.md",
+      "syncedTo": "D-741",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-apac-uganda",
+      "title": "Location filter resolves the region code APAC to a Ugandan town: Apac, Northern Region, Uganda (36 jobs) and bare region codes AMER 117, EMEA 38, NAMER 5, S.AMER 1 stay as labels — drop bare region codes in the parser and never resolve them to a gazetteer place (issue #1930)",
+      "lane": "jobs-1930-location-apac-uganda",
+      "branch": "agent/queue/jobs-1930-location-apac-uganda",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "docs/plans/JOBS-1930-location-apac-uganda.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-741 CEO review (issue #1930, D-625, D-632, D-726, D-628): live GET /api/jobs/results (36,905 jobs) shows the Location filter option Apac, Northern Region, Uganda (36 jobs); filtering by it returns 36 jobs whose stored locations contain APAC (19 [Bengaluru, APAC], 16 [APAC], 1 [Sydney, New South Wales, Australia, APAC], e.g. Supabase SecOps Engineer (New Zealand/Australia/Japan) with locations [APAC]). server/jobPlaces.ts folds APAC to apac and matches the gazetteer town Apac, Northern Region, Uganda; parseGreenhouseLocation keeps bare region codes APAC, AMER 117, EMEA 38, NAMER 5, S.AMER 1 as labels, and /api/search?q=dev returns raw AMER, APAC, Any, United States and Canada - Toronto labels. Fix: in parseGreenhouseLocation drop bare region codes (AMER, EMEA, NAMER, S.AMER, APAC, LATAM, case-insensitive) as labels that name no place; in server/jobPlaces.ts never resolve a bare region code to a gazetteer place so stored APAC rows stop showing Apac, Northern Region, Uganda while a title-case Apac still resolves to the town; red-first tests in server/jobSources/greenhouse.test.ts and server/jobPlaces.test.ts with the live strings; keep every existing fixture unchanged; live readback of /api/jobs/results facets and /api/search hits after deploy. Shares server/jobSources/greenhouse.ts and its test with the completed location rows; no open location PR. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-country-region.md",
+      "syncedTo": "D-743",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-country-region",
+      "title": "Location filter still shows country-prefix and multi-country labels as raw strings (Canada-Toronto 44, Americas 59, USA/Canada 8, Canada Locations 4, US/LATAM 4, Europe, Americas 3, Any, United States): normalize them in the shared parser and resolver (issue #1930)",
+      "lane": "jobs-1930-location-country-region",
+      "branch": "agent/queue/jobs-1930-location-country-region",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "docs/plans/JOBS-1930-location-country-region.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-743 CEO review (D-434, D-200, D-741, D-625, D-632, D-726): live API f13d1ede8 /api/jobs/results facets (2,131 labels) show Americas 59, Canada-Toronto 44 (stored Canada - Toronto from Greenhouse capco), USA/Canada 8, Canada Locations 4, Canada, United States 4, US, Canada 4, US/Canada 4, US/LATAM 4, Europe, Americas 3, Europe/ Americas 3, Mapbox Japan 3, Americas, Europe 2, United States & Canada 2, Americas, EU 1, APAC - Australia 1, Australia, Singapore, Malaysia, Hong Kong 1, Canada (EST) 1, Canada (Ontario) 1, Canada, - India 1, Canada, UK 1, Japan - APAC 1, Korea, Japan 1, New York, US, Canada 1, Singapore, - APAC 1, Singapore, Australia 1, US and Canada time zones 1, USA - Boston, MA 1; /api/search?q=dev hits show Any, United States and Canada - Toronto. parseGreenhouseLocation on main 79eef5e6a keeps them; server/jobPlaces.ts option() returns kind text for all but Canada - Toronto (which resolves to Toronto). D-741 (JOBS-1930-location-apac-uganda, todo) covers only bare region codes and the APAC->Uganda gazetteer match. Normalize in parseGreenhouseLocation: strip leading country/region prefix before - when a place follows (Canada - Toronto -> Toronto, USA - Boston, MA -> Boston, MA, APAC - Australia -> Australia), strip trailing - <region code> / , - <region code> (Japan - APAC -> Japan, Singapore, - APAC -> Singapore), drop trailing timezone qualifier (Canada (EST) -> Canada) while keeping Canada (Ontario), split multi-country labels on /, &, and, and comma when both sides are countries/regions (USA/Canada, US, Canada, US/Canada, Canada, United States, United States & Canada, US and Canada time zones, Canada, UK, Korea, Japan, Singapore, Australia, Australia, Singapore, Malaysia, Hong Kong, New York, US, Canada, Canada, - India), drop bare region words/multi-region labels (Americas, Europe, Americas, Europe/ Americas, Americas, Europe, Americas, EU), drop US/LATAM region-code part, strip Locations (Canada Locations -> Canada), drop leading Any, (Any, United States -> United States), strip leading company brand before a country name (Mapbox Japan -> Japan) only when the remainder is a known country/region; in server/jobPlaces.ts never resolve a multi-country or region-word label to a gazetteer town while keeping Canada - Toronto -> Toronto; red-first tests in greenhouse.test.ts and jobPlaces.test.ts; keep every existing fixture unchanged. Shares greenhouse.ts and jobPlaces.ts with D-741; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "id": "SKIPPY-large-job-pages",
+      "title": "Skippy reads large job pages such as Google Careers: bounded 2 MB / 10 s safe read and linear script stripping",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SKIPPY-large-job-pages.md",
+      "tier": 2,
+      "lane": "skippy-seeker",
+      "branch": "agent/queue/skippy-large-job-pages",
+      "status": "todo",
+      "syncedTo": "D-739",
+      "dependsOn": [],
+      "owns": [
+        "server/jobLinkPreview.ts",
+        "server/jobLinkPreview.test.ts",
+        "server/skippieSeekerDeps.ts",
+        "server/skippieSeekerDeps.test.ts",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/SKIPPY-large-job-pages.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Open PR #3567 (branch fix/skippy-large-job-pages) implements this fix but cannot pass the D-166 queue gate because no row names its branch. Register the row and land the fix on agent/queue/skippy-large-job-pages. Skippy fetchJobText used fetchPublicJobLink fixed 512 KB / 5 s link-preview limit, so large career pages such as Google Careers (description after inline scripts, about 1.3 MB) returned an empty body and Skippy asked for pasted text. Let the job-text reader ask for a bounded 2 MB / 10 s read (hard caps 2 MB / 15 s in the shared fetcher; existing callers keep 512 KB / 5 s), strip script/style/noscript bodies in one linear pass, and decode &amp; last so entity decoding cannot double-unescape. Red-first tests in server/skippieSeekerDeps.test.ts and server/jobLinkPreview.test.ts; update docs/SYSTEM_MAP.md. No route, API shape, flag, schema, migration, env key, dependency, price, money, login, identity, privacy or legal-text change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-reset-two-emails.md",
+      "syncedTo": "D-745",
+      "status": "owner",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AUTH-reset-two-emails",
+      "title": "Every password reset sends two emails by construction: after the preflight fix lands, the owner sets the WorkOS Password reset URL and switches off the WorkOS reset email, then proves one delivered email",
+      "lane": "auth-reset-two-emails",
+      "branch": "agent/queue/auth-reset-two-emails",
+      "owns": [
+        "docs/plans/AUTH-reset-two-emails.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-745 CEO review (D-434/D-049/D-030/D-437): issue #3458 second fault. POST /api/auth/password/forgot defers startPasswordReset (passwordResetRoutes.ts:26-35); requestWorkosPasswordReset (passwordLinks.ts:38) calls WorkOS createPasswordReset (it sends its own email) then ctx.sendEmail its own link (:49,:54); the dashboard Password reset URL is unset so resetUrlPointsHome reports reset_url_misconfigured (:31,:50, Sentry BACKEND-37). Owner dashboard step: set the URL to https://skipwait.me/reset-password and switch off the WorkOS reset email; prove one email, one working link, honest expired panel, no email on failure, rollback to URL unset. Ordering only (no queue dependency): follows AUTH-reset-link-preflight (D-643, PR #3486), not yet on main, which must land and go live first. No code, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-qa-matrix.md",
+      "syncedTo": "D-746",
+      "status": "todo",
+      "epic": "D-057",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "D-057-referrer-continuity.qa-matrix",
+      "title": "D-057 continuity QA matrix: finish the remaining composed journeys, races, recovery and captures on a fresh branch with both creation switches off",
+      "lane": "d057-continuity-qa-matrix",
+      "branch": "agent/queue/d057-continuity-qa-matrix",
+      "owns": [
+        "e2e/referrer-continuity.e2e.ts",
+        "e2e/fixtures/referrerContinuity.ts",
+        "design/goal-ui/captures/d057-continuity/qa/**",
+        "docs/plans/D-057-referrer-continuity-qa.md",
+        "docs/plans/D-057-referrer-continuity-qa-matrix.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-746 CEO review (D-200, D-057, D-245, D-398, D-400, D-406, D-408, D-414, D-415, D-433, D-434, D-547, D-618, D-085): the QA row landed the first composed real-MySQL slice in PR #1835 (9bfd0cffb, 3/3 local pass) and the QA report says the row stays todo with the remaining matrix unfinished, but because PR #1835 merged the picker treats the QA row as done (landed evidence) while its status stays todo, so the remaining QA matrix is not pickable and the blocked D-057-referrer-continuity.release row held the queue. Finish the remaining QA packet journey matrix items 3-12 (two-connection races, response-loss/crash, revocation/suspension, employer change and gap, old-work policy refusal, own-employer, founder protection, Find, flags-off) and the D-433 journeys on a fresh branch agent/queue/d057-continuity-qa-matrix, with signed-in 1280/390 captures and the real-MySQL composed server; update the QA and release packet evidence checklists with exact results and any named gap. Both creation switches stay off; simulated provider attestations stay explicit and are not release proof. No production source, switch, schema, migration, provider, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-multi-city.md",
+      "syncedTo": "D-747",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "JOBS-1930-location-country-region",
+        "JOBS-1930-location-apac-uganda"
+      ],
+      "id": "JOBS-1930-location-multi-city",
+      "title": "Location filter still shows multi-city lists and country abbreviations as raw labels: Cardiff, London 32, U.S. 51, San Francisco, New York City 16, EU 11, Denver (CO), New York 8, MX- Mexico City 7, Dublin, London 4, Dublin/London 4, London, Berlin 4, NYC, Oakland 4, SF, NY 4, SEA, NY 2, Madrid, Barcelona 2, Berlin, Munich 1, Berlin and Munich 1, London, Dublin 1, Sydney, Melbourne 1, Washington DC metro area 2/2, Multiple 8, available 1 — normalize them in the shared parser (issue #1930)",
+      "lane": "jobs-1930-location-multi-city",
+      "branch": "agent/queue/jobs-1930-location-multi-city",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/JOBS-1930-location-multi-city.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-747 CEO review (issue #1930, D-625, D-632, D-726, D-741, D-743): live GET /api/jobs/results (36,905 jobs, 2,093 labels) shows multi-city lists and country abbreviations as raw labels: Cardiff, London 32 (Monzo), U.S. 51 (Lattice, Flexport), San Francisco, New York City 16 (Vercel), EU 11, Denver (CO), New York 8 (Candid Health), MX- Mexico City 7, Dublin, London 4, Dublin/London 4, London, Berlin 4 (Vercel), NYC, Oakland 4 (Recidiviz), SF, NY 4 (OpenRouter, Stripe), SEA, NY 2 (Stripe), Madrid, Barcelona 2, Berlin, Munich 1, Berlin and Munich 1, London, Dublin 1, Sydney, Melbourne 1, Washington DC metro area 2, Washington DC-metro area 2, Multiple 8, available 1. parseGreenhouseLocation keeps them unchanged (SF, NY and SEA, NY grouped as city+USPS state suffix; comma/and/slash city lists whose second city is not in LOCATION_CITIES stay; U.S./U.S.A/U.S. Anywhere not mapped; EU, MX- Mexico City, metro suffix, Multiple/available kept); San Francisco, New York City already splits to [San Francisco, New York]. Fix: do not group a second comma part as a region suffix when it is a known city alias different from the first city; split comma/slash/and city lists into separate places when the second part is not a region/country suffix of the first; map U.S., U.S.A, U.S. Anywhere to United States; drop bare EU; strip a leading two-letter country code with a hyphen and space (MX- Mexico City -> Mexico City); normalize Washington DC metro area / Washington DC-metro area to Washington, DC; drop Multiple and available; keep every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets after deploy and the affected boards next sync. Shares server/jobSources/greenhouse.ts and its test with the in-progress JOBS-1930-location-country-region (D-743) and JOBS-1930-location-apac-uganda (D-741) rows; land after them. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-api-paging.md",
+      "syncedTo": "D-748",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-api-paging",
+      "title": "The public search API stops at 20 job hits: /api/search answers 20 jobs with no total, nextOffset or offset (400 Invalid search) and MCP search_referrals 10 jobs with no total and refuses offset, while /api/jobs/results pages 50 with total and nextOffset",
+      "lane": "search-api-paging",
+      "branch": "agent/queue/search-api-paging",
+      "owns": [
+        "shared/search.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/searchRoutes.ts",
+        "server/publicMcp.ts",
+        "server/publicMcp.test.ts",
+        "client/public/llms.txt",
+        "docs/plans/SEARCH-api-paging.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-748 CEO review (D-612, D-639, D-394, D-434, D-200, D-085): live GET https://skipwait.me/api/search?q=engineer (main ad87dff45, API 2026-12-19) answers 200, kind job-title, 20 jobs and only the keys catalogState, companies, discovered, jobLink, jobs, kind, query — no total, no nextOffset; ?q=engineer&offset=20 and &page=2 answer 400 Invalid search because searchQuerySchema is z.strictObject at shared/search.ts:25 with no offset; searchResponseSchema caps jobs at SEARCH_JOB_LIMIT = 20 (shared/search.ts:20,94); rankedSearchJobs reads SEARCH_JOB_LIMIT * 5 candidates and slices 20 (server/search.ts:127-143) with candidateLimit bounded to 200 (server/search.ts:635). GET /api/jobs/results?q=engineer&offset=0 answers total 11707, 50 jobs, nextOffset 50; offset=50 answers nextOffset 100 (shared/jobsResults.ts:11-13,206-210). Public MCP search_referrals query engineer answers 10 jobs, no total; offset 50 is refused (isError) because searchArgs is strict (server/publicMcp.ts:28,47-50,125); the filtered path returns total but slices jobs to 10 with no nextOffset (server/publicMcp.ts:170-171). llms.txt documents paging only for /api/jobs/results (line 55), offers /api/search?q= with no paging (line 52) and says the MCP gives the same public answers (line 66). Issue #3396 (open) reports the 20-job cap; D-612/D-639 paged /jobs and /explore through /api/jobs/results while the search box keeps the first 20 (UniversalSearchResults.tsx:86-92). No open row or PR covers paging on /api/search. Add opt-in offset (0..1,000,000, integer or numeric string, jobsResults bounds) to strict searchQuerySchema and total/nextOffset to searchResponseSchema only when offset is sent (nextOffset = offset + jobs returned when more match, else null), so plain GET /api/search?q= keeps exactly today's 7 keys and 20 jobs (client parses strictly at client/src/pages/explore/universalSearch.ts:35); answer the 20 jobs at offset in the same ranked order with total the full eligible match count and bounded candidate reads; pass offset as a trailing optional argument through server/searchRoutes.ts; accept optional offset (no default) in strict MCP searchArgs and its input schema, pass it on both paths and return total and nextOffset (10-job steps, no skipped job) only when offset is sent, keeping the plain answer's total undefined (server/publicMcp.test.ts:99-105); document paging in client/public/llms.txt; red-first tests in server/search.test.ts and server/publicMcp.test.ts; keep every existing fixture unchanged. Shares shared/search.ts and server/searchRoutes.ts with SEARCH-universal, server/search.ts and server/search.test.ts with SEARCH-universal, P0-title-search, JOBS-url-any, LOC-typeahead and SEARCH-description-words, and client/public/llms.txt with LOC-typeahead, AUDIT-status-page, OPS-seo-summary, COMPANY-reply-signal-sandbox-exclusion and AGENT-ACT-job-alerts; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking order or /explore or /jobs change."
+    },
+    {
+      "id": "JOBS-india-readable-boards",
+      "title": "Add Indian readable boards first and keep the recorded lane running after a ladder-host throttle",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-india-readable-boards.md",
+      "tier": 2,
+      "lane": "jobs-india-readable-boards",
+      "branch": "agent/queue/jobs-india-readable-boards",
+      "status": "todo",
+      "syncedTo": "D-749",
+      "dependsOn": [],
+      "owns": [
+        "docs/DECISIONS.md",
+        "docs/plans/JOBS-engine.md",
+        "docs/plans/JOBS-india-readable-boards.md",
+        "docs/plans/assignments.json",
+        "server/jobsIndexSeedBoards.ts",
+        "server/jobsIndexSeedBoards.test.ts",
+        "server/jobsIndexSweep.ts",
+        "server/jobsIndexSweep.test.ts"
+      ],
+      "note": "Owner request 19 Dec 2026: add Indian readable boards now. Moves Fam, Athena Education and Playpower Labs to the front of the recorded seed and keeps the recorded lane running after a ladder-host throttle (Workable 429) so the pending batches are admitted.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-614"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-paged-location-copy.md",
+      "syncedTo": "D-750",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "EXPLORE-paged-location-copy",
+      "title": "The /explore paged results say \"No matching jobs in India right now\" on page 12 while 507 jobs match in India: LocatedJobs prints the no-match sentence whenever the page has no in-location job, contradicting the count line above it",
+      "lane": "explore-paged-location-copy",
+      "branch": "agent/queue/explore-paged-location-copy",
+      "owns": [
+        "client/src/pages/explore/SearchJobList.tsx",
+        "client/src/pages/explore/SearchJobsPaged.tsx",
+        "client/src/pages/explore/SearchJobsPaged.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/EXPLORE-paged-location-copy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-750 CEO review (D-728, D-441, D-153, D-434, D-200, D-085): live 390 signed-out 19 Dec 2026 (web cbc6c597b, API 00e40bd34) /explore?q=dev&page=12 shows the count line \"507 in India · 11,565 across all locations\" and then \"No matching jobs in India right now. Here are jobs in other locations.\"; /explore?q=dev&page=11 shows \"Matching jobs in India\" (7) and \"Matching jobs in other locations\" (43); GET /api/jobs/results?q=dev&loc=India&offset=550 returns total 11565, locationTotal 507, 50 jobs, 0 with locationMatch true; /explore?q=welder&page=2 shows \"0 in India · 36 across all locations\" with the same sentence (truthful there). LocatedJobs (client/src/pages/explore/SearchJobList.tsx:34-45) takes no locationTotal and always prints the no-match sentence when here.length is 0; SearchJobsPaged.tsx:98-112 knows data.locationTotal and prints the truthful count line but passes only jobs to LocatedJobs; UniversalSearchResults.tsx:92-107 renders LocatedJobs for short answers where the server ranks in-location jobs first; server/jobExplorerStore.ts:440,516,529 returns the full in-location count independent of offset and shared/jobsResults.ts:208,215-216 already carries it. Add optional locationTotal to LocatedJobs: when here.length is 0 and locationTotal > 0 say the in-location jobs are not on this page (for example \"No more jobs in {location} on this page. Here are jobs in other locations.\"), keeping \"No matching jobs in {location} right now.\" only when locationTotal is 0 or absent; pass locationTotal from SearchJobsPaged; red-first tests in SearchJobsPaged.test.tsx and universalSearch.test.tsx; keep the data-testid hook, headings, older-API fallback, loading/error/offline states and every existing case unchanged. Shares SearchJobList.tsx with EXPLORE-paged-location follow-ups and SearchJobsPaged.tsx with EXPLORE-pager-url; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking order, count or /jobs change."
     }
   ]
 }
