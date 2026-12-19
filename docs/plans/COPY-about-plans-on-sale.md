@@ -99,3 +99,4 @@ reintroduce "paused".
 ## Status
 
 - COPY-about-plans-on-sale: todo — registered by CEO review (D-732), 2026-12-19.
+- COPY-about-plans-on-sale: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 5dea — 2026-12-19 — branch agent/queue/copy-about-plans-on-sale
