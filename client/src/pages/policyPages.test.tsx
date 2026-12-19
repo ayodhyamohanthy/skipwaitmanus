@@ -313,15 +313,26 @@ describe("paused credit packs copy guard (D-044, D-153, D-219, PR666 F2)", () =>
     expect(metaDesc).not.toMatch(/Extra credits are sold in packs/i);
     cleanup();
   });
+
+  // D-588 / D-173 / D-180: the buyer-facing unit is a referral request, so the
+  // About page's paused-pack sentence never says "credit"/"credits".
+  it("About states the paused packs as extra referral requests and never says credit", () => {
+    const { container: about } = render(<About />);
+    const text = about.textContent ?? "";
+    expect(text).toContain("one-off extra referral requests are currently paused");
+    expect(text).not.toMatch(/\bcredits?\b/i);
+    cleanup();
+  });
 });
 
 describe("/pricing free allowance copy (D-219, D-173, D-180, PR666 F3)", () => {
-  it("/pricing states 3 free referrals a month at any level with a verified card and contains no credit/ask in its free line", () => {
+  it("/pricing states 3 free referrals a month at any level, no card needed while the card switch is off, and contains no credit/ask in its free line", () => {
     render(<Pricing />);
     const freeSection = screen.getByRole("heading", { name: "Free" }).closest("section")!;
-    expect(freeSection.textContent).toContain("3 free referrals a month at any level with a verified card");
+    expect(freeSection.textContent).toContain("3 free referrals a month at any level; no carry-forward.");
+    expect(freeSection.textContent).not.toMatch(/verified card/i);
     const freeLine = freeSection.querySelector("p")?.textContent ?? "";
-    expect(freeLine).toBe("3 free referrals a month at any level with a verified card; no carry-forward.");
+    expect(freeLine).toBe("3 free referrals a month at any level; no carry-forward.");
     expect(freeLine).not.toMatch(/\bcredits?\b/i);
     expect(freeLine).not.toMatch(/\basks?\b/i);
     cleanup();

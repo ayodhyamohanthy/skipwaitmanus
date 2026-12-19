@@ -131,8 +131,10 @@ describe("crawlable landing and public snapshots", () => {
     expect(html).toContain(`${GLOBAL_LANDING.h1Sr}</span></h1>`);
     expect(html).toContain(`>${GLOBAL_LANDING.h1Lines[0]} </span>`);
     expect(html.match(/data-testid="hero-logo-slot"/g)).toHaveLength(2); // desktop and phone halves
-    // LANDING-link-first (D-508): the bar's commit and the Beta line's tab are in the initial HTML, and so is each mark's line.
-    expect(html).toContain(GLOBAL_LANDING.barCommitLink);
+    // Both the phone and desktop have the same field before the bundle loads.
+    expect(html.split(`placeholder="${GLOBAL_LANDING.barPlaceholder}"`)).toHaveLength(3);
+    expect(html).not.toContain("data-sw-bar-tab");
+    expect(html).toContain(GLOBAL_LANDING.seekerSubmit);
     expect(html).toContain(GLOBAL_LANDING.rules[0].line);
     // The company pages stay linked for crawlers (the visible logo grid is gone with the concept rebuild).
     expect(html).toContain('href="/explore/stripe"');
@@ -244,9 +246,37 @@ describe("D-067: no crawlable copy names a removed plan", () => {
   });
 
   it("titles /plans as the page does, and the /cancellations description keeps the page's paid-plan section", () => {
-    expect(route("/plans").title).toBe("Plans and credits");
-    expect(LANDING_EXPLORE.find(link => link.href === "/plans")?.label).toBe("Plans and credits");
+    expect(route("/plans").title).toBe("Plans and pricing");
+    expect(LANDING_EXPLORE.find(link => link.href === "/plans")?.label).toBe("Plans and pricing");
     expect(route("/cancellations").description).toBe("How to cancel a referral request, a paid plan, or a credit purchase, and when any money comes back.");
+  });
+});
+
+// D-588 / D-173 / D-180 / D-153: the buyer-facing unit is a referral request,
+// so the public footer links and the /plans title never say "credit"/"credits".
+describe("public footer and /plans title say referral, never credit (D-588)", () => {
+  const BUYER_CREDIT = /\bcredits?\b/i;
+  const buyerFacing = () => [
+    route("/plans").title,
+    ...LANDING_EXPLORE.filter(link => ["/premium", "/pricing", "/plans"].includes(link.href))
+      .flatMap(link => [link.label, link.summary]),
+  ];
+
+  it("keeps every href and the footer order while the labels change", () => {
+    expect(LANDING_EXPLORE.map(link => link.href)).toEqual([
+      "/explore", "/jobs", "/wall", "/referrer", "/premium", "/pricing", "/plans", "/about", "/contact", "/support",
+    ]);
+  });
+
+  it("states the footer's paused-pack and pricing lines in referral words", () => {
+    const premium = LANDING_EXPLORE.find(link => link.href === "/premium");
+    expect(premium?.summary).toBe("Extra referral requests are paused while we update our plans.");
+    const pricing = LANDING_EXPLORE.find(link => link.href === "/pricing");
+    expect(pricing?.summary).toBe("The free monthly allowance, extra referral requests, and what a referral request costs.");
+  });
+
+  it("never says credit or credits in the /premium, /pricing and /plans labels, their summaries or the /plans title", () => {
+    for (const line of buyerFacing()) expect(line).not.toMatch(BUYER_CREDIT);
   });
 });
 

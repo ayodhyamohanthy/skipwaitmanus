@@ -70,9 +70,16 @@ export function lowestReasoningEffort(model: string | undefined): "none" | "mini
   return /^gpt-5($|-)/.test(id) ? "minimal" : "none";
 }
 
+const DEFAULT_CHAT_TIMEOUT_MS = 30_000;
+
+/** Optional caller deadline (VOUCH-backend); invalid values keep the default 30,000 ms. */
+function chatTimeoutMs(value: number | undefined): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : DEFAULT_CHAT_TIMEOUT_MS;
+}
+
 export async function routeChat(input: {
   system: string; user: string; maxTokens?: number; fallback: string;
-  canonicalPersonId?: number | null; fallbackFormat?: "json"; tool?: string;
+  canonicalPersonId?: number | null; fallbackFormat?: "json"; tool?: string; timeoutMs?: number;
 }): Promise<string> {
   const customProvider = modelRouterConfigured();
   if (!customProvider && !(ENV.forgeApiUrl && ENV.forgeApiKey)) return input.fallback;
@@ -81,7 +88,7 @@ export async function routeChat(input: {
   if (admission !== "allowed") return input.fallback;
 
   try {
-    const signal = AbortSignal.timeout(30_000);
+    const signal = AbortSignal.timeout(chatTimeoutMs(input.timeoutMs));
     if (customProvider) {
       const base = (process.env.AI_PROVIDER_BASE_URL ?? "").replace(/\/$/, "");
       const response = await fetch(`${base}/chat/completions`, {

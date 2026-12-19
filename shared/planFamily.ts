@@ -65,13 +65,28 @@ export const PLAN_FAMILY: readonly PlanFamilyEntry[] = [
 ] as const;
 
 /**
- * FREE ALLOWANCE (controlling rule, unchanged): 3 referrals per month at ANY
- * level including Executive, verified card required, no carry-forward.
- * Additional to the paid bundles. The $1 starter pack was NOT adopted.
+ * FREE ALLOWANCE (controlling rule, D-219 (3)): 3 referrals per month at ANY
+ * level including Executive, no carry-forward. D-079's card check is built
+ * behind FREE_CREDITS_REQUIRE_CARD_VALIDATION, which is off in production
+ * (.env.example sets it false; wrangler.jsonc leaves it unset), so no card is
+ * required today. Flip this with that switch; shared/planFamily.test.ts fails
+ * if the two disagree.
  */
 export const FREE_REFERRALS_PER_MONTH = 3;
-export const FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = true;
+export const FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = false;
 export const FREE_ALLOWANCE_NO_CARRY_FORWARD = true;
+
+/**
+ * WHAT IS ON SALE (D-219, D-370 (6); live since BANDED-release #1664): the
+ * banded plans and in-band extra referrals are on sale, Senior to Executive by
+ * application; legacy credit packs are paused, passes are unsold and no
+ * referrer plan is sold. The Worker reads BANDED_SALES_ENABLED (wrangler.jsonc
+ * sets the exact string "true"; server/bandedCheckout.ts). The prerendered
+ * pages (/pricing, /premium, the /plans free card) fetch nothing, so they
+ * state this mirror of the same switch; shared/planFamily.test.ts fails if
+ * the two disagree. Flip both together.
+ */
+export const BANDED_SALES_ON = true;
 
 /**
  * Purchased referrals never expire; free monthly referrals still end with the

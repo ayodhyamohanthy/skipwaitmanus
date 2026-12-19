@@ -89,12 +89,12 @@ describe("performance readiness is resolved content, not the shell", () => {
   });
 });
 
-describe("link-first landing readiness", () => {
-  it("accepts the mounted default landing with its real request handoff", () => {
+describe("unified landing readiness", () => {
+  it("accepts the mounted default landing with the shared search and job link field", () => {
     render(createElement(GoalMobileLanding));
-    expect(homeControl('input[name="jobUrl"]').getAttribute("type")).toBe("text");
-    expect(homeControl('form[action="/ask"]').getAttribute("method")).toBe("get");
-    expect(homeControl('button[type="submit"]').textContent?.trim()).toBe("Request a referral");
+    expect(homeControl('input[name="q"]').getAttribute("type")).toBe("text");
+    expect(homeControl('form[action="/explore"]').getAttribute("method")).toBe("get");
+    expect(homeControl('button[type="submit"]').textContent?.trim()).toBe("Search");
     expect(domReady("home")).toBe(true);
   });
   it("rejects a retired Search-only shell even with the exact heading", () => {
@@ -105,13 +105,13 @@ describe("link-first landing readiness", () => {
   it.each([
     ["disabled", ""], ["aria-disabled", "true"], ["readonly", ""], ["type", "hidden"],
     ["hidden", ""], ["aria-hidden", "true"], ["style", "display:none"], ["data-below-fold", ""],
-  ])("rejects an unusable job-link input (%s=%s)", (attribute, value) => {
+  ])("rejects an unusable landing input (%s=%s)", (attribute, value) => {
     mount("home");
     expect(domReady("home")).toBe(true);
     homeControl("input").setAttribute(attribute, value);
     expect(domReady("home")).toBe(false);
   });
-  it.each(["missing", "q"])("rejects a missing or wrong job-link input (%s)", name => {
+  it.each(["missing", "jobUrl"])("rejects a missing or wrong landing input (%s)", name => {
     mount("home");
     expect(domReady("home")).toBe(true);
     if (name === "missing") homeControl("input").remove();
@@ -119,8 +119,8 @@ describe("link-first landing readiness", () => {
     expect(domReady("home")).toBe(false);
   });
   it.each([
-    ["action", ""], ["action", "/explore"], ["action", "https://elsewhere.example/ask"], ["method", "post"],
-  ])("rejects a wrong request handoff (%s=%s)", (attribute, value) => {
+    ["action", ""], ["action", "/ask"], ["action", "https://elsewhere.example/ask"], ["method", "post"],
+  ])("rejects a wrong search destination (%s=%s)", (attribute, value) => {
     mount("home");
     expect(domReady("home")).toBe(true);
     homeControl("form").setAttribute(attribute, value);
@@ -129,13 +129,13 @@ describe("link-first landing readiness", () => {
   it.each([
     ["type", "button"], ["data-g-primary", "false"], ["disabled", ""], ["aria-disabled", "true"],
     ["hidden", ""], ["style", "visibility:hidden"], ["data-below-fold", ""],
-  ])("rejects an unusable referral commit (%s=%s)", (attribute, value) => {
+  ])("rejects an unusable search button (%s=%s)", (attribute, value) => {
     mount("home");
     expect(domReady("home")).toBe(true);
     homeControl('button[type="submit"]').setAttribute(attribute, value);
     expect(domReady("home")).toBe(false);
   });
-  it.each(["missing", "Search"])("rejects a missing or wrong referral commit (%s)", label => {
+  it.each(["missing", "Request a referral"])("rejects a missing or wrong search button (%s)", label => {
     mount("home");
     expect(domReady("home")).toBe(true);
     if (label === "missing") homeControl('button[type="submit"]').remove();

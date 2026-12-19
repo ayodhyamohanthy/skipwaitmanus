@@ -20,7 +20,7 @@ import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
-import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
+import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, PREMIUM_EXTRAS_LABEL, PREMIUM_EXTRAS_REASON, PREMIUM_NEXT_HREF, PREMIUM_NEXT_LABEL, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
 import { CREDIT_PACKS_ON_SALE, FREE_PLAN } from "../shared/planCatalog";
 import { BUSINESS } from "../client/src/lib/business";
 import { HOME_FAQ, LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
@@ -146,13 +146,32 @@ export const PUBLIC_PAGES: PublicPage[] = [
 ];
 
 /**
- * The landing snapshot's inline mirror: copies what was typed into the snapshot's bar (and its focus), the tab
- * picked there (LANDING-link-first: "link" or "search") and the scroll position into globals the mounted
- * GoalLandingV9 reads. A fixed string with nothing interpolated, kept
- * out of the hero markup template so no escaped copy is ever built into the same literal as script code
- * (CodeQL js/bad-code-sanitization, PR #2047); the generated HTML is unchanged.
+ * Keep early input, focus and scroll across mount. Before React loads a direct
+ * posting can already go to /ask, including links beyond the search length limit.
+ * Only fixed local actions are used. Keep all localized copy out of the script.
  */
-export const LANDING_HERO_MIRROR_SCRIPT = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing"] [data-sw-bar-input]');if(!i)return;var sync=function(){window.__swLandingQuery=i.value;};i.addEventListener("input",sync);i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});sync();var t=document.querySelectorAll('[data-skipwait-snapshot="landing"] [data-sw-bar-tab]');for(var k=0;k<t.length;k++){t[k].addEventListener("click",function(){window.__swLandingMode=this.getAttribute("data-sw-bar-tab");});}var sc=function(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;};window.addEventListener("scroll",sc,{passive:true});sc();})();</script>`;
+export const LANDING_HERO_MIRROR_SCRIPT = String.raw`<script>(function(){
+  document.querySelectorAll('[data-skipwait-snapshot="landing"] [data-sw-bar-input], [data-skipwait-snapshot="landing-mobile"] [data-sw-bar-input]').forEach(function(i){
+    var form=i.form, button=form.querySelector('[data-link-label]'), label=button.querySelector('.sw-primary-text'), search=label.textContent;
+    function sync(){
+      window.__swLandingQuery=i.value;
+      var link=/^(?:https?:\/\/|\/\/|(?:[\w-]+\.)+[a-z]{2,}[:/?])/i.test(i.value.trim());
+      var action=link?button.getAttribute('data-link-label'):search;
+      form.setAttribute('action',link?'/ask':'/explore');
+      i.name=link?'jobUrl':'q';
+      label.textContent=action;
+      button.setAttribute('aria-label',action);
+      form.setAttribute('aria-label',action);
+    }
+    i.addEventListener('input',sync);
+    i.addEventListener('focus',function(){window.__swLandingFocus=true;});
+    i.addEventListener('blur',function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});
+    if(i.value)sync();
+  });
+  function scroll(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;}
+  window.addEventListener('scroll',scroll,{passive:true});
+  scroll();
+})();</script>`;
 
 /**
  * QUALITY-public-agent-read (D-528, D-443): the nine public info pages that
@@ -174,8 +193,8 @@ const INFO_SNAPSHOT_ROUTES: ReadonlyArray<string> = [
  * blocked bundle the reveal failsafe paints this markup, and an unstyled text
  * wall swapping into the styled page is the D-048-fix-landing-load-flash bug.
  * The compiled goal stylesheet loads in the shell's <head>, so these classes
- * resolve before the bundle runs. The hero bar is a real GET form to the
- * request form (/ask?jobUrl=), so a pasted job link also works with JavaScript disabled.
+ * resolve before the bundle runs. The hero defaults to a native GET to /explore,
+ * which accepts both search terms and links. The mirror routes direct links to /ask while the app loads.
  */
 export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; title: string }>, mobileLandingEnabled = MOBILE_LANDING_V2, locale: LandingLocaleCode = "en"): string {
   // I18N-es-pt-landing: the locale twin renders through the same shared components under the
@@ -185,6 +204,9 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   // (GoalLandingV9), so the snapshot cannot drift from the live page. The motion control renders
   // nothing statically (it stays hidden until the bundle can honour it), and the globe art is not
   // in the initial HTML: it idle-fetches after mount, so the snapshot never carries art bytes.
+  // LANDING-hero-referrer-presence (D-592): effects do not run in this static render, so the hero's
+  // wordmark slot holds its neutral text (no company is named without a verified referrer); the
+  // presence read happens after mount in the browser.
   const ssrPath = locale === "en" ? "/" : locale === "es" ? "/es" : "/pt-br";
   const header = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHeader /></LandingContentProvider></Router>);
   const hero = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><LandingHero /></LandingContentProvider></Router>);
@@ -215,16 +237,15 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
     .map(item => `<li><a href="${item.path}" hreflang="${item.hreflang}" lang="${item.hreflang}">${item.hreflang === "en" ? "English" : item.hreflang === "es" ? "Español" : item.hreflang === "pt-BR" ? "Português (Brasil)" : "हिन्दी"}</a></li>`)
     .join("");
   const crawlerLinks = `<nav aria-label="More of skipwait.me" class="sr-only"><h2>Explore skipwait.me</h2><ul>${exploreLinks}</ul><h2>Companies</h2><ul>${companyLinks}</ul><h2>Help and safety</h2><ul>${infoLinks}</ul><h2>Guides</h2><ul>${guides}</ul><h2>Languages</h2><ul>${twinLinks}</ul><p><a href="${content.employerLink.href}">${escapeHtml(content.employerLink.label)}</a> — ${escapeHtml(content.employerLink.summary)}</p></nav><div class="sr-only">${homeLinks(policyLinks)}</div>`;
-  const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink">${header}<main id="landing-top">${hero}${story}</main>${faqSection}${footer}${crawlerLinks}${LANDING_HERO_MIRROR_SCRIPT}</div>`;
-  if (!mobileLandingEnabled) return `${desktop}${landingEarlyRevealScript()}`;
+  const desktop = `<div data-skipwait-snapshot="landing" class="sw-landing min-h-screen bg-white font-g-sans text-g-ink">${header}<main id="landing-top">${hero}${story}</main>${faqSection}${footer}${crawlerLinks}</div>`;
+  if (!mobileLandingEnabled) return `${desktop}${LANDING_HERO_MIRROR_SCRIPT}${landingEarlyRevealScript()}`;
   // The snapshot holds the desktop and the phone landing at once; only the desktop headline stays an h1, so the page has one.
   // The phone half drops its copy of the wordmark symbol defs: the desktop half's identical sprite is first in the
   // document, and <use> references resolve to it (the standard hidden-sprite pattern, unaffected by display:none).
   const mobile = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><GoalMobileLanding /></LandingContentProvider></Router>)
     .replace(/<h1(\s[^>]*)?>([\s\S]*?)<\/h1>/, "<p$1>$2</p>")
     .replace(/<svg class="sw-symbols"[^>]*>[\s\S]*?<\/svg>/, "");
-  const mobileBoot = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing-mobile"] [data-sw-bar-input]');if(!i)return;i.addEventListener("input",function(){window.__swLandingQuery=i.value;});i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});var t=document.querySelectorAll('[data-skipwait-snapshot="landing-mobile"] [data-sw-bar-tab]');for(var k=0;k<t.length;k++){t[k].addEventListener("click",function(){window.__swLandingMode=this.getAttribute("data-sw-bar-tab");});}})();</script>`;
-  const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${mobileBoot}${landingEarlyRevealScript()}</div>`;
+  const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${LANDING_HERO_MIRROR_SCRIPT}${landingEarlyRevealScript()}</div>`;
   return assembled;
 }
 
@@ -291,8 +312,10 @@ export function publicSnapshots(): PublicSnapshot[] {
       markup: `<main data-skipwait-snapshot="wall"><h1>Referrals offered by verified employees.</h1><p>Employees who verified a company email offer referrals here for roles at their own company: hiring-now roles, walk-in events and 30-day referral drives. Filter by company, role or location. Each listing shows the company, the role, any rules the poster set, and whether it is employee-shared or a labelled paid placement — never an employee name, a candidate name or a resume unless the poster chose to show a first name.</p><p>Public, read-only JSON: <code>GET /api/opportunities</code> lists live posts newest first; <code>GET /api/drives</code> lists live referral drives while referral drives are on. Neither carries a person, a request, an outcome or a per-referrer count.</p><p><a href="/wall">See referrals offered</a> · <a href="/jobs">Browse roles worth a referral</a> · <a href="/explore">Explore companies</a> · <a href="/post-opportunity">Share a role you can refer for</a> · <a href="/referrer">Verify a work email to offer referrals</a></p></main>`,
     },
     {
+      // FIRSTVISIT-pricing-consistency: the same words as the page, from shared/moneyCopy.ts
+      // (what is on sale comes from shared/planFamily.ts, not a separate snapshot copy).
       route: "/premium",
-      markup: `<main data-skipwait-snapshot="premium"><h1>Get more referral requests.</h1><p>Extra referral requests are paused. Referral requests already in your account still work.</p><h2>Your next step</h2><p><a href="/request">Back to my referral request</a></p><p>${REFERRER_MONEY_SENTENCE}</p><p><a href="/support">Contact Support</a> · <a href="/refunds">Refund policy</a> · <a href="/terms">Terms</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="premium"><h1>Get more referral requests.</h1><p>${PREMIUM_EXTRAS_LABEL} ${PREMIUM_EXTRAS_REASON}</p><h2>Your next step</h2><p><a href="${PREMIUM_NEXT_HREF}">${PREMIUM_NEXT_LABEL}</a></p><p>${REFERRER_MONEY_SENTENCE}</p><p><a href="/support">Contact Support</a> · <a href="/refunds">Refund policy</a> · <a href="/terms">Terms</a></p></main>`,
     },
     {
       route: "/plans",

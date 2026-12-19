@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { BandedAskQuote } from "./acceptedAskCost";
+import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 
 /*
  * Skippy step 5 (D-141): a seeker's own AI agents, granted by the seeker in
@@ -151,6 +153,27 @@ export type AgentRequestView = {
   updatedAt: string;
 };
 
+/**
+ * D-443 (2), D-620: what `POST /api/agent/v1/requests/<id>/withdraw` answers. A
+ * field whitelist: the request id and the withdrawn state only, never a credit
+ * summary, referrer, account or payment field.
+ */
+export const agentWithdrawResultSchema = z.strictObject({
+  requestId: z.number().int().positive(),
+  status: z.literal("withdrawn"),
+});
+export type AgentWithdrawResultView = z.infer<typeof agentWithdrawResultSchema>;
+
+/**
+ * D-443 (2), D-629: the agent interest routes speak the person's own strict
+ * "Interested in you" schemas unchanged (shared/openToReferrals.ts, the banded
+ * quote schema) so an assistant sees the same inbox, quote and result fields.
+ */
+export type AgentInterestInboxView = OpenReferralSeekerInbox;
+export type AgentInterestQuoteView = BandedAskQuote;
+export type AgentInterestDecisionInput = OpenReferralDecisionInput;
+export type AgentInterestDecisionResult = OpenReferralDecisionResult;
+
 export type AgentEventView = {
   id: number;
   agentName: string;
@@ -171,9 +194,18 @@ export const AGENT_ERROR = {
   creditLimit: "That ask would cost more credits than this agent's per-ask limit",
   /** SKIPPY-6: the grant has no `send` scope, so it may not even ask. */
   sendScope: "This agent cannot request sends",
+  /** D-443 (2), D-620: withdrawing needs the same `send` scope that allowed the send. */
+  withdrawScope: "This agent cannot withdraw requests",
   /** SKIPPY-7: the grant has no `send` scope, so it cannot turn on auto-send. */
   autoSendScope: "This agent cannot send on its own",
   sendLimit: "This agent reached its send limit. Your seeker can approve more later.",
   needsReferrals: "This request needs referrals. Your seeker can add them on /plans.",
   draftUnknown: "This draft is not in your account",
+  /** D-443 (2), D-629: answering an interest needs the same `send` scope that allows a send. */
+  interestScope: "This agent cannot answer interests",
+  /** D-443 (2), D-629: accepting an interest spends a referral, so it needs the grant's auto-send opt-in. */
+  interestAutoSend: "Accepting an interest needs auto-send. Your seeker can accept it in their own signed-in session.",
+  interestNotFound: "This interest was not found.",
+  interestClosed: "This interest is no longer open.",
+  interestUnavailable: "Open to referrals is unavailable right now. Try again in a moment.",
 } as const;

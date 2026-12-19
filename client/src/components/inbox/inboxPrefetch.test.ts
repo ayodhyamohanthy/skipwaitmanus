@@ -87,7 +87,8 @@ describe("index.html starts the inbox bundle early (BUG-2178)", () => {
   });
 
   it("starts nothing on any other page", () => {
-    expect(boot("https://skipwait.me/requests", { hint: true, signedIn: true }).calls).toEqual([]);
+    // /requests now starts its own three reads (PERF-requests-usable, Refs #2665); /explore and /referrer-home stay idle.
+    expect(boot("https://skipwait.me/explore", { hint: true, signedIn: true }).calls).toEqual([]);
     expect(boot("https://skipwait.me/referrer-home", { signedIn: true }).calls).toEqual([]);
   });
 });

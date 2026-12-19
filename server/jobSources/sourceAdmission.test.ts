@@ -52,12 +52,20 @@ describe("D-524 runtime source admission", () => {
     expect(isSourceAdmitted("  Greenhouse ")).toBe(true);
     expect(isSourceAdmitted("  ICIMS ")).toBe(false);
   });
+
+  it("records the D-452 (4) review of Breezy and Pinpoint as NOT CLEARED with the terms ground (D-609)", () => {
+    expect(dispositionOf("breezy")).toMatchObject({ status: "permanent_no", decision: "D-524" });
+    expect(dispositionOf("breezy")?.reason).toMatch(/publicly supported interfaces/i);
+    expect(dispositionOf("pinpoint")).toMatchObject({ status: "not_cleared", decision: "D-524" });
+    expect(dispositionOf("pinpoint")?.reason).toMatch(/terms/i);
+    for (const provider of ["breezy", "pinpoint"] as const) expect(isSourceAdmitted(provider)).toBe(false);
+  });
 });
 
 describe("deny before any provider I/O (D-524 (3)/(4))", () => {
   it("refuses a career board whose provider is not admitted without reading robots or the feed", async () => {
     const { io, calls } = recordingIo();
-    for (const provider of ["icims", "jazzhr", "breezy", "some_new_ats"] as const) {
+    for (const provider of ["icims", "jazzhr", "breezy", "pinpoint", "some_new_ats"] as const) {
       const target = { provider, token: "vendor", boardUrl: "https://vendor.example" } as unknown as CareerTarget;
       expect(await readCareerBoard(io, target)).toEqual({ status: "failed", reason: "source_not_admitted" });
     }

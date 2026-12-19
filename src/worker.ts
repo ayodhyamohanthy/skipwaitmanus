@@ -30,6 +30,9 @@ const CONTAINER_ENV_KEYS = [
   "WORK_EMAIL_HMAC_KEY",
   "REASONS_COACH_PROVIDER_URL", "REASONS_COACH_PROVIDER_API_KEY", "REASONS_COACH_MODEL", "REASONS_COACH_FUNDING_POOL_ID", "REASONS_COACH_HMAC_KEY",
   "PUSH_VAPID_PUBLIC_KEY", "PUSH_VAPID_PRIVATE_KEY", "PUSH_ENDPOINT_ENCRYPTION_KEY", "ERASURE_RECOVERY_KEY_RING",
+  "ATS_CREDENTIALS_KEY",
+  "WHATSAPP_CLOUD_API_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_WEBHOOK_VERIFY_TOKEN",
+  "WHATSAPP_ALERT_TEMPLATE_NAME", "WHATSAPP_VERIFY_TEMPLATE_NAME", "WHATSAPP_MONTHLY_MESSAGE_CAP",
 ] as const;
 
 /**
@@ -91,7 +94,9 @@ export default {
     const url = new URL(request.url);
     const companySeoPath = isCompanySeoEdgePath(url.pathname);
     const allowedHost = companySeoPath ? url.hostname === "skipwait.me" : PUBLIC_API_HOSTS.has(url.hostname);
-    const allowedPath = companySeoPath || url.pathname.startsWith("/api/") || url.pathname === "/sitemap.xml";
+    // SEARCH-job-pages-pages: the sitemap index and its two child sitemaps are served by the container.
+    const sitemapPath = url.pathname === "/sitemap.xml" || url.pathname === "/sitemap-pages.xml" || url.pathname === "/sitemap-jobs.xml";
+    const allowedPath = companySeoPath || url.pathname.startsWith("/api/") || sitemapPath;
     if (url.protocol !== "https:" || !allowedHost || !allowedPath) {
       return new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
     }
