@@ -77,6 +77,24 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("same rules as the person's own withdraw");
   });
 
+  it("documents the agent reconfirm and clarification routes and the truthful acting sentence (D-443, D-627)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("only under that person's own live grant");
+    expect(acting).toContain("pause or revoke it under /agents");
+    expect(acting).toContain("sending and withdrawing referral requests through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/reconfirm"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/reconfirm`");
+    expect(line).toContain("`/requests/<id>/pre-accept-question`");
+    expect(line).toContain("`/requests/<id>/pre-accept-question/reply`");
+    expect(line).toContain("needs the `send` scope");
+    expect(line).toContain("claim window is open");
+    expect(line).toContain("never asks a pre-accept question");
+    expect(line).toContain("awaitingReconfirm");
+  });
+
   it("documents bounded public location suggestions and explicit failure responses", () => {
     const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
     expect(locationRead).toBeDefined();
