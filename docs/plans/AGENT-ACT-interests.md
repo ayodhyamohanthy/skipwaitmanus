@@ -186,4 +186,4 @@ and the existing creator stay unchanged.
 
 ## Status
 
-- AGENT-ACT-interests: registered — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 077b — 2026-12-19 — CEO review; row registered from live evidence; build, tests and live readback pending.
+- AGENT-ACT-interests: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — branch agent/queue/agent-act-interests
