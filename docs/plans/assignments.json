@@ -27057,6 +27057,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-629 CEO review (D-434/D-443): live GET /api/open-referrals/seeker/interests with a well-formed swa_ grant bearer answers 401 Sign in to continue while GET /api/referrer-search/interests/mine reads the same bearer and /api/agent/v1/interests answers 404; OPEN_TO_REFERRALS_ENABLED is true (D-425/D-497). Add GET /api/agent/v1/interests (own openReferralSeekerInboxSchema inbox), GET /api/agent/v1/interests/:interestRef/quote (same bandedAskQuoteSchema) and POST /api/agent/v1/interests/:interestRef/decision behind the existing agent switch and agentGuard, requiring the existing send scope for the decision; accept calls the same store.decide with openReferralDecisionInputSchema and runs only inside an opted-in auto-send grant within its limits, decline closes without creating a request; typed 402/404/409/503 errors, audit events without personal data, llms.txt and its pinned test updated, red-first server/seekerAgentInterests.test.ts. No new scope, MCP tool, schema, migration, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-confirm-referred.md",
+      "syncedTo": "D-630",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-confirm-referred",
+      "title": "An agent acting for a seeker cannot confirm the referral email they received: the person route ignores the grant bearer and the agent API has no confirm-referred route (D-443)",
+      "lane": "agent-act-confirm-referred",
+      "branch": "agent/queue/agent-act-confirm-referred",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-confirm-referred.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-630 CEO review (D-434/D-443): live POST /api/company-referrals/1/confirm-referred with a well-formed swa_ grant bearer answers 401 Sign in to confirm this referral while GET /api/agent/v1/requests answers 401 This agent key is not valid and POST /api/agent/v1/requests/1/confirm-referred answers 404; REFERRED_DEADLINE_ENABLED = true and REFERRED_LAPSE_DAYS = 5 (shared/referral.ts:96,125); confirmReferredBySeeker moves approved to intro_made and stops the 5-day clock, idempotent on seeker-confirmed:<acceptEventId> (server/db.ts:4993), wrapper confirmReferredBySeekerForUser at server/db.ts:5032. Add POST /api/agent/v1/requests/:requestId/confirm-referred behind the existing agent switch and agentGuard, requiring the existing send scope and calling the same confirmReferredBySeekerForUser via a new confirmReferredRequest dep in server/seekerAgentDeps.ts; 200 { confirmed, replayed }, 404 foreign, 409 store conflict with currentState, 409 not_available_yet when REFERRED_DEADLINE_ENABLED is false, 503 unavailable, one agent.confirm_referred audit event naming only the request id; llms.txt and its pinned test updated; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
     }
   ]
 }
