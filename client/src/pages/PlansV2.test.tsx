@@ -212,6 +212,36 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
   });
 });
 
+describe("PlansV2 minimal copy (owner, Dec 19 2026)", () => {
+  it("keeps the default view short: no repeated card bullets or taglines, and details stay behind How plans work", () => {
+    render(<PlansV2 book="INR" />);
+    expect(screen.queryByText(/Start your search with early/)).toBeNull();
+    expect(screen.queryByText(/Reach mid and senior professionals/)).toBeNull();
+    expect(screen.queryByText(/Founding member 500 spots/)).toBeNull();
+    expect(screen.queryByText(/Every seniority level unlocked/)).toBeNull();
+    const toggle = screen.getByRole("button", { name: "How plans work" });
+    expect(toggle.className).not.toContain("gdesk:hidden");
+    const lines = screen.getByTestId("how-plans-work");
+    expect(lines.className).toContain("hidden");
+    expect(lines.className).toContain("max-gdesk:hidden");
+    fireEvent.click(toggle);
+    expect(lines.className).toBe("");
+  });
+
+  it("uses short currency labels with full accessible names", () => {
+    render(<PlansV2 book="INR" />);
+    expect(screen.getByRole("tab", { name: "INR (India price)" }).textContent).toBe("₹ INR");
+    expect(screen.getByRole("tab", { name: "USD (Global)" }).textContent).toBe("$ USD");
+  });
+
+  it("shows one compact early-bird disclosure on the offer link instead of a duplicate top pill", () => {
+    render(<PlansV2 book="INR" earlyBirdEnabled offerHighlight />);
+    expect(screen.getByRole("region", { name: "Beta early bird offer" })).toBeTruthy();
+    expect(screen.queryByText(/lock in founding rates/)).toBeNull();
+    expect(screen.getAllByText(/Early bird pricing/)).toHaveLength(1);
+  });
+});
+
 describe("PlansV2 narrow desktop (FIRSTVISIT-speed-a11y §2.28)", () => {
   it("stacks the header and uses two columns from 641px until the 1024px four-column layout", () => {
     render(<PlansV2 book="INR" />);
