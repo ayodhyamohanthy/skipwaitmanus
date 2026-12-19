@@ -27,6 +27,7 @@ export type FlowHealthFunnelRequest = {
   id: number;
   status: string;
   referrerId: number | null;
+  waitingForCoverage: boolean;
 };
 
 export type FlowHealthFunnelTransition = {
@@ -48,7 +49,7 @@ export type FlowHealthFunnel = {
  *   pass or decline transition, or a legacy decided status.
  * - `decisionsRecorded`: distinct requests with a recorded approve, review, pass or decline
  *   transition, or a legacy decided status. A withdrawal or unclaimed expiry never counts.
- * - `waitingForCoverage`: pending requests with no referrer on the row (unchanged).
+ * - `waitingForCoverage`: pending requests whose row is waiting for company coverage (D-733).
  * - Transitions for ids outside `requests` are ignored so filtered-out (sandbox) requests never count.
  */
 export function buildFlowHealthFunnel(
@@ -73,6 +74,6 @@ export function buildFlowHealthFunnel(
     requestsCreated: requests.length,
     requestsClaimed: claimed.size,
     decisionsRecorded: decided.size,
-    waitingForCoverage: requests.filter(request => request.status === "pending" && !request.referrerId).length,
+    waitingForCoverage: requests.filter(request => request.status === "pending" && request.waitingForCoverage === true).length,
   };
 }

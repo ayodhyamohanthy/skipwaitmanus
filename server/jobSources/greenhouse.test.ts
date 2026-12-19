@@ -129,7 +129,8 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     ["Dublin or Germany (Berlin or Remote)", ["Dublin", "Germany (Berlin)"]],
     ["South San Francisco, New York City, or Remote ", ["South San Francisco", "New York"]],
     ["Seattle and Remote", ["Seattle"]],
-    ["New York City, Toronto, Chicago, EMEA, or Remote", ["New York", "Toronto", "Chicago", "EMEA"]],
+    // JOBS-1930-location-apac-uganda (D-741): a bare region code names no place, so EMEA is dropped.
+    ["New York City, Toronto, Chicago, EMEA, or Remote", ["New York", "Toronto", "Chicago"]],
     ["Remote, US", ["US"]],
     ["Chicago or Remote or Seattle", ["Chicago", "Seattle"]],
     ["Remote or Chicago", ["Chicago"]],
@@ -415,6 +416,47 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
         expect(label, raw).not.toBe("In-Office");
         expect(label, raw).not.toBe("Onsite");
         expect(label, raw).not.toMatch(/in[\s-]?office$/i);
+      }
+    }
+  });
+
+  // JOBS-1930-location-apac-uganda (D-741): a bare region code (AMER, EMEA, NAMER, S.AMER, APAC, LATAM)
+  // names no place; it is dropped as a label, and the live strings keep only the places they name.
+  it.each([
+    ["APAC", []],
+    ["AMER", []],
+    ["EMEA", []],
+    ["NAMER", []],
+    ["S.AMER", []],
+    ["LATAM", []],
+    ["apac", []],
+    ["amer", []],
+  ] as const)("drops a bare region code label that names no place: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  it.each([
+    ["Bengaluru, Karnataka, India, APAC", ["Bengaluru"], "onsite"],
+    ["Oakland, California, United States, AMER", ["Oakland, California, United States"], "onsite"],
+    ["Remote, Any, United States, APAC", ["Any, United States"], "remote"],
+    ["Remote, Germany, EMEA", ["Germany"], "remote"],
+    ["Novi Sad, South Bačka, Serbia, EMEA", ["Novi Sad", "South Bačka", "Serbia"], "onsite"],
+    ["Sydney, New South Wales, Australia, APAC", ["Sydney", "New South Wales, Australia"], "onsite"],
+    ["Remote - APAC", [], "remote"],
+  ] as const)("drops the region code from the live label: %s", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
+  });
+
+  it("leaves no bare region code on the live labels", () => {
+    const live = [
+      "APAC", "AMER", "EMEA", "NAMER", "S.AMER", "LATAM",
+      "Bengaluru, Karnataka, India, APAC", "Oakland, California, United States, AMER",
+      "Remote, Any, United States, APAC", "Remote, Germany, EMEA",
+      "Novi Sad, South Bačka, Serbia, EMEA", "Sydney, New South Wales, Australia, APAC", "Remote - APAC",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/^(?:AMER|APAC|EMEA|LATAM|NAMER|S\.AMER)$/i);
       }
     }
   });
