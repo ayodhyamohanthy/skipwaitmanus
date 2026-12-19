@@ -110,4 +110,4 @@ Shares `SearchJobsPaged.tsx`, `UniversalSearchResults.tsx`, `universalSearch.tes
 
 ## Status
 
-- EXPLORE-paged-location: registered — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — CEO review (D-728); build, tests and live readback pending.
+- EXPLORE-paged-location: in progress — DeepSeek V4.1 Flash 1214 · 24cf — 2026-12-19 — branch agent/queue/explore-paged-location
