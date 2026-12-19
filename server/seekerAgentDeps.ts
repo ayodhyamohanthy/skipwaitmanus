@@ -4,8 +4,10 @@
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { askLevelCostEnabled, listJobSeekerCompanyReferrals, reconfirmWaitingAsk, withdrawCompanyReferralRequest } from "./db";
+import { askLevelCostEnabled, listJobSeekerCompanyReferrals, previewBandedAskCost, reconfirmWaitingAsk, withdrawCompanyReferralRequest } from "./db";
 import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
+import { bandedAskQuoteSchema } from "../shared/acceptedAskCost";
+import { createOpenReferralInterestStore, OpenReferralInterestError, type OpenReferralInterestDatabase } from "./openToReferralsInterest";
 import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
 import { planCatalogResponse, sellableItemPrices } from "../shared/billingCatalog";
 import { priceAvailability } from "./billingAvailability";
@@ -138,13 +140,21 @@ export function createSeekerAgentStore(): SeekerAgentStore {
       const db = await requireDb();
       const [row] = await db.select({ total: sql<number>`COALESCE(SUM(${seekerAgentDrafts.creditCost}),0)` }).from(seekerAgentDrafts)
         .where(and(eq(seekerAgentDrafts.grantId, grantId), gte(seekerAgentDrafts.createdAt, since), eq(seekerAgentDrafts.status, "draft")));
-      return Number(row?.total ?? 0);
+      // AGENT-ACT-interests (D-443 (2), D-629): an accepted agent interest is a referral
+      // request made under this grant, so it counts against the same day/week credit
+      // limits as a draft (its durable record is the audit event; no schema change).
+      const accepted = await db.select({ id: seekerAgentEvents.id }).from(seekerAgentEvents)
+        .where(and(eq(seekerAgentEvents.grantId, grantId), eq(seekerAgentEvents.action, "agent.interest_accepted"), eq(seekerAgentEvents.outcome, "success"), gte(seekerAgentEvents.createdAt, since)));
+      return Number(row?.total ?? 0) + accepted.length;
     },
     async countDraftsSince(grantId, since) {
       const db = await requireDb();
       const [row] = await db.select({ total: sql<number>`COUNT(*)` }).from(seekerAgentDrafts)
         .where(and(eq(seekerAgentDrafts.grantId, grantId), gte(seekerAgentDrafts.createdAt, since), eq(seekerAgentDrafts.status, "draft")));
-      return Number(row?.total ?? 0);
+      // AGENT-ACT-interests (D-443 (2), D-629): accepted agent interests count as requests too.
+      const accepted = await db.select({ id: seekerAgentEvents.id }).from(seekerAgentEvents)
+        .where(and(eq(seekerAgentEvents.grantId, grantId), eq(seekerAgentEvents.action, "agent.interest_accepted"), eq(seekerAgentEvents.outcome, "success"), gte(seekerAgentEvents.createdAt, since)));
+      return Number(row?.total ?? 0) + accepted.length;
     },
     async listEvents(userId, grantId, limit) {
       const db = await requireDb();
@@ -198,7 +208,17 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "readClarification" | "replyClarification"> {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "readClarification" | "replyClarification" | "openReferralInterests"> {
+  const interestStore = async () => {
+    const database = await getDb();
+    if (!database) return null;
+    return createOpenReferralInterestStore(database as unknown as OpenReferralInterestDatabase);
+  };
+  const requireInterestStore = async () => {
+    const store = await interestStore();
+    if (!store) throw new OpenReferralInterestError("storage_unavailable", "Open to referrals is unavailable right now. Try again.");
+    return store;
+  };
   return {
     listCompanies: async (): Promise<PublicCompany[]> => (await listCompanyDirectory()).companies,
     prices: async (req: Request, region: "IN" | "INTL"): Promise<PlanCatalogResponse> => {
@@ -240,6 +260,16 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
     readClarification: input => readPreAcceptQuestion(input),
     /** D-443 (2), D-627: the same clarification reply the seeker's own route calls; the store keeps every rule. */
     replyClarification: input => replyPreAcceptQuestion(input),
+    /**
+     * D-443 (2), D-629 (AGENT-ACT-interests): the person's own "Interested in you"
+     * store and banded quote, scoped by the grant owner's user id. The agent routes
+     * call the same store `decide` and `previewBandedAskCost` the person's routes use.
+     */
+    openReferralInterests: {
+      inbox: async (userId: number) => (await requireInterestStore()).inbox(userId),
+      quote: async (userId: number, catalogJobId: number) => bandedAskQuoteSchema.parse(await previewBandedAskCost(userId, { catalogJobId })),
+      decide: async (userId: number, interestRef: string, input) => (await requireInterestStore()).decide(userId, interestRef, input),
+    },
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a
      * direct link to the approval. The daily check reads before this call's own

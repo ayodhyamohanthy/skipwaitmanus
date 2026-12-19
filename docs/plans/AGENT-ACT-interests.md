@@ -186,4 +186,4 @@ and the existing creator stay unchanged.
 
 ## Status
 
-- AGENT-ACT-interests: registered — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 077b — 2026-12-19 — CEO review; row registered from live evidence; build, tests and live readback pending.
+- AGENT-ACT-interests: done — 69fa07c38 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — branch agent/queue/agent-act-interests — added `GET /api/agent/v1/interests`, `GET /api/agent/v1/interests/:interestRef/quote` and `POST /api/agent/v1/interests/:interestRef/decision` behind the existing switch and `agentGuard`: the same strict inbox/quote schemas and the same store `decide` as the person's routes, scoped by the grant owner's user id; accept needs the `send` scope, the grant's auto-send opt-in and the existing per-ask/day/week limits (the grant counters now count accepted agent interests too); `llms.txt` names the routes and the corrected acting sentence; red-first `server/seekerAgentInterests.test.ts` 18/18 and affected agent/open-referral suites 164/164 pass; exact-head CI, landing and live readback pending.
