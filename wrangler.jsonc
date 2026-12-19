@@ -80,6 +80,10 @@
     "CHARGEBEE_LIVE_DOMAIN": "skipwait.me",
     "CHARGEBEE_LIVE_SITE": "skipwait",
     "BANDED_SALES_ENABLED": "true",
+    // GROUP-plan-release (D-413): the composed Group Plan acceptance journey runs on main and is green;
+    // the buyer checkout, candidate claim, on-behalf send, decline and revocation are all built.
+    // Rollback: set "false" (or remove the line) here and VITE_GROUP_PLAN in deploy-pages.yml.
+    "GROUP_PLAN_ENABLED": "true",
     "BYOR_LINK_ENABLED": "true",
     "SHARE_IMPACT_CARD_ENABLED": "true",
     "COMPANY_CLAIM_ENABLED": "true",
