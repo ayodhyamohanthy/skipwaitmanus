@@ -6,7 +6,7 @@
 | Lane / branch | `qa-verify-newer-fixed-bug-issues` / `agent/queue/qa-verify-newer-fixed-bug-issues` |
 | Depends on | none |
 | Tracked issues | #3402, #3397, #3164, #3152, #3150, #3148, #3041, #3039, #2843, #2804, #2240, #3049 |
-| Checked | main `b4cb3ad3c`, D-643 |
+| Checked | main `b4cb3ad3c`, D-703 |
 
 ## Why
 
