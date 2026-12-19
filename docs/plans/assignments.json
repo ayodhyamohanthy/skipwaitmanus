@@ -28113,6 +28113,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-735 CEO review (D-019, D-153, D-476, D-553, D-434, D-085; BUGFREE_GATE 6.3): live web 235d56ee9 signed-out /explore/openai and /explore/stripe each record one failed response 401 /api/circles; GET /api/circles signed out answers 401 {\"error\":\"Sign in to use circles.\",\"code\":\"sign_in_required\"}; signed-out /ask makes no request because the drawer is closed. CircleCoverage.tsx:31-37 enables the query on REFERRAL_CIRCLES_ENABLED && online without checking auth; fetchCircles (:19-27) returns [] on 401/404 but still sends the request. WarmFirstSection is mounted on CompanyJobs.tsx:159 and AskDrawer.tsx:243. warmFirst.test.tsx:109-140 has no signed-out case and mounts without an auth mock. Read useAuth() (isLoaded, isSignedIn) in CircleCoverage and enable the query only when signed in (enabled && online && isLoaded && isSignedIn); signed-out renders nothing and makes no request; keep signed-in coverage, 401/404 [] handling, quiet retry and aggregate-only output unchanged; update warmFirst.test.tsx with a controllable auth mock, a red-first signed-out no-request test and the signed-in circles tests. No schema, migration, route, API, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-hired-outcome.md",
+      "syncedTo": "D-736",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-hired-outcome",
+      "title": "D-018 baseline weekly outcome counts a Hired (closed-by-progress) ask as Expired, not Accepted: classify closed asks by their closing transition",
+      "lane": "admin-baseline-hired-outcome",
+      "branch": "agent/queue/admin-baseline-hired-outcome",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-hired-outcome.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-736 CEO review (money and funnel numbers; D-018, D-174, D-434, D-085): server/flowBaseline.ts:40-45 outcomeOf maps status closed to expired, but an accepted request reaches closed through progress only at the Hired milestone (server/db.ts:5423-5427, :5441 action progress toStatus closed; shared/referrerRecord.ts:80 maps closed to hired; getPublicReferralImpact server/db.ts:4511 counts closed only with an acceptance transition). Fixture on main eee280ce3: a Hired ask (approve -> progress intro_made -> interview -> closed), an expired ask (expire) and a legacy closed ask give latest week accepted 0, expired 3 while expiries.total 1 and referredWithin7Days 1. Build hiredClosedIds from transitions where action progress and resultingStatus closed in buildFlowBaseline, pass wasHired to outcomeOf so closed + progress-closed counts accepted and closed otherwise stays expired; update server/flowBaseline.test.ts red-first (hired closed accepted; expire closed expired; legacy closed no transition expired). No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity or privacy change."
     }
   ]
 }
