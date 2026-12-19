@@ -29204,14 +29204,14 @@
       "id": "JOBS-freshness-watchdog-condition",
       "title": "Jobs freshness watchdog email: say which condition fired and when ingestion last succeeded (merged PR #3660 outside the queue; record the audit trail)",
       "lane": "watchdog-say-which-condition",
-      "branch": "watchdog-say-which-condition",
+      "branch": "agent/owner/watchdog-say-which-condition",
       "owns": [
         "server/jobFreshnessWatchdog.ts",
         "server/jobFreshnessWatchdog.test.ts",
         "docs/plans/JOBS-freshness-watchdog-condition.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-783 CEO review (D-166, D-199, D-200, D-611): PR #3660 (branch watchdog-say-which-condition, merged 19 Dec 2026 16:00 UTC as dd9d40ad5) adds a Condition that fired line and the ingestion last-succeeded time to the admin jobs-freshness watchdog email, with its test in server/jobFreshnessWatchdog.test.ts; the branch matched no queue row even at its merge base (scorecard 20 Dec 2026: Product-code merges with no queue row: 1 (#3660)). Registered as the audit trail row with the merged PR's own branch, status done, no new build; the done row JOBS-freshness-watchdog (D-611) keeps its own branch and owns. No schema, switch, dependency, price, money, login, identity, privacy or legal-text change."
+      "note": "D-783 CEO review (D-166, D-199, D-200, D-611): PR #3660 (branch watchdog-say-which-condition, merged 19 Dec 2026 16:00 UTC as dd9d40ad5) adds a Condition that fired line and the ingestion last-succeeded time to the admin jobs-freshness watchdog email, with its test in server/jobFreshnessWatchdog.test.ts; the branch matched no queue row even at its merge base (scorecard 20 Dec 2026: Product-code merges with no queue row: 1 (#3660)). Registered as the audit trail row (branch agent/owner/watchdog-say-which-condition; the merged PR's own branch was watchdog-say-which-condition), status done, no new build; the done row JOBS-freshness-watchdog (D-611) keeps its own branch and owns. No schema, switch, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task / tier | `JOBS-freshness-watchdog-condition` / Tier 3 |
-| Lane / branch | `watchdog-say-which-condition` (the merged PR #3660 branch) |
+| Lane / branch | `watchdog-say-which-condition` / `agent/owner/watchdog-say-which-condition` (the merged PR #3660 branch was `watchdog-say-which-condition`) |
 | Status | done — merged as dd9d40ad5 (PR #3660, 19 Dec 2026 16:00 UTC) |
 | Checked | main `a74ec94f7`, D-783 |
 
