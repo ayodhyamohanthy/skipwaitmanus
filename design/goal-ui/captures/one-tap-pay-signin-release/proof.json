@@ -1,7 +1,7 @@
 {
   "mode": "on",
   "origin": "http://127.0.0.1:3145",
-  "startedAt": "2026-12-19T18:28:09.922Z",
+  "startedAt": "2026-12-19T18:50:04.219Z",
   "premium": [
     {
       "width": 1280,
@@ -167,5 +167,5 @@
     }
   ],
   "offFallback": null,
-  "finishedAt": "2026-12-19T18:28:39.339Z"
+  "finishedAt": "2026-12-19T18:50:33.037Z"
 }

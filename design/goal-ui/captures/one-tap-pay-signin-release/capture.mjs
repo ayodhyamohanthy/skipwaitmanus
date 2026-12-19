@@ -166,8 +166,11 @@ async function premiumJourney(browser, { width, height, method, state, captureSh
   await action.waitFor({ timeout: 10_000 });
   const actionHref = await action.getAttribute("href");
   expect(actionHref === expected.href, `${state} action href`, String(actionHref));
-  expect(!requests.some(r => r.url.includes("/api/chargebee/checkout")), "signing in never starts a second purchase");
-  expect(!requests.some(r => new URL(r.url).hostname.includes("chargebee.com")), "no hosted checkout was opened");
+  expect(!requests.some(r => new URL(r.url).pathname === "/api/chargebee/checkout"), "signing in never starts a second purchase");
+  expect(!requests.some(r => {
+    const host = new URL(r.url).hostname;
+    return host === "chargebee.com" || host.endsWith(".chargebee.com");
+  }), "no hosted checkout was opened");
   const recoveryCalls = requests.filter(r => r.url.includes("/api/chargebee/credit-recovery")).length;
   if (state === "missing") expect(recoveryCalls === 0, "missing state makes no recovery call", String(recoveryCalls));
   else expect(recoveryCalls >= 1, "recovery called after sign-in", String(recoveryCalls));
@@ -208,7 +211,7 @@ async function otherReturnJourney(browser, { width, height, method, returnTo, ex
     await page.getByRole("heading", { name: "Manage your saved passkeys.", exact: true }).waitFor({ timeout: 15_000 });
   }
   if (label === "ask") await page.locator('[data-skipwait-screen="ask"]').waitFor({ timeout: 20_000 });
-  expect(!requests.some(r => r.url.includes("/api/chargebee/checkout")), `${label} starts no purchase`);
+  expect(!requests.some(r => new URL(r.url).pathname === "/api/chargebee/checkout"), `${label} starts no purchase`);
   const shot = captureShots ? `return-${label}-${method}-${width}.png` : null;
   if (shot) await capture(page, shot);
   await context.close();
