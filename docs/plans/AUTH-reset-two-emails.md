@@ -4,7 +4,7 @@
 |---|---|
 | Task / tier | `AUTH-reset-two-emails` / Tier 2 |
 | Lane / branch | `auth-reset-two-emails` / `agent/queue/auth-reset-two-emails` |
-| Depends on | `AUTH-reset-link-preflight` (D-643, PR #3486) |
+| Follows | `AUTH-reset-link-preflight` (D-643, PR #3486; not yet on main — ordering only, no queue dependency) |
 | Tracked issue | #3458 (open, 19 Dec 2026; its second fault) |
 | Checked | main `74c5f70e3`, D-745 |
 
