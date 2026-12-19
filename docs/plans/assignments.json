@@ -20729,7 +20729,9 @@
         "docs/plans/MOBILE-app-flow.md",
         "design/goal-ui/captures/d057-continuity/release/**",
         "docs/plans/D-057-referrer-continuity-release.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/referrerEmploymentAccess.test.ts",
+        "server/referrerEmploymentCallers.test.ts"
       ],
       "note": "Parent section 4, release packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change.",
       "priority": "P0",
