@@ -1,0 +1,92 @@
+# PERF-jobs-cold: three pushed cold-path fixes for `/jobs` and the company page are not on the queue (D-750)
+
+| Field | Value |
+|---|---|
+| Task / tier | `PERF-jobs-cold` / Tier 2 |
+| Lane / branch | `perf-jobs-cold` / `agent/queue/perf-jobs-cold` |
+| Tracked issues | #3585 and #3586 (open, 19 Dec 2026) |
+| Pushed PRs | #3594 (`perf-company-jobs-single-fetch`), #3595 (`perf-first-paint-deferrals`), #3600 (`perf-edge-cache-jobs`) — open, no queue row on main |
+| Checked | main `58ced65d4`, D-750 |
+
+## Why
+
+Signed out at 390 on 19 Dec 2026, the first load is slow for measured, localized reasons:
+
+- `/explore/stripe` (issue #3585): the first job row lands at 5,017 ms; HTML TTFB 1,813 ms; at
+  about 1,937 ms eight API calls fire in parallel; `/api/companies/stripe/jobs` is fetched at
+  1,938 ms and again as `?location=Bengaluru` at 3,311 ms (1,195 ms) because the defaulted
+  location arrives after the first fetch and applying it refetches the page.
+- `/jobs` (issue #3586): eight shell API calls (preferences, notifications, best-bets,
+  company-referrals/access, credits/summary twice, chargebee/banded/offer, wall/job-markers)
+  fire while the jobs request is in flight; the container degrades about 2.5x under that
+  burst (0.96 s single, 2.19–2.53 s with eight concurrent).
+- `/api/jobs/results` answers `cache-control: public, max-age=30` with `cf-cache-status: DYNAMIC`:
+  a Pages Function response is cached only when the Function stores it, so every visitor
+  reaches the container (3.5 s cold, about 0.9 s warm).
+
+Three open product PRs carry the measured fixes with red-first tests, but no queue row or
+packet on main names them (D-750):
+
+- **#3594** — `useCompanyJobs` gains an `enabled` flag and `CompanyJobs` holds the first fetch
+  while the defaulted-location lookup is still out, bounded by that lookup's timeout; new
+  `client/src/pages/explore/companyJobsGate.test.tsx`, 37 existing company-jobs tests pass.
+- **#3595** — `useAfterFirstPaint` (idle callback, 1.2 s fallback) gates the notification
+  bell's read; nothing is removed, the badge appears after first paint; 30 goalAppShell
+  tests pass.
+- **#3600** — a 60 s fresh, stale-while-revalidate edge cache in `functions/api/[[path]].ts`
+  for the default first `/api/jobs/results` page only, keyed with `CF_PAGES_COMMIT_SHA`;
+  filters, pages, `Authorization` and `set-cookie` bypass it; `x-edge-cache: hit | stale |
+  miss` for live readback; 5 tests in `server/edgeJobsCache.test.ts`. Its body records it
+  as "the approved free-tier cold-path step, one key only, exactly as scoped".
+
+## What to build (`owns`)
+
+Do **not** rebuild the three fixes. Land each open PR on green exact-head CI merged with the
+current main (merge commit), then prove live signed out at 390:
+
+- the default `/api/jobs/results` first page answers with an `x-edge-cache` header (hit, stale
+  or miss), and a filtered or paged request still reaches the container;
+- `/explore/stripe` makes one `/api/companies/*/jobs` request after the location default
+  settles, not two;
+- the notification badge read follows first paint while the job list loads;
+- record the before/after timings in `docs/qa/perf-jobs-cold.md` and the closure of #3585 and
+  #3586 by the QA filer on a matching live pass (D-409).
+
+Owns: `functions/api/[[path]].ts`, `server/edgeJobsCache.test.ts`,
+`client/src/components/NotificationBell.tsx`, `client/src/lib/useAfterFirstPaint.ts`,
+`client/src/pages/explore/CompanyJobs.tsx`, `client/src/pages/explore/companyJobsApi.ts`,
+`client/src/pages/explore/companyJobsGate.test.tsx`, `docs/plans/PERF-jobs-cold.md`,
+`docs/qa/perf-jobs-cold.md`, `design/goal-ui/captures/perf-jobs-cold/**`,
+`docs/plans/assignments.json`.
+
+## 10/10 precheck (D-437)
+
+- **A person opening `/jobs` or a company page** sees the roles sooner, with the same page,
+  filters, pager and keyboard behaviour.
+- **Truth:** only the default first `/api/jobs/results` page is cached, keyed to the build;
+  filters, pages and signed-in requests are never served another request's answer.
+- **Money and privacy:** no price, credit, plan, consent, login or identity change; cached
+  responses never store `set-cookie`.
+- **Reversible:** each PR reverts independently; the edge cache is one function change.
+
+## Acceptance
+
+- The three open PRs (#3594, #3595, #3600) land on green exact-head CI merged with the latest
+  main; required CI green on each merged head.
+- Live signed-out readback at 390 and 1280: the default `/api/jobs/results` first page carries
+  `x-edge-cache`; a filtered request and `page=2` do not; `/explore/stripe` fetches its jobs
+  once after the location default; the notification badge appears after first paint.
+- Before/after timings and links in `docs/qa/perf-jobs-cold.md`.
+- No schema, migration, switch, env key, dependency, price, money, login-rule, identity,
+  privacy or legal-text change.
+
+## Sources
+
+- Issues #3585 and #3586 (open, 19 Dec 2026); PRs #3594, #3595, #3600.
+- D-750; D-589 (API latency, the container cold start); D-018, D-026, D-085, D-200, D-409, D-437.
+
+## Status
+
+- 19 Dec 2026: registered by CEO review D-750 (Claude Code · 8972) under D-200; docs-only
+  carrier. The fixes already sit on the three open PRs; this row is their queue order,
+  landing and live proof.

@@ -28425,6 +28425,33 @@
       "epic": "JOBS-engine",
       "priority": "P0",
       "priorityBy": "D-614"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-jobs-cold.md",
+      "syncedTo": "D-750",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "PERF-jobs-cold",
+      "title": "Three pushed cold-path fixes for /jobs and the company page (#3585, #3586) and the edge cache PR #3600: land the open PRs on green exact-head CI and prove the live 390 load",
+      "lane": "perf-jobs-cold",
+      "branch": "agent/queue/perf-jobs-cold",
+      "owns": [
+        "functions/api/[[path]].ts",
+        "server/edgeJobsCache.test.ts",
+        "client/src/components/NotificationBell.tsx",
+        "client/src/lib/useAfterFirstPaint.ts",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/companyJobsApi.ts",
+        "client/src/pages/explore/companyJobsGate.test.tsx",
+        "docs/plans/PERF-jobs-cold.md",
+        "docs/qa/perf-jobs-cold.md",
+        "design/goal-ui/captures/perf-jobs-cold/**",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-750 CEO review (D-018, D-026, D-085, D-200; issues #3585, #3586): signed out at 390, /explore/stripe's first job row lands at 5,017 ms and /api/companies/stripe/jobs is fetched twice (1,938 ms, then ?location=Bengaluru at 3,311 ms) because the default location arrives after the first fetch; /jobs fires eight shell API calls with the jobs request and the container degrades about 2.5x under the burst (0.96 s single, 2.19-2.53 s with eight); /api/jobs/results answers cache-control public, max-age=30 with cf-cache-status DYNAMIC (3.5 s cold, about 0.9 s warm). Three open product PRs carry the measured fixes with red-first tests but no queue row or packet: #3594 (useCompanyJobs enabled flag; first fetch held while the defaulted location settles), #3595 (useAfterFirstPaint gates the notification bell read) and #3600 (60 s fresh, stale-while-revalidate edge cache in functions/api/[[path]].ts for the default first /api/jobs/results page only, keyed with CF_PAGES_COMMIT_SHA, bypassing filters, pages, Authorization and set-cookie, x-edge-cache: hit/stale/miss; body records it as the approved free-tier cold-path step, one key only). Do not rebuild them: land each on green exact-head CI merged with current main and prove live signed out at 390 and 1280 (x-edge-cache on the default first page only, one company jobs request after the default, badge read after first paint), before/after timings in docs/qa/perf-jobs-cold.md; #3585/#3586 close only by the QA filer on a matching live pass (D-409). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; container cold start (D-589) and first-visitor-per-edge residual stay recorded."
     }
   ]
 }
