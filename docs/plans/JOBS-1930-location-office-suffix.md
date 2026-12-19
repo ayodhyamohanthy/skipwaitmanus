@@ -95,3 +95,4 @@ ranking, filter or API-shape change.
 ## Status
 
 - JOBS-1930-location-office-suffix: registered — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-19 — row registered by D-726 (CEO review); live facets show 38 office/HQ labels covering 653 jobs and `Multiple Locations` 7; parser normalization, tests and live readback pending.
+- JOBS-1930-location-office-suffix: in progress — DeepSeek V4.1 Flash 1214 · 088e — 2026-12-19 — branch agent/queue/jobs-1930-location-office-suffix — claimed from the picker; red-first tests next.
