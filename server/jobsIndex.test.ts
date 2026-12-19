@@ -422,12 +422,56 @@ describe("MySQL jobs-index store", () => {
     expect(fixture.rows(companyJobSources)).toEqual([expect.objectContaining({ boardToken: "beta" })]);
   });
 
-  it("gives up after three lock failures and never retries any other database error", async () => {
-    for (const [errno, expected] of [[1205, 3], [1213, 3], [1146, 1]] as const) {
+  it("rides out three consecutive deadlock errors with jittered backoff and then adds once", async () => {
+    const fixture = empty();
+    let attempts = 0;
+    const delays: number[] = [];
+    const racing = {
+      ...fixture.db,
+      transaction: async <T>(run: (tx: typeof fixture.db) => Promise<T>): Promise<T> => {
+        attempts += 1;
+        if (attempts <= 3) throw lockError(1213);
+        return fixture.db.transaction(run);
+      },
+    };
+    const store = createDrizzleJobsIndexStore({
+      db: async () => racing as never,
+      sleep: async ms => { delays.push(ms); },
+      random: () => 0.5,
+    });
+    await expect(store.registerSource(registration())).resolves.toBe("added");
+    expect(attempts).toBe(4);
+    expect(delays).toHaveLength(3);
+    for (const delay of delays) {
+      expect(delay).toBeGreaterThanOrEqual(10);
+      expect(delay).toBeLessThanOrEqual(80);
+    }
+    expect(fixture.rows(companyJobSources)).toHaveLength(1);
+  });
+
+  it("gives up after the final lock attempt and rethrows the last error", async () => {
+    const fixture = empty();
+    let attempts = 0;
+    const delays: number[] = [];
+    const failing = { ...fixture.db, transaction: async () => { attempts += 1; throw lockError(1213); } };
+    const store = createDrizzleJobsIndexStore({
+      db: async () => failing as never,
+      sleep: async ms => { delays.push(ms); },
+      random: () => 0.5,
+    });
+    await expect(store.registerSource(registration())).rejects.toBeInstanceOf(DrizzleQueryError);
+    expect(attempts).toBe(5);
+    expect(delays).toHaveLength(4);
+    expect(fixture.rows(companies)).toEqual([]);
+  });
+
+  it("gives up after the final lock attempt and never retries any other database error", async () => {
+    for (const [errno, expected] of [[1205, 5], [1213, 5], [1146, 1]] as const) {
       const fixture = empty();
       let attempts = 0;
       const failing = { ...fixture.db, transaction: async () => { attempts += 1; throw lockError(errno); } };
-      await expect(storeOf(fixture, failing).registerSource(registration())).rejects.toBeInstanceOf(DrizzleQueryError);
+      const store = createDrizzleJobsIndexStore({ db: async () => failing as never, sleep: async () => {} });
+      await expect(store.registerSource(registration())).rejects.toBeInstanceOf(DrizzleQueryError);
       expect(attempts).toBe(expected);
       expect(fixture.rows(companies)).toEqual([]);
     }

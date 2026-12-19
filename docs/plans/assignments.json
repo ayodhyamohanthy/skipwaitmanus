@@ -27244,6 +27244,27 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-flow-health-funnel.md",
+      "syncedTo": "D-637",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-flow-health-funnel",
+      "title": "Admin flow-health 'Referral funnel' counts waiting personal-link asks as claimed and seeker withdrawals or unclaimed expiries as decisions: count claims and decisions from referralTransitionEvents",
+      "lane": "admin-flow-health-funnel",
+      "branch": "agent/queue/admin-flow-health-funnel",
+      "owns": [
+        "server/flowHealthFunnel.ts",
+        "server/flowHealthFunnel.test.ts",
+        "server/db.ts",
+        "docs/plans/ADMIN-flow-health-funnel.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-637 CEO review (money and funnel numbers; D-018, D-050, D-054, D-153): getReferralFlowHealth (server/db.ts:4551-4556) computes requestsClaimed = rows with any referrerId (personal-link/fast-track requests set referrerId at creation while pending, server/db.ts:3137; D-050 says unclaimed until the referrer acts; pass/lapse/step-back reset referrerId to null, :3485,4744,4769,4799,4956 so a real claim is dropped) and decisionsRecorded = status !== pending (counts withdrawn and closed/expired rows; a pass returns status to pending, shared/referral.ts:6). Panel labels are 'Requests claimed - A verified employee chose to review' and 'Decisions recorded - Approved or declined, factually recorded' (GoalAdminFlowHealth.tsx:76-77; GoalAdminOverview.tsx:108). Add pure server/flowHealthFunnel.ts buildFlowHealthFunnel: claimed = distinct non-sandbox requests with claim/approve/pass/decline transition or legacy approved/declined/intro_made/interview/offer status; decisions = distinct with approve/pass/decline transition or that legacy status; requestsCreated and waitingForCoverage unchanged; transitions for ids outside filtered requests ignored. In getReferralFlowHealth select request id and distinct (referralRequestId, action) transitions for those actions, call the builder; keep sandbox filter, admin-only no-store and DB-less zeros. Red-first server/flowHealthFunnel.test.ts; admin readback after deploy; no client, copy, API-shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-outcomes.md",
       "syncedTo": "D-639",
       "status": "todo",
