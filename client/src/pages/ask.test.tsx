@@ -17,6 +17,7 @@ vi.mock("@shared/companyResponseTime", async importOriginal => {
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
 import Ask from "./Ask";
+import { UNREADABLE_JOB_LINK_HINT } from "./explore/findModel";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 
@@ -149,6 +150,62 @@ describe("Ask composer page (goal, W2)", () => {
     expect(screen.getByRole("link", { name: /Wipro/ }).getAttribute("href")).toBe("/explore/wipro");
     expect(screen.getByText("Wipro · Product Designer")).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
+  });
+
+  // D-781: LinkedIn, Indeed and Workday links are never fetched, so selecting a
+  // company cannot make them match; the field and Send say what does work instead.
+  it("blocks Send for an unreadable link and says honestly why, with no company-selection instruction", async () => {
+    stub();
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    const link = fillLink("https://www.linkedin.com/jobs/view/1234567890/");
+    expect(link.getAttribute("aria-invalid")).toBe("true");
+    const field = link.closest("[data-testid='goal-field']") as HTMLElement;
+    expect(within(field).getByTestId("goal-field-error").textContent).toBe(UNREADABLE_JOB_LINK_HINT);
+    expect(screen.getByTestId("ask-send-guidance").textContent).toBe(UNREADABLE_JOB_LINK_HINT);
+    expect(screen.getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByText(/Select the company listed on the job/)).toBeNull();
+    expect(screen.queryByText(/You can still send it; we check the company when you send/)).toBeNull();
+  });
+
+  it("keeps typed reasons when choosing a company and role for an unreadable link, before sign-in", async () => {
+    authState.isSignedIn = false;
+    stub();
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    fillLink("https://www.linkedin.com/jobs/view/1234567890/");
+    fillReasons();
+    expect(screen.getByTestId("ask-send-guidance").textContent).toBe(UNREADABLE_JOB_LINK_HINT);
+    expect(screen.getByRole("button", { name: "Sign in and send" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByText(/Select the company listed on the job/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Choose a company and role" }));
+    expect(go).toHaveBeenCalledWith("/explore");
+    expect(signIn).not.toHaveBeenCalled();
+    const saved = JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null") as Record<string, unknown>;
+    expect(saved).toMatchObject({
+      companySlug: null,
+      targetRoleUrl: "",
+      note: "Led a checkout redesign that cut drop-off 18%.\nShipped a design system used by 40 teams.\nBuilt the onboarding flow end to end.",
+    });
+    expect(saved).not.toHaveProperty("discoveredCompany");
+    expect(saved).not.toHaveProperty("opportunityId");
+  });
+
+  it("says so and stays on /ask when it cannot keep the reasons while choosing a company", async () => {
+    authState.isSignedIn = false;
+    stub();
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    fillLink("https://www.linkedin.com/jobs/view/1234567890/");
+    fillReasons();
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("storage blocked"); });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Choose a company and role" }));
+      expect((await screen.findByRole("alert")).textContent).toBe("We could not keep your reasons on this device. Allow tab storage and try again.");
+      expect(go).not.toHaveBeenCalled();
+    } finally {
+      setItem.mockRestore();
+    }
   });
 
   it("keeps composing behind sign-in and hands the draft to sign-in on send", async () => {
