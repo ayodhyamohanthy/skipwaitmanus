@@ -1,4 +1,4 @@
-# JOBS-india-readable-boards (D-747)
+# JOBS-india-readable-boards (D-749)
 
 Owner report, 19 Dec 2026: searching `mechanical` in India returned no India jobs and the owner chose
 "Add Indian readable boards now". Live check the same day: the catalog held 37,942 open jobs (2,935 in
