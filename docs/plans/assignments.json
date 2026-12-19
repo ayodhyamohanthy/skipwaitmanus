@@ -19923,7 +19923,7 @@
       "lane": "group-qa",
       "branch": "agent/queue/group-qa",
       "status": "todo",
-      "syncedTo": "D-542",
+      "syncedTo": "D-758",
       "dependsOn": [
         "GROUP-buyer-ui",
         "GROUP-candidate-ui"
