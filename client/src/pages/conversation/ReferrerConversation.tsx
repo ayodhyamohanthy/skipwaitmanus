@@ -32,6 +32,7 @@ import { VOUCH_QUESTION, vouchLabel, type VouchBasis } from "@shared/referralVou
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
 import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
+import { AtsSubmitCard } from "@/components/referrer-review/AtsSubmitCard";
 import { CareersPageLink } from "@/pages/explore/CareersPageLink";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
@@ -221,6 +222,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         </p>
         <div className="mt-6"><GoalStatus status={status.status} label={status.label} className="text-g-label" /></div>
         <AtsProofBadge requestId={request.id} viewer="referrer" reported={accepted && ["intro_made", "interview", "offer", "closed"].includes(request.status)} />
+        {accepted && request.status !== "closed" ? <AtsSubmitCard requestId={request.id} /> : null}
 
         <div className="relative mt-4">
           <GoalNextStep reason={reason}>

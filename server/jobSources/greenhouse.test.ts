@@ -184,8 +184,8 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     ["Canada - (ON, AB, BC, NS Only)", ["Canada"], "onsite"],
     ["United States |", ["United States"], "onsite"],
     ["(United States | Canada)", ["United States", "Canada"], "onsite"],
-    ["UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)", ["UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)"], "onsite"],
-    ["UK: London Remote Worker", ["UK: London"], "remote"],
+    ["UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)", ["Manchester"], "onsite"],
+    ["UK: London Remote Worker", ["London"], "remote"],
   ] as const)("cleans live location fragments: %s", (raw, locations, workMode) => {
     expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
   });
@@ -214,9 +214,146 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     }
   });
 
+  it.each([
+    ["Ontario, Canada (DNU)", ["Ontario, Canada"], "onsite"],
+    ["US > Arizona > Phoenix", ["Phoenix"], "onsite"],
+    ["UK: London", ["London"], "onsite"],
+    ["San Francisco (HQ)", ["San Francisco"], "onsite"],
+    ["(North America)", ["North America"], "onsite"],
+    ["South Korea > Hwaseong", ["Hwaseong"], "onsite"],
+    ["Cardiff, London (UK)", ["Cardiff, London"], "onsite"],
+    ["US > Oregon > Hillsboro", ["Hillsboro"], "onsite"],
+    ["US: Select locations", [], "onsite"],
+    ["CAN: Vancouver (333 Seymour St)", ["Vancouver"], "onsite"],
+    ["Taiwan > Hsinchu", ["Hsinchu"], "onsite"],
+    ["US > Texas >…", ["Texas"], "onsite"],
+    ["New York (NY)", ["New York"], "onsite"],
+    ["Japan > Tokyo (Tama-shi)", ["Tokyo"], "onsite"],
+    ["AU: Melbourne: (260 Burwood Rd)", ["Melbourne"], "onsite"],
+    ["Bangalore (EcoWorld)", ["Bengaluru"], "onsite"],
+    ["Netherlands > Almere", ["Almere"], "onsite"],
+  ] as const)("normalizes a non-place live label to its place: %s", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
+  });
+
+  it.each([
+    ["US: All locations", []],
+    ["Canada: Select locations", []],
+    ["Australia: Select locations", []],
+    ["UK: London (7 Devonshire Square)", ["London"]],
+    ["UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)", ["Manchester"]],
+    ["NZ: Wellington: Xero One (19-23 Taranaki St)", ["Wellington"]],
+    ["NZ: Auckland: Xero 4 (96 St Georges Bay Rd, Level 2 & 3)", ["Auckland"]],
+    ["US: San Mateo (1875 South Grant Street)", ["San Mateo"]],
+    ["US: Denver (1615 Platte St Suite 200)", ["Denver"]],
+    ["AU: Sydney (45 Clarence St)", ["Sydney"]],
+    ["CAN: Toronto (111 Richmond Street West)", ["Toronto"]],
+    ["US > California > San Jose", ["San Jose"]],
+    ["US > Massachusetts", ["Massachusetts"]],
+    ["US > New York > Albany", ["Albany"]],
+    ["US > Vermon > Burlington", ["Burlington"]],
+    ["US (East Coast)", ["US"]],
+    ["Canada (West Coast/PT)", ["Canada"]],
+    ["Canada (EST)", ["Canada"]],
+    ["Chicago (35 W. Wacker Dr.)", ["Chicago"]],
+    ["Dublin, Ireland (HQ)", ["Dublin, Ireland"]],
+    ["Luxembourg, Luxembourg (Bitstamp)", ["Luxembourg, Luxembourg"]],
+    ["San Francisco (On-Site)", ["San Francisco"]],
+    ["San Francisco Bay Area (U.S.)", ["San Francisco Bay Area"]],
+    ["Barberino di Mugello (FI)", ["Barberino di Mugello"]],
+    ["Casamassima (BA)", ["Casamassima"]],
+    ["Roncadelle (BS)", ["Roncadelle"]],
+    ["Finland > Helsinki", ["Helsinki"]],
+    ["Ireland > Lucan, Co. Dublin", ["Lucan, Co. Dublin"]],
+    ["Los Angeles HQ (OK)", ["Los Angeles HQ"]],
+    ["New York Office (or)", ["New York Office"]],
+    ["Salt Lake City Office (or)", ["Salt Lake City Office"]],
+  ] as const)("normalizes the other live label shapes: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  it("keeps a parenthesised place qualifier that names the place itself", () => {
+    expect(parseGreenhouseLocation("Germany (Berlin)")).toEqual({ locations: ["Germany (Berlin)"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Canada (Ontario)")).toEqual({ locations: ["Canada (Ontario)"], workMode: "onsite" });
+  });
+
+  it("leaves no country-code prefix, hierarchy, address qualifier or no-place label on the live strings", () => {
+    const live = [
+      "Ontario, Canada (DNU)",
+      "US > Arizona > Phoenix",
+      "UK: London",
+      "San Francisco (HQ)",
+      "(North America)",
+      "South Korea > Hwaseong",
+      "Cardiff, London (UK)",
+      "US > Oregon > Hillsboro",
+      "US: Select locations",
+      "CAN: Vancouver (333 Seymour St)",
+      "Taiwan > Hsinchu",
+      "US > Texas >…",
+      "New York (NY)",
+      "Japan > Tokyo (Tama-shi)",
+      "AU: Melbourne: (260 Burwood Rd)",
+      "Bangalore (EcoWorld)",
+      "Netherlands > Almere",
+      "US: All locations",
+      "Canada: Select locations",
+      "Australia: Select locations",
+      "UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)",
+      "NZ: Wellington: Xero One (19-23 Taranaki St)",
+      "US: San Mateo (1875 South Grant Street)",
+      "US > California > San Jose",
+      "US (East Coast)",
+      "Canada (West Coast/PT)",
+      "Chicago (35 W. Wacker Dr.)",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/^[A-Za-z]{2,3}:\s/);
+        expect(label, raw).not.toContain(">");
+        expect(label, raw).not.toMatch(/\b(?:select|all)\s+locations?\b/i);
+        expect(label, raw).not.toMatch(/\)$/);
+        expect(label, raw).not.toMatch(/\s(?:HQ|Office)$/i);
+      }
+    }
+  });
+
+  it("leaves an unparenthesised office word as the board wrote it, never a fragment", () => {
+    for (const raw of [
+      "San Francisco HQ",
+      "Stockholm HQ",
+      "London - Office",
+      "New York Privy HQ",
+      "Singapore - Singapore Office",
+      "Office Location",
+    ]) {
+      expect(parseGreenhouseLocation(raw)).toEqual({ locations: [raw], workMode: "onsite" });
+    }
+  });
+
   it("aliases known names", () => {
     expect(parseGreenhouseLocation("Bangalore")).toEqual({ locations: ["Bengaluru"], workMode: "onsite" });
     expect(parseGreenhouseLocation("NYC")).toEqual({ locations: ["New York"], workMode: "onsite" });
+  });
+
+  // JOBS-1930-location-in-office (D-632): work-mode words are not places in the Location filter.
+  it("normalizes work-mode labels in the Location filter (issue #1930)", () => {
+    expect(parseGreenhouseLocation("In-Office")).toEqual({ locations: [], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Onsite")).toEqual({ locations: [], workMode: "onsite" });
+    expect(parseGreenhouseLocation("In Office")).toEqual({ locations: [], workMode: "onsite" });
+    expect(parseGreenhouseLocation("San Francisco - In Office")).toEqual({ locations: ["San Francisco"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("San Francisco - In-Office")).toEqual({ locations: ["San Francisco"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("San Francisco In Office")).toEqual({ locations: ["San Francisco"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("San Francisco In-Office")).toEqual({ locations: ["San Francisco"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("San Francisco - In Office; New York")).toEqual({ locations: ["San Francisco", "New York"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("In-Office; Remote")).toEqual({ locations: [], workMode: "remote" });
+    for (const raw of ["In-Office", "San Francisco - In Office", "Onsite"]) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toBe("In-Office");
+        expect(label, raw).not.toBe("Onsite");
+        expect(label, raw).not.toMatch(/in[\s-]?office$/i);
+      }
+    }
   });
 
   it.each(["N/A", "n/a", "NA", "tBd", "NONE", "-"])("treats %s as an unknown location", (raw) => {

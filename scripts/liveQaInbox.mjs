@@ -14,9 +14,10 @@ export const INBOX_LIMIT = 100;
 export const SUMMARY_PATH = "live-qa/inbox/summary.json";
 
 /**
- * The three steps the packet asks to prove. The sign-in descriptor is taken from the shipped email
- * (`signInEmailMessage` / `emailSignInLink`); export and referred match their announced subjects and any
- * link on the canonical origin until those emails land, when their link rules can be tightened here.
+ * The four steps the packet asks to prove. The sign-in descriptor is taken from the shipped email
+ * (`signInEmailMessage` / `emailSignInLink`); export, referred and digest match the shipped senders:
+ * FIRSTVISIT-email-steps-release (D-619) requires the Referred email to carry one direct
+ * `/conversation/:id` link with referral-only words and the daily digest to carry only `/messages`.
  */
 export const INBOX_STEPS = Object.freeze([
   Object.freeze({
@@ -32,7 +33,14 @@ export const INBOX_STEPS = Object.freeze([
   Object.freeze({
     id: "referred",
     subjectPattern: /referred/i,
-    link: Object.freeze({ host: CANONICAL_HOST }),
+    link: Object.freeze({ host: CANONICAL_HOST, pathPrefix: "/conversation/" }),
+    forbidPattern: /\bcredit(s)?\b|\bask(s|ed)?\b/i,
+  }),
+  Object.freeze({
+    id: "digest",
+    subjectPattern: /^You have \d+ unread messages? on SkipWait$/i,
+    link: Object.freeze({ host: CANONICAL_HOST, pathPrefix: "/messages" }),
+    forbidPattern: /\bcredit(s)?\b|\bask(s|ed)?\b/i,
   }),
 ]);
 
@@ -120,6 +128,8 @@ export function verifyStep(emails, step) {
   if (matches.length === 0) problems.push("missing");
   else if (matches.length > 1) problems.push("duplicate");
   else {
+    const body = `${matches[0].text}\n${matches[0].html}`;
+    if (step.forbidPattern && step.forbidPattern.test(body)) problems.push("unsafe_copy");
     const links = extractLinks(matches[0]);
     if (links.length === 0) problems.push("no_canonical_link");
     else {

@@ -35,3 +35,7 @@ No runtime code, server route, switch, environment key, dependency, price, money
 
 - Focused `scripts/llmsTxt.test.ts` green, `pnpm check` clean, docs/copy PR through required CI.
 - Live `https://skipwait.me/llms.txt` readback after the Pages deploy contains the live `/api/locations?q=` wording and no “under construction” / “planned endpoint” for it; paste the snippet in the PR.
+
+## Status
+
+- AGENT-llms-location-live: done — 25bbcbfd0 — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 25a8 — 2026-12-19 — branch agent/queue/agent-llms-location-live. `client/public/llms.txt:62` now states `GET /api/locations?q=<place>` is live, public, read-only and `no-store`, with at most 10 strictly validated `{ id, kind, label }` suggestions from bundled GeoNames data including `Remote` and `Remote in <country>`, no coordinates or private records, 60 calls per client per minute, invalid input 400, throttling 429 with `Retry-After`, unavailable data 503 rather than an empty success, and a selected label editable free text up to 200 characters; "under construction", "release availability", "planned endpoint" and "Check availability" are removed from that line only. Red first: `scripts/llmsTxt.test.ts` failed on the old wording; after the change 13/13 pass, with `pnpm check`, design-token audit, migration lint, deploy-trigger check, scope-check and `pnpm build` passing on main base `deb0d4184`. Required CI, landing and live readback recorded on PR.

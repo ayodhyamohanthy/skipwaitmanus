@@ -16,7 +16,10 @@ import MyCompanyInbox from "./MyCompanyInbox";
 
 const Queue = () => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MyCompanyInbox /></QueryClientProvider>;
 
-const { go, getToken, search } = vi.hoisted(() => ({ go: vi.fn(), getToken: vi.fn().mockResolvedValue("t"), search: { value: "" } }));
+const { go, getToken, search, referrerAccess } = vi.hoisted(() => ({
+  go: vi.fn(), getToken: vi.fn().mockResolvedValue("t"), search: { value: "" },
+  referrerAccess: { value: { status: "verified", access: { verified: true, domain: "acme.com", companyName: "Acme" as string | null, companyInitials: "AC" as string | null } } },
+}));
 
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isSignedIn: true, getToken }),
@@ -27,7 +30,7 @@ vi.mock("wouter", () => ({
   useLocation: () => ["/queue", go],
   useSearch: () => search.value,
 }));
-vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "verified", access: { verified: true, domain: "acme.com", companyName: "Acme", companyInitials: "AC" } }) }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => referrerAccess.value }));
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
 vi.mock("@/components/Brand", () => ({ Brand: () => <div>skipwait.me</div>, LogoMark: () => <div data-skipwait-logo-mark="true" /> }));
 vi.mock("sonner", () => ({ toast: vi.fn() }));
@@ -45,7 +48,10 @@ function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
   return fetchMock;
 }
 
-beforeEach(() => { go.mockClear(); search.value = ""; });
+beforeEach(() => {
+  go.mockClear(); search.value = "";
+  referrerAccess.value = { status: "verified", access: { verified: true, domain: "acme.com", companyName: "Acme", companyInitials: "AC" } };
+});
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("My Company Inbox auth and composition", () => {
@@ -78,8 +84,19 @@ describe("My Company Inbox auth and composition", () => {
     expect(screen.getByText("Referrers are never charged.")).toBeTruthy();
   });
 
-  it("lists routed new requests, then saved ones, deduped, without scope tabs or a pager", async () => {
-    stubFetch((url) => (url.includes("scope=new") ? { requests: [row(3)] } : { requests: [row(3), row(9)] }));
+  it("shows the demo referrer's own verified company in the queue, never the sandbox request's company (D-393)", async () => {
+    referrerAccess.value = { status: "verified", access: { verified: true, domain: "reviewer.skipwait.me", companyName: null, companyInitials: null } };
+    stubFetch((url) => (url.includes("scope=new") ? { requests: [row(7, { companyDomain: "stripe.com", companyName: "Stripe", companyInitials: "S" })] } : { requests: [] }));
+    render(<Queue />);
+    await screen.findByRole("button", { name: /Product Designer 7/ });
+    const mark = screen.getByTestId("goal-verified-mark");
+    expect(mark.textContent).toBe("Verified · reviewer.skipwait.me");
+    expect(mark.textContent).not.toContain("Stripe");
+    expect(screen.getByText(/Sandbox requests from the demo seeker/)).toBeTruthy();
+    expect(screen.getByText(/Each request names the company it tests/)).toBeTruthy();
+  });
+
+  it("lists routed new requests, then saved ones, deduped, without scope tabs or a pager", async () => {    stubFetch((url) => (url.includes("scope=new") ? { requests: [row(3)] } : { requests: [row(3), row(9)] }));
     render(<Queue />);
     await screen.findByRole("button", { name: /Product Designer 3/ });
     await screen.findByRole("button", { name: /Product Designer 9/ });

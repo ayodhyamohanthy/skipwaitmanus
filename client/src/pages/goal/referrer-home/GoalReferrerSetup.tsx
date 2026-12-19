@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GoalVerifiedMark, useOnlineStatus } from "@/components/goal";
+import { ReferrerBonusSetup } from "@/components/bonus/referrerBonus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
@@ -194,6 +195,9 @@ export default function GoalReferrerSetup() {
     <main data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <GoalIntro companyName={companyName} />
       {!online ? <OfflineNotice /> : null}
+      <div className="max-w-[760px]">
+        <ReferrerBonusSetup companyName={companyName ?? "Your company"} verified={Boolean(data?.access.verified)} />
+      </div>
       <div className="mt-6 max-w-[760px]">
         {setup.isPending ? (
           <>
