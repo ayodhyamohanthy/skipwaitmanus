@@ -132,4 +132,4 @@ visibility and the public `/api/p/:handle` page stay as they are.
 
 ## Status
 
-- AGENT-ACT-profile: todo — registered by CEO review D-764 (agent readiness focus, D-443); no implementation yet.
+- AGENT-ACT-profile: in progress — Kimi k3.1 pro · 6381 — 2026-12-19 — branch agent/queue/agent-act-profile
