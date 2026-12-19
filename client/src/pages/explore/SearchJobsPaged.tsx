@@ -7,7 +7,7 @@ import { wallJobAskHref } from "@shared/wallJobMarker";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { JobsResultsPagination } from "@/pages/jobs/JobsResultsPagination";
 import { fetchJobsResultsPage } from "@/pages/jobs/jobsResultsClient";
-import { JobList } from "./SearchJobList";
+import { JobList, LocatedJobs } from "./SearchJobList";
 
 /** The 1-based page from the address; absent or invalid values start at page 1 (D-612, D-720). */
 export function readExplorePage(search: string): number {
@@ -95,11 +95,21 @@ export function SearchJobsPaged({ query, location, onOpenJobLink, fallback }: {
   if (!data) return null;
   if (lastPage !== null && page > lastPage) return <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div>;
   if (data.jobs.length === 0) return <p className="mt-4 text-g-meta text-g-ink-2">No jobs match this search.</p>;
+  // D-441/D-728: with a location, the server's locationTotal and per-job locationMatch keep the
+  // "in <place>" / "in other locations" split and make the count truthful. An older API without
+  // locationTotal keeps the single list rather than claiming no job matches the place.
+  const located = Boolean(location) && data.locationTotal !== undefined;
   return (
     <>
-      <p role="status" className="my-4 text-g-meta text-g-ink-2"><GoalNum>{data.total.toLocaleString()}</GoalNum> {data.total === 1 ? "job matches" : "jobs match"} this search.</p>
+      <p role="status" className="my-4 text-g-meta text-g-ink-2">
+        {located
+          ? <><GoalNum>{data.locationTotal!.toLocaleString()}</GoalNum> in {location} · <GoalNum>{data.total.toLocaleString()}</GoalNum> across all locations</>
+          : <><GoalNum>{data.total.toLocaleString()}</GoalNum> {data.total === 1 ? "job matches" : "jobs match"} this search.</>}
+      </p>
       {results.isError ? <p role="alert" className="mb-3 text-g-meta text-g-ink-2">We couldn’t load that page. Your loaded results are still here. <GoalButton variant="ghost" flush onClick={() => { void results.refetch(); }}>Try again</GoalButton></p> : null}
-      <JobList jobs={jobs} label="Matching jobs" heading markers={markers} onOpenJobLink={askFor} />
+      {located
+        ? <LocatedJobs jobs={jobs} label="Matching jobs" location={location} markers={markers} onOpenJobLink={askFor} />
+        : <JobList jobs={jobs} label="Matching jobs" heading markers={markers} onOpenJobLink={askFor} />}
       <JobsResultsPagination
         pagination={jobsResultsPagination(page, data.total)}
         filters={{ q: query, location: location || undefined, industry: undefined }}
