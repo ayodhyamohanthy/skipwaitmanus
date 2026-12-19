@@ -27193,7 +27193,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-conversation.md",
       "syncedTo": "D-634",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],

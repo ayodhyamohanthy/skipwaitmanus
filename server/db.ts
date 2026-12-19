@@ -5482,6 +5482,18 @@ export async function getPublicReferralShareCard(shareToken: string): Promise<{ 
 }
 
 export type ReferralConversationMessage = { id: number; body: string; createdAt: Date; isMine: boolean };
+export type ReferralConversationSendResult = { id: number; createdAt: Date; replayed: boolean };
+
+/** D-443 (2), D-634: an Idempotency-Key already stored for another conversation body or request. */
+export class ReferralConversationConflictError extends Error {
+  constructor() {
+    super("This message key was already used for different content");
+    this.name = "ReferralConversationConflictError";
+  }
+}
+
+const referralConversationFingerprint = (userId: number, requestId: number, body: string) =>
+  createHash("sha256").update(JSON.stringify({ senderId: userId, requestId, body })).digest("hex");
 
 export async function listReferralConversation(userId: number, requestId: number): Promise<ReferralConversationMessage[]> {
   const { db, jobSeekerId, referrerId } = await getApprovedReferralConversationParticipants(userId, requestId);
@@ -5493,20 +5505,47 @@ export async function listReferralConversation(userId: number, requestId: number
 /**
  * The message and its notification are one write: a notice that fails after the
  * message landed must not leave a message the caller could resend.
+ * D-443 (2), D-634: with an `idempotencyKey`, the existing `(senderId, idempotencyKey)`
+ * unique index is locked and checked first; the same sender, request and body replay
+ * `{ id, replayed: true }` without a second message or notification, another body or
+ * request answers the typed conflict, and the row stores the key and its fingerprint.
  */
-async function sendReferralConversationMessageTx(tx: LedgerTx, userId: number, requestId: number, trimmedBody: string) {
+async function sendReferralConversationMessageTx(tx: LedgerTx, userId: number, requestId: number, trimmedBody: string, idempotencyKey?: string): Promise<ReferralConversationSendResult> {
+  const body = trimmedBody.slice(0, 3000);
+  const fingerprint = idempotencyKey ? referralConversationFingerprint(userId, requestId, body) : null;
+  if (idempotencyKey) {
+    const duplicate = (await tx.select({ id: messages.id, createdAt: messages.createdAt, requestFingerprint: messages.requestFingerprint })
+      .from(messages).where(and(eq(messages.senderId, userId), eq(messages.idempotencyKey, idempotencyKey))).limit(1).for("update"))[0];
+    if (duplicate) {
+      if (duplicate.requestFingerprint !== fingerprint) throw new ReferralConversationConflictError();
+      return { id: duplicate.id, createdAt: duplicate.createdAt instanceof Date ? duplicate.createdAt : new Date(), replayed: true };
+    }
+  }
   const request = await tx.select({ jobSeekerId: referralRequests.jobSeekerId, referrerId: referralRequests.referrerId, status: referralRequests.status }).from(referralRequests).where(eq(referralRequests.id, requestId)).limit(1);
   const { recipientId } = authorizeApprovedReferralConversation(userId, request[0]);
-  const result = await tx.insert(messages).values({ senderId: userId, recipientId, body: trimmedBody.slice(0, 3000), referralRequestId: requestId });
+  const createdAt = new Date();
+  const result = await tx.insert(messages).values({
+    senderId: userId, recipientId, body, referralRequestId: requestId, createdAt,
+    ...(idempotencyKey ? { idempotencyKey, requestFingerprint: fingerprint } : {}),
+  });
   await tx.insert(notifications).values({ kind: "message_new", userId: recipientId, category: "message", refId: requestId, title: "New private referral message", body: "You have a new message in an accepted referral request." });
-  return { id: Number(result[0].insertId) };
+  const id = Number(result[0].insertId);
+  // Return the stored row's timestamp so a first send and its idempotent replay
+  // report the exact same createdAt (MySQL timestamp precision included).
+  const stored = (await tx.select({ createdAt: messages.createdAt }).from(messages).where(eq(messages.id, id)).limit(1))[0];
+  return { id, createdAt: stored?.createdAt instanceof Date ? stored.createdAt : createdAt, replayed: false };
 }
 
-export async function sendReferralConversationMessage(userId: number, requestId: number, body: string) {
+export async function sendReferralConversationMessage(userId: number, requestId: number, body: string): Promise<{ id: number }>;
+export async function sendReferralConversationMessage(userId: number, requestId: number, body: string, idempotencyKey: string): Promise<ReferralConversationSendResult>;
+export async function sendReferralConversationMessage(userId: number, requestId: number, body: string, idempotencyKey?: string): Promise<{ id: number } | ReferralConversationSendResult> {
   const trimmedBody = body.trim();
   if (!trimmedBody) throw new Error("Write a message before sending");
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
-  return db.transaction(tx => sendReferralConversationMessageTx(tx, userId, requestId, trimmedBody));
+  return db.transaction(async tx => {
+    const result = await sendReferralConversationMessageTx(tx, userId, requestId, trimmedBody, idempotencyKey);
+    return idempotencyKey ? result : { id: result.id };
+  });
 }
 
 /**
