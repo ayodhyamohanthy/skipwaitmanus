@@ -1315,8 +1315,8 @@
       "tier": 2,
       "lane": "jobs-index-seed-boards-5",
       "branch": "agent/queue/jobs-index-seed-boards-5",
-      "status": "todo",
-      "syncedTo": "D-608",
+      "status": "owner",
+      "syncedTo": "D-637",
       "dependsOn": [
         "JOBS-index-seed-boards-4"
       ],
@@ -1434,7 +1434,7 @@
       "lane": "jobs-sources-open-lists",
       "branch": "agent/queue/jobs-sources-open-lists",
       "status": "todo",
-      "syncedTo": "D-616",
+      "syncedTo": "D-637",
       "dependsOn": [
         "JOBS-index-seed-boards-5"
       ],
@@ -25306,8 +25306,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
-      "syncedTo": "D-569",
-      "status": "todo",
+      "syncedTo": "D-636",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [
@@ -25329,7 +25329,7 @@
         "docs/plans/ATS-employer-submit.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from ATS-employer-submit (D-179, D-553). Goal-UI referrer send card with exact fields preview and consent, seeker allow/decline and status, employer connection states; honest sent-to-ATS vs reported-not-ATS-confirmed labels (D-179, D-323); loading, empty, error, offline and retry; self-report fallback always available; 1280/390 captures; no goal primitive or copy-rule change.",
+      "note": "BUILT — ATS-EMPLOYER-ui: AtsSubmitCard.tsx (referrer truth labels/preview/send/fallback) and AtsSubmitStatus.tsx (seeker allow/not-now/withdraw/sent/failed) mounted after acceptance in ReferrerConversation/SeekerConversation, behind ATS_EMPLOYER_SUBMIT_ENABLED=false; 20 component tests, boundary 82/82, conversation suites 52/52, pnpm check 0; 32 captures (16 states x 1280/390) under design/goal-ui/captures/ats-employer-submit with PROOF.md, results.json overflow 0 and console errors 0. ATS_EMPLOYER_SUBMIT_ENABLED stays false; release/sandbox proof belong to ATS-EMPLOYER-release. Build row split from ATS-employer-submit (D-179, D-553). Goal-UI referrer send card with exact fields preview and consent, seeker allow/decline and status, employer connection states; honest sent-to-ATS vs reported-not-ATS-confirmed labels (D-179, D-323); loading, empty, error, offline and retry; self-report fallback always available; 1280/390 captures; no goal primitive or copy-rule change.",
       "priority": "P0",
       "priorityBy": "D-614"
     },
@@ -27136,8 +27136,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QA-verify-fixed-bug-issues.md",
-      "syncedTo": "D-633",
-      "status": "todo",
+      "syncedTo": "D-634",
+      "status": "in-review",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27176,6 +27176,92 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-634 CEO review (D-434/D-443): live GET/POST /api/company-referrals/1/conversation with a well-formed swa_ grant bearer answer 401 Sign in to open/send while GET/POST /api/agent/v1/requests/1/conversation answer 404; GET /api/agent/v1/requests exposes unreadMessageCount (server/seekerAgentRoutes.ts:170) but no conversation route; conversation routes are session-only (server/privateReferralRoutes.ts:1900,1928), participants-only after approval (server/db.ts:5366), 30/hour and 1-3,000 chars, block check and money guard preserved; messages table already has idempotencyKey and requestFingerprint with unique (senderId, idempotencyKey) (drizzle/schema.ts:1906; dmRoutes.ts:94-95 pattern). Add GET /api/agent/v1/requests/:requestId/conversation (any live grant; same view and rules, isMine relative to grant, marks read) and POST /api/agent/v1/requests/:requestId/conversation (existing send scope, required Idempotency-Key header, trimmed 1-3,000 chars, same block/30-hour/money-request rules) behind the existing switch and agentGuard; extend sendReferralConversationMessage to dedupe on the existing columns with a requestFingerprint (same body replays 200 without a second notice, different body/request 409), message and notification in one transaction; audit events carry only request id, message count, body length and replayed; llms.txt and its pinned test updated; red-first server/seekerAgentConversation.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-index-deadlock-retry-backoff.md",
+      "syncedTo": "D-636",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-index-deadlock-retry-backoff",
+      "title": "Jobs-index admission deadlock retry can exhaust three immediate attempts under the sweep's 3-way concurrency, making e2e/jobs-index.e2e.ts:328 (switched on) flaky and blocking release PRs: add bounded jittered backoff",
+      "lane": "jobs-index-deadlock-retry-backoff",
+      "branch": "agent/queue/jobs-index-deadlock-retry-backoff",
+      "owns": [
+        "server/jobsIndex.ts",
+        "server/jobsIndex.test.ts",
+        "e2e/jobs-index.e2e.ts",
+        "docs/plans/JOBS-index-deadlock-retry-backoff.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-636 CEO review (D-547, D-520, D-434, D-085): PR #3433 FIRSTVISIT-email-steps-release e2e journeys attempt 1 failed e2e/jobs-index.e2e.ts:328 in 19.1s: sweep(context) returned processed 5, added 2, failed 1 with firstError Failed query: select count(*) from operationalActivityLogs FORCE INDEX (operational_activity_action_idx) where action/outcome/createdAt between 2031-03-01 and 2031-03-02 for update, params jobs_index.source_added,success,...; same code passed full e2e on main runs 50418913164 and 50420521200 and passed rerun attempt 2 of the same head a5927de15 (success). server/jobsIndex.ts:269-281 registerSource retries isDuplicateKeyError||isRolledBackLockError only while attempt < 2 (three total) with no delay/jitter; countIndexAdditions (:226-234, lock true) runs SELECT count(*) ... FORCE INDEX (operational_activity_action_idx) ... FOR UPDATE; createJobsIndexSweep (server/jobsIndexSweep.ts:351,498) runs JOBS_INDEX_CONCURRENCY = 3 (shared/jobsIndex.ts:23) admissions concurrently and each locks the same action gap before its audit insert, so a 3-way collision can exhaust the immediate retries. Existing coverage tests one deadlock then success (server/jobsIndex.test.ts:405-430) and a 3-way race with cap 1 (e2e/jobs-index.e2e.ts:115), not three distinct admissions with room (:328). Fix: add bounded jittered backoff (for example 4-5 total attempts with 10-80ms jitter) or an equally bounded deterministic serialization for rolled-back lock errors (errno 1213/1205 including nested causes), keep duplicate-key retry bounded, preserve daily cap, atomic admission and returned outcomes; keep JOBS_INDEX_CONCURRENCY, limits, seed, predicates and schema unchanged; red-first server/jobsIndex.test.ts: three consecutive deadlocks then success adds once, exhaustion after final attempt rethrows, existing cases stay green; prove e2e/jobs-index.e2e.ts:328 strictly ({processed:5, added:3, failed:0}) over at least 3 runs. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal change; never weaken the test expectation."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-progress.md",
+      "syncedTo": "D-635",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-progress",
+      "title": "An agent acting for a seeker cannot record a referral milestone (interview, offer, hire): the progress route is session-only and the agent API has no progress route (D-443)",
+      "lane": "agent-act-progress",
+      "branch": "agent/queue/agent-act-progress",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-progress.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-635 CEO review (D-434/D-443): live POST /api/company-referrals/1/progress with {\"status\":\"interview\"} and a well-formed swa_ grant bearer answers 401 Sign in to record private referral progress while POST /api/agent/v1/requests/1/progress answers 404 and GET /api/agent/v1/requests answers 401 This agent key is not valid; referralProgressUpdateStatuses is intro_made/interview/offer/closed (shared/referral.ts:23); the person route is session-only (server/privateReferralRoutes.ts:1862); updateReferralProgress authorizes accepted participants, uses the idempotent progress:<userId>:<status> operation key, later-milestone order and notification (server/db.ts:5381); requestView exposes status but no progress route. Add POST /api/agent/v1/requests/:requestId/progress behind the existing switch and agentGuard, requiring the existing send scope and validating requestId/status/referenceId with the shared helpers, same block check, calling the same updateReferralProgress via a recordProgress dep in server/seekerAgentDeps.ts; 200 { progress: { status, revision, replayed, changed } }, 400 plain messages, 403/409 store refusal with currentState, 503 unavailable, one agent.progress audit event with request id and status only; llms.txt and its pinned test updated; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "id": "REFER-queue-race-credit-copy",
+      "title": "The referrer queue's accept-race error says \"Nothing was charged to your credits\": referrers are never charged (D-055) and \"credit(s)\" is retired from user-facing copy (D-173/D-180)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-queue-race-credit-copy.md",
+      "tier": 2,
+      "lane": "refer-queue-race-credit-copy",
+      "branch": "agent/queue/refer-queue-race-credit-copy",
+      "status": "todo",
+      "syncedTo": "D-638",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "docs/plans/REFER-queue-race-credit-copy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-638 CEO review (D-055, D-173, D-180, D-153, D-434, D-085): MyCompanyInbox.tsx:233 maps any one-click-review error containing \"no longer available\" (server 409 for a request another employee just accepted, server/db.ts:3441) to \"Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to your credits.\"; the same page footer at :380 says \"Referrers are never charged.\" Live web bundle assets/MyCompanyInbox-B_iiLRV4.js (web bdce7acda) contains both sentences; myCompanyInbox.pendingStates.test.tsx:123 pins the wrong sentence. Replace the race-error sentence with referrer-true copy that uses no money term, for example \"Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you.\", keeping the Accept failed prefix, the race explanation and the queue-in-view behaviour; update the pinned assertion and add a guard that the referrer queue race alert contains no credit word; red-first, pnpm check, focused queue tests, pnpm build, required exact-head CI, live readback that the live MyCompanyInbox-*.js chunk no longer contains the sentence. No server, schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-flow-health-funnel.md",
+      "syncedTo": "D-637",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-flow-health-funnel",
+      "title": "Admin flow-health 'Referral funnel' counts waiting personal-link asks as claimed and seeker withdrawals or unclaimed expiries as decisions: count claims and decisions from referralTransitionEvents",
+      "lane": "admin-flow-health-funnel",
+      "branch": "agent/queue/admin-flow-health-funnel",
+      "owns": [
+        "server/flowHealthFunnel.ts",
+        "server/flowHealthFunnel.test.ts",
+        "server/db.ts",
+        "docs/plans/ADMIN-flow-health-funnel.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-637 CEO review (money and funnel numbers; D-018, D-050, D-054, D-153): getReferralFlowHealth (server/db.ts:4551-4556) computes requestsClaimed = rows with any referrerId (personal-link/fast-track requests set referrerId at creation while pending, server/db.ts:3137; D-050 says unclaimed until the referrer acts; pass/lapse/step-back reset referrerId to null, :3485,4744,4769,4799,4956 so a real claim is dropped) and decisionsRecorded = status !== pending (counts withdrawn and closed/expired rows; a pass returns status to pending, shared/referral.ts:6). Panel labels are 'Requests claimed - A verified employee chose to review' and 'Decisions recorded - Approved or declined, factually recorded' (GoalAdminFlowHealth.tsx:76-77; GoalAdminOverview.tsx:108). Add pure server/flowHealthFunnel.ts buildFlowHealthFunnel: claimed = distinct non-sandbox requests with claim/approve/pass/decline transition or legacy approved/declined/intro_made/interview/offer status; decisions = distinct with approve/pass/decline transition or that legacy status; requestsCreated and waitingForCoverage unchanged; transitions for ids outside filtered requests ignored. In getReferralFlowHealth select request id and distinct (referralRequestId, action) transitions for those actions, call the builder; keep sandbox filter, admin-only no-store and DB-less zeros. Red-first server/flowHealthFunnel.test.ts; admin readback after deploy; no client, copy, API-shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
     }
   ]
 }

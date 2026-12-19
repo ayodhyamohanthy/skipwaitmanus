@@ -325,6 +325,26 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     expect(parseGreenhouseLocation("NYC")).toEqual({ locations: ["New York"], workMode: "onsite" });
   });
 
+  // JOBS-1930-location-in-office (D-632): work-mode words are not places in the Location filter.
+  it("normalizes work-mode labels in the Location filter (issue #1930)", () => {
+    expect(parseGreenhouseLocation("In-Office")).toEqual({ locations: [], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Onsite")).toEqual({ locations: [], workMode: "onsite" });
+    expect(parseGreenhouseLocation("In Office")).toEqual({ locations: [], workMode: "onsite" });
+    expect(parseGreenhouseLocation("San Francisco - In Office")).toEqual({ locations: ["San Francisco"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("San Francisco - In-Office")).toEqual({ locations: ["San Francisco"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("San Francisco In Office")).toEqual({ locations: ["San Francisco"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("San Francisco In-Office")).toEqual({ locations: ["San Francisco"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("San Francisco - In Office; New York")).toEqual({ locations: ["San Francisco", "New York"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("In-Office; Remote")).toEqual({ locations: [], workMode: "remote" });
+    for (const raw of ["In-Office", "San Francisco - In Office", "Onsite"]) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toBe("In-Office");
+        expect(label, raw).not.toBe("Onsite");
+        expect(label, raw).not.toMatch(/in[\s-]?office$/i);
+      }
+    }
+  });
+
   it.each(["N/A", "n/a", "NA", "tBd", "NONE", "-"])("treats %s as an unknown location", (raw) => {
     expect(parseGreenhouseLocation(` ${raw} `)).toEqual({ locations: [], workMode: "unknown" });
   });
