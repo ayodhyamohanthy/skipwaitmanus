@@ -147,18 +147,23 @@ function googleGlobal(): GoogleAccountsId | null {
   return (window as unknown as GoogleWindow).google?.accounts?.id ?? null;
 }
 
+/** A script that never fires load or error must not hang the flow: the wait is bounded. */
+const GOOGLE_SCRIPT_WAIT_MS = 4_000;
+
 function loadGoogleScript(): Promise<void> {
   if (googleGlobal()) return Promise.resolve();
   if (typeof document === "undefined") return Promise.resolve();
   return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(), GOOGLE_SCRIPT_WAIT_MS);
+    const done = () => { clearTimeout(timer); resolve(); };
     const existing = document.querySelector(`script[src="${GOOGLE_ONE_TAP_SCRIPT_SRC}"]`);
-    if (existing) { existing.addEventListener("load", () => resolve(), { once: true }); existing.addEventListener("error", () => resolve(), { once: true }); return; }
+    if (existing) { existing.addEventListener("load", done, { once: true }); existing.addEventListener("error", done, { once: true }); return; }
     const script = document.createElement("script");
     script.src = GOOGLE_ONE_TAP_SCRIPT_SRC;
     script.async = true;
     script.defer = true;
-    script.addEventListener("load", () => resolve(), { once: true });
-    script.addEventListener("error", () => resolve(), { once: true });
+    script.addEventListener("load", done, { once: true });
+    script.addEventListener("error", done, { once: true });
     document.head.appendChild(script);
   });
 }
@@ -268,6 +273,16 @@ async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, o
   const navigate = options.navigate ?? ((url: string) => window.location.assign(url));
   const now = options.now ?? (() => Date.now());
   const notify = options.notify ?? ((message: string) => notifyOneTapFailure(message, navigate));
+  // Noise reduction (19 Dec 2026): load Google's own script first and stop here when it did not arrive, instead of
+  // asking the server for a ceremony nonce and then failing. A headless or blocked browser never gets the GSI
+  // script, so that ceremony request could only ever be a request that goes nowhere — and it is the kind of
+  // failure that hides a real one in the same family. Same message to the visitor, one request fewer.
+  await loadGoogleScript();
+  const accounts = googleGlobal();
+  if (!accounts) {
+    notify(ONE_TAP_LOAD_FAILED);
+    return;
+  }
   let ceremony: { ok: boolean; status: number; data: ApiBody };
   try {
     ceremony = await postJson("/api/auth/one-tap/ceremony", {});
@@ -278,12 +293,6 @@ async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, o
   if (!ceremony.ok || typeof ceremony.data.nonce !== "string") {
     const reason = typeof ceremony.data.error === "string" && ceremony.data.error.trim() ? ceremony.data.error.trim() : ONE_TAP_UNAVAILABLE_FALLBACK;
     notify(reason);
-    return;
-  }
-  await loadGoogleScript();
-  const accounts = googleGlobal();
-  if (!accounts) {
-    notify(ONE_TAP_LOAD_FAILED);
     return;
   }
   let credentialReturned = false;
