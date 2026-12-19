@@ -29675,7 +29675,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-work-from-home-query.md",
       "syncedTo": "D-796",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
