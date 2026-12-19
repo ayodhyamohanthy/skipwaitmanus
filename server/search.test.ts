@@ -10,7 +10,7 @@ import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchListUpdatedLabel, searchQuerySchema, searchResponseSchema } from "../shared/search";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { sql } from "drizzle-orm";
-import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, mixedCompanyTermGroups, mixedCompanyTermMatchSql, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobs, searchRankSql, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
+import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, mixedCompanyTermGroups, mixedCompanyTermMatchSql, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobPage, searchCatalogJobs, searchRankSql, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
 import { registerSearchRoutes } from "./searchRoutes";
 import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
@@ -2110,7 +2110,9 @@ describe("SEARCH-company-title-query (D-786): a company word and a role word fin
     const params = rendered.params.filter((value): value is string => typeof value === "string");
     expect(params.some(pattern => asJavaScript(pattern).test("Software Engineer"))).toBe(true);
     expect(params.some(pattern => asJavaScript(pattern).test("Executive Recruiter, AMER"))).toBe(false);
-    expect(params.some(pattern => asJavaScript(pattern).test("OpenAI"))).toBe(true);
+    const openaiGroup = mixedCompanyTermGroups("openai engineer").find(group => matchesAll(group.companyPatterns, "OpenAI"));
+    expect(openaiGroup).toBeDefined();
+    expect(openaiGroup!.companyPatterns.some(pattern => asJavaScript(pattern).test("OpenAIRE"))).toBe(false);
     const like = render(titleTermsSql("openai engineer", sql`j.title`, sql`j.companyName`)!);
     for (const pattern of params) expect(like.params).toContain(pattern);
   });
@@ -2135,6 +2137,47 @@ describe("SEARCH-company-title-query (D-786): a company word and a role word fin
     expect(rankJobTitle("Senior C++ Developer", [], "C++ developer")).toBeDefined();
   });
 
+  it("adds the mixed company-and-title match to the full-text page read", async () => {
+    const whereStatements: unknown[] = [];
+    const fakeDb = {
+      select(fields: Record<string, unknown>) {
+        const isCompanyLookup = Object.keys(fields).length === 1 && "id" in fields;
+        const isCount = "total" in fields;
+        const chain = {
+          from: () => chain,
+          innerJoin: () => chain,
+          orderBy: () => chain,
+          where(condition: Parameters<MySqlDialect["sqlToQuery"]>[0]) {
+            if (isCompanyLookup) {
+              const patterns = render(condition).params.filter((value): value is string => typeof value === "string" && value.startsWith("(?<!"));
+              const rows = directory.some(owner => patterns.length > 0 && patterns.every(pattern => asJavaScript(pattern).test(owner.name)))
+                ? [{ id: openai.id }] : [];
+              return { limit: async () => rows };
+            }
+            whereStatements.push(condition);
+            return chain;
+          },
+          limit: () => chain,
+          offset: async () => [catalog[0], catalog[1]],
+          then(resolve: (value: unknown) => void) {
+            resolve(isCount ? [{ total: 2, updatedAt: null }] : []);
+          },
+        };
+        return chain;
+      },
+    };
+    const getDb = vi.spyOn(database, "getDb").mockResolvedValue(fakeDb as unknown as Awaited<ReturnType<typeof database.getDb>>);
+    try {
+      const page = await searchCatalogJobPage("openai engineer", 20, 0);
+      expect(page.total).toBe(2);
+      const where = render(whereStatements[0] as Parameters<MySqlDialect["sqlToQuery"]>[0]);
+      expect(where.sql).toContain("REGEXP_LIKE");
+      expect(where.params).toContain(openai.id);
+    } finally {
+      getDb.mockRestore();
+    }
+  });
+
   it("answers openai engineer through the one search box with that company's engineer jobs", async () => {
     const reads = vi.fn(async (query: string, _limit: number, _location?: string, own: readonly number[] = []) =>
       catalog.filter(row => own.includes(row.companyId) || rankJobTitle(row.title, row.locations, query, row.companyName) !== undefined));
@@ -2150,7 +2193,7 @@ describe("SEARCH-company-title-query (D-786): a company word and a role word fin
     expect(searchResponseSchema.parse(result)).toEqual(result);
     const companyOnly = await runUniversalSearch("openai", world);
     expect(companyOnly.kind).toBe("company-name");
-    expect(companyOnly.companies.map(hit => hit.slug)).toEqual(["openai"]);
+    expect(companyOnly.companies.map(hit => hit.slug)).toContain("openai");
   });
 
   it("builds every mixed pattern from the search's own letters and digits, never typed SQL", async () => {

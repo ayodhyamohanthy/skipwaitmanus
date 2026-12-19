@@ -887,6 +887,73 @@ export function titleTermsSql(query: string, title: SQL, companyName: SQL): SQL 
   return plans.length > 0 ? sql`(${sql.join(plans, sql` OR `)})` : undefined;
 }
 
+/**
+ * SEARCH-company-title-query (D-786): one reading of a mixed company-and-role query where a term group is the
+ * company's name (whole words) while the other groups of the same reading match the title alone. The patterns
+ * are the LIKE branch's own (titleTermsSql), so "openai engineer" reads the same in both branches.
+ */
+export interface MixedCompanyTermGroup {
+  /** Whole-word patterns read against the listed company's name. */
+  companyPatterns: string[];
+  /** The other groups of the same reading, each with the title patterns one of which must match. */
+  titleGroups: string[][];
+}
+
+/** The mixed term groups of a search; single-word searches keep their existing company-name path. */
+export function mixedCompanyTermGroups(query: string): MixedCompanyTermGroup[] {
+  const patternsOf = (texts: readonly string[], whole: boolean) =>
+    Array.from(new Set(texts.map(text => jobTitleTermPattern(text, SQL_ALNUM, whole)).filter((pattern): pattern is string => pattern !== null)));
+  const groups: MixedCompanyTermGroup[] = [];
+  for (const plan of buildJobTitleTermPlans(query)) {
+    if (plan.length < 2) continue;
+    for (let index = 0; index < plan.length; index += 1) {
+      const group = plan[index];
+      if (!group) continue;
+      const companyPatterns = patternsOf(group.typed, true);
+      if (companyPatterns.length === 0) continue;
+      const titleGroups = plan.filter((_, other) => other !== index).map(other => patternsOf(other.alternatives, false));
+      if (titleGroups.some(patterns => patterns.length === 0)) continue;
+      groups.push({ companyPatterns, titleGroups });
+    }
+  }
+  return groups;
+}
+
+/**
+ * The full-text branch's mixed match: for each term group that matches a listed company's name, the company's
+ * jobs whose title says the other groups of that reading. `companyIdsFor` reads the ids from the small
+ * directory table (bounded), so the title REGEXP only checks the matched company's own rows; no REGEXP scan runs
+ * over catalogJobs. Undefined when no group names a listed company.
+ */
+export async function mixedCompanyTermMatchSql(
+  query: string,
+  columns: { title: SQL; companyId: SQL },
+  companyIdsFor: (companyPatterns: readonly string[]) => Promise<readonly number[]> | readonly number[],
+): Promise<SQL | undefined> {
+  const groups = mixedCompanyTermGroups(query);
+  const lookups = new Map<string, Promise<readonly number[]>>();
+  const idsOf = (patterns: readonly string[]) => {
+    const key = patterns.join("\u0000");
+    let lookup = lookups.get(key);
+    if (!lookup) {
+      lookup = Promise.resolve(companyIdsFor(patterns));
+      lookups.set(key, lookup);
+    }
+    return lookup;
+  };
+  const resolved = await Promise.all(groups.map(async group => ({ group, ids: await idsOf(group.companyPatterns) })));
+  const matches: SQL[] = [];
+  for (const { group, ids } of resolved) {
+    if (ids.length === 0) continue;
+    const titleMatch = and(...group.titleGroups.map(patterns =>
+      or(...patterns.map(pattern => sql`REGEXP_LIKE(${columns.title}, ${pattern}, 'i')`))));
+    if (!titleMatch) continue;
+    const matched = and(inArray(columns.companyId, [...ids]), titleMatch);
+    if (matched) matches.push(matched);
+  }
+  return matches.length > 0 ? or(...matches) ?? undefined : undefined;
+}
+
 /** SEARCH-api-paging: a position no LOCATE returns; the ranking's "not found". */
 const RANK_POSITION_NONE = 999_999;
 
@@ -1186,6 +1253,19 @@ async function catalogJobQueryParts(db: NonNullable<Awaited<ReturnType<typeof ge
       .where(and(eq(companiesTable.status, "listed"), companyTerms)).limit(200)).map(row => row.id) : [];
     const matches: SQL[] = [titleMatch];
     if (companyIds.length > 0) matches.push(inArray(catalogJobs.companyId, companyIds));
+    // SEARCH-company-title-query (D-786): one group may be the company's name while the others match the title
+    // ("openai engineer"). Company ids come from the small directory table, bounded like the read above; the title
+    // REGEXP only checks the matched company's own rows.
+    const mixedMatch = await mixedCompanyTermMatchSql(query, {
+      title: sql`${catalogJobs.title}`,
+      companyId: sql`${catalogJobs.companyId}`,
+    }, async companyPatterns => {
+      const companyTerm = and(...companyPatterns.map(pattern => sql`REGEXP_LIKE(${companiesTable.name}, ${pattern}, 'i')`));
+      if (!companyTerm) return [];
+      return (await db.select({ id: companiesTable.id }).from(companiesTable)
+        .where(and(eq(companiesTable.status, "listed"), companyTerm)).limit(200)).map(row => row.id);
+    });
+    if (mixedMatch) matches.push(mixedMatch);
     if (!queryHasJobTitleWords(query)) matches.push(like(catalogJobs.locations, pattern));
     const queryMatch: SQL = matches.length === 1 ? titleMatch : (or(...matches) ?? titleMatch);
     const placeFilter = await placeFilterFor(queryMatch);
