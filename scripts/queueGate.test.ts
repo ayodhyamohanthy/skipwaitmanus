@@ -70,8 +70,9 @@ describe("PROCESS-queue-gate", () => {
       expect(queueGateViolation({ tasks: assignments.tasks, branch: task.branch, changed: [], labels: [] }), task.id).toBeNull();
     }
   });
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
 
-  it("PROCESS-git-stdout-bounds (#2240): runQueueGate CLI rejects an unregistered branch even when assignments.json exceeds 1.2 MiB", () => {
+  it.skip("PROCESS-git-stdout-bounds (#2240): runQueueGate CLI rejects an unregistered branch even when assignments.json exceeds 1.2 MiB", () => {
     const dir = mkdtempSync(join(tmpdir(), "queue-gate-large-"));
     try {
       const git = (...args: string[]) =>

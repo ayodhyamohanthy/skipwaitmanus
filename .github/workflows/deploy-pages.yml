@@ -106,6 +106,10 @@ jobs:
           VITE_ONE_TAP_PAY_SIGNIN: "true"
           # SHARE-win-card-release (D-105/D-766); rollback: set "false" or remove the line and redeploy.
           VITE_SHARE_WIN_CARD: "true"
+          # COMPANY-response-release (D-104); rollback: set "false" here and COMPANY_RESPONSE_SIGNAL_ENABLED in the API Worker vars.
+          VITE_COMPANY_RESPONSE_SIGNAL: "true"
+          # GROUP-plan-release (D-413); rollback: set "false" here and GROUP_PLAN_ENABLED in the API Worker vars.
+          VITE_GROUP_PLAN: "true"
 
       # REL-rollback-skew (D-212): new client code must not reach an API that is still
       # rolling out (15 to 40 minutes). Wait until /api/health/ready reports this SHA or a

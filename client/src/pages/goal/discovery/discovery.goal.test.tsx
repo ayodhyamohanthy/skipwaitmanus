@@ -364,6 +364,23 @@ describe("goal /jobs", () => {
     expect(go).toHaveBeenCalledWith("/start");
   });
 
+  it("D-785: the paste action navigates to /start and sets no sample-role flag", async () => {
+    stubJobs();
+    render(<GoalJobs />);
+    await screen.findByRole("heading", { level: 3, name: "Senior Product Designer" });
+    fireEvent.click(screen.getByRole("button", { name: "Paste it instead." }));
+    expect(go).toHaveBeenCalledWith("/start");
+    expect(localStorage.getItem("skipwait-job-source")).toBeNull();
+  });
+
+  it("D-785: no company is labelled as a sample role", async () => {
+    stubJobs({ list: [{ id: 13, title: "Product Designer", company: "acme.com", location: "Remote", seniority: "Mid", workMode: "Remote", targetRoleUrl: "https://acme.com/jobs/13" }] });
+    render(<GoalJobs />);
+    await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+    expect(screen.queryByText(/Sample role/)).toBeNull();
+    expect(screen.getAllByText(/acme\.com/).length).toBeGreaterThan(0);
+  });
+
   it("a role without a job link cannot commit and says why", async () => {
     stubJobs();
     saveReferralDraft({ name: "Fixture seeker", targetUrl: "https://other.example/jobs/old" });

@@ -149,6 +149,14 @@ describe("GET /api/jobs/results", () => {
     expect(results).toHaveBeenCalledExactlyOnceWith({ q: "Engineer", offset: 0 });
   });
 
+  it("JOBS-company-careers-query (D-771): passes a company-plus-careers query through unchanged and keeps the strict response", async () => {
+    const test = resultsApp();
+    const response = await request(test.app).get("/api/jobs/results?q=stripe%20careers");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(resultsBody);
+    expect(test.results).toHaveBeenCalledExactlyOnceWith({ q: "stripe careers", offset: 0 });
+  });
+
   it("wires and reads the production store with the released source switch", async () => {
     const results = vi.fn(async () => resultsBody);
     const factory = vi.spyOn(storeModule, "createJobExplorerStore").mockReturnValue({ results });
@@ -208,6 +216,17 @@ describe("GET /api/jobs/results", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual(located);
     expect(results).toHaveBeenCalledExactlyOnceWith({ q: "dev", loc: "India", sort: "relevant", offset: 0 });
+  });
+
+  it("D-777: passes a bare remote-jobs split through the strict response with splitWorkMode and no splitQuery", async () => {
+    const split: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote" };
+    const results = vi.fn(async () => split);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "remote jobs" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitWorkMode).toBe("remote");
+    expect(response.body).not.toHaveProperty("splitQuery");
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "remote jobs", offset: 0 });
   });
 
   it("D-755/D-452 (8): passes the list-level updatedAt through the strict response and refuses a malformed one", async () => {
@@ -433,5 +452,47 @@ describe("GET /api/jobs/:id failure", () => {
     const response = await request(app).get("/api/jobs/458235");
     expect(response.status).toBe(503);
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ route: "/api/jobs/:id", failure: "unavailable", jobId: 458235 }));
+  });
+});
+
+describe("D-770 inline place split", () => {
+  it("accepts locDefault=1 and returns the additive split fields", async () => {
+    const splitBody = { ...resultsBody, splitQuery: "Engineer", splitLocation: "Bengaluru" };
+    const results = vi.fn(async () => splitBody);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "Engineer in Bengaluru", location: "India", locDefault: "1" });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "Engineer in Bengaluru", location: "India", locDefault: "1", offset: 0 });
+    expect(response.body.splitQuery).toBe("Engineer");
+    expect(response.body.splitLocation).toBe("Bengaluru");
+  });
+
+  it("rejects an invalid locDefault without reads", async () => {
+    const test = resultsApp();
+    const response = await request(test.app).get("/api/jobs/results?locDefault=true");
+    expect(response.status).toBe(400);
+    expect(test.results).not.toHaveBeenCalled();
+  });
+});
+
+describe("SEARCH-role-jobs-query (D-783): role-query split fields", () => {
+  it("returns an additive splitQuery without splitWorkMode in the strict response", async () => {
+    const results = vi.fn(async () => ({ ...resultsBody, splitQuery: "engineer", total: 10 }));
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "engineer jobs" });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "engineer jobs", offset: 0 });
+    expect(response.body.splitQuery).toBe("engineer");
+    expect(response.body.splitWorkMode).toBeUndefined();
+    expect(response.body.total).toBe(10);
+  });
+
+  it("passes exact=1 to the store and skips the split", async () => {
+    const results = vi.fn(async () => resultsBody);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "engineer jobs", exact: "1" });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "engineer jobs", exact: "1", offset: 0 });
+    expect(response.body.splitQuery).toBeUndefined();
   });
 });

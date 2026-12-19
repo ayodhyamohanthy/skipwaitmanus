@@ -137,11 +137,27 @@ export type JobsResultsFilters = Omit<JobsResultsQuery, "offset">;
 /** D-772: the job-search words a seeker adds after a leading "remote" ("remote jobs data analyst"). */
 const REMOTE_PREFIX_WORDS: ReadonlySet<string> = new Set(["jobs", "roles", "openings", "careers", "hiring", "vacancies", "positions"]);
 
+/** D-777: the words that, right after "remote" and nothing else, mean the Remote work mode with no title words. */
+const REMOTE_JOBS_WORDS: ReadonlySet<string> = new Set([...Array.from(REMOTE_PREFIX_WORDS), "work"]);
+
+/**
+ * D-777: "remote jobs", "remote roles", "remote openings", "remote careers", "remote hiring", "remote
+ * vacancies", "remote positions" or "remote work" — only a leading "remote" plus a job-search word — is
+ * the Remote work mode with no title words. Returns the typed place token; null for every other query
+ * ("remote" alone stays the company Remote; "remote data analyst" keeps its D-772 reading).
+ */
+export function isRemoteJobsQuery(query: string): { location: string } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length !== 2 || tokens[0]?.toLowerCase() !== "remote") return null;
+  if (!REMOTE_JOBS_WORDS.has(tokens[1]!.toLowerCase())) return null;
+  return { location: tokens[0]! };
+}
+
 /**
  * D-772: "remote data analyst", "remote jobs data analyst", "Remote software engineer" — a leading
  * "remote" is the place Remote, not a required title word. Returns the remaining words and the typed
- * place; null when the query does not start with "remote" followed by a role ("Remote roles" stays
- * unchanged, and "remote" alone is left to the existing search).
+ * place; null when the query does not start with "remote" followed by a role ("remote" alone and the
+ * bare D-777 phrases answered by isRemoteJobsQuery stay unchanged).
  */
 export function splitLeadingRemote(query: string): { query: string; location: string } | null {
   const tokens = query.trim().split(/\s+/).filter(Boolean);
@@ -153,9 +169,45 @@ export function splitLeadingRemote(query: string): { query: string; location: st
 }
 
 /**
+ * D-783 (SEARCH-role-jobs-query): the job-search words a seeker adds around a role ("engineer jobs",
+ * "data analyst roles", "nurse job"). One shared reviewed list for the one search box and /jobs.
+ */
+export const JOB_SEARCH_QUERY_WORDS: ReadonlySet<string> = new Set([
+  "job", "jobs", "role", "roles", "opening", "openings", "position", "positions",
+  "vacancy", "vacancies", "hiring", "career", "careers",
+]);
+
+/**
+ * D-783: the query with its job-search word(s) removed. Drops a leading "jobs at"/"careers at"/"jobs for"
+ * pair and every whole word from JOB_SEARCH_QUERY_WORDS, and returns the kept words beside the removed ones.
+ * Returns null when no word was removed or no word remains ("jobs" and "careers" alone stay as today).
+ * Callers keep a word that is part of a company's own name.
+ */
+export function stripJobSearchWord(query: string): { query: string; words: readonly string[] } | null {
+  let tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  const words: string[] = [];
+  const first = tokens[0]?.toLowerCase() ?? "";
+  const second = tokens[1]?.toLowerCase() ?? "";
+  const leadingPair = ((first === "jobs" || first === "careers") && second === "at") || (first === "jobs" && second === "for");
+  if (tokens.length >= 3 && leadingPair) {
+    words.push(first);
+    tokens = tokens.slice(2);
+  }
+  const kept = tokens.filter(token => {
+    if (JOB_SEARCH_QUERY_WORDS.has(token.toLowerCase())) { words.push(token.toLowerCase()); return false; }
+    return true;
+  });
+  if (words.length === 0 || kept.length === 0) return null;
+  return { query: kept.join(" "), words };
+}
+
+/**
  * D-772: the effective /jobs query for a leading "remote". Only when the seeker chose no work mode and
  * no explicit place (a connection default, `locDefault=1`, does not count as a chosen place, D-514):
  * the leading "remote" becomes the Remote work mode and the rest of the words the title search.
+ * D-777: a bare remote-job phrase ("remote jobs", "remote roles", "remote work") is the Remote work
+ * mode with no title words, so no `splitQuery` is returned.
  */
 export function splitLeadingRemoteQuery(query: JobsResultsQuery): {
   query: JobsResultsQuery;
@@ -164,6 +216,14 @@ export function splitLeadingRemoteQuery(query: JobsResultsQuery): {
 } {
   if (query.workMode !== undefined) return { query };
   if ((query.location !== undefined || query.loc !== undefined) && query.locDefault !== "1") return { query };
+  const remoteJobs = isRemoteJobsQuery(query.q);
+  if (remoteJobs) {
+    const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+    return {
+      query: { ...rest, location: undefined, q: "", workMode: "remote" },
+      splitWorkMode: "remote",
+    };
+  }
   const leading = splitLeadingRemote(query.q);
   if (!leading) return { query };
   const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
@@ -252,10 +312,12 @@ export const jobsResultsResponseSchema = z.strictObject({
   locationTotal: countSchema.optional(),
   /** D-755/D-452 (8): the newest catalog source fetch time behind this list, ISO datetime; absent when none. */
   updatedAt: z.string().datetime().optional(),
-  /** D-772: the words actually searched when a leading "remote" was split into the Remote work mode. */
+  /** D-772/D-783: the words actually searched when a leading "remote" became the Remote work mode, an inline place was split, or a job-search word ("jobs", "roles") was stripped from a role query. */
   splitQuery: z.string().min(1).max(SEARCH_QUERY_MAX).optional(),
   /** D-772: the work mode a leading "remote" set; absent when no split. */
   splitWorkMode: z.literal("remote").optional(),
+  /** D-770: the place split from the trailing words of q, as the seeker typed it; absent when no split. */
+  splitLocation: z.string().trim().min(1).max(200).optional(),
   /** D-773: the company name the results are for when a clear company-name typo was forgiven; absent when none. */
   correctedQuery: z.string().trim().min(1).max(160).optional(),
   facets: jobsResultsFacetsSchema,

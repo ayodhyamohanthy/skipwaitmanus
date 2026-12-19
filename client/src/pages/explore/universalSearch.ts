@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { DiscoveredCompany } from "@shared/companies";
 import type { CompanyTypoSuggestion } from "@shared/companyTypos";
+import { isRemoteJobsQuery } from "@shared/jobsResults";
 import { searchQuerySchema, searchResponseSchema, type SearchJobHit, type SearchJobLink, type SearchResponse } from "@shared/search";
 import { searchRequest } from "@/lib/searchRequest";
 
@@ -86,6 +87,8 @@ export interface UniversalSearchState {
   rankedLocation?: string;
   /** D-759: the words the server actually searched when it split an inline place from the query; absent when no split. */
   rankedQuery?: string;
+  /** D-777: a bare remote-job phrase ("remote jobs", "remote roles", "remote work") answered the Remote work-mode list. */
+  remoteJobs?: boolean;
   /** What the server decided the input is; null until an answer arrives. */
   kind: SearchResponse["kind"] | null;
   /** Directory companies (the typeahead's suggestions), presence included. */
@@ -156,7 +159,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
   // A degraded discovery or unavailable catalog says nothing about whether the query matches.
   const noMatch = data.companies.length === 0 && data.discovered.length === 0 && data.jobs.length === 0 && data.jobLink === null && data.discoveryState !== "degraded" && data.catalogState === "ok";
   return {
-    status: "ready", query, location, rankedLocation: data.locationResult?.location, rankedQuery: data.locationResult?.query, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
+    status: "ready", query, location, rankedLocation: data.locationResult?.location, rankedQuery: data.splitQuery ?? data.locationResult?.query, remoteJobs: Boolean(data.kind === "job-title" && isRemoteJobsQuery(query) && data.locationResult), kind: data.kind, suggestions: data.companies, discovered: data.discovered,
     discoveryState: data.discoveryState, jobLink: data.jobLink, jobs: data.jobs, catalogState: data.catalogState,
     updatedAt: data.updatedAt,
     correctedQuery: data.correctedQuery ?? null, didYouMean: data.suggestions ?? [], noMatch, retry,

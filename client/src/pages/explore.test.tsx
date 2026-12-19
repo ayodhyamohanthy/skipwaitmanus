@@ -993,6 +993,34 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(screen.getByText(/Saves “Engineer in Bengaluru” in United States\./)).toBeTruthy();
   });
 
+  it("D-783: a role plus jobs shows the role's jobs and saves the kept words", async () => {
+    searchState.value = "?q=engineer%20jobs";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "engineer jobs", splitQuery: "engineer", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Software Engineer", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none" }],
+    } });
+    renderWithQuery(<Explore />);
+    expect(await screen.findByText("Software Engineer")).toBeTruthy();
+    expect(screen.getByText(/Saves “engineer”\./)).toBeTruthy();
+    expect(screen.queryByText("No matching companies yet")).toBeNull();
+  });
+
+  it("D-777: a bare remote-jobs query shows the remote jobs and links See all jobs to /jobs?workMode=remote", async () => {
+    searchState.value = "?q=remote%20jobs";
+    const remoteJobs = Array.from({ length: 20 }, (_, index) => ({
+      id: index + 1, companySlug: "wipro", companyName: "Wipro", title: `Backend Engineer ${index + 1}`,
+      locations: ["Remote"], applyUrl: `https://wipro.com/careers/${index + 1}`, publishedAt: null, level: 5,
+      referrerPresence: "none", locationMatch: true,
+    }));
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "remote jobs", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: remoteJobs, locationResult: { location: "remote", state: "matched" },
+    } });
+    renderWithQuery(<Explore />);
+    expect(await screen.findByRole("list", { name: "Matching jobs in remote" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See all jobs for “remote jobs”" }).getAttribute("href")).toBe("/jobs?workMode=remote");
+  });
+
   it("D-768: a pasted company website shows the resolved company's directory row and its jobs", async () => {
     searchState.value = "?q=wipro.com";
     stubDirectory(ALL_OPEN, [], { search: {

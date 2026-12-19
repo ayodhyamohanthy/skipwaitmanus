@@ -113,10 +113,14 @@ export const searchResponseSchema = z
     catalogState: z.enum(["ok", "unavailable"]),
     /** Opt-in location verdict; absent for searches without a location and URL inputs. */
     locationResult: searchLocationResultSchema.optional(),
+    /** D-783: the words actually searched when a job-search word ("jobs", "roles") was stripped from a role query; absent when no split. */
+    splitQuery: z.string().trim().min(1).max(SEARCH_QUERY_MAX).optional(),
     /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */
     ...companyTypoFields,
     /** SEARCH-api-paging: the full count of matching open jobs; present only when `offset` was sent. */
     total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    /** SEARCH-location-total (D-788): the count of matching open jobs in the ranked location; present only when `offset` was sent with a location. */
+    locationTotal: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
     /** SEARCH-api-paging: the next page's offset, or null on the last page; present only when `offset` was sent. */
     nextOffset: z.number().int().min(0).max(SEARCH_MAX_OFFSET).nullable().optional(),
     /** D-755/D-452 (8): the newest catalog source fetch time behind the job hits, ISO datetime; absent when none. */
@@ -126,6 +130,12 @@ export const searchResponseSchema = z
   .superRefine((value, ctx) => {
     if (value.total !== undefined && value.jobs.length > value.total) {
       ctx.addIssue({ code: "custom", path: ["total"], message: "Total includes every job on this page" });
+    }
+    if (value.locationTotal !== undefined && value.total === undefined) {
+      ctx.addIssue({ code: "custom", path: ["locationTotal"], message: "A location total needs the total" });
+    }
+    if (value.locationTotal !== undefined && value.total !== undefined && value.locationTotal > value.total) {
+      ctx.addIssue({ code: "custom", path: ["locationTotal"], message: "A location total stays inside the total" });
     }
     if (value.nextOffset !== undefined && value.total === undefined) {
       ctx.addIssue({ code: "custom", path: ["nextOffset"], message: "A next offset needs the total" });
