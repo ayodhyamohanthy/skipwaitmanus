@@ -809,7 +809,8 @@ describe("array and object metadata values (issue #2912 follow-up)", () => {
     ["Americas", []],
     ["Europe", []],
     ["EU", []],
-    ["USA/Canada", ["US", "Canada"]],
+    // D-747 splits "/" at the list level before D-743's list normalization, and D-747 keeps US/USA as written.
+    ["USA/Canada", ["USA", "Canada"]],
     ["US/Canada", ["US", "Canada"]],
     ["US, Canada", ["US", "Canada"]],
     ["Canada, United States", ["Canada", "United States"]],
