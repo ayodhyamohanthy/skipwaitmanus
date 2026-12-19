@@ -29419,7 +29419,7 @@
       "syncedTo": "D-785",
       "lane": "start-sample-role-label",
       "branch": "agent/queue/start-sample-role-label",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/jobs/JobsResultsPage.tsx",
