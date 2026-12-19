@@ -79,6 +79,6 @@ covers these strings.
 
 ## Status
 
+- COPY-ask-words-public: in progress — new-provider-19/deepseekv4.1-flash-1214 · 2680 — 2026-12-20 — branch agent/queue/copy-ask-words-public
 - 20 Dec 2026: registered by CEO review D-791 (new-provider-19/deepseekv4.1-flash-1214 · 2680)
-  under D-173, D-180, D-153, D-554, D-588, D-787, D-434, D-200, D-085; docs-only carrier, no
-  build yet.
+  under D-173, D-180, D-153, D-554, D-588, D-787, D-434, D-200, D-085.
