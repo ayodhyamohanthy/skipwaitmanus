@@ -121,4 +121,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-company-title-query: todo — registered by CEO review (D-786), 2026-12-20.
+- SEARCH-company-title-query: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 55f2 — 2026-12-20 — branch agent/queue/search-company-title-query
