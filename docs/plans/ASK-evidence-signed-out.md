@@ -71,5 +71,4 @@ identity, privacy, legal, matching or ranking change; no new dependency, switch 
 
 ## Status
 
-- ASK-evidence-signed-out: registered — CEO review D-626, DeepSeek V4.1 Flash 1214 · e3ce, 2026-12-19 —
-  not yet claimed.
+- ASK-evidence-signed-out: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 9761 — 2026-12-19 — branch agent/queue/ask-evidence-signed-out
