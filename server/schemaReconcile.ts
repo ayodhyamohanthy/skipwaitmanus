@@ -1395,6 +1395,40 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
     OR (status <> _utf8mb4'sent' AND sentAt IS NULL)
   )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin` },
+  // WAIT-reconfirm-email (0175, D-060/D-061/D-631): one email obligation per old waiting request.
+  { table: "askReconfirmEmailOutbox", createSql: `CREATE TABLE IF NOT EXISTS askReconfirmEmailOutbox (
+  id INT NOT NULL AUTO_INCREMENT,
+  requestId INT NOT NULL,
+  recipientUserId INT NOT NULL,
+  status ENUM('pending','leased','sent','failed','unknown','skipped') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'pending',
+  attemptCount INT UNSIGNED NOT NULL DEFAULT 0,
+  leaseOwner VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  leaseExpiresAt DATETIME(3) NULL,
+  nextAttemptAt DATETIME(3) NOT NULL,
+  sentAt DATETIME(3) NULL,
+  providerMessageId VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  failureCode VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  createdAt DATETIME(3) NOT NULL,
+  updatedAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY ask_reconfirm_email_outbox_request_uq (requestId),
+  KEY ask_reconfirm_email_outbox_recipient_idx (recipientUserId, createdAt),
+  KEY ask_reconfirm_email_outbox_claim_idx (status, nextAttemptAt, leaseExpiresAt),
+  CONSTRAINT ask_reconfirm_email_outbox_request_fk FOREIGN KEY (requestId)
+    REFERENCES referralRequests (id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT ask_reconfirm_email_outbox_recipient_fk FOREIGN KEY (recipientUserId)
+    REFERENCES users (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT ask_reconfirm_email_outbox_request_ck CHECK (requestId > 0),
+  CONSTRAINT ask_reconfirm_email_outbox_recipient_ck CHECK (recipientUserId > 0),
+  CONSTRAINT ask_reconfirm_email_outbox_lease_ck CHECK (
+    (status = _utf8mb4'leased' AND leaseOwner IS NOT NULL AND leaseExpiresAt IS NOT NULL)
+    OR (status <> _utf8mb4'leased' AND leaseOwner IS NULL AND leaseExpiresAt IS NULL)
+  ),
+  CONSTRAINT ask_reconfirm_email_outbox_sent_ck CHECK (
+    (status = _utf8mb4'sent' AND sentAt IS NOT NULL)
+    OR (status <> _utf8mb4'sent' AND sentAt IS NULL)
+  )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin` },
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
@@ -2096,6 +2130,20 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "preAcceptQuestionOutbox", column: "failureCode", definition: "VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
   { table: "preAcceptQuestionOutbox", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
   { table: "preAcceptQuestionOutbox", column: "updatedAt", definition: "DATETIME(3) NOT NULL" },
+  // WAIT-reconfirm-email (0175, D-060/D-061/D-631).
+  { table: "askReconfirmEmailOutbox", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "askReconfirmEmailOutbox", column: "requestId", definition: "INT NOT NULL" },
+  { table: "askReconfirmEmailOutbox", column: "recipientUserId", definition: "INT NOT NULL" },
+  { table: "askReconfirmEmailOutbox", column: "status", definition: "ENUM('pending','leased','sent','failed','unknown','skipped') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT 'pending'" },
+  { table: "askReconfirmEmailOutbox", column: "attemptCount", definition: "INT UNSIGNED NOT NULL DEFAULT 0" },
+  { table: "askReconfirmEmailOutbox", column: "leaseOwner", definition: "VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "askReconfirmEmailOutbox", column: "leaseExpiresAt", definition: "DATETIME(3) NULL" },
+  { table: "askReconfirmEmailOutbox", column: "nextAttemptAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "askReconfirmEmailOutbox", column: "sentAt", definition: "DATETIME(3) NULL" },
+  { table: "askReconfirmEmailOutbox", column: "providerMessageId", definition: "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "askReconfirmEmailOutbox", column: "failureCode", definition: "VARCHAR(80) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "askReconfirmEmailOutbox", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "askReconfirmEmailOutbox", column: "updatedAt", definition: "DATETIME(3) NOT NULL" },
 ];
 
 // Required index metadata for OTP and replay contracts; validation never writes.
@@ -2416,6 +2464,11 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "preAcceptQuestionOutbox", name: "pre_accept_question_outbox_operation_uq", columns: "`questionId`,`operation`" },
   { table: "preAcceptQuestionOutbox", name: "pre_accept_question_outbox_recipient_idx", columns: "`recipientCanonicalPersonId`,`createdAt`", nonUnique: true },
   { table: "preAcceptQuestionOutbox", name: "pre_accept_question_outbox_claim_idx", columns: "`status`,`nextAttemptAt`,`leaseExpiresAt`", nonUnique: true },
+  // WAIT-reconfirm-email (0175, D-060/D-061/D-631).
+  { table: "askReconfirmEmailOutbox", name: "PRIMARY", columns: "`id`" },
+  { table: "askReconfirmEmailOutbox", name: "ask_reconfirm_email_outbox_request_uq", columns: "`requestId`" },
+  { table: "askReconfirmEmailOutbox", name: "ask_reconfirm_email_outbox_recipient_idx", columns: "`recipientUserId`,`createdAt`", nonUnique: true },
+  { table: "askReconfirmEmailOutbox", name: "ask_reconfirm_email_outbox_claim_idx", columns: "`status`,`nextAttemptAt`,`leaseExpiresAt`", nonUnique: true },
 ];
 
 // Foreign keys the running code relies on. Unlike tables and columns, a FK is
@@ -2591,6 +2644,9 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   { table: "preAcceptQuestions", column: "seekerCanonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
   { table: "preAcceptQuestionOutbox", column: "questionId", referencedTable: "preAcceptQuestions", referencedColumn: "questionId" },
   { table: "preAcceptQuestionOutbox", column: "recipientCanonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  // WAIT-reconfirm-email (0175, D-060/D-061/D-631).
+  { table: "askReconfirmEmailOutbox", column: "requestId", referencedTable: "referralRequests", referencedColumn: "id" },
+  { table: "askReconfirmEmailOutbox", column: "recipientUserId", referencedTable: "users", referencedColumn: "id" },
 ];
 
 // The admin trigger chooses when SELECT-only schema validation runs.

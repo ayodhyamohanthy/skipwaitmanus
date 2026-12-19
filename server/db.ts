@@ -49,7 +49,7 @@ import { alias } from "drizzle-orm/mysql-core";
 import { drizzle } from "drizzle-orm/mysql2";
 import * as mysql from "mysql2/promise";
 import { MYSQL_INTEGER_OPTIONS } from "./mysqlDriverOptions";
-import { accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels, seekerAgentGrants, askWorkItems, moderationEvents, moderationEvidence, adminTokenAdjustments, bandedCheckoutIntents, canonicalPeople, catalogJobs, companies, companyDomains, companyJobSources, verifiedLoginAliases, referrerEmploymentEvents, identityLinkAudits, companyCoverageInvitations, companyCoverageRewards, companyOpportunities, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, employerTalentIntroRequests, employerTalentRefs, partnerModules, seekerTalentHides, paymentFulfillments, personalReferralInvites, personalReferralRewards, privacyRequests, planCreditGrants, promoCreditGrants, userFollows, profileUnlocks, referralAvailabilitySlots, safetyReports, companySuggestions, seekerAlerts, assistantConnections, assistantTokens, developerApps, assistantApprovals, referralRequestSaves, referralRequestPasses, referralTransitionEvents, referralDocumentAccessGrants, referralShareCards, referrerFastTrackLinks, referrerReviewEmailLinks, referralReviewDeliveries, referralReviewGrantRotations, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, subscriptionCheckoutIntents, subscriptionEvents, giftSubscriptionFulfillments, tokenBalances, tokenTransactions, workEmailOtpReceipts, workItems, talentDiscoveryConsents, type PartnerModuleCategory, type InsertUser, jobs, landedJourney, messages, directMessageQuotaWindows, directMessageNotificationOutbox, notifications, operationalActivityLogs, opportunitySponsorshipPurchases, profiles, referralAttachments, referralRequests, savedRoles, userBlocks, users, webPushSubscriptions } from "../drizzle/schema";
+import { askReconfirmEmailOutbox, accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels, seekerAgentGrants, askWorkItems, moderationEvents, moderationEvidence, adminTokenAdjustments, bandedCheckoutIntents, canonicalPeople, catalogJobs, companies, companyDomains, companyJobSources, verifiedLoginAliases, referrerEmploymentEvents, identityLinkAudits, companyCoverageInvitations, companyCoverageRewards, companyOpportunities, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, employerTalentIntroRequests, employerTalentRefs, partnerModules, seekerTalentHides, paymentFulfillments, personalReferralInvites, personalReferralRewards, privacyRequests, planCreditGrants, promoCreditGrants, userFollows, profileUnlocks, referralAvailabilitySlots, safetyReports, companySuggestions, seekerAlerts, assistantConnections, assistantTokens, developerApps, assistantApprovals, referralRequestSaves, referralRequestPasses, referralTransitionEvents, referralDocumentAccessGrants, referralShareCards, referrerFastTrackLinks, referrerReviewEmailLinks, referralReviewDeliveries, referralReviewGrantRotations, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, subscriptionCheckoutIntents, subscriptionEvents, giftSubscriptionFulfillments, tokenBalances, tokenTransactions, workEmailOtpReceipts, workItems, talentDiscoveryConsents, type PartnerModuleCategory, type InsertUser, jobs, landedJourney, messages, directMessageQuotaWindows, directMessageNotificationOutbox, notifications, operationalActivityLogs, opportunitySponsorshipPurchases, profiles, referralAttachments, referralRequests, savedRoles, userBlocks, users, webPushSubscriptions } from "../drizzle/schema";
 import { ACTIVITY_FAMILY_PREFIXES, ACTIVITY_PAGE_MAX, type ActivityPersonMatch, type RequestTransitionRow } from "../shared/adminActivity";
 import type { ActivityListInput } from "./adminActivity";
 import { authEmailKey, isEmailShape } from "./authEvents";
@@ -4246,6 +4246,13 @@ async function deliverWaitingAskTx(tx: LedgerTx, input: { domains: readonly stri
         await recordAskReconfirmEventTx(tx, request, "reconfirm_requested", input.nowMs);
         const eventKey = `ask-reconfirm:${request.id}`;
         const reconfirmNotice = await tx.insert(notifications).values({ userId: request.jobSeekerId, category: "status", kind: "ask_reconfirm", refId: request.id, title: ASK_RECONFIRM_NOTICE_TITLE, body: ASK_RECONFIRM_PROMPT, eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
+        // WAIT-reconfirm-email (D-060, D-061): one durable email obligation per request in the same transaction;
+        // a repeated delivery never enqueues a second row (unique requestId, no-op update).
+        await tx.insert(askReconfirmEmailOutbox).values({
+          requestId: request.id, recipientUserId: request.jobSeekerId, status: "pending", attemptCount: 0,
+          leaseOwner: null, leaseExpiresAt: null, nextAttemptAt: new Date(input.nowMs), sentAt: null,
+          providerMessageId: null, failureCode: null, createdAt: new Date(input.nowMs), updatedAt: new Date(input.nowMs),
+        }).onDuplicateKeyUpdate({ set: { requestId: request.id } });
         await enqueueSeekerNotificationPushTx(tx, { notification: reconfirmNotice, recipientUserId: request.jobSeekerId, requestId: request.id, revision: request.revision, kind: "seeker_reconfirm" });
       }
       return { outcome: "awaiting_reconfirm", requestId: request.id };
@@ -4621,22 +4628,37 @@ export async function getCreditLedgerAudit(limit = 200) {
   return {checkedWallets:wallets.length,mismatches:findings.mismatches,integrity,readOnly:true};
 }
 
-/** D-065: the daily money check reads every wallet in id order, not the 200-latest admin page. Same bucket rules as getCreditLedgerAudit. */
+/**
+ * D-393 (a) / D-065 / D-707: the reviewer demo accounts are left out of the daily check. QA and the
+ * reviewer drive the demo seeker all day, and its sandbox top-up sets the free bucket back to the
+ * allowance while writing only the difference to the ledger, so that one bucket can drift by design.
+ * The account holds no payment and no customer money, and reporting the same drift every morning
+ * buries real findings; the admin page (getCreditLedgerAudit) still shows it.
+ */
+async function sandboxWalletUserIds(db: LedgerAuditDb): Promise<Set<number>> {
+  const rows=await db.select({id:users.id}).from(users).where(inArray(users.email,[SANDBOX_SEEKER_EMAIL,SANDBOX_REFERRER_EMAIL]));
+  return new Set(rows.map(row=>row.id));
+}
+
+/** D-065: the daily money check reads every wallet in id order, not the 200-latest admin page. Same bucket rules as getCreditLedgerAudit, minus the reviewer demo accounts. */
 export async function getFullCreditLedgerAudit(batch = 200) {
-  const db=await getDb();if(!db)return {mismatches:[] as Array<Record<string,unknown>>,integrity:[] as Array<Record<string,unknown>>,checkedWallets:0};
+  const db=await getDb();if(!db)return {mismatches:[] as Array<Record<string,unknown>>,integrity:[] as Array<Record<string,unknown>>,checkedWallets:0,skippedSandboxWallets:0};
   const size=Math.max(1,Math.min(batch,500));
-  let afterId=0;let checkedWallets=0;
+  let afterId=0;let checkedWallets=0;let skippedSandboxWallets=0;
   const mismatches:Array<Record<string,unknown>>=[];const integrity:Array<Record<string,unknown>>=[];
+  const sandboxIds=await sandboxWalletUserIds(db);
   for(;;){
     const wallets=await db.select().from(tokenBalances).where(gt(tokenBalances.id,afterId)).orderBy(asc(tokenBalances.id)).limit(size);
     if(wallets.length===0)break;
-    const part=await auditLedgerWallets(db,wallets);
+    const auditable=wallets.filter(wallet=>!sandboxIds.has(wallet.userId));
+    skippedSandboxWallets+=wallets.length-auditable.length;
+    const part=await auditLedgerWallets(db,auditable);
     mismatches.push(...part.mismatches);integrity.push(...part.integrity);
-    checkedWallets+=wallets.length;afterId=wallets[wallets.length-1]!.id;
+    checkedWallets+=auditable.length;afterId=wallets[wallets.length-1]!.id;
     if(wallets.length<size)break;
   }
   integrity.push(...(await auditOrphanLedgerDebits(db)));
-  return {checkedWallets,mismatches,integrity,readOnly:true};
+  return {checkedWallets,skippedSandboxWallets,mismatches,integrity,readOnly:true};
 }
 
 export async function claimCompanyReferralRequest(userId: number, requestId: number) {

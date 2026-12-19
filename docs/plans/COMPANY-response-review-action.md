@@ -6,7 +6,7 @@
 | Lane / branch | `company-response-review-action` / `agent/queue/company-response-review-action` |
 | Depends on | none |
 | Tracked issue | none open |
-| Checked | main `7d9da6651`, D-714 |
+| Checked | main `7d9da6651`, D-719 |
 
 ## Why
 
@@ -130,4 +130,4 @@ only).
 
 ## Status
 
-- COMPANY-response-review-action: todo — D-714 CEO review registered the row; no build yet.
+- COMPANY-response-review-action: todo — D-719 CEO review registered the row; no build yet.

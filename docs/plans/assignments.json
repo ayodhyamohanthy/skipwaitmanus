@@ -27129,7 +27129,7 @@
       "tier": 1,
       "lane": "wait-reconfirm-email",
       "branch": "agent/queue/wait-reconfirm-email",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-631",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -27459,7 +27459,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/MONEY-check-housekeeping.md",
       "syncedTo": "D-707",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27482,7 +27482,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-queue-signin-intent.md",
       "syncedTo": "D-708",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27522,7 +27522,8 @@
         "shared/landingContentEs.test.ts",
         "shared/landingContentPtBr.test.ts",
         "docs/plans/REGISTRATION-door.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "design/goal-ui/captures/registration-door/**"
       ],
       "note": "D-709 CEO review (growth funnel, D-434/D-153/D-494): live signed-out GET https://skipwait.me/ shows Fair rules 6, Give a referral 5, How it goes 4, I can refer at my company 2, Sign in 2, Create a free account 0, New here 0; the header's only account control is Sign in (client/src/pages/goal/home/GlobalLandingHero.tsx:82) and the hero helper row (:215) carries only LandingReferrerLink (:88-93); GoalSeekerEmailCode.tsx:131 drops the help sentence when compact, which GoalSeekerForm.tsx:106,135 renders on the phone layout; shared/landingContent.ts:314,407 and the es/pt-BR twins (:159) hold referrerLink. Add createAccountLink (New here? Create a free account, with es and pt-BR equivalents) to all three locales; add LandingCreateAccountLink beside LandingReferrerLink in the hero helper row pointing at /sign-in (one signup flow, header unchanged, plain accessible link); keep the short New here? This creates your free account. sentence on the compact phone layout; pin the door, the phone line and all three locale strings red-first in globalLanding.test.tsx, signInGoal.test.tsx and the landingContent tests; 1280/390 captures for en/es/pt-BR landing and phone sign-in with Gauge: and Human: lines; live readback after deploy. Reference branch landing-signup-door (75b909ee0) is not landable under D-166 (wrong branch shape and no PR); do not push to it. No server, route, API, schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change."
     },
@@ -27581,8 +27582,95 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-callback-invalid-grant.md",
+      "syncedTo": "D-713",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "AUTH-callback-invalid-grant",
+      "title": "Auth callback 502s: a reused or expired single-use sign-in code answers a 400 with an honest retry line, not a 502 server error (issue #3459)",
+      "lane": "auth-callback-invalid-grant",
+      "branch": "agent/queue/auth-callback-invalid-grant",
+      "owns": [
+        "server/_core/workosAuth.ts",
+        "server/_core/workosAuth.test.ts",
+        "docs/plans/AUTH-callback-invalid-grant.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-713 CEO review (D-019, D-030, D-153, D-437, D-434, D-085): WorkOS issues a single-use authorization code and answers a reused, expired or forged code with HTTP 400 invalid_grant, which @workos-inc/node raises as OauthException; the callback catch at server/_core/workosAuth.ts:455 wrapped every exchange failure in the 502 at :470, so one person's stale tab or retry read like a server error in Sentry (BACKEND-1Y, four GET /api/auth/workos/callback 502 events, most recently 19 Dec 2026 00:01:58 UTC, issue #3459). The same callback already answers 400 for a missing code (:389) and a bad return-state cookie (:401). Ready unopened branch fix/auth-callback-invalid-grant at de170dd4a (parent 51bcc2a80, only workosAuth.ts +18 and workosAuth.test.ts +23; not on main, no main commit in either file since its base) adds isUnusableAuthorizationCode(error) for OauthException invalid_grant (also from rawData); at the authenticate stage it logs a warning with no code, address or provider message, records the existing auth event as failure/invalid_request, and answers 400 Cache-Control no-store text/plain 'This sign-in link has expired or was already used. Start again.'; every other failure keeps the 502 and its (step, name) diagnostic. Cherry-pick or reproduce the branch, keep the red-first test (invalid_grant answers 400 with no code or address; another OauthException code keeps the 502), run pnpm check, focused server/_core/workosAuth.test.ts, pnpm build and exact-head required CI; live readback after deploy that the callback still answers 400 for a missing code and that the deployed SHA includes the fix; a live expired-code callback needs a real WorkOS code and state cookie and is labelled unverified if no controlled account is available; 24 h Sentry watch that BACKEND-1Y invalid_grant 502s stop. No client, schema, migration, route, API shape, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-funnel-sandbox-exclusion.md",
+      "syncedTo": "D-712",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-funnel-sandbox-exclusion",
+      "title": "Admin sign-in code and activation funnel counts include the two D-393 sandbox accounts: exclude sandbox auth events from both funnels",
+      "lane": "admin-funnel-sandbox-exclusion",
+      "branch": "agent/queue/admin-funnel-sandbox-exclusion",
+      "owns": [
+        "server/funnelSandboxExclusion.ts",
+        "server/funnelSandboxExclusion.test.ts",
+        "server/db.ts",
+        "docs/plans/ADMIN-funnel-sandbox-exclusion.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-712 CEO review (money and funnel numbers; D-393, D-516, D-593, D-644, D-054, D-490 A3, D-018, D-153, D-085): getReferralFlowHealth (server/db.ts:4551-4554,4562-4564) reads every SIGN_IN_CODE_ACTIONS and success ACTIVATION_SIGN_IN_ACTIONS auth event for the 30-day window without excluding the two fixed D-393 sandbox accounts (shared/sandboxRequests.ts:14-23). buildActivationFunnel filters the sandbox seeker only from requests (shared/activationFunnel.ts:143); its sign-in loop (:149-171) counts every seeker-plane event after D-644. buildSignInCodeFunnel (server/signInCodeFunnel.ts:35-61) keys recipients by plane and emailKey/maskedEmail and has no sandbox filter. SANDBOX_EMAIL_TRANSPORT_ENABLED = true (server/sandboxEmailTransport.ts:12, D-516); seekerEmailCode.ts:61,71 and otpLogin.ts:70-72 record auth events with plane seeker/referrer, emailKey/maskedEmail and actorUserId for the sandbox seeker and referrer; scripts/liveQaInboxSignin.mjs:32-54 and scripts/live-qa-inbox-signin.mjs:187,277 hit production code endpoints at https://skipwait.me for both fixed accounts. Fixture on main: buildActivationFunnel sign_in returns 2 instead of 1 and buildSignInCodeFunnel returns sent 2/verified 2/peopleSent 2/peopleFinished 2 instead of 1/1/1/1. Add pure server/funnelSandboxExclusion.ts (buildSandboxFunnelFilter using isSandboxAccount for user ids and fixed SANDBOX_SEEKER_EMAIL/SANDBOX_REFERRER_EMAIL for authEmailKey/maskEmail; isSandboxFunnelAuthEvent matching actorUserId, metadata.emailKey or maskedEmail with malformed JSON safe; withoutSandboxAuthEvents), load both fixed account ids and build the filter with JWT_SECRET in getReferralFlowHealth, select actorUserId on code events, filter code events and activation auth events before buildSignInCodeFunnel/buildActivationFunnel; keep requests, sandboxSeekerId and every other block unchanged. Red-first server/funnelSandboxExclusion.test.ts; existing activationFunnel, signInCodeFunnel and flowHealth tests stay green; no schema, client copy, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-inbox-conversation-signin.md",
+      "syncedTo": "D-716",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REFER-inbox-conversation-signin",
+      "title": "The signed-out Inbox and conversation gates keep the referrer work-email sign-in: /inbox and /conversation/:id offer the work-email path instead of openSignIn alone",
+      "lane": "refer-inbox-conversation-signin",
+      "branch": "agent/queue/refer-inbox-conversation-signin",
+      "owns": [
+        "client/src/pages/goal/inbox/GoalInbox.tsx",
+        "client/src/pages/conversation/SeekerConversation.tsx",
+        "client/src/pages/loginRule.test.tsx",
+        "client/src/pages/inboxGoal.test.tsx",
+        "client/src/pages/referralConversation.test.tsx",
+        "docs/plans/REFER-inbox-conversation-signin.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-716 CEO review (D-030, D-081, D-511, D-153, D-434, D-085): signed-out /inbox (GoalInbox.tsx:89,125-131) and /conversation/:id (SeekerConversation.tsx:270-282 ConversationSignInGate) call useAuth().openSignIn, so at 1280 /sign-in?returnTo=%2Finbox or %2Fconversation%2F123%3Ffrom%3Dinbox opens with the seeker Find a referral card selected (aria-pressed true), Use your personal email or Google and placeholder you@example.com, and at 390 asks What brings you here?; the page itself says Every referrer is work-email verified. /sign-in?intent=referrer&returnTo=%2Finbox opens Give a referral selected and you@company.com. Give the /inbox gate a visible work-email path to referrerSignInHref('/inbox') (or role-aware chooser), and in ConversationSignInGate use the work-email sign-in when returnPath is /inbox and offer the work-email link on the generic gate (referrer reply emails link to /conversation/<id> without from=inbox). Extend loginRule.test.tsx:160-175 pins to both files and update inboxGoal.test.tsx:199-207 and referralConversation.test.tsx:97-106 signed-out assertions; keep copy, layout, login rule and all other surfaces unchanged. Red-first, pnpm check, focused tests, pnpm build, exact-head required CI, live 1280/390 readback with Gauge 8/8 and Human line. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/OPS-status-probes.md",
+      "syncedTo": "D-717",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "OPS-status-probes",
+      "title": "Public /status page and watchdog probe two healthy services as degraded/down: home probe goes through the API binding (404) and email-code-send sends no Origin (403) — use the API binding only for /api/ probes and send a trusted-origin header on POST probes (D-019, D-153, D-212)",
+      "lane": "ops-status-probes",
+      "branch": "agent/queue/ops-status-probes",
+      "owns": [
+        "watchdog/src/core.ts",
+        "watchdog/src/index.ts",
+        "functions/status.ts",
+        "scripts/watchdogCore.test.ts",
+        "scripts/statusPage.test.ts",
+        "docs/plans/OPS-status-probes.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-717 CEO review (D-019, D-153, D-212, D-406, D-443, D-434, D-085): live web/API 46641d085 /status shows Search degraded and Email codes degraded while GET / is 200 with git-commit meta and GET /api/health/ready is 200 ready. functions/status.ts:135-136 passes context.env.API (the skipwaitmanus API Worker service binding in wrangler.toml) to readProbeStatus, which uses it for every probe; src/worker.ts:104-110 allows only /api/*, sitemaps and company SEO paths and answers 404 for /, so the home probe always fails. watchdog/src/index.ts:42-48 and functions/status.ts:77-83 send no Origin or Sec-Fetch-Site on POST probes, so /api/auth/workos/email-code/send answers 403 through isTrustedAuthPost (server/_core/seekerEmailCode.ts:66, server/_core/authPostGuard.ts:37-49) instead of the 400 evaluateProbe expects (watchdog/src/core.ts:124-128); with Origin: https://skipwait.me or Sec-Fetch-Site: same-origin it answers 400 Enter a valid email address. The external watchdog runs the same probe, so it stays down with hourly email-code-send (403) alerts. Add probeRequestHeaders(spec, baseUrl) in watchdog/src/core.ts (Origin for POST), use it in watchdog/src/index.ts and functions/status.ts, use the API binding only for /api/ probes and public fetch (or ASSETS) for home, and add red-first tests in scripts/watchdogCore.test.ts and scripts/statusPage.test.ts. No schema, migration, route, API, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/COMPANY-response-review-action.md",
-      "syncedTo": "D-714",
+      "syncedTo": "D-719",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -27609,7 +27697,7 @@
         "docs/plans/COMPANY-response-review-action.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-714 CEO review (money and funnel numbers, D-018, D-438, D-556, D-434, D-085): a claimed review approved by reviewReferralRequest (server/db.ts:5348,5385; POST /api/company-referrals/:requestId/review called from GoalReferrer.tsx:392) writes action review with toStatus approved, and db.ts:5256-5260 already calls pending -> approved by approve or review an acceptance; but flowBaseline.ts:24 DECISION_ACTIONS is [approve, pass] (decisionLatency), companyResponseTime.ts:90 and companyResponseTimeSource.ts:118,184,237 filter approve/pass (D-438 answer time released D-700), companyReplySignal.ts:17 COMPANY_REPLY_SIGNAL_DECISION_ACTIONS is [approve, pass] (live D-556 reply signal) and companyResponseSignal.ts:22 filters approve/pass. Fixture on main 7d9da6651: three review approvals give company state insufficient and admin answered sampleSize 0 where three approve give shown 24h and sampleSize 3; baseline review latency sampleSize 0 where approve gives 1. Add shared REFERRAL_DECISION_ACTIONS = [approve, review, pass] in shared/referral.ts and use it in those four surfaces; correct flowBaselineSource.ts:46 and docs/plans/SEEKER-wait-expectation.md:37,52,155; update tests that pin review ignored (companyResponseTime.test.ts:103, companyResponseTimeSource.test.ts:128-138, companyReplySignal.test.ts:61-66) red-first and add flowBaseline/companyResponseSignal review cases. No schema, migration, route, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity or privacy change."
+      "note": "D-719 CEO review (money and funnel numbers, D-018, D-438, D-556, D-434, D-085): a claimed review approved by reviewReferralRequest (server/db.ts:5348,5385; POST /api/company-referrals/:requestId/review called from GoalReferrer.tsx:392) writes action review with toStatus approved, and db.ts:5256-5260 already calls pending -> approved by approve or review an acceptance; but flowBaseline.ts:24 DECISION_ACTIONS is [approve, pass] (decisionLatency), companyResponseTime.ts:90 and companyResponseTimeSource.ts:118,184,237 filter approve/pass (D-438 answer time released D-700), companyReplySignal.ts:17 COMPANY_REPLY_SIGNAL_DECISION_ACTIONS is [approve, pass] (live D-556 reply signal) and companyResponseSignal.ts:22 filters approve/pass. Fixture on main 7d9da6651: three review approvals give company state insufficient and admin answered sampleSize 0 where three approve give shown 24h and sampleSize 3; baseline review latency sampleSize 0 where approve gives 1. Add shared REFERRAL_DECISION_ACTIONS = [approve, review, pass] in shared/referral.ts and use it in those four surfaces; correct flowBaselineSource.ts:46 and docs/plans/SEEKER-wait-expectation.md:37,52,155; update tests that pin review ignored (companyResponseTime.test.ts:103, companyResponseTimeSource.test.ts:128-138, companyReplySignal.test.ts:61-66) red-first and add flowBaseline/companyResponseSignal review cases. No schema, migration, route, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity or privacy change."
     }
   ]
 }
