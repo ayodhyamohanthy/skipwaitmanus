@@ -107,5 +107,5 @@ this is the read the page functions make, not the query.
 
 ## Status
 
-- P0-jobs-page-fallback: registered — Claude Sonnet 4.5 · b607 — 2026-12-19 — packet and row registered by
+- P0-jobs-page-fallback: in progress — Claude Code · ec9f — 2026-12-19 — branch agent/queue/jobs-page-fallback. Building the bounded shared read, the three page functions and the red-first tests.
   the CEO review (D-645); no code yet.
