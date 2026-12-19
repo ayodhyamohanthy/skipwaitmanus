@@ -27057,6 +27057,35 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-629 CEO review (D-434/D-443): live GET /api/open-referrals/seeker/interests with a well-formed swa_ grant bearer answers 401 Sign in to continue while GET /api/referrer-search/interests/mine reads the same bearer and /api/agent/v1/interests answers 404; OPEN_TO_REFERRALS_ENABLED is true (D-425/D-497). Add GET /api/agent/v1/interests (own openReferralSeekerInboxSchema inbox), GET /api/agent/v1/interests/:interestRef/quote (same bandedAskQuoteSchema) and POST /api/agent/v1/interests/:interestRef/decision behind the existing agent switch and agentGuard, requiring the existing send scope for the decision; accept calls the same store.decide with openReferralDecisionInputSchema and runs only inside an opted-in auto-send grant within its limits, decline closes without creating a request; typed 402/404/409/503 errors, audit events without personal data, llms.txt and its pinned test updated, red-first server/seekerAgentInterests.test.ts. No new scope, MCP tool, schema, migration, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "id": "WAIT-reconfirm-email",
+      "title": "A waiting request over 30 days stops for the seeker's reconfirm with no email: send one D-060 email with a direct link when a verified employee can first see it (D-061, D-060)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/WAIT-reconfirm-email.md",
+      "tier": 1,
+      "lane": "wait-reconfirm-email",
+      "branch": "agent/queue/wait-reconfirm-email",
+      "status": "todo",
+      "syncedTo": "D-631",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/deploy/0175_ask_reconfirm_email_outbox.sql",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "shared/askReconfirmEmail.ts",
+        "server/askReconfirmEmail.ts",
+        "server/db.ts",
+        "server/askReconfirm.test.ts",
+        "server/askReconfirmEmail.test.ts",
+        "server/scheduledJobRegistry.ts",
+        "shared/scheduledJobs.ts",
+        "e2e/reconfirm-money.e2e.ts",
+        "docs/plans/WAIT-reconfirm-email.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-631 CEO review (D-060, D-061, D-174, D-193, D-411, D-064, D-153, D-434, D-085): D-060 names a seeker confirming a waiting ask (D-061) as a pending action that gets one transactional email with a direct link, at most one per person per UTC day; D-061 says the seeker is emailed to confirm. With D-174 no-expiry and D-411 reconfirm on (shared/askReconfirm.ts:4, shared/askNoExpiry.ts:15), deliverWaitingAskTx records reconfirm_requested, inserts only an in-app notification (server/db.ts:4239, kind ask_reconfirm) and enqueues a web push (server/db.ts:4240) before returning awaiting_reconfirm; WEB_PUSH_ENABLED is false (shared/pushNotifications.ts:8) and PUSH-notifications is parked at owner; no scheduled job (server/scheduledJobRegistry.ts:57-316, shared/scheduledJobs.ts:10) emails ask_reconfirm/reconfirm_requested, and docs/plans/D-174-expiry-clock-removal.md:17 records the D-061 email never reached runtime. So at a company seekers ask for most, a new verified employee's handoff stops at awaiting_reconfirm and a seeker who does not open /requests never confirms, so the ask never reaches the referrer (Confirm control: client/src/components/requests/ReconfirmRequest.tsx:24, client/src/pages/MyRequests.tsx:136; endpoint server/privateReferralRoutes.ts:1740; e2e/reconfirm-money.e2e.ts:56 asserts only the notification row). Build: additive guarded migration 0175 (next free number on main at build time) for askReconfirmEmailOutbox keyed unique on requestId, Drizzle model and schemaReconcile declarations; in the same reconfirm_requested transaction insert one outbox row (idempotent on repeat delivery); new pure shared/askReconfirmEmail.ts copy/decision/cap and server/askReconfirmEmail.ts leased sweep modeled on preAcceptQuestionStore.sweepOutbox (server/preAcceptQuestionStore.ts:453-520) that sends one sendTransactionalEmail with the direct link ${origin}/requests, skips confirmed/withdrawn/closed/suspended/erased/no-email requests, enforces at most one pending-action email per person per UTC day counting preAcceptQuestionOutbox, records sent/failed/unknown with backoff and retries idempotently, and is inert while ASK_RECONFIRM_ENABLED is false; register hourly scheduled job ask-reconfirm-email in server/scheduledJobRegistry.ts and shared/scheduledJobs.ts. Red-first server/askReconfirm.test.ts and new server/askReconfirmEmail.test.ts; e2e/reconfirm-money.e2e.ts shows one outbox row and one test-transport email for the 31-day request; real-MySQL migration lint and schema reconcile, pnpm check, design-token audit, pnpm build and required CI on the exact head. No change to when reconfirm is asked, credit spend or refund rules, switch, env key, dependency, provider, price, login, identity, privacy or legal text."
     }
   ]
 }
