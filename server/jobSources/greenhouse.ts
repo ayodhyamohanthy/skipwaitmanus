@@ -231,6 +231,9 @@ const LOCATION_PLACEHOLDERS: Record<string, true> = {
 
 const MODE_FRIENDLY_PHRASE = /\b(?:remote|hybrid)\s*-\s*friendly\b(?:\s*\([^)]*\))?/gi;
 const MODE_WORKER_PHRASE = /\b(?:remote|hybrid)\s+worker\b/gi;
+// JOBS-1930-location-in-office (D-632): work-mode words are not places in the Location filter.
+const WORK_MODE_ONLY_LABEL = /^(?:in[\s-]?office|on[\s-]?site)$/i;
+const TRAILING_IN_OFFICE = /\s*[-–—]?\s*\bin[\s-]?office\s*$/i;
 const REGION_CODE_LIST_PART = /^[A-Za-z]{2,3}(?:\s+Only)?$/i;
 
 function isRegionCodeList(contents: string): boolean {
@@ -368,6 +371,8 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
   const parts = rawParts
     .map((p) => p.trim().replace(/^[,;\/–-]+\s*|\s*[,;\/–-]+$/g, ""))
     .filter(Boolean)
+    .map(part => part.replace(TRAILING_IN_OFFICE, "").trim())
+    .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part))
     .map(canonicalOfficeLocation);
   return { locations: Array.from(new Set(parts)), workMode };
 }

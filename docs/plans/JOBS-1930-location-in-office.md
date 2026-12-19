@@ -77,4 +77,5 @@ dependency, price, money, login, identity, privacy, legal, matching, ranking, fi
 
 ## Status
 
-- JOBS-1930-location-in-office: registered — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-19 — row registered by D-632 (CEO review); live facets show In-Office 82, San Francisco - In Office 82 and Onsite 11; parser normalization, tests and live readback pending.
+- JOBS-1930-location-in-office: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — branch agent/queue/jobs-1930-location-in-office.
+- Evidence: red-first `server/jobSources/greenhouse.test.ts` failed on the new work-mode pins (`In-Office` stayed a location); `parseGreenhouseLocation` now strips a trailing `- In Office` / `- In-Office` / `In Office` / `In-Office` phrase (`San Francisco - In Office` → `San Francisco`) and drops a label that is only a work-mode word (`In-Office`, `Onsite`, `In Office`, `On-Site`) while keeping `workMode: "onsite"`; every existing fixture is unchanged. Focused `server/jobSources/greenhouse.test.ts` 75/75 and all `server/jobSources/` suites 511/511 pass. Build-ahead draft: waits for `JOBS-1930-location-places` (shared parser files); live facet readback follows the deploy.
