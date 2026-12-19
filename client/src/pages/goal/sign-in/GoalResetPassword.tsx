@@ -66,15 +66,8 @@ function OrdinaryResetPassword() {
   const [busy, setBusy] = useState(false);
 
   const checkLink = useCallback(async (signal: { active: boolean }) => {
-    setLinkState("checking");
-    try {
-      const response = await fetch(`/api/auth/password/reset/verify?token=${encodeURIComponent(token)}`, { credentials: "include" });
-      const payload: unknown = await response.json().catch(() => ({}));
-      const valid = response.ok && Boolean(payload && typeof payload === "object" && (payload as { valid?: unknown }).valid === true);
-      if (signal.active) setLinkState(valid ? "valid" : "invalid");
-    } catch {
-      if (signal.active) setLinkState("unreachable");
-    }
+    // The confirmation endpoint validates the token; do not preflight a retired URL.
+    if (signal.active && token) setLinkState("valid");
   }, [token]);
 
   useEffect(() => {
