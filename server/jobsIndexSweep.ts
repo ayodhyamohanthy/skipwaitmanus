@@ -502,10 +502,14 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
     }
     await Promise.all(running);
     // D-607: then the recorded lane, against the ceiling, with its own time budget and the same back-off.
+    // A throttle on a ladder host (for example a Workable token that answers 429) leaves that host alone for an
+    // hour through the host guard; it must not stop the recorded lane, whose boards are on other hosts. A throttle
+    // during the lane itself still ends the lane's new checks (D-452 (4)).
+    const laneThrottledBefore = meter.totals().throttled;
     const laneStarted = clock();
     for (const item of lane) {
       while (running.size > 0 && running.size >= Math.min(concurrency, laneRemaining)) await Promise.race(running);
-      if (laneRemaining <= 0 || clock() - laneStarted >= budgetMs || meter.totals().throttled > 0) break;
+      if (laneRemaining <= 0 || clock() - laneStarted >= budgetMs || meter.totals().throttled > laneThrottledBefore) break;
       const task: Promise<void> = check(item).finally(() => running.delete(task));
       running.add(task);
     }

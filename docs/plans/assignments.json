@@ -19745,7 +19745,7 @@
       "lane": "group-recovery",
       "branch": "agent/queue/group-recovery",
       "status": "todo",
-      "syncedTo": "D-730",
+      "syncedTo": "D-751",
       "dependsOn": [
         "GROUP-grants",
         "GROUP-notifications"
@@ -19764,7 +19764,10 @@
         "client/src/components/admin/GroupPlanReview.test.tsx",
         "client/src/pages/goal/admin-money/GoalAdminPayments.tsx",
         "client/src/pages/goal/admin-money/adminMoney.goal.test.tsx",
-        "docs/plans/GROUP-plan-split.md"
+        "docs/plans/GROUP-plan-split.md",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts"
       ],
       "note": "Packet section 6.7. Bounded recovery through the same settlement/grant services, allocation-owned unspent revocation, spent/partial/unknown review, no negative wallet or later-purchase seizure. Refund-before-paid/claim, delayed renewal/cancellation, restart and alert-ack tests. Review is admin-only with audit. New-creation switches off never disable existing money/outbox recovery. No new refund promise or automated real-money refund. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
       "priority": "P0",
@@ -19833,7 +19836,7 @@
       "lane": "group-api",
       "branch": "agent/queue/group-api",
       "status": "todo",
-      "syncedTo": "D-542",
+      "syncedTo": "D-751",
       "dependsOn": [
         "GROUP-recovery",
         "GROUP-send"
@@ -19862,7 +19865,7 @@
       "lane": "group-buyer-ui",
       "branch": "agent/queue/group-buyer-ui",
       "status": "todo",
-      "syncedTo": "D-542",
+      "syncedTo": "D-751",
       "dependsOn": [
         "GROUP-api"
       ],
@@ -19875,7 +19878,9 @@
         "design/goal-ui/captures/groups/buyer/**",
         "docs/PRD.md",
         "docs/BRIEF.md",
-        "docs/plans/GROUP-plan-split.md"
+        "docs/plans/GROUP-plan-split.md",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "functions/_middleware.ts"
       ],
       "note": "Packet section 6.10. Existing Goal design, reference research, real API, one next step/black commit, full loading/empty/error/offline/stale-price/pending/partial/email-review states and actual 1280/390 captures. Feature off hides entry. Preview all invalid/duplicate recipients before checkout; show exact cost/renewal/payment components and recover original group/add one. No live-looking sample data or account-existence leak. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
       "priority": "P0",
@@ -28198,7 +28203,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/PERF-jobs-lcp.md",
-      "syncedTo": "D-747",
+      "syncedTo": "D-751",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -28271,7 +28276,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-country-region.md",
       "syncedTo": "D-743",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -28297,7 +28302,7 @@
       "tier": 2,
       "lane": "skippy-seeker",
       "branch": "agent/queue/skippy-large-job-pages",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-739",
       "dependsOn": [],
       "owns": [
@@ -28399,6 +28404,127 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-748 CEO review (D-612, D-639, D-394, D-434, D-200, D-085): live GET https://skipwait.me/api/search?q=engineer (main ad87dff45, API 2026-12-19) answers 200, kind job-title, 20 jobs and only the keys catalogState, companies, discovered, jobLink, jobs, kind, query — no total, no nextOffset; ?q=engineer&offset=20 and &page=2 answer 400 Invalid search because searchQuerySchema is z.strictObject at shared/search.ts:25 with no offset; searchResponseSchema caps jobs at SEARCH_JOB_LIMIT = 20 (shared/search.ts:20,94); rankedSearchJobs reads SEARCH_JOB_LIMIT * 5 candidates and slices 20 (server/search.ts:127-143) with candidateLimit bounded to 200 (server/search.ts:635). GET /api/jobs/results?q=engineer&offset=0 answers total 11707, 50 jobs, nextOffset 50; offset=50 answers nextOffset 100 (shared/jobsResults.ts:11-13,206-210). Public MCP search_referrals query engineer answers 10 jobs, no total; offset 50 is refused (isError) because searchArgs is strict (server/publicMcp.ts:28,47-50,125); the filtered path returns total but slices jobs to 10 with no nextOffset (server/publicMcp.ts:170-171). llms.txt documents paging only for /api/jobs/results (line 55), offers /api/search?q= with no paging (line 52) and says the MCP gives the same public answers (line 66). Issue #3396 (open) reports the 20-job cap; D-612/D-639 paged /jobs and /explore through /api/jobs/results while the search box keeps the first 20 (UniversalSearchResults.tsx:86-92). No open row or PR covers paging on /api/search. Add opt-in offset (0..1,000,000, integer or numeric string, jobsResults bounds) to strict searchQuerySchema and total/nextOffset to searchResponseSchema only when offset is sent (nextOffset = offset + jobs returned when more match, else null), so plain GET /api/search?q= keeps exactly today's 7 keys and 20 jobs (client parses strictly at client/src/pages/explore/universalSearch.ts:35); answer the 20 jobs at offset in the same ranked order with total the full eligible match count and bounded candidate reads; pass offset as a trailing optional argument through server/searchRoutes.ts; accept optional offset (no default) in strict MCP searchArgs and its input schema, pass it on both paths and return total and nextOffset (10-job steps, no skipped job) only when offset is sent, keeping the plain answer's total undefined (server/publicMcp.test.ts:99-105); document paging in client/public/llms.txt; red-first tests in server/search.test.ts and server/publicMcp.test.ts; keep every existing fixture unchanged. Shares shared/search.ts and server/searchRoutes.ts with SEARCH-universal, server/search.ts and server/search.test.ts with SEARCH-universal, P0-title-search, JOBS-url-any, LOC-typeahead and SEARCH-description-words, and client/public/llms.txt with LOC-typeahead, AUDIT-status-page, OPS-seo-summary, COMPANY-reply-signal-sandbox-exclusion and AGENT-ACT-job-alerts; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking order or /explore or /jobs change."
+    },
+    {
+      "id": "JOBS-india-readable-boards",
+      "title": "Add Indian readable boards first and keep the recorded lane running after a ladder-host throttle",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-india-readable-boards.md",
+      "tier": 2,
+      "lane": "jobs-india-readable-boards",
+      "branch": "agent/queue/jobs-india-readable-boards",
+      "status": "todo",
+      "syncedTo": "D-749",
+      "dependsOn": [],
+      "owns": [
+        "docs/DECISIONS.md",
+        "docs/plans/JOBS-engine.md",
+        "docs/plans/JOBS-india-readable-boards.md",
+        "docs/plans/assignments.json",
+        "server/jobsIndexSeedBoards.ts",
+        "server/jobsIndexSeedBoards.test.ts",
+        "server/jobsIndexSweep.ts",
+        "server/jobsIndexSweep.test.ts"
+      ],
+      "note": "Owner request 19 Dec 2026: add Indian readable boards now. Moves Fam, Athena Education and Playpower Labs to the front of the recorded seed and keeps the recorded lane running after a ladder-host throttle (Workable 429) so the pending batches are admitted.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-614"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-paged-location-copy.md",
+      "syncedTo": "D-751",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "EXPLORE-paged-location-copy",
+      "title": "The /explore paged results say \"No matching jobs in India right now\" on page 12 while 507 jobs match in India: LocatedJobs prints the no-match sentence whenever the page has no in-location job, contradicting the count line above it",
+      "lane": "explore-paged-location-copy",
+      "branch": "agent/queue/explore-paged-location-copy",
+      "owns": [
+        "client/src/pages/explore/SearchJobList.tsx",
+        "client/src/pages/explore/SearchJobsPaged.tsx",
+        "client/src/pages/explore/SearchJobsPaged.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/EXPLORE-paged-location-copy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-750 CEO review (D-728, D-441, D-153, D-434, D-200, D-085): live 390 signed-out 19 Dec 2026 (web cbc6c597b, API 00e40bd34) /explore?q=dev&page=12 shows the count line \"507 in India · 11,565 across all locations\" and then \"No matching jobs in India right now. Here are jobs in other locations.\"; /explore?q=dev&page=11 shows \"Matching jobs in India\" (7) and \"Matching jobs in other locations\" (43); GET /api/jobs/results?q=dev&loc=India&offset=550 returns total 11565, locationTotal 507, 50 jobs, 0 with locationMatch true; /explore?q=welder&page=2 shows \"0 in India · 36 across all locations\" with the same sentence (truthful there). LocatedJobs (client/src/pages/explore/SearchJobList.tsx:34-45) takes no locationTotal and always prints the no-match sentence when here.length is 0; SearchJobsPaged.tsx:98-112 knows data.locationTotal and prints the truthful count line but passes only jobs to LocatedJobs; UniversalSearchResults.tsx:92-107 renders LocatedJobs for short answers where the server ranks in-location jobs first; server/jobExplorerStore.ts:440,516,529 returns the full in-location count independent of offset and shared/jobsResults.ts:208,215-216 already carries it. Add optional locationTotal to LocatedJobs: when here.length is 0 and locationTotal > 0 say the in-location jobs are not on this page (for example \"No more jobs in {location} on this page. Here are jobs in other locations.\"), keeping \"No matching jobs in {location} right now.\" only when locationTotal is 0 or absent; pass locationTotal from SearchJobsPaged; red-first tests in SearchJobsPaged.test.tsx and universalSearch.test.tsx; keep the data-testid hook, headings, older-API fallback, loading/error/offline states and every existing case unchanged. Shares SearchJobList.tsx with EXPLORE-paged-location follow-ups and SearchJobsPaged.tsx with EXPLORE-pager-url; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking order, count or /jobs change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-jobs-cold.md",
+      "syncedTo": "D-753",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "PERF-jobs-cold",
+      "title": "Three pushed cold-path fixes for /jobs and the company page (#3585, #3586) and the edge cache PR #3600: land the open PRs on green exact-head CI and prove the live 390 load",
+      "lane": "perf-jobs-cold",
+      "branch": "agent/queue/perf-jobs-cold",
+      "owns": [
+        "functions/api/[[path]].ts",
+        "server/edgeJobsCache.test.ts",
+        "client/src/components/NotificationBell.tsx",
+        "client/src/lib/useAfterFirstPaint.ts",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/companyJobsApi.ts",
+        "client/src/pages/explore/companyJobsGate.test.tsx",
+        "docs/plans/PERF-jobs-cold.md",
+        "docs/qa/perf-jobs-cold.md",
+        "design/goal-ui/captures/perf-jobs-cold/**",
+        "docs/plans/assignments.json",
+        "client/src/pages/explore.test.tsx",
+        "client/src/components/shellParts.goal.test.tsx",
+        "client/src/components/accountMenu.test.tsx",
+        "src/worker.ts",
+        "shared/edgeJobsCache.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/jobCatalogRoutes.test.ts",
+        "shared/jobCatalog.ts",
+        "shared/jobCatalog.test.ts"
+      ],
+      "note": "D-751 CEO review (D-018, D-026, D-085, D-200; issues #3585, #3586): signed out at 390, /explore/stripe's first job row lands at 5,017 ms and /api/companies/stripe/jobs is fetched twice (1,938 ms, then ?location=Bengaluru at 3,311 ms) because the default location arrives after the first fetch; /jobs fires eight shell API calls with the jobs request and the container degrades about 2.5x under the burst (0.96 s single, 2.19-2.53 s with eight); /api/jobs/results answers cache-control public, max-age=30 with cf-cache-status DYNAMIC (3.5 s cold, about 0.9 s warm). Three open product PRs carry the measured fixes with red-first tests but no queue row or packet: #3594 (useCompanyJobs enabled flag; first fetch held while the defaulted location settles), #3595 (useAfterFirstPaint gates the notification bell read) and #3600 (60 s fresh, stale-while-revalidate edge cache in functions/api/[[path]].ts for the default first /api/jobs/results page only, keyed with CF_PAGES_COMMIT_SHA, bypassing filters, pages, Authorization and set-cookie, x-edge-cache: hit/stale/miss; body records it as the approved free-tier cold-path step, one key only). Do not rebuild them: land each on green exact-head CI merged with current main and prove live signed out at 390 and 1280 (x-edge-cache on the default first page only, one company jobs request after the default, badge read after first paint), before/after timings in docs/qa/perf-jobs-cold.md; #3585/#3586 close only by the QA filer on a matching live pass (D-409). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; container cold start (D-589) and first-visitor-per-edge residual stay recorded.\nD-753 UNBLOCK ruling: the block is valid — the company page still makes two /api/companies/stripe/jobs requests after the default settles because the facet-based busiest-place selection needs the first page facets. Fix: apply the preferred location on the first request (server-side busiest matching place in the same response, e.g. an optional preferLocation query param that picks the busiest matching facet place and returns it) so the page makes one request; owns widened to server/jobCatalogRoutes.ts, server/jobCatalogRoutes.test.ts, shared/jobCatalog.ts and shared/jobCatalog.test.ts. Keep D-441 behavior, the same visible page, filter, note and Show all locations; no second request."
+    },
+    {
+      "id": "P0-jobs-sweeps-overdue",
+      "title": "P0: the hourly board-discovery-sweep and jobs-index-sweep are overdue on live (light 6 red, /status Requests down, every landing held); find the failing runs and fix them",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-jobs-sweeps-overdue.md",
+      "tier": 2,
+      "lane": "p0-jobs-sweeps-overdue",
+      "branch": "agent/queue/p0-jobs-sweeps-overdue",
+      "status": "todo",
+      "syncedTo": "D-752",
+      "dependsOn": [],
+      "owns": [
+        "server/jobsIndexSweep.ts",
+        "server/jobsIndexSweep.test.ts",
+        "server/jobsIndex.ts",
+        "server/jobsIndex.test.ts",
+        "server/boardDiscoveryIntegration.ts",
+        "server/boardDiscoveryIntegration.test.ts",
+        "server/scheduledJobRegistry.ts",
+        "server/scheduledJobsContract.test.ts",
+        "server/scheduledJobRunner.ts",
+        "server/scheduledJobRunner.test.ts",
+        "server/scheduledJobsRoutes.ts",
+        "server/scheduledJobsRoutes.test.ts",
+        "server/scheduledJobHeartbeat.ts",
+        "server/scheduledJobHeartbeat.test.ts",
+        "server/healthRoutes.ts",
+        "server/healthRoutes.test.ts",
+        "src/worker.ts",
+        "wrangler.jsonc",
+        "docs/plans/P0-jobs-sweeps-overdue.md",
+        "docs/qa/p0-jobs-sweeps-overdue.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet docs/plans/P0-jobs-sweeps-overdue.md. Read the admin job rows (GET /api/admin/jobs or jobRuns) and the Sentry Crons monitor scheduled-jobs-tick first, reproduce as a failing test, fix the cause; never weaken the overdue rule, the windows or the caps. If the live web release SHA changes before this lands, update the line below to the new live web SHA.\nFixes release: 1fe9f1173761909a07e3467e6a7e7b00d73fbe68",
+      "epic": "JOBS-engine"
     }
   ]
 }

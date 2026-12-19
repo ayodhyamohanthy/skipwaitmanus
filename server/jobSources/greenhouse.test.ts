@@ -438,7 +438,8 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
   it.each([
     ["Bengaluru, Karnataka, India, APAC", ["Bengaluru"], "onsite"],
     ["Oakland, California, United States, AMER", ["Oakland, California, United States"], "onsite"],
-    ["Remote, Any, United States, APAC", ["Any, United States"], "remote"],
+    // JOBS-1930-location-country-region (D-743): a leading "Any, " names no place, so the label is the country.
+    ["Remote, Any, United States, APAC", ["United States"], "remote"],
     ["Remote, Germany, EMEA", ["Germany"], "remote"],
     ["Novi Sad, South Bačka, Serbia, EMEA", ["Novi Sad", "South Bačka", "Serbia"], "onsite"],
     ["Sydney, New South Wales, Australia, APAC", ["Sydney", "New South Wales, Australia"], "onsite"],
@@ -795,3 +796,77 @@ describe("array and object metadata values (issue #2912 follow-up)", () => {
     }
   });
 });
+
+  // JOBS-1930-location-country-region (D-743): a country-prefix, multi-country or region-word label is
+  // normalized to the whole places it names; a region word (Americas, Europe, EU) names no single place.
+  it.each([
+    ["Canada - Toronto", ["Toronto"]],
+    ["Canada-Toronto", ["Toronto"]],
+    ["USA - Boston, MA", ["Boston, MA"]],
+    ["APAC - Australia", ["Australia"]],
+    ["Japan - APAC", ["Japan"]],
+    ["Singapore, - APAC", ["Singapore"]],
+    ["Americas", []],
+    ["Europe", []],
+    ["EU", []],
+    ["USA/Canada", ["US", "Canada"]],
+    ["US/Canada", ["US", "Canada"]],
+    ["US, Canada", ["US", "Canada"]],
+    ["Canada, United States", ["Canada", "United States"]],
+    ["United States & Canada", ["United States", "Canada"]],
+    ["US and Canada time zones", ["US", "Canada"]],
+    ["Canada, UK", ["Canada", "UK"]],
+    ["Korea, Japan", ["Korea", "Japan"]],
+    ["Singapore, Australia", ["Singapore", "Australia"]],
+    ["Australia, Singapore, Malaysia, Hong Kong", ["Australia", "Singapore", "Malaysia", "Hong Kong"]],
+    ["New York, US, Canada", ["New York", "US", "Canada"]],
+    ["Canada, - India", ["Canada", "India"]],
+    ["US/LATAM", ["US"]],
+    ["Canada Locations", ["Canada"]],
+    ["Any, United States", ["United States"]],
+    ["Mapbox Japan", ["Japan"]],
+    ["Europe, Americas", []],
+    ["Europe/ Americas", []],
+    ["Americas, Europe", []],
+    ["Americas, EU", []],
+  ] as const)("normalizes a country-prefix, multi-country or region-word label: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  it("drops the leading 'Any, ' after a work-mode word, keeping the remote mode (Fivetran live string)", () => {
+    expect(parseGreenhouseLocation("Remote, Any, United States, AMER")).toEqual({
+      locations: ["United States"],
+      workMode: "remote",
+    });
+  });
+
+  it("leaves no country prefix, multi-country list, region word or brand on the live labels", () => {
+    const live = [
+      "Americas", "Canada - Toronto", "Canada-Toronto", "Canada, United States", "Canada Locations",
+      "USA/Canada", "US, Canada", "US/Canada", "US/LATAM", "Europe, Americas", "Europe/ Americas",
+      "Mapbox Japan", "Americas, Europe", "United States & Canada", "Americas, EU", "APAC - Australia",
+      "Australia, Singapore, Malaysia, Hong Kong", "Canada (EST)", "Canada, - India", "Canada, UK",
+      "Japan - APAC", "Korea, Japan", "New York, US, Canada", "Singapore, - APAC", "Singapore, Australia",
+      "US and Canada time zones", "USA - Boston, MA", "Any, United States", "Remote, Any, United States, AMER",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/^(?:Americas|Europe|EU)$/i);
+        expect(label, raw).not.toMatch(/^(?:Canada|USA?|APAC|Japan|Singapore|Australia)\s*[-–—]\s*\S/i);
+        expect(label, raw).not.toMatch(/[/&]|\sand\s/);
+        expect(label, raw).not.toMatch(/\s[-–—]\s*(?:AMER|APAC|EMEA|LATAM|NAMER|S\.AMER)$/i);
+        expect(label, raw).not.toMatch(/\s+locations?$/i);
+        expect(label, raw).not.toMatch(/^any,\s/i);
+        expect(label, raw).not.toMatch(/\btime\s*zones?$/i);
+        expect(label, raw).not.toBe("Mapbox Japan");
+      }
+    }
+  });
+
+  it("keeps a coded US-CA-San Francisco label, a country-qualified city and 'and' place names whole", () => {
+    expect(parseGreenhouseLocation("US-CA-San Francisco")).toEqual({ locations: ["US-CA-San Francisco"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Canada (Ontario)")).toEqual({ locations: ["Canada (Ontario)"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("London, UK")).toEqual({ locations: ["London, UK"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Ontario, Canada")).toEqual({ locations: ["Ontario, Canada"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Trinidad and Tobago; Remote")).toEqual({ locations: ["Trinidad and Tobago"], workMode: "remote" });
+  });

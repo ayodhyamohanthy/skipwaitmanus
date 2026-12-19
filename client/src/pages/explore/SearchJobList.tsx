@@ -31,15 +31,18 @@ export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs
  * D-441: with a location picked, jobs there come first under their own heading; with none there, one plain line
  * says so and the jobs elsewhere follow, so an answer is never silently empty or silently somewhere else.
  */
-export function LocatedJobs({ jobs, label, location, markers, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; location: string; markers: ReadonlyMap<string, number>; onOpenJobLink(slug: string, url: string): void }) {
+export function LocatedJobs({ jobs, label, location, locationTotal, markers, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; location: string; locationTotal?: number; markers: ReadonlyMap<string, number>; onOpenJobLink(slug: string, url: string): void }) {
   if (!location) return <JobList jobs={jobs} label={label} heading markers={markers} onOpenJobLink={onOpenJobLink} />;
   const here = jobs.filter(job => job.locationMatch === true);
   const elsewhere = jobs.filter(job => !here.includes(job));
+  const noHere = locationTotal !== undefined && locationTotal > 0
+    ? `No more jobs in ${location} on this page.${elsewhere.length > 0 ? " Here are jobs in other locations." : ""}`
+    : `No ${label.charAt(0).toLowerCase() + label.slice(1)} in ${location} right now.${elsewhere.length > 0 ? " Here are jobs in other locations." : ""}`;
   return (
     <>
       {here.length > 0
         ? <JobList jobs={here} label={`${label} in ${location}`} heading markers={markers} onOpenJobLink={onOpenJobLink} />
-        : <p data-testid="universal-search-no-location-jobs" className="mt-4 text-g-meta text-g-ink-2">No {label.charAt(0).toLowerCase() + label.slice(1)} in {location} right now.{elsewhere.length > 0 ? " Here are jobs in other locations." : ""}</p>}
+        : <p data-testid="universal-search-no-location-jobs" className="mt-4 text-g-meta text-g-ink-2">{noHere}</p>}
       {elsewhere.length > 0 ? <JobList jobs={elsewhere} label={`${label} in other locations`} heading markers={markers} onOpenJobLink={onOpenJobLink} /> : null}
     </>
   );

@@ -85,4 +85,4 @@ only).
 
 ## Status
 
-- ADMIN-baseline-hired-outcome: todo — D-736 CEO review registered the row; no build yet.
+- ADMIN-baseline-hired-outcome: in progress — new-provider-18/deepseekv4.1-flash-1214 · 5308 (takeover from GPT-6.3 Astra · 0218) — 2026-12-19 — branch agent/queue/admin-baseline-hired-outcome: red-first test 1d453abcc, fix 139e0e97d (hiredClosedIds from progress->closed transitions), merged origin/main 18b998743; focused server/flowBaseline.test.ts 32/32 green; full gate and live readback pending.

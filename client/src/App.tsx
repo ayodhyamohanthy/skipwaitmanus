@@ -84,6 +84,8 @@ const GoalVerifiedHistory = lazy(() => import("./pages/goal/verified-history/Goa
 const GoalVerifiedHistoryPublic = lazy(() => import("./pages/goal/verified-history/GoalVerifiedHistoryPublic"));
 // CIRCLE-ui (D-476): Trusted Referral Circles; the app's 404 until REFERRAL_CIRCLES_ENABLED.
 const GoalCircles = lazy(() => import("./pages/goal/circles/GoalCircles"));
+// GROUP-buyer-ui (§6.10, D-413): the buyer flow; hidden while VITE_GROUP_PLAN is off.
+const GoalGroups = lazy(() => import("./pages/goal/groups/buyer/GoalGroups"));
 // DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
 const GoalReferralDrive = lazy(() => import("./pages/goal/drives/GoalReferralDrive"));
 const GoalCreateDrive = lazy(() => import("./pages/goal/drives/GoalCreateDrive"));
@@ -297,6 +299,9 @@ function Router() {
           </Route>
           <Route path="/circles">
             {REFERRAL_CIRCLES_ENABLED ? <AppShell><GoalCircles /></AppShell> : <NotFound />}
+          </Route>
+          <Route path="/groups">
+            {import.meta.env.VITE_GROUP_PLAN === "true" ? <AppShell><GoalGroups /></AppShell> : <NotFound />}
           </Route>
           <Route path="/drive/:driveSlug">
             {REFERRAL_DRIVES_ENABLED ? <AppShell><GoalReferralDrive /></AppShell> : <NotFound />}

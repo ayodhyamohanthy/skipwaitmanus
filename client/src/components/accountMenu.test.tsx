@@ -52,7 +52,7 @@ async function openMenuAndSettle() {
 
 describe("AccountMenu", () => {
   beforeEach(() => { accessReply = UNVERIFIED; skippyReply = { status: 200, body: { available: false } }; employerReply = { status: 200, body: { account: null } }; fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });
-  afterEach(() => { cleanup(); vi.unstubAllGlobals(); signOut.mockReset(); signOut.mockResolvedValue(undefined); localStorage.clear(); sessionStorage.clear(); authUser.imageUrl = "https://images.example.test/avery.png"; authUser.workEmailOnSession = false; window.history.replaceState({}, "", "/"); });
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); signOut.mockReset(); signOut.mockResolvedValue(undefined); localStorage.clear(); sessionStorage.clear(); authUser.imageUrl = "https://images.example.test/avery.png"; authUser.workEmailOnSession = false; window.history.replaceState({}, "", "/"); });
 
   it("uses the signed-in profile image as the compact menu trigger", () => {
     renderMenu();
@@ -73,6 +73,19 @@ describe("AccountMenu", () => {
     expect(screen.queryByRole("menuitem", { name: "My impact" })).toBeNull();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Settings" }));
     expect(window.location.pathname).toBe("/settings");
+  });
+
+  it("shows Groups only while VITE_GROUP_PLAN is on and opens /groups", async () => {
+    renderMenu();
+    openMenu();
+    await screen.findByRole("menuitem", { name: "Settings" });
+    expect(screen.queryByRole("menuitem", { name: "Groups" })).toBeNull();
+    cleanup();
+    vi.stubEnv("VITE_GROUP_PLAN", "true");
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Groups" }));
+    expect(window.location.pathname).toBe("/groups");
   });
 
   it("routes My requests from the profile menu", async () => {
@@ -162,7 +175,8 @@ describe("AccountMenu", () => {
   it("checks the verdict only when the menu opens, not on every page that shows the menu", async () => {
     accessReply = VERIFIED;
     renderMenu();
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    // PERF-jobs-cold: the bell's read follows first paint (idle callback, 1.2 s fallback).
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled(), { timeout: 3000 });
     expect(accessCalls()).toBe(0);
     openMenu();
     expect(await screen.findByRole("menuitem", { name: "My impact" })).toBeTruthy();
