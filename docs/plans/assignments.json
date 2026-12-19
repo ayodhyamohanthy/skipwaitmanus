@@ -28561,9 +28561,44 @@
       "note": "D-754 CEO review (D-094, D-153, D-437, D-434, D-200, D-085): live 19 Dec 2026 (web 1fe9f1173, API 8e6aab03b) signed-out /start with the Zapier Ashby link from /jobs (https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8, catalog job 413749) shows \"Company identified as zapier.com; we couldn't verify this page is still open. Check the link before sending.\" and /ask shows no \"From the posting\" line; POST /api/job-link/preview answers status unreachable, employerConfidence verified, companyDomain zapier.com, companyName Zapier, fetched false, reason \"Company identified from its verified job board. We have not checked this posting.\"; the Palantir Lever link answers the same; a Greenhouse catalog link answers fresh with roleTitle \"Research Operations, Security Labs\" and /ask shows \"From the posting: Research Operations, Security Labs at Anthropic\". In the first 100 catalog jobs 35 are Ashby and 1 Lever. previewJobLink (server/jobLinkPreview.ts:235-240) only fetches direct domains and Greenhouse boards. Fix: parse the link with permittedJobBoardFromUrl (shared/jobLinkHosts.ts), look up the verified companyJobSources row by provider + board token and the catalogJobs row by (sourceId, externalId) through the existing unique index catalog_jobs_source_external_unique (no migration, no full scan), and answer status fresh, employerConfidence verified, the catalog company domain/name, roleTitle, fetched false and a truthful reason (\"This role is listed in our job catalog.\" / \"Continue to your resume.\"); a closed catalog job is reported closed; unknown links and forbidden hosts keep today's answer and are never fetched. Client jobLinkPrefill.ts and GoalStart.tsx treat a catalog-listed preview as usable and show the role title. Update docs/SYSTEM_MAP.md line 28. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     },
     {
+      "id": "JOBS-list-updated-line",
+      "title": "Result lists never say when they were last updated: /jobs and /explore search results show no 'Updated X min ago' line and the APIs return no list-level freshness time (D-452 (8))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-list-updated-line.md",
+      "tier": 2,
+      "lane": "jobs-list-updated-line",
+      "branch": "agent/queue/jobs-list-updated-line",
+      "status": "todo",
+      "syncedTo": "D-755",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "shared/search.ts",
+        "shared/jobsListPageHtml.ts",
+        "shared/jobsListPageHtml.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore/SearchJobList.tsx",
+        "client/src/pages/explore/companySearch.test.tsx",
+        "docs/plans/JOBS-list-updated-line.md",
+        "docs/qa/jobs-list-updated-line.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet docs/plans/JOBS-list-updated-line.md. D-452 (8): every result list says when it was last updated ('Updated 12 min ago'), never implying a fresher copy than we have. Add an optional updatedAt (ISO datetime) to jobsResultsResponseSchema and searchResponseSchema, read in the same catalog snapshot as the results (newest companyJobSources.lastFetchedAt or catalogJobs.updatedAt across the eligible sources; omit when no source has a time), and show 'Updated X min ago' with the absolute time beside the count line on /jobs (client and server-rendered HTML) and on /explore search results. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; no ranking, filter, paging or row change.",
+      "epic": "JOBS-engine"
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/LOC-typeahead-city-match.md",
-      "syncedTo": "D-755",
+      "syncedTo": "D-756",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -28581,7 +28616,7 @@
         "docs/plans/LOC-typeahead-city-match.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-755 CEO review (D-464, D-441, D-153, D-434, D-200, D-085): live 19 Dec 2026 (API 8e6aab03b, 390 signed-out) GET /api/locations?q=San%20Francisco first suggestion is San Francisco, California, United States; GET /api/jobs/results?q=engineer&loc=San%20Francisco returns locationTotal 1745 while loc=San%20Francisco%2C%20California%2C%20United%20States returns locationTotal 2; /explore?q=engineer&location=San+Francisco%2C+California%2C+United+States shows 2 in San Francisco, California, United States · 11,703 across all locations; London 481 vs 274, Paris 124 vs 70, Toronto 233 vs 230, New York 955 vs 945, Seattle 507 vs 507. Source: server/jobPlaces.ts:203-245 sourceIdsOnce resolves a bare ambiguous city name (San Francisco) to no placeIds; compile (268-296) sets placeIds to the specific city id and rawTerms to the full joined label for multi-part queries, so matcher only matches jobs whose resolved placeIds include the city id or whose text contains the full label; server/jobPlaceFilter.ts:17-40 uses that matcher; server/locationRoutes.ts:18 returns the full City, Region, Country label the location box inserts. Fix: make a qualified city query match a job whose stored location text names that city but resolves to no place id because the bare city name is ambiguous, while a job that explicitly names a different region/country (San Francisco, Caraga, Philippines) still does not match; keep single-part queries, hierarchy, aliases, remote and placeholders unchanged; red-first tests in server/jobPlaces.test.ts, server/jobPlaceFilter.test.ts and server/jobExplorerStore.test.ts. Shares server/jobPlaces.ts with LOC-typeahead and LOC-job-places; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching order or /jobs change."
+      "note": "D-756 CEO review (D-464, D-441, D-153, D-434, D-200, D-085): live 19 Dec 2026 (API 8e6aab03b, 390 signed-out) GET /api/locations?q=San%20Francisco first suggestion is San Francisco, California, United States; GET /api/jobs/results?q=engineer&loc=San%20Francisco returns locationTotal 1745 while loc=San%20Francisco%2C%20California%2C%20United%20States returns locationTotal 2; /explore?q=engineer&location=San+Francisco%2C+California%2C+United+States shows 2 in San Francisco, California, United States · 11,703 across all locations; London 481 vs 274, Paris 124 vs 70, Toronto 233 vs 230, New York 955 vs 945, Seattle 507 vs 507. Source: server/jobPlaces.ts:203-245 sourceIdsOnce resolves a bare ambiguous city name (San Francisco) to no placeIds; compile (268-296) sets placeIds to the specific city id and rawTerms to the full joined label for multi-part queries, so matcher only matches jobs whose resolved placeIds include the city id or whose text contains the full label; server/jobPlaceFilter.ts:17-40 uses that matcher; server/locationRoutes.ts:18 returns the full City, Region, Country label the location box inserts. Fix: make a qualified city query match a job whose stored location text names that city but resolves to no place id because the bare city name is ambiguous, while a job that explicitly names a different region/country (San Francisco, Caraga, Philippines) still does not match; keep single-part queries, hierarchy, aliases, remote and placeholders unchanged; red-first tests in server/jobPlaces.test.ts, server/jobPlaceFilter.test.ts and server/jobExplorerStore.test.ts. Shares server/jobPlaces.ts with LOC-typeahead and LOC-job-places; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching order or /jobs change."
     }
   ]
 }
