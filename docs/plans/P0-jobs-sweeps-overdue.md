@@ -100,7 +100,7 @@ legal-text change; no new dependency.
 
 ## Status
 
-- P0-jobs-sweeps-overdue: in progress — DeepSeek V4.1 Flash 1214 · 07dc — 2026-12-19 — branch agent/queue/p0-jobs-sweeps-overdue
+- P0-jobs-sweeps-overdue: done — 2b1bd2450 — DeepSeek V4.1 Flash 1214 · 07dc — 2026-12-19 — branch agent/queue/p0-jobs-sweeps-overdue
 - Root cause and fix recorded in `docs/qa/p0-jobs-sweeps-overdue.md`: the hourly tick ran all 37 jobs in one request and the last two heavy sweeps were cut off at the Worker's 15-minute limit; the `:30` sweeps tick now runs only `board-discovery-sweep` and `jobs-index-sweep`. Red-first tests green (96 scheduled-jobs + 188 sweep tests), `pnpm check` clean; live readback pending deploy.
 - 19 Dec 2026: registered by CEO review D-752 under D-200; docs-only carrier. The live release is red on
   light 6 and the public `/status` page shows Requests down; this row is the registered release fix.

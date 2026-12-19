@@ -63,4 +63,5 @@ That is why only these two jobs went overdue while the other 35 stayed fresh.
 
 ## Live readback after deploy
 
-Pending the deploy of this branch (filled in after the exact-head release).
+Pending the deploy of this branch; the post-deploy readback is reported in the task's `--report` note
+(D-520 (4)).
