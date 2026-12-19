@@ -27457,7 +27457,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/MONEY-check-housekeeping.md",
       "syncedTo": "D-707",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],

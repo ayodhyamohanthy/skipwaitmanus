@@ -101,4 +101,4 @@ migration, environment key, dependency, login-rule, identity, privacy or legal-t
 
 ## Status
 
-- MONEY-check-housekeeping: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — branch agent/queue/money-check-housekeeping
+- MONEY-check-housekeeping: done — cfc4f62a2 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — branch agent/queue/money-check-housekeeping — the daily money check collects `provider_recon_coverage` into `coverage`: a line whose counters are all zero rides in `JobRunOutput.notes` and sends no email, a real gap stays in `findings` and the email lists clean coverage under "Coverage (informational, not counted as findings):"; `getFullCreditLedgerAudit` skips the `SANDBOX_SEEKER_EMAIL`/`SANDBOX_REFERRER_EMAIL` wallets and reports `skippedSandboxWallets`, while `getCreditLedgerAudit` still shows them; red-first tests in `dailyMoneyCheck.test.ts` and `sandboxTopUp.test.ts` plus the five affected suites pass (139); exact-head CI, landing and live readback pending.
