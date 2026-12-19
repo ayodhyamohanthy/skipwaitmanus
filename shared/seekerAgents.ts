@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { BandedAskQuote } from "./acceptedAskCost";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
+import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
 
 /*
  * Skippy step 5 (D-141): a seeker's own AI agents, granted by the seeker in
@@ -190,6 +191,14 @@ export const agentProgressResultSchema = z.strictObject({
 });
 export type AgentProgressResultView = z.infer<typeof agentProgressResultSchema>;
 
+/**
+ * D-443 (2), AGENT-ACT-outcomes: the agent outcome routes speak the person's own
+ * strict outcome schemas unchanged (shared/referralOutcomes.ts), so an assistant
+ * sees the same state and write receipt fields the person's own routes return.
+ */
+export type AgentOutcomeStateView = ReferralOutcomeState;
+export type AgentOutcomeWriteResultView = ReferralOutcomeWriteResult;
+
 export type AgentEventView = {
   id: number;
   agentName: string;
@@ -228,4 +237,8 @@ export const AGENT_ERROR = {
   interestUnavailable: "Open to referrals is unavailable right now. Try again in a moment.",
   /** D-443 (2), D-635: recording a referral milestone needs the same `send` scope a send needs. */
   progressScope: "This agent cannot record referral progress",
+  /** D-443 (2), AGENT-ACT-outcomes: reporting a referral outcome needs the same `send` scope a send needs. */
+  outcomeScope: "This agent cannot report referral outcomes",
+  /** D-443 (2), AGENT-ACT-outcomes: sharing an outcome is the person's own signed-in choice, never an agent's. */
+  outcomeSharing: "Sharing an outcome with the referrer or company counts must be changed in the person's own signed-in account.",
 } as const;
