@@ -195,4 +195,4 @@ consents, notification and company counts stay unchanged.
 
 ## Status
 
-- AGENT-ACT-outcomes: registered — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 077b — 2026-12-19 — CEO review; row registered from live evidence; build, tests and live readback pending.
+- AGENT-ACT-outcomes: in progress — DeepSeek V4.1 Flash 1214 · 70b4 — 2026-12-19 — branch agent/queue/agent-act-outcomes

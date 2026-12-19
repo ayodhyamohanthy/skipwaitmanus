@@ -149,6 +149,19 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("never acts as a referrer");
   });
 
+  it("documents the agent outcomes routes on the grant REST surface and the corrected acting sentence (D-443, AGENT-ACT-outcomes)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/outcomes"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/outcomes`");
+    expect(line).toContain("The outcomes routes read the grant owner's own outcome state (any live grant) and report their own private outcome (needs the `send` scope) on the same operation and revision rules as the person's own outcome routes");
+    expect(line).toContain("sharing an outcome with the referrer or company counts stays in the person's own signed-in session");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("only under that person's own live grant");
+    expect(acting).toContain("reporting their own private referral outcome through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+  });
+
   it("documents the agent confirm-referred route on the grant REST surface and the corrected acting sentence (D-443, D-630)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/confirm-referred"));
     expect(line).toBeDefined();
