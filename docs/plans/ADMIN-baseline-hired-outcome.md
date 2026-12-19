@@ -6,7 +6,7 @@
 | Lane / branch | `admin-baseline-hired-outcome` / `agent/queue/admin-baseline-hired-outcome` |
 | Depends on | none |
 | Tracked issue | none open |
-| Checked | main `eee280ce3`, D-734 |
+| Checked | main `eee280ce3`, D-736 |
 
 ## Why
 
@@ -85,4 +85,4 @@ only).
 
 ## Status
 
-- ADMIN-baseline-hired-outcome: todo — D-734 CEO review registered the row; no build yet.
+- ADMIN-baseline-hired-outcome: todo — D-736 CEO review registered the row; no build yet.
