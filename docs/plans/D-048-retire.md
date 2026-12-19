@@ -46,6 +46,8 @@ signed-in root-release acceptance in PR #1721. This prerequisite widens no runti
 changes no status, holder, dependency, release gate or acceptance result. Publish it on main
 before the architect ruling because scope-check reads main's ownership declarations.
 
+For `D-048-K-inplace`, `docs/DECISIONS.md` is owned solely for the bounded D-200 ruling on the stale D-370/BANDED hold. This prerequisite changes no implementation, release acceptance, dependencies or task status, and must land before the architect ruling because scope-check reads `owns` from `origin/main`.
+
 
 `D-048-K-system` also owns `scripts/r7ReleaseAcceptance.test.ts` solely to retire its obsolete Kit/goal source-text and wording comparison once the old Emails implementation is removed. Its useful consumer guarantees stay in public Emails/goal tests and the Ported assertions table; policy assertions are not part of that source-only file. This one-path declaration is published on main before deletion because test-integrity rule 1 reads main's owns even for GPT/Claude scope-exempt builders. No gate exception, status, dependency, runtime or assertion weakening is authorized.
 
