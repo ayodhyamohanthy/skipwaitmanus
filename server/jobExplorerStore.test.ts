@@ -77,6 +77,7 @@ function summaryRowFor(total: number, facets: object[][], filtered: ReadonlySet<
   const workModes = facets[2] ?? [];
   return {
     total: String(total),
+    location_total: String(total),
     posted_salary: filtered.has("postedSalary") ? null : facetCount(facets[7] ?? [], "posted"),
     referrer_count: filtered.has("referrer") ? null : facetCount(facets[8] ?? [], "verified"),
     posted_day: filtered.has("posted") ? null : facetCount(posted, "day"),
@@ -507,6 +508,47 @@ describe("job explorer store", () => {
     expect(statements[1]?.params).toEqual(expect.arrayContaining(["hybrid", '["Bengaluru"]']));
     expect(statements.at(-1)?.params).toEqual(["hybrid", '["Bengaluru"]', 50, 0]);
     expect(test.readSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it("D-441: ranks jobs in the chosen place first without filtering the rest out", async () => {
+    const test = fixture({ vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }], rows: [{ ...row(), locations: '["Bengaluru"]' }] });
+    const result = await test.store.results(query({ q: "engineer", loc: "Karnataka" }));
+    expect(result.total).toBe(1);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("SELECT DISTINCT j.locations");
+    const page = statements.at(-1);
+    expect(page?.sql).toContain("ORDER BY CASE WHEN");
+    expect(page?.sql).toContain("THEN 0 ELSE 1 END");
+    // The place is an ordering key only: the page WHERE keeps every eligible job.
+    expect(page?.sql.split("ORDER BY")[0]).not.toContain("j.locations IN");
+    expect(page?.params).toEqual(expect.arrayContaining(["hybrid", '["Bengaluru"]']));
+  });
+
+  it("D-441/D-728: with loc, returns the location-matched count and per-job locationMatch without filtering the page", async () => {
+    const test = fixture({
+      total: 2,
+      vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }, { locations: '["London"]', workMode: "hybrid" }],
+      rows: [
+        { ...row(1), locations: '["Bengaluru"]', locationMatch: 1 },
+        { ...row(2), locations: '["London"]', locationMatch: 0 },
+      ],
+      summary: { ...summaryRowFor(2, DEFAULT_FACETS(), new Set()), location_total: 1 },
+    });
+    const result = await test.store.results(query({ q: "engineer", loc: "Karnataka" }));
+    expect(result.total).toBe(2);
+    expect(result.locationTotal).toBe(1);
+    expect(result.jobs.map(job => job.locationMatch)).toEqual([true, false]);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[1]?.sql).toContain("AS `location_total`");
+    const page = statements.at(-1);
+    expect(page?.sql).toContain("AS locationMatch");
+    expect(page?.sql.split("ORDER BY")[0]).not.toContain("j.locations IN");
+  });
+
+  it("D-441/D-728: without loc, omits locationTotal and locationMatch", async () => {
+    const result = await fixture().store.results(query({ q: "engineer" }));
+    expect(result.locationTotal).toBeUndefined();
+    expect(result.jobs[0]?.locationMatch).toBeUndefined();
   });
 
   it.each(pages)("computes nextOffset at offset %i without a 200-candidate cap", async (offset, total, expected) => {

@@ -1,10 +1,11 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useAuth } from "@/_core/auth";
 import { MOBILE_LANDING_V2 } from "@shared/landingContent";
 import { landingShownBeforeMount } from "@/lib/signedInHint";
 import GoalLandingV9 from "./GoalLandingV9";
 import GoalMobileLanding from "./goal/home/GoalMobileLanding";
 import HomeSignedIn from "./goal/home/HomeSignedIn";
+import { trackLandingView } from "@/lib/journeyEvents";
 
 // The goal UI's phone breakpoint: `max-gdesk:` is width < 641px (client/src/index.css --breakpoint-gdesk).
 const PHONE_QUERY = "(max-width: 640.98px)";
@@ -41,6 +42,10 @@ export function HomeView({ mobileLandingEnabled }: { mobileLandingEnabled: boole
   const { isLoaded, isSignedIn } = useAuth();
   const phone = useIsPhone();
   const landingVisible = isLoaded ? !isSignedIn : landingShownBeforeMount();
+  // D-715: one landing_view per landing mount, with the experiment and channel the URL named.
+  useEffect(() => {
+    if (landingVisible) trackLandingView();
+  }, [landingVisible]);
   if (landingVisible) return mobileLandingEnabled && phone ? <GoalMobileLanding /> : <GoalLandingV9 />;
   return <HomeSignedIn />;
 }

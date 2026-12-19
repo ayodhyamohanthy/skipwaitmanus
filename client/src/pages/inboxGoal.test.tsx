@@ -228,11 +228,13 @@ describe("goal inbox", () => {
     expect(screen.queryByRole("button", { name: /^Referring/ })).toBeNull();
   });
 
-  it("gates a signed-out visitor on one sign-in commit and fetches nothing", async () => {
+  it("gates a signed-out visitor on one sign-in commit, offers the referrer work-email sign-in and fetches nothing", async () => {
     authState.isSignedIn = false;
     const fetchMock = stubFetch(() => ({ requests: [] }));
     const { container } = render(<Page />);
     expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
+    const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
+    expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Finbox");
     expect(() => assertGoalPage(container, { goalLine: GOAL_LINE })).not.toThrow();
     expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/api/company-referrals")).length).toBe(0);
   });

@@ -28,7 +28,7 @@ const EMPLOYERS = [
 function state(over: Partial<EvidenceChoicesState> = {}): EvidenceChoicesState {
   return {
     state: "ready", employers: EMPLOYERS, selected: [], aiConsent: false, notice: "",
-    toggleEmployer: vi.fn(), setAiConsent: vi.fn(), reload: vi.fn(), ...over,
+    toggleEmployer: vi.fn(), setAiConsent: vi.fn(), reload: vi.fn(), signIn: vi.fn(), ...over,
   };
 }
 
@@ -81,6 +81,19 @@ describe("EvidenceChoices (D-572)", () => {
     render(<EvidenceChoices choices={state({ employers: [] })} />);
     expect(screen.getByText(/No verified past employers yet/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Add one in Settings" }).getAttribute("href")).toBe("/settings?section=account");
+  });
+
+  it("shows an honest sign-in line for a signed-out visitor instead of the endless loading spinner", () => {
+    const signIn = vi.fn();
+    render(<EvidenceChoices choices={state({ state: "signed-out", signIn })} />);
+    const group = screen.getByRole("group", { name: "Evidence for referrers" });
+    expect(group.textContent).toContain("Sign in to add verified past employers and share them with a request.");
+    expect(group.textContent).not.toContain("Loading your verified employers…");
+    expect(group.textContent).not.toContain("No verified past employers yet");
+    expect(within(group).queryByText(/acme\.example · 2026-12-01/)).toBeNull();
+    fireEvent.click(within(group).getByRole("button", { name: "Sign in" }));
+    expect(signIn).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("checkbox", { name: VOUCH_AI_CONSENT_LABEL })).toBeTruthy();
   });
 
   it("sends only ticked ids and the consent boolean in the ask body, and omits evidence when none was chosen", () => {

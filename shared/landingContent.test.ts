@@ -87,6 +87,7 @@ describe("LANDING_EN (I18N-es-pt-landing wave A)", () => {
     expect(LANDING_EN.footerCols).toBe(GOAL_FOOTER_COLS);
     expect(LANDING_EN.costCopy).toBe(LANDING_REFERRAL_COST);
     expect(LANDING_EN.global).toBe(GLOBAL_LANDING);
+    expect(GLOBAL_LANDING.createAccountLink).toBe("New here? Create a free account");
     expect(LANDING_EN.goalH1).toBe(GOAL_LANDING_H1);
   });
 

@@ -92,15 +92,41 @@ describe("ReferralConversation thread", () => {
     expect(screen.getByRole("region", { name: "The referral request" })).toBeTruthy();
   });
 
-  it("keeps the thread behind sign-in", () => {
+  it("keeps the thread behind sign-in and offers the referrer work-email sign-in", () => {
     authState.isSignedIn = false;
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    renderPage();
-    expect(screen.getByRole("heading", { level: 1, name: "Sign in to see this conversation." })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
-    expect(screen.getByText(/stay private to the two people/)).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalled();
+    window.history.replaceState({}, "", "/conversation/601");
+    try {
+      renderPage();
+      expect(screen.getByRole("heading", { level: 1, name: "Sign in to see this conversation." })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+      const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
+      expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601");
+      expect(screen.getByText(/stay private to the two people/)).toBeTruthy();
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("offers only the work-email sign-in on the referrer inbox conversation path", () => {
+    authState.isSignedIn = false;
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", "/conversation/601?from=inbox");
+    try {
+      renderPage();
+      expect(screen.getByRole("heading", { level: 1, name: "Sign in to see this conversation." })).toBeTruthy();
+      const gate = document.querySelector('[data-skipwait-screen="referral-conversation-sign-in"]') as HTMLElement;
+      expect(within(gate).getByRole("link", { name: "Inbox" }).getAttribute("href")).toBe("/inbox");
+      expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+      const workEmail = screen.getByRole("link", { name: "Sign in with your work email" });
+      expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
   });
 
   it("names the company from the server directory fields on the thread", async () => {

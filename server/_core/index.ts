@@ -81,6 +81,7 @@ import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
 import { registerBestBetsRoutes } from "../bestBetsRoutes";
 import { registerAtsReferralProofRoutes } from "../atsReferralProof";
+import { atsEmployerSubmitFeatureGateMiddleware, registerAtsEmployerRoutes } from "../atsEmployerRoutes";
 import { registerOpenToReferralsReferrerRoutes } from "../openToReferralsReferrerRoutes";
 import { registerWallCareersPicksRoutes } from "../wallCareersPicksRoutes";
 import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
@@ -289,6 +290,9 @@ async function startServer() {
   // SEEKER-wait-backend (D-438) off answers 404 before body parsers, session renewal or identity work,
   // and every answer is private, no-store.
   app.use(companyResponseTimeFeatureGateMiddleware);
+  // ATS-EMPLOYER-submit (D-179/D-553) off answers 404 before body parsers, session renewal or identity work,
+  // and every answer is private, no-store.
+  app.use(atsEmployerSubmitFeatureGateMiddleware);
     // Public control-plane bodies stay small. The two deprecated JSON document
   // routes opt into their own authenticated, bounded parser at registration.
   const smallJson = express.json({ limit: "256kb" });
@@ -333,6 +337,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerBestBetsRoutes(app, { resolveIdentity });
   // ATS-CONFIRM-backend-ui (D-179/D-475): private receipt status/upload; 404 before identity while the switch is off.
   registerAtsReferralProofRoutes(app, { resolveIdentity });
+  // ATS-EMPLOYER-submit (D-179/D-553): employer ATS connection, seeker consent and referrer send; session-gated,
+  // 404 while ATS_EMPLOYER_SUBMIT_ENABLED is off, private no-store.
+  registerAtsEmployerRoutes(app, { resolveIdentity });
   // OPEN-referrer-cards (D-425/D-471): 404 while OPEN_TO_REFERRALS_ENABLED is off, before identity or data reads.
   registerOpenToReferralsReferrerRoutes(app, { resolveIdentity });
   // WALL-refer-from-careers (D-568): a verified referrer ticks open jobs from their own verified employer's catalog.

@@ -5,16 +5,19 @@ const slots = { plan: "free", planLabel: "Free", open: 3, cap: 3, full: true, ne
 
 describe("ask send boundary", () => {
   it("accepts a created or replayed ask and normalizes optional fields", () => {
-    expect(parseSentAsk({ requestId: 9, companyDomain: "wipro.com", coverageStatus: "covered", slots, extra: true })).toEqual({ requestId: 9, companyDomain: "wipro.com", waitingForCoverage: false, fastTrack: false, firstLook: false, slots });
-    expect(parseSentAsk({ requestId: 12, companyDomain: " ", coverageStatus: "waiting_for_company_coverage" })).toEqual({ requestId: 12, companyDomain: null, waitingForCoverage: true, fastTrack: false, firstLook: false, slots: null });
+    expect(parseSentAsk({ requestId: 9, companyDomain: "wipro.com", coverageStatus: "covered", slots, extra: true })).toEqual({ requestId: 9, companyDomain: "wipro.com", waitingForCoverage: false, fastTrack: false, firstLook: false, sandbox: false, slots });
+    expect(parseSentAsk({ requestId: 12, companyDomain: " ", coverageStatus: "waiting_for_company_coverage" })).toEqual({ requestId: 12, companyDomain: null, waitingForCoverage: true, fastTrack: false, firstLook: false, sandbox: false, slots: null });
     // A malformed slot count hides the line; it never blocks confirming a created ask.
-    expect(parseSentAsk({ requestId: 3, companyDomain: null, slots: { open: "3" } })).toEqual({ requestId: 3, companyDomain: null, waitingForCoverage: false, fastTrack: false, firstLook: false, slots: null });
+    expect(parseSentAsk({ requestId: 3, companyDomain: null, slots: { open: "3" } })).toEqual({ requestId: 3, companyDomain: null, waitingForCoverage: false, fastTrack: false, firstLook: false, sandbox: false, slots: null });
     // A personal-link ask (D-017) is flagged so the sent screen names who will see it; anything but true reads as false.
-    expect(parseSentAsk({ requestId: 14, companyDomain: "tcs.com", coverageStatus: "covered", fastTrack: true })).toEqual({ requestId: 14, companyDomain: "tcs.com", waitingForCoverage: false, fastTrack: true, firstLook: false, slots: null });
-    expect(parseSentAsk({ requestId: 15, companyDomain: "tcs.com", fastTrack: "yes" })).toEqual({ requestId: 15, companyDomain: "tcs.com", waitingForCoverage: false, fastTrack: false, firstLook: false, slots: null });
+    expect(parseSentAsk({ requestId: 14, companyDomain: "tcs.com", coverageStatus: "covered", fastTrack: true })).toEqual({ requestId: 14, companyDomain: "tcs.com", waitingForCoverage: false, fastTrack: true, firstLook: false, sandbox: false, slots: null });
+    expect(parseSentAsk({ requestId: 15, companyDomain: "tcs.com", fastTrack: "yes" })).toEqual({ requestId: 15, companyDomain: "tcs.com", waitingForCoverage: false, fastTrack: false, firstLook: false, sandbox: false, slots: null });
     // A post-bound ask (D-022/D-174) is flagged so the sent screen can say the poster sees it first; anything but true reads as an ordinary pool ask.
-    expect(parseSentAsk({ requestId: 16, companyDomain: "tcs.com", coverageStatus: "covered", firstLook: true })).toEqual({ requestId: 16, companyDomain: "tcs.com", waitingForCoverage: false, fastTrack: false, firstLook: true, slots: null });
-    expect(parseSentAsk({ requestId: 17, companyDomain: "tcs.com", firstLook: "yes" })).toEqual({ requestId: 17, companyDomain: "tcs.com", waitingForCoverage: false, fastTrack: false, firstLook: false, slots: null });
+    expect(parseSentAsk({ requestId: 16, companyDomain: "tcs.com", coverageStatus: "covered", firstLook: true })).toEqual({ requestId: 16, companyDomain: "tcs.com", waitingForCoverage: false, fastTrack: false, firstLook: true, sandbox: false, slots: null });
+    expect(parseSentAsk({ requestId: 17, companyDomain: "tcs.com", firstLook: "yes" })).toEqual({ requestId: 17, companyDomain: "tcs.com", waitingForCoverage: false, fastTrack: false, firstLook: false, sandbox: false, slots: null });
+    // A sandbox request (D-393) is flagged so the sent screen says only the demo referrer sees it; anything but true reads as an ordinary request.
+    expect(parseSentAsk({ requestId: 18, companyDomain: "stripe.com", coverageStatus: "covered", sandbox: true })).toEqual({ requestId: 18, companyDomain: "stripe.com", waitingForCoverage: false, fastTrack: false, firstLook: false, sandbox: true, slots: null });
+    expect(parseSentAsk({ requestId: 19, companyDomain: "stripe.com", sandbox: "yes" })).toEqual({ requestId: 19, companyDomain: "stripe.com", waitingForCoverage: false, fastTrack: false, firstLook: false, sandbox: false, slots: null });
   });
 
   it("rejects payloads that do not prove an ask was created", () => {

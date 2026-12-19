@@ -38,5 +38,5 @@ test("a personal link survives sign-in", async ({ referrerPage, context, page })
   expect(body.fastTrackCode, "the request still names the referrer's personal link").toBe(link.linkCode);
   expect(body.targetRoleUrl).toBe(jobLink);
   expectCreated(status);
-  await expect(page.getByText(`Ask sent to ${REFERRER_COMPANY}.`)).toBeVisible();
+  await expect(page.getByText(`Referral request sent to ${REFERRER_COMPANY}.`)).toBeVisible();
 });

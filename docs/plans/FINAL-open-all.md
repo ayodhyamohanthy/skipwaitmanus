@@ -178,7 +178,25 @@ Turn on the daily Chargebee payment comparison built by `D-100.provider-recon` (
 A recount on main `5c3641178` found four built features whose switch is off with no release row and no open pull request. Each now has a finishing row, with acceptance and rollback in `docs/plans/FINAL-dark-releases.md`:
 - `FIRSTVISIT_EMAIL_STEPS_ENABLED` → `FIRSTVISIT-email-steps-release` (after the D-516 real-inbox proof of the Referred email, daily DM digest and review summary)
 - `REFERRER_PREFERENCE_ROUTING_ENABLED` → `FIRSTVISIT-preference-routing-release` — released by D-622: `wrangler.jsonc` vars `"true"` (`.env.example` stays false; false is the rollback), flag-on proof in `server/db.preferenceRouting.test.ts` and `docs/qa/firstvisit-preference-routing.md` (match order, everyone fallback, blocked pairs and the D-220 24 h first look unchanged); live verification and 24 h watch follow the deploy
-- `UNMATCHED_DOMAINS_ENABLED` → `ADMIN-unmatched-domains-release` (D-101 admin report, attach once, 401/403/404)
-- `SKIPPIE_ADMIN_ENABLED` → `ADMIN-skippy-release` (D-136/D-143 read-only admin Skippy and low-risk cards, audit, injection and cap proof)
+- `UNMATCHED_DOMAINS_ENABLED` → `ADMIN-unmatched-domains-release` (D-101 admin report, attach once, 401/403/404) — released: `UNMATCHED_DOMAINS_ENABLED: "true"` in `wrangler.jsonc` vars, rollback false or removed; proof `docs/qa/unmatched-domains.md`
+- `SKIPPIE_ADMIN_ENABLED` → `ADMIN-skippy-release` (D-136/D-143 read-only admin Skippy and low-risk cards, audit, injection and cap proof) — released: `SKIPPIE_ADMIN_ENABLED=true` in `wrangler.jsonc` vars; proof in [docs/qa/admin-skippy.md](../qa/admin-skippy.md); rollback false or removed; `SKIPPIE_PURCHASE_ENABLED` stays off
 
 `COMPANY_RESPONSE_SIGNAL_ENABLED` (D-104) is not given a release row: D-176 and D-193 (5)-(6) superseded its "verified referrers inside" figure. `SKIPPIE_PURCHASE_ENABLED`, `REFERRER_PURCHASES_ENABLED`, `PASS_SALES_ENABLED` and `REFERRER_ACCEPT_REWARDS_ENABLED` stay off by D-540, D-219 (7), D-219 and D-055. Every other off switch already has a row that flips it.
+
+
+### 5.3 December 19 recount: an env switch with no release row (D-724)
+
+A recount of `wrangler.jsonc` production vars and `.env.example` string switches found one built feature
+still off with no finishing row: `REVERIFY_ENFORCE: "false"` (`wrangler.jsonc:92`; `.env.example:326`). PR #2959
+merged `d407ea632` on 19 Dec 2026 (`FIRSTVISIT-reverify-enforce`) built the work-email re-verification notice and
+routing stop behind that switch, and its row is counted done, but nothing turns it on. Both earlier recounts
+scanned only `*_ENABLED = false` code constants, so this env string was missed. The built check also uses the
+older 90-day window and ignores `workEmailBouncedAt`, while the newer owner decision D-494 sets the work-email
+freshness rule at 30 days (day-25 confirm email, nothing routed past 30 days, a bounced address stale at once).
+
+- `REVERIFY_ENFORCE` → `REVERIFY-enforce-release` (D-724, Tier 1) — released: routing, coverage (`isOpenReferrer`,
+  `isVerifiedReferrerProfile`) and the sweep now use D-494's 30-day window and treat a bounced work email as stale
+  at once; `"REVERIFY_ENFORCE": "true"` in `wrangler.jsonc` vars, `.env.example` stays false, and setting it false
+  is the one-line rollback that restores the dry run and routing. Proof: `server/workEmailReverify.test.ts`,
+  `shared/flowBaseline.test.ts`, `server/configContract.test.ts` and `e2e/reverify-enforce.e2e.ts`; packet:
+  `docs/plans/REVERIFY-enforce-release.md`.

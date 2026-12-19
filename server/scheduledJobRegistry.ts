@@ -5,6 +5,7 @@ import { createJobsIndexSweep } from "./jobsIndexSweep";
 import { createJobFreshnessWatchdog } from "./jobFreshnessWatchdog";
 import { createPushNotificationSweep } from "./pushNotificationSweep";
 import { createOpenReferralsSweep } from "./openToReferralsSweep";
+import { createAskReconfirmEmailJob } from "./askReconfirmEmail";
 import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
 // Each window runs at most once (server/scheduledJobRunner.ts); a job's window
@@ -291,6 +292,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createOutcomeReferrerNotifyReconcileJob(),
+  },
+  {
+    // WAIT-reconfirm-email (D-060, D-061, D-631): hourly D-060 pending-action email for an old waiting request
+    // at the reconfirm step; at most one per person per UTC day; inert while ASK_RECONFIRM_ENABLED is false.
+    name: "ask-reconfirm-email",
+    description: "Emails a seeker at most one pending-action notice per UTC day when an old waiting request reaches its reconfirm step; inert while ASK_RECONFIRM_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createAskReconfirmEmailJob(),
   },
   {
     // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and

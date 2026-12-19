@@ -57,10 +57,12 @@ describe("answer-time context: switch off", () => {
     expect(container.textContent).toBe("");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+});
 
-  it("ships with the shared switch off", async () => {
+describe("answer-time context: release switch", () => {
+  it("ships with the shared switch on", async () => {
     const actual = await vi.importActual<typeof import("@shared/companyResponseTime")>("@shared/companyResponseTime");
-    expect(actual.COMPANY_RESPONSE_TIME_ENABLED).toBe(false);
+    expect(actual.COMPANY_RESPONSE_TIME_ENABLED).toBe(true);
   });
 });
 
