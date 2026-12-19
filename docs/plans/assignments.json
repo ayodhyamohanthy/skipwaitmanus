@@ -25306,8 +25306,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
-      "syncedTo": "D-569",
-      "status": "todo",
+      "syncedTo": "D-636",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [
@@ -25329,7 +25329,7 @@
         "docs/plans/ATS-employer-submit.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from ATS-employer-submit (D-179, D-553). Goal-UI referrer send card with exact fields preview and consent, seeker allow/decline and status, employer connection states; honest sent-to-ATS vs reported-not-ATS-confirmed labels (D-179, D-323); loading, empty, error, offline and retry; self-report fallback always available; 1280/390 captures; no goal primitive or copy-rule change.",
+      "note": "BUILT — ATS-EMPLOYER-ui: AtsSubmitCard.tsx (referrer truth labels/preview/send/fallback) and AtsSubmitStatus.tsx (seeker allow/not-now/withdraw/sent/failed) mounted after acceptance in ReferrerConversation/SeekerConversation, behind ATS_EMPLOYER_SUBMIT_ENABLED=false; 20 component tests, boundary 82/82, conversation suites 52/52, pnpm check 0; 32 captures (16 states x 1280/390) under design/goal-ui/captures/ats-employer-submit with PROOF.md, results.json overflow 0 and console errors 0. ATS_EMPLOYER_SUBMIT_ENABLED stays false; release/sandbox proof belong to ATS-EMPLOYER-release. Build row split from ATS-employer-submit (D-179, D-553). Goal-UI referrer send card with exact fields preview and consent, seeker allow/decline and status, employer connection states; honest sent-to-ATS vs reported-not-ATS-confirmed labels (D-179, D-323); loading, empty, error, offline and retry; self-report fallback always available; 1280/390 captures; no goal primitive or copy-rule change.",
       "priority": "P0",
       "priorityBy": "D-614"
     },
@@ -27197,6 +27197,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-636 CEO review (D-547, D-520, D-434, D-085): PR #3433 FIRSTVISIT-email-steps-release e2e journeys attempt 1 failed e2e/jobs-index.e2e.ts:328 in 19.1s: sweep(context) returned processed 5, added 2, failed 1 with firstError Failed query: select count(*) from operationalActivityLogs FORCE INDEX (operational_activity_action_idx) where action/outcome/createdAt between 2031-03-01 and 2031-03-02 for update, params jobs_index.source_added,success,...; same code passed full e2e on main runs 50418913164 and 50420521200 and passed rerun attempt 2 of the same head a5927de15 (success). server/jobsIndex.ts:269-281 registerSource retries isDuplicateKeyError||isRolledBackLockError only while attempt < 2 (three total) with no delay/jitter; countIndexAdditions (:226-234, lock true) runs SELECT count(*) ... FORCE INDEX (operational_activity_action_idx) ... FOR UPDATE; createJobsIndexSweep (server/jobsIndexSweep.ts:351,498) runs JOBS_INDEX_CONCURRENCY = 3 (shared/jobsIndex.ts:23) admissions concurrently and each locks the same action gap before its audit insert, so a 3-way collision can exhaust the immediate retries. Existing coverage tests one deadlock then success (server/jobsIndex.test.ts:405-430) and a 3-way race with cap 1 (e2e/jobs-index.e2e.ts:115), not three distinct admissions with room (:328). Fix: add bounded jittered backoff (for example 4-5 total attempts with 10-80ms jitter) or an equally bounded deterministic serialization for rolled-back lock errors (errno 1213/1205 including nested causes), keep duplicate-key retry bounded, preserve daily cap, atomic admission and returned outcomes; keep JOBS_INDEX_CONCURRENCY, limits, seed, predicates and schema unchanged; red-first server/jobsIndex.test.ts: three consecutive deadlocks then success adds once, exhaustion after final attempt rethrows, existing cases stay green; prove e2e/jobs-index.e2e.ts:328 strictly ({processed:5, added:3, failed:0}) over at least 3 runs. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal change; never weaken the test expectation."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-progress.md",
+      "syncedTo": "D-635",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-progress",
+      "title": "An agent acting for a seeker cannot record a referral milestone (interview, offer, hire): the progress route is session-only and the agent API has no progress route (D-443)",
+      "lane": "agent-act-progress",
+      "branch": "agent/queue/agent-act-progress",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-progress.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-635 CEO review (D-434/D-443): live POST /api/company-referrals/1/progress with {\"status\":\"interview\"} and a well-formed swa_ grant bearer answers 401 Sign in to record private referral progress while POST /api/agent/v1/requests/1/progress answers 404 and GET /api/agent/v1/requests answers 401 This agent key is not valid; referralProgressUpdateStatuses is intro_made/interview/offer/closed (shared/referral.ts:23); the person route is session-only (server/privateReferralRoutes.ts:1862); updateReferralProgress authorizes accepted participants, uses the idempotent progress:<userId>:<status> operation key, later-milestone order and notification (server/db.ts:5381); requestView exposes status but no progress route. Add POST /api/agent/v1/requests/:requestId/progress behind the existing switch and agentGuard, requiring the existing send scope and validating requestId/status/referenceId with the shared helpers, same block check, calling the same updateReferralProgress via a recordProgress dep in server/seekerAgentDeps.ts; 200 { progress: { status, revision, replayed, changed } }, 400 plain messages, 403/409 store refusal with currentState, 503 unavailable, one agent.progress audit event with request id and status only; llms.txt and its pinned test updated; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
     }
   ]
 }
