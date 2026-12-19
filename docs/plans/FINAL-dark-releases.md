@@ -54,4 +54,4 @@ Status: registered by the D-619 CEO review (focus: the D-481 final-version list)
 
 ## Status
 
-- `ADMIN-skippy-release`: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 3c8e — 2026-12-19 — branch `agent/queue/admin-skippy-release`.
+- `ADMIN-skippy-release`: done — df6d4ea4d — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 3c8e — 2026-12-19 — branch `agent/queue/admin-skippy-release` — `SKIPPIE_ADMIN_ENABLED: "true"` in `wrangler.jsonc` vars; red-first config pin + 100 focused tests pass; sandbox proof on isolated MySQL as admin at 1280/390 (real read tools, low-risk card approve/deny, one-use 409, wrong-admin 404, 40-ask cap 429, 48 audit rows, axe clean, 0 overflow) and captures in [docs/qa/admin-skippy.md](../qa/admin-skippy.md) and `design/goal-ui/captures/admin-skippy/release-20261219/`; rollback false or removed; `.env.example` blank; `SKIPPIE_PURCHASE_ENABLED` off. Required CI, landing, live check (signed-out ask 401 instead of 404) and 24 h Sentry watch follow the merge.
