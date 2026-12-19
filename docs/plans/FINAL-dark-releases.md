@@ -5,6 +5,7 @@ Status: registered by the D-619 CEO review (focus: the D-481 final-version list)
 ## Status
 
 - FIRSTVISIT-email-steps-release: done — 1c369fd8a — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 8260 — 2026-12-19 — branch agent/queue/firstvisit-email-steps-release (flipped FIRSTVISIT_EMAIL_STEPS_ENABLED true in wrangler.jsonc; false is the rollback; 6 focused files/96 tests, 1280/390 captures; live Testmail inbox dispatch still unverified)
+- QA-email-steps-inbox: todo — registered by D-706 (live Testmail proof follow-up for FIRSTVISIT-email-steps-release; packet docs/plans/QA-email-steps-inbox.md)
 
 ## Checked and deliberately not registered
 
