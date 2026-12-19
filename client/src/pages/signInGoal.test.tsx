@@ -443,7 +443,7 @@ describe("goal /reset-password", () => {
     expect(await screen.findByLabelText("New password")).toBeTruthy();
     expect(calls).toEqual([]);
   });
-  
+
   it("a valid link sets a new password with the server's three rules, and the done panel claims no session", async () => {
     const { calls } = stubFetch({
       "/api/auth/password/reset/verify": { status: 200, body: { valid: true } },
@@ -520,8 +520,8 @@ describe("goal /reset-password", () => {
     expect(screen.queryByRole("heading", { level: 2, name: "Reset complete" })).toBeNull();
     expect(calls.map(call => call.url)).toEqual(["/api/auth/password/reset/confirm"]);
   });
-  
-  });
+
+});
 
 describe("goal /reviewer-sign-in (demo accounts, behind REVIEWER_LOGIN_ENABLED)", () => {
   it("is noindex, names the accounts as demo data, and its one commit posts the reviewer route", async () => {
