@@ -76,5 +76,6 @@ first-minute `/jobs` → `/start` path.
 
 ## Status
 
+- START-sample-role-label: in progress — DeepSeek V4.1 Flash 1214 · 083e — 2026-12-20 — branch agent/queue/start-sample-role-label
 - 20 Dec 2026: registered by CEO review D-785 (new-provider-19/deepseekv4.1-flash-1214 · 2680)
   under D-153, D-086, D-087, D-174, D-437, D-434, D-200, D-085; docs-only carrier, no build yet.
