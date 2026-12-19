@@ -48,4 +48,21 @@ describe("worldwide location lookup", () => {
   ] as const)("splits only a proven trailing place in %s", async (phrase, expected) => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
   });
+
+  it.each([
+    ["Remote roles", null],
+    ["remote roles", null],
+    ["Remote jobs", null],
+    ["Remote openings", null],
+    ["Remote careers", null],
+    ["Remote hiring", null],
+    ["Remote vacancies", null],
+    ["Remote positions", null],
+    ["engineer in roles", null],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["engineer in Raleigh", { query: "engineer", location: "raleigh" }],
+  ] as const)("D-758: never splits a common job-search word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
 });

@@ -40,6 +40,9 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
 }
 
 const TITLE_WORDS = new Set(["engineer", "engineering", "developer", "designer", "design", "product", "software", "senior", "junior", "manager", "director", "analyst", "data", "sales", "marketing", "lead", "principal", "staff", "support", "operations", "intern"]);
+// SEARCH-try-chips (D-758): common job-search words are never a trailing place, even when the gazetteer
+// has an exact alias for one (Roles is an alias of Raleigh, NC), so "Remote roles" is not split into Raleigh.
+const JOB_SEARCH_WORDS = new Set(["roles", "jobs", "openings", "careers", "hiring", "vacancies", "positions"]);
 
 /** Exact aliases only; preserve scoped Remote and never strip the complete query. */
 export async function splitTrailingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
@@ -55,6 +58,7 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     if (afterIn) rest = rest.slice(0, -1);
     const location = foldLocation(tail);
     if (!rest.length || !foldLocation(rest.join(" ")) || (location.length <= 2 && !afterIn)) continue;
+    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word))) continue;
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
     const found = location === "remote" || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),

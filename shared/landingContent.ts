@@ -248,15 +248,16 @@ export const HOW_IT_WORKS = {
 
 /**
  * SEARCH-dual-bar-chips (D-477 (1)(b)): the `Try:` presets under the dual bar. Each fills the words and
- * the place; an empty place leaves the location field as the seeker left it. `Remote roles` asks for
- * remote work: its place is Remote and its words are "roles". D-176: no availability suffix, no count.
+ * the place; an empty place leaves the location field as the seeker left it. SEARCH-try-chips (D-758):
+ * `Remote roles` opens the real remote-work search (`/jobs?workMode=remote`) from `/explore` and the
+ * landing, and each chip carries the destination the landing opens. D-176: no availability suffix, no count.
  */
 export const SEARCH_TRY_LABEL = "Try:";
 export const SEARCH_TRY_CHIPS = [
-  { label: "Wipro", query: "Wipro", location: "" },
-  { label: "Stripe", query: "Stripe", location: "" },
-  { label: "Engineer in Bengaluru", query: "Engineer", location: "Bengaluru" },
-  { label: "Remote roles", query: "roles", location: "Remote" },
+  { label: "Wipro", query: "Wipro", location: "", href: "/explore?q=Wipro" },
+  { label: "Stripe", query: "Stripe", location: "", href: "/explore?q=Stripe" },
+  { label: "Engineer in Bengaluru", query: "Engineer", location: "Bengaluru", href: "/explore?q=Engineer&location=Bengaluru" },
+  { label: "Remote roles", query: "", location: "", href: "/jobs?workMode=remote" },
 ] as const;
 
 /**
