@@ -273,7 +273,6 @@ function stripOuterParentheses(text: string): string {
 // does not match stays as the board wrote it.
 const LOCATION_COUNTRY_PREFIX = /^[A-Za-z]{2,3}\s*:\s*(.+)$/;
 const LOCATION_NO_PLACE_LABEL = /\b(?:select|all)\s+locations?\b/i;
-const LOCATION_TRAILING_WORD = /\s+(?:HQ|Headquarters|Office)$/i;
 const LOCATION_HIERARCHY_ELLIPSIS = /^[.…]+$/;
 // A single place name such as "Berlin" or "Ontario", never a code, address, region phrase or tag.
 const LOCATION_PLACE_QUALIFIER = /^[A-Z][a-z][A-Za-z'’-]*$/;
@@ -327,8 +326,7 @@ function normalizeLocationSegment(raw: string): string {
   text = dropTrailingParenQualifier(text);
   text = text.replace(TRAILING_IN_OFFICE, "").trim();
   if (!text || WORK_MODE_ONLY_LABEL.test(text)) return "";
-  text = text.replace(LOCATION_TRAILING_WORD, "").trim();
-  return WORK_MODE_ONLY_LABEL.test(text) ? "" : text;
+  return text;
 }
 
 function splitTopLevel(text: string, kind: "list" | "comma"): string[] {
