@@ -19,6 +19,8 @@ import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
+import { splitTrailingLocation } from "./locationSearch";
+import { foldLocation } from "../shared/jobLocation";
 
 export class JobExplorerUnavailableError extends Error {
   constructor() { super("Job search is unavailable right now"); this.name = "JobExplorerUnavailableError"; }
@@ -471,6 +473,16 @@ async function correctedCompanyName(snapshot: JobExplorerSnapshot, q: string): P
   return corrected ? corrected.name : null;
 }
 
+/** D-770/D-514 (BUG-2671): the place as the seeker typed it, falling back to the folded place. */
+function typedSplitPlace(rawQuery: string, folded: string): string {
+  const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
+  for (let size = Math.min(5, tokens.length - 1); size >= 1; size -= 1) {
+    const tail = tokens.slice(-size).join(" ");
+    if (foldLocation(tail) === folded) return tail;
+  }
+  return folded;
+}
+
 /** One results read in the caller's snapshot: aggregates (cached 60 s) and the fresh page. */
 async function readJobResults(
   snapshot: JobExplorerSnapshot,
@@ -478,7 +490,7 @@ async function readJobResults(
   now: Date,
   places: JobPlaceResolver,
   facetCache: Map<string, CachedFacets>,
-  split: { splitQuery?: string; splitWorkMode?: "remote" } = {},
+  split: { splitQuery?: string; splitWorkMode?: "remote"; splitLocation?: string } = {},
 ): Promise<JobsResultsResponse> {
   const cacheKey = facetCacheKey(query);
   const cached = facetCache.get(cacheKey);
@@ -612,6 +624,7 @@ async function readJobResults(
     ...(aggregates.locationTotal === undefined ? {} : { locationTotal: aggregates.locationTotal }),
     ...(aggregates.updatedAt === undefined ? {} : { updatedAt: aggregates.updatedAt }),
     ...(split.splitQuery === undefined ? {} : { splitQuery: split.splitQuery, splitWorkMode: split.splitWorkMode }),
+    ...(split.splitLocation === undefined ? {} : { splitLocation: split.splitLocation }),
     facets: aggregates.facets, nextOffset,
   });
   if (!cachedFresh) {
@@ -633,13 +646,30 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       const parsed = jobsResultsQuerySchema.parse(input);
       // D-772: a leading "remote" is the Remote work mode, not a required title word.
       const split = splitLeadingRemoteQuery(parsed);
-      const query = split.query;
+      let query = split.query;
+      let splitValues: { splitQuery?: string; splitWorkMode?: "remote"; splitLocation?: string } = split;
+      // D-770/D-514 (BUG-2671): a trailing place in the words splits when no place was chosen; the
+      // connection's country default (locDefault=1) is not a chosen place, so an inline place wins.
+      let placeCandidate: { query: string; location: string } | null = null;
+      if (query.q && !query.loc && (!query.location || query.locDefault === "1")) {
+        try { placeCandidate = await splitTrailingLocation(query.q); } catch { placeCandidate = null; }
+      }
       const now = (options.now ?? (() => new Date()))();
       const database = await (options.database ?? productionDatabase)();
       if (!database) throw new JobExplorerUnavailableError();
       const places = await (options.places ?? loadJobPlaceResolver)();
       return database.readSnapshot(async snapshot => {
-        const response = await readJobResults(snapshot, query, now, places, facetCache, split);
+        if (placeCandidate) {
+          // A company whose own name is the whole query ("Acme London") stays whole, never split (D-770).
+          const whole = rows(z.strictObject({ id: z.number() }), await snapshot.execute(sql
+            `SELECT c.id AS id FROM companies c WHERE c.status = 'listed' AND LOWER(TRIM(c.name)) = ${query.q.trim().toLowerCase().replace(/\s+/g, " ")} LIMIT 1`));
+          if (whole.length === 0) {
+            const place = typedSplitPlace(query.q, placeCandidate.location);
+            query = jobsResultsQuerySchema.parse({ ...query, q: placeCandidate.query, location: place });
+            splitValues = { ...splitValues, splitQuery: placeCandidate.query, splitLocation: place };
+          }
+        }
+        const response = await readJobResults(snapshot, query, now, places, facetCache, splitValues);
         // D-773: only a query that names no company and no job title, finds no jobs and did not ask for
         // the typed words exactly is a typo candidate; a clear correction re-runs the search as that company.
         if (response.total > 0 || query.exact === "1" || !query.q.trim() || queryHasJobTitleWords(query.q)) return response;
@@ -649,7 +679,8 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         const correctedResponse = await readJobResults(snapshot, correctedQuery, now, places, facetCache);
         return jobsResultsResponseSchema.parse({
           ...correctedResponse,
-          ...(split.splitQuery === undefined ? {} : { splitQuery: split.splitQuery, splitWorkMode: split.splitWorkMode }),
+          ...(splitValues.splitQuery === undefined ? {} : { splitQuery: splitValues.splitQuery, splitWorkMode: splitValues.splitWorkMode }),
+          ...(splitValues.splitLocation === undefined ? {} : { splitLocation: splitValues.splitLocation }),
           correctedQuery: corrected,
         });
 

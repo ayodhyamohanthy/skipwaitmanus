@@ -83,12 +83,18 @@ export default function JobsResultsPage() {
   // the filter, so the page shows the Work mode filter and the URL ?q=data+analyst&workMode=remote.
   const splitQuery = first?.splitQuery;
   const splitWorkMode = first?.splitWorkMode;
+  const splitLocation = first?.splitLocation;
+  // D-772/D-770: a leading "remote" is the Work mode filter; an inline place is the Location filter;
+  // the box shows the split words and the address carries ?q=data+analyst&workMode=remote or ?q=Engineer&location=Bengaluru.
   useEffect(() => {
-    if (!splitQuery || splitWorkMode !== "remote") return;
-    if (nav.filters.q === splitQuery && nav.filters.workMode === "remote" && nav.filters.location === undefined) return;
-    try { nav.filter({ ...nav.filters, q: splitQuery, workMode: "remote", location: undefined }, true, 1); }
+    if (!splitQuery || (!splitLocation && splitWorkMode !== "remote")) return;
+    const nextWorkMode = splitLocation ? (splitWorkMode === "remote" ? "remote" as const : nav.filters.workMode) : "remote" as const;
+    const nextLocation = splitLocation ?? undefined;
+    if (nav.filters.q === splitQuery && nav.filters.workMode === nextWorkMode && nav.filters.location === nextLocation) return;
+    if (splitLocation) locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, q: splitQuery, workMode: nextWorkMode, location: nextLocation }, true, 1); }
     catch { /* the split answer still shows the jobs */ }
-  }, [splitQuery, splitWorkMode, nav]);
+  }, [splitQuery, splitWorkMode, splitLocation, nav]);
   // D-755/D-452 (8): the list's newest catalog source fetch time; nothing when the API gives no time.
   const updatedLabel = first?.updatedAt ? searchListUpdatedLabel(first.updatedAt) : null;
   const pagination = first ? jobsResultsPagination(nav.page, first.total) : null;

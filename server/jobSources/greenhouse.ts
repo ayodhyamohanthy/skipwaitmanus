@@ -278,6 +278,12 @@ const LOCATION_EXACT_LABELS: Readonly<Record<string, string>> = {
   "il & new york": "New York",
 };
 
+/** The exact-label map for a whole segment, comma part or grouped part; null when it is not one. */
+function exactLocationLabel(text: string): string | null {
+  const key = text.trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(LOCATION_EXACT_LABELS, key) ? LOCATION_EXACT_LABELS[key]! : null;
+}
+
 // JOBS-1930-location-leftovers (D-769): Ashby boards write "<office>-<CC>-<city>[-<site>]",
 // "<CC>-<city>[-<site>]", "<CC>-<state>-<city>" and "<city>-<office/building/site>". The city is
 // the place; the office, building, site and code segments are not.
@@ -463,8 +469,8 @@ function normalizeLocationSegment(raw: string): string {
   let text = raw.trim();
   if (!text || LOCATION_NO_PLACE_LABEL.test(text)) return "";
   // JOBS-1930-location-leftovers (D-769): metro, region, typo and company/placeholder labels.
-  const exact = LOCATION_EXACT_LABELS[text.toLowerCase()];
-  if (exact !== undefined) return exact;
+  const exact = exactLocationLabel(text);
+  if (exact !== null) return exact;
   // JOBS-1930-location-in-office (D-632): a trailing "- In Office"/"In-Office" phrase is a work mode,
   // not a place; a label that is only a work-mode word is dropped.
   text = text.replace(TRAILING_IN_OFFICE, "").trim();
@@ -509,6 +515,9 @@ function normalizeLocationSegment(raw: string): string {
     const usBeforeForeignCity = /^us$/i.test(dashWord) && restCity !== undefined && !restCity.countries.includes("us");
     if (!usBeforeForeignCity) text = dashRest;
   }
+  // JOBS-1930-location-leftovers (D-769): a dash prefix can leave an exact label ("US - National", "US-REM").
+  const afterDash = exactLocationLabel(text);
+  if (afterDash !== null) return afterDash;
   // JOBS-1930-location-leftovers (D-769): Ashby office, building, site and code segments around a city.
   return normalizeAshbyDashLabel(text);
 }
@@ -696,6 +705,8 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     const commaParts = splitTopLevel(segment, "comma")
       .map(stripOfficeSuffix)
       .map(dropTrailingParenQualifier)
+      // JOBS-1930-location-leftovers (D-769): a comma part can be an exact label ("Toro", "IL & New York").
+      .map(part => exactLocationLabel(part) ?? part)
       .map(mapCountryAbbreviation)
       .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part));
     // JOBS-1930-location-country-region (D-743): normalize each comma part to the whole places it names.
@@ -749,6 +760,8 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     .filter(Boolean)
     .map(part => part.replace(TRAILING_IN_OFFICE, "").trim())
     .map(stripOfficeSuffix)
+    // JOBS-1930-location-leftovers (D-769): a grouped part can be an exact label ("Berlin, Sweden").
+    .map(part => exactLocationLabel(part) ?? part)
     .map(mapCountryAbbreviation)
     .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part))
     .map(canonicalOfficeLocation);

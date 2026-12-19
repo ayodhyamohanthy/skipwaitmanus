@@ -409,3 +409,14 @@ describe("splitLeadingRemote (SEARCH-remote-prefix-query, D-772)", () => {
     expect(defaulted.query).not.toHaveProperty("locDefault");
   });
 });
+
+describe("D-770 inline place split", () => {
+  it("accepts an optional splitLocation and stays strict", () => {
+    const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };
+    expect(jobsResultsResponseSchema.parse({ ...base, splitQuery: "Engineer", splitLocation: "Bengaluru" }))
+      .toMatchObject({ splitQuery: "Engineer", splitLocation: "Bengaluru" });
+    expect(jobsResultsResponseSchema.parse(base).splitLocation).toBeUndefined();
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitLocation: "" }).success).toBe(false);
+    expect(jobsResultsQuerySchema.parse({ q: "Engineer in Bengaluru", locDefault: "1" }).locDefault).toBe("1");
+  });
+});
