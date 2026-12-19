@@ -26924,6 +26924,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-624 CEO review (D-018, D-174, D-064, D-153, D-434, D-085): server/flowBaseline.ts:79-97 accumulates waitingByDomain after `if (!bucket) continue;` (line 86), so a pending unassigned request created before the 28-day window is skipped before it can count as waiting demand; buildFlowBaseline on a fixture with a 40-day-old pending unassigned request at old.example and a 2-day-old one at new.example returns demand only for new.example. The same waitingByDomain feeds coverage.waitingAsks (line 167) and demand (line 171), so both understate demand and oldestWaitingDays. The panel labels the table Waiting demand by company — Where seekers are waiting and for how long — choose a corridor from this, never from a guess (GoalFlowBaselinePanel.tsx:83-84) and D-064 makes it the founder corridor list; D-174 removed expiry so a waiting request stays open indefinitely; the test comment at server/flowBaseline.test.ts:65-67 says the Sep 18 pending ask still shows up in waiting demand but the code drops it. Move the waiting-demand block before the bucket continue so every pending unassigned request counts regardless of creation week; keep weekly buckets, uncovered, referredWithin7DaysPct, decision latency and every other metric windowed. Red-first server/flowBaseline.test.ts: 40-day-old pending unassigned request appears in demand with oldestWaitingDays 40 and in coverage.waitingAsks; a company with an old and a recent waiting ask counts both and reports the old age; out-of-window non-waiting asks stay out of weekly buckets and uncovered; existing tests stay green. No schema, migration, API shape, panel copy, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-places.md",
+      "syncedTo": "D-625",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-places",
+      "title": "Location filter still shows 96 non-place labels covering 1,790 jobs (Ontario, Canada (DNU), US > Arizona > Phoenix, UK: London, San Francisco (HQ), US: Select locations): normalize them in the shared parser (issue #1930)",
+      "lane": "jobs-1930-location-places",
+      "branch": "agent/queue/jobs-1930-location-places",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/JOBS-1930-location-places.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-625 CEO review (issue #1930, D-583, D-594, D-595): live GET /api/jobs/results (36,702 jobs) facets.locations has 2,193 labels, 96 of them non-place labels covering 1,790 jobs: Ontario, Canada (DNU) 666; US > Arizona > Phoenix 164; UK: London 120; San Francisco (HQ) 82; (North America) 57; South Korea > Hwaseong 43; Cardiff, London (UK) 32; US > Oregon > Hillsboro 28; US: Select locations 28; CAN: Vancouver (333 Seymour St) 25; Taiwan > Hsinchu 25; US > Texas >… 25; New York (NY) 23; Japan > Tokyo (Tama-shi) 22; AU: Melbourne: (260 Burwood Rd) 21; Bangalore (EcoWorld) 17; Netherlands > Almere 16. parseGreenhouseLocation keeps them as-is. Normalize: strip a leading country-code prefix (AU:, CAN:, UK:, US:, NZ:) before a place; strip a trailing parenthesised office/address/region qualifier ((HQ), (DNU), (260 Burwood Rd), (West Coast/PT), (US), (NY), (EcoWorld), (Tama-shi)) while keeping a parenthesised place qualifier that is the place itself (Germany (Berlin)); treat a > hierarchy as its place (US > Arizona > Phoenix -> Phoenix); drop labels that name no place (Select locations, All locations); keep every current fixture unchanged and the place matching/filters/API shape unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets before issue #1930 closes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
     }
   ]
 }
