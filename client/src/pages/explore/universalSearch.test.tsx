@@ -204,6 +204,16 @@ describe("UniversalSearchResults", () => {
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
   });
 
+  it("D-755/D-452 (8): shows when the job list was last updated and nothing when the answer has no time", () => {
+    const updatedAt = new Date(Date.now() - 12 * 60_000).toISOString();
+    const { unmount } = renderResults(<UniversalSearchResults state={ready({ jobs: [job()], updatedAt })} onOpenJobLink={vi.fn()} />);
+    const time = screen.getByText("Updated 12 min ago").closest("time");
+    expect(time?.getAttribute("datetime")).toBe(updatedAt);
+    unmount();
+    renderResults(<UniversalSearchResults state={ready({ jobs: [job()] })} onOpenJobLink={vi.fn()} />);
+    expect(screen.queryByText(/Updated /)).toBeNull();
+  });
+
   it("WALL-job-marker (D-568): shows the plain sentence for a job with a live post and opens that post's ask link", async () => {
     const onOpenJobLink = vi.fn();
     const hit = job();
@@ -286,6 +296,22 @@ describe("UniversalSearchResults", () => {
     expect(notice.textContent).not.toContain("No matching jobs in India right now");
     expect(screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"))).toBe("507 in India · 11,565 across all locations");
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=India&offset=550");
+  });
+
+  it("D-755/D-452 (8): the paged /explore list shows the updatedAt from /api/jobs/results", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const updatedAt = new Date(Date.now() - 12 * 60_000).toISOString();
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 120, nextOffset: 50, updatedAt });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "London" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    const time = (await screen.findByText("Updated 12 min ago")).closest("time");
+    expect(time?.getAttribute("datetime")).toBe(updatedAt);
   });
 
   it("says a request goes to the company's employees as they join when it has none (D-439)", () => {

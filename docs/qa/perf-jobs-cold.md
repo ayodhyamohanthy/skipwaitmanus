@@ -18,11 +18,16 @@
 - `pnpm check`, design-token audit, migration lint, deploy triggers, `pnpm build` and scope-check pass.
 - Full `pnpm test`: recorded in the PR; only the known macOS script-harness flakes and parallel flakes that pass alone remain.
 
-## Live readback (after deploy)
+## Live readback (after deploy, web/API `e6587d164`, 19 Dec 2026)
 
-Pending the merge and the Pages deploy. To verify signed out at 390 and 1280:
+- **Edge cache (verified):** `GET https://skipwait.me/api/jobs/results` answered `x-edge-cache: miss` on the first read and `x-edge-cache: hit` on the next; `?offset=0` answered `hit`; `?location=India`, `?offset=50` and `?q=engineer` carried no `x-edge-cache` header. The first merge (#3620) put the cache in the Pages Function, which `wrangler.jsonc`'s `skipwait.me/api/*` Worker route bypasses; the follow-up (#3625) moved it into `shared/edgeJobsCache.ts` used by `src/worker.ts`.
+- **Company page (finding, not met):** signed out at 390 and 1280, `/explore/stripe` still made two `/api/companies/stripe/jobs` requests: `/api/companies/stripe/jobs` at 7,247 ms (390) / 5,547 ms (1280), then `?location=Bengaluru%2C+Karnataka%2C+India` at 8,334 ms / 6,119 ms. `/api/locations/default` settled first (5,244 ms / 4,930 ms), so the first fetch now waits for the default, but the facet-based busiest-place selection still needs the first page's facets and refetches. First row 5,265 ms (390) / 4,931 ms (1280); LCP 2,648 ms / 2,716 ms. The acceptance "fetches its jobs once after the location default" is not met; #3585 cannot close on this pass.
+- **Notification badge:** signed out the bell is not rendered and no `/api/notifications` request is made; the signed-in Live QA run covers the after-first-paint badge read, and the unit tests pin the 1.2 s fallback and the effect dependency.
+- The readback script and results are in `design/goal-ui/captures/perf-jobs-cold/live-readback.mjs` and `live-readback.json`.
 
-- `GET https://skipwait.me/api/jobs/results` (default first page) carries `x-edge-cache: hit | stale | miss`; `GET /api/jobs/results?location=India` and `GET /api/jobs/results?offset=50` do not.
-- `/explore/stripe` makes one `/api/companies/stripe/jobs` request after the location default settles, not two.
-- The notification badge read follows first paint while the job list loads.
-- Record the after timings and the QA filer's closure of #3585 and #3586 on the matching live pass (D-409).
+## D-753 one-request company page fix (19 Dec 2026)
+
+- **Server:** `GET /api/companies/:slug/jobs` accepts an optional `preferLocation` query param. When no explicit `location` is given, it picks the busiest matching facet place with the shared `jobMatchesLocation` matcher (the same rule the client used), filters the jobs by that place with the existing place resolver, and returns `preferredLocation: { place, others }` in the same response. An explicit `location` wins and omits `preferredLocation`; no match returns `{ place: null, others: 0 }` and every job.
+- **Client:** `useCompanyJobs` sends `preferLocation` on the first request (keyed) and `CompanyJobs` shows the applied place in the Location select, the same "Showing jobs in …" note and "Show all locations" without a second fetch; "Show all locations" or changing the location clears the preference and fetches the unfiltered list.
+- **Tests:** `server/jobCatalogRoutes.test.ts` (4 new `preferLocation` cases), `shared/jobCatalog.test.ts` (schema), `client/src/pages/explore/companyJobs.test.tsx` (D-441 tests updated to the one-request server response), `client/src/pages/explore/companyJobsGate.test.tsx` (`preferLocation` key) — 4 files / 74 tests pass; 8 owned/related files / 184 tests pass; `pnpm check` passes.
+- **Live readback:** pending the deploy of this commit; the previous readback (two requests) is above.
