@@ -656,6 +656,55 @@ describe("SEARCH-company-careers-query (D-765): a company name plus careers or j
   });
 });
 
+describe("SEARCH-role-at-company (D-790): engineer at stripe searches engineer + stripe", () => {
+  const companies = [acme, stripe, google, neutrinos];
+  const catalog = [
+    job({ id: 501, title: "Payments Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" }),
+    job({ id: 502, title: "Data Analyst", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" }),
+    job({ id: 503, title: "Product Designer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" }),
+    job({ id: 504, title: "Software Engineer", companyId: google.id, companySlug: "google", companyName: "Google" }),
+    job({ id: 505, title: "Operations Manager", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+  ];
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({
+    loadDirectory: async () => ({ companies, presentIds: new Set<number>() }),
+    searchJobs: async () => catalog,
+    ...over,
+  });
+
+  it.each([
+    ["engineer at stripe", 501],
+    ["designer at stripe", 503],
+  ] as const)("%j finds the company's matching role jobs", async (query, firstJobId) => {
+    const result = await runUniversalSearch(query, searchDeps());
+    expect(result.kind).toBe("job-title");
+    expect(result.jobs[0]?.id).toBe(firstJobId);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("matches the same jobs as the query without at and never matches at inside another word", async () => {
+    const withAt = await runUniversalSearch("engineer at stripe", searchDeps());
+    const plain = await runUniversalSearch("engineer stripe", searchDeps());
+    expect(withAt.jobs.map(hit => hit.id)).toEqual(plain.jobs.map(hit => hit.id));
+    expect(withAt.jobs.map(hit => hit.id)).toContain(501);
+    expect(withAt.jobs.map(hit => hit.id)).not.toContain(502);
+  });
+
+  it("keeps jobs at stripe as the company search (D-765) and a query without at unchanged", async () => {
+    const jobsAt = await runUniversalSearch("jobs at stripe", searchDeps());
+    expect(jobsAt.kind).toBe("company-name");
+    expect(jobsAt.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    const plain = await runUniversalSearch("engineer stripe", searchDeps());
+    expect(plain.kind).toBe("job-title");
+    expect(plain.jobs[0]?.id).toBe(501);
+  });
+
+  it("ranks a title that literally contains the phrase first", async () => {
+    const literal = job({ id: 506, title: "Engineer at Stripe", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+    const result = await runUniversalSearch("engineer at stripe", searchDeps({ searchJobs: async () => [literal, ...catalog] }));
+    expect(result.jobs[0]?.id).toBe(506);
+  });
+});
+
 describe("SEARCH-remote-prefix-query (D-772): a leading remote is the place Remote", () => {
   const remoteJob = job({ id: 401, title: "Data Analyst", locations: ["Remote"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
   const localJob = job({ id: 402, title: "Data Analyst", locations: ["Bengaluru"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });

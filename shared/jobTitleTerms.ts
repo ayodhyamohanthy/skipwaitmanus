@@ -149,6 +149,34 @@ export function queryHasTechnicalSkill(rawQuery: string): boolean {
   return tokenizeJobTitleWords(rawQuery).some(isTechnicalSkillTerm);
 }
 
+/**
+ * SEARCH-role-at-company (D-790): "engineer at stripe", "software engineer at google" — a standalone
+ * connector "at" between a role word and a company name is a separator, not a required term. Only a
+ * whitespace-separated "at" token is removed, only when a role word sits before it and a word after it;
+ * "AT&T" stays one token, "jobs at stripe"/"careers at stripe" (no role word) and every query without
+ * "at" are unchanged.
+ */
+export function stripRoleAtConnector(rawQuery: string): string {
+  const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 3) return rawQuery;
+  if (!tokens.some(token => token.toLowerCase() === "at")) return rawQuery;
+  const kept: string[] = [];
+  let removed = false;
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index]!;
+    if (token.toLowerCase() === "at" && index > 0 && index < tokens.length - 1) {
+      const before = tokens.slice(0, index).filter(word => word.toLowerCase() !== "at");
+      const after = tokens.slice(index + 1).filter(word => word.toLowerCase() !== "at");
+      if (before.length > 0 && after.length > 0 && queryHasJobTitleWords(before.join(" "))) {
+        removed = true;
+        continue;
+      }
+    }
+    kept.push(token);
+  }
+  return removed ? kept.join(" ") : rawQuery;
+}
+
 /** The query with its reviewed technical-skill spellings removed, leaving any company words typed beside them. */
 export function stripTechnicalSkillTerms(rawQuery: string): string {
   return foldTitleLetters(rawQuery).replace(TECHNICAL_SKILL_RAW_PATTERN, " ").replace(/\s+/g, " ").trim();
@@ -276,7 +304,7 @@ export type JobTitleTermGroup = { typed: string[]; alternatives: string[] };
  * - "sde 2" -> [["sde", "software development engineer", "software engineer"], ["2", "ii"]]
  */
 export function buildJobTitleTermGroups(rawQuery: string): string[][] {
-  const words = foldCompoundsToCanonical(tokenizeJobTitleWords(rawQuery));
+  const words = foldCompoundsToCanonical(tokenizeJobTitleWords(stripRoleAtConnector(rawQuery)));
   if (words.length === 0) return [];
 
   const groups: string[][] = [];
@@ -314,7 +342,7 @@ export function buildPhraseCollapsedGroups(rawQuery: string): string[][] | null 
 
 /** buildPhraseCollapsedGroups with the typed words of each group kept beside its alternatives. */
 function collapsedPlan(rawQuery: string): JobTitleTermGroup[] | null {
-  const words = foldCompoundsToCanonical(tokenizeJobTitleWords(rawQuery));
+  const words = foldCompoundsToCanonical(tokenizeJobTitleWords(stripRoleAtConnector(rawQuery)));
   if (words.length < 2) return null;
 
   const allPhrases: Array<{ tokens: string[]; group: readonly string[] }> = [];
@@ -371,9 +399,10 @@ function collapsedPlan(rawQuery: string): JobTitleTermGroup[] | null {
  * listed multi-word term ("product manager"), that term as one group. A title matches when any reading does.
  */
 export function buildJobTitleTermPlans(rawQuery: string): JobTitleTermGroup[][] {
-  const words = canonicalTokensOf(rawQuery);
-  const byWord = buildJobTitleTermGroups(rawQuery).map((alternatives, index) => ({ typed: [words[index] ?? ""], alternatives }));
-  const collapsed = collapsedPlan(rawQuery);
+  const query = stripRoleAtConnector(rawQuery);
+  const words = canonicalTokensOf(query);
+  const byWord = buildJobTitleTermGroups(query).map((alternatives, index) => ({ typed: [words[index] ?? ""], alternatives }));
+  const collapsed = collapsedPlan(query);
   return [...(byWord.length > 0 ? [byWord] : []), ...(collapsed ? [collapsed] : [])];
 }
 
@@ -456,11 +485,15 @@ export function rankJobTitleWithSynonyms(
   const titleCompact = title.trim().toLowerCase().replace(/\s+/g, " ");
   if (titleCompact === rawCompact) return 0;
   // The phrase counts where it starts a word, never inside one: "pm" is not in "Development".
-  const typedWords = tokenizeJobTitleWords(rawQuery);
-  const phraseEndsAtWordEnd = typedWords.length > 0 && endsAtWordEnd([typedWords[typedWords.length - 1]!]);
+  const rawTypedWords = tokenizeJobTitleWords(rawQuery);
+  const phraseEndsAtWordEnd = rawTypedWords.length > 0 && endsAtWordEnd([rawTypedWords[rawTypedWords.length - 1]!]);
   const phraseAt = phraseIndex(titleCompact, rawCompact, phraseEndsAtWordEnd);
   if (phraseAt === 0) return 1;
   if (phraseAt > 0) return 2;
+  // SEARCH-role-at-company (D-790): the connector "at" between a role and a company is a separator for
+  // the term reading; the whole-query phrase above still ranks first when a title literally says it.
+  const termQuery = stripRoleAtConnector(rawQuery);
+  const typedWords = tokenizeJobTitleWords(termQuery);
   // A stem word's longer reviewed synonym reads as the same phrase ("dev" → "Developer" / "DevOps",
   // "product design" → "Product Designer"), while "dev" no longer matches "Development" or "Device".
   for (const variant of phraseAliasVariants(typedWords)) {
@@ -469,7 +502,7 @@ export function rankJobTitleWithSynonyms(
     if (aliasAt > 0) return 2;
   }
 
-  const normQueryWords = canonicalTokensOf(rawQuery);
+  const normQueryWords = canonicalTokensOf(termQuery);
   const normTitleWords = canonicalTokensOf(title);
   const canonicalQuery = normQueryWords.join(" ");
   const canonicalTitle = normTitleWords.join(" ");
@@ -504,7 +537,7 @@ export function rankJobTitleWithSynonyms(
   };
 
   if (canonicalTitle) {
-    for (const plan of buildJobTitleTermPlans(rawQuery)) {
+    for (const plan of buildJobTitleTermPlans(termQuery)) {
       const rank = matchGroups(plan);
       if (rank !== undefined) return rank;
     }

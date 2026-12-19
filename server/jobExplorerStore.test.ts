@@ -1075,6 +1075,52 @@ describe("JOBS-company-careers-query (D-771): a company name plus careers or job
   });
 });
 
+describe("SEARCH-role-at-company (D-790): engineer at stripe searches engineer + stripe", () => {
+  it.each([
+    ["engineer at stripe", "%stripe%", "%engineer%"],
+    ["designer at stripe", "%stripe%", "%designer%"],
+    ["engineer at openai", "%openai%", "%engineer%"],
+  ] as const)("%j drops the connector at from the company words and title terms", async (typed, companyPattern, titlePattern) => {
+    const test = companySearchFixture();
+    await test.store.results(query({ q: typed }));
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const summary = statements[0]!;
+    expect(summary.params).toContain(companyPattern);
+    expect(summary.params).toContain(titlePattern);
+    expect(summary.params.some(param => typeof param === "string" && param.toLowerCase() === "%at%")).toBe(false);
+    const page = statements[statements.length - 1]!;
+    expect(page.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC");
+    expect(page.params).toContain(companyPattern);
+  });
+
+  it("keeps the whole-query match first and the query without at unchanged", async () => {
+    const withAt = companySearchFixture();
+    await withAt.store.results(query({ q: "engineer at stripe" }));
+    const plain = companySearchFixture();
+    await plain.store.results(query({ q: "engineer stripe" }));
+    const withAtSummary = render(withAt.execute.mock.calls[0]![0] as SQL);
+    const plainSummary = render(plain.execute.mock.calls[0]![0] as SQL);
+    // The raw phrase still appears in the LIKE fallback, and the stripped terms match the same rows.
+    const mentionsStripe = (params: readonly unknown[]) => params.some(param => typeof param === "string" && param.toLowerCase().includes("stripe"));
+    expect(withAtSummary.params).toContain("%engineer at stripe%");
+    expect(mentionsStripe(withAtSummary.params)).toBe(true);
+    expect(mentionsStripe(plainSummary.params)).toBe(true);
+    expect(withAtSummary.params.some(param => typeof param === "string" && param.toLowerCase() === "%at%")).toBe(false);
+  });
+
+  it("never strips at from a company name or a query with no role word", async () => {
+    const atAndT = companySearchFixture();
+    await atAndT.store.results(query({ q: "engineer at AT&T" }));
+    const atAndTSummary = render(atAndT.execute.mock.calls[0]![0] as SQL);
+    expect(atAndTSummary.params).toContain("%at%");
+    expect(atAndTSummary.params).toContain("%t%");
+    // "jobs at stripe" keeps D-765's company-search-word path (no job-title word, so it resolves the company).
+    const jobsAt = companySearchFixture({ checks: [[], ["Stripe"]] });
+    await jobsAt.store.results(query({ q: "jobs at stripe" }));
+    expect(jobsAt.execute).toHaveBeenCalledTimes(8);
+  });
+});
+
 describe("SEARCH-remote-prefix-query (D-772): a leading remote becomes the Remote work mode", () => {
   const remoteFacets = () => {
     const facets = DEFAULT_FACETS();

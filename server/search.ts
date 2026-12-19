@@ -15,7 +15,7 @@ import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
-import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
 import { isRemoteJobsQuery, splitLeadingRemote, stripJobSearchWord } from "../shared/jobsResults";
 import { splitTrailingLocation } from "./locationSearch";
@@ -1048,7 +1048,9 @@ export function searchRankSql(
   ownCompanyIds: readonly number[] = [],
 ): SQL {
   const rawCompact = query.trim().toLowerCase().replace(/\s+/g, " ");
-  const typedWords = tokenizeJobTitleWords(query);
+  // SEARCH-role-at-company (D-790): the connector "at" is a separator for the term reading; the raw phrase
+  // above still ranks first when a title literally says it.
+  const typedWords = tokenizeJobTitleWords(stripRoleAtConnector(query));
   // The ranking's canonical query folds compounds ("front end" → "frontend"); the term groups' first
   // alternative is that folded word, so the phrase reads "Frontend" and "Front End" alike.
   const canonicalWords = buildJobTitleTermGroups(query).map(group => group[0]).filter((word): word is string => Boolean(word));
