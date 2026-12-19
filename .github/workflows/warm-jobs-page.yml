@@ -4,16 +4,20 @@ name: Warm the jobs first page
 # everyone after the first visitor in a region; it cannot help the first one, who pays the container
 # start (5 to 7 s from Indian probes on 19 Dec 2026, 3.02 s from this vantage).
 #
-# This keeps the container warm and keeps this runner's colo entry fresh by asking for the URL a
-# visitor opens and then for the API leg that page itself asks for. It cannot warm another region's
-# colo, and the run summary says what it actually measured rather than implying it did.
+# MANUAL ONLY, deliberately. This started as a 12-minute schedule and produced zero runs in 38 minutes.
+# Measured on 19 Dec 2026, GitHub is dropping almost every scheduled run in this repository:
+# api-health-watch (`*/5`, 288 a day expected) ran 3 times, drift-watch (`*/15`) ran 3 times, and
+# deploy-watchdog ran 3 times. A schedule that fires three times a day warms nothing and only looks
+# like a fix, so the schedule is removed and the workflow stays as a dispatchable measurement.
 #
-# Kill condition: if a day of runs shows no measurable effect on first-visitor timings, delete this
-# workflow rather than leave a job that only looks like a fix.
+# Keeping the container warm from Cloudflare Cron Triggers was considered and rejected on cost:
+# Cloudflare Containers bill for every 10 ms a container is running, charges start when a request
+# reaches it, the free plan has no Containers allowance, and the included monthly usage on the $5
+# Workers Paid plan is 25 GiB-hours of memory. An always-warm basic instance is roughly 730
+# GiB-hours a month, which is paid usage. The free fix is a snapshot of the default first page in KV
+# or D1 so the first visitor never waits on the container, not a warmer.
 
 on:
-  schedule:
-    - cron: "*/12 * * * *"
   workflow_dispatch:
 
 permissions:
