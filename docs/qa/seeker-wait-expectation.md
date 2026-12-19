@@ -2,12 +2,16 @@
 
 Status: release on the release branch, ready to land — `Claude Code · ec9f` — 2026-12-19 —
 branch `agent/queue/seeker-wait-expectation-release-20261218`, merged current `origin/main`
-(`44069501f`, after the build-ahead of `DeepSeek V4.1 Flash 1214 · 9cec`);
+`4809b0697` (after the build-ahead of `DeepSeek V4.1 Flash 1214 · 9cec`;
+`D-622` replaces the earlier `D-616` number, D-621);
 `COMPANY_RESPONSE_TIME_ENABLED = true` in `shared/companyResponseTime.ts` (setting it
 `false` is the one-line rollback: both routes answer 404 before identity or storage work and the
 client makes no optional read and renders nothing). The takeover updated the two stale switch
 pins outside this row's `owns` to expect the release (Claude Code full edit rights, D-359) in
-`f214d7315`. The flip is **not landed** yet (live verification follows landing).
+`f214d7315`, and isolated four older composer suites from the optional read by mocking the
+shared switch off like the existing SEO rollback mocks (`67726a79d`: ask.reasonsCoach,
+ask.costQuote, jobAsk, askDrawer.refundCollapse). The flip is **not landed** yet (live
+verification follows landing).
 Packet: [SEEKER-wait-expectation](../plans/SEEKER-wait-expectation.md) §9.
 
 ## Human and 10/10 precheck
