@@ -90,4 +90,4 @@ changes, and no data is written.
 
 ## Status
 
-- ADMIN-flow-no-transition-window: todo — registered by CEO review (D-727), 2026-12-19.
+- ADMIN-flow-no-transition-window: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 43f2 — 2026-12-19 — branch agent/queue/admin-flow-no-transition-window
