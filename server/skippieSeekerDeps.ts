@@ -47,13 +47,13 @@ function stripRawTextBlocks(html: string): string {
     });
     if (!tag) { out += "<"; cursor = open + 1; continue; }
     const openEnd = html.indexOf(">", open + 1);
-    if (openEnd < 0) { out += html.slice(open); break; }
+    if (openEnd < 0) { out += " "; break; }
     const closePattern = new RegExp(`</${tag}(?=[\\s/>])`, "gi");
     closePattern.lastIndex = openEnd + 1;
     const close = closePattern.exec(html);
-    if (!close) { out += " "; cursor = openEnd + 1; continue; }
+    if (!close) { out += " "; break; }
     const closeEnd = html.indexOf(">", close.index);
-    if (closeEnd < 0) { out += " "; cursor = openEnd + 1; continue; }
+    if (closeEnd < 0) { out += " "; break; }
     cursor = closeEnd + 1;
     out += " ";
   }
@@ -65,7 +65,7 @@ function htmlToText(html: string): string {
     .replace(/<\/(p|div|li|h[1-6]|br|tr|section|article)>/gi, "\n")
     .replace(/<li[\s>]/gi, "\n- ")
     .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/&nbsp;/gi, " ").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&amp;/gi, "&")
     .replace(/[ \t]+/g, " ")
     .replace(/\n\s+/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
