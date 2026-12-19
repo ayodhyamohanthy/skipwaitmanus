@@ -29310,7 +29310,7 @@
       "syncedTo": "D-781",
       "lane": "ask-unresolved-link-company",
       "branch": "agent/queue/ask-unresolved-link-company",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "client/src/pages/explore/findModel.ts",
