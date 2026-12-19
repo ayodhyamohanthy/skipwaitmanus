@@ -19764,7 +19764,10 @@
         "client/src/components/admin/GroupPlanReview.test.tsx",
         "client/src/pages/goal/admin-money/GoalAdminPayments.tsx",
         "client/src/pages/goal/admin-money/adminMoney.goal.test.tsx",
-        "docs/plans/GROUP-plan-split.md"
+        "docs/plans/GROUP-plan-split.md",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts"
       ],
       "note": "Packet section 6.7. Bounded recovery through the same settlement/grant services, allocation-owned unspent revocation, spent/partial/unknown review, no negative wallet or later-purchase seizure. Refund-before-paid/claim, delayed renewal/cancellation, restart and alert-ack tests. Review is admin-only with audit. New-creation switches off never disable existing money/outbox recovery. No new refund promise or automated real-money refund. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
       "priority": "P0",
