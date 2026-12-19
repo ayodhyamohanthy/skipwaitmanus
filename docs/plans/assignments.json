@@ -27728,7 +27728,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-blocks.md",
       "syncedTo": "D-722",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
