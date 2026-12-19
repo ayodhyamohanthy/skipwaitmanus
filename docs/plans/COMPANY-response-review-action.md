@@ -130,4 +130,4 @@ only).
 
 ## Status
 
-- COMPANY-response-review-action: in progress — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-19 — branch agent/queue/company-response-review-action — red-first tests and shared decision constant pending.
+- COMPANY-response-review-action: in progress — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-19 — branch agent/queue/company-response-review-action — red-first tests written (5 failed before the shared constant: review ignored by baseline latency, answer-time cohorts, reply signal and response signal); `REFERRAL_DECISION_ACTIONS = ["approve", "review", "pass"]` added in `shared/referral.ts` and used by `flowBaseline.ts`, `companyResponseTime.ts`, `companyResponseTimeSource.ts`, `companyReplySignal.ts` and `companyResponseSignal.ts`; `flowBaselineSource.ts` comment and `SEEKER-wait-expectation.md` corrected; 10 focused suites / 168 tests pass and `pnpm check` clean; full gate, PR and live readback pending.
