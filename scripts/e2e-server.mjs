@@ -112,6 +112,7 @@ export const DEPLOY_OWNED_TABLES = Object.freeze([
   "seekerVerifiedEmployers", "seekerEmployerVerificationCodes", "askPastEmployers", "askEvidenceBriefs", // 0173_vouch_evidence.sql
   "alertChannelDeliveries", "alertChannelDestinations", // 0172_alert_channels.sql
   "atsEmployerSubmissions", "atsEmployerConnections", // 0174_ats_employer_submit.sql
+  "askReconfirmEmailOutbox", // 0175_ask_reconfirm_email_outbox.sql
 ]);
 
 async function dropDeployOwnedTables(db) {
