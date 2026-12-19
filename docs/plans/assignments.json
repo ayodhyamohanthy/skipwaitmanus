@@ -29638,6 +29638,35 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-794 CEO review (money and funnel numbers; D-018, D-494, D-724, D-593, D-610, D-153, D-437, D-434, D-200, D-085): on main efbf0817f wrangler.jsonc:101 sets REVERIFY_ENFORCE true (production) while .env.example:329 keeps false and src/worker.ts:29 forwards it. server/flowBaseline.ts:79 builds verified coverage with reverifyCurrent isReferrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt), but the active external referrer loop at :171-183 calls isVerifiedReferrerProfile(referrer) with no reverifyCurrent, so shared/flowBaseline.ts:163 (row.reverifyCurrent !== false) passes and a work email verified over 30 days ago (D-494) or bounced still counts in externalReferrers.activeLast7Days and activeInWindow, while the coverage table, routing (server/referrerAvailability.ts:79-84) and the flow-health coverage gaps (server/db.ts:4577) exclude it. Fixture on main efbf0817f with REVERIFY_ENFORCE=true at 2026-12-20 12:00 UTC: stale referrer (verified 40 days ago, acme.com, claim 1h ago), bounced referrer (verified 2 days ago, bounced yesterday, beta.com, approve 1h ago) and fresh referrer (gamma.com, verified 2 days ago, claim 1h ago) give coverage [gamma.com] and externalReferrers activeLast7Days 3, activeInWindow 3 where the fresh-only answer is 1 and 1. Existing tests use the fixed 2026-10-16 clock (grandfathered by REVERIFY_EPOCH_MS) without REVERIFY_ENFORCE, so none catches it. Fix: compute reverifyCurrent once in server/flowBaseline.ts (isReferrerReverifyCurrent with workEmailVerifiedAt, nowMs, workEmailBouncedAt) and apply it in both the coverage filter (:79) and the active loop (:179); red-first tests in server/flowBaseline.test.ts (with REVERIFY_ENFORCE=true stale and bounced referrers excluded from active counts and coverage, fresh counted; switch off unchanged; existing fixtures unchanged). No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-work-from-home-query.md",
+      "syncedTo": "D-795",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-work-from-home-query",
+      "title": "Work-from-home phrases answer 3 or 0 jobs while the catalog has 4,713 remote jobs: treat \"work from home\", \"wfh\" and \"work from anywhere\" as the Remote work mode on /api/jobs/results, /api/search and the location typeahead",
+      "lane": "search-work-from-home-query",
+      "branch": "agent/queue/search-work-from-home-query",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "docs/plans/SEARCH-work-from-home-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-795 CEO review (D-503, D-772, D-777, D-783, D-770, D-758, D-514, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 on main fb9665368, GET /api/jobs/results?q=work%20from%20home answers total 3, ?q=wfh 0, ?q=work%20from%20home%20jobs 0, ?q=work%20from%20anywhere 0 and ?q=work%20from%20home&location=India 0, while ?workMode=remote answers total 4713 and ?workMode=remote&location=India 205; ?q=remote%20jobs answers 4713 (D-777 works). GET /api/search?q=work%20from%20home answers kind job-title with 1 job and no locationResult (?q=wfh 0) while ?q=remote%20jobs answers 20 jobs with locationResult {location: remote, state: matched}. /jobs?q=work%20from%20home renders 3 jobs match this search. and /jobs?q=wfh 0 jobs match this search.; GET /api/locations?q=work%20from%20home answers no suggestions while ?q=remote answers Remote. Code: shared/jobsResults.ts:138-170 (REMOTE_PREFIX_WORDS, REMOTE_JOBS_WORDS, isRemoteJobsQuery, splitLeadingRemote) and :212-235 (splitLeadingRemoteQuery) recognise only a leading remote; server/jobExplorerStore.ts:667 and server/search.ts:683,695 call only those helpers; server/locationSearch.ts:38 suggests Remote only when \"remote\".startsWith(folded); client/src/pages/explore/universalSearch.ts:162 checks isRemoteJobsQuery(query) directly; client/src/pages/jobs/JobsResultsPage.tsx:84-109 already applies splitQuery/splitWorkMode from the response. Fix: in shared/jobsResults.ts recognise \"work from home\", \"wfh\" and \"work from anywhere\" (case-insensitive, with optional job-search words around them: \"work from home jobs\", \"wfh jobs\", \"work from home engineer\", \"remote work from home\") as the Remote work mode the same way D-772/D-777 treat a leading remote: a bare phrase is the Remote work mode with no title words, a phrase followed by role words searches those words with the Remote work mode, an explicit workMode or an explicit place the seeker chose still wins (a connection default locDefault=1 does not count, D-514), a query with no remote-work phrase is unchanged and \"Remote roles\" (D-758) stays unchanged; server/jobExplorerStore.ts and server/search.ts use the shared helper, server/locationSearch.ts suggests Remote for the phrases, client/src/pages/explore/universalSearch.ts recognises the phrases through the shared helper; keep the existing splitQuery/splitWorkMode response fields and every filter, sort, page and facet unchanged. Red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, server/locationSearch.test.ts, client/src/pages/explore/universalSearch.test.tsx and client/src/pages/jobs/JobsResultsPage.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, server/jobExplorerStore.ts and server/search.ts with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-work-from-home-query.md."
     }
   ]
 }
