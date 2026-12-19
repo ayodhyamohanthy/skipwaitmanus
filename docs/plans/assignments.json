@@ -1316,7 +1316,7 @@
       "lane": "jobs-index-seed-boards-5",
       "branch": "agent/queue/jobs-index-seed-boards-5",
       "status": "owner",
-      "syncedTo": "D-637",
+      "syncedTo": "D-739",
       "dependsOn": [
         "JOBS-index-seed-boards-4"
       ],
@@ -1326,7 +1326,7 @@
         "docs/plans/JOBS-engine.md",
         "scripts/jobs-discovery/**"
       ],
-      "note": "Packet docs/plans/JOBS-engine.md §3.10 (D-606, D-570). Uses the Firecrawl key saved on the cloud environment; one account at a time, never past the balance. Lands after -4.",
+      "note": "Packet docs/plans/JOBS-engine.md §3.10 (D-606, D-570). Uses the Firecrawl key saved on the cloud environment; one account at a time, never past the balance. Lands after -4. D-739: JOBS-sources-open-lists is unblocked from this row; this row stays owner-blocked on Firecrawl credits.",
       "epic": "JOBS-engine",
       "priority": "P0",
       "priorityBy": "D-606"
@@ -1433,18 +1433,16 @@
       "tier": 2,
       "lane": "jobs-sources-open-lists",
       "branch": "agent/queue/jobs-sources-open-lists",
-      "status": "todo",
-      "syncedTo": "D-637",
-      "dependsOn": [
-        "JOBS-index-seed-boards-5"
-      ],
+      "status": "done",
+      "syncedTo": "D-739",
+      "dependsOn": [],
       "owns": [
         "scripts/jobs-discovery/**",
         "server/jobsIndexSeedBoards.ts",
         "server/jobsIndexSeedBoards.test.ts",
         "docs/plans/JOBS-engine.md"
       ],
-      "note": "Packet docs/plans/JOBS-engine.md §3.15 (D-609). Lands after JOBS-index-seed-boards-5 (shared file).",
+      "note": "Packet docs/plans/JOBS-engine.md §3.15 (D-609, D-739). D-739 unblocks it from JOBS-index-seed-boards-5; lands 134 new StoreSignal boards with the CC BY 4.0 credit; monthly run and admission of the entries remain unverified.",
       "epic": "JOBS-engine",
       "priority": "P0",
       "priorityBy": "D-614"
@@ -27382,7 +27380,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-outcomes.md",
       "syncedTo": "D-701",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
