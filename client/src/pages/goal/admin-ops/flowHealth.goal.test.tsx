@@ -147,6 +147,8 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(await screen.findByText("Requests created")).toBeTruthy();
     expect(screen.getByText("128")).toBeTruthy();
     expect(screen.getByText("17")).toBeTruthy();
+    expect(screen.getByText("Pending requests at companies with no available verified employee yet.")).toBeTruthy();
+    expect(screen.queryByText("Pending requests with no employee claim.")).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Plan and credit-pack payments" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Company coverage gaps" })).toBeTruthy();
