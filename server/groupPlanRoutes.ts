@@ -18,6 +18,7 @@
  */
 import { randomUUID } from "node:crypto";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -431,6 +432,11 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
   const safeEnabled = () => { try { return enabled(); } catch { return false; } };
   const safeDelegatedSendEnabled = () => { try { return delegatedSendEnabled(); } catch { return false; } };
   const noStore = (res: Response) => res.set("Cache-Control", "private, no-store");
+  const tooMany = (_req: Request, res: Response) => {
+    noStore(res).status(429).json({ code: "rate_limited", error: "Too many Group Plan requests. Wait a minute and try again." });
+  };
+  const orderWriteRateLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: tooMany });
+  const orderReadRateLimit = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false, handler: tooMany });
 
   const stores = deps.stores ?? {};
   const orders = stores.orders ?? createGroupPlanOrders(lazyDbStore(loadDb, createGroupPlanStore), {
@@ -551,7 +557,7 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
     });
   };
 
-  app.post(GROUP_PLAN_ORDERS_PATH, orderGate, parseJson, async (req, res) => {
+  app.post(GROUP_PLAN_ORDERS_PATH, orderGate, orderWriteRateLimit, parseJson, async (req, res) => {
     const caller = await orderCaller(req, res);
     if (!caller) return;
     const body = orderCreateBodySchema.safeParse(req.body);
@@ -563,7 +569,7 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
     } catch (error) { orderFailure(res, error); }
   });
 
-  app.put(GROUP_PLAN_ORDER_ITEM_PATH, orderGate, parseJson, async (req, res) => {
+  app.put(GROUP_PLAN_ORDER_ITEM_PATH, orderGate, orderWriteRateLimit, parseJson, async (req, res) => {
     const caller = await orderCaller(req, res);
     if (!caller) return;
     const orderId = orderIdOf(req);
@@ -577,7 +583,7 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
     } catch (error) { orderFailure(res, error); }
   });
 
-  app.post(GROUP_PLAN_ORDER_QUOTE_PATH, orderGate, parseJson, async (req, res) => {
+  app.post(GROUP_PLAN_ORDER_QUOTE_PATH, orderGate, orderWriteRateLimit, parseJson, async (req, res) => {
     const caller = await orderCaller(req, res);
     if (!caller) return;
     const orderId = orderIdOf(req);
@@ -598,7 +604,7 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
     } catch (error) { orderFailure(res, error); }
   });
 
-  app.post(GROUP_PLAN_ORDER_CONFIRM_PATH, orderGate, parseJson, async (req, res) => {
+  app.post(GROUP_PLAN_ORDER_CONFIRM_PATH, orderGate, orderWriteRateLimit, parseJson, async (req, res) => {
     const caller = await orderCaller(req, res);
     if (!caller) return;
     const orderId = orderIdOf(req);
@@ -623,7 +629,7 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
     } catch (error) { orderFailure(res, error); }
   });
 
-  app.get(GROUP_PLAN_ORDER_ITEM_PATH, orderGate, async (req, res) => {
+  app.get(GROUP_PLAN_ORDER_ITEM_PATH, orderGate, orderReadRateLimit, async (req, res) => {
     const caller = await resolveAccount(req);
     if (!caller) { noStore(res).status(401).json({ code: "sign_in_required", error: "Sign in to view this Group Plan order." }); return; }
     const orderId = orderIdOf(req);
@@ -635,7 +641,7 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
     } catch (error) { orderFailure(res, error); }
   });
 
-  app.get(GROUP_PLAN_ORDER_ALLOCATION_PATH, orderGate, async (req, res) => {
+  app.get(GROUP_PLAN_ORDER_ALLOCATION_PATH, orderGate, orderReadRateLimit, async (req, res) => {
     const caller = await resolveAccount(req);
     if (!caller) { noStore(res).status(401).json({ code: "sign_in_required", error: "Sign in to view this Group Plan order." }); return; }
     const orderId = orderIdOf(req);
