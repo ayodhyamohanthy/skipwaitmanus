@@ -27650,7 +27650,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-status-probes.md",
       "syncedTo": "D-717",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27728,7 +27728,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-blocks.md",
       "syncedTo": "D-722",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27887,6 +27887,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-725 CEO review (D-443, D-427, D-507, D-178, D-141, D-434, D-085): live API cf8a46954 with a well-formed unknown swa_ key answers 401 This agent key is not valid on GET /api/agent/v1/requests, 401 sign_in_required on GET /api/company-referrals/1/share-link/preview, GET /api/company-referrals/1/share-link, POST /api/company-referrals/1/share-link and POST /api/company-referrals/1/share-link/revoke (with Origin https://skipwait.me), and 404 Not found on GET/POST /api/agent/v1/requests/1/share-link and POST /api/agent/v1/requests/1/share-link/revoke. shared/requestSharing.ts:4 has REQUEST_SHARING_ENABLED = true, :87-97 the strict create input (operationId, publicationDigest) and response (created with url/expiresAt, or already_created), :99-105 owner metadata, :106-107 strict empty revoke input and { revoked }, :117-125 the closed error union including weekly_link_cap with nextSlotAt. server/requestShareRoutes.ts:143,158,173,205 are session-only (signedInUserId at :127-141), :72-86 the early gate, :104-114 the error mapping with Retry-After. server/requestShareStore.ts:197,206,276,311 are preview, create, metadata and revoke taking { userId, requestId }. Add GET /api/agent/v1/requests/:requestId/share-link/preview, GET /api/agent/v1/requests/:requestId/share-link, POST /api/agent/v1/requests/:requestId/share-link and POST /api/agent/v1/requests/:requestId/share-link/revoke behind the existing agent switch, agentGuard and REQUEST_SHARING_ENABLED; preview/metadata for any live grant, create/revoke need the send scope (403 AGENT_ERROR.shareLinkScope); call the same requestShareStore methods with userId: grant.userId through new optional deps in server/seekerAgentDeps.ts; map RequestShareStoreError to its own status and closed body (weekly_link_cap 429 with Retry-After), 400 malformed input, 404 missing/foreign, 503 unavailable; one audit event per call naming only the request id; list the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-office-suffix.md",
+      "syncedTo": "D-726",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-office-suffix",
+      "title": "Location filter still shows trailing Office/HQ words as places: 38 labels covering 653 jobs (Stockholm HQ 88, San Francisco Office 81, New York Office 75, San Francisco HQ 75, New York City Office 71, NYC Office 40, Berlin Office 31, London - Office 21, SF Headquarters 13) plus Multiple Locations 7 — strip them in the shared parser (issue #1930)",
+      "lane": "jobs-1930-location-office-suffix",
+      "branch": "agent/queue/jobs-1930-location-office-suffix",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/JOBS-1930-location-office-suffix.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-726 CEO review (issue #1930, D-625, D-632): live GET /api/jobs/results (36,905 jobs, 2,093 labels) facets.locations includes 38 labels covering 653 jobs with a trailing Office/HQ/Headquarters word (Stockholm HQ 88, San Francisco Office 81, New York Office 75, San Francisco HQ 75, New York City Office 71, NYC Office 40, Berlin Office 31, London - Office 21, London Office 21, Chariot HQ 16, Weave HQ 16, SF Headquarters 13, San Leandro HQ 12, Los Angeles Office 10, Seattle Office 10, ...) plus Multiple Locations 7; parseGreenhouseLocation keeps them unchanged (canonicalOfficeLocation strips only -hq and exact city aliases; normalizeLocationSegment strips parenthesised qualifiers and - In Office phrases). Normalize: strip a trailing Office/HQ/Headquarters word (case-insensitive, optional preceding -/–/— separator) when a place name precedes it (Stockholm HQ -> Stockholm, San Francisco Office -> San Francisco, New York City Office -> New York City, London - Office -> London, SF Headquarters -> SF), drop a label that is only a work-mode/office word or Multiple Locations, keep every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets after deploy and the affected boards next sync. Shares server/jobSources/greenhouse.ts and its test with the completed JOBS-1930-location-places and JOBS-1930-location-in-office rows; no open location PR. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
     }
   ]
 }
