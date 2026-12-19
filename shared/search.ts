@@ -117,6 +117,8 @@ export const searchResponseSchema = z
     total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
     /** SEARCH-api-paging: the next page's offset, or null on the last page; present only when `offset` was sent. */
     nextOffset: z.number().int().min(0).max(SEARCH_MAX_OFFSET).nullable().optional(),
+    /** D-755/D-452 (8): the newest catalog source fetch time behind the job hits, ISO datetime; absent when none. */
+    updatedAt: z.string().datetime().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -141,4 +143,22 @@ export type SearchResponse = z.infer<typeof searchResponseSchema>;
 export function searchNextOffset(offset: number, returned: number, total: number): number | null {
   const next = offset + returned;
   return returned > 0 && next < total && next <= SEARCH_MAX_OFFSET ? next : null;
+}
+
+/**
+ * D-452 (8) / D-755: "Updated 12 min ago" for a result list's newest source fetch time. Null when the time
+ * is absent or unreadable; never guesses a fresher copy than the value says.
+ */
+export function searchListUpdatedLabel(updatedAt: string | null | undefined, now: Date = new Date()): string | null {
+  if (!updatedAt) return null;
+  const time = Date.parse(updatedAt);
+  const current = now.getTime();
+  if (!Number.isFinite(time) || !Number.isFinite(current)) return null;
+  const minutes = Math.max(0, Math.floor((current - time) / 60_000));
+  if (minutes < 1) return "Updated just now";
+  if (minutes < 60) return `Updated ${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Updated ${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  const days = Math.floor(hours / 24);
+  return `Updated ${days} ${days === 1 ? "day" : "days"} ago`;
 }
