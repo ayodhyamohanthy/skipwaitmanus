@@ -28093,6 +28093,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-733 CEO review (money and funnel numbers; D-054, D-637, D-018, D-153, D-437, D-528, D-085): flowHealthFunnel.ts:76 computes waitingForCoverage as status === pending && !referrerId and server/db.ts:4551 never selects referralRequests.waitingForCoverage, while GoalAdminFlowHealth.tsx:78,82-83 labels it Waiting for coverage, detail Pending requests with no employee claim., and pill N waiting for coverage. The schema has waitingForCoverage boolean not null default false (drizzle/schema.ts:1311), set true only when companyCoverageStatus is waiting_for_company_coverage at creation (server/db.ts:3086,3142), cleared on coverage delivery (:4333) and expiry (:3944). Fixture: two pending asks with referrerId null and waitingForCoverage false (covered unclaimed ask and passed reopened ask) return waitingForCoverage 2 where true count is 0; one pending flagged true returns 1. Add waitingForCoverage boolean to FlowHealthFunnelRequest and count status === pending && request.waitingForCoverage === true; select referralRequests.waitingForCoverage at server/db.ts:4551; keep other three numbers and field names; change detail line to Pending requests at companies with no available verified employee yet.; keep label/pill. Red-first server/flowHealthFunnel.test.ts cases (flag false pending not counted; claimed-then-passed flag false not counted; flag true pending counted once; approved/closed flag true not counted; personal-link flag false not counted; existing fixtures updated) and flowHealth.goal.test.tsx pins updated detail and existing 17/0 pill copy. Admin copy change: build PR carries D-528 Gauge/Agent evidence lines and 1280/390 captures. No API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "AGENT-copy-auto-send-snapshot",
+      "title": "AGENT-copy-auto-send follow-up: the no-JS /developers prerender snapshot still says \"You approve every send\"",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-copy-auto-send.md",
+      "tier": 2,
+      "lane": "agent-copy-auto-send-snapshot",
+      "branch": "agent/queue/agent-copy-auto-send-snapshot",
+      "status": "todo",
+      "syncedTo": "D-733",
+      "dependsOn": [],
+      "owns": [
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "docs/plans/AGENT-copy-auto-send.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Live verification of AGENT-copy-auto-send (merged 4ebd144c1) found the /developers no-JS prerender snapshot in scripts/prerender-public-pages.tsx:378 still says \"drafts referral requests and tracks replies. You approve every send.\" and \"A proposed referral request waits...\" while the client page was made truthful (approval by default, or auto-send inside a grant's limits once turned on; live grant REST surface). Update the /developers snapshot markup to the truthful copy and add a red-first pin in scripts/prerenderPublicPages.test.ts asserting the snapshot carries the auto-send and REST-surface wording and none of the old universal claims; then verify live /developers no-JS HTML after deploy. No runtime, route, API, switch, schema, migration, env, dependency, price, money, login, identity, privacy or legal-text change.",
+      "epic": "ROADMAP"
     }
   ]
 }
