@@ -4,9 +4,9 @@
 |---|---|
 | Task / tier | `LOC-typeahead-country-names` / Tier 2 |
 | Lane / branch | `loc-typeahead-country-names` / `agent/queue/loc-typeahead-country-names` |
-| Depends on | none (shares `server/locationSearch.ts` with the todo `LOC-*` rows, D-792) |
+| Depends on | none (shares `server/locationSearch.ts` with the todo `LOC-*` rows, D-793) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-464, D-756, D-762, D-778) |
-| Checked | main `922309ef6` (live API read 2026-12-20), D-792 |
+| Checked | main `922309ef6` (live API read 2026-12-20), D-793 |
 
 ## Why
 
@@ -112,4 +112,4 @@ legal or ranking-order change.
 
 ## Status
 
-- LOC-typeahead-country-names: todo — registered by CEO review (D-792), 2026-12-20.
+- LOC-typeahead-country-names: todo — registered by CEO review (D-793), 2026-12-20.
