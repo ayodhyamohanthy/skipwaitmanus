@@ -59,9 +59,9 @@ describe("loadCompanyReplySignal", () => {
     expect(await loadCompanyReplySignal(["quillmint.com"], NOW, three.db)).toEqual({ state: "shown", band: 3, decisions: 3, asOf: "2026-12-17" });
   });
 
-  it("counts only the first approve or pass: a claim, review or later event never answers", async () => {
+  it("counts only the first approve, review or pass: a claim or later event never answers", async () => {
     const claims = seed(threeAsks(), [
-      decided(1000, 100, "claim", hours(2)), decided(1001, 101, "review", hours(2)), decided(1002, 102, "approve", hours(3)),
+      decided(1000, 100, "claim", hours(2)), decided(1001, 101, "claim", hours(2)), decided(1002, 102, "approve", hours(3)),
     ]);
     expect(await loadCompanyReplySignal(["quillmint.com"], NOW, claims.db)).toEqual({ state: "insufficient", asOf: "2026-12-17" });
     const withClaim = seed(threeAsks(), [
@@ -72,7 +72,14 @@ describe("loadCompanyReplySignal", () => {
     expect(await loadCompanyReplySignal(["quillmint.com"], NOW, withClaim.db)).toEqual({ state: "shown", band: 3, decisions: 3, asOf: "2026-12-17" });
   });
 
-  it("counts a request once, by its earliest approve or pass, whatever order the events arrive in", async () => {
+  it("counts a claimed-review approval as a decision beside approve and pass (D-719)", async () => {
+    const store = seed(threeAsks(), [
+      decided(1000, 100, "review", hours(30)), decided(1001, 101, "review", hours(31)), decided(1002, 102, "review", hours(32)),
+    ]);
+    expect(await loadCompanyReplySignal(["quillmint.com"], NOW, store.db)).toEqual({ state: "shown", band: 3, decisions: 3, asOf: "2026-12-17" });
+  });
+
+  it("counts a request once, by its earliest approve, review or pass, whatever order the events arrive in", async () => {
     const store = seed(threeAsks(), [
       decided(1004, 100, "approve", hours(50), 3), decided(1003, 100, "pass", hours(40), 2),
       decided(1001, 101, "approve", hours(30)), decided(1002, 102, "approve", hours(20)),

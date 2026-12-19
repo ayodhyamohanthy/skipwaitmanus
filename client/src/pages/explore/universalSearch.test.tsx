@@ -79,6 +79,7 @@ const renderResults = (ui: React.ReactElement) => {
 };
 
 beforeEach(() => {
+  window.history.replaceState({}, "", "/");
   reach.enabled = false;
   reach.search = "";
   reach.go.mockReset();
@@ -86,7 +87,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState({}, "", "/"); });
 
 describe("fetchUniversalSearch", () => {
   it("parses the route's strict answer", async () => {
@@ -459,5 +460,25 @@ describe("Explore resolved-company reach actions", () => {
     await screen.findByRole("textbox", { name: "Job link" });
     expect(recorded(fetchMock)).toEqual([]);
     expect(reach.go).not.toHaveBeenCalled();
+  });
+
+  it("closing the Ask drawer removes only company and keeps q, location and page in the address (D-720)", async () => {
+    reach.search = "?q=product+designer&location=London&page=2&company=wipro";
+    window.history.replaceState({}, "", "/explore?q=product+designer&location=London&page=2&company=wipro");
+    exploreFetch(answer());
+    renderExplore();
+    await screen.findByRole("textbox", { name: "Job link" });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2", { replace: true }));
+  });
+
+  it("opening a result from a paged search keeps q, location and page and adds only company (D-720)", async () => {
+    reach.search = "?q=product+designer&location=London&page=2";
+    window.history.replaceState({}, "", "/explore?q=product+designer&location=London&page=2");
+    exploreFetch(answer({ jobs: [posting] }));
+    renderExplore();
+    const results = await screen.findByTestId("universal-search-results");
+    fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
+    expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2&company=wipro", { replace: true });
   });
 });

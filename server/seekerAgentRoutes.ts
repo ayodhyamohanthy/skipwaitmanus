@@ -24,7 +24,7 @@ import {
   type OpenReferralSeekerInbox,
 } from "../shared/openToReferrals";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
-import { getBlockedRequestIds as defaultGetBlockedRequestIds } from "./blocksRoutes";
+import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
 import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import {
@@ -48,6 +48,9 @@ import {
   type AgentConversationSendResultView,
   agentConfirmReferredResultSchema,
   type AgentConfirmReferredResultView,
+  agentBlockCreateResultSchema,
+  agentBlockListSchema,
+  agentBlockRemoveResultSchema,
   agentProgressResultSchema,
   agentWithdrawResultSchema,
   agentConversationViewSchema,
@@ -290,6 +293,17 @@ export type SeekerAgentRouteDeps = {
   writeOutcome?: (input: { requestId: number; actorUserId: number; input: ReferralOutcomeWrite; referrerSessionFresh: boolean }) => Promise<ReferralOutcomeWriteStoreResult>;
   /** AGENT-ACT-outcomes: defaults to the live REFERRAL_OUTCOMES_ENABLED rollback switch. */
   outcomesEnabled?: () => boolean;
+  /**
+   * D-443 (2), D-722 (AGENT-ACT-blocks): the person's own block list, block, ownership delete
+   * and conversation counterpart check (`server/blocksRoutes.ts` defaults), always on the grant
+   * owner's user id. Optional so an older caller answers 503 until wired.
+   */
+  blocks?: {
+    list: (userId: number) => Promise<BlockEntry[]>;
+    block: (blockerUserId: number, blockedUserId: number, reason: string | null) => Promise<BlockResult>;
+    unblock: (blockerUserId: number, blockId: number) => Promise<{ unblocked: true }>;
+    findCounterpart: (userId: number, referralRequestId: number) => Promise<{ counterpartUserId: number }>;
+  };
   /** SKIPPY-6: one in-app notice, plus at most one email a day with a direct link (D-060). */
   notifySendRequest: (input: { userId: number; agentName: string; approvalId: number; companyName: string; cost: number; origin: string }) => Promise<void>;
   /** Optional override for testing auto-send approval execution. Defaults to decideAssistantApprovalWithAgentSend. */
@@ -1472,6 +1486,147 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const failure = requestShareFailure(error);
       shareTrack(grant, "agent.share_link_revoke", failure.status < 500 ? "denied" : "failure", `request ${requestId}`);
       return shareFailure(res, error);
+    }
+  });
+
+  // ---- AGENT-ACT-blocks (D-443 (2), D-722): the person's own block list, add and remove ----
+  // Same block store the person's /api/blocks routes call: canonical pair row, ownership delete,
+  // list ordering and the conversation counterpart check stay single-sourced. The agent never
+  // learns the other account id, name or email; reason text never enters the audit detail.
+  const blockLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const blockIdOf = (req: Request): number | undefined => {
+    const raw = req.params.blockId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const blockUnavailable = (res: Response) => noStore(res).status(503).json({ error: "Blocking is temporarily unavailable" });
+  const parseBlockBody = (body: unknown): { ok: true; referralRequestId: number; reason: string | null } | { ok: false; error: string } => {
+    if (body === null || typeof body !== "object" || Array.isArray(body)) return { ok: false, error: "Choose who to block" };
+    const record = body as Record<string, unknown>;
+    // Strict: a member id is never accepted; the agent blocks through the person's own conversation.
+    if (Object.keys(record).some(key => key !== "referralRequestId" && key !== "reason")) return { ok: false, error: "Choose who to block" };
+    if (record.referralRequestId === undefined || record.referralRequestId === null) return { ok: false, error: "Choose who to block" };
+    const referralRequestId = typeof record.referralRequestId === "number" && Number.isSafeInteger(record.referralRequestId) && record.referralRequestId > 0 && record.referralRequestId <= 2_147_483_647
+      ? record.referralRequestId : undefined;
+    if (referralRequestId === undefined) return { ok: false, error: "Invalid conversation reference" };
+    if (record.reason === undefined || record.reason === null) return { ok: true, referralRequestId, reason: null };
+    if (typeof record.reason !== "string") return { ok: false, error: "Keep the reason under 255 characters" };
+    const reason = record.reason.trim();
+    if (reason.length > 255) return { ok: false, error: "Keep the reason under 255 characters" };
+    return { ok: true, referralRequestId, reason: reason.length ? reason : null };
+  };
+  const blockRefusal = (error: unknown): { status: number; message: string } => {
+    if (error instanceof BlockCheckUnavailableError) return { status: 503, message: "Blocking is temporarily unavailable" };
+    const message = error instanceof Error ? error.message : "Blocking is temporarily unavailable";
+    if (/cannot block yourself|another participant/i.test(message)) return { status: 400, message };
+    if (/not available|could not be found/i.test(message)) return { status: 404, message };
+    return { status: 503, message: "Blocking is temporarily unavailable" };
+  };
+
+  /**
+   * D-443 (2), D-722: the grant owner's own blocks, newest first, through the person's own list.
+   * Any live grant may read it; the response whitelists `{ id, reason, createdAt }` only and never
+   * carries the other account id, name or email. Audit detail names only the count.
+   */
+  app.get("/api/agent/v1/blocks", blockLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.blocks_list");
+    if (!grant) return;
+    if (!deps.blocks) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.blocks_list", outcome: "failure" });
+      return blockUnavailable(res);
+    }
+    try {
+      const rows = await deps.blocks.list(grant.userId);
+      const view = agentBlockListSchema.parse({
+        blocks: rows.map(row => ({
+          id: row.id,
+          reason: typeof row.reason === "string" ? row.reason.slice(0, 255) : null,
+          createdAt: isoOf(row.createdAt) ?? "",
+        })),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.blocks_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.blocks_list", outcome: "failure" });
+      if (error instanceof BlockCheckUnavailableError) return blockUnavailable(res);
+      return blockUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-722: blocks the other participant of the grant owner's own referral request
+   * through the person's own counterpart check and block transaction (canonical pair row,
+   * idempotent re-block). Needs the existing `send` scope; the body is strict
+   * `{ referralRequestId, reason? }` and never accepts a member id. Answers 201 for a new block
+   * and 200 with `created: false` for an existing one. Audit detail names the request id and
+   * `created` only.
+   */
+  app.post("/api/agent/v1/blocks", blockLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.block_create");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: "denied", detail: AGENT_ERROR.blocksScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.blocksScope });
+    }
+    const parsed = parseBlockBody(req.body);
+    if (!parsed.ok) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: parsed.error });
+    }
+    if (!deps.blocks) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: "failure", detail: `request ${parsed.referralRequestId}` });
+      return blockUnavailable(res);
+    }
+    try {
+      const counterpart = await deps.blocks.findCounterpart(grant.userId, parsed.referralRequestId);
+      const result = await deps.blocks.block(grant.userId, counterpart.counterpartUserId, parsed.reason);
+      const created = result.created === true;
+      const view = agentBlockCreateResultSchema.parse({ blocked: true, created, id: result.id });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: "success", detail: `request ${parsed.referralRequestId} created ${created}` });
+      return noStore(res).status(created ? 201 : 200).json(view);
+    } catch (error) {
+      const refusal = blockRefusal(error);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_create", outcome: refusal.status < 500 ? "denied" : "failure", detail: `request ${parsed.referralRequestId}` });
+      if (refusal.status === 503) return blockUnavailable(res);
+      return noStore(res).status(refusal.status).json({ error: refusal.message });
+    }
+  });
+
+  /**
+   * D-443 (2), D-722: removes a block owned by the grant owner through the person's own ownership
+   * delete. Needs the existing `send` scope; another account's or missing block answers 404 with
+   * the store's plain message. Audit detail names only the block id.
+   */
+  app.delete("/api/agent/v1/blocks/:blockId", blockLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.block_remove");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: "denied", detail: AGENT_ERROR.blocksScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.blocksScope });
+    }
+    const blockId = blockIdOf(req);
+    if (blockId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: "denied", detail: "invalid block id" });
+      return noStore(res).status(400).json({ error: "Invalid block reference" });
+    }
+    if (!deps.blocks) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: "failure", detail: `block ${blockId}` });
+      return blockUnavailable(res);
+    }
+    try {
+      const result = await deps.blocks.unblock(grant.userId, blockId);
+      const view = agentBlockRemoveResultSchema.parse({ unblocked: result.unblocked === true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: "success", detail: `block ${blockId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const refusal = blockRefusal(error);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: refusal.status < 500 ? "denied" : "failure", detail: `block ${blockId}` });
+      if (refusal.status === 503) return blockUnavailable(res);
+      return noStore(res).status(refusal.status).json({ error: refusal.message });
     }
   });
 

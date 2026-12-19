@@ -5,7 +5,7 @@ import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
 import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest } from "./db";
-import { getBlockedRequestIds as getBlockedReferralRequestIds } from "./blocksRoutes";
+import { defaultBlockUser, defaultFindCounterpart, defaultListBlocks, defaultUnblockUser, getBlockedRequestIds as getBlockedReferralRequestIds } from "./blocksRoutes";
 import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
 import { readReferralOutcomes, writeReferralOutcome } from "./referralOutcomeStore";
 import { getSeekerJobAlertsStore } from "./seekerJobAlertsStore";
@@ -214,7 +214,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "shareLinks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds"> {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds"> {
   const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
@@ -322,6 +322,16 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       metadata: async input => (await requireRequestShareStore()).metadata(input),
       create: async input => (await requireRequestShareStore()).create(input),
       revoke: async input => (await requireRequestShareStore()).revoke(input),
+    },
+    /**
+     * D-443 (2), D-722 (AGENT-ACT-blocks): the person's own block list, block transaction,
+     * ownership delete and conversation counterpart check, always on the grant owner's user id.
+     */
+    blocks: {
+      list: userId => defaultListBlocks(userId),
+      block: (blockerUserId, blockedUserId, reason) => defaultBlockUser(blockerUserId, blockedUserId, reason),
+      unblock: (blockerUserId, blockId) => defaultUnblockUser(blockerUserId, blockId),
+      findCounterpart: (userId, referralRequestId) => defaultFindCounterpart(userId, referralRequestId),
     },
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a

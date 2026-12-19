@@ -27586,7 +27586,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AUTH-callback-invalid-grant.md",
       "syncedTo": "D-713",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 1,
       "dependsOn": [],
@@ -27650,7 +27650,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/OPS-status-probes.md",
       "syncedTo": "D-717",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27728,7 +27728,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-blocks.md",
       "syncedTo": "D-722",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27907,6 +27907,51 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-726 CEO review (issue #1930, D-625, D-632): live GET /api/jobs/results (36,905 jobs, 2,093 labels) facets.locations includes 38 labels covering 653 jobs with a trailing Office/HQ/Headquarters word (Stockholm HQ 88, San Francisco Office 81, New York Office 75, San Francisco HQ 75, New York City Office 71, NYC Office 40, Berlin Office 31, London - Office 21, London Office 21, Chariot HQ 16, Weave HQ 16, SF Headquarters 13, San Leandro HQ 12, Los Angeles Office 10, Seattle Office 10, ...) plus Multiple Locations 7; parseGreenhouseLocation keeps them unchanged (canonicalOfficeLocation strips only -hq and exact city aliases; normalizeLocationSegment strips parenthesised qualifiers and - In Office phrases). Normalize: strip a trailing Office/HQ/Headquarters word (case-insensitive, optional preceding -/–/— separator) when a place name precedes it (Stockholm HQ -> Stockholm, San Francisco Office -> San Francisco, New York City Office -> New York City, London - Office -> London, SF Headquarters -> SF), drop a label that is only a work-mode/office word or Multiple Locations, keep every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets after deploy and the affected boards next sync. Shares server/jobSources/greenhouse.ts and its test with the completed JOBS-1930-location-places and JOBS-1930-location-in-office rows; no open location PR. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-supply-bar-count.md",
+      "syncedTo": "D-729",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-supply-bar-count",
+      "title": "Admin baseline D-037 supply-bar count reads only the top 12 coverage rows: count all verified companies and disclose the table slice",
+      "lane": "admin-supply-bar-count",
+      "branch": "agent/queue/admin-supply-bar-count",
+      "owns": [
+        "shared/flowBaseline.ts",
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "docs/plans/ADMIN-supply-bar-count.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-729 CEO review (money and funnel numbers; D-018, D-037, D-153, D-437, D-528, D-085): GoalFlowBaselinePanel.tsx:22,58 computes corridorReady = baseline.coverage.filter(row => row.availableReferrers >= 3).length and presents it as Companies at or above 3 available referrers for the D-037 3-company supply bar, while buildFlowBaseline sorts coverage by waitingAsks desc, availableReferrers desc, domain and slices to MAX_COMPANY_ROWS = 12 (server/flowBaseline.ts:23,170-173). Fixture on main a221aa7cc (12 companies with 1 waiting ask and 1 available referrer plus 3 companies with 3 available and 0 waiting) returns coverage.length 12 with zero 3-referrer companies, panel count 0, true count 3. Add additive optional coverageSummary { totalCompanies, shownCompanies, atOrAboveThreeAvailable } to shared/flowBaseline.ts (zeros in emptyFlowBaseline; optional so older API answers parse); compute it in server/flowBaseline.ts from the full sorted list before slicing and return beside unchanged coverage; panel uses baseline.coverageSummary?.atOrAboveThreeAvailable ?? fallback and adds a top 12 of N verified companies note when truncated. Red-first server/flowBaseline.test.ts fixture (0 vs actual 3 before; summary { totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 3 } after; empty zeros) and client flowHealth.goal.test.tsx (renders 3 and slice note; old response without coverageSummary still parses). Admin copy change: build PR carries D-528 Gauge/Agent evidence lines and 1280/390 captures. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-flow-no-transition-window.md",
+      "syncedTo": "D-727",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-flow-no-transition-window",
+      "title": "D-018 baseline 'Asks with no state-machine record' counts all time and includes the sandbox: count in-window, sandbox-excluded requests with no transition event (D-018, issue #3466)",
+      "lane": "admin-flow-no-transition-window",
+      "branch": "agent/queue/admin-flow-no-transition-window",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaselineSource.ts",
+        "server/flowBaseline.test.ts",
+        "server/flowBaselineNoTransition.test.ts",
+        "docs/plans/ADMIN-flow-no-transition-window.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-727 CEO review (money and funnel numbers, D-018/D-393/D-309/D-085; issue #3466): server/flowBaseline.ts:52-58 passes windowStartMs to loadTransitionsSince but calls source.countRequestsWithoutTransitions() with no argument; server/flowBaselineSource.ts:28,61-66 filters only isNull(referralTransitionEvents.id), so the data-quality count includes every request ever written and the sandbox seeker, while loadRequests (:35-40) excludes SANDBOX_SEEKER_EMAIL and every other figure is cut to the 28-day window. In-memory drizzle fixture on main: requests old(60d, no transition), sandbox(2d, no transition), recent with transition, recent without -> countRequestsWithoutTransitions = 3 (101,102,104) vs loadRequests [101,103,104]; windowed sandbox-excluded answer is 1. The pushed branch baseline-no-transition-window (6acd22d95, no PR) adds a second .where(ne(...)) after .where(and(isNull, gte)), which overwrites the first condition in Drizzle (select.js:610-618) and returns [101,103,104] instead of [104]. Change the interface to countRequestsWithoutTransitions(sinceMs: number), pass windowStartMs, combine isNull + gte(createdAt, new Date(sinceMs)) + sandbox ne in ONE and(...) where, and update the hint at server/flowBaseline.ts:196 to say in this window and sandbox excluded. Red-first: flowBaseline.test.ts asserts windowStartMs is passed and hint wording; new server/flowBaselineNoTransition.test.ts with createInMemoryDrizzle asserts only the in-window non-sandbox unrecorded request is counted (fails on the double-where form). Keep every other D-018 metric unchanged. Shares flowBaseline files with open ADMIN-north-star-pct, ADMIN-demand-eligibility, COMPANY-response-review-action rows (D-309). No schema, migration, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }

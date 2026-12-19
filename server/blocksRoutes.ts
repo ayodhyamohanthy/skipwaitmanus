@@ -34,7 +34,7 @@ export type BlocksRouteDeps = {
 
 // The cause-walking duplicate check (FND-3): drizzle wraps the mysql2 error.
 
-async function defaultBlockUser(blockerUserId: number, blockedUserId: number, reason: string | null): Promise<BlockResult> {
+export async function defaultBlockUser(blockerUserId: number, blockedUserId: number, reason: string | null): Promise<BlockResult> {
   const db = await getDb();
   if (!db) throw new BlockCheckUnavailableError();
   if (blockedUserId === blockerUserId) throw new Error("You cannot block yourself");
@@ -60,7 +60,7 @@ async function defaultBlockUser(blockerUserId: number, blockedUserId: number, re
   }
 }
 
-async function defaultUnblockUser(blockerUserId: number, blockId: number): Promise<{ unblocked: true }> {
+export async function defaultUnblockUser(blockerUserId: number, blockId: number): Promise<{ unblocked: true }> {
   const db = await getDb();
   if (!db) throw new BlockCheckUnavailableError();
   const result = await db.delete(userBlocks).where(and(eq(userBlocks.id, blockId), eq(userBlocks.blockerUserId, blockerUserId)));
@@ -68,13 +68,13 @@ async function defaultUnblockUser(blockerUserId: number, blockId: number): Promi
   return { unblocked: true };
 }
 
-async function defaultListBlocks(blockerUserId: number): Promise<BlockEntry[]> {
+export async function defaultListBlocks(blockerUserId: number): Promise<BlockEntry[]> {
   const db = await getDb();
   if (!db) throw new BlockCheckUnavailableError();
   return db.select({ id: userBlocks.id, blockedUserId: userBlocks.blockedUserId, reason: userBlocks.reason, createdAt: userBlocks.createdAt }).from(userBlocks).where(eq(userBlocks.blockerUserId, blockerUserId)).orderBy(desc(userBlocks.createdAt)).limit(100);
 }
 
-async function defaultFindCounterpart(userId: number, referralRequestId: number): Promise<{ counterpartUserId: number }> {
+export async function defaultFindCounterpart(userId: number, referralRequestId: number): Promise<{ counterpartUserId: number }> {
   const db = await getDb();
   if (!db) throw new BlockCheckUnavailableError();
   const row = (await db.select({ jobSeekerId: referralRequests.jobSeekerId, referrerId: referralRequests.referrerId }).from(referralRequests).where(eq(referralRequests.id, referralRequestId)).limit(1))[0];
