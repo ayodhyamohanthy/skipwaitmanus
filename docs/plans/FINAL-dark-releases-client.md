@@ -72,3 +72,4 @@ legal text, schema, migration, dependency or API shape.
   `client/src/pages/goal/sign-in/seekerReturnTo.ts:15-21`, `client/src/pages/goal/premium/GoalPremium.tsx:71-72`,
   `.env.example:372,385`, `.github/workflows/deploy-pages.yml:88-104`, `docs/plans/D-095-one-tap.md`.
 - D-105, D-095, D-097, D-393, D-481, D-619, D-724, D-641, D-434, D-085.
+- AUTH-one-tap-pay-release: owns widened — DeepSeek V4.1 Flash 1214 · f67f — 2026-12-19 — added `server/configContract.test.ts` and `design/goal-ui/captures/one-tap-pay-signin-release/**` to owns: the release pin for the Pages build env belongs in the config contract test, and the packet acceptance requires 1280/390 captures in that folder; no runtime change.
