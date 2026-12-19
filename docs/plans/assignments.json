@@ -29750,8 +29750,31 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/ADMIN-baseline-weekly-scope.md",
+      "packet": "docs/plans/ADMIN-demand-summary.md",
       "syncedTo": "D-799",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-demand-summary",
+      "title": "The D-064 corridor list silently drops companies beyond the top 12: report the demand total and show the top-12 note like the coverage table (D-729)",
+      "lane": "admin-demand-summary",
+      "branch": "agent/queue/admin-demand-summary",
+      "owns": [
+        "shared/flowBaseline.ts",
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "docs/plans/ADMIN-demand-summary.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-799 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-018, D-729, D-624, D-704, D-710, D-610, D-153, D-437, D-434, D-515, D-085): on main fc79a3750 server/flowBaseline.ts:26 sets MAX_COMPANY_ROWS = 12 and :195-197 builds demand from waitingByDomain, sorts by waiting asks desc, oldest waiting desc, then domain, and slices to 12; shared/flowBaseline.ts:57-65 has coverageSummary but no demandSummary; client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:87-88 renders baseline.demand with no note (the coverage table's note is at :61, D-729). Fixture on main fc79a3750 (buildFlowBaseline, fixed clock 2026-10-16 12:00 UTC, 15 companies each with one pending unassigned ask created 1-15 days before nowMs): demand.length 12, demand domains demand15.example..demand04.example, demandSummary undefined — demand01.example, demand02.example and demand03.example are absent with no count on the panel. Live /api/company-demand is empty and the admin panel was not read live (no admin session). Fix: add optional demandSummary { totalCompanies, shownCompanies } to flowBaselineSchema in shared/flowBaseline.ts (zeros in emptyFlowBaseline); in server/flowBaseline.ts keep the full sorted demand list before slicing and return demandSummary beside the unchanged top-12 demand rows; in GoalFlowBaselinePanel.tsx show the coverage-table note style when demandSummary is present and totalCompanies > demand.length (Showing the top {demand.length} of {totalCompanies} companies with waiting demand.); keep the 12 rows, their order, coverage, coverageSummary and every other baseline number unchanged. Red-first tests in server/flowBaseline.test.ts (15 companies with waiting demand -> demand.length 12 and demandSummary { totalCompanies: 15, shownCompanies: 12 }; empty baseline { totalCompanies: 0, shownCompanies: 0 }; existing demand tests green) and client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx (note renders when totalCompanies > demand.length and is absent when equal or missing); keep every existing fixture unchanged. No schema, migration, API shape break, panel copy for existing rows, switch, environment key, dependency, provider call, price, money, login, identity, privacy or legal-text change; aggregates only. Packet docs/plans/ADMIN-demand-summary.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-weekly-scope.md",
+      "syncedTo": "D-800",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -29766,7 +29789,7 @@
         "docs/plans/ADMIN-baseline-weekly-scope.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-799 CEO review (money and funnel numbers; D-018, D-086, D-593, D-610, D-704, D-710, D-153, D-437, D-434, D-200, D-085): server/flowBaseline.ts:103 excludes operator domains and non-demand-eligible seekers (!operatorSet.has(domain) && isDemandEligibleSeeker(request), shared/companyDemand.ts:81-86, pinned shared/companyDemand.test.ts:124-127) from waiting demand, but the weekly bucket loop (:109-115) adds every request row in the window to bucket.asks, its outcome column and bucket.uncovered, and the referred-within-7-days loop (:156-169) counts every request in referredWithin7DaysTotal and the windowAsks denominator. Fixture on main fc79a3750 with clock 2026-12-20 12:00 UTC and operatorDomains skipwait.me, reviewer.skipwait.me, ops@skipwait.me: one real pending acme.com ask beside a skipwait.me operator ask, an admin-role ask, a suspended-user ask and a suspended-person ask (one fresh verified acme.com referrer) give demand acme.com waitingAsks 1 but latest week asks 5, accepted 1, waiting 4, uncovered 1; the real-ask week is asks 1, accepted 0, waiting 1, uncovered 0. Fix: apply !operatorSet.has(domain) && isDemandEligibleSeeker(request) before the weekly bucket accumulation (:109-115, feeding uncovered), before createdById feeds latency samples, and in the referred-within-7-days loop (:157-167) so referredWithin7Days, referredWithin7DaysTotal, windowAsks and referredWithin7DaysPct use the same real-ask cohort; keep waiting demand, expiries, external referrers, coverage, coverageSummary and every other field unchanged; red-first tests in server/flowBaseline.test.ts; shares server/flowBaseline.ts and server/flowBaseline.test.ts with the open ADMIN-baseline-active-reverify (PR #3786), whoever lands second keeps both. No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity, privacy or legal-text change."
+      "note": "D-800 CEO review (money and funnel numbers; D-018, D-086, D-593, D-610, D-704, D-710, D-153, D-437, D-434, D-200, D-085): server/flowBaseline.ts:103 excludes operator domains and non-demand-eligible seekers (!operatorSet.has(domain) && isDemandEligibleSeeker(request), shared/companyDemand.ts:81-86, pinned shared/companyDemand.test.ts:124-127) from waiting demand, but the weekly bucket loop (:109-115) adds every request row in the window to bucket.asks, its outcome column and bucket.uncovered, and the referred-within-7-days loop (:156-169) counts every request in referredWithin7DaysTotal and the windowAsks denominator. Fixture on main fc79a3750 with clock 2026-12-20 12:00 UTC and operatorDomains skipwait.me, reviewer.skipwait.me, ops@skipwait.me: one real pending acme.com ask beside a skipwait.me operator ask, an admin-role ask, a suspended-user ask and a suspended-person ask (one fresh verified acme.com referrer) give demand acme.com waitingAsks 1 but latest week asks 5, accepted 1, waiting 4, uncovered 1; the real-ask week is asks 1, accepted 0, waiting 1, uncovered 0. Fix: apply !operatorSet.has(domain) && isDemandEligibleSeeker(request) before the weekly bucket accumulation (:109-115, feeding uncovered), before createdById feeds latency samples, and in the referred-within-7-days loop (:157-167) so referredWithin7Days, referredWithin7DaysTotal, windowAsks and referredWithin7DaysPct use the same real-ask cohort; keep waiting demand, expiries, external referrers, coverage, coverageSummary and every other field unchanged; red-first tests in server/flowBaseline.test.ts; shares server/flowBaseline.ts and server/flowBaseline.test.ts with the open ADMIN-baseline-active-reverify (PR #3786), whoever lands second keeps both. No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }

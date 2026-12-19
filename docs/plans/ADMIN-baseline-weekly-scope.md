@@ -6,7 +6,7 @@
 | Lane / branch | `admin-baseline-weekly-scope` / `agent/queue/admin-baseline-weekly-scope` |
 | Depends on | none |
 | Tracked issue | none open |
-| Checked | main `fc79a3750`, D-799 |
+| Checked | main `64c3933e0`, D-800 |
 
 ## Why
 
@@ -113,4 +113,4 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-799 under D-200; docs-only carrier.
+- 20 Dec 2026: registered by CEO review D-800 under D-200; docs-only carrier.
