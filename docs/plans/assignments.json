@@ -1315,8 +1315,8 @@
       "tier": 2,
       "lane": "jobs-index-seed-boards-5",
       "branch": "agent/queue/jobs-index-seed-boards-5",
-      "status": "todo",
-      "syncedTo": "D-608",
+      "status": "owner",
+      "syncedTo": "D-637",
       "dependsOn": [
         "JOBS-index-seed-boards-4"
       ],
@@ -1434,7 +1434,7 @@
       "lane": "jobs-sources-open-lists",
       "branch": "agent/queue/jobs-sources-open-lists",
       "status": "todo",
-      "syncedTo": "D-616",
+      "syncedTo": "D-637",
       "dependsOn": [
         "JOBS-index-seed-boards-5"
       ],
@@ -25306,8 +25306,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
-      "syncedTo": "D-569",
-      "status": "todo",
+      "syncedTo": "D-636",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [
@@ -25329,7 +25329,7 @@
         "docs/plans/ATS-employer-submit.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from ATS-employer-submit (D-179, D-553). Goal-UI referrer send card with exact fields preview and consent, seeker allow/decline and status, employer connection states; honest sent-to-ATS vs reported-not-ATS-confirmed labels (D-179, D-323); loading, empty, error, offline and retry; self-report fallback always available; 1280/390 captures; no goal primitive or copy-rule change.",
+      "note": "BUILT — ATS-EMPLOYER-ui: AtsSubmitCard.tsx (referrer truth labels/preview/send/fallback) and AtsSubmitStatus.tsx (seeker allow/not-now/withdraw/sent/failed) mounted after acceptance in ReferrerConversation/SeekerConversation, behind ATS_EMPLOYER_SUBMIT_ENABLED=false; 20 component tests, boundary 82/82, conversation suites 52/52, pnpm check 0; 32 captures (16 states x 1280/390) under design/goal-ui/captures/ats-employer-submit with PROOF.md, results.json overflow 0 and console errors 0. ATS_EMPLOYER_SUBMIT_ENABLED stays false; release/sandbox proof belong to ATS-EMPLOYER-release. Build row split from ATS-employer-submit (D-179, D-553). Goal-UI referrer send card with exact fields preview and consent, seeker allow/decline and status, employer connection states; honest sent-to-ATS vs reported-not-ATS-confirmed labels (D-179, D-323); loading, empty, error, offline and retry; self-report fallback always available; 1280/390 captures; no goal primitive or copy-rule change.",
       "priority": "P0",
       "priorityBy": "D-614"
     },
@@ -27136,8 +27136,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QA-verify-fixed-bug-issues.md",
-      "syncedTo": "D-633",
-      "status": "todo",
+      "syncedTo": "D-634",
+      "status": "in-review",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27200,8 +27200,32 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-progress.md",
+      "syncedTo": "D-635",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-progress",
+      "title": "An agent acting for a seeker cannot record a referral milestone (interview, offer, hire): the progress route is session-only and the agent API has no progress route (D-443)",
+      "lane": "agent-act-progress",
+      "branch": "agent/queue/agent-act-progress",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-progress.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-635 CEO review (D-434/D-443): live POST /api/company-referrals/1/progress with {\"status\":\"interview\"} and a well-formed swa_ grant bearer answers 401 Sign in to record private referral progress while POST /api/agent/v1/requests/1/progress answers 404 and GET /api/agent/v1/requests answers 401 This agent key is not valid; referralProgressUpdateStatuses is intro_made/interview/offer/closed (shared/referral.ts:23); the person route is session-only (server/privateReferralRoutes.ts:1862); updateReferralProgress authorizes accepted participants, uses the idempotent progress:<userId>:<status> operation key, later-milestone order and notification (server/db.ts:5381); requestView exposes status but no progress route. Add POST /api/agent/v1/requests/:requestId/progress behind the existing switch and agentGuard, requiring the existing send scope and validating requestId/status/referenceId with the shared helpers, same block check, calling the same updateReferralProgress via a recordProgress dep in server/seekerAgentDeps.ts; 200 { progress: { status, revision, replayed, changed } }, 400 plain messages, 403/409 store refusal with currentState, 503 unavailable, one agent.progress audit event with request id and status only; llms.txt and its pinned test updated; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/REFER-review-link-dead-end.md",
-      "syncedTo": "D-637",
+      "syncedTo": "D-638",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -27217,7 +27241,7 @@
         "docs/plans/REFER-review-link-dead-end.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-637 CEO review (D-437, D-153, D-434, D-085): live 390 signed-in https://skipwait.me/email-review/invalid-token-xyz renders heading Review link unavailable, alert This private review link is invalid and only button Try again, with no link to /inbox, /queue, /referrer or help. client/src/pages/goal/email-review/GoalEmailReviewAction.tsx:320-343 shows Open My Company Inbox only when decisionFailed (a failed decision POST), never for a link that fails to load; :269 renders a missing token as the heading alone; :107-117 step-up access-read failure offers only Try again and the unverified-work-email sentence has no link; :160 loads GET /api/referrer-review-links/:linkToken and shows payload.error. server/privateReferralRoutes.ts:1820-1837 answers 400 This private review link is invalid for a malformed token and 409 from the store otherwise; server/db.ts:3370-3375 resolveReferrerReviewEmailLink throws This private review link is unavailable for consumed, expired, non-pending, wrong-referrer or unverified-employment links. Fix (client-only): in state error always show a working My Company Inbox (/inbox) link beside Try again, keep Try again for transient network/5xx/503 failures, add the sign-in/verify route to the unverified step-up message, and give the missing-token and step-up failure states a plain next step; do not change the decision POST, one-click rules, step-up gate, sign-in rule (D-030/D-057/D-245/D-494), server routes/messages or privacy boundaries. Red-first goalEmailReview.test.tsx (and stepUp if changed): invalid/unavailable link error shows the exact server reason and a working /inbox link, unverified message offers the sign-in/verify route, existing retry/offline/step-up tests stay green; proof at 390 and 1280. No server route, schema, migration, login rule, identity, privacy, legal text, price, money, switch, environment key or dependency change."
+      "note": "D-638 CEO review (D-437, D-153, D-434, D-085): live 390 signed-in https://skipwait.me/email-review/invalid-token-xyz renders heading Review link unavailable, alert This private review link is invalid and only button Try again, with no link to /inbox, /queue, /referrer or help. client/src/pages/goal/email-review/GoalEmailReviewAction.tsx:320-343 shows Open My Company Inbox only when decisionFailed (a failed decision POST), never for a link that fails to load; :269 renders a missing token as the heading alone; :107-117 step-up access-read failure offers only Try again and the unverified-work-email sentence has no link; :160 loads GET /api/referrer-review-links/:linkToken and shows payload.error. server/privateReferralRoutes.ts:1820-1837 answers 400 This private review link is invalid for a malformed token and 409 from the store otherwise; server/db.ts:3370-3375 resolveReferrerReviewEmailLink throws This private review link is unavailable for consumed, expired, non-pending, wrong-referrer or unverified-employment links. Fix (client-only): in state error always show a working My Company Inbox (/inbox) link beside Try again, keep Try again for transient network/5xx/503 failures, add the sign-in/verify route to the unverified step-up message, and give the missing-token and step-up failure states a plain next step; do not change the decision POST, one-click rules, step-up gate, sign-in rule (D-030/D-057/D-245/D-494), server routes/messages or privacy boundaries. Red-first goalEmailReview.test.tsx (and stepUp if changed): invalid/unavailable link error shows the exact server reason and a working /inbox link, unverified message offers the sign-in/verify route, existing retry/offline/step-up tests stay green; proof at 390 and 1280. No server route, schema, migration, login rule, identity, privacy, legal text, price, money, switch, environment key or dependency change."
     }
   ]
 }

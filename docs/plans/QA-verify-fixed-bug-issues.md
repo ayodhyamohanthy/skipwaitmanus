@@ -85,4 +85,5 @@ privacy or legal-text change. No issue is closed without a live check on the can
 
 ## Status
 
+- QA-verify-fixed-bug-issues: in progress — Claude Code · 6f4d — 2026-12-19 — branch agent/queue/qa-verify-fixed-bug-issues: live verification recorded in `docs/qa/fixed-bug-issues-verification.md` (main `c0cb4d6ca`, live API `a9fe35884`, web `bdce7acda`); 10 of the 14 verified fixed on live and closed with that evidence (#3328, #3054, #3329, #3177, #3031, #2387, #2382, #1760, #1731, #1996); the four Google One Tap issues (#2935, #2914, #2890, #2850) need the owner's own Android account picker and stay open with the exact remaining check.
 - QA-verify-fixed-bug-issues: registered — DeepSeek V4.1 Flash 1214 — 2026-12-19 — CEO review (D-633); live verification and issue closures pending.
