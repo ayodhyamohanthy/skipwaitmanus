@@ -43,7 +43,7 @@ import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
 import type { ExploreAskControls } from "./explore/ExploreAskDrawer";
-import { DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
+import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
@@ -112,10 +112,6 @@ export default function Explore() {
   // PERF-explore-lcp: the composer lives in the lazy Ask drawer; this ref carries the page's own calls to it.
   const askControls = useRef<ExploreAskControls | null>(null);
   const [askPendingUrl, setAskPendingUrl] = useState<string | null>(null);
-  const shown = useMemo(() => filterCompanies(companies ?? [], { query, fn }), [companies, query, fn]);
-  const summary = directorySummary(shown);
-  const visibleCompanies = visibleDirectoryChunk(shown, visibleCount);
-  const hasMoreCompanies = visibleCount < shown.length;
   // D-394: the one box answers a company name, a company website, a job link
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
@@ -174,11 +170,28 @@ export default function Explore() {
   // SEARCH-worldwide-company-jobs (D-423): the worldwide company the seeker picked; its jobs replace the search results.
   const [pickedDiscovered, setPickedDiscovered] = useState<DiscoveredCompany | null>(null);
   const discoveredJobs = typeahead && DISCOVERED_JOBS_ENABLED;
+  // D-768: a pasted company website resolves one directory company; show its row like a typed company name.
+  const websiteCompany = companySearch.status === "ready" && companySearch.kind === "company-website" && companySearch.suggestions.length === 1
+    ? companySearch.suggestions[0]! : null;
+  const shown = useMemo(() => {
+    const filtered = filterCompanies(companies ?? [], { query, fn });
+    if (filtered.length > 0 || !websiteCompany) return filtered;
+    const row = (companies ?? []).find(item => item.slug === websiteCompany.slug);
+    return row && companyMatches(row, { query: "", fn }) ? [row] : [];
+  }, [companies, query, fn, websiteCompany]);
+  const summary = directorySummary(shown);
+  const visibleCompanies = visibleDirectoryChunk(shown, visibleCount);
+  const hasMoreCompanies = visibleCount < shown.length;
   // The server suggests by company name; the directory filter also matches function and industry.
   // "Unlisted" needs both: an answered search with no company and no directory row for the query.
   // Whether the company exists is a question about the query alone: the active
   // function chip only narrows what the directory shows, so it never makes a company unlisted.
-  const queryMatches = useMemo(() => filterCompanies(companies ?? [], { query, fn: null }), [companies, query]);
+  const queryMatches = useMemo(() => {
+    const filtered = filterCompanies(companies ?? [], { query, fn: null });
+    if (filtered.length > 0 || !websiteCompany) return filtered;
+    const row = (companies ?? []).find(item => item.slug === websiteCompany.slug);
+    return row ? [row] : [];
+  }, [companies, query, websiteCompany]);
   const queryMatched = queryMatches.length > 0;
   const noMatch = typeahead && Boolean(companies) && companySearch.status === "ready" && companySearch.noMatch && !queryMatched;
   // No empty-directory claim while the search is in flight, failed, or suggested a company the filter misses.

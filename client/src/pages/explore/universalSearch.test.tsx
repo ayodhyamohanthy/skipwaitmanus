@@ -419,6 +419,28 @@ describe("UniversalSearchResults", () => {
     expect(screen.queryByText(/Other jobs that mention/)).toBeNull();
   });
 
+  it("D-768: a company-website answer names the resolved company and links See all jobs by its name", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "stripe.com", kind: "company-website", suggestions: [company("stripe", "Stripe")],
+        jobs: Array.from({ length: 20 }, (_, index) => job({ id: index + 1, companySlug: "stripe", companyName: "Stripe", title: `Stripe Role ${index + 1}` })) })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(listNames()).toEqual(["Jobs at Stripe"]);
+    expect(screen.getByRole("link", { name: "See all jobs for “Stripe”" }).getAttribute("href")).toBe("/jobs?q=Stripe");
+  });
+
+  it("D-768: a company-website answer labels other companies' mentions by the company name, not the URL", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "stripe.com", kind: "company-website", suggestions: [company("stripe", "Stripe")],
+        jobs: [
+          job({ id: 1, companySlug: "stripe", companyName: "Stripe", title: "Data Analyst" }),
+          job({ id: 2, companySlug: "acme", companyName: "Acme", title: "Stripe Payments Integrator" }),
+        ] })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(listNames()).toEqual(["Jobs at Stripe", "Other jobs that mention “Stripe”"]);
+  });
+
   it("a title search keeps the one plain job list", () => {
     renderResults(<UniversalSearchResults state={ready({ query: "data analyst", jobs: [job({ title: "Data Analyst" })] })} onOpenJobLink={vi.fn()} />);
     expect(listNames()).toEqual(["Jobs"]);

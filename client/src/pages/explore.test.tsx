@@ -993,6 +993,18 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(screen.getByText(/Saves “Engineer in Bengaluru” in United States\./)).toBeTruthy();
   });
 
+  it("D-768: a pasted company website shows the resolved company's directory row and its jobs", async () => {
+    searchState.value = "?q=wipro.com";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "company-website", query: "wipro.com", companies: [{ slug: "wipro", name: "Wipro", initials: "W", industry: "Technology services", location: "Global", functions: ["Engineering", "Data", "Operations"], blurb: "Explore roles across technology, consulting, and business operations.", domains: ["wipro.com"], referrerPresence: "none" }], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Engineering Manager", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none" }],
+    } });
+    renderWithQuery(<Explore />);
+    await waitFor(() => expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/));
+    expect(screen.getByTestId("goal-company-wipro")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Jobs at Wipro" })).toBeTruthy();
+  });
+
   // SEARCH-board-job-link (D-763): a pasted Greenhouse job link answers with its catalog job, and a link
   // with no open catalog job carries itself to /ask?jobUrl= instead of asking the seeker to paste it again.
   it("answers a pasted Greenhouse job link with its catalog job card and no paste-a-link line", async () => {
