@@ -27197,6 +27197,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-636 CEO review (D-547, D-520, D-434, D-085): PR #3433 FIRSTVISIT-email-steps-release e2e journeys attempt 1 failed e2e/jobs-index.e2e.ts:328 in 19.1s: sweep(context) returned processed 5, added 2, failed 1 with firstError Failed query: select count(*) from operationalActivityLogs FORCE INDEX (operational_activity_action_idx) where action/outcome/createdAt between 2031-03-01 and 2031-03-02 for update, params jobs_index.source_added,success,...; same code passed full e2e on main runs 50418913164 and 50420521200 and passed rerun attempt 2 of the same head a5927de15 (success). server/jobsIndex.ts:269-281 registerSource retries isDuplicateKeyError||isRolledBackLockError only while attempt < 2 (three total) with no delay/jitter; countIndexAdditions (:226-234, lock true) runs SELECT count(*) ... FORCE INDEX (operational_activity_action_idx) ... FOR UPDATE; createJobsIndexSweep (server/jobsIndexSweep.ts:351,498) runs JOBS_INDEX_CONCURRENCY = 3 (shared/jobsIndex.ts:23) admissions concurrently and each locks the same action gap before its audit insert, so a 3-way collision can exhaust the immediate retries. Existing coverage tests one deadlock then success (server/jobsIndex.test.ts:405-430) and a 3-way race with cap 1 (e2e/jobs-index.e2e.ts:115), not three distinct admissions with room (:328). Fix: add bounded jittered backoff (for example 4-5 total attempts with 10-80ms jitter) or an equally bounded deterministic serialization for rolled-back lock errors (errno 1213/1205 including nested causes), keep duplicate-key retry bounded, preserve daily cap, atomic admission and returned outcomes; keep JOBS_INDEX_CONCURRENCY, limits, seed, predicates and schema unchanged; red-first server/jobsIndex.test.ts: three consecutive deadlocks then success adds once, exhaustion after final attempt rethrows, existing cases stay green; prove e2e/jobs-index.e2e.ts:328 strictly ({processed:5, added:3, failed:0}) over at least 3 runs. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal change; never weaken the test expectation."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-review-link-dead-end.md",
+      "syncedTo": "D-637",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REFER-review-link-dead-end",
+      "title": "A signed-in referrer opening an expired, used or invalid private review email link sees only 'Review link unavailable' and Try again with no route to their queue or inbox (D-437, D-153)",
+      "lane": "refer-review-link-dead-end",
+      "branch": "agent/queue/refer-review-link-dead-end",
+      "owns": [
+        "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
+        "client/src/pages/goal/email-review/goalEmailReview.test.tsx",
+        "client/src/pages/goal/email-review/goalEmailReview.stepUp.test.tsx",
+        "docs/plans/REFER-review-link-dead-end.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-637 CEO review (D-437, D-153, D-434, D-085): live 390 signed-in https://skipwait.me/email-review/invalid-token-xyz renders heading Review link unavailable, alert This private review link is invalid and only button Try again, with no link to /inbox, /queue, /referrer or help. client/src/pages/goal/email-review/GoalEmailReviewAction.tsx:320-343 shows Open My Company Inbox only when decisionFailed (a failed decision POST), never for a link that fails to load; :269 renders a missing token as the heading alone; :107-117 step-up access-read failure offers only Try again and the unverified-work-email sentence has no link; :160 loads GET /api/referrer-review-links/:linkToken and shows payload.error. server/privateReferralRoutes.ts:1820-1837 answers 400 This private review link is invalid for a malformed token and 409 from the store otherwise; server/db.ts:3370-3375 resolveReferrerReviewEmailLink throws This private review link is unavailable for consumed, expired, non-pending, wrong-referrer or unverified-employment links. Fix (client-only): in state error always show a working My Company Inbox (/inbox) link beside Try again, keep Try again for transient network/5xx/503 failures, add the sign-in/verify route to the unverified step-up message, and give the missing-token and step-up failure states a plain next step; do not change the decision POST, one-click rules, step-up gate, sign-in rule (D-030/D-057/D-245/D-494), server routes/messages or privacy boundaries. Red-first goalEmailReview.test.tsx (and stepUp if changed): invalid/unavailable link error shows the exact server reason and a working /inbox link, unverified message offers the sign-in/verify route, existing retry/offline/step-up tests stay green; proof at 390 and 1280. No server route, schema, migration, login rule, identity, privacy, legal text, price, money, switch, environment key or dependency change."
     }
   ]
 }
