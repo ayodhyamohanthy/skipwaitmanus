@@ -93,4 +93,4 @@ dependency, no provider call, no price, money-rule, login, identity or privacy c
 
 ## Status
 
-- ADMIN-demand-operator-excluded: todo — registered by CEO review (D-704), 2026-12-19.
+- ADMIN-demand-operator-excluded: in progress — DeepSeek V4.1 Flash 1214 · b1aa — 2026-12-19 — branch agent/queue/admin-demand-operator-excluded — claimed from the picker; red-first tests next.
