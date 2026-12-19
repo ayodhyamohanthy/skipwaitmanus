@@ -156,8 +156,8 @@ describe("ReferrerHome", () => {
   });
 
   it("warns when re-verification approaches, driven by the real verified date", async () => {
-    // 85 days after the grandfathering epoch (2026-10-16) the badge has 5 days left.
-    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-10-16T00:00:00Z") + 85 * DAY });
+    // 25 days into the 30-day window after the grandfathering epoch (2026-10-16) the badge has 5 days left.
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-10-16T00:00:00Z") + 25 * DAY });
     try {
       stubHome({ verifiedAt: "2026-10-16T00:00:00.000Z" });
       renderWithQuery(<ReferrerHome />);
@@ -239,8 +239,8 @@ describe("referrer home derivation", () => {
 
 describe("ReferrerHome re-verification notice", () => {
   it.each([
-    [89, "Re-verify your Wipro email within 1 day to keep receiving referral requests."],
-    [90, "Re-verify your Wipro email now to keep receiving referral requests."],
+    [29, "Re-verify your Wipro email within 1 day to keep receiving referral requests."],
+    [30, "Re-verify your Wipro email now to keep receiving referral requests."],
   ])("uses the verification date when %i days have passed", async (age, message) => {
     const verifiedAt = "2026-10-16T00:00:00.000Z";
     vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(verifiedAt) + age * DAY });
