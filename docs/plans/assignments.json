@@ -27912,7 +27912,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-supply-bar-count.md",
       "syncedTo": "D-729",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
