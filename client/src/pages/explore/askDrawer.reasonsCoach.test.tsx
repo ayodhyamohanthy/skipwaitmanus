@@ -34,7 +34,20 @@ vi.mock("@/components/requests/askInviteApi", async importOriginal => ({
 const REASONS: WhyMeReasons = ["I improved the workflow.", "I know the product.", "I work with designers."];
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const response = (questions: ReasonsCoachResponse["questions"], status = 200) => new Response(JSON.stringify({ questions }), { status });
+// Only the coach's own requests reach fetchMock, so its call counts are coaching requests (#3041). The drawer's
+// other sections read their own endpoints: the job link's preview after a 450 ms debounce (a slow runner reaches
+// it mid-test) and, while Referral Circles is on, WARM-first-routing's circle coverage. Those are answered "not
+// found" and recorded; any request outside COMPOSER_READS fails the test, so the drawer gains no unexpected call.
+const COACH_PATH = "/api/ask/reasons-coach";
+const COMPOSER_READS = new Set(["/api/job-link/preview", "/api/circles"]);
 const fetchMock = vi.fn<typeof fetch>();
+const otherRequests: string[] = [];
+const routedFetch: typeof fetch = (input, init) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (url === COACH_PATH) return fetchMock(input, init);
+  otherRequests.push(url);
+  return Promise.resolve(new Response(null, { status: 404 }));
+};
 
 function wipro(): PublicCompany {
   const seed = LAUNCH_COMPANY_SEED.find(item => item.slug === "wipro");
@@ -42,7 +55,9 @@ function wipro(): PublicCompany {
   return { slug: seed.slug, name: seed.name, initials: seed.initials, industry: seed.industry, location: seed.location, functions: [...seed.functions], blurb: seed.blurb, domains: [...seed.domains], openToReferrals: true };
 }
 
-function Harness({ signedIn = true, sendBlocked, onSend = vi.fn() }: { signedIn?: boolean; sendBlocked?: string; onSend?: (reasons: WhyMeReasons) => void }) {
+const JOB_URL = "https://careers.wipro.com/jobs/1234567-product-designer";
+
+function Harness({ signedIn = true, sendBlocked, onSend = vi.fn(), url = JOB_URL }: { signedIn?: boolean; sendBlocked?: string; onSend?: (reasons: WhyMeReasons) => void; url?: string }) {
   const [reasons, setReasons] = React.useState<WhyMeReasons>(REASONS);
   const props: AskDrawerProps = {
     open: true,
@@ -50,7 +65,7 @@ function Harness({ signedIn = true, sendBlocked, onSend = vi.fn() }: { signedIn?
     company: wipro(),
     context: "Product Designer",
     signedIn,
-    url: "https://careers.wipro.com/jobs/1234567-product-designer",
+    url,
     onUrlChange: vi.fn(),
     onUrlBlur: vi.fn(),
     hint: null,
@@ -79,10 +94,14 @@ function Harness({ signedIn = true, sendBlocked, onSend = vi.fn() }: { signedIn?
   return <QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}><AskDrawer {...props} /></QueryClientProvider>;
 }
 
-const renderDrawer = (props: { signedIn?: boolean; sendBlocked?: string; onSend?: (reasons: WhyMeReasons) => void } = {}) => render(<Harness {...props} />);
+const renderDrawer = (props: { signedIn?: boolean; sendBlocked?: string; onSend?: (reasons: WhyMeReasons) => void; url?: string } = {}) => render(<Harness {...props} />);
 
-beforeEach(() => { feature.enabled = false; fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+beforeEach(() => { feature.enabled = false; fetchMock.mockReset(); otherRequests.length = 0; vi.stubGlobal("fetch", routedFetch); });
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  expect(otherRequests.filter(url => !COMPOSER_READS.has(url)), "unexpected composer requests").toEqual([]);
+});
 
 describe("AskDrawer reasons coaching (D-094)", () => {
   it("mounts no coach control with the switch off or signed out and keeps the drawer's Send unchanged", () => {
@@ -163,6 +182,23 @@ describe("AskDrawer reasons coaching (D-094)", () => {
       expect(sends, kind).toHaveBeenCalledWith(REASONS);
       cleanup();
     }
+  });
+
+  it("counts only coaching requests when the job link's debounced preview read lands between two presses (#3041)", async () => {
+    feature.enabled = true;
+    fetchMock.mockResolvedValueOnce(response(["Which result did you get there?"])).mockResolvedValueOnce(response(["What changed as a result?"]));
+    // Its own link, so no earlier test's cached or coalesced preview stands in for this read.
+    renderDrawer({ url: "https://careers.wipro.com/jobs/7654321-product-designer" });
+    fireEvent.click(screen.getByRole("button", { name: "Sharpen this" }));
+    expect(await screen.findByText("Which result did you get there?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss coaching" }));
+    await waitFor(() => expect(screen.queryByText("Which result did you get there?")).toBeNull());
+    // What a slow runner does: the preview's debounce elapses between the two presses.
+    await waitFor(() => expect(otherRequests).toContain("/api/job-link/preview"), { timeout: 3000 });
+    fireEvent.click(screen.getByRole("button", { name: "Sharpen this" }));
+    expect(await screen.findByText("What changed as a result?")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([COACH_PATH, COACH_PATH]);
   });
 
   it("discards a late answer after the seeker edits a reason and never changes the seeker's words", async () => {

@@ -3,8 +3,9 @@
  * (REFER-door, D-508 (2), D-511).
  *
  * Where the words come from: the approved reference export
- * `design/vibecode-front-door/webapp/src/lib/copy.ts` (`copy.refer`) and the
- * fears brief `docs/TRUST.md`. The five points are the product's own sentences
+ * `design/vibecode-front-door/webapp/src/lib/copy.ts` (`copy.refer`), the
+ * fears brief `docs/TRUST.md`, and the desk lead from `shared/referralDesk.ts`
+ * (D-553, REFERRER-desk-pitch). The five points are the product's own sentences
  * (`shared/employerRulesCopy.ts`) and the page imports them, never retyping
  * them here.
  *
@@ -22,14 +23,16 @@
  * away is the proof this is not farming referrals.
  */
 
+import { REFERRAL_DESK_PITCH, REFERRAL_DESK_PITCH_LINES } from "./referralDesk";
+
 export const REFER_DOOR_ROUTE = "/refer";
 
 export type ReferDoorAnswer = "yes" | "unsure" | "no";
 
 export const REFER_DOOR = {
-  /** The h1. Two visual lines, one sentence, so the goal line reads as one claim. */
-  goalLine: "Refer on merit. Your call.",
-  headingLines: ["Refer on merit.", "Your call."] as const,
+  /** The h1 (D-553, REFERRER-desk-pitch): the desk pitch first, two visual lines, one sentence. */
+  goalLine: REFERRAL_DESK_PITCH,
+  headingLines: REFERRAL_DESK_PITCH_LINES,
 
   policy: {
     question: "Does your company let you refer someone you haven\u2019t worked with?",

@@ -154,7 +154,7 @@ Reuse the focused sign-in reader/proof, then read the seeker data-export-ready e
 ## 5. Switches with no release row (Dec 9 2026 recount)
 
 A recount of every `*_ENABLED = false` constant on `main` found that each one has an open row that turns it on, except these:
-- `OPEN_TO_REFERRALS_ENABLED` is turned on by `OPEN-release`, and `COMPANY_RESPONSE_TIME_ENABLED` by `SEEKER-wait-expectation`. Both are already queued.
+- `OPEN_TO_REFERRALS_ENABLED` was released by `OPEN-release` on Dec 18 2026 (D-497: `true`, `false` is the rollback; every listed company). `COMPANY_RESPONSE_TIME_ENABLED` is turned on by `SEEKER-wait-expectation` and is already queued.
 - `REFERRER_ACCEPT_REWARDS_ENABLED` stays off for good: referrers are never paid (D-055).
 - `PROVIDER_RECON_ENABLED` had no release row. It gets one below.
 
@@ -172,3 +172,13 @@ Turn on the daily Chargebee payment comparison built by `D-100.provider-recon` (
 - No Chargebee write and no money mutation anywhere.
 
 **After flipping:** watch three daily money-check emails and Sentry. Rollback: the constant back to `false`.
+
+### 5.2 December 19 recount: built features with no release row (D-619)
+
+A recount on main `5c3641178` found four built features whose switch is off with no release row and no open pull request. Each now has a finishing row, with acceptance and rollback in `docs/plans/FINAL-dark-releases.md`:
+- `FIRSTVISIT_EMAIL_STEPS_ENABLED` → `FIRSTVISIT-email-steps-release` (after the D-516 real-inbox proof of the Referred email, daily DM digest and review summary)
+- `REFERRER_PREFERENCE_ROUTING_ENABLED` → `FIRSTVISIT-preference-routing-release` — released by D-622: `wrangler.jsonc` vars `"true"` (`.env.example` stays false; false is the rollback), flag-on proof in `server/db.preferenceRouting.test.ts` and `docs/qa/firstvisit-preference-routing.md` (match order, everyone fallback, blocked pairs and the D-220 24 h first look unchanged); live verification and 24 h watch follow the deploy
+- `UNMATCHED_DOMAINS_ENABLED` → `ADMIN-unmatched-domains-release` (D-101 admin report, attach once, 401/403/404) — released: `UNMATCHED_DOMAINS_ENABLED: "true"` in `wrangler.jsonc` vars, rollback false or removed; proof `docs/qa/unmatched-domains.md`
+- `SKIPPIE_ADMIN_ENABLED` → `ADMIN-skippy-release` (D-136/D-143 read-only admin Skippy and low-risk cards, audit, injection and cap proof) — released: `SKIPPIE_ADMIN_ENABLED=true` in `wrangler.jsonc` vars; proof in [docs/qa/admin-skippy.md](../qa/admin-skippy.md); rollback false or removed; `SKIPPIE_PURCHASE_ENABLED` stays off
+
+`COMPANY_RESPONSE_SIGNAL_ENABLED` (D-104) is not given a release row: D-176 and D-193 (5)-(6) superseded its "verified referrers inside" figure. `SKIPPIE_PURCHASE_ENABLED`, `REFERRER_PURCHASES_ENABLED`, `PASS_SALES_ENABLED` and `REFERRER_ACCEPT_REWARDS_ENABLED` stay off by D-540, D-219 (7), D-219 and D-055. Every other off switch already has a row that flips it.

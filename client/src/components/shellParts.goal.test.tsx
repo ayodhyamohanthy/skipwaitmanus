@@ -88,6 +88,7 @@ const fetchMock = vi.fn(async (url: string) => {
     return json({ notifications: Array.from({ length: bellState.unread }, (_, index) => ({ id: index + 1, readAt: index % 2 ? "2026-10-01T00:00:00.000Z" : null })) });
   }
   if (target === ACCESS_PATH) return json(accessReply);
+  if (target === "/api/employer/account") return json({ account: { id: 1, companyName: "Acme", billingEmail: "avery@example.com", credits: 0, budgetMonthlyUsdCents: 0 } });
   return json({});
 });
 

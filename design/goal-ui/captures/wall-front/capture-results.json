@@ -1,0 +1,56 @@
+[
+  {
+    "viewport": "1280",
+    "listing": "7 listed",
+    "drives": 1,
+    "filteredCompany": "Showing 3 of 7",
+    "filteredCompanyDrives": 1,
+    "filteredCompanyLocation": "Showing 1 of 7",
+    "filteredCompanyLocationRoleEmpty": "Showing 0 of 7",
+    "homeStripPosts": 3,
+    "overflowPx": {
+      "list": 0,
+      "filtered": 0,
+      "home": 0,
+      "empty": 0
+    },
+    "axe": "0",
+    "consoleMessages": 54
+  },
+  {
+    "viewport": "390",
+    "listing": "7 listed",
+    "drives": 1,
+    "filteredCompany": "Showing 3 of 7",
+    "filteredCompanyDrives": 1,
+    "filteredCompanyLocation": "Showing 1 of 7",
+    "filteredCompanyLocationRoleEmpty": "Showing 0 of 7",
+    "homeStripPosts": 3,
+    "overflowPx": {
+      "list": 0,
+      "filtered": 0,
+      "home": 0,
+      "empty": 0
+    },
+    "axe": "0",
+    "consoleMessages": 54
+  },
+  {
+    "viewport": "320",
+    "listing": "7 listed",
+    "drives": 1,
+    "filteredCompany": "Showing 3 of 7",
+    "filteredCompanyDrives": 1,
+    "filteredCompanyLocation": "Showing 1 of 7",
+    "filteredCompanyLocationRoleEmpty": "Showing 0 of 7",
+    "homeStripPosts": 3,
+    "overflowPx": {
+      "list": 0,
+      "filtered": 0,
+      "home": 0,
+      "empty": 0
+    },
+    "axe": "not_run",
+    "consoleMessages": 54
+  }
+]

@@ -50,5 +50,6 @@ still be reported.
 
 ## Status
 
+- done — 963a22c61 — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 782e — 2026-12-17 — icon-only primary accepted with a non-empty accessible name; nameless control and visible-text/aria-label mismatch still reported; 46 focused tests and `pnpm check` pass; PR/CI and QA closure follow.
 - 17 Dec 2026: registered by CEO review D-543 under D-200 as a docs-only carrier. Script fix,
   tests and live QA closure remain unverified.

@@ -6,6 +6,7 @@ import { fetchReferralLink } from "@/components/referrer-home/referralLinkApi";
 import { referralLinkKey } from "@/components/referrer-home/GoalReferralLinkPanel";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import type { QrMatrix } from "@shared/qrCode";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import {
   REFERRER_DM_KIT_ENABLED,
   buildReferralLinkQr,
@@ -142,12 +143,13 @@ export function ReferrerDmKit({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 font-g-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-g-ink-2">
           <MessageSquareReply aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
-          <span>End DM chaos · Share your structured link</span>
+          <span>REFERRAL DESK · DM KIT</span>
         </p>
         <span className="rounded bg-g-surface-sunken px-2 py-0.5 text-g-badge font-medium text-g-ink-3">
           Free · Never paid
         </span>
       </div>
+      <h2 className="mt-2 text-g-label font-semibold text-g-ink">{REFERRAL_DESK_PITCH}</h2>
 
       <div className="mt-3 space-y-2.5">
         {snippets.map(item => {

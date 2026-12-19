@@ -241,7 +241,7 @@ function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false, fallbac
           Already have an account with this email? The link sets a new password for that same account. It works once and can take a few minutes, so check spam too.
         </p>
         <p className="text-g-meta text-g-ink-3 leading-relaxed">
-          Give referrals? Referrers have no password: <a href={referrerSignInHref()} className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">sign in with your work email</a>.
+          Give referrals? You can <a href={referrerSignInHref()} className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">sign in with your work email</a>.
         </p>
         <GoalButton type="button" variant="ghost" className="w-full" onClick={() => { setStage("credentials"); setPassword(""); setError(""); }}>Use a different email</GoalButton>
       </div>

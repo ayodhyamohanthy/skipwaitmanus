@@ -1,0 +1,420 @@
+{
+  "task": "ADMIN-unmatched-domains-release",
+  "synthetic": true,
+  "source": "working-tree",
+  "fixture": "fictional domains staff.northwind-labs.com, contractors.mosaic-labs.com and company Northwind Labs only",
+  "command": "node design/goal-ui/captures/unmatched-domains/capture.mjs",
+  "clock": "2026-12-19T10:00:00+05:30 fixed",
+  "results": [
+    {
+      "scenario": "list",
+      "width": 1280,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-list-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 900,
+        "dpr": 1
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": true,
+      "rows": 2,
+      "panelText": "Unmatched work domains4 verified referrers on listed secondary domains. This count doesn’t show how many missed a request.Check that the company uses this exact domain for employees. Alumni and contractors may share a parent domain. Attaching it can give verified referrers access to the company’s requests.staff.northwind-labs.com3 verified referrers · First verified 2026-12-01 UTCPossible match: N",
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains"
+      ],
+      "patchBody": null,
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "attach",
+      "width": 1280,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-attach-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 900,
+        "dpr": 1
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": true,
+      "rows": 0,
+      "panelText": "Unmatched work domainsAttached staff.northwind-labs.com to Northwind Labs.0 verified referrers on listed secondary domains. This count doesn’t show how many missed a request.No unmatched work domains.Reload domains",
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains",
+        "PATCH /api/admin/companies/42",
+        "GET unmatched-domains"
+      ],
+      "patchBody": {
+        "addDomains": [
+          "staff.northwind-labs.com"
+        ]
+      },
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "duplicate-409",
+      "width": 1280,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-duplicate-409-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 900,
+        "dpr": 1
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": true,
+      "rows": 0,
+      "panelText": "Unmatched work domainsThis domain already belongs to a company. Reload domains to review the list.Reload domains",
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains",
+        "PATCH /api/admin/companies/42"
+      ],
+      "patchBody": {
+        "addDomains": [
+          "staff.northwind-labs.com"
+        ]
+      },
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 409 (Conflict)",
+        "[API Mutation Error] Error: This domain already belongs to a company. Reload domains to review the list.\n    at attachCompanyDomain (http://127.0.0.1:5173/src/pages/goal/admin-ops/unmatchedCompanyDoma"
+      ]
+    },
+    {
+      "scenario": "unknown-404",
+      "width": 1280,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-unknown-404-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 900,
+        "dpr": 1
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": true,
+      "rows": 0,
+      "panelText": "Unmatched work domainsThe suggested company could not be found. Reload domains to review the list.Reload domains",
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains",
+        "PATCH /api/admin/companies/42"
+      ],
+      "patchBody": {
+        "addDomains": [
+          "staff.northwind-labs.com"
+        ]
+      },
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "[API Mutation Error] Error: The suggested company could not be found. Reload domains to review the list.\n    at attachCompanyDomain (http://127.0.0.1:5173/src/pages/goal/admin-ops/unmatchedCompanyDoma"
+      ]
+    },
+    {
+      "scenario": "empty",
+      "width": 1280,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-empty-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 900,
+        "dpr": 1
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": true,
+      "rows": 0,
+      "panelText": "Unmatched work domains0 verified referrers on listed secondary domains. This count doesn’t show how many missed a request.No unmatched work domains.Reload domains",
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains"
+      ],
+      "patchBody": null,
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "switch-off",
+      "width": 1280,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-switch-off-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 900,
+        "dpr": 1
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": false,
+      "rows": 0,
+      "panelText": null,
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains"
+      ],
+      "patchBody": null,
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "scenario": "denied",
+      "width": 1280,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-denied-1280.png",
+      "viewport": {
+        "width": 1280,
+        "height": 900,
+        "dpr": 1
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": true,
+      "rows": 0,
+      "panelText": "Unmatched work domainsAdministrator access is required.",
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains"
+      ],
+      "patchBody": null,
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "[API Query Error] AdminAccessError: Administrator access is required.\n    at request (http://127.0.0.1:5173/src/pages/goal/admin-ops/unmatchedCompanyDomainsApi.ts:23:65)\n    at async loadUnmatchedComp"
+      ]
+    },
+    {
+      "scenario": "list",
+      "width": 390,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-list-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 2
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": true,
+      "rows": 2,
+      "panelText": "Unmatched work domains4 verified referrers on listed secondary domains. This count doesn’t show how many missed a request.Check that the company uses this exact domain for employees. Alumni and contractors may share a parent domain. Attaching it can give verified referrers access to the company’s requests.staff.northwind-labs.com3 verified referrers · First verified 2026-12-01 UTCPossible match: N",
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains"
+      ],
+      "patchBody": null,
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "attach",
+      "width": 390,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-attach-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 2
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": true,
+      "rows": 0,
+      "panelText": "Unmatched work domainsAttached staff.northwind-labs.com to Northwind Labs.0 verified referrers on listed secondary domains. This count doesn’t show how many missed a request.No unmatched work domains.Reload domains",
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains",
+        "PATCH /api/admin/companies/42",
+        "GET unmatched-domains"
+      ],
+      "patchBody": {
+        "addDomains": [
+          "staff.northwind-labs.com"
+        ]
+      },
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "duplicate-409",
+      "width": 390,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-duplicate-409-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 2
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": true,
+      "rows": 0,
+      "panelText": "Unmatched work domainsThis domain already belongs to a company. Reload domains to review the list.Reload domains",
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains",
+        "PATCH /api/admin/companies/42"
+      ],
+      "patchBody": {
+        "addDomains": [
+          "staff.northwind-labs.com"
+        ]
+      },
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 409 (Conflict)",
+        "[API Mutation Error] Error: This domain already belongs to a company. Reload domains to review the list.\n    at attachCompanyDomain (http://127.0.0.1:5173/src/pages/goal/admin-ops/unmatchedCompanyDoma"
+      ]
+    },
+    {
+      "scenario": "unknown-404",
+      "width": 390,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-unknown-404-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 2
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": true,
+      "rows": 0,
+      "panelText": "Unmatched work domainsThe suggested company could not be found. Reload domains to review the list.Reload domains",
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains",
+        "PATCH /api/admin/companies/42"
+      ],
+      "patchBody": {
+        "addDomains": [
+          "staff.northwind-labs.com"
+        ]
+      },
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "[API Mutation Error] Error: The suggested company could not be found. Reload domains to review the list.\n    at attachCompanyDomain (http://127.0.0.1:5173/src/pages/goal/admin-ops/unmatchedCompanyDoma"
+      ]
+    },
+    {
+      "scenario": "empty",
+      "width": 390,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-empty-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 2
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": true,
+      "rows": 0,
+      "panelText": "Unmatched work domains0 verified referrers on listed secondary domains. This count doesn’t show how many missed a request.No unmatched work domains.Reload domains",
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains"
+      ],
+      "patchBody": null,
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    {
+      "scenario": "switch-off",
+      "width": 390,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-switch-off-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 2
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": false,
+      "rows": 0,
+      "panelText": null,
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains"
+      ],
+      "patchBody": null,
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "scenario": "denied",
+      "width": 390,
+      "persona": "synthetic admin",
+      "file": "unmatched-domains-denied-390.png",
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "dpr": 2
+      },
+      "horizontalOverflowPx": 0,
+      "panelRendered": true,
+      "rows": 0,
+      "panelText": "Unmatched work domainsAdministrator access is required.",
+      "h1": [
+        "See where the referral flow needs work."
+      ],
+      "apiCalls": [
+        "GET unmatched-domains"
+      ],
+      "patchBody": null,
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+        "[API Query Error] AdminAccessError: Administrator access is required.\n    at request (http://127.0.0.1:5173/src/pages/goal/admin-ops/unmatchedCompanyDomainsApi.ts:23:65)\n    at async loadUnmatchedComp"
+      ]
+    }
+  ]
+}

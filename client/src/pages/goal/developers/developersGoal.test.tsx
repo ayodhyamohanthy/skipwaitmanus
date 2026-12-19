@@ -84,6 +84,9 @@ describe("goal /developers", () => {
     expect(primaries()[0].getAttribute("href")).toBe("/connect-assistant");
     expect(screen.getByRole("link", { name: "Build an app" }).getAttribute("href")).toBe("/developer-console");
     expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByText("Open to every account")).toBeTruthy();
+    expect(document.body.textContent).toContain("Assistant access needs no plan");
+    expect(document.body.textContent).not.toMatch(/\bLand\b|Concierge/);
   });
 
   it("documents exactly the live MCP tools, the endpoint and the approval rule", async () => {
@@ -94,6 +97,18 @@ describe("goal /developers", () => {
     expect(document.body.textContent).toContain(MCP_ENDPOINT);
     expect(document.body.textContent).toContain("You approve every ask before it is sent");
     expect(screen.getByRole("link", { name: "Connected assistants" }).getAttribute("href")).toBe("/assistants");
+  });
+
+  // A11Y-developers-code-region: on a phone the quick-start code scrolls sideways, so keyboard and
+  // screen-reader users need to reach it and hear what it is (axe scrollable-region-focusable).
+  it("makes the sideways-scrolling quick-start code reachable by keyboard and names it", async () => {
+    render(<Router><Developers /></Router>);
+    const code = await screen.findByRole("region", { name: "Quick start code" });
+    expect(code.tagName).toBe("PRE");
+    expect(code.getAttribute("tabindex")).toBe("0");
+    expect(code.className).toContain("focus-visible:shadow-g-focus");
+    expect(code.textContent).toContain("curl");
+    expect(code.textContent).toContain("tools/list");
   });
 });
 
@@ -161,6 +176,8 @@ describe("goal /developer-console: app", () => {
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toContain("Trackwise");
     expect(screen.getByText("sw_app_test1")).toBeTruthy();
     expect(screen.getByTestId("goal-client-secret").textContent).toBe("Not issued yet");
+    expect(document.body.textContent).toContain("Assistant access needs no plan");
+    expect(document.body.textContent).not.toMatch(/\bLand\b|Concierge/);
     fireEvent.change(screen.getByLabelText("Webhook URL"), { target: { value: " https://example.test/hooks " } });
     fireEvent.click(screen.getByRole("button", { name: "Save webhook" }));
     await waitFor(() => expect(server.calls.find(call => call.method === "PUT")).toEqual({ url: "/api/developer-apps/1/webhook", method: "PUT", body: { webhookUrl: "https://example.test/hooks" } }));

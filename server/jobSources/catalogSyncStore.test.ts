@@ -2,8 +2,10 @@ import { eq } from "drizzle-orm";
 import { Response } from "undici";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalogJobs, companyJobSources } from "../../drizzle/schema";
+import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
 import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
+import { JOB_CATALOG_QUIET_REFRESH_MS, dueBusyFirst, isQuietCatalogSource, type CatalogSourceActivity } from "./catalogSyncStore";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("../db", () => ({ getDb: database.getDb }));
@@ -370,5 +372,120 @@ describe("one job shows once and the company's own board wins (JOBS-search-scale
     const rows = fixture.rows(catalogJobs);
     expect(rows.find(row => row.id === 7001)?.closedAt).toEqual(NOW);
     expect(rows.find(row => row.sourceId === 7)).toMatchObject({ externalId: "a", dedupeKey: "k1", closedAt: null });
+  });
+});
+
+describe("a not-modified sync re-parses stored places (JOBS-1930-location-reparse, D-595)", () => {
+  const storedJob = (id: number, change: Partial<StoredCatalogJob> = {}): StoredCatalogJob => ({
+    id: 1000 + id, externalId: String(id), title: `Role ${id}`, rawLocation: "Pune", locations: '["Pune"]', workMode: "onsite",
+    department: "Engineering", jobFunction: "Engineering", level: 5, applyUrl: `https://careers.example.test/jobs/${id}`,
+    snippet: "Build things.", publishedAt: new Date("2026-12-01T09:30:00.000Z"), closedAt: null,
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+    dedupeKey: computeJobDedupeKey({ companyId: 3, title: `Role ${id}`, locations: ["Pune"], rawLocation: "Pune", applyUrl: `https://careers.example.test/jobs/${id}` }),
+    ...change,
+  });
+  const seedRow = (row: StoredCatalogJob) => ({ ...row, companyId: 3, sourceId: 7, lastSeenAt: BEFORE, firstSeenAt: BEFORE, createdAt: BEFORE, updatedAt: BEFORE });
+  const fixtureWith = (rows: StoredCatalogJob[]) => createInMemoryDrizzle([
+    [companyJobSources, [{ ...source, createdAt: BEFORE, updatedAt: BEFORE }]],
+    [catalogJobs, rows.map(seedRow)],
+  ]);
+
+  it("re-parses a stored row the current parser reads differently and writes only that row", async () => {
+    const changed = storedJob(1, { rawLocation: "Remote in the US, Canada", locations: '["in the US, Canada"]', workMode: "remote", dedupeKey: "old-key" });
+    const same = storedJob(2);
+    const closed = storedJob(3, { rawLocation: "Remote in the US", locations: '["in the US"]', workMode: "remote", closedAt: BEFORE });
+    const fixture = fixtureWith([changed, same, closed]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect(await store.applyFetch(source, { notModified: true }, NOW)).toEqual({ applied: true, closed: 0, count: 2 });
+    const rows = fixture.rows(catalogJobs);
+    expect(rows.find(row => row.id === 1001)).toMatchObject({
+      locations: '["US","Canada"]', workMode: "remote", updatedAt: NOW, closedAt: null,
+      dedupeKey: computeJobDedupeKey({ companyId: 3, title: "Role 1", locations: ["US", "Canada"], rawLocation: "Remote in the US, Canada", applyUrl: "https://careers.example.test/jobs/1" }),
+    });
+    expect(rows.find(row => row.id === 1001)?.dedupeKey).not.toBe("old-key");
+    expect(rows.find(row => row.id === 1002)).toEqual(seedRow(same));
+    expect(rows.find(row => row.id === 1003)).toEqual(seedRow(closed));
+    expect(fixture.rows(companyJobSources)[0]).toMatchObject({ etag: source.etag, lastCount: 2, status: "verified", lastFetchedAt: NOW });
+  });
+
+  it("writes nothing on a 304 when every stored row already matches or no rows are stored", async () => {
+    const same = storedJob(1);
+    const fixture = fixtureWith([same]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect(await store.applyFetch(source, { notModified: true }, NOW)).toEqual({ applied: true, closed: 0, count: 2 });
+    expect(fixture.rows(catalogJobs)).toEqual([seedRow(same)]);
+    const empty = fixtureWith([]);
+    database.getDb.mockResolvedValue(empty.db);
+    const emptyStore = await createDrizzleCatalogSyncStore();
+    expect(await emptyStore.applyFetch(source, { notModified: true }, NOW)).toEqual({ applied: true, closed: 0, count: 2 });
+    expect(empty.rows(catalogJobs)).toEqual([]);
+  });
+
+  it("keeps office-derived places when rawLocation names only a work mode and still refreshes the mode", async () => {
+    const row = storedJob(1, { rawLocation: "Hybrid", locations: '["Pune","Berlin"]', workMode: "onsite" });
+    const fixture = fixtureWith([row]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    await store.applyFetch(source, { notModified: true }, NOW);
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["Pune","Berlin"]', workMode: "hybrid", dedupeKey: row.dedupeKey, updatedAt: NOW });
+  });
+});
+
+// JOBS-sync-busy-first (D-614 (3), (3b)): boards that gained a job lately are read first; quiet boards wait 3 hours,
+// so reading busy boards first costs the job-board hosts no extra reads.
+describe("busy boards first, quiet boards every 3 hours (D-614)", () => {
+  const HOUR = 3_600_000;
+  const at = (hoursAgo: number) => new Date(NOW.getTime() - hoursAgo * HOUR);
+  const row = (id: number, hoursAgo: number | null, lastCount = 5) => ({ id, lastFetchedAt: hoursAgo === null ? null : at(hoursAgo), lastCount });
+  const activity = (busy: number[], recent: number[] = busy): CatalogSourceActivity => ({ busy: new Set(busy), recent: new Set([...busy, ...recent]) });
+
+  it("orders never-fetched boards, then busy boards, then the rest, oldest read first inside each", () => {
+    const rows = [row(1, 5), row(2, 1), row(3, null), row(4, 2), row(5, 1.5)];
+    expect(dueBusyFirst(rows, activity([2, 4], [1, 5]), NOW).map(r => r.id)).toEqual([3, 4, 2, 1, 5]);
+  });
+
+  it("breaks ties by id", () => {
+    expect(dueBusyFirst([row(9, 1), row(4, 1)], activity([9, 4]), NOW).map(r => r.id)).toEqual([4, 9]);
+  });
+
+  it("keeps a quiet board out until 3 hours after its last read", () => {
+    const quiet = row(6, 2.5);
+    expect(isQuietCatalogSource(quiet, activity([]))).toBe(true);
+    expect(dueBusyFirst([quiet], activity([]), NOW)).toEqual([]);
+    expect(dueBusyFirst([quiet], activity([]), new Date(NOW.getTime() + JOB_CATALOG_QUIET_REFRESH_MS))).toHaveLength(1);
+    expect(dueBusyFirst([row(6, 3)], activity([]), NOW).map(r => r.id)).toEqual([6]);
+  });
+
+  it("never treats an empty, never-fetched or recently active board as quiet", () => {
+    expect(isQuietCatalogSource(row(1, 1, 0), activity([]))).toBe(false);
+    expect(isQuietCatalogSource({ id: 2, lastFetchedAt: at(1), lastCount: null }, activity([]))).toBe(false);
+    expect(isQuietCatalogSource(row(3, null), activity([]))).toBe(false);
+    expect(isQuietCatalogSource(row(4, 1), activity([], [4]))).toBe(false);
+    expect(dueBusyFirst([row(1, 1, 0), row(4, 1)], activity([], [4]), NOW).map(r => r.id)).toEqual([1, 4]);
+  });
+
+  it("returns at most the batch limit", () => {
+    expect(dueBusyFirst([row(1, 4), row(2, 3), row(3, 2)], activity([1, 2, 3]), NOW, 2).map(r => r.id)).toEqual([1, 2]);
+  });
+
+  it("the store reads job first-seen times: a busy board comes first and a quiet one waits", async () => {
+    const sources = [
+      { ...source, id: 11, boardToken: "steady", lastFetchedAt: at(2), lastCount: 4 },
+      { ...source, id: 12, boardToken: "hiring", lastFetchedAt: at(1), lastCount: 4 },
+      { ...source, id: 13, boardToken: "quiet", lastFetchedAt: at(1), lastCount: 4 },
+    ];
+    const job = (id: number, sourceId: number, firstSeenHoursAgo: number) => ({
+      id, companyId: 3, sourceId, externalId: String(id), title: "Role", firstSeenAt: at(firstSeenHoursAgo), lastSeenAt: at(1), closedAt: null,
+    });
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, sources.map(entry => ({ ...entry, createdAt: BEFORE, updatedAt: at(30 * 24) }))],
+      [catalogJobs, [job(1, 11, 24 * 5), job(2, 12, 6), job(3, 13, 24 * 40)]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect((await store.loadSources(NOW)).map(r => r.id)).toEqual([12, 11]);
+    expect((await store.loadSources(new Date(NOW.getTime() + 2 * HOUR))).map(r => r.id)).toEqual([12, 11, 13]);
   });
 });

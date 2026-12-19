@@ -5,7 +5,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import MyRequests, { answerTimePhase } from "./MyRequests";
+import { answerTimePhase, MyRequestsView } from "./MyRequests";
 
 // SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
 const waitTime = vi.hoisted(() => ({ on: false }));
@@ -38,7 +38,7 @@ vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <button type="bu
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MyRequests /></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MyRequestsView openToReferralsEnabled={false} /></QueryClientProvider>);
 }
 
 const day = 24 * 60 * 60 * 1000;
@@ -67,6 +67,15 @@ describe("My referrals on the goal shell", () => {
     const { container } = renderPage();
     await screen.findByText("Product Designer");
     expect(container.textContent).not.toMatch(/\basks?\b/i);
+  });
+
+  it("shows the anonymous pass and the next step on the request row after an employee passes", async () => {
+    const fetchMock = stub([{ ...openAsk(42), passedAt: iso(Date.now() - 3600_000) }], slots(1));
+    renderPage();
+    await screen.findByText("Product Designer");
+    expect(screen.getByText(/A verified acme\.com referrer passed on your request\. It stays active for other verified employees at acme\.com/)).toBeTruthy();
+    // The pass is shown from the anonymous timestamp only; no identity or extra request is made for it.
+    expect(fetchMock.mock.calls.every(([url]) => !String(url).includes("referralRequestPasses"))).toBe(true);
   });
 
   it("keeps closed asks out of the next-step route and offers discovery instead", async () => {
@@ -137,13 +146,17 @@ describe("My referrals on the goal shell", () => {
   });
 
   it("says the balance failed to load instead of drawing 0 credits, and retries it", async () => {
-    let creditCalls = 0;
+    let creditReady = false;
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      // The released Claim offer pill (OFFER-early-bird-release) also reads the offer beside its own
+      // summary check; the offer is off here so the pill stays hidden and the balance is the subject.
+      if (String(url).includes("/api/chargebee/banded/offer")) {
+        return { ok: true, status: 200, json: async () => ({ onSale: false }) };
+      }
       if (String(url).includes("/api/credits/summary")) {
-        creditCalls += 1;
-        return creditCalls <= 2
-          ? { ok: false, status: 500, json: async () => ({ error: "down" }) }
-          : { ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) };
+        return creditReady
+          ? { ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) }
+          : { ok: false, status: 500, json: async () => ({ error: "down" }) };
       }
       return { ok: true, status: 200, json: async () => ({ requests: [openAsk(42)], slots: slots(1) }) };
     }));
@@ -151,6 +164,7 @@ describe("My referrals on the goal shell", () => {
     const pill = (await screen.findAllByTestId("goal-credits-pill"))[0];
     await waitFor(() => expect(pill.textContent).toContain("Balance didn't load"), { timeout: 3000 });
     expect(pill.textContent).not.toMatch(/\b0\b/);
+    creditReady = true;
     fireEvent.click(within(pill).getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.getAllByTestId("goal-credits-pill")[0].textContent).toBe("4 referrals left"));
   });

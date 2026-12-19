@@ -112,14 +112,14 @@ describe("optional passkey setup, after independently confirmed sign-in", () => 
     expect(screen.queryByRole("button")).toBeNull();
     expect(hasSignInPromptThisVisit(visit)).toBe(false);
   });
-  it("the default-off referrer path never calls a seeker endpoint or ceremony", async () => {
-    expect(REFERRER_PASSKEY_SIGNIN_ENABLED).toBe(false);
+  it("the released referrer path shows its own step and never calls a seeker endpoint or ceremony", async () => {
+    expect(REFERRER_PASSKEY_SIGNIN_ENABLED).toBe(true);
     render(<PasskeyStep plane="referrer" enabled enroll={enroll} onComplete={complete} deviceStorage={device} visitStorage={visit} />);
-    await waitFor(() => expect(complete).toHaveBeenCalledExactlyOnceWith("unavailable"));
+    expect(await screen.findByRole("button", { name: "Use fingerprint or screen lock" })).toBeTruthy();
     expect(request).not.toHaveBeenCalled();
     expect(enroll).not.toHaveBeenCalled();
     expect(startRegistration).not.toHaveBeenCalled();
-    expect(hasSignInPromptThisVisit(visit)).toBe(false);
+    expect(hasSignInPromptThisVisit(visit)).toBe(true);
   });
   it("cancellation is quiet and leaves the same step with Not now", async () => {
     enroll.mockResolvedValue({ ok: false, reason: "cancelled", error: "Passkey setup was dismissed." });

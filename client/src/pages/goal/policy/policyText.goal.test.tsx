@@ -6,7 +6,11 @@ import React from "react";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Router } from "wouter";
-import { GUIDES, relatedGuides } from "@/content/guides";
+import { GUIDES, guideInlineLinks, guideInlinePlainText, relatedGuides } from "@/content/guides";
+import { HI_GUIDES } from "@/content/guidesHi";
+import { ES_GUIDES } from "@/content/guidesEs";
+import { PT_BR_GUIDES } from "@/content/guidesPtBr";
+import { publicRoute } from "@shared/publicRoutes";
 import { PolicyPageShell, SUPPORT_EMAIL } from "@/components/PolicyPageShell";
 import Terms from "@/pages/Terms";
 import TrustPrivacy from "@/pages/TrustPrivacy";
@@ -49,7 +53,7 @@ function renderAt(route: string, Page: () => React.ReactElement | null) {
 const norm = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
 const legalBody = (container: HTMLElement) => norm(container.querySelector("article")?.textContent);
 const shortVersion = (container: HTMLElement) => Array.from(container.querySelectorAll("#policy-summary ~ ul li")).map(li => norm(li.textContent).replace(/^•\s*/, ""));
-const guideBody = (container: HTMLElement) => Array.from(container.querySelectorAll("main section")).map(section => norm(section.textContent)).join(" | ");
+const guideBody = (container: HTMLElement) => Array.from(container.querySelectorAll('main section:not([aria-labelledby="goal-next-step-heading"])')).map(section => norm(section.textContent)).join(" | ");
 
 function renderLegalReference(props: PolicyProps) {
   return render(<article>
@@ -79,8 +83,9 @@ describe("policy pages on the goal frame (D-048-p3-policy)", () => {
       expect(body.length).toBeGreaterThan(100);
       expect(page.container.querySelectorAll("h1")).toHaveLength(1);
       expect(norm(page.container.querySelector("h1")?.textContent)).toBe(goalLine);
-      // Guidelines has no public-route breadcrumb in either existing frame.
-      expect(page.container.querySelector('nav[aria-label="Breadcrumb"]') !== null).toBe(route !== "/guidelines");
+      // Every policy route is in the public registry, so each carries its Home > Page breadcrumb;
+      // QUALITY-public-agent-read added /guidelines to PUBLIC_ROUTES.
+      expect(page.container.querySelector('nav[aria-label="Breadcrumb"]') !== null, `${route} breadcrumb`).toBe(true);
       const props = supplied.props;
       expect(props).not.toBeNull();
       if (!props) throw new Error("The page must supply its legal content to the shell");
@@ -101,14 +106,43 @@ describe("policy pages on the goal frame (D-048-p3-policy)", () => {
   });
 });
 
+describe("guide prose links (GUIDES-inline-page-links)", () => {
+  const ALL = [...GUIDES, ...HI_GUIDES, ...ES_GUIDES, ...PT_BR_GUIDES];
+  const proseOf = (guide: (typeof ALL)[number]) => [
+    guide.summary, guide.intro, guide.callout?.body ?? "",
+    ...guide.sections.flatMap(section => [section.heading, ...section.paragraphs, ...(section.points ?? [])]),
+    ...guide.faq.flatMap(entry => [entry.question, entry.answer]),
+  ];
+  it("leaves no bare /path in any guide prose and links only to registered public pages", () => {
+    for (const guide of ALL) {
+      for (const text of proseOf(guide)) {
+        const withoutLinks = text.replace(/\[[^\]\n]+\]\(\/[a-z0-9-]+(?:\/[a-z0-9-]+)*\)/g, "");
+        expect(withoutLinks, `${guide.route}: bare path in "${text}"`).not.toMatch(/(^|[\s(])\/[a-z0-9-]+/);
+        for (const link of guideInlineLinks(text)) {
+          expect(link.text.trim(), guide.route).not.toBe("");
+          expect(link.text, guide.route).not.toMatch(/^\//);
+          expect(publicRoute(link.href), `${guide.route} links to unregistered ${link.href}`).toBeDefined();
+        }
+      }
+    }
+  });
+
+  it("renders a named link in the guide page instead of a bare path", () => {
+    const page = renderAt("/how-to-ask-for-a-referral", GuidePage);
+    const link = Array.from(page.container.querySelectorAll("a")).find(anchor => anchor.getAttribute("href") === "/referral-request-message-template");
+    expect(link?.textContent).toBe("Referral request message template");
+    expect(page.container.textContent).not.toContain("/referral-request-message-template");
+  });
+});
+
 describe("guides on the goal frame (D-048-p3-policy)", () => {
   for (const guide of GUIDES) {
     it(`${guide.route}: every catalog section and answer stays in the default fetch-free goal frame`, () => {
       const page = renderAt(guide.route, GuidePage);
       expect(page.container.querySelector("[data-testid=goal-policy]")).not.toBeNull();
       const body = guideBody(page.container);
-      const sections = guide.sections.map(section => norm(section.heading + section.paragraphs.join("") + (section.points ?? []).join("")));
-      const questions = norm("Questions people ask" + guide.faq.map(entry => entry.question + entry.answer).join(""));
+      const sections = guide.sections.map(section => norm(section.heading + section.paragraphs.map(guideInlinePlainText).join("") + (section.points ?? []).map(guideInlinePlainText).join("")));
+      const questions = norm("Questions people ask" + guide.faq.map(entry => entry.question + guideInlinePlainText(entry.answer)).join(""));
       expect(body.length).toBeGreaterThan(200);
       expect(body).toBe([...sections, questions].join(" | "));
       expect(page.container.querySelectorAll("h1")).toHaveLength(1);

@@ -2,7 +2,8 @@
 // One shared validator runs for the no-write preview and for the locked grant, so both refuse the
 // same selection for the same reason. Consent rows are append-only and carry the approved field
 // ceiling (profile + targets bound by bodyHash); revocation appends a row, drops old card grants
-// and closes open interests in the same transaction. Switch and pilot allowlist stay off/empty.
+// and closes open interests in the same transaction. Released by OPEN-release (D-497): on for
+// every listed company; false is the rollback and an empty allowlist admits every listed company.
 import { createHash } from "node:crypto";
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -46,7 +47,7 @@ export class OpenReferralsError extends Error {
 }
 
 export type OpenReferralStoreOptions = {
-  /** Directory company slugs (or domains) allowed while the pilot is on; empty denies every company. */
+  /** Directory company slugs (or domains) allowed; empty admits every listed company (D-497). */
   pilotCompanies?: () => readonly string[];
   now?: () => Date;
 };
@@ -87,6 +88,7 @@ function normalizePilot(allowlist: readonly string[]): ReadonlySet<string> {
 }
 
 function pilotAllowsCompany(allowlist: ReadonlySet<string>, company: { readonly slug: string; readonly domains: readonly string[] }): boolean {
+  if (allowlist.size === 0) return true;
   return allowlist.has(company.slug.toLowerCase()) || company.domains.some(domain => allowlist.has(domain.trim().toLowerCase()));
 }
 
@@ -162,7 +164,6 @@ async function validateSelection(
   pilotCompanies: readonly string[],
 ): Promise<ValidatedSelection> {
   const allowlist = normalizePilot(pilotCompanies);
-  if (allowlist.size === 0) throw new OpenReferralsError("selection_unavailable", SELECTION_UNAVAILABLE);
   const slugs = body.targets.map(target => target.companySlug);
   const companyRows = await q.select({ id: companies.id, slug: companies.slug, name: companies.name, status: companies.status })
     .from(companies).where(inArray(companies.slug, slugs));
@@ -299,16 +300,13 @@ export function createOpenReferralStore(db: OpenReferralDatabase, options: OpenR
       const actor = await readActor(db, userId);
       const page = query.page ?? 0;
       const allowlist = normalizePilot(pilot());
-      let eligible: ValidatedCompany[] = [];
-      if (allowlist.size > 0) {
-        const companyRows = await db.select({ id: companies.id, slug: companies.slug, name: companies.name })
-          .from(companies).where(eq(companies.status, "listed"));
-        const domainsByCompany = await loadDomains(db, companyRows.map(row => row.id));
-        eligible = companyRows.map(row => ({
-          id: row.id, slug: row.slug, name: row.name, domains: domainsByCompany.get(row.id) ?? [],
-        })).filter(company => pilotAllowsCompany(allowlist, company) && !isOwnEmployer(actor.workEmails, company.domains));
-        eligible.sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
-      }
+      const companyRows = await db.select({ id: companies.id, slug: companies.slug, name: companies.name })
+        .from(companies).where(eq(companies.status, "listed"));
+      const domainsByCompany = await loadDomains(db, companyRows.map(row => row.id));
+      const eligible: ValidatedCompany[] = companyRows.map(row => ({
+        id: row.id, slug: row.slug, name: row.name, domains: domainsByCompany.get(row.id) ?? [],
+      })).filter(company => pilotAllowsCompany(allowlist, company) && !isOwnEmployer(actor.workEmails, company.domains));
+      eligible.sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
       const companyList = eligible.map(company => ({ slug: company.slug, name: company.name }));
       let roles: Array<{ id: number; title: string }> = [];
       let hasMore = false;

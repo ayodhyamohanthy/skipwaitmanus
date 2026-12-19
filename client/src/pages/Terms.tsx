@@ -54,7 +54,7 @@ export default function Terms() {
       <ul>
         <li>The free allowance is <strong>3 referral requests per calendar month</strong>, subject to account eligibility and card verification when required. Unused monthly allowance does not carry forward. {CREDIT_RULE}</li>
         <li>Legacy referral packs are paused, and new paid plans are not on sale right now. Existing balances and already-started payments remain subject to their applicable terms and recovery process. If you have an existing renewing plan, cancellation stops renewal at the end of its paid term.</li>
-        <li>Payments are processed by a hosted checkout (Chargebee with Razorpay for India/INR and PayPal internationally). Purchased referral balance is added only after the payment is verified. Refund and cancellation rules are in the <Link href="/refunds" className="font-semibold text-foreground">Refunds & cancellation policy</Link>.</li>
+        <li>Payments are processed by a hosted checkout (Chargebee with Razorpay for India/INR and PayPal internationally). Purchased referral balance is added only after the payment is verified. Refund and cancellation rules are in the <Link href="/refunds" className="font-semibold text-g-ink">Refunds & cancellation policy</Link>.</li>
         <li>Basic reviewing and referring is free for Referrers. Employees are never paid by skipwait.me for a referral and decide independently under their employer's own process.</li>
       </ul>
     </PolicySection>
@@ -63,7 +63,7 @@ export default function Terms() {
       <ul>
         <li>Your note is visible to verified employees at the company behind the role while your request is open. Your resume is visible only to you and the verified employee who accepts your request, while that accepted referral remains active. Claiming a request does not unlock your name or resume.</li>
         <li>Referrer identities are hidden from Job Seekers until the Referrer accepts. After acceptance, the Job Seeker and the Referrer see each other's names, and the Referrer receives the resume. Before acceptance, a Referrer sees neither the Job Seeker's name nor resume.</li>
-        <li>Conversations open only after acceptance and are never public. Details are in our <Link href="/privacy" className="font-semibold text-foreground">Privacy & trust</Link> page.</li>
+        <li>Conversations open only after acceptance and are never public. Details are in our <Link href="/privacy" className="font-semibold text-g-ink">Privacy & trust</Link> page.</li>
       </ul>
     </PolicySection>
 
@@ -80,7 +80,7 @@ export default function Terms() {
     </PolicySection>
 
     <PolicySection number="08" title="Contact">
-      <p>Questions about these terms: <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-foreground">{SUPPORT_EMAIL}</a>, or visit the <Link href="/support" className="font-semibold text-foreground">Support</Link> page.</p>
+      <p>Questions about these terms: <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-g-ink">{SUPPORT_EMAIL}</a>, or visit the <Link href="/support" className="font-semibold text-g-ink">Support</Link> page.</p>
     </PolicySection>
 
     <PolicySection number="09" title="Business identity">
@@ -88,8 +88,8 @@ export default function Terms() {
       <p>The business is not GST-registered. We do not charge GST.</p>
       <ul>
         <li>Address: D-No. 14-440, Laxmi Nagar, Gopalapatnam, Visakhapatnam, Andhra Pradesh 530027, India.</li>
-        <li>Phone: <a href="tel:+919513064808" className="font-semibold text-foreground">+91 95130 64808</a> (Mon–Fri, IST business hours).</li>
-        <li>Email: <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-foreground">{SUPPORT_EMAIL}</a>.</li>
+        <li>Phone: <a href="tel:+919513064808" className="font-semibold text-g-ink">+91 95130 64808</a> (Mon–Fri, IST business hours).</li>
+        <li>Email: <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-g-ink">{SUPPORT_EMAIL}</a>.</li>
       </ul>
     </PolicySection>
 
@@ -98,7 +98,7 @@ export default function Terms() {
     </PolicySection>
 
     <PolicySection number="11" title="Grievance officer">
-      <p>Grievance officer: the Proprietor, skipwait.me. Phone <a href="tel:+919513064808" className="font-semibold text-foreground">+91 95130 64808</a>. Email <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-foreground">{SUPPORT_EMAIL}</a>. We acknowledge complaints within 48 hours and resolve them within one month.</p>
+      <p>Grievance officer: the Proprietor, skipwait.me. Phone <a href="tel:+919513064808" className="font-semibold text-g-ink">+91 95130 64808</a>. Email <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-g-ink">{SUPPORT_EMAIL}</a>. We acknowledge complaints within 48 hours and resolve them within one month.</p>
     </PolicySection>
   </PolicyPageShell>;
 }
