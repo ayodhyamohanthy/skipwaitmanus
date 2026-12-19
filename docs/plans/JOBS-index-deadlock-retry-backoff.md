@@ -34,3 +34,7 @@ No schema, migration, route, API shape, cap, seed, provider, ranking, switch, en
 ## Acceptance and proof
 
 Focused Vitest suites green, `pnpm check` clean, required CI green, normal protected landing; the PR records the new head and the repeated `e2e/jobs-index.e2e.ts:328` runs. Runtime behaviour is unchanged except retry resilience.
+
+## Status
+
+- JOBS-index-deadlock-retry-backoff: in progress — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-19 — branch agent/queue/jobs-index-deadlock-retry-backoff — red-first tests written (3 failed before the backoff), bounded jittered lock retry (5 attempts, 10–80 ms) added; repeated e2e runs and full gate pending.
