@@ -17,13 +17,14 @@ import { sendTransactionalEmail } from "./emailDelivery";
 // row; the only writes are the job's own run record (the runner) and one
 // operational-activity row when an alert email goes out. The email carries
 // ids, amounts, currencies and reasons — never names, emails, or request content.
-import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { PENDING_MAX_AGE_MS } from "./chargebeePendingReconcile";
-import { askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerPaymentFulfillments, giftSubscriptionFulfillments, operationalActivityLogs, paymentFulfillments, referralAvailabilitySlots, referralRequests, referralTransitionEvents, subscriptionEvents, tokenBalances, tokenTransactions } from "../drizzle/schema";
+import { askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFoundingMemberships, bandedReferralBalances, employerPaymentFulfillments, giftSubscriptionFulfillments, operationalActivityLogs, paymentFulfillments, referralAvailabilitySlots, referralRequests, referralTransitionEvents, subscriptionEvents, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { PLAN_FAMILY } from "../shared/planFamily";
 import { ASK_TTL_MS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, referredDueAtMs, referredExtensionOperationKey } from "../shared/referral";
 import { getDb, getFullCreditLedgerAudit, recordOperationalActivity } from "./db";
+import { DEMO_TEST_BILLING_EMAIL, DEMO_TEST_MARKER } from "./demoTestBilling";
 import { currentChargebeeSite, type ChargebeeSite } from "./chargebeeApi";
 import { listRecentPayments, type ProviderPayment } from "./chargebeeAccountApi";
 import { PAID_EVIDENCE_ACTION } from "./paymentRefundEvents";
@@ -115,6 +116,8 @@ export type DoublyReversedSpendRow = { reversesTransactionId: number; reversalRo
 export type RefundAfterPickupRow = { transactionId: number; requestId: number; kind: string; createdAt: Date | null };
 /** D-038-B: an approved ask still holding a referrer more than a day past its Referred deadline. */
 export type ReferredDeadlineStuckRow = { id: number; referrerId: number; dueAt: Date };
+/** QA-demo-test-billing-parts (D-393 (4)): a TEST-marked ledger row with its account email. */
+export type DemoTestLedgerRow = { id: number; userId: number; kind: string; referenceId: string | null; email: string | null };
 
 export type DailyMoneyCheckDeps = {
   auditWallets: () => Promise<WalletAuditResult>;
@@ -145,6 +148,8 @@ export type DailyMoneyCheckDeps = {
   recordActivity: typeof recordOperationalActivity;
   /** BANDED-grants: compare per-level balances, lot grants, debits/reversals/revocations, founding counts and intents. */
   listBandedFindings?: (nowMs: number, limit: number) => Promise<string[]>;
+  /** D-393 (4): ledger rows carrying the TEST marker, so a TEST row on a non-demo account is an incident. */
+  listDemoTestLedgerRows?: (limit: number) => Promise<DemoTestLedgerRow[]>;
 };
 
 async function listCreditedPayments(afterId: number, limit: number): Promise<CreditedPaymentRow[]> {
@@ -860,6 +865,18 @@ export async function listBandedMoneyCheckFindings(nowMs: number, limit: number)
   return findings.slice(0, limit);
 }
 
+/** D-393 (4): every ledger row whose reference carries the `demo-test:` marker, with its account email. */
+async function listDemoTestLedgerRows(limit: number): Promise<DemoTestLedgerRow[]> {
+  const db = await getDb();
+  if (!db) throw new JobRunStoreUnavailableError();
+  return db.select({ id: tokenTransactions.id, userId: tokenTransactions.userId, kind: tokenTransactions.kind, referenceId: tokenTransactions.referenceId, email: users.email })
+    .from(tokenTransactions)
+    .leftJoin(users, eq(users.id, tokenTransactions.userId))
+    .where(like(tokenTransactions.referenceId, `${DEMO_TEST_MARKER}:%`))
+    .orderBy(asc(tokenTransactions.id))
+    .limit(limit);
+}
+
 const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
   auditWallets: getFullCreditLedgerAudit,
   listCreditedPayments,
@@ -877,6 +894,7 @@ const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
   listReferredPastDeadline,
   countWebhookUnauthorizedSince,
   listBandedFindings: listBandedMoneyCheckFindings,
+  listDemoTestLedgerRows,
   providerSite: currentChargebeeSite,
   listProviderPaymentsSince: (since: Date, until: Date, site?: ChargebeeSite) => listRecentPayments(site ?? currentChargebeeSite(), { since, until }),
   readProviderReceiptsSince: listReceiptsPaidSince,
@@ -895,6 +913,15 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
     const audit = await deps.auditWallets();
     for (const mismatch of audit.mismatches) findings.push(`wallet mismatch: ${JSON.stringify(mismatch)}`);
     for (const item of audit.integrity) findings.push(`wallet integrity: ${JSON.stringify(item)}`);
+
+    // QA-demo-test-billing-parts (D-393 (4)): the fixed demo seeker's TEST-site money is expected and
+    // stays out of real findings; a TEST-marked ledger row on any other account is an incident.
+    const demoTestRows = deps.listDemoTestLedgerRows ? await deps.listDemoTestLedgerRows(FINDINGS_PREVIEW_LIMIT) : [];
+    for (const row of demoTestRows) {
+      const email = (row.email ?? "").trim().toLowerCase();
+      if (email === DEMO_TEST_BILLING_EMAIL) continue;
+      findings.push(`demo_test_ledger_on_non_demo_account: ledger row #${row.id} (user #${row.userId}, ${row.kind}) carries a TEST marker on a non-demo account`);
+    }
 
     // One purchase credit per payment: a credited payment holds exactly one
     // purchase ledger row for its token count (unique idempotency keys refuse

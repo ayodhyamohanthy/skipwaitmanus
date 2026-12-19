@@ -182,3 +182,19 @@ A recount on main `5c3641178` found four built features whose switch is off with
 - `SKIPPIE_ADMIN_ENABLED` → `ADMIN-skippy-release` (D-136/D-143 read-only admin Skippy and low-risk cards, audit, injection and cap proof) — released: `SKIPPIE_ADMIN_ENABLED=true` in `wrangler.jsonc` vars; proof in [docs/qa/admin-skippy.md](../qa/admin-skippy.md); rollback false or removed; `SKIPPIE_PURCHASE_ENABLED` stays off
 
 `COMPANY_RESPONSE_SIGNAL_ENABLED` (D-104) is not given a release row: D-176 and D-193 (5)-(6) superseded its "verified referrers inside" figure. `SKIPPIE_PURCHASE_ENABLED`, `REFERRER_PURCHASES_ENABLED`, `PASS_SALES_ENABLED` and `REFERRER_ACCEPT_REWARDS_ENABLED` stay off by D-540, D-219 (7), D-219 and D-055. Every other off switch already has a row that flips it.
+
+
+### 5.3 December 19 recount: an env switch with no release row (D-724)
+
+A recount of `wrangler.jsonc` production vars and `.env.example` string switches found one built feature
+still off with no finishing row: `REVERIFY_ENFORCE: "false"` (`wrangler.jsonc:92`; `.env.example:326`). PR #2959
+merged `d407ea632` on 19 Dec 2026 (`FIRSTVISIT-reverify-enforce`) built the work-email re-verification notice and
+routing stop behind that switch, and its row is counted done, but nothing turns it on. Both earlier recounts
+scanned only `*_ENABLED = false` code constants, so this env string was missed. The built check also uses the
+older 90-day window and ignores `workEmailBouncedAt`, while the newer owner decision D-494 sets the work-email
+freshness rule at 30 days (day-25 confirm email, nothing routed past 30 days, a bounced address stale at once).
+
+- `REVERIFY_ENFORCE` → `REVERIFY-enforce-release` (D-724, Tier 1): align the routing/coverage freshness check to
+  D-494's 30-day window, treat a bounced work email as stale, prove the stale → notice → confirm → routed
+  journey on the D-393 sandbox, then flip `"REVERIFY_ENFORCE": "true"` in `wrangler.jsonc` (false is the
+  rollback). Packet: `docs/plans/REVERIFY-enforce-release.md`.

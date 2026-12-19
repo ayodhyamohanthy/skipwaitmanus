@@ -64,6 +64,7 @@ import { askIdempotencyKey, ASK_IDEMPOTENCY_KEY, buildAskBody } from "./askSend"
 import { linkHint, roleTitleFromUrl, type AskCostQuote, type LinkHint } from "./findModel";
 import { jobLinkMismatch, jobLinkPrefillEnabled, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
 import { askSignInReturnTo, goToSeekerSignIn } from "./signInHandoff";
+import { trackFirstQualifiedAction } from "@/lib/journeyEvents";
 
 const MIN_WORDS = 10;
 
@@ -930,6 +931,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setSentRequestId(created.requestId);
       notifyInstallSuccess();
       trackClarityEvent(created.waitingForCoverage ? "journey_request_sent_pool" : "journey_request_sent_delivered");
+      // D-715: qualified means the request reached a verified employee, which is exactly what the
+      // delivered branch says; a request waiting for coverage is not a qualified action.
+      if (!created.waitingForCoverage) trackFirstQualifiedAction("visible");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["credit-balance"] }),
         queryClient.invalidateQueries({ queryKey: ["requests", "mine"] }),

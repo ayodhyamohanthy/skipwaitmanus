@@ -157,6 +157,7 @@ export const LANDING_PT_BR: LandingContent = {
     featuredOnLabel: "Destaque em",
     madeWithCare: "Feito com cuidado, em beta.",
     referrerLink: "Posso indicar na minha empresa",
+    createAccountLink: "Primeira vez aqui? Crie uma conta grátis.",
     globeCompaniesLabel: "Empresas",
     globeJobsAt: "Vagas na {company}",
     globeJobOn: "Vaga no {platform}",

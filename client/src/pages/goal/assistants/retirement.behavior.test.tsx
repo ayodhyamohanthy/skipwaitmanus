@@ -72,8 +72,9 @@ describe("released goal assistants", () => {
     expect(boxes.every(box => box.checked)).toBe(true);
     expect(screen.getByText("It can never")).toBeTruthy();
     expect(screen.queryByText(/Sent with/)).toBeNull();
-    expect(screen.getByText("Send a referral — only after you approve each one")).toBeTruthy();
-    if (!allowSend) fireEvent.click(screen.getByRole("checkbox", { name: "Send a referral — only after you approve each one" }));
+    expect(screen.getByText("Send a referral — with your approval, or within the grant's limits when you turn on auto-send")).toBeTruthy();
+    expect(screen.queryByText("Send a referral — only after you approve each one")).toBeNull();
+    if (!allowSend) fireEvent.click(screen.getByRole("checkbox", { name: "Send a referral — with your approval, or within the grant's limits when you turn on auto-send" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => url.endsWith("/api/assistants/connections") && init?.method === "POST")).toBe(true));
     const call = fetchMock.mock.calls.find(([url, init]) => url.endsWith("/api/assistants/connections") && init?.method === "POST");
@@ -203,8 +204,11 @@ describe("released goal assistants", () => {
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     await waitFor(() => expect(screen.getByText("No assistants connected.")).toBeTruthy());
-    expect(screen.getByText("Always ask before a referral is sent.")).toBeTruthy();
-    expect(screen.getByText("Always ask before referrals are spent.")).toBeTruthy();
+    expect(screen.getByText("Ask before a referral is sent, unless you turn on auto-send for that grant, within its limits.")).toBeTruthy();
+    expect(screen.getByText("Spending stays inside the grant's limits; it never buys referrals or plans.")).toBeTruthy();
+    expect(screen.queryByText("Always ask before a referral is sent.")).toBeNull();
+    expect(screen.queryByText("Always ask before referrals are spent.")).toBeNull();
+    expect(screen.queryByText(/You review before it sends/)).toBeNull();
     expect(screen.queryAllByRole("switch")).toHaveLength(0);
     expect(screen.getByText("skipwait.me/api/mcp")).toBeTruthy();
     expect(fetchMock.mock.calls.some(([url, init]) => url.endsWith("/api/assistants/connections/9") && init?.method === "DELETE")).toBe(true);

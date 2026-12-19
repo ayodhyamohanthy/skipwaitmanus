@@ -176,6 +176,25 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("never acts as a referrer");
   });
 
+  it("documents the agent block routes on the grant REST surface and the truthful acting sentence (D-443, D-722)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("only under that person's own live grant");
+    expect(acting).toContain("listing, adding and removing their blocks under their own grant");
+    expect(acting).toContain("Safety reports stay in the person's own signed-in session");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/blocks/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/blocks`");
+    expect(line).toContain("`/blocks/<id>`");
+    expect(line).toContain("any live grant may list the grant owner's own blocks");
+    expect(line).toContain("never a member id");
+    expect(line).toContain("repeated block reports `created: false`");
+    expect(line).toContain("needs the `send` scope and the grant owner's own block id");
+    expect(line).toContain("hides both people everywhere");
+    expect(line).toContain("safety reports stay in the person's own signed-in session");
+  });
+
   it("documents the live public location lookup and its explicit failure responses (D-443, D-628)", () => {
     const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
     expect(locationRead).toBeDefined();

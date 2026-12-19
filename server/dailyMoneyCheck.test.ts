@@ -65,6 +65,28 @@ describe("daily-money-check (D-065)", () => {
     expect(activity).toEqual([]);
   });
 
+  it("flags a TEST-marked ledger row on a non-demo account as an incident (D-393 (4))", async () => {
+    const { deps, sent } = makeDeps({
+      listDemoTestLedgerRows: vi.fn(async () => [
+        { id: 42, userId: 77, kind: "purchase", referenceId: "demo-test:inv_1:early", email: "real@example.com" },
+      ]),
+    });
+    await runJob(deps);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.subject).toBe("skipwait.me daily money check · 1 finding");
+    expect(sent[0]!.text).toContain("demo_test_ledger_on_non_demo_account: ledger row #42 (user #77, purchase)");
+  });
+
+  it("keeps the demo seeker's own TEST-marked ledger rows out of real findings (D-393 (4))", async () => {
+    const { deps, sent } = makeDeps({
+      listDemoTestLedgerRows: vi.fn(async () => [
+        { id: 43, userId: 9, kind: "plan_grant", referenceId: "demo-test:sub_test:early:1", email: "  SEEKER@reviewer.skipwait.me " },
+      ]),
+    });
+    await runJob(deps);
+    expect(sent).toEqual([]);
+  });
+
   it("wallet mismatches and integrity faults reach the owner email with their detail", async () => {
     const { deps, sent } = makeDeps({
       auditWallets: vi.fn(async () => ({

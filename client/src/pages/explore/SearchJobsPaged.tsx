@@ -1,18 +1,39 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { GoalButton, GoalErrorState, GoalNum, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
-import { jobsResultsPageOffset, jobsResultsPagination } from "@shared/jobsResults";
+import { jobsResultsPageOffset, jobsResultsPageSchema, jobsResultsPagination } from "@shared/jobsResults";
 import { wallJobAskHref } from "@shared/wallJobMarker";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { JobsResultsPagination } from "@/pages/jobs/JobsResultsPagination";
 import { fetchJobsResultsPage } from "@/pages/jobs/jobsResultsClient";
 import { JobList } from "./SearchJobList";
 
+/** The 1-based page from the address; absent or invalid values start at page 1 (D-612, D-720). */
+export function readExplorePage(search: string): number {
+  const raw = new URLSearchParams(search).get("page");
+  if (raw === null) return 1;
+  const parsed = jobsResultsPageSchema.safeParse(raw);
+  return parsed.success ? parsed.data : 1;
+}
+
+/** Keeps page=<n> on /explore: push on a page change so Back returns to it, replace on a clamp (D-720). */
+function writeExplorePage(page: number, replace = false): void {
+  if (typeof window === "undefined" || window.location.pathname !== "/explore") return;
+  const url = new URL(window.location.href);
+  if (page > 1) url.searchParams.set("page", String(page));
+  else url.searchParams.delete("page");
+  const next = `${url.pathname}${url.search}${url.hash}`;
+  const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (next === current) return;
+  if (replace) window.history.replaceState(window.history.state, "", next);
+  else window.history.pushState(window.history.state, "", next);
+}
+
 /**
  * #3396: the search box's first page is capped at 20 jobs, so a full page opens the whole list here with
  * numbered pages and Next. The same `/api/jobs/results` read as /jobs, ranked by relevance with the chosen
- * place first (D-441), 50 roles a page.
+ * place first (D-441), 50 roles a page. D-720: the page lives in the address as page=<n> like /jobs.
  */
 export function SearchJobsPaged({ query, location, onOpenJobLink, fallback }: {
   query: string;
@@ -23,8 +44,19 @@ export function SearchJobsPaged({ query, location, onOpenJobLink, fallback }: {
 }) {
   const [, navigate] = useLocation();
   const online = useOnlineStatus();
-  const [page, setPage] = useState(1);
-  useEffect(() => { setPage(1); }, [query, location]);
+  const [page, setPage] = useState(() => readExplorePage(typeof window !== "undefined" ? window.location.search : ""));
+  const previousSearch = useRef({ query, location });
+  useEffect(() => {
+    const onPopState = () => setPage(readExplorePage(window.location.search));
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+  useEffect(() => {
+    if (previousSearch.current.query === query && previousSearch.current.location === location) return;
+    previousSearch.current = { query, location };
+    setPage(1);
+    writeExplorePage(1, true);
+  }, [query, location]);
   const results = useQuery({
     queryKey: ["explore-jobs-results", query, location, page],
     queryFn: ({ signal }) => fetchJobsResultsPage({
@@ -40,6 +72,13 @@ export function SearchJobsPaged({ query, location, onOpenJobLink, fallback }: {
     staleTime: 60_000,
   });
   const data = results.data;
+  const lastPage = data ? jobsResultsPagination(page, data.total).lastPage : null;
+  useEffect(() => {
+    if (data && lastPage !== null && page > lastPage) {
+      setPage(lastPage);
+      writeExplorePage(lastPage, true);
+    }
+  }, [data, lastPage, page]);
   const jobs = data?.jobs ?? [];
   const markers = useWallJobMarkers(jobs.map(job => job.applyUrl));
   const askFor = (slug: string, url: string) => {
@@ -54,6 +93,7 @@ export function SearchJobsPaged({ query, location, onOpenJobLink, fallback }: {
     : <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div>}</>;
   if (results.isError && !data) return <>{firstPage ? fallback : null}<GoalErrorState className="px-0" title="We couldn’t load the full job list." body={firstPage ? "Your first matches are still here. Try again to see pages and more jobs." : "Your search is kept. Try again to load this page."} retry={{ label: "Try again", onClick: () => { void results.refetch(); } }} /></>;
   if (!data) return null;
+  if (lastPage !== null && page > lastPage) return <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div>;
   if (data.jobs.length === 0) return <p className="mt-4 text-g-meta text-g-ink-2">No jobs match this search.</p>;
   return (
     <>
@@ -65,7 +105,7 @@ export function SearchJobsPaged({ query, location, onOpenJobLink, fallback }: {
         filters={{ q: query, location: location || undefined, industry: undefined }}
         selectedId={null}
         disabled={!online}
-        onGo={setPage}
+        onGo={next => { setPage(next); writeExplorePage(next); }}
         linkMode="buttons"
       />
     </>
