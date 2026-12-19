@@ -666,6 +666,8 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   locationResult = locationDetails && effectiveLocation ? {
     location: effectiveLocation,
     state: catalogState === "unavailable" ? "unavailable" : locationMatched ? "matched" : "none",
+    // D-759: the words the server actually searched when it split an inline place from the query.
+    ...(inline ? { query: searchText } : {}),
   } : undefined;
   const kind: SearchInputKind = classifyTextSearchKind(searchText, companies.length, discovered);
   const updatedAt = (offsetRequested ? pageUpdatedAt : undefined) ?? latestUpdatedAt(rankedJobs);

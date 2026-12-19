@@ -951,8 +951,8 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(place().value).toBe("Bengaluru");
     expect(window.localStorage.getItem("skipwait:preferred-location")).toBe("Bengaluru");
     fireEvent.click(within(tries).getByRole("button", { name: "Remote roles" }));
-    expect(words().value).toBe("roles");
-    expect(place().value).toBe("Remote");
+    // SEARCH-try-chips (D-758): Remote roles opens the real remote-work search, not q=roles in Remote.
+    expect(go).toHaveBeenCalledWith("/jobs?workMode=remote");
     // No availability suffix on any chip and no hardcoded waiting count (D-176, D-086).
     expect(tries.textContent).not.toMatch(/verified insiders|pool \+ meanwhile|insiders|open pool|\d+ waiting/i);
   });

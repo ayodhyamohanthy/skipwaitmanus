@@ -19923,7 +19923,7 @@
       "lane": "group-qa",
       "branch": "agent/queue/group-qa",
       "status": "todo",
-      "syncedTo": "D-542",
+      "syncedTo": "D-758",
       "dependsOn": [
         "GROUP-buyer-ui",
         "GROUP-candidate-ui"
@@ -19948,8 +19948,8 @@
       "tier": 1,
       "lane": "group-release",
       "branch": "agent/queue/group-release",
-      "status": "todo",
-      "syncedTo": "D-542",
+      "status": "owner",
+      "syncedTo": "D-760",
       "dependsOn": [
         "GROUP-qa",
         "GROUP-terms",
@@ -28492,6 +28492,81 @@
       "note": "D-751 CEO review (D-018, D-026, D-085, D-200; issues #3585, #3586): signed out at 390, /explore/stripe's first job row lands at 5,017 ms and /api/companies/stripe/jobs is fetched twice (1,938 ms, then ?location=Bengaluru at 3,311 ms) because the default location arrives after the first fetch; /jobs fires eight shell API calls with the jobs request and the container degrades about 2.5x under the burst (0.96 s single, 2.19-2.53 s with eight); /api/jobs/results answers cache-control public, max-age=30 with cf-cache-status DYNAMIC (3.5 s cold, about 0.9 s warm). Three open product PRs carry the measured fixes with red-first tests but no queue row or packet: #3594 (useCompanyJobs enabled flag; first fetch held while the defaulted location settles), #3595 (useAfterFirstPaint gates the notification bell read) and #3600 (60 s fresh, stale-while-revalidate edge cache in functions/api/[[path]].ts for the default first /api/jobs/results page only, keyed with CF_PAGES_COMMIT_SHA, bypassing filters, pages, Authorization and set-cookie, x-edge-cache: hit/stale/miss; body records it as the approved free-tier cold-path step, one key only). Do not rebuild them: land each on green exact-head CI merged with current main and prove live signed out at 390 and 1280 (x-edge-cache on the default first page only, one company jobs request after the default, badge read after first paint), before/after timings in docs/qa/perf-jobs-cold.md; #3585/#3586 close only by the QA filer on a matching live pass (D-409). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; container cold start (D-589) and first-visitor-per-edge residual stay recorded.\nD-753 UNBLOCK ruling: the block is valid — the company page still makes two /api/companies/stripe/jobs requests after the default settles because the facet-based busiest-place selection needs the first page facets. Fix: apply the preferred location on the first request (server-side busiest matching place in the same response, e.g. an optional preferLocation query param that picks the busiest matching facet place and returns it) so the page makes one request; owns widened to server/jobCatalogRoutes.ts, server/jobCatalogRoutes.test.ts, shared/jobCatalog.ts and shared/jobCatalog.test.ts. Keep D-441 behavior, the same visible page, filter, note and Show all locations; no second request."
     },
     {
+      "id": "DEPLOY-tip-only",
+      "title": "P0: production trails main by ~30 minutes because every queued deploy run does a full build of its own older commit; deploy only the run whose commit is still the tip",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-tip-only.md",
+      "tier": 1,
+      "syncedTo": "D-759",
+      "lane": "deploy-tip-only",
+      "branch": "agent/queue/deploy-tip-only",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-api.yml",
+        "docs/plans/DEPLOY-tip-only.md",
+        "server/deployTipOnly.test.ts",
+        "scripts/requireGreenRelease.test.ts",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Measured 19 Dec 2026: main received merges every few minutes from several lanes while .github/workflows/deploy-api.yml runs with `concurrency: group: deploy-api, cancel-in-progress: false` (lines 33-35), so every push queued its own serial run, each doing typecheck, build, two-phase Cloudflare deploy and release verification of its own commit; /api/health stayed on 9f66257c0 while main was b4454422, and the catch-up runs report success while skipping ('main moved on to ...; that commit's own CI decides'). Fix: a resolve-target job that reads the tip of origin/main and the deployed commit from https://skipwait.me/api/health and stops a run whose commit is no longer the tip before it does any work; the run for the current tip deploys exactly its own verified commit. cancel-in-progress stays false: migrate-db and source-retirement must never be cancelled mid-flight. Manual dispatch bypasses the skip. No change to what is deployed, verified, tagged or migrated."
+    },
+    {
+      "id": "PROCESS-nextTask-failopen",
+      "title": "Flaky queue test: scripts/nextTask.test.ts fails open case inherits the real CI pull-request event, so test-integrity judges the PR under test and the assertion fails on some branches",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-nextTask-failopen.md",
+      "tier": 2,
+      "syncedTo": "D-759",
+      "lane": "process-nexttask-failopen",
+      "branch": "agent/queue/process-nexttask-failopen",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTask.test.ts",
+        "docs/plans/PROCESS-nextTask-failopen.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "19 Dec 2026: the case 'fails open when it cannot run at all, and says so' spawns scripts/scope-check.mjs with GITHUB_EVENT_NAME=push and expects exit 0 plus 'could not run'. Since the sibling gates were added, the spawn also inherits GITHUB_EVENT_PATH, so test-integrity reads the real pull-request event, judges the pull request under test and returns 1 before scope-check reaches its own fail-open path. It failed on #3589, #3663 and #3664 and passed on #3658, #3659, #3665 and #3668. Fix: clear GITHUB_EVENT_PATH, GITHUB_HEAD_REF and GITHUB_BASE_REF in the spawn env so every gate stands aside and the case tests only scope-check's own fail-open, locally and in CI alike. Test-only change."
+    },
+    {
+      "id": "WARM-jobs-page",
+      "title": "P0: keep the jobs first page and its container warm on a free schedule so the first visitor in a region does not pay the container start",
+      "row": "ROADMAP",
+      "packet": "docs/plans/WARM-jobs-page.md",
+      "tier": 2,
+      "syncedTo": "D-759",
+      "lane": "warm-jobs-page",
+      "branch": "agent/queue/warm-jobs-page",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/warm-jobs-page.yml",
+        "docs/plans/WARM-jobs-page.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "19 Dec 2026: #3668 made the country view cacheable (first 3.02 s miss, then 0.085 s and 0.073 s HIT on the deployed commit b4454422), but the first visitor in a region still pays the container start - 5 to 7 s from Cloudflare Mumbai and Bengaluru probes. A scheduled workflow every 12 minutes opens https://skipwait.me/jobs (the URL a visitor opens) and the API leg the page asks for (location=India, United States, United Kingdom, Germany, Canada), records every TTFB and cache status in the run summary, and keeps the container and that colo warm at no cost on a public repo. It cannot warm another region's colo and the packet says so. Kill condition: if a day of runs shows no measurable effect on first-visitor timings, delete the workflow rather than leave a job that only looks like a fix. No paid service, no change to the app, the cache or any endpoint."
+    },
+    {
+      "id": "DEPLOY-restart-503",
+      "title": "P0: a deploy restart answers 503 on GET /api/jobs/results for a moment; retry one safe request once and keep the restart visible in the log",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-restart-503.md",
+      "tier": 1,
+      "syncedTo": "D-759",
+      "lane": "deploy-restart-503",
+      "branch": "agent/queue/deploy-restart-503",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "src/containerRecovery.ts",
+        "server/cloudflareStoppedContainerRecovery.test.ts",
+        "docs/plans/DEPLOY-restart-503.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "19 Dec 2026: two production 503s on GET /api/jobs/results (1,785 ms at 22:16:19 and 1,926 ms at 22:45:28 IST) plus two at 05:49 and 05:54, each inside or within a minute of a deploy. Deploy API catch-up never deploys itself; it dispatches deploy-api.yml, which replaces the container, and a starting container answers 503. A visitor asking in that window gets an error and nothing retries it. Fix: in src/containerRecovery.ts, a safe request (GET/HEAD/OPTIONS) that answers 503 is sent once more after 400 ms; mutations are never retried, on the same reasoning as the existing stopped-container path. Every retry logs '[container] 503 answered while the container was starting; retried once' with the path and retry status so the restart stays visible in the log and alert stream - the visitor gets a 200 and we still see that it happened. A 503 that persists returns the original response after exactly one retry, so a broken dependency is never retried in a loop. Tests: a 503 then 200 returns the 200 and logs once; 503 twice returns the 503 and logs once; each mutation on a 503 is sent once. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
       "id": "P0-jobs-sweeps-overdue",
       "title": "P0: the hourly board-discovery-sweep and jobs-index-sweep are overdue on live (light 6 red, /status Requests down, every landing held); find the failing runs and fix them",
       "row": "ROADMAP",
@@ -28647,6 +28722,7 @@
         "server/companyResponseSignal.fixture.test.ts",
         "server/companyResponseSignalRoute.test.ts",
         "server/db.ts",
+        "shared/openToReferralsMetrics.ts",
         "server/openToReferralsMetrics.ts",
         "server/openToReferralsMetrics.test.ts",
         "server/openToReferralsMetricsReader.ts",
@@ -28681,9 +28757,86 @@
         "server/locationSearch.ts",
         "server/locationSearch.test.ts",
         "docs/plans/SEARCH-try-chips.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/pages/GoalLandingV9.test.tsx",
+        "design/goal-ui/captures/search-try-chips/**"
       ],
       "note": "D-758 CEO review (D-477, D-514, D-441, D-153, D-437, D-434, D-200, D-085): live 19 Dec 2026 (web 1fe9f1173, API 8e6aab03b) /explore clicking Remote roles sets words roles and place Remote (shared/landingContent.ts:255-260, client/src/pages/Explore.tsx:291-299); GET /api/search?q=roles&loc=Remote&locationDetails=1&typos=1 answers locationResult {location: Remote, state: none} and four jobs in London whose titles contain New Roles (Databricks); GET /api/jobs/results?q=roles&loc=Remote returns total 4, locationTotal 0; the page says No matching jobs in Remote right now. On the landing, clicking Remote roles fills the input with Remote roles (GlobalLandingHero.tsx:236 calls bar.change(label)) and Search goes to /explore?q=Remote+roles (useLandingBar.ts:157-159); GET /api/search?q=Remote+roles&loc=India&locationDetails=1&locDefault=1&typos=1 answers locationResult {location: roles, state: none} and lists jobs whose titles contain Remote; splitTrailingLocation (server/locationSearch.ts:34-53) splits roles because server/data/gazetteer.json lists Roles as an exact alias of Raleigh, NC. Landing Engineer in Bengaluru also fills the label; Search goes to /explore?q=Engineer+in+Bengaluru, the server splits Bengaluru as the place and Engineer as the words so results work, but the place field still says India and the alert says in India. The real remote-work search exists: GET /api/jobs/results?workMode=remote returns total 4548 and /jobs?workMode=remote is the Work mode filter. Fix: Remote roles opens /jobs?workMode=remote from /explore and the landing; the landing presets apply SEARCH_TRY_CHIPS (Wipro -> /explore?q=Wipro, Stripe -> /explore?q=Stripe, Engineer in Bengaluru -> /explore?q=Engineer&location=Bengaluru, Remote roles -> /jobs?workMode=remote); splitTrailingLocation never splits roles, jobs, openings, careers, hiring, vacancies, positions as a trailing place while real place splits (Engineer in Bengaluru, Raleigh, in Raleigh) keep working; red-first tests update client/src/pages/explore.test.tsx:953-955 and cover the landing chips and the split guard; 1280/390 captures in design/goal-ui/captures/search-try-chips/. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "SEARCH-split-query-handoff",
+      "title": "The location-in-query split works only for the first 20 universal search results: /explore?q=Engineer in Bengaluru shows 1 in Bengaluru · 1 across all locations, See all jobs links to /jobs?q=Engineer+in+Bengaluru&location=India (1 job) instead of 334 Engineer jobs in Bengaluru, and the alert offer saves Engineer in Bengaluru in India — return the split words in locationResult.query and use them for the paged list, the See all jobs link and the alert offer",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-split-query-handoff.md",
+      "tier": 2,
+      "lane": "search-split-query-handoff",
+      "branch": "agent/queue/search-split-query-handoff",
+      "status": "done",
+      "syncedTo": "D-759",
+      "dependsOn": [],
+      "owns": [
+        "shared/search.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore/SearchJobsPaged.tsx",
+        "client/src/pages/explore/SearchJobsPaged.test.tsx",
+        "docs/plans/SEARCH-split-query-handoff.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-759 CEO review (D-514, D-441, D-728, D-153, D-437, D-434, D-200, D-085): live 19 Dec 2026 (web 1fe9f1173, API 8e6aab03b) signed out at 390 /explore?q=Engineer%20in%20Bengaluru shows Alert me to new matching jobs / Sign in to save “Engineer in Bengaluru” in India, 1 in Bengaluru · 1 across all locations, Matching jobs in Bengaluru / Application Engineer, Bengaluru, and See all jobs for “Engineer in Bengaluru” linking to /jobs?q=Engineer+in+Bengaluru&location=India (1 job matches this search). GET /api/search?q=Engineer+in+Bengaluru&loc=India&locationDetails=1&locDefault=1&typos=1 answers locationResult {location: Bengaluru, state: matched} and 20 jobs; GET /api/jobs/results?q=Engineer%20in%20Bengaluru&loc=Bengaluru answers total 1; GET /api/jobs/results?q=Engineer&loc=Bengaluru answers total 11706, locationTotal 334. searchLocationResultSchema (shared/search.ts:93-96) carries only location and state; SearchJobsPaged is given query={state.query.trim()} and location={rankedLocation} (UniversalSearchResults.tsx:109), seeAll uses q: state.query.trim() and the explicit location (:89-91), and the alert uses filters={{ query: state.query, location: location || null }} (:84). Fix: add an optional query to locationResult (the words the server actually searched when it split an inline place; absent when no split), expose it in universalSearch.ts, and use the split words and place for SearchJobsPaged, the See all jobs link and the alert offer, so Engineer in Bengaluru shows the 334 Engineer jobs in Bengaluru and the link opens /jobs?q=Engineer&location=Bengaluru; no split leaves every value as today. Red-first tests in server/search.test.ts, universalSearch.test.tsx, SearchJobsPaged.test.tsx and UniversalSearchResults tests; 1280/390 captures in design/goal-ui/captures/search-split-query-handoff/. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "P0-jobs-results-remote-503",
+      "title": "P0: /api/jobs/results answers 503 for location=India&workMode=remote because one catalog job has 23 locations over the 20-location cap; clamp stored locations and guard the page parse",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-jobs-results-remote-503.md",
+      "tier": 2,
+      "syncedTo": "D-761",
+      "lane": "p0-jobs-results-remote-503",
+      "branch": "agent/queue/p0-jobs-results-remote-503",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "shared/jobCatalog.ts",
+        "shared/jobCatalog.test.ts",
+        "server/jobSources/catalogSyncStore.ts",
+        "server/jobSources/catalogSyncStore.test.ts",
+        "server/jobSources/sync.ts",
+        "server/jobSources/sync.test.ts",
+        "docs/plans/P0-jobs-results-remote-503.md",
+        "docs/qa/p0-jobs-results-remote-503.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet docs/plans/P0-jobs-results-remote-503.md. Live 19 Dec 2026 (web/API 65f91bf0f): GET /api/jobs/results?location=India&workMode=remote&offset=0 answers 503 (the Remote roles preset now opens /jobs?workMode=remote, which with the India default requests this URL and shows 'We could not load the job results'); the same for location=Remote&workMode=remote, location=Bengaluru&workMode=remote, workMode=remote&level=2&function=Marketing and company=paytm&workMode=remote&level=2&function=Marketing; offset=50 answers 200 with total 38/1 and the locations facet for the Paytm query lists 23 India places each count 1 while total is 1. One Paytm remote level 2 Marketing catalog job has 23 locations, over the 20-location cap in jobsResultsJobSchema/catalogJobSchema, so pageRow fails the Zod parse and the route returns 503. Fix: clamp locations to 20 at the sync boundary and normalize existing rows, make the page parse resilient, add a red-first regression test, verify live 200 and /jobs?workMode=remote at 390/1280. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/LOC-typeahead-new-york.md",
+      "syncedTo": "D-762",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "LOC-typeahead-new-york",
+      "title": "The location typeahead's first suggestion for New York is New York City, which matches 1 job while the New York facet has 956 (New York, United States 948): the bare-name suggestion only covers ambiguous city names, not a city alias that also names a region",
+      "lane": "loc-typeahead-new-york",
+      "branch": "agent/queue/loc-typeahead-new-york",
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "docs/plans/LOC-typeahead-new-york.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-762 CEO review (D-756, D-464, D-441, D-153, D-434, D-200, D-085): live 19 Dec 2026 (API b44544221, 390 signed-out) GET /api/locations?q=New%20York first suggestion is city:5128581 New York City, New York, United States, second region:5128638 New York, United States; GET /api/jobs/results?q=engineer&loc=New%20York returns locationTotal 956 while loc=New%20York%20City%2C%20New%20York%2C%20United%20States returns locationTotal 1 and loc=New%20York%2C%20United%20States returns 948; /explore?q=engineer&location=New+York+City%2C+New+York%2C+United+States shows 1 in New York City, New York, United States · 11,706 across all locations. Source: server/locationSearch.ts:19-40 adds the bare-name suggestion only when the query exactly matches a city name/alias whose canonical city name is shared by more than one gazetteer city; New York matches the city alias of New York City (unique city name) and the region New York, so no bare suggestion is added; server/jobPlaces.ts:268-296 keeps the qualified label precise; server/jobPlaceFacets.ts:36-44 groups every spelling under the name option. Fix: also add the bare-name suggestion when a bare query exactly matches a place name/alias and the matches include more than one place kind (New York city+region, Washington city+state, Georgia country+state), using the query's canonical name as the label; keep the ambiguous-city rule, unique single-kind places (Seattle, Bengaluru, Karnataka, India), qualified queries, Remote and prefix queries unchanged; red-first tests in server/locationSearch.test.ts. Shares server/locationSearch.ts with LOC-typeahead; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching order or /jobs change."
     }
   ]
 }

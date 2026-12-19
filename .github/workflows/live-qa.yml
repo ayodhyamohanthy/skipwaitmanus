@@ -649,8 +649,9 @@ jobs:
           SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
         run: |
           if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
-      # QA-deploy-settle (D-240, D-409, BUG-3628): a run that overlaps a Deploy API / Deploy Web rollout reads
-      # no stable release identity ("Network QA could not complete; no passing proof") and files false bugs.
+      # QA-deploy-settle (D-240, D-409, issue #3278, BUG-3629): the scheduled 12:17 UTC run measured while Deploy
+      # API/Web runs were rolling, /api/health/ready was not ready, so it read no release identity and filed /run,
+      # /release and every "did not run" bug. Wait for active deploy runs on main first, like the other QA jobs.
       - name: Wait for deploys to settle
         id: settle
         env:

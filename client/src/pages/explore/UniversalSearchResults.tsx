@@ -75,24 +75,29 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   // D-514/D-441 (BUG-2671): a place typed in the one box may have won over the connection's country default;
   // the lists name the place the answer ranked, while an alert keeps the saved place it was offered with.
   const rankedLocation = state.rankedLocation ?? location;
+  // D-759: when the server split an inline place from the words, the full list, the link and the alert use the
+  // words it actually searched and the split place; without a split every value stays as today.
+  const splitQuery = state.rankedQuery;
+  const rankedQuery = splitQuery ?? state.query.trim();
+  const alertLocation = splitQuery ? rankedLocation : location;
   // A search that names a company shows its own jobs first; another company's job that only mentions the name is
   // labelled, never listed as the named company's (D-360 (3)).
   const named = namedCompany(state);
   // ALERTS-ui: a job-title search can become a saved alert, whether or not anything matches yet (hidden while the
   // digest switch is off). A company or a job link is not a title search, so it never offers one.
-  const alert = ALERTS_DIGEST_ENABLED && state.kind === "job-title" && !jobLink && !named && state.query.trim().length >= 2
-    ? <SaveSearchAlertButton filters={{ query: state.query, location: location || null }} /> : null;
+  const alert = ALERTS_DIGEST_ENABLED && state.kind === "job-title" && !jobLink && !named && rankedQuery.length >= 2
+    ? <SaveSearchAlertButton filters={{ query: rankedQuery, location: alertLocation || null }} /> : null;
   // No result of its own: the box's existing no-match line already says what to
   // try next (paste the job link, request the company), so this section stays
   // silent instead of repeating it, apart from the alert offer.
   if (!jobLink && jobs.length === 0) return alert ? <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">{alert}</section> : null;
   // #3396: the box shows the first SEARCH_JOB_LIMIT jobs; a full page means more may match, so the whole list (with
   // paging, filters and sort) is one link away on /jobs, for the same words and place.
-  const seeAll = !jobLink && jobs.length >= SEARCH_JOB_LIMIT && state.query.trim()
-    ? `/jobs?${new URLSearchParams({ q: state.query.trim(), ...(location ? { location } : {}) }).toString()}` : null;
+  const seeAll = !jobLink && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery
+    ? `/jobs?${new URLSearchParams({ q: rankedQuery, ...(alertLocation ? { location: alertLocation } : {}) }).toString()}` : null;
   // #3396 follow-up: a full first page opens the whole list here with numbered pages and Next, ranked by
   // relevance with the chosen place first (D-441). Short answers keep the plain list below.
-  const paged = !jobLink && !named && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && state.query.trim().length > 0;
+  const paged = !jobLink && !named && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery.length > 0;
   const own = named?.slug ? jobs.filter(job => job.companySlug === named.slug) : [];
   const others = named ? jobs.filter(job => !own.includes(job)) : [];
   const plainList = jobs.length > 0 ? (rankedLocation ? <LocatedJobs jobs={jobs} label="Matching jobs" location={rankedLocation} markers={markers} onOpenJobLink={askFor} /> : <JobList jobs={jobs} label="Jobs" heading={false} markers={markers} onOpenJobLink={askFor} />) : null;
@@ -107,7 +112,7 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
           {others.length > 0 ? <JobList jobs={others} label={`Other jobs that mention “${state.query.trim()}”`} heading markers={markers} onOpenJobLink={askFor} /> : null}
         </>
       ) : paged ? (
-        <SearchJobsPaged key={`${state.query.trim()}|${rankedLocation}`} query={state.query.trim()} location={rankedLocation} onOpenJobLink={onOpenJobLink} fallback={plainList} />
+        <SearchJobsPaged key={`${rankedQuery}|${rankedLocation}`} query={rankedQuery} location={rankedLocation} onOpenJobLink={onOpenJobLink} fallback={plainList} />
       ) : plainList}
       {seeAll ? <p className="mt-4 text-g-body"><Link href={seeAll} className={TEXT_LINK}>See all jobs for “{state.query.trim()}”</Link></p> : null}
     </section>
