@@ -1,10 +1,10 @@
-# SEARCH-board-job-link: a pasted Greenhouse job link finds its catalog job in the one search box (D-762)
+# SEARCH-board-job-link: a pasted Greenhouse job link finds its catalog job in the one search box (D-763)
 
 | Field | Value |
 |---|---|
 | Task / tier | `SEARCH-board-job-link` / Tier 2 |
 | Lane / branch | `search-board-job-link` / `agent/queue/search-board-job-link` |
-| Checked | main `b9599a2bf`, D-762 |
+| Checked | main `80057a8a4`, D-763 |
 
 ## Why
 
@@ -50,4 +50,4 @@ Owns: `server/search.ts`, `server/search.test.ts`, `server/jobLinkCatalogLookup.
 
 ## Status
 
-- 19 Dec 2026: registered by CEO review D-762 under D-200; docs-only carrier.
+- 19 Dec 2026: registered by CEO review D-763 under D-200; docs-only carrier.

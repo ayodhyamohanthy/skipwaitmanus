@@ -53,3 +53,4 @@ Owns: `server/jobExplorerStore.ts`, `server/jobExplorerStore.test.ts`, `server/j
 ## Status
 
 - 19 Dec 2026: registered by CEO review D-761 under D-200; docs-only carrier. The live 503 is a P0 on the `Remote roles` path; the fix clamps the stored locations and guards the page parse.
+- P0-jobs-results-remote-503: in progress — new-provider-18/deepseekv4.1-flash-1214 · a675 — 2026-12-19 — branch agent/queue/p0-jobs-results-remote-503
