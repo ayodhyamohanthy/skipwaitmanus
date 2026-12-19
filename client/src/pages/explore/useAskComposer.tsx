@@ -61,7 +61,7 @@ import { completeTargetRoleUrl, isValidTargetRoleUrl, jobLinkFitsCompany, TARGET
 import { composeWhyMe, overLimitReasons, splitWhyMe, WHY_ME_MAX, type WhyMeReasons } from "@shared/whyMe";
 import type { AskCostRetry, AskResume, AskSentView } from "./AskDrawer";
 import { askIdempotencyKey, ASK_IDEMPOTENCY_KEY, buildAskBody } from "./askSend";
-import { linkHint, roleTitleFromUrl, type AskCostQuote, type LinkHint } from "./findModel";
+import { isUnreadableJobLink, linkHint, roleTitleFromUrl, UNREADABLE_JOB_LINK_FIX, UNREADABLE_JOB_LINK_HINT, type AskCostQuote, type LinkHint } from "./findModel";
 import { jobLinkMismatch, jobLinkPrefillEnabled, possessive, useJobLinkPreview, type JobLinkPreview } from "./jobLinkPrefill";
 import { askSignInReturnTo, goToSeekerSignIn } from "./signInHandoff";
 import { trackFirstQualifiedAction } from "@/lib/journeyEvents";
@@ -282,6 +282,8 @@ export type AskComposer = {
   sendProblemField: "link" | "resume" | "reasons" | null;
   /** The job link's posting belongs to another company: the field is marked invalid. */
   linkBlocked: boolean;
+  /** D-781: choose a company and role when the link's host cannot be matched; null unless the link is unreadable. */
+  chooseCompany: (() => void) | null;
   onSaveDraft: (() => void) | null;
   draftState: "idle" | "saving" | "saved";
   sendError: ReactNode;
@@ -532,9 +534,23 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   }, [remoteDraft, company]);
 
   // /ask restores the handoff even without a directory match. Other surfaces
-  // still accept only a prefill belonging to their own resolved company.
+  // still accept only a prefill belonging to their own resolved company, plus
+  // the company-less reasons hand-off from an unreadable link (D-781), which
+  // restores only the reasons in the company door's drawer.
   useEffect(() => {
-    if (!prefill || (window.location.pathname !== "/ask" && (!company || prefill.companySlug !== company.slug))) return;
+    const onAsk = window.location.pathname === "/ask";
+    const companyPrefill = Boolean(company && prefill && prefill.companySlug === company.slug);
+    const reasonsOnlyHandoff = Boolean(
+      prefill
+      && options?.companyDoor === true
+      && company
+      && prefill.companySlug === null
+      && !prefill.targetRoleUrl.trim()
+      && prefill.note.trim()
+      && !prefill.discoveredCompany
+      && prefill.opportunityId === undefined,
+    );
+    if (!prefill || (!onAsk && !companyPrefill && !reasonsOnlyHandoff)) return;
     if (prefill.discoveredCompany && !discoveredCompany) return;
     if (discoveredCompany && (prefill.discoveredCompany?.domain !== discoveredCompany.domain || prefill.discoveredCompany.name !== discoveredCompany.name)) return;
     setUrl(current => current || prefill.targetRoleUrl);
@@ -585,6 +601,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   // What is sent and saved: the link with "https://" added when the seeker left it off.
   const jobUrl = completeTargetRoleUrl(url).trim();
   const linkCompany = discoveredCompany ? { name: discoveredCompany.name, domains: [discoveredCompany.domain] } : company;
+  // D-781: a forbidden-host link with no resolved company can never match one,
+  // so the existing link-block reason carries the honest message before sign-in.
+  const unreadableLink = isUnreadableJobLink(url, linkCompany);
   const hint = !discoveredCompany && !company && discoveryPick && !url.trim() ? { tone: "muted" as const, text: `You picked ${discoveryPick.name} (${discoveryPick.domain}) - paste its job link below` } : linkHint(url, linkCompany, linkTouched || attempted);
   // D-094 item 2 (D-264 (2), packet §4.2–4.4): the switch ships false, so this
   // makes no request and changes no check until the release row flips it. On a
@@ -592,9 +611,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   // press; no preview, or one that is not safe, keeps today's server decision.
   const previewState = useJobLinkPreview(url, { enabled: jobLinkPrefillEnabled() });
   const jobLinkPreview = previewState.preview;
-  const jobLinkBlocked = jobLinkPrefillEnabled() && (options?.companyDoor === true || discoveredCompany !== null) && linkCompany !== null && jobLinkPreview !== null
+  const previewMismatch = jobLinkPrefillEnabled() && (options?.companyDoor === true || discoveredCompany !== null) && linkCompany !== null && jobLinkPreview !== null
     ? jobLinkMismatch(jobLinkPreview, linkCompany)
     : null;
+  const jobLinkBlocked = previewMismatch ?? (unreadableLink ? UNREADABLE_JOB_LINK_HINT : null);
   const linkOk = (linkOptional && !url.trim()) || (isValidTargetRoleUrl(url.trim()) && (!linkCompany || jobLinkFitsCompany(url, linkCompany.domains)) && !jobLinkBlocked);
   const words = countWords(composeWhyMe(reasons));
   const tooLong = overLimitReasons(reasons).length > 0;
@@ -648,8 +668,8 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   // Every send problem is also a toast (owner, Nov 24): what is wrong, then how to fix it. One id, so a second
   // press replaces the toast instead of stacking it; the same words stay inline in crimson beside Send.
   const announceSendProblem = (message: string) => {
-    const fix = jobLinkBlocked && message === jobLinkBlocked && company
-      ? `Paste a job link from ${possessive(company.name)} careers site, then send.`
+    const fix = jobLinkBlocked && message === jobLinkBlocked
+      ? unreadableLink ? UNREADABLE_JOB_LINK_FIX : company ? `Paste a job link from ${possessive(company.name)} careers site, then send.` : undefined
       : sendProblemField === "resume" && message === missing ? "It’s shared only after a referrer accepts."
         : quoteFailed && message === cost.blockedReason ? cost.detail : undefined;
     goalErrorToast(message, { id: "ask-send-problem", ...(fix ? { description: fix } : {}) });
@@ -1009,6 +1029,26 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     navigate(resolvedTopUpHref);
   };
 
+  // D-781: an unreadable link cannot be matched by picking a company, so the
+  // explicit company route keeps the typed reasons in the existing ask prefill
+  // (company-less, and the unreadable link does not travel as a target link)
+  // before moving to the directory to choose a company and role.
+  const chooseCompany = () => {
+    if (!unreadableLink) return;
+    const note = composeWhyMe(reasons);
+    if (note.trim()) {
+      const saved = saveAskPrefill({ companySlug: null, targetRoleUrl: "", note }, session());
+      if (!saved) {
+        const message = "We could not keep your reasons on this device. Allow tab storage and try again.";
+        setSendError(message);
+        announceSendProblem(message);
+        return;
+      }
+    }
+    setDraftState("idle");
+    navigate("/explore");
+  };
+
   const applyResumeAutofill = (): boolean => {
     if (resumeAutofill.state !== "ready") return false;
     const next = applyResumeHighlightsToReasons(reasons, resumeAutofill.suggestions);
@@ -1096,6 +1136,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     blockedSend: () => { setAttempted(true); if (blocked) announceSendProblem(blocked); },
     sendProblemField,
     linkBlocked: Boolean(jobLinkBlocked),
+    chooseCompany: unreadableLink ? chooseCompany : null,
     sendGuidance: !online ? blocked ?? null : balanceBlocked ? "Your balance is too low to send this referral request." : jobLinkBlocked ?? ((linkOptional || url.trim()) && linkOk ? missing : null),
     creditRecovery: online && balanceBlocked,
     send: () => { void send(); },
