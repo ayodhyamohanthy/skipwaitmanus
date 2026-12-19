@@ -26865,7 +26865,7 @@
       "lane": "admin-skippy-release",
       "branch": "agent/queue/admin-skippy-release",
       "status": "done",
-      "syncedTo": "D-619",
+      "syncedTo": "D-625",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
