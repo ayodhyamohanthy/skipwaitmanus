@@ -4,7 +4,8 @@
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { askLevelCostEnabled, listJobSeekerCompanyReferrals, withdrawCompanyReferralRequest } from "./db";
+import { askLevelCostEnabled, listJobSeekerCompanyReferrals, reconfirmWaitingAsk, withdrawCompanyReferralRequest } from "./db";
+import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
 import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
 import { planCatalogResponse, sellableItemPrices } from "../shared/billingCatalog";
 import { priceAvailability } from "./billingAvailability";
@@ -196,7 +197,8 @@ export async function createOAuthAgentGrant(input: {
   return { token, grantId: grant.id, expiresAt };
 }
 
-/** Live read-only sources + pricing helpers for the route module. */export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest"> {
+/** Live read-only sources + pricing helpers for the route module. */
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "readClarification" | "replyClarification"> {
   return {
     listCompanies: async (): Promise<PublicCompany[]> => (await listCompanyDirectory()).companies,
     prices: async (req: Request, region: "IN" | "INTL"): Promise<PlanCatalogResponse> => {
@@ -232,6 +234,12 @@ export async function createOAuthAgentGrant(input: {
     listRequests: async (userId: number) => listJobSeekerCompanyReferrals(userId),
     /** D-443 (2), D-620: the same person-owned withdraw transaction the seeker's own route calls. */
     withdrawRequest: (userId: number, requestId: number) => withdrawCompanyReferralRequest(userId, requestId),
+    /** D-443 (2), D-627: the same person-owned reconfirm transaction the seeker's own Confirm control calls. */
+    reconfirmRequest: (userId, requestId) => reconfirmWaitingAsk(userId, requestId),
+    /** D-443 (2), D-627: the same clarification read the seeker's own route calls; the store limits a seeker to their own exchange. */
+    readClarification: input => readPreAcceptQuestion(input),
+    /** D-443 (2), D-627: the same clarification reply the seeker's own route calls; the store keeps every rule. */
+    replyClarification: input => replyPreAcceptQuestion(input),
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a
      * direct link to the approval. The daily check reads before this call's own

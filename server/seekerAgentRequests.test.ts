@@ -631,7 +631,8 @@ describe("POST /api/agent/v1/requests/:requestId/pre-accept-question/reply (D-44
 
   it("answers 400 invalid_input with the fixed message and no store call for a malformed body", async () => {
     const badBodies: unknown[] = [
-      undefined,
+      [],
+      "not-an-object",
       {},
       replyBody({ reply: "" }),
       replyBody({ reply: "x".repeat(501) }),
@@ -643,7 +644,7 @@ describe("POST /api/agent/v1/requests/:requestId/pre-accept-question/reply (D-44
     for (const body of badBodies) {
       const { app, deps } = makeApp();
       const res = await post(app, 31, body);
-      expect(res.status).toBe(400);
+      expect(res.status, JSON.stringify(body)).toBe(400);
       expect(res.body).toEqual({ error: "invalid_input", message: PRE_ACCEPT_QUESTION_ERRORS.invalid_input });
       expect(deps.replyClarification).not.toHaveBeenCalled();
       expect(JSON.stringify(deps.recordEvent.mock.calls)).not.toContain("relocate");
