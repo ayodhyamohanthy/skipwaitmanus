@@ -364,8 +364,8 @@ describe("Quillmint company inbox goal review", () => {
     const fetchMock = stubFetch();
     render(<Queue />);
     expect(await screen.findByText("Verify your work email.")).toBeTruthy();
-    const action = screen.getByRole("link", { name: "Add work email" });
-    expect(action.getAttribute("href")).toBe("/verify");
+    fireEvent.click(screen.getByRole("button", { name: "Add work email" }));
+    expect(go).toHaveBeenCalledWith("/verify");
     expect(go).not.toHaveBeenCalledWith("/sign-in");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company-referrals"))).toBe(false);
   });
