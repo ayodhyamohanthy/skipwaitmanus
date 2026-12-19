@@ -23,8 +23,9 @@ export async function fetchJobById(id: number, signal: AbortSignal): Promise<Job
 
 export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: AbortSignal) {
   const parsed = jobsResultsQuerySchema.parse(query);
-  const { offset, ...filters } = parsed;
+  const { offset, loc, ...filters } = parsed;
   const params = new URLSearchParams(buildJobsResultsSearch(filters));
+  if (loc) params.set("loc", loc);
   params.set("offset", String(offset));
   const response = await fetch(`/api/jobs/results?${params}`, { signal });
   const payload = await readApiJson(response, JOBS_RESULTS_LOAD_ERROR);

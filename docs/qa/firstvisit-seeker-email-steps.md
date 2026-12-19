@@ -1,6 +1,6 @@
 # FIRSTVISIT-seeker-email-steps evidence — Refs packet §2.4
 
-Status: implementation in [PR #2956](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2956) behind the default-off switch; quick gate checks pass and the full local suite/required CI are running. Live inbox captures and the release flip remain a separate later phase (`QA-test-inbox`, D-516) — no real email is sent while `FIRSTVISIT_EMAIL_STEPS_ENABLED=false`.
+Status: implementation merged in [PR #2956](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2956) behind the default-off switch. **Released by `FIRSTVISIT-email-steps-release` (D-619):** `FIRSTVISIT_EMAIL_STEPS_ENABLED` is `"true"` in `wrangler.jsonc` vars; `.env.example` stays false and setting the production value back to false is the rollback. Focused suites, the extended Testmail reader and 1280/390 captures pass; the manual `live-qa.yml` `mode=inbox` dispatch on the deployed release stays unverified until it is run with the protected secrets (D-516).
 
 ## What the row ships
 
@@ -63,3 +63,15 @@ Existing related suites also passed **10 files / 59 tests**: `server/alertWords.
 - `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs` and `pnpm build`: passed on the branch merged with current `origin/main` (`400d92fa3`).
 - Scope check: `node scripts/scope-check.mjs FIRSTVISIT-seeker-email-steps` → `24 owned path(s), every change inside them` (after the docs-only owns expansion PR #2933).
 - Full local `pnpm vitest run --maxWorkers=1` and required CI on PR #2956: running at the time of this line; update with the final result. Deployment and live proof remain later: the switch stays off in production until the separate release phase, and real inbox captures remain with `QA-test-inbox` (D-516). No owner testing is requested.
+
+## Release: FIRSTVISIT-email-steps-release (D-619, packet docs/plans/FINAL-dark-releases.md §1)
+
+**The flip.** `wrangler.jsonc` vars now set `"FIRSTVISIT_EMAIL_STEPS_ENABLED": "true"`; `.env.example` stays `FIRSTVISIT_EMAIL_STEPS_ENABLED=false` and `src/worker.ts` still forwards the switch, so setting the one production value back to false is the rollback. The red-first config pin in `server/configContract.test.ts` expects the production value true and the local example false; it failed against the off manifest (`1 failed`) before the flip and passed after (`1 passed`).
+
+**Reader contract (owned files).** `scripts/liveQaInbox.mjs` now proves four steps: `signin` (`/sign-in#email-link`), `export`, `referred` (one direct `https://skipwait.me/conversation/:id` link and referral-only words: no "credit" or noun "ask") and `digest` (subject `You have N unread message(s) on SkipWait`, one `https://skipwait.me/messages` link, same safe-copy rule). `scripts/liveQaInbox.test.ts` passes 26 tests. `.github/workflows/live-qa.yml`'s manual `inbox` job now reads the D-516 transport's deterministic `qa-seeker` tag instead of an unused run tag, so the dispatch can read the sandbox seeker's real step emails.
+
+**Focused suites on the branch (`1c369fd8a` + `db1105345`).** `server/firstVisitSeekerEmailSteps.test.ts` (9), `server/dmNotificationDigest.test.ts` (11), `client/src/pages/goal/email-review/goalEmailReview.summary.test.tsx` (3), `server/scheduledJobsContract.test.ts` (12), `server/configContract.test.ts` (35) and `scripts/liveQaInbox.test.ts` (26): 6 files / 96 tests passed. Together they cover the Referred email once with one `/conversation/:id` link and no credit/ask words, replay/other-milestone silence, the digest's one-per-person-per-UTC-day count-only copy, retry and Sentry capture, and the allow-listed review summary (role, company, note, locked-file count; never seeker name or file names).
+
+**Captures.** `design/goal-ui/captures/firstvisit-email-steps/README.md` documents `email-review-1280x900.png` and `email-review-390x844.png`, produced from the local production build with fictional fixtures: the summary fields render before the decision controls, no seeker/file name appears, no console or page errors, and the page has zero horizontal overflow at both widths.
+
+**Still unverified.** The real Testmail inbox arrival is a manual `Live QA` workflow dispatch (`mode=inbox`, protected `TESTMAIL_API_KEY`/`TESTMAIL_NAMESPACE`, and a recent sandbox Referred/DM flow) on the deployed release; missing secrets fail closed and no body, link, code or address reaches logs or artifacts. No inbox dispatch has run for this release yet, so real arrival and the 24 h Sentry watch stay unverified and are reported in the release `--report` note.
