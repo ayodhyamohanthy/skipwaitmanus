@@ -121,4 +121,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-role-at-company: todo — registered by CEO review (D-790), 2026-12-20.
+- SEARCH-role-at-company: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-20 — branch agent/queue/search-role-at-company
