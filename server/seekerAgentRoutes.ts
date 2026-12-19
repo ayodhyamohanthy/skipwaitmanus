@@ -27,6 +27,8 @@ import {
   type AgentRequestView,
   type AgentScope,
   type AgentSendRequestView,
+  type AgentWithdrawResultView,
+  agentWithdrawResultSchema,
   createAgentGrantInputSchema,
   agentDraftInputSchema,
   setAgentAutoSendInputSchema,
@@ -111,6 +113,13 @@ export type SeekerAgentRouteDeps = {
    * fields and never returns referrer identity (D-019(e)).
    */
   listRequests: (userId: number) => Promise<Array<Record<string, unknown>>>;
+  /**
+   * D-443 (2), D-620: the person's own withdraw transaction
+   * (`withdrawCompanyReferralRequest(userId, requestId)` in server/db.ts), so an
+   * agent reverses its send on the exact same ownership, claim, refund and
+   * notification rules. Optional so older callers fail honestly (503) until wired.
+   */
+  withdrawRequest?: (userId: number, requestId: number) => Promise<{ withdrawn: boolean; requestId: number; status: string }>;
   /** SKIPPY-6: one in-app notice, plus at most one email a day with a direct link (D-060). */
   notifySendRequest: (input: { userId: number; agentName: string; approvalId: number; companyName: string; cost: number; origin: string }) => Promise<void>;
   /** Optional override for testing auto-send approval execution. Defaults to decideAssistantApprovalWithAgentSend. */
@@ -221,6 +230,8 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const paymentLimit = (_req: Request, res: Response) => { noStore(res).status(429).json({ error: AGENT_ERROR.rateLimited }); };
   const checkoutIntentLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const paymentGrantLimit = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  // Explicit route-level limiter on the withdraw handler, beside the per-grant call cap inside agentGuard.
+  const withdrawLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const event = (input: Parameters<SeekerAgentStore["recordEvent"]>[0]) => { void deps.store.recordEvent(input).catch(() => undefined); };
 
   /** Agent-key guard shared by every /api/agent/v1 route. Responds and returns undefined on refusal. */
@@ -262,6 +273,59 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.requests", outcome: "failure" });
       noStore(res).status(503).json({ error: "Your referral requests are unavailable right now. Try again in a moment." });
+    }
+  });
+
+  /**
+   * D-443 (2), D-620: an agent holding the `send` scope withdraws the grant
+   * owner's own referral request, through the same store transaction as the
+   * person's own route (`withdrawCompanyReferralRequest`): the same ownership,
+   * claim/closure refusal, credit refund and notifications. The response
+   * whitelists the request id and withdrawn status only (no credit summary,
+   * referrer, account or payment data), and the audit detail names only the
+   * request id. An already-withdrawn retry answers 200 with no second refund.
+   */
+  app.post("/api/agent/v1/requests/:requestId/withdraw", withdrawLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.withdraw");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "denied", detail: AGENT_ERROR.withdrawScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.withdrawScope });
+    }
+    const rawRequestId = req.params.requestId ?? "";
+    const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
+    if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const unavailable = () => noStore(res).status(503).json({ error: "Withdrawing this referral request is unavailable right now. Try again in a moment." });
+    if (!deps.withdrawRequest) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "failure", detail: `request ${requestId}` });
+      return unavailable();
+    }
+    try {
+      const result = await deps.withdrawRequest(grant.userId, requestId);
+      if (result.withdrawn !== true || result.status !== "withdrawn") {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "failure", detail: `request ${requestId}` });
+        return unavailable();
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "success", detail: `request ${requestId}` });
+      const view: AgentWithdrawResultView = agentWithdrawResultSchema.parse({ requestId, status: "withdrawn" });
+      return noStore(res).status(200).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "We could not withdraw this referral request";
+      if (/not in your account/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(404).json({ error: message });
+      }
+      if (/no longer be withdrawn|conflicts with the current state/i.test(message)) {
+        const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined;
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.withdraw", outcome: "failure", detail: `request ${requestId}` });
+      return unavailable();
     }
   });
 
