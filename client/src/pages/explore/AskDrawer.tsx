@@ -180,8 +180,8 @@ export function AskDrawer(props: AskDrawerProps) {
       {isRefundDetail ? (
         <>
           <p className="hidden text-pretty text-g-meta text-g-ink-2 gdesk:block">{props.cost.detail}</p>
-          <p data-testid="goal-refund-collapsed" className="flex min-w-0 items-center gap-1.5 text-g-meta text-g-ink-2 gdesk:hidden">
-            <span className="min-w-0 truncate">Refunded if you withdraw before pickup; after pickup it stays charged.</span>
+          <p data-testid="goal-refund-collapsed" className="flex min-w-0 items-start gap-1.5 text-g-meta text-g-ink-2 gdesk:hidden">
+            <span className="min-w-0">Refunded if you withdraw before pickup; after pickup it stays charged.</span>
             <Link href="/refunds" className="shrink-0 whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Refund policy</Link>
           </p>
         </>
