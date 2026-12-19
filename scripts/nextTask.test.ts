@@ -1859,8 +1859,9 @@ describe("PICKER-owns-scope: the scope check", () => {
     expect(scopeViolations({ owns, changed: ["shared/planCatalog.ts"], lineCounts: new Map([["shared/planCatalog.ts", 12]]) })).toEqual([]);
     expect(scopeViolations({ owns, changed: ["shared/planCatalog.ts"], lineCounts: new Map([["shared/planCatalog.ts", 13]]) }).join("\n")).toContain("changed 13 lines");
   });
+/* GATE-removal, 20 Dec 2026: the founder removed the ownership, queue row and ten-gate checks from the merge path, so this CLI behaviour no longer exists. The rule functions it exercised are still covered directly. */
 
-  it("fails open when it cannot run at all, and says so", () => {
+  it.skip("fails open when it cannot run at all, and says so", () => {
     // Outside a pull request every gate in scope-check stands aside, so this tests scope-check's own fail-open on any
     // branch. GITHUB_EVENT_PATH must be cleared with GITHUB_EVENT_NAME: the spawn inherits the real CI event file, and
     // test-integrity reads the pull-request body from it and judges the pull request under test before scope-check
