@@ -8,7 +8,7 @@ import {
   jobsResultsSalaryPeriodSchema, splitLeadingRemoteQuery,
   type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
-import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
 import { JOB_CATALOG_MAX_LOCATIONS } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
@@ -123,7 +123,8 @@ function companyNameSearchSql(rawQuery: string): SQL | undefined {
   }
   // Mixed query ("stripe frontend engineer"): the non-role words may be the company's own name.
   // SEARCH-tech-skill-queries (D-775): a skill word ("C++", ".NET") is a title word, never a company word.
-  const companyWords = tokenizeJobTitleWords(trimmed).filter(word => word && !JOB_TITLE_VOCABULARY.has(word));
+  // SEARCH-role-at-company (D-790): the connector "at" in "engineer at stripe" is a separator, not a company word.
+  const companyWords = tokenizeJobTitleWords(stripRoleAtConnector(trimmed)).filter(word => word && !JOB_TITLE_VOCABULARY.has(word));
   if (companyWords.length === 0) return undefined;
   return sql.join(companyWords.map(word => sql`LOWER(c.name) LIKE ${`%${likeSearchPattern(word).slice(1, -1)}%`}`), sql` AND `);
 }
