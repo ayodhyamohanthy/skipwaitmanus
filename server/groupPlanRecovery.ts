@@ -329,6 +329,24 @@ export type GroupRecoveryActivityInput = {
   readonly metadata?: Record<string, unknown>;
 };
 
+export type GroupBuyerRecoveryView = {
+  readonly orderId: string;
+  readonly state: string;
+  readonly currency: "INR" | "USD";
+  readonly total: number;
+  readonly requiresReview: boolean;
+  readonly components: readonly {
+    readonly id: string; readonly purpose: string; readonly kind: string; readonly state: string;
+    readonly hasInvoice: boolean; readonly hasSubscription: boolean;
+  }[];
+  readonly allocations: readonly {
+    readonly id: string; readonly recipientIndex: number; readonly plan: string; readonly state: string;
+  }[];
+};
+
+export type GroupComponentRecoveryResult =
+  | { readonly status: "settled" | "partially_paid" | "duplicate" | "ignored" | "unmatched" | "requires_review" | "skipped" | "failed"; readonly reason?: string };
+
 export interface GroupPlanRecoveryStore {
   /** Locks the allocation graph in the shared group lock order and runs the refund decision. */
   withLockedRefund<T>(allocationId: string, run: (transaction: GroupPlanRefundTransaction) => Promise<T>): Promise<T>;
@@ -340,6 +358,8 @@ export interface GroupPlanRecoveryStore {
   readComponent(componentId: string): Promise<GroupPaymentComponentFacts | null>;
   /** Paid allocation ids whose plan component carries this provider subscription (cancellation recovery). */
   listSubscriptionAllocations(input: { site: string; environment: "test" | "live"; subscriptionId: string; limit: number }): Promise<readonly string[]>;
+  /** The signed-in buyer's own order recovery view; null when unknown or not theirs (no cross-buyer read). */
+  readBuyerRecoveryView(input: { orderId: string; userId: number }): Promise<GroupBuyerRecoveryView | null>;
   listReviewItems(limit: number): Promise<readonly GroupPlanReviewItem[]>;
   recordActivity(input: GroupRecoveryActivityInput): Promise<void>;
 }
@@ -673,6 +693,31 @@ export function createGroupPlanRecoveryStore(db: GroupPlanDb): GroupPlanRecovery
       return Array.from(new Set(rows.map(row => row.allocationId)));
     },
 
+    async readBuyerRecoveryView({ orderId: orderIdInput, userId }) {
+      const orderId = groupPlanIdSchema.parse(orderIdInput);
+      const [actor] = await db.select({ canonicalPersonId: users.canonicalPersonId })
+        .from(users).where(and(eq(users.id, userId), eq(users.suspended, false))).limit(1);
+      if (!actor) return null;
+      const [order] = await db.select().from(groupPlanOrders)
+        .where(and(eq(groupPlanOrders.id, orderId), eq(groupPlanOrders.buyerCanonicalPersonId, actor.canonicalPersonId))).limit(1);
+      if (!order) return null;
+      const allocations = await db.select().from(groupPlanAllocations)
+        .where(eq(groupPlanAllocations.orderId, orderId)).orderBy(asc(groupPlanAllocations.recipientIndex), asc(groupPlanAllocations.id));
+      const components = await db.select().from(groupPlanPaymentComponents)
+        .where(eq(groupPlanPaymentComponents.orderId, orderId)).orderBy(asc(groupPlanPaymentComponents.id));
+      return {
+        orderId: order.id, state: order.state, currency: order.currency, total: Number(order.total),
+        requiresReview: order.state === "requires_review" || allocations.some(allocation => allocation.state === "requires_review"),
+        components: components.map(component => ({
+          id: component.id, purpose: component.purpose, kind: component.kind, state: component.state,
+          hasInvoice: component.providerInvoiceId !== null, hasSubscription: component.providerSubscriptionId !== null,
+        })),
+        allocations: allocations.map(allocation => ({
+          id: allocation.id, recipientIndex: allocation.recipientIndex, plan: allocation.plan, state: allocation.state,
+        })),
+      };
+    },
+
     async listReviewItems(limit) {
       const allocations = await db.select({
         id: groupPlanAllocations.id, orderId: groupPlanAllocations.orderId,
@@ -763,6 +808,8 @@ export type GroupPlanRecoveryBatchSummary = {
 
 export interface GroupPlanRecoveryService {
   recoverRefund(input: unknown): Promise<GroupPlanRefundRecoveryResult>;
+  /** Re-reads one bound component's provider invoice/term through §6.5 settlement (buyer recovery and batch). */
+  recoverComponentPayment(componentId: string, source?: "return" | "reconcile"): Promise<GroupComponentRecoveryResult>;
   retryAllocation(allocationId: string): Promise<{ grant: string; notification: string | null }>;
   recoverCancelledSubscription(input: { site: string; environment: "test" | "live"; subscriptionId: string }): Promise<{ allocations: number; endedIncludedUnits: number }>;
   runBatch(input?: { limit?: number }): Promise<GroupPlanRecoveryBatchSummary>;
@@ -832,7 +879,46 @@ export function createGroupPlanRecoveryService(deps: GroupPlanRecoveryServiceDep
     return { status: "revoked", revokeUnits: decision.revokeUnits, grantReference: decision.grantReference, level: decision.level };
   }
 
+  async function recoverComponentPayment(
+    componentIdInput: string, source: "return" | "reconcile" = "reconcile", at = now(),
+  ): Promise<GroupComponentRecoveryResult> {
+    if (!deps.paymentStore || !deps.readInvoice) return { status: "skipped", reason: "settlement_unavailable" };
+    const componentId = groupPlanIdSchema.parse(componentIdInput);
+    let component: GroupPaymentComponentFacts | null;
+    try { component = await deps.store.readComponent(componentId); } catch { return { status: "failed", reason: "store_unavailable" }; }
+    if (!component || component.providerInvoiceId === null) return { status: "skipped", reason: "no_provider_binding" };
+    if (component.state === "paid" || component.state === "refunded" || component.state === "cancelled") {
+      return { status: "skipped", reason: "not_payable" };
+    }
+    try {
+      const invoice = await deps.readInvoice(component.site, component.environment, component.providerInvoiceId);
+      if (!invoice) return { status: "skipped", reason: "provider_invoice_missing" };
+      const evidence = groupPaymentInvoiceEvidenceFromProvider(invoice);
+      let subscription: GroupPlanPaymentSubscriptionEvidence | null = null;
+      if (invoice.subscriptionId !== null && deps.readSubscription) {
+        const providerSubscription = await deps.readSubscription(component.site, component.environment, invoice.subscriptionId);
+        if (providerSubscription) subscription = groupPaymentSubscriptionEvidenceFromProvider(providerSubscription);
+      }
+      const request: GroupPlanPaymentSettlementRequest = {
+        version: 1, kind: "payment", source, site: component.site, environment: component.environment,
+        binding: { kind: "invoice", providerInvoiceId: invoice.invoiceId },
+        invoice: evidence, subscription, event: null,
+      };
+      const result = await settleGroupPlanPayment(deps.paymentStore, request, { now: () => at });
+      if (result.status === "requires_review") return { status: "requires_review", reason: result.reason };
+      if (result.status === "unmatched") return { status: "unmatched", reason: result.reason };
+      if (result.status === "ignored") return { status: "ignored", reason: result.reason };
+      return { status: result.status };
+    } catch {
+      return { status: "failed", reason: "settlement_error" };
+    }
+  }
+
   return {
+    recoverComponentPayment(componentId, source = "reconcile") {
+      return recoverComponentPayment(componentId, source);
+    },
+
     async recoverRefund(input) {
       const request = groupPlanRefundRecoveryRequestSchema.parse(input);
       // Provider truth is read before the lock (a bounded read, never a provider call inside the transaction).
@@ -896,31 +982,15 @@ export function createGroupPlanRecoveryService(deps: GroupPlanRecoveryServiceDep
       });
       for (const component of dueComponents) {
         summary.componentsChecked += 1;
-        if (!deps.paymentStore || !deps.readInvoice) { summary.skipped += 1; continue; }
-        try {
-          const invoice = await deps.readInvoice(component.site, component.environment, component.providerInvoiceId);
-          if (!invoice) { summary.skipped += 1; continue; }
-          const evidence = groupPaymentInvoiceEvidenceFromProvider(invoice);
-          let subscription: GroupPlanPaymentSubscriptionEvidence | null = null;
-          if (invoice.subscriptionId !== null && deps.readSubscription) {
-            const providerSubscription = await deps.readSubscription(component.site, component.environment, invoice.subscriptionId);
-            if (providerSubscription) subscription = groupPaymentSubscriptionEvidenceFromProvider(providerSubscription);
-          }
-          const request: GroupPlanPaymentSettlementRequest = {
-            version: 1, kind: "payment", source: "reconcile", site: component.site, environment: component.environment,
-            binding: { kind: "invoice", providerInvoiceId: invoice.invoiceId },
-            invoice: evidence, subscription, event: null,
-          };
-          const result = await settleGroupPlanPayment(deps.paymentStore, request, { now: () => at });
-          if (result.status === "settled") summary.settled += 1;
-          else if (result.status === "partially_paid") summary.partiallyPaid += 1;
-          else if (result.status === "requires_review") summary.requiresReview += 1;
-          else if (result.status === "duplicate") summary.duplicate += 1;
-          else if (result.status === "ignored") summary.ignored += 1;
-          else if (result.status === "unmatched") { summary.unmatched += 1; summary.skipped += 1; }
-        } catch {
-          summary.failed += 1;
-        }
+        const result = await recoverComponentPayment(component.componentId, "reconcile", at);
+        if (result.status === "settled") summary.settled += 1;
+        else if (result.status === "partially_paid") summary.partiallyPaid += 1;
+        else if (result.status === "requires_review") summary.requiresReview += 1;
+        else if (result.status === "duplicate") summary.duplicate += 1;
+        else if (result.status === "ignored") summary.ignored += 1;
+        else if (result.status === "unmatched") { summary.unmatched += 1; summary.skipped += 1; }
+        else if (result.status === "failed") summary.failed += 1;
+        else summary.skipped += 1;
       }
       if (deps.grantStore) {
         const dueAllocations = await deps.store.listDueAllocations({ limit });

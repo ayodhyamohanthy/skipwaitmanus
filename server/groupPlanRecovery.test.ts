@@ -18,6 +18,7 @@ import {
   type GroupPlanRecoveryServiceDeps, type GroupPlanRecoverySnapshot,
 } from "./groupPlanRecovery";
 import { createGroupPlanGrantStore } from "./groupPlanGrantStore";
+import { createGroupPlanPaymentStore } from "./groupPlanPaymentStore";
 import {
   groupIncludedCycleKey, groupProviderTermKey, groupPurchaseLotKey,
 } from "./groupPlanGrants";
@@ -59,6 +60,8 @@ type SeedOptions = {
   readonly secondAllocation?: boolean;
   readonly outboxReview?: boolean;
   readonly claimedAt?: boolean;
+  readonly orderState?: string;
+  readonly componentState?: string;
 };
 
 function seed(options: SeedOptions = {}) {
@@ -134,12 +137,14 @@ function seed(options: SeedOptions = {}) {
       createdAt: TERM_START, updatedAt: TERM_START,
     })]],
     [groupPlanOrders, [full(groupPlanOrders, {
-      id: ORDER, groupId: GROUP, buyerCanonicalPersonId: BUYER_PERSON, kind: "initial", state: "complete",
+      id: ORDER, groupId: GROUP, buyerCanonicalPersonId: BUYER_PERSON, kind: "initial", state: options.orderState ?? "complete",
       site: SITE, environment: ENVIRONMENT, currency: "INR", billingRoute: "chargebee_hosted",
       policyVersion: "v1", catalogVersion: "v1", quoteFingerprint: "f".repeat(64), idempotencyKey: "e".repeat(64),
       recipientCount: options.secondAllocation ? 2 : 1, subtotal: BigInt(REFERRAL_AMOUNT * (options.secondAllocation ? 2 : 1)),
       discount: BigInt(0), total: BigInt(REFERRAL_AMOUNT * (options.secondAllocation ? 2 : 1)),
-      normalizedRecipients: [], createdAt: TERM_START, updatedAt: TERM_START,
+      normalizedRecipients: Array.from({ length: options.secondAllocation ? 2 : 1 }, (_, index) => ({
+        email: `asha${index + 1}@example.test`, plan: "mid_to_senior", extras: [{ level: "mid", quantity: 2 }],
+      })), createdAt: TERM_START, updatedAt: TERM_START,
     })]],
     [groupPlanAllocations, [
       allocationRow(ALLOCATION_A, 0, CANDIDATE_PERSON, ALIAS_ID),
@@ -155,9 +160,11 @@ function seed(options: SeedOptions = {}) {
       }),
       full(groupPlanPaymentComponents, {
         id: REFERRAL_COMPONENT, orderId: ORDER, site: SITE, environment: ENVIRONMENT, purpose: "referrals", kind: "one_time",
-        itemPriceId: EXTRAS_ITEM, quantity: BigInt(2), amount: BigInt(REFERRAL_AMOUNT), currency: "INR", state: "paid",
+        itemPriceId: EXTRAS_ITEM, quantity: BigInt(2), amount: BigInt(REFERRAL_AMOUNT), currency: "INR",
+        state: options.componentState ?? "paid",
         idempotencyKey: "r".repeat(64), providerCustomerId: CUSTOMER, providerInvoiceId: INVOICE,
-        paidAt: TERM_START, createdAt: TERM_START, updatedAt: TERM_START,
+        paidAt: options.componentState === undefined || options.componentState === "paid" ? TERM_START : null,
+        createdAt: TERM_START, updatedAt: TERM_START,
       }),
     ]],
     [groupPlanGrantReceipts, receipts],
@@ -377,6 +384,49 @@ describe("Group refund recovery over the locked store", () => {
     expect(await service({ readSubscription }).recoverCancelledSubscription({ site: SITE, environment: ENVIRONMENT, subscriptionId: SUB }))
       .toEqual({ allocations: 1, endedIncludedUnits: 0 });
     expect(rows(tokenTransactions).filter(candidate => candidate.kind === "plan_credit_expiry")).toHaveLength(1);
+  });
+});
+
+describe("Buyer recovery view and per-component provider recheck", () => {
+  it("returns a sanitized recovery view only to the order's own signed-in buyer", async () => {
+    const store = createGroupPlanRecoveryStore(mem.db as never);
+    const view = await store.readBuyerRecoveryView({ orderId: ORDER, userId: BUYER_USER });
+    expect(view).toMatchObject({ orderId: ORDER, state: "complete", currency: "INR", total: REFERRAL_AMOUNT, requiresReview: false });
+    expect(view?.allocations).toEqual([{ id: ALLOCATION_A, recipientIndex: 0, plan: "mid_to_senior", state: "active" }]);
+    expect(JSON.stringify(view)).not.toMatch(/email|candidate|buyer/i);
+    expect(await store.readBuyerRecoveryView({ orderId: ORDER, userId: 999 })).toBeNull();
+  });
+
+  it("re-reads provider invoice truth through settlement for one bound pending component", async () => {
+    seed({ receipts: false, allocationState: "awaiting_payment", orderState: "pending_payment", componentState: "pending_payment" });
+    const readInvoice = vi.fn(async () => ({
+      invoiceId: INVOICE, customerId: CUSTOMER, subscriptionId: null, status: "paid" as const, currency: "INR" as const,
+      total: REFERRAL_AMOUNT, amountPaid: REFERRAL_AMOUNT, amountDue: 0, paidAt: TERM_START, resourceVersion: 1,
+      paid: true, lineItemsNextOffset: null,
+      lineItems: [{
+        lineItemId: "li-1", entityId: EXTRAS_ITEM, entityType: "addon", quantity: 2, amount: REFERRAL_AMOUNT,
+        unitAmount: null, discountAmount: null, taxAmount: null, pricingModel: null, dateFrom: null, dateTo: null, subscriptionId: null,
+      }],
+    }));
+    const svc = service({
+      paymentStore: createGroupPlanPaymentStore(mem.db as never),
+      readInvoice,
+      readSubscription: async () => null,
+    });
+    const result = await svc.recoverComponentPayment(REFERRAL_COMPONENT, "return");
+    expect(result).toEqual({ status: "settled" });
+    expect(readInvoice).toHaveBeenCalledWith(SITE, ENVIRONMENT, INVOICE);
+    expect(row(groupPlanPaymentComponents, REFERRAL_COMPONENT)).toMatchObject({ state: "paid" });
+    expect(row(groupPlanAllocations, ALLOCATION_A)).toMatchObject({ state: "paid" });
+    // A paid component is not re-read on a second buyer recovery call.
+    expect(await svc.recoverComponentPayment(REFERRAL_COMPONENT, "return")).toEqual({ status: "skipped", reason: "not_payable" });
+  });
+
+  it("skips unknown or unbound components without touching the provider", async () => {
+    const readInvoice = vi.fn(async () => null);
+    const svc = service({ paymentStore: createGroupPlanPaymentStore(mem.db as never), readInvoice });
+    expect(await svc.recoverComponentPayment("99999999-9999-4999-8999-999999999999")).toEqual({ status: "skipped", reason: "no_provider_binding" });
+    expect(readInvoice).not.toHaveBeenCalled();
   });
 });
 
