@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SearchJobHit, SearchResponse } from "@shared/search";
-import { UNIVERSAL_SEARCH_DEBOUNCE_MS, fetchUniversalSearch, isUniversalSearchInvalid, useUniversalSearch } from "./universalSearch";
+import { UNIVERSAL_SEARCH_DEBOUNCE_MS, fetchUniversalSearch, isUniversalSearchInvalid, searchNoMatchLine, useUniversalSearch } from "./universalSearch";
 import { UniversalSearchResults } from "./UniversalSearchResults";
 import type { UniversalSearchState } from "./universalSearch";
 import { jsonResponse, resultJob, resultPage } from "@/pages/jobs/jobsResults.fixtures";
@@ -633,5 +633,59 @@ describe("Explore resolved-company reach actions", () => {
     const results = await screen.findByTestId("universal-search-results");
     fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
     expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2&company=wipro", { replace: true });
+  });
+});
+
+// SEARCH-board-job-link (D-763): a pasted job link that matched no open catalog job must not tell the
+// seeker to paste the link they just pasted; it carries the link to /ask?jobUrl=... instead.
+describe("SEARCH-board-job-link (D-763): the job-link no-match line", () => {
+  const link = "https://boards.greenhouse.io/stripe/jobs/8467511";
+  const stripeHit = { slug: "stripe", name: "Stripe", initials: "ST", industry: "Technology", location: "Global", functions: ["Engineering"], blurb: "Stripe.", domains: ["stripe.com"], referrerPresence: "none" as const };
+  function exploreFetch(searchAnswer: SearchResponse) {
+    const fetchMock = vi.fn(async (input: string) => {
+      const path = String(input);
+      if (path.startsWith("/api/search?")) return json(200, searchAnswer);
+      if (path === "/api/companies") return json(200, { companies: [stripeHit], openCount: 1 });
+      if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
+      if (path === "/api/profile/setup") return json(200, { goal: "", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "", resume: null });
+      if (path === "/api/ask-drafts") return json(200, { draft: null });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  const renderExplore = () => render(<QueryClientProvider client={client()}><Explore /></QueryClientProvider>);
+
+  it("names the action for a job link and keeps the paste-a-link line for words", () => {
+    expect(searchNoMatchLine(`  ${link}  `, "job-link")).toEqual({
+      href: `/ask?jobUrl=${encodeURIComponent(link)}`,
+      label: "Request a referral with this job link",
+      note: "We couldn’t match this link to an open job in our catalog.",
+    });
+    expect(searchNoMatchLine("Qwerty Works", "company-name")).toEqual({ href: "/ask", label: "Paste a job link to request a referral" });
+    expect(searchNoMatchLine("product designer", "job-title")).toEqual({ href: "/ask", label: "Paste a job link to request a referral" });
+  });
+
+  it("carries a pasted job link to /ask?jobUrl= and never tells the seeker to paste it again", async () => {
+    exploreFetch(answer({ query: link, kind: "job-link" }));
+    renderExplore();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: link } });
+    const empty = await screen.findByTestId("company-search-no-match");
+    const action = within(empty).getByRole("link", { name: "Request a referral with this job link" });
+    expect(action.getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent(link)}`);
+    expect(screen.queryByText(/Paste a https?:\/\//)).toBeNull();
+    expect(within(empty).getByText("We couldn’t match this link to an open job in our catalog.")).toBeTruthy();
+    expect(within(empty).getByRole("link", { name: "Request a company" }).getAttribute("href")).toBe("/invite");
+  });
+
+  it("shows the catalog job card for a pasted board link and no no-match line", async () => {
+    const hit = job({ id: 491182, companySlug: "stripe", companyName: "Stripe", title: "Head of Specialist Solutions Architecture, Revenue Suite (Billing)", locations: ["Bengaluru"], applyUrl: "https://stripe.com/jobs/search?gh_jid=8467511" });
+    exploreFetch(answer({ query: link, kind: "job-link", companies: [stripeHit], jobs: [hit] }));
+    renderExplore();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: link } });
+    const results = await screen.findByTestId("universal-search-results");
+    expect(within(results).getByRole("link", { name: /Head of Specialist Solutions Architecture/ }).getAttribute("href")).toBe(hit.applyUrl);
+    expect(screen.queryByTestId("company-search-no-match")).toBeNull();
+    expect(screen.queryByText("No matching companies yet")).toBeNull();
   });
 });
