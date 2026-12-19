@@ -27176,6 +27176,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-634 CEO review (D-434/D-443): live GET/POST /api/company-referrals/1/conversation with a well-formed swa_ grant bearer answer 401 Sign in to open/send while GET/POST /api/agent/v1/requests/1/conversation answer 404; GET /api/agent/v1/requests exposes unreadMessageCount (server/seekerAgentRoutes.ts:170) but no conversation route; conversation routes are session-only (server/privateReferralRoutes.ts:1900,1928), participants-only after approval (server/db.ts:5366), 30/hour and 1-3,000 chars, block check and money guard preserved; messages table already has idempotencyKey and requestFingerprint with unique (senderId, idempotencyKey) (drizzle/schema.ts:1906; dmRoutes.ts:94-95 pattern). Add GET /api/agent/v1/requests/:requestId/conversation (any live grant; same view and rules, isMine relative to grant, marks read) and POST /api/agent/v1/requests/:requestId/conversation (existing send scope, required Idempotency-Key header, trimmed 1-3,000 chars, same block/30-hour/money-request rules) behind the existing switch and agentGuard; extend sendReferralConversationMessage to dedupe on the existing columns with a requestFingerprint (same body replays 200 without a second notice, different body/request 409), message and notification in one transaction; audit events carry only request id, message count, body length and replayed; llms.txt and its pinned test updated; red-first server/seekerAgentConversation.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-progress.md",
+      "syncedTo": "D-635",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-progress",
+      "title": "An agent acting for a seeker cannot record a referral milestone (interview, offer, hire): the progress route is session-only and the agent API has no progress route (D-443)",
+      "lane": "agent-act-progress",
+      "branch": "agent/queue/agent-act-progress",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-progress.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-635 CEO review (D-434/D-443): live POST /api/company-referrals/1/progress with {\"status\":\"interview\"} and a well-formed swa_ grant bearer answers 401 Sign in to record private referral progress while POST /api/agent/v1/requests/1/progress answers 404 and GET /api/agent/v1/requests answers 401 This agent key is not valid; referralProgressUpdateStatuses is intro_made/interview/offer/closed (shared/referral.ts:23); the person route is session-only (server/privateReferralRoutes.ts:1862); updateReferralProgress authorizes accepted participants, uses the idempotent progress:<userId>:<status> operation key, later-milestone order and notification (server/db.ts:5381); requestView exposes status but no progress route. Add POST /api/agent/v1/requests/:requestId/progress behind the existing switch and agentGuard, requiring the existing send scope and validating requestId/status/referenceId with the shared helpers, same block check, calling the same updateReferralProgress via a recordProgress dep in server/seekerAgentDeps.ts; 200 { progress: { status, revision, replayed, changed } }, 400 plain messages, 403/409 store refusal with currentState, 503 unavailable, one agent.progress audit event with request id and status only; llms.txt and its pinned test updated; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
     }
   ]
 }
