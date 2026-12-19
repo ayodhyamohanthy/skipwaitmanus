@@ -28196,6 +28196,26 @@
         "design/goal-ui/captures/perf-jobs-lcp/**"
       ],
       "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-job-link-location.md",
+      "syncedTo": "D-740",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-job-link-location",
+      "title": "A pasted job link in the seeker location is labelled in other locations and the page says No matching jobs in India right now: the job-link search path omits locationMatch and locationResult",
+      "lane": "search-job-link-location",
+      "branch": "agent/queue/search-job-link-location",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-job-link-location.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-740 CEO review (D-441, D-153, D-360, D-434, D-085): live 390 signed-out /explore (default location India) with https://stripe.com/jobs/search?gh_jid=8447237 pasted into the search box shows No matching jobs in India right now. Here are jobs in other locations. and Matching jobs in other locations People Support Associate (Talent Mobility) Stripe Bengaluru, although the role is in Bengaluru India; GET /api/search?q=<url>&loc=India&locationDetails=1&typos=1 returns kind job-link, no locationResult, jobs[0].locationMatch absent (same with loc=Bengaluru or loc=United States), while q=dev&loc=India&locationDetails=1 returns locationResult {location India, state matched} and jobs[0].locationMatch true. server/search.ts:376 calls jobHit(exact, snapshot.presentIds, false) (hardcoded locationDetails false) and the job-link branch returns at :431-440 without locationResult; the text branch passes locationDetails at :513, computes locationMatch in rankedSearchJobs (:122-145) and locationResult (:514-518); jobHit (:207-220) includes locationMatch only when locationDetails && row.locationMatch !== undefined; client/src/pages/explore/SearchJobList.tsx:34-45 LocatedJobs splits locationMatch === true and prints the No matching jobs in <place> line when none match; UniversalSearchResults.tsx:95 uses LocatedJobs when a location is set. Fix: in the job-link branch, when locationDetails is true and a location is set, compute the place match for the exact catalog job with loadJobPlaceResolver().matcher(location) as rankedSearchJobs does, pass the request locationDetails to jobHit, and include locationResult (matched/none/unavailable) as the text branch does; keep the legacy shape without locationDetails or a location; no schema, migration, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
