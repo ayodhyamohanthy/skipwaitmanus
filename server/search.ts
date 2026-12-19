@@ -28,7 +28,7 @@ import { catalogJobs, companies as companiesTable, companyJobSources } from "../
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving } from "./companySearch";
+import { namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
@@ -571,9 +571,52 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     }
   }
   let matched = whole.length > 0 || !split ? whole : matchedFor(split.query);
-  const inline = whole.length === 0 && split ? split : null;
+  let inline = whole.length === 0 && split ? split : null;
   let searchText = inline ? inline.query : query;
-  const effectiveLocation = inline ? typedPlace(query, inline.location) : location;
+  let effectiveLocation = inline ? typedPlace(query, inline.location) : location;
+  // D-765: "stripe careers", "google jobs", "jobs at stripe", "stripe careers india" — when the whole
+  // query names no company and no job title, strip the company-search word and answer as that company
+  // (its own open jobs first via companiesNamedBy). The whole-query match always wins, and a word that
+  // is part of a company's own name is never stripped.
+  if (whole.length === 0 && matched.length === 0 && !queryHasJobTitleWords(query)) {
+    const stripped = stripCompanySearchWord(searchText);
+    if (stripped) {
+      let strippedQuery = stripped.query;
+      let strippedMatched = matchedFor(strippedQuery);
+      let strippedInline: { query: string; location: string } | null = null;
+      if (strippedMatched.length === 0 && (!location || locationDefault)) {
+        let strippedSplit: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
+        try {
+          strippedSplit = await splitTrailingLocation(strippedQuery);
+        } catch {
+          catalogState = "unavailable";
+          reportSearchFailure("location_split");
+        }
+        if (strippedSplit) {
+          const splitMatched = matchedFor(strippedSplit.query);
+          if (splitMatched.length > 0) {
+            strippedMatched = splitMatched;
+            strippedQuery = strippedSplit.query;
+            strippedInline = { query: strippedSplit.query, location: strippedSplit.location };
+          }
+        }
+      }
+      const wordInName = strippedMatched.some(company => {
+        const nameWords = normalizeCompanyName(company.name).split(" ");
+        return stripped.words.some(word => nameWords.includes(word));
+      });
+      if (strippedMatched.length > 0 && !wordInName) {
+        matched = strippedMatched;
+        searchText = strippedQuery;
+        if (strippedInline) {
+          inline = strippedInline;
+          effectiveLocation = typedPlace(stripped.query, strippedInline.location);
+        } else if (inline) {
+          inline = { query: strippedQuery, location: inline.location };
+        }
+      }
+    }
+  }
   // A failed optional source is attempted only once per request, including the typo pre-read.
   const validator = createCatalogRowValidator();
   const offsetRequested = offset !== undefined;

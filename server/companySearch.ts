@@ -37,6 +37,32 @@ export function searchCompanies(companies: readonly PublicCompany[], query: stri
     .map(hit => hit.company);
 }
 
+/** D-765: the words a seeker adds to a company name when looking for its jobs ("stripe careers", "google jobs"). */
+export const COMPANY_SEARCH_WORDS: ReadonlySet<string> = new Set(["careers", "jobs", "openings", "hiring", "vacancies", "positions"]);
+
+/**
+ * D-765: the query with its company-search word removed — a leading "jobs at"/"careers at" or any
+ * whole word from COMPANY_SEARCH_WORDS ("stripe careers", "stripe careers india", "stripe jobs in
+ * bengaluru"). Returns null when the query carries no such word or nothing meaningful would remain.
+ */
+export function stripCompanySearchWord(query: string): { query: string; words: readonly string[] } | null {
+  let tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  const words: string[] = [];
+  const first = tokens[0]?.toLowerCase() ?? "";
+  if (tokens.length >= 3 && (first === "jobs" || first === "careers") && tokens[1]?.toLowerCase() === "at") {
+    words.push(first);
+    tokens = tokens.slice(2);
+  }
+  const kept = tokens.filter(token => {
+    if (COMPANY_SEARCH_WORDS.has(token.toLowerCase())) { words.push(token.toLowerCase()); return false; }
+    return true;
+  });
+  if (words.length === 0 || kept.length === 0) return null;
+  if (kept.every(token => token.toLowerCase() === "at" || token.toLowerCase() === "in")) return null;
+  return { query: kept.join(" "), words };
+}
+
 /** SEARCH-company-typos (D-498): a search answer that may carry a correction or "Did you mean" names. */
 export type ForgivingCompanySearch<C extends PublicCompany> = {
   companies: C[];
