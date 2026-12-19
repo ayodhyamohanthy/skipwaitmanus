@@ -7,6 +7,7 @@ import { createPushNotificationSweep } from "./pushNotificationSweep";
 import { createOpenReferralsSweep } from "./openToReferralsSweep";
 import { createAskReconfirmEmailJob } from "./askReconfirmEmail";
 import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
+import { createGroupPlanJobs } from "./groupPlanRoutes";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
 // Each window runs at most once (server/scheduledJobRunner.ts); a job's window
 // is a whole number of cron periods so every period lands in exactly one.
@@ -40,6 +41,9 @@ const MINUTE = 60_000;
 
 /** OUTCOME-referrer-notify-wire (D-556): bounded reconcile batch for missed outcome referrer notices. */
 export const OUTCOME_REFERRER_NOTIFY_RECONCILE_LIMIT = 100;
+
+/** GROUP-api (D-413, §6.7): lazy bounded Group Plan jobs; construction reads no database or config. */
+const groupPlanJobs = createGroupPlanJobs();
 
 export function createOutcomeReferrerNotifyReconcileJob(
   reconcile: typeof reconcileOutcomeReferrerNotifications = reconcileOutcomeReferrerNotifications,
@@ -310,6 +314,29 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createOpenReferralsSweep(),
+  },
+  {
+    // GROUP-api (D-413, §6.7): bounded provider reconcile, grant activation retry and activation
+    // email outbox. Recovery keeps running while new Group sales are off (D-042).
+    name: "group-plan-reconcile",
+    description: "Re-reads due Group Plan provider components through settlement, retries failed allocation grants and runs the activation outbox in bounded batches; runs while new Group sales are off",
+    windowMs: 15 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: groupPlanJobs.reconcile,
+  },
+  {
+    name: "group-plan-activation",
+    description: "Retries due paid Group Plan allocation grants in a bounded batch; runs while new Group sales are off",
+    windowMs: 15 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: groupPlanJobs.activation,
+  },
+  {
+    name: "group-plan-email",
+    description: "Sends due Group Plan activation emails from the durable outbox with capped retries and one email per recipient per UTC day; runs while new Group sales are off",
+    windowMs: 15 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: groupPlanJobs.email,
   },
   {
     // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within
