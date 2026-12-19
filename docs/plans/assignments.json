@@ -28361,7 +28361,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-multi-city.md",
       "syncedTo": "D-747",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [
