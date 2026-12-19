@@ -807,3 +807,137 @@ describe("job explorer store", () => {
     expect(statement.sql).not.toMatch(/MATCH\(|LIKE/);
   });
 });
+
+/** D-771: replies for a company-search-word query — the company-match checks, then the six catalog reads. */
+function companySearchFixture(options: {
+  checks?: string[][];
+  filtered?: string[];
+  total?: number;
+  rows?: object[];
+  facets?: object[][];
+  pages?: number;
+} = {}) {
+  const facets = options.facets ?? DEFAULT_FACETS();
+  const filtered = new Set(options.filtered ?? []);
+  const replies: object[] = [
+    ...(options.checks ?? []).map(names => [names.map(name => ({ name })), []]),
+    ...aggregateReplies(options.total ?? 1, facets, filtered),
+    ...Array.from({ length: options.pages ?? 1 }, () => [options.rows ?? [row()], []]),
+  ];
+  let index = 0;
+  const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+    const reply = replies[index++];
+    if (!reply) throw new Error("Unexpected SQL read");
+    return reply;
+  });
+  const snapshot: JobExplorerSnapshot = {
+    execute,
+    presentCompanyIds: vi.fn(async () => new Set<number>()),
+    presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
+  };
+  const database: JobExplorerDatabase = { readSnapshot: read => read(snapshot) };
+  const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver });
+  return { store, execute };
+}
+
+describe("JOBS-company-careers-query (D-771): a company name plus careers or jobs", () => {
+  it.each([
+    ["stripe careers", "Stripe", "stripe"],
+    ["stripe jobs", "Stripe", "stripe"],
+    ["jobs at stripe", "Stripe", "stripe"],
+    ["careers at stripe", "Stripe", "stripe"],
+    ["google careers", "Google", "google"],
+    ["amazon jobs", "Amazon", "amazon"],
+  ] as const)("%j searches %j so the company's own jobs lead, newest first", async (typed, companyName, company) => {
+    const test = companySearchFixture({ checks: [[], [companyName]] });
+    await test.store.results(query({ q: typed }));
+    // The whole query names no company; the stripped words name the company.
+    const wholeCheck = render(test.execute.mock.calls[0]![0] as SQL);
+    expect(wholeCheck.sql).toContain("FROM companies c");
+    expect(wholeCheck.sql).toContain("c.status = 'listed'");
+    expect(wholeCheck.params).toContain(`${typed.toLowerCase()}%`);
+    const strippedCheck = render(test.execute.mock.calls[1]![0] as SQL);
+    expect(strippedCheck.params).toContain(`${company}%`);
+    // The six catalog reads search the stripped words, not the typed company-search word.
+    const summary = render(test.execute.mock.calls[2]![0] as SQL);
+    expect(summary.params).toContain(`${company}%`);
+    expect(summary.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
+    const page = render(test.execute.mock.calls[7]![0] as SQL);
+    expect(page.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
+    expect(page.params).toContain(`${company}%`);
+    expect(page.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
+  });
+
+  it("a company whose own name contains jobs or careers still matches the whole query", async () => {
+    const test = companySearchFixture({ checks: [["Stripe Jobs"]] });
+    await test.store.results(query({ q: "stripe jobs" }));
+    // Only the whole-query check runs; the search keeps the typed words.
+    expect(test.execute).toHaveBeenCalledTimes(7);
+    const summary = render(test.execute.mock.calls[1]![0] as SQL);
+    expect(summary.params).toContain("stripe jobs%");
+    expect(summary.params).not.toContain("stripe%");
+  });
+
+  it("never strips a word that is part of a company's own name", async () => {
+    const test = companySearchFixture({ checks: [[], ["Stripe Jobs"]] });
+    await test.store.results(query({ q: "jobs at stripe" }));
+    expect(test.execute).toHaveBeenCalledTimes(8);
+    const summary = render(test.execute.mock.calls[2]![0] as SQL);
+    expect(summary.params).toContain("jobs at stripe%");
+    expect(summary.params).not.toContain("stripe%");
+  });
+
+  it("a query with no company match is unchanged", async () => {
+    const test = companySearchFixture({ checks: [[], []] });
+    await test.store.results(query({ q: "unknownco careers" }));
+    expect(test.execute).toHaveBeenCalledTimes(8);
+    const summary = render(test.execute.mock.calls[2]![0] as SQL);
+    expect(summary.params).toContain("unknownco careers%");
+    expect(summary.params).not.toContain("unknownco%");
+  });
+
+  it.each(["jobs", "careers", "software engineer careers"])("keeps a title query that contains jobs or careers unchanged: %j", async typed => {
+    const test = companySearchFixture();
+    await test.store.results(query({ q: typed }));
+    // No company-match read: the query has no company-search word to strip or names a job title.
+    expect(test.execute).toHaveBeenCalledTimes(6);
+  });
+
+  it("keeps Remote roles unchanged (D-758)", async () => {
+    const test = companySearchFixture();
+    await test.store.results(query({ q: "Remote roles" }));
+    expect(test.execute).toHaveBeenCalledTimes(6);
+    const summary = render(test.execute.mock.calls[0]![0] as SQL);
+    expect(summary.params).toContain("remote roles%");
+  });
+
+  it("a query with no company-search word is unchanged", async () => {
+    const test = companySearchFixture();
+    await test.store.results(query({ q: "stripe" }));
+    expect(test.execute).toHaveBeenCalledTimes(6);
+    const summary = render(test.execute.mock.calls[0]![0] as SQL);
+    expect(summary.params).toContain("stripe%");
+  });
+
+  it("keeps filters, sort and page unchanged when it strips the company-search word", async () => {
+    const test = companySearchFixture({ checks: [[], ["Stripe"]], filtered: ["workModes"], total: 100 });
+    await test.store.results(query({ q: "stripe careers", workMode: "remote", sort: "relevant", offset: 50 }));
+    const summary = render(test.execute.mock.calls[2]![0] as SQL);
+    expect(summary.sql).toContain("j.workMode = ?");
+    expect(summary.params).toContain("remote");
+    const page = render(test.execute.mock.calls[7]![0] as SQL);
+    expect(page.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, (LOWER(j.title) = ?) DESC");
+    expect(page.params).toEqual(expect.arrayContaining(["stripe%", "stripe", 50, 50]));
+  });
+
+  it("keeps the resolved words for a cached page so a second sort reads no company check again", async () => {
+    const test = companySearchFixture({ checks: [[], ["Stripe"]], pages: 2 });
+    await test.store.results(query({ q: "stripe careers" }));
+    expect(test.execute).toHaveBeenCalledTimes(8);
+    await test.store.results(query({ q: "stripe careers", sort: "relevant" }));
+    expect(test.execute).toHaveBeenCalledTimes(9);
+    const page = render(test.execute.mock.calls[8]![0] as SQL);
+    expect(page.params).toContain("stripe%");
+    expect(page.params).not.toContain("stripe careers%");
+  });
+});
