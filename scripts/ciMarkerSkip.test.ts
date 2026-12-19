@@ -62,7 +62,11 @@ const CLASSIFYING_JOBS = ["typecheck", SHARD_JOB, "production build"] as const;
 /** GATE-release-captures: the non-required planner (job key `capture-plan`) and its capture matrix (job key `capture`). */
 const CAPTURE_PLAN_JOB = "release captures (plan)";
 const CAPTURE_JOB = "release captures (${{ matrix.id }})";
-const CI_JOBS = [...REQUIRED_JOBS, "queue gate (branch naming, D-166)", SHARD_JOB, "e2e journeys", CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
+/** GATE-e2e-shard: the matrix job that runs the journey suite in six measured shards (job key `e2e-shard`). */
+const E2E_SHARD_JOB = "e2e journeys (shard ${{ matrix.shard }}/6)";
+/** GATE-e2e-shard: the job that carries the `e2e journeys` check name; it runs no test, only reads its shards. */
+const E2E_JOB = "e2e journeys";
+const CI_JOBS = [...REQUIRED_JOBS, "queue gate (branch naming, D-166)", SHARD_JOB, E2E_SHARD_JOB, E2E_JOB, CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
 /** The one gate every skippable step carries, byte for byte. */
 const FAST_PATH_GATE = "${{ steps.classify.outputs.marker_only != 'true' }}";
 /**
@@ -162,10 +166,15 @@ describe("H1: every required job starts, and only its own classifier may skip st
     // skipped, and a skipped required job counts as passed. D-351 allows exactly
     // one among the required checks: the aggregate, which carries
     // `if: ${{ always() }}` so it always starts. GATE-release-captures adds the
-    // one other: the NON-required capture matrix waiting on its planner.
+    // one other: the NON-required capture matrix waiting on its planner. GATE-e2e-shard adds a third of the
+    // same kind: the `e2e journeys` aggregate waits on the six shards and always starts, so a failed or
+    // skipped shard is reported red rather than hidden.
     const needsLines = ci.split("\n").filter((line) => /^\s+needs:/.test(line));
-    expect(needsLines).toEqual(["    needs: test-shard", "    needs: capture-plan"]);
+    expect(needsLines).toEqual(["    needs: test-shard", "    needs: e2e-shard", "    needs: capture-plan"]);
     expect(jobBlock(CAPTURE_JOB)).toContain("\n    needs: capture-plan\n");
+    expect(jobBlock(E2E_JOB)).toContain("\n    needs: e2e-shard\n");
+    expect(jobBlock(E2E_JOB)).toContain("\n    if: always()\n");
+    expect(jobBlock(E2E_SHARD_JOB), "the e2e shards must not wait on another job").not.toMatch(/^\s+needs:/m);
     for (const job of [...REQUIRED_JOBS, SHARD_JOB].filter((name) => name !== AGGREGATE_JOB)) {
       expect(jobBlock(job), `${job} must not wait on another job`).not.toMatch(/^\s+needs:/m);
     }
@@ -564,9 +573,12 @@ describe("CI-docs-light: only the classifier's docs_only output may lighten a jo
     }
   });
 
-  it("the e2e job keeps its own docs-only step unchanged", () => {
-    const docs = stepNamed("e2e journeys", "Docs-only change exits green");
+  it("the e2e shard job keeps its own docs-only step unchanged", () => {
+    // GATE-e2e-shard: the step lives in the shard job; the `e2e journeys` job is now the aggregate and
+    // reads no classifier output at all.
+    const docs = stepNamed(E2E_SHARD_JOB, "Docs-only change exits green");
     expect(docs).toContain("id: docs");
     expect(docs).toContain("grep -Ev '^docs/|\\.md$'");
+    expect(runnableOf(jobBlock(E2E_JOB))).not.toContain("docs_only");
   });
 });
