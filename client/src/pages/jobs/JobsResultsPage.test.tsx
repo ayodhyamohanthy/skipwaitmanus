@@ -405,3 +405,62 @@ describe("D-770 inline place split", () => {
     expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("Bengaluru");
   });
 });
+
+describe("SEARCH-role-jobs-query (D-783): a role plus jobs keeps its role words", () => {
+  it("mirrors the server's job-word splitQuery into the search box and URL once and refetches the kept words", async () => {
+    window.history.replaceState(null, "", "/jobs?q=engineer+jobs");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "engineer jobs"
+        ? resultPage({ splitQuery: "engineer", total: 5 })
+        : resultPage({ total: 5 }));
+    });
+    const resultCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/jobs/results")).length;
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("q")).toBe("engineer"));
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("engineer");
+    await waitFor(() => expect(resultCalls()).toBe(2));
+    await new Promise(resolve => setTimeout(resolve, 60));
+    expect(resultCalls()).toBe(2);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=engineer&offset=0");
+  });
+
+  it("keeps the active page and filters on the kept words, and offers the alert for the kept words", async () => {
+    alertsFlag.on = true;
+    window.history.replaceState(null, "", "/jobs?q=data+analyst+jobs&workMode=remote&page=2");
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "data analyst jobs"
+        ? resultPage({ splitQuery: "data analyst", total: 120 })
+        : resultPage({ total: 120 }));
+    }));
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("data analyst");
+      expect(params.get("workMode")).toBe("remote");
+      expect(params.get("page")).toBe("2");
+    });
+    const offer = await screen.findByTestId("save-search-alert");
+    expect(within(offer).getByText(/Sign in to save “data analyst”/)).toBeTruthy();
+  });
+
+  it("leaves the remote split unchanged when splitWorkMode is remote", async () => {
+    window.history.replaceState(null, "", "/jobs?q=remote+data+analyst");
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => jsonResponse(resultPage({ splitQuery: "data analyst", splitWorkMode: "remote" })));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("data analyst");
+      expect(params.get("workMode")).toBe("remote");
+    });
+    await new Promise(resolve => setTimeout(resolve, 60));
+    const calls = fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/jobs/results"));
+    expect(calls.length).toBe(2);
+    const second = new URL(String(calls[1]![0]), "http://localhost").searchParams;
+    expect(second.get("q")).toBe("data analyst");
+    expect(second.get("workMode")).toBe("remote");
+  });
+});

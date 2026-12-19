@@ -95,6 +95,15 @@ export default function JobsResultsPage() {
     try { nav.filter({ ...nav.filters, q: splitQuery, workMode: nextWorkMode, location: nextLocation }, true, 1); }
     catch { /* the split answer still shows the jobs */ }
   }, [splitQuery, splitWorkMode, splitLocation, nav]);
+  // D-783: the server stripped a job-search word ("engineer jobs", "data analyst roles") and answered the
+  // kept words. Mirror them into the box and URL once, keeping the page and every other filter, so the
+  // alert, paging and filters use the words actually searched.
+  useEffect(() => {
+    if (!splitQuery || splitLocation || splitWorkMode === "remote") return;
+    if (nav.filters.q === splitQuery) return;
+    try { nav.filter({ ...nav.filters, q: splitQuery }, true, nav.page); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [splitQuery, splitWorkMode, splitLocation, nav]);
   // D-755/D-452 (8): the list's newest catalog source fetch time; nothing when the API gives no time.
   const updatedLabel = first?.updatedAt ? searchListUpdatedLabel(first.updatedAt) : null;
   const pagination = first ? jobsResultsPagination(nav.page, first.total) : null;
