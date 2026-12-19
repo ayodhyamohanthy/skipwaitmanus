@@ -60,6 +60,8 @@ export default function JobsResultsPage() {
   const [defaulted, setDefaulted] = useState<string | null>(null);
   const defaultApplies = !locationTouched.current && !nav.error && nav.selectedId === null && nav.filters.location === undefined;
   const awaitingDefault = defaultApplies && (settling || Boolean(preferred));
+  // D-514/D-772: the location is only the connection's country default, not a place the seeker chose.
+  const locationDefault = defaulted !== null && nav.filters.location === defaulted && preferredSource === "network";
   useEffect(() => {
     if (locationTouched.current || !preferred || nav.error || nav.selectedId !== null || nav.filters.location !== undefined) return;
     locationTouched.current = true;
@@ -69,7 +71,7 @@ export default function JobsResultsPage() {
   // JOBS-numbered-pages (D-612): one server page of 50 roles at a time, with `page=<n>` in the address.
   const results = useQuery({
     queryKey: ["jobs-results", nav.filters, nav.page],
-    queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal),
+    queryFn: ({ signal }) => fetchJobsResultsPage({ ...nav.filters, offset: jobsResultsPageOffset(nav.page) }, signal, locationDefault),
     enabled: !nav.error && online && !awaitingDefault,
     retry: false,
     staleTime: 60_000,
@@ -77,6 +79,22 @@ export default function JobsResultsPage() {
   });
   const first = results.data;
   const jobs = first?.jobs ?? [];
+  // D-772: a leading "remote" in the words is the Remote work mode; the server answers the split words and
+  // the filter, so the page shows the Work mode filter and the URL ?q=data+analyst&workMode=remote.
+  const splitQuery = first?.splitQuery;
+  const splitWorkMode = first?.splitWorkMode;
+  const splitLocation = first?.splitLocation;
+  // D-772/D-770: a leading "remote" is the Work mode filter; an inline place is the Location filter;
+  // the box shows the split words and the address carries ?q=data+analyst&workMode=remote or ?q=Engineer&location=Bengaluru.
+  useEffect(() => {
+    if (!splitQuery || (!splitLocation && splitWorkMode !== "remote")) return;
+    const nextWorkMode = splitLocation ? (splitWorkMode === "remote" ? "remote" as const : nav.filters.workMode) : "remote" as const;
+    const nextLocation = splitLocation ?? undefined;
+    if (nav.filters.q === splitQuery && nav.filters.workMode === nextWorkMode && nav.filters.location === nextLocation) return;
+    if (splitLocation) locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, q: splitQuery, workMode: nextWorkMode, location: nextLocation }, true, 1); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [splitQuery, splitWorkMode, splitLocation, nav]);
   // D-755/D-452 (8): the list's newest catalog source fetch time; nothing when the API gives no time.
   const updatedLabel = first?.updatedAt ? searchListUpdatedLabel(first.updatedAt) : null;
   const pagination = first ? jobsResultsPagination(nav.page, first.total) : null;
@@ -103,7 +121,9 @@ export default function JobsResultsPage() {
   const changeFilters = (filters: Filters) => {
     locationTouched.current = true;
     try {
-      nav.filter(filters); setNotice("");
+      // D-773: a new query starts fresh; exact=1 belongs only to the typed words the person chose to search exactly.
+      const next = filters.q !== nav.filters.q ? { ...filters, exact: undefined } : filters;
+      nav.filter(next); setNotice("");
       if (nav.filters.location && !filters.location) savePreferredLocation("");
     }
     catch { setNotice("Use up to 200 characters in your search and choose filters from the list."); }
@@ -143,6 +163,12 @@ export default function JobsResultsPage() {
         {!paused && results.isPending ? <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : null}
         {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{JOBS_RESULTS_LOAD_ERROR}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={JOBS_RESULTS_LOAD_ERROR} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
         {first ? <>
+          {first.correctedQuery ? <p role="status" data-testid="jobs-search-corrected" className="mt-4 text-g-meta text-g-ink-2">
+            Showing results for <strong className="font-semibold text-g-ink">{first.correctedQuery}</strong>.{" "}
+            <button type="button" onClick={() => changeFilters({ ...nav.filters, exact: "1" })} className="inline-flex min-h-11 items-center text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">
+              Search instead for “{nav.filters.q}”
+            </button>
+          </p> : null}
           <p role="status" className="my-4 text-g-meta text-g-ink-2"><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "job matches" : "jobs match"} this search.{first.updatedAt && updatedLabel ? <> <time dateTime={first.updatedAt}>{updatedLabel}</time></> : null}</p>
           <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} />
           {first.total === 0 ? <>

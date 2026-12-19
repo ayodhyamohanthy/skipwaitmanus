@@ -957,6 +957,17 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(tries.textContent).not.toMatch(/verified insiders|pool \+ meanwhile|insiders|open pool|\d+ waiting/i);
   });
 
+  it("D-765: the no-match line never calls a text query a job link", async () => {
+    stubDirectory(ALL_OPEN, [], { search: { kind: "job-title", query: "stripe careers", companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" } });
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(words(), { target: { value: "stripe careers" } });
+    const empty = await screen.findByTestId("company-search-no-match");
+    const link = within(empty).getByRole("link", { name: "Paste a job link to request a referral" });
+    expect(link.getAttribute("href")).toBe("/ask");
+    expect(empty.textContent).not.toContain("stripe careers job link");
+  });
+
   it("leaves the place as the seeker set it when a company chip is picked, and saves a typed place", async () => {
     await barOf();
     fireEvent.change(place(), { target: { value: "Pune" } });
@@ -980,6 +991,18 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(paths(fetchMock).find(path => path.startsWith("/api/search"))).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1&locDefault=1&typos=1");
     expect(words().value).toBe("Engineer in Bengaluru");
     expect(screen.getByText(/Saves “Engineer in Bengaluru” in United States\./)).toBeTruthy();
+  });
+
+  it("D-768: a pasted company website shows the resolved company's directory row and its jobs", async () => {
+    searchState.value = "?q=wipro.com";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "company-website", query: "wipro.com", companies: [{ slug: "wipro", name: "Wipro", initials: "W", industry: "Technology services", location: "Global", functions: ["Engineering", "Data", "Operations"], blurb: "Explore roles across technology, consulting, and business operations.", domains: ["wipro.com"], referrerPresence: "none" }], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Engineering Manager", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none" }],
+    } });
+    renderWithQuery(<Explore />);
+    await waitFor(() => expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/));
+    expect(screen.getByTestId("goal-company-wipro")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Jobs at Wipro" })).toBeTruthy();
   });
 
   // SEARCH-board-job-link (D-763): a pasted Greenhouse job link answers with its catalog job, and a link

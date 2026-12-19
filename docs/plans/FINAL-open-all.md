@@ -216,10 +216,11 @@ only in the Pages build env were missed — the same blind spot D-724 found for 
   rollback). Proof and captures in `docs/plans/FINAL-dark-releases-client.md` §1.
 - `VITE_ONE_TAP_PAY_SIGNIN` → `AUTH-one-tap-pay-release` (D-766, Tier 1) — the one-tap pay sign-in return (D-095 item 1)
   is built (`seekerReturnTo.ts:15-21` honours `/premium` only with the flag on; `GoalPremium.tsx:71-72` sends a signed-out
-  buyer on a pending payment to `/sign-in` with `returnTo: /premium…`); the Pages build env never sets it
-  (`.env.example:372` is empty). Release after the sandbox proof that the sign-in returns to the same `/premium?…` with the
-  pack kept at 1280/390: `VITE_ONE_TAP_PAY_SIGNIN: "true"` in `.github/workflows/deploy-pages.yml` (remove the line or
-  "false" is the rollback). Proof and captures in `docs/plans/FINAL-dark-releases-client.md` §2.
+  buyer on a pending payment to `/sign-in` with `returnTo: /premium…`) — released: `VITE_ONE_TAP_PAY_SIGNIN: "true"` in
+  the `.github/workflows/deploy-pages.yml` build env (`.env.example` stays empty; remove the line or "false" is the
+  rollback). Proof in [docs/qa/one-tap-pay-signin-release.md](../qa/one-tap-pay-signin-release.md) and
+  `design/goal-ui/captures/one-tap-pay-signin-release/` (1280/390, code and Google, recovery states, other returns
+  unchanged, off-mode fallback); packet `docs/plans/FINAL-dark-releases-client.md` §2.
 
 Every other off switch is deliberate or has a row: D-641's list, `VITE_COMPANY_RESPONSE_SIGNAL` deliberately not
 registered (D-619), `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST` stay off with the D-132-audit work, `SKIPPIE_PURCHASE_ENABLED`

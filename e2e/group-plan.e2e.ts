@@ -447,6 +447,9 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     // TEST-group-plan-leak-assert: a small integer id cannot be tested with a substring match, because
     // a UUID or a timestamp contains the same digits by chance. The walk catches a real leak instead.
     expect(findRequestIdLeak(buyerProposal.body, requestIds[0]!), "buyer proposal leaked the request id").toBeNull();
+    // GROUP-qa: the request id never appears as a JSON value; a small id like 11 can occur inside a UUID.
+    expect(buyerProposal.body).not.toHaveProperty("requestId");
+    expect(buyerProposal.body.proposal).not.toHaveProperty("requestId");
     const outsiderProposal = await request(qa.app).get(`/api/group-plans/proposals/${firstApproval.id}`).set(qaHeaders("outsider"));
     expect(outsiderProposal.status).toBe(404);
     // The candidate view exposes no buyer email/name, document bytes or request id before approval; the
