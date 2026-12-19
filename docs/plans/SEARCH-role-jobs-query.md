@@ -64,3 +64,4 @@ Shares `shared/jobsResults.ts`, `server/search.ts`, `server/jobExplorerStore.ts`
 ## Status
 
 - 20 Dec 2026: registered by CEO review D-783 under D-200; docs-only carrier.
+- 20 Dec 2026: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 4145 — 2026-12-20 — branch agent/queue/search-role-jobs-query
