@@ -124,14 +124,14 @@ export default function Ask() {
 
         {sent ? (
           <div className="mt-8" role="status">
-            <h1 className="wrap-anywhere text-g-display text-g-ink">{composer.discoveredCompany ? `Referral request saved for ${sent.company}.` : `Ask sent to ${sent.company}.`}</h1>
+            <h1 className="wrap-anywhere text-g-display text-g-ink">{composer.discoveredCompany ? `Referral request saved for ${sent.company}.` : `Referral request sent to ${sent.company}.`}</h1>
             <GoalStatus className="mt-4" status="waiting" label="Waiting" stepper={{ stage: 0 }} />
             <p className="mt-4 text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
             {sent.slots ? <p className="mt-2 text-g-meta text-g-ink-3">{sent.slots}</p> : null}
             <SentInviteOffer sent={sent} />
             <div className="mt-6 flex flex-wrap items-center gap-2 max-gdesk:grid">
               <GoalButton asChild variant="ghost" touch="large"><Link href="/explore">Ask another company</Link></GoalButton>
-              <GoalButton asChild variant="primary" touch="large"><Link href="/requests">See my asks</Link></GoalButton>
+              <GoalButton asChild variant="primary" touch="large"><Link href="/requests">See my referrals</Link></GoalButton>
             </div>
           </div>
         ) : (

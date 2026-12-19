@@ -11,6 +11,7 @@ import type { SearchJobHit, SearchResponse } from "@shared/search";
 import { UNIVERSAL_SEARCH_DEBOUNCE_MS, fetchUniversalSearch, isUniversalSearchInvalid, useUniversalSearch } from "./universalSearch";
 import { UniversalSearchResults } from "./UniversalSearchResults";
 import type { UniversalSearchState } from "./universalSearch";
+import { jsonResponse, resultJob, resultPage } from "@/pages/jobs/jobsResults.fixtures";
 
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { reachResolutionInputSchema } from "@shared/reach";
@@ -78,6 +79,7 @@ const renderResults = (ui: React.ReactElement) => {
 };
 
 beforeEach(() => {
+  window.history.replaceState({}, "", "/");
   reach.enabled = false;
   reach.search = "";
   reach.go.mockReset();
@@ -85,7 +87,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState({}, "", "/"); });
 
 describe("fetchUniversalSearch", () => {
   it("parses the route's strict answer", async () => {
@@ -199,6 +201,45 @@ describe("UniversalSearchResults", () => {
     unmount();
     renderResults(<UniversalSearchResults state={ready({ jobs: many.slice(0, 19) })} onOpenJobLink={vi.fn()} />);
     expect(screen.queryByRole("link", { name: /See all jobs/ })).toBeNull();
+  });
+
+  it("shows numbered pages and Next for a full first page, ranked with the chosen place first (#3396 follow-up)", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 120, nextOffset: 50 });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "London" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    const nav = await screen.findByRole("navigation", { name: "Job results pages" });
+    expect(within(nav).getByRole("button", { name: "Next page" })).toBeTruthy();
+    expect(within(nav).getByRole("button", { name: "Page 3" })).toBeTruthy();
+    expect(screen.getByText("120")).toBeTruthy();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=London&offset=0");
+    fireEvent.click(within(nav).getByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=London&offset=50"));
+  });
+
+  it("keeps the D-441 location split and truthful count in the paged results (D-728)", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({
+      jobs: [resultJob(1, { locations: ["Bengaluru"], locationMatch: true }), resultJob(2, { locations: ["London"], locationMatch: false })],
+      total: 11565, locationTotal: 505, nextOffset: null,
+    });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "India" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    expect(await screen.findByRole("list", { name: "Matching jobs in India" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Matching jobs in other locations" })).toBeTruthy();
+    expect(screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"))).toBe("505 in India · 11,565 across all locations");
   });
 
   it("says a request goes to the company's employees as they join when it has none (D-439)", () => {
@@ -438,5 +479,25 @@ describe("Explore resolved-company reach actions", () => {
     await screen.findByRole("textbox", { name: "Job link" });
     expect(recorded(fetchMock)).toEqual([]);
     expect(reach.go).not.toHaveBeenCalled();
+  });
+
+  it("closing the Ask drawer removes only company and keeps q, location and page in the address (D-720)", async () => {
+    reach.search = "?q=product+designer&location=London&page=2&company=wipro";
+    window.history.replaceState({}, "", "/explore?q=product+designer&location=London&page=2&company=wipro");
+    exploreFetch(answer());
+    renderExplore();
+    await screen.findByRole("textbox", { name: "Job link" });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2", { replace: true }));
+  });
+
+  it("opening a result from a paged search keeps q, location and page and adds only company (D-720)", async () => {
+    reach.search = "?q=product+designer&location=London&page=2";
+    window.history.replaceState({}, "", "/explore?q=product+designer&location=London&page=2");
+    exploreFetch(answer({ jobs: [posting] }));
+    renderExplore();
+    const results = await screen.findByTestId("universal-search-results");
+    fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
+    expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2&company=wipro", { replace: true });
   });
 });

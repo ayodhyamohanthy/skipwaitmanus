@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lt, ne, or, sql, type Column } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, isNull, lt, ne, or, sql, type Column } from "drizzle-orm";
 import { catalogJobs, companyDomains, companyJobSources } from "../../drizzle/schema";
 import { computeJobDedupeKey, isOwnBoardEvidence, preferredDuplicateSource } from "../../shared/jobDedupe";
 import { getDb } from "../db";
@@ -32,6 +32,43 @@ export function statusAfterSuccessfulFetch(status: CatalogSourceRow["status"]): 
 export function dueOldestFirst<T extends { id: number; lastFetchedAt?: Date | null }>(rows: T[]): T[] {
   const at = (row: T) => row.lastFetchedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
   return [...rows].sort((a, b) => at(a) - at(b) || a.id - b.id);
+}
+
+/** D-614 (3): a board that gained a job (first seen) this recently is busy, and is read before other due boards. */
+export const JOB_CATALOG_BUSY_WINDOW_MS = 48 * 60 * 60_000;
+/** D-614 (3b): a board with jobs but none first seen this recently is quiet, */
+export const JOB_CATALOG_QUIET_WINDOW_MS = 14 * 24 * 60 * 60_000;
+/** and is due this long after its last read, not hourly, so busy boards cost the hosts no extra reads. */
+export const JOB_CATALOG_QUIET_REFRESH_MS = 3 * 60 * 60_000;
+/** Due candidates one run considers before quiet boards are set aside (three batches, so quiet boards never crowd busy ones out). */
+export const JOB_CATALOG_DUE_CANDIDATES = 3 * JOB_CATALOG_SYNC_BATCH;
+
+/** How recently each source gained a job: ids of sources with a job first seen in the busy and in the quiet window. */
+export type CatalogSourceActivity = { busy: ReadonlySet<number>; recent: ReadonlySet<number> };
+
+/** A source's place in the D-614 due order: 0 never fetched, 1 busy, 2 the rest. */
+export function catalogDueTier(row: { id: number; lastFetchedAt?: Date | null }, activity: CatalogSourceActivity): 0 | 1 | 2 {
+  if (!row.lastFetchedAt) return 0;
+  return activity.busy.has(row.id) ? 1 : 2;
+}
+
+/** True for a fetched board that lists jobs but gained none in the quiet window (a board with no jobs is never quiet). */
+export function isQuietCatalogSource(row: { id: number; lastFetchedAt?: Date | null; lastCount?: number | null }, activity: CatalogSourceActivity): boolean {
+  return Boolean(row.lastFetchedAt) && (row.lastCount ?? 0) > 0 && !activity.recent.has(row.id);
+}
+
+/**
+ * JOBS-sync-busy-first (D-614): the due boards a run reads, in order. A quiet board waits 3 hours after its last read;
+ * every other due board stays due (the store's 50-minute rule). Never-fetched boards first, then busy boards, then the
+ * rest, each oldest fetched first and by id, at most `limit`.
+ */
+export function dueBusyFirst<T extends { id: number; lastFetchedAt?: Date | null; lastCount?: number | null }>(
+  rows: readonly T[], activity: CatalogSourceActivity, now: Date, limit: number = JOB_CATALOG_SYNC_BATCH,
+): T[] {
+  const quietDueBefore = now.getTime() - JOB_CATALOG_QUIET_REFRESH_MS;
+  const due = rows.filter(row => !isQuietCatalogSource(row, activity) || (row.lastFetchedAt?.getTime() ?? 0) <= quietDueBefore);
+  const at = (row: T) => row.lastFetchedAt?.getTime() ?? Number.NEGATIVE_INFINITY;
+  return due.sort((a, b) => catalogDueTier(a, activity) - catalogDueTier(b, activity) || at(a) - at(b) || a.id - b.id).slice(0, limit);
 }
 
 // Compare opaque tags in JavaScript: the database's text collation must never
@@ -318,6 +355,15 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
   const db = await getDb();
   if (!db) throw new Error("database unavailable");
   const writeChunk = Math.max(1, Math.floor(options.writeChunk ?? JOB_CATALOG_WRITE_CHUNK));
+  // JOBS-sync-busy-first (D-614): which candidates gained a job recently, two grouped counts over the candidates' jobs.
+  const sourceActivity = async (ids: number[], now: Date): Promise<CatalogSourceActivity> => {
+    if (ids.length === 0) return { busy: new Set(), recent: new Set() };
+    const since = async (ms: number) => new Set((await db.select({ sourceId: catalogJobs.sourceId, jobs: count(catalogJobs.id) })
+      .from(catalogJobs)
+      .where(and(inArray(catalogJobs.sourceId, ids), gte(catalogJobs.firstSeenAt, new Date(now.getTime() - ms))))
+      .groupBy(catalogJobs.sourceId)).filter(row => Number(row.jobs) > 0).map(row => row.sourceId));
+    return { busy: await since(JOB_CATALOG_BUSY_WINDOW_MS), recent: await since(JOB_CATALOG_QUIET_WINDOW_MS) };
+  };
   return {
     async loadSources(now = new Date()) {
       try {
@@ -338,8 +384,8 @@ export async function createDrizzleCatalogSyncStore(options: { writeChunk?: numb
         or(isNull(companyJobSources.lastFetchedAt), lt(companyJobSources.lastFetchedAt, dueBefore)),
         or(eq(companyJobSources.status, "verified"), lt(companyJobSources.updatedAt, failingDueBefore)),
       )).orderBy(sql`${companyJobSources.lastFetchedAt} IS NULL DESC`, asc(companyJobSources.lastFetchedAt), asc(companyJobSources.id))
-        .limit(JOB_CATALOG_SYNC_BATCH);
-      return dueOldestFirst(rows);
+        .limit(JOB_CATALOG_DUE_CANDIDATES);
+      return dueBusyFirst(rows, await sourceActivity(rows.map(row => row.id), now), now);
     },
     async applyFetch(expected, publication, now) {
       return db.transaction(async tx => {

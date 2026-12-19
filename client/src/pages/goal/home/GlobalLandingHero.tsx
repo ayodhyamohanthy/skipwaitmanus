@@ -85,6 +85,21 @@ export function LandingHeader() {
   );
 }
 
+/**
+ * REGISTRATION-door (D-709): the landing had no account door for a new visitor — the header's only
+ * account control is "Sign in", which reads as a door for people who already have an account. This
+ * is that door, in the hero's own action-helper row, pointing at the same seeker side of /sign-in
+ * so there is one signup flow, not a second one.
+ */
+export function LandingCreateAccountLink({ className = "" }: { className?: string }) {
+  const { global: copy } = useLandingContent();
+  return (
+    <Link href="/sign-in" data-testid="landing-create-account" className={`sw-referrer-link ${className}`}>
+      {copy.createAccountLink}
+    </Link>
+  );
+}
+
 export function LandingReferrerLink({ className = "" }: { className?: string }) {
   const { global: copy } = useLandingContent();
   return (
@@ -212,7 +227,7 @@ export function LandingHero() {
             <span className="sw-sr" data-testid="landing-heading-company">{company ? `${company.label}.` : copy.h1Sr}</span>
           </h1>
           <HeroLogoSlot company={company} present={presentWordmarks} />
-          <LandingBar bar={bar} linkLabel={pick?.company ?? null} aside={<LandingReferrerLink />} />
+          <LandingBar bar={bar} linkLabel={pick?.company ?? null} aside={<><LandingCreateAccountLink /><LandingReferrerLink /></>} />
           {/* Offer search presets only once there are words, never alongside a posting. */}
           {bar.query && copy.tryChips ? (
             <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">

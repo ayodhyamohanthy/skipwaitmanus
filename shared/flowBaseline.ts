@@ -52,6 +52,12 @@ export const flowBaselineSchema = z.object({
     pausedOrFull: z.number().int().nonnegative(),
     waitingAsks: z.number().int().nonnegative(),
   })),
+  /** Counts over every verified company before the coverage table's top-12 slice (D-729). Optional so older API answers still parse. */
+  coverageSummary: z.object({
+    totalCompanies: z.number().int().nonnegative(),
+    shownCompanies: z.number().int().nonnegative(),
+    atOrAboveThreeAvailable: z.number().int().nonnegative(),
+  }).optional(),
   demand: z.array(z.object({
     companyDomain: z.string(),
     waitingAsks: z.number().int().nonnegative(),
@@ -138,6 +144,9 @@ export type CoverageReferrerCandidate = {
   accountType?: string | null;
   workEmailDomain?: string | null;
   workEmailVerifiedAt?: Date | string | null;
+  workEmailBouncedAt?: Date | string | null;
+  /** Caller-computed D-494 freshness predicate (REVERIFY_ENFORCE on: verified in 30 days and not bounced). */
+  reverifyCurrent?: boolean;
   userSuspended?: boolean | null;
   personSuspended?: boolean | null;
 };
@@ -150,7 +159,7 @@ export type CoverageReferrerCandidate = {
  * isExternalReferrerDomain.
  */
 export function isVerifiedReferrerProfile(row: CoverageReferrerCandidate): boolean {
-  return row.accountType === "referrer" && Boolean(row.workEmailVerifiedAt) && !row.userSuspended && row.personSuspended !== true;
+  return row.accountType === "referrer" && Boolean(row.workEmailVerifiedAt) && row.reverifyCurrent !== false && !row.userSuspended && row.personSuspended !== true;
 }
 
 /** Verified, external referrers grouped by normalised work-email domain. */
@@ -175,10 +184,12 @@ export type CoverageGapRequest = { companyDomain: string; status: string; referr
  */
 export function computeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = 12): CoverageGap[] {
   const coverage = countVerifiedCoverageByDomain(referrers, operatorDomains);
+  const operator = new Set(operatorDomains.map(domain => domain.trim().toLowerCase()).filter(Boolean));
   const waitingByCompany = new Map<string, number>();
   for (const request of requests) {
     if (request.status !== "pending" || request.referrerId) continue;
     const domain = request.companyDomain.trim().toLowerCase();
+    if (operator.has(domain)) continue;
     waitingByCompany.set(domain, (waitingByCompany.get(domain) ?? 0) + 1);
   }
   return Array.from(waitingByCompany.entries())
@@ -203,6 +214,7 @@ export function emptyFlowBaseline(nowMs: number, operatorDomains: readonly strin
     expiries: { total: 0, last7Days: 0 },
     decisionLatency: { sampleSize: 0, medianHours: null, p90Hours: null },
     coverage: [],
+    coverageSummary: { totalCompanies: 0, shownCompanies: 0, atOrAboveThreeAvailable: 0 },
     demand: [],
     externalReferrers: { activeLast7Days: 0, activeInWindow: 0, excludedOperatorDomains: [...operatorDomains] },
     subscribers: { paid: 0, trialing: 0, byPlan: [] },

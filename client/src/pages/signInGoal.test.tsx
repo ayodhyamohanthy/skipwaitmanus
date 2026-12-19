@@ -91,6 +91,24 @@ describe("goal /sign-in: the retired route", () => {
   });
 });
 
+describe("goal /sign-in: phone seeker help line names the free account (D-709)", () => {
+  it("keeps 'New here? This creates your free account.' under the email field on the compact phone layout", () => {
+    const width = window.innerWidth;
+    window.history.replaceState({}, "", "/sign-in");
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    try {
+      stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
+      stubLocation("?intent=seeker");
+      render(<SignIn />);
+      expect(screen.getByLabelText("Email address")).toBeTruthy();
+      expect(screen.getByText(/New here\? This creates your free account\./)).toBeTruthy();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    }
+  });
+});
+
 describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () => {
   it("opens with one email-link commit and keeps the password form one tap away", () => {
     stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });

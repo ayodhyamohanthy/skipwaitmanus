@@ -424,7 +424,8 @@ jobs:
           retention-days: 14
 
   # QA-test-inbox (D-482, packet §4.2): read the D-393 sandbox seeker's real emails through testmail.app.
-  # Manual dispatch only. The secrets are masked, a run tag keeps this run's mail apart, and only a redacted
+  # Manual dispatch only. The secrets are masked; the D-516 sandbox email transport delivers the fixed demo
+  # seeker to its deterministic qa-seeker tag (FIRSTVISIT-email-steps-release, D-619); only a redacted
   # summary is uploaded: no email body, link, code or address reaches a log or an artifact (D-060).
   inbox:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'inbox'
@@ -457,7 +458,7 @@ jobs:
         env:
           TESTMAIL_API_KEY: ${{ secrets.TESTMAIL_API_KEY }}
           TESTMAIL_NAMESPACE: ${{ secrets.TESTMAIL_NAMESPACE }}
-          LIVE_QA_INBOX_TAG: qa-inbox-${{ github.run_id }}
+          LIVE_QA_INBOX_TAG: qa-seeker
         run: node scripts/liveQaInbox.mjs
       - name: Upload redacted inbox evidence
         if: ${{ always() && hashFiles('live-qa/inbox/summary.json') != '' }}

@@ -7,6 +7,7 @@ import {
   COMPANY_RESPONSE_TIME_WINDOW_DAYS, type CompanyResponseTimeResponse,
 } from "../shared/companyResponseTime";
 import { companies, companyDomains, jobs, referralRequests, referralTransitionEvents, users } from "../drizzle/schema";
+import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import { isOutcomeCountsExcludedAccount, outcomeOperatorDomains } from "./companyOutcomeCounts";
 import {
   CompanyResponseTimeSnapshotError,
@@ -16,6 +17,7 @@ import {
 import { getDb } from "./db";
 
 const DAY_MS = 86_400_000;
+const DECISION_ACTION_SET: ReadonlySet<string> = new Set(REFERRAL_DECISION_ACTIONS);
 /** Parameter lists stay well below MySQL's placeholder ceiling on very busy 90-day windows. */
 const READ_CHUNK = 500;
 // REPEATABLE READ establishes one snapshot at the first SELECT below. Avoid combining
@@ -115,7 +117,7 @@ export function buildCompanyResponseTimeSnapshotFromRows(rows: CompanyResponseTi
     };
   });
   const decisionRows: CompanyResponseTimeDecisionRow[] = rows.decisions
-    .filter(row => row.action === "approve" || row.action === "pass")
+    .filter(row => DECISION_ACTION_SET.has(row.action))
     .map(row => ({
       id: row.id,
       requestId: row.referralRequestId,
@@ -181,7 +183,7 @@ export function drizzleCompanyResponseTimeSource(db: CompanyResponseTimeDb): Com
         const recentDecisionRows = await tx.select({ referralRequestId: referralTransitionEvents.referralRequestId })
           .from(referralTransitionEvents)
           .where(and(
-            inArray(referralTransitionEvents.action, ["approve", "pass"]),
+            inArray(referralTransitionEvents.action, [...REFERRAL_DECISION_ACTIONS]),
             gte(referralTransitionEvents.createdAt, cutoff),
             lte(referralTransitionEvents.createdAt, now),
           ));
@@ -234,7 +236,7 @@ export function drizzleCompanyResponseTimeSource(db: CompanyResponseTimeDb): Com
             .leftJoin(users, eq(users.id, referralTransitionEvents.actorUserId))
             .where(and(
               inArray(referralTransitionEvents.referralRequestId, chunk),
-              inArray(referralTransitionEvents.action, ["approve", "pass"]),
+              inArray(referralTransitionEvents.action, [...REFERRAL_DECISION_ACTIONS]),
             ));
           decisions.push(...rows);
         }

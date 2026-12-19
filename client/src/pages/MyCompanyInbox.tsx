@@ -28,6 +28,7 @@ import {
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { displayJobFunction, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
+import { SANDBOX_DOMAIN } from "@shared/sandboxRequests";
 import { getAskShelfLifeEndsAtMs, type ReferralStatus } from "@shared/referral";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
 import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "@shared/opportunityAskRules";
@@ -40,6 +41,7 @@ import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { splitWhyMe } from "@shared/whyMe";
 import { formatDay } from "@/lib/displayPrefs";
 import { readApiJson } from "@/lib/apiResponse";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { notifyInstallSuccess } from "@/lib/appBadge";
 import { hapticTick } from "@/lib/deviceNative";
 import { acceptedNotice, countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance, type ConfirmedAcceptance } from "@/lib/vouchAcceptance";
@@ -230,7 +232,7 @@ export default function MyCompanyInbox() {
       if (recovered) { accepted(recovered); return; }
       // A declined attempt closes the sheet so the poster sees the plain error beside the request.
       if (decision === "declined") setPassOpen(false);
-      const message = reason instanceof Error ? reason.message : "This private request can no longer be reviewed"; setError(message.includes("no longer available") ? "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to your credits." : message);
+      const message = reason instanceof Error ? reason.message : "This private request can no longer be reviewed"; setError(message.includes("no longer available") ? "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you." : message);
     }
     finally { setWorking(false); }
   };
@@ -291,7 +293,7 @@ export default function MyCompanyInbox() {
     </GoalAppShell>
   );
 
-  if (!isSignedIn) return shell(<GoalEmptyState title="Give referrals with control." body="Use a company email to see only matching private requests. Your identity stays hidden." action={{ label: "Use company email", onClick: () => go("/sign-in") }} />);
+  if (!isSignedIn) return shell(<GoalEmptyState title="Give referrals with control." body="Use a company email to see only matching private requests. Your identity stays hidden." action={{ label: "Use company email", href: referrerSignInHref("/queue") }} />);
   if (access.status === "checking") return shell(
     <section aria-busy="true" className="p-4">
       <p className="mb-2 text-g-meta text-g-ink-3">Checking your verification.</p>
@@ -301,10 +303,13 @@ export default function MyCompanyInbox() {
   if (access.status === "error") return shell(<GoalErrorState title="We couldn’t check your verification" body={`${access.error.message || "Check your connection and try again."} Nothing changed on your account. Try again in a moment.`} retry={{ label: "Try again", onClick: access.retry }} />);
   // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
   if (access.status === "code_required") return shell(<GoalWorkEmailStepUp access={access.access} />);
-  if (!verified) return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go("/sign-in") }} />);
+  if (!verified) return shell(<GoalEmptyState title="Verify your work email." body="A one-time code confirms your company. Your name and work email never appear to job seekers." action={{ label: "Add work email", onClick: () => go("/verify") }} />);
 
   const nowMs = Date.now();
-  const company = requests[0]?.companyName ?? null;
+  // D-393: the queue names the viewer's own verified company, never the first request's company. A sandbox request
+  // may name any company, so using it as the account's identity labelled the demo referrer "Verified · Stripe".
+  const verifiedCompany = access.access.companyName ?? access.access.domain;
+  const sandboxAccount = access.access.domain.trim().toLowerCase() === SANDBOX_DOMAIN;
 
   const listHead = (
     <header className="border-b border-g-hairline px-3 pb-3 pt-4 gdesk:px-4">
@@ -313,11 +318,11 @@ export default function MyCompanyInbox() {
         <span className="text-g-meta text-g-ink-3"><GoalNum>{requests.length}</GoalNum> waiting</span>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-3">
-        <GoalVerifiedMark as="span" mutedText>{`Verified${company ? ` · ${company}` : ""}`}</GoalVerifiedMark>
+        <GoalVerifiedMark as="span" mutedText>{`Verified${verifiedCompany ? ` · ${verifiedCompany}` : ""}`}</GoalVerifiedMark>
         <Link href="/referrer/impact" className="flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2"><HandHelping aria-hidden="true" className="size-4" />Impact</Link>
         <Link href="/referrer?view=setup" className="flex min-h-11 items-center gap-1 text-g-meta text-g-ink-2"><Settings aria-hidden="true" className="size-4" />Settings</Link>
       </div>
-      <p className="mt-1 text-g-meta text-g-ink-3">Requests for {company ?? "your company"} roles. Names and resumes stay hidden until you accept.</p>
+      <p className="mt-1 text-g-meta text-g-ink-3">{sandboxAccount ? "Sandbox requests from the demo seeker. Each request names the company it tests." : `Requests for ${verifiedCompany ?? "your company"} roles.`} Names and resumes stay hidden until you accept.</p>
     </header>
   );
 

@@ -13,7 +13,9 @@
 //    inferred from a missing value.
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
 import { BASELINE_WINDOW_DAYS, baselineWeekStarts, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
+import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import { SANDBOX_DOMAIN } from "../shared/sandboxRequests";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 import { isOpenReferrer } from "./companyDirectory";
 import { getDb } from "./db";
 import { drizzleFlowBaselineSource, type BaselineReferrerRow, type BaselineRequestRow, type FlowBaselineSource } from "./flowBaselineSource";
@@ -21,7 +23,7 @@ import { drizzleFlowBaselineSource, type BaselineReferrerRow, type BaselineReque
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
 const MAX_COMPANY_ROWS = 12;
-const DECISION_ACTIONS = new Set(["approve", "pass"]);
+const DECISION_ACTIONS: ReadonlySet<string> = new Set(REFERRAL_DECISION_ACTIONS);
 const ACTIVITY_ACTIONS = new Set(["claim", "approve", "pass", "review"]);
 
 /** skipwait.me's own domains: the launch seed's own page, the sandbox demo domain (D-393) and the admin mailbox domain. */
@@ -48,6 +50,7 @@ export type BuildFlowBaselineOptions = { nowMs?: number; windowDays?: number; op
 export async function buildFlowBaseline(source: FlowBaselineSource, options: BuildFlowBaselineOptions = {}): Promise<FlowBaseline> {
   const nowMs = options.nowMs ?? Date.now();
   const operator = options.operatorDomains ?? operatorDomains();
+  const operatorSet = new Set(operator.map(domain => domain.trim().toLowerCase()).filter(Boolean));
   const weeks = baselineWeekStarts(nowMs, options.windowDays ?? BASELINE_WINDOW_DAYS);
   if (weeks.length === 0) return emptyFlowBaseline(nowMs, operator);
   const windowStartMs = nowMs - (weeks.length * WEEK_MS);
@@ -62,7 +65,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
 
   // Coverage: external verified referrers with the directory's own availability predicate.
   // Sandbox (D-393) and operator-domain accounts are not marketplace supply and never get a coverage row.
-  const verified = referrerProfiles.filter(row => isVerifiedReferrerProfile(row) && isExternalReferrerDomain(row.workEmailDomain, operator));
+  const verified = referrerProfiles.filter(row => isVerifiedReferrerProfile({ ...row, reverifyCurrent: isReferrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt) }) && isExternalReferrerDomain(row.workEmailDomain, operator));
   const slots = await source.loadAllocatedSlotCounts(verified.map(row => row.userId));
   const coverageByDomain = new Map<string, { verified: number; available: number; pausedOrFull: number }>();
   for (const referrer of verified) {
@@ -70,7 +73,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     if (!domain) continue;
     const entry = coverageByDomain.get(domain) ?? { verified: 0, available: 0, pausedOrFull: 0 };
     entry.verified += 1;
-    if (isOpenReferrer(referrer, domain, slots.get(referrer.userId) ?? 0)) entry.available += 1;
+    if (isOpenReferrer(referrer, domain, slots.get(referrer.userId) ?? 0, nowMs)) entry.available += 1;
     else entry.pausedOrFull += 1;
     coverageByDomain.set(domain, entry);
   }
@@ -82,18 +85,21 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   for (const request of requests) {
     createdById.set(request.id, toMs(request.createdAt));
     const domain = request.companyDomain.trim().toLowerCase();
+    // Waiting demand is current state, not a weekly outcome: a pending unassigned
+    // request counts regardless of the week it was created (D-174/D-624), except
+    // operator domains, which are not external market demand (D-704).
+    if (request.status === "pending" && request.referrerId === null && !operatorSet.has(domain)) {
+      const demand = waitingByDomain.get(domain) ?? { waiting: 0, oldestMs: toMs(request.createdAt) };
+      demand.waiting += 1;
+      demand.oldestMs = Math.min(demand.oldestMs, toMs(request.createdAt));
+      waitingByDomain.set(domain, demand);
+    }
     const bucket = buckets.get(weekKeyFor(toMs(request.createdAt), weeks) ?? "");
     if (!bucket) continue;
     bucket.asks += 1;
     const outcome = outcomeOf(request, passed.has(request.id));
     bucket[outcome] += 1;
     if ((coverageByDomain.get(domain)?.verified ?? 0) === 0) bucket.uncovered += 1;
-    if (request.status === "pending" && request.referrerId === null) {
-      const demand = waitingByDomain.get(domain) ?? { waiting: 0, oldestMs: toMs(request.createdAt) };
-      demand.waiting += 1;
-      demand.oldestMs = Math.min(demand.oldestMs, toMs(request.createdAt));
-      waitingByDomain.set(domain, demand);
-    }
   }
 
   // Expiries are the sweep's own events: when the ask actually lapsed, not when it was written.
@@ -164,9 +170,15 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     if (at >= nowMs - WEEK_MS) activeLast7.add(referrer.userId);
   }
 
-  const coverage = Array.from(coverageByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, verifiedReferrers: entry.verified, availableReferrers: entry.available, pausedOrFull: entry.pausedOrFull, waitingAsks: waitingByDomain.get(companyDomain)?.waiting ?? 0 }))
-    .sort((a, b) => b.waitingAsks - a.waitingAsks || b.availableReferrers - a.availableReferrers || a.companyDomain.localeCompare(b.companyDomain))
-    .slice(0, MAX_COMPANY_ROWS);
+  const coverageRows = Array.from(coverageByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, verifiedReferrers: entry.verified, availableReferrers: entry.available, pausedOrFull: entry.pausedOrFull, waitingAsks: waitingByDomain.get(companyDomain)?.waiting ?? 0 }))
+    .sort((a, b) => b.waitingAsks - a.waitingAsks || b.availableReferrers - a.availableReferrers || a.companyDomain.localeCompare(b.companyDomain));
+  const coverage = coverageRows.slice(0, MAX_COMPANY_ROWS);
+  // D-729: the D-037 supply-bar count covers every verified company, not only the top-12 rows the table shows.
+  const coverageSummary = {
+    totalCompanies: coverageRows.length,
+    shownCompanies: coverage.length,
+    atOrAboveThreeAvailable: coverageRows.filter(row => row.availableReferrers >= 3).length,
+  };
 
   const demand = Array.from(waitingByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, waitingAsks: entry.waiting, oldestWaitingDays: daysSince(entry.oldestMs, nowMs), verifiedReferrers: coverageByDomain.get(companyDomain)?.verified ?? 0 }))
     .sort((a, b) => b.waitingAsks - a.waitingAsks || b.oldestWaitingDays - a.oldestWaitingDays || a.companyDomain.localeCompare(b.companyDomain))
@@ -201,6 +213,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     expiries: { total: expiriesTotal, last7Days: expiriesLast7 },
     decisionLatency: { sampleSize: latencySamples.length, medianHours: latency.medianHours, p90Hours: latency.p90Hours },
     coverage,
+    coverageSummary,
     demand,
     externalReferrers: { activeLast7Days: activeLast7.size, activeInWindow: activeInWindow.size, excludedOperatorDomains: [...operator] },
     subscribers,

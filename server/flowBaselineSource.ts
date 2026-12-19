@@ -4,16 +4,16 @@
 // be tested against a fixture source without a database. Every row here is an
 // aggregate or a timestamp: no names, emails, domains-of-people or request text
 // leave this layer.
-import { and, count, eq, gte, inArray, isNull, ne } from "drizzle-orm";
+import { and, count, eq, gte, inArray, isNull, ne, or } from "drizzle-orm";
 import { isReferrerExclusionCode } from "../shared/passReasons";
-import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
+import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { canonicalPeople, companyDomains, jobs, profiles, referralAvailabilitySlots, referralRequests, referralRequestPasses, referralTransitionEvents, tokenBalances, users } from "../drizzle/schema";
 import type { getDb } from "./db";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
 export type BaselineRequestRow = { id: number; companyDomain: string; status: string; referrerId: number | null; createdAt: Date | string; coverageVisibleAt?: Date | string | null };
-export type BaselineReferrerRow = { userId: number; accountType: string | null; workEmailDomain: string | null; workEmailVerifiedAt: Date | null; paused: boolean; referralCapacity: number | null; userSuspended: boolean; personSuspended: boolean | null };
+export type BaselineReferrerRow = { userId: number; accountType: string | null; workEmailDomain: string | null; workEmailVerifiedAt: Date | null; workEmailBouncedAt?: Date | null; paused: boolean; referralCapacity: number | null; userSuspended: boolean; personSuspended: boolean | null };
 export type BaselineTransitionRow = { requestId: number; actorUserId: number; action: string; createdAt: Date | string; resultingStatus?: string | null };
 export type BaselineWalletRow = { plan: string; trialEndsAt: Date | null; subscriptionCurrentTermEnd: Date | null };
 
@@ -43,10 +43,10 @@ export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
     loadPassedRequestIds: async () => (await db.select({ id: referralRequestPasses.referralRequestId, reasonCode: referralRequestPasses.reasonCode }).from(referralRequestPasses))
       .filter(row => !isReferrerExclusionCode(row.reasonCode))
       .map(row => row.id),
-    // Accept and pass are the referrer's decisions; claim and review only mark activity.
+    // Accept is `approve` or `review` and pass is the voluntary decline; claim only marks activity.
     loadTransitionsSince: sinceMs => db.select({ requestId: referralTransitionEvents.referralRequestId, actorUserId: referralTransitionEvents.actorUserId, action: referralTransitionEvents.action, createdAt: referralTransitionEvents.createdAt, resultingStatus: referralTransitionEvents.resultingStatus })
       .from(referralTransitionEvents).where(gte(referralTransitionEvents.createdAt, new Date(sinceMs))),
-    loadReferrerProfiles: () => db.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+    loadReferrerProfiles: () => db.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
       .from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.accountType, "referrer")),
     loadAllocatedSlotCounts: async userIds => {
       if (userIds.length === 0) return new Map<number, number>();
@@ -56,7 +56,11 @@ export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
       return new Map(rows.map(row => [row.referrerId, Number(row.allocated)]));
     },
     loadCompanyDomains: () => db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain }).from(companyDomains),
-    loadSubscriberWallets: () => db.select({ plan: tokenBalances.plan, trialEndsAt: tokenBalances.trialEndsAt, subscriptionCurrentTermEnd: tokenBalances.subscriptionCurrentTermEnd }).from(tokenBalances),
+    // D-393 (4) / D-018: the two fixed sandbox accounts are never real paying subscribers. A wallet whose
+    // user row has no email stays counted (null-safe filter), and everyone else is counted unchanged.
+    loadSubscriberWallets: () => db.select({ plan: tokenBalances.plan, trialEndsAt: tokenBalances.trialEndsAt, subscriptionCurrentTermEnd: tokenBalances.subscriptionCurrentTermEnd }).from(tokenBalances)
+      .leftJoin(users, eq(users.id, tokenBalances.userId))
+      .where(or(isNull(users.email), and(ne(users.email, SANDBOX_SEEKER_EMAIL), ne(users.email, SANDBOX_REFERRER_EMAIL)))),
     // An ask with no transition at all means the state machine never recorded it: a data-quality row, not a guess.
     countRequestsWithoutTransitions: async () => {
       const rows = await db.select({ id: referralRequests.id }).from(referralRequests)

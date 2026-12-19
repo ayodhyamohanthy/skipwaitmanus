@@ -20,6 +20,11 @@ import {
   jobsResultsResponseSchema,
   jobsResultsSalaryPeriodSchema,
   jobsResultsSortSchema,
+  buildJobsResultsSearch,
+  jobsResultsPageCount,
+  jobsResultsPageOffset,
+  jobsResultsPagination,
+  readJobsResultsUrl,
 } from "./jobsResults";
 
 const job = {
@@ -67,6 +72,12 @@ describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
     expect(jobsResultsQuerySchema.parse({ q: "   ", location: "  " }).q).toBe("");
     expect(jobsResultsQuerySchema.parse({ q: "x".repeat(200), offset: JOBS_RESULTS_MAX_OFFSET }).offset)
       .toBe(JOBS_RESULTS_MAX_OFFSET);
+  });
+
+  it("accepts an optional location-first ranking place without filtering the rest out (D-441)", () => {
+    expect(jobsResultsQuerySchema.parse({ q: "dev", loc: "  India  " })).toEqual({ q: "dev", loc: "India", offset: 0 });
+    expect(jobsResultsQuerySchema.parse({ q: "dev", loc: "   " })).toEqual({ q: "dev", loc: undefined, offset: 0 });
+    expect(jobsResultsQuerySchema.parse({ q: "dev" })).toEqual({ q: "dev", offset: 0 });
   });
 
   it("reuses catalog levels and the existing function taxonomy", () => {
@@ -241,6 +252,63 @@ describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
     { nextOffset: 1, total: 2 }, { jobs: Array.from({ length: 51 }, () => job), total: 51 },
   ])("refuses malformed response or impossible pagination: %j", invalid => {
     expect(jobsResultsResponseSchema.safeParse({ ...page, ...invalid }).success).toBe(false);
+  });
+});
+
+// JOBS-numbered-pages (D-612): /jobs pages 50 roles at a time with 1-based numbered page links in the address.
+describe("numbered jobs pages (JOBS-numbered-pages, D-612)", () => {
+  const pageItem = (n: number) => ({ kind: "page", page: n });
+  const ellipsis = { kind: "ellipsis", key: expect.stringMatching(/^ellipsis-\d+-\d+$/) };
+
+  it("maps a 1-based page number to a 50-role offset and counts the last page", () => {
+    expect(JOBS_RESULTS_PAGE_SIZE).toBe(50);
+    expect(jobsResultsPageOffset(1)).toBe(0);
+    expect(jobsResultsPageOffset(2)).toBe(50);
+    expect(jobsResultsPageOffset(4)).toBe(150);
+    expect(jobsResultsPageCount(0)).toBe(1);
+    expect(jobsResultsPageCount(1)).toBe(1);
+    expect(jobsResultsPageCount(50)).toBe(1);
+    expect(jobsResultsPageCount(51)).toBe(2);
+    expect(jobsResultsPageCount(120)).toBe(3);
+  });
+
+  it("shows the first page, the two pages either side of the current one, an ellipsis and the last page", () => {
+    expect(jobsResultsPagination(1, 500)).toMatchObject({ page: 1, lastPage: 10, previous: null, next: 2 });
+    expect(jobsResultsPagination(1, 500).items).toEqual([pageItem(1), pageItem(2), pageItem(3), ellipsis, pageItem(10)]);
+    const middle = jobsResultsPagination(5, 500);
+    expect(middle).toMatchObject({ page: 5, lastPage: 10, previous: 4, next: 6 });
+    expect(middle.items).toEqual([pageItem(1), ellipsis, pageItem(3), pageItem(4), pageItem(5), pageItem(6), pageItem(7), ellipsis, pageItem(10)]);
+    const last = jobsResultsPagination(10, 500);
+    expect(last).toMatchObject({ page: 10, lastPage: 10, previous: 9, next: null });
+    expect(last.items).toEqual([pageItem(1), ellipsis, pageItem(8), pageItem(9), pageItem(10)]);
+  });
+
+  it("lists every page for small totals and clamps a page past the end to the last page", () => {
+    expect(jobsResultsPagination(1, 0)).toMatchObject({ page: 1, lastPage: 1, previous: null, next: null });
+    expect(jobsResultsPagination(1, 0).items).toEqual([pageItem(1)]);
+    expect(jobsResultsPagination(2, 51)).toMatchObject({ page: 2, lastPage: 2, previous: 1, next: null });
+    expect(jobsResultsPagination(1, 51).items).toEqual([pageItem(1), pageItem(2)]);
+    const small = jobsResultsPagination(4, 300);
+    expect(small).toMatchObject({ page: 4, lastPage: 6, previous: 3, next: 5 });
+    expect(small.items).toEqual([1, 2, 3, 4, 5, 6].map(pageItem));
+    const past = jobsResultsPagination(99, 120);
+    expect(past).toMatchObject({ page: 3, lastPage: 3, previous: 2, next: null });
+    expect(past.items).toEqual([pageItem(1), pageItem(2), pageItem(3)]);
+  });
+
+  it("round-trips page in the /jobs address and drops it back to page 1 on a filter or sort change", () => {
+    const state = readJobsResultsUrl("?q=Engineer&location=London&sort=relevant&page=3&job=7");
+    expect(state).toEqual({
+      filters: { q: "Engineer", location: "London", sort: "relevant" },
+      selectedId: 7, page: 3, error: null,
+    });
+    expect(buildJobsResultsSearch(state.filters, state.selectedId, state.page)).toBe("?q=Engineer&location=London&sort=relevant&page=3&job=7");
+    expect(buildJobsResultsSearch(state.filters, state.selectedId)).toBe("?q=Engineer&location=London&sort=relevant&job=7");
+    expect(readJobsResultsUrl("?q=Engineer&page=1").page).toBe(1);
+    expect(readJobsResultsUrl("?q=Engineer").page).toBe(1);
+    for (const malformed of ["?page=0", "?page=-1", "?page=1.5", "?page=01", "?page=two", "?page=2&page=3"]) {
+      expect(readJobsResultsUrl(malformed).error, malformed).toBeTruthy();
+    }
   });
 });
 

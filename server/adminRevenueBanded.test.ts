@@ -42,6 +42,8 @@ const seed = () => store.reset([
     intent({ id: 5, checkoutIntentId: "ci_5", hostedPageId: "hp_5", invoiceId: "inv_5", kind: "plan", planId: "early_to_mid", currency: "INR", expectedTotal: 22900, status: "pending" }),
     intent({ id: 6, checkoutIntentId: "ci_6", hostedPageId: "hp_6", invoiceId: "inv_6", kind: "referral", planId: null, currency: "INR", expectedTotal: 9900, status: "cancelled" }),
     intent({ id: 7, checkoutIntentId: "ci_7", hostedPageId: "hp_7", invoiceId: "inv_7", kind: "plan", planId: "senior_to_executive", currency: "USD", expectedTotal: 2599, status: "requires_review" }),
+    // QA-demo-test-billing-parts (D-393 (4)): a fulfilled TEST-site intent is never live revenue.
+    intent({ id: 8, site: "test", checkoutIntentId: "ci_8", hostedPageId: "hp_8", invoiceId: "inv_8", kind: "plan", planId: "early_to_mid", currency: "INR", expectedTotal: 22900 }),
   ]],
   [paymentFulfillments, [
     fulfillment({ id: 11, providerEventId: "ev_11", providerInvoiceId: "pinv_11", providerHostedPageId: "php_11", checkoutIntentId: "pci_11", amount: 118800, currency: "INR", status: "credited" }),
@@ -52,6 +54,7 @@ const seed = () => store.reset([
 
 beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+  vi.stubEnv("BILLING_ENV", "live");
   mocks.createPool.mockResolvedValue({});
   mocks.drizzle.mockReturnValue(store.db);
   seed();
@@ -88,6 +91,19 @@ describe("admin revenue summary includes the live banded sale (ADMIN-revenue-ban
       { currency: "USD", totalAmount: 3000, count: 1 },
     ]);
     expect(summary.refundedTotalByCurrency).toEqual([{ currency: "INR", totalAmount: 9900, count: 1 }]);
+  });
+
+  it("excludes a fulfilled TEST-site intent from live admin revenue and reads only the configured site", async () => {
+    const live = await getRevenueSummary();
+    // The live seed has three INR rows; the site:"test" row (ci_8) is not counted.
+    expect(live.banded.totalsByCurrency).toEqual([
+      { currency: "INR", totalAmount: 22900 + 89900 + 4900, count: 3 },
+      { currency: "USD", totalAmount: 449, count: 1 },
+    ]);
+    vi.stubEnv("BILLING_ENV", "test");
+    const test = await getRevenueSummary();
+    expect(test.banded.totalsByCurrency).toEqual([{ currency: "INR", totalAmount: 22900, count: 1 }]);
+    expect(test.banded.byPlan).toEqual([{ planId: "early_to_mid", currency: "INR", totalAmount: 22900, count: 1 }]);
   });
 
   it("returns aggregate figures only — no person, invoice or checkout identifier", async () => {

@@ -241,8 +241,8 @@ async function measureSeekerJourney({ passwords = {}, launch, fetchText, outDir 
         const failures = offlineProblems({ beforeIds: beforeOffline.map(row => row.id), offlineIds, afterIds: (await mine()).map(row => row.id), offlineCreates: state.postSeen - postsBeforeOffline - 1, noteBefore: state.note, noteOffline: state.note, offlineNotice: true, requestId, replayId: replay.status() < 300 ? replayBody?.requestId : null, restored: true, entries: await ledger() });
         failures.push(...quotedDebitProblems({ quote: state.quote, displayed, requestId, entries: await ledger() }));
         if (failures.length) throw Error("Send or keyed ledger proof failed");
-        await visible(page.getByRole("heading", { name: "Ask sent to Wipro.", exact: true }));
-        const mineLink = page.getByRole("link", { name: "See my asks", exact: true });
+        await visible(page.getByRole("heading", { name: "Referral request sent to Wipro.", exact: true }));
+        const mineLink = page.getByRole("link", { name: "See my referrals", exact: true });
         if (await mineLink.getAttribute("href") !== "/requests") throw Error("Sent state does not lead to My Requests");
       });
       await step("my-requests", "/requests", "Tab to this exact request in My Requests and press Enter", "The newly sent request is readable from My Requests", async () => {
