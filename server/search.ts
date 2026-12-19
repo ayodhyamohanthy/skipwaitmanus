@@ -348,6 +348,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const shape = classifySearchInput(query);
   const snapshot = await deps.loadDirectory();
   let catalogState: SearchResponse["catalogState"] = deps.catalogEnabled() ? "ok" : "unavailable";
+  let locationResult: SearchResponse["locationResult"];
 
   if (shape !== "text") {
     const url = completeTargetRoleUrl(query);
@@ -373,7 +374,20 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       if (exact) {
         // 1. Exact catalog match on the canonical apply URL: that job.
         owner = snapshot.companies.find(company => company.id === exact.companyId || company.slug === exact.companySlug);
-        jobs = [jobHit(exact, snapshot.presentIds, false)];
+        if (locationDetails && location) {
+          try {
+            const matches = (await loadJobPlaceResolver()).matcher(location);
+            const locationMatch = matches(exact.locations, exact.workMode);
+            jobs = [jobHit({ ...exact, locationMatch }, snapshot.presentIds, locationDetails)];
+            locationResult = { location, state: locationMatch ? "matched" : "none" };
+          } catch {
+            catalogState = "unavailable";
+            locationResult = { location, state: "unavailable" };
+            reportSearchFailure("location_resolver");
+          }
+        } else {
+          jobs = [jobHit(exact, snapshot.presentIds, false)];
+        }
       } else if (forbidden) {
         // 4. A host we may not read: never fetched to check; the company comes only from the link text when unambiguous.
         owner = companyForForbiddenHostLink(url, snapshot);
@@ -437,6 +451,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       jobLink,
       jobs,
       catalogState,
+      ...(locationResult ? { locationResult } : {}),
     });
   }
 
@@ -511,7 +526,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const own = companiesNamedBy(matched, searchText).map(company => company.id);
   const rankedJobs = uncorrectedJobs ?? await readJobs(searchText, own);
   const jobs = rankedJobs.map(row => jobHit(row, snapshot.presentIds, locationDetails));
-  const locationResult: SearchResponse["locationResult"] = locationDetails && effectiveLocation ? {
+  locationResult = locationDetails && effectiveLocation ? {
     location: effectiveLocation,
     state: catalogState === "unavailable" ? "unavailable" : rankedJobs.some(row => row.locationMatch === true) ? "matched" : "none",
   } : undefined;

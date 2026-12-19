@@ -201,6 +201,26 @@ describe("D-018 baseline aggregation", () => {
     expect(current.uncovered).toBe(2);
   });
 
+  it("excludes admin and suspended seekers' waiting asks from demand and coverage waitingAsks (D-710)", async () => {
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        { ...request(1, "admin.example", "pending", NOW - 2 * DAY), role: "admin", userSuspended: false, personSuspended: false },
+        { ...request(2, "suspended-user.example", "pending", NOW - 2 * DAY), role: "user", userSuspended: true, personSuspended: false },
+        { ...request(3, "suspended-person.example", "pending", NOW - 2 * DAY), role: "user", userSuspended: false, personSuspended: true },
+        { ...request(4, "acme.com", "pending", NOW - 2 * DAY), role: "user", userSuspended: false, personSuspended: false },
+      ],
+      loadReferrerProfiles: async () => [referrer(20, "admin.example"), referrer(21, "acme.com")],
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1 }]);
+    expect(baseline.coverage.find(row => row.companyDomain === "admin.example")).toMatchObject({ waitingAsks: 0 });
+    expect(baseline.coverage.find(row => row.companyDomain === "acme.com")).toMatchObject({ waitingAsks: 1 });
+    // Weekly history still counts every ask, including an admin or suspended seeker's.
+    const current = baseline.weeks[baseline.weeks.length - 1];
+    expect(current.asks).toBe(4);
+    expect(current.uncovered).toBe(2);
+  });
+
   it("counts a pending unassigned ask older than the 28-day window in demand and coverage", async () => {
     const baseline = await buildFlowBaseline(fixture({
       loadRequests: async () => [
