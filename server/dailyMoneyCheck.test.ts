@@ -744,6 +744,42 @@ describe("provider payment reconciliation (D-100.provider-recon)", () => {
     expect(sent).toEqual([]);
   });
 
+  it("D-707: a clean coverage read is a note, not a finding, so the day's check does not email on its own", async () => {
+    const listProviderPaymentsSince = vi.fn(async () => [providerPayment()]);
+    const readProviderReceiptsSince = vi.fn(async () => ({ receipts: [receipt()], packInvoiceIds: ["inv_1"], unusableInvoiceIds: [], unverifiablePacks: 0, employerRows: 0, giftRows: 0, subscriptionPaidEvents: 0 }));
+    const { deps, sent } = makeDeps({ listProviderPaymentsSince, readProviderReceiptsSince });
+    const output = await createDailyMoneyCheck(deps, { providerReconEnabled: true })({ nowMs: NOW.getTime(), windowKey: "w" });
+    expect(readProviderReceiptsSince).toHaveBeenCalledTimes(1);
+    expect(sent).toEqual([]);
+    expect(output.failed).toBe(0);
+    expect(output.notes?.some(line => line.startsWith("provider_recon_coverage:"))).toBe(true);
+  });
+
+  it("D-707: a real coverage gap stays a finding and the email names the coverage line with its counts", async () => {
+    const listProviderPaymentsSince = vi.fn(async () => [providerPayment()]);
+    const readProviderReceiptsSince = vi.fn(async () => ({ receipts: [receipt()], packInvoiceIds: ["inv_1"], unusableInvoiceIds: [], unverifiablePacks: 2, employerRows: 0, giftRows: 0, subscriptionPaidEvents: 0 }));
+    const { deps, sent } = makeDeps({ listProviderPaymentsSince, readProviderReceiptsSince });
+    const output = await createDailyMoneyCheck(deps, { providerReconEnabled: true })({ nowMs: NOW.getTime(), windowKey: "w" });
+    expect(output.failed).toBe(0);
+    expect(output.notes ?? []).toEqual([]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.subject).toBe("skipwait.me daily money check · 1 finding");
+    expect(sent[0]!.text).toContain("provider_recon_coverage:");
+    expect(sent[0]!.text).toContain("2 pack row(s) lack usable paid evidence");
+  });
+
+  it("D-707: a clean coverage line is listed as informational beside a real finding, never counted", async () => {
+    const listProviderPaymentsSince = vi.fn(async () => [providerPayment()]);
+    const readProviderReceiptsSince = vi.fn(async () => ({ receipts: [receipt()], packInvoiceIds: ["inv_1"], unusableInvoiceIds: [], unverifiablePacks: 0, employerRows: 0, giftRows: 0, subscriptionPaidEvents: 0 }));
+    const { deps, sent } = makeDeps({ listProviderPaymentsSince, readProviderReceiptsSince, listParkedPayments: vi.fn(async () => [{ id: 77, amount: 99, currency: "INR", reconciliationReason: "unmatched", createdAt: NOW } as never]) });
+    await createDailyMoneyCheck(deps, { providerReconEnabled: true })({ nowMs: NOW.getTime(), windowKey: "w" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.subject).toBe("skipwait.me daily money check · 1 finding");
+    expect(sent[0]!.text).toContain("parked payment: #77");
+    expect(sent[0]!.text).toContain("Coverage (informational, not counted as findings):");
+    expect(sent[0]!.text).toContain("provider_recon_coverage:");
+  });
+
   it("R2c: a payment two minutes old whose webhook has not arrived yet is not a finding (F3)", async () => {
     const { deps, sent } = makeDeps({
       listProviderPaymentsSince: vi.fn(async () => [providerPayment({ id: "pm_fresh", applications: [{ invoiceId: "inv_fresh", amount: 499 }], currency: "USD", date: new Date(NOW.getTime() - 120_000) })]),
@@ -1087,9 +1123,15 @@ describe("provider reconciliation through the default receipt source (H1)", () =
     expect(output.failed).toBe(0);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(tables.map(table => store.rows(table))).toEqual(before);
-    // Existing daily-check alert delivery/activity are the only permitted effects.
-    expect(mocks.recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "billing.daily_money_check_alert" }));
-    return String(mocks.sendEmail.mock.calls[0]?.[0].text);
+    // Existing daily-check alert delivery/activity are the only permitted effects. A run with nothing
+    // to report sends no owner email; its coverage line comes back as a note instead.
+    const emailed = String(mocks.sendEmail.mock.calls[0]?.[0].text ?? "");
+    if (emailed) {
+      expect(mocks.recordActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "billing.daily_money_check_alert" }));
+    } else {
+      expect(mocks.recordActivity).not.toHaveBeenCalled();
+    }
+    return [emailed, ...(output.notes ?? [])].filter(Boolean).join("\n");
   }
   const comparisonFinding = /provider_payment_unrecorded|provider_amount_mismatch|receipt_without_provider_payment|provider_recon_unavailable/;
 
@@ -1290,7 +1332,7 @@ describe("provider reconciliation through the default receipt source (H1)", () =
     const output = await createDailyMoneyCheck(undefined)({ nowMs: NOW.getTime(), windowKey: "h1-live" });
     expect(output.failed).toBe(0);
     expect(fetchMock).toHaveBeenCalledOnce();
-    const text = String(mocks.sendEmail.mock.calls[0]?.[0].text);
+    const text = [String(mocks.sendEmail.mock.calls[0]?.[0].text ?? ""), ...(output.notes ?? [])].join("\n");
     expect(text).toContain("reading Chargebee live site skipwait-live");
     expect(text).toContain("comparing Chargebee legacy packs, banded plans and extra-referral invoices");
     expect(text).toContain("1 banded plan row(s) and 1 extra-referral row(s) read");
@@ -1323,7 +1365,7 @@ describe("provider reconciliation through the default receipt source (H1)", () =
     vi.stubGlobal("fetch", fetchMock);
     const output = await createDailyMoneyCheck(undefined)({ nowMs: NOW.getTime(), windowKey: "h1-plan-mismatch" });
     expect(output.failed).toBe(0);
-    const text = String(mocks.sendEmail.mock.calls[0]?.[0].text);
+    const text = [String(mocks.sendEmail.mock.calls[0]?.[0].text ?? ""), ...(output.notes ?? [])].join("\n");
     expect(text).toContain("1 banded plan row(s) and 0 extra-referral row(s) read");
     expect(text).toContain("0 unknown-kind invoice(s), 0 unusable evidence invoice(s)");
     expect(text).toContain("provider_amount_mismatch: invoice inv_plan_2 is recorded as 49900 INR, Chargebee payment txn_plan_2 says 39900 INR");
@@ -1335,7 +1377,7 @@ describe("provider reconciliation through the default receipt source (H1)", () =
     vi.stubGlobal("fetch", fetchMock);
     const output = await createDailyMoneyCheck(undefined)({ nowMs: NOW.getTime(), windowKey: "h1-plan-missing" });
     expect(output.failed).toBe(0);
-    const text = String(mocks.sendEmail.mock.calls[0]?.[0].text);
+    const text = [String(mocks.sendEmail.mock.calls[0]?.[0].text ?? ""), ...(output.notes ?? [])].join("\n");
     expect(text).toContain("receipt_without_provider_payment: banded plan subscription sub_plan_missing (49900 INR) is recorded as fulfilled, but Chargebee lists no successful payment for it in the window");
     expect(text).toContain("1 banded plan row(s)");
   });
