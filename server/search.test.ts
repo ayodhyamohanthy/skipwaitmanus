@@ -1213,8 +1213,12 @@ describe("D-500 follow-up: a company search lists that company's jobs, and a ter
       const rendered = render(statement);
       expect(rendered.sql).not.toContain(query);
       for (const pattern of rendered.params) {
-        // Letters, digits and the fixed boundary and separator classes only: no quote, wildcard, comment or typed operator.
-        expect(String(pattern).replace(/\(\?<!\[\[:alnum:\]\]\)|\(\?!\[\[:alnum:\]\]\)|\[\^\[:alnum:\]\][*+]|\[[a-zà-ÿ]+\]/g, "")).toMatch(/^[a-z0-9]*$/);
+        // Letters, digits, the fixed boundary/separator classes and the reviewed technical-skill families only:
+        // no quote, wildcard, comment or typed operator.
+        expect(String(pattern)
+          .replace(/\(\?<!\[\[:alnum:\]\]\)|\(\?!\[\[:alnum:\]\]\)|\[\^\[:alnum:\]\][*+]|\[[a-zà-ÿ]+\]/g, "")
+          .replace(/\(\?:[a-z0-9\[\].+#|*]+\)/g, ""))
+          .toMatch(/^[a-z0-9]*$/);
         expect(() => new RegExp(String(pattern).replaceAll("[:alnum:]", "a-z0-9"))).not.toThrow();
       }
     }
@@ -1871,5 +1875,143 @@ describe("SEARCH-board-job-link (D-763): a pasted Greenhouse board link finds it
 
   it("wires the production board lookup into the search deps", () => {
     expect(typeof createUniversalSearchDeps(async () => undefined).findCatalogJobByBoard).toBe("function");
+  });
+});
+
+describe("SEARCH-tech-skill-queries (D-775): technical skills stay distinct on every search surface", () => {
+  const render = (statement: Parameters<MySqlDialect["sqlToQuery"]>[0]) => new MySqlDialect().sqlToQuery(statement);
+  const asJavaScript = (pattern: string) => new RegExp(pattern.replaceAll("[:alnum:]", "a-zA-Z0-9"), "i");
+  const capgemini = company({ id: 21, slug: "capgemini", name: "Capgemini" });
+  const cognizant = company({ id: 22, slug: "cognizant", name: "Cognizant" });
+  const coinbase = company({ id: 23, slug: "coinbase", name: "Coinbase" });
+  const netgear = company({ id: 24, slug: "netgear", name: "Netgear" });
+  const directory: DirectorySnapshot = {
+    companies: [acme, stripe, google, neutrinos, capgemini, cognizant, coinbase, netgear],
+    presentIds: new Set<number>(),
+  };
+  const skillCatalog: CatalogJobRow[] = [
+    job({ id: 301, title: "Senior C++ Developer" }),
+    job({ id: 302, title: "CPP Engineer" }),
+    job({ id: 303, title: "C# Developer" }),
+    job({ id: 304, title: "CSharp Engineer" }),
+    job({ id: 305, title: "Executive Assistant - C Suite" }),
+    job({ id: 306, title: "Creative Director" }),
+    job({ id: 307, title: "Product Manager" }),
+    job({ id: 308, title: "C Developer" }),
+    job({ id: 309, title: "Senior .NET Developer" }),
+    job({ id: 310, title: "DotNet Engineer" }),
+    job({ id: 311, title: "ASP.NET Developer" }),
+    job({ id: 312, title: "Senior Network Engineer - Wifi Architect" }),
+    job({ id: 313, title: "Netflix Engineer" }),
+    job({ id: 314, title: "Automation Engineer - Networking" }),
+    job({ id: 315, title: "Node.js Developer" }),
+    job({ id: 316, title: "Node JS Engineer" }),
+    job({ id: 317, title: "NodeJS Developer" }),
+    job({ id: 318, title: "Node Developer" }),
+    job({ id: 319, title: "Next.js Developer" }),
+  ];
+  const reads = vi.fn(async (query: string, _limit: number) => skillCatalog.filter(row =>
+    rankJobTitle(row.title, row.locations, query, row.companyName) !== undefined));
+  const world = (over: Partial<UniversalSearchDeps> = {}) => deps({
+    loadDirectory: async () => directory,
+    searchJobs: reads,
+    ...over,
+  });
+  const titlesFor = async (query: string) => (await runUniversalSearch(query, world())).jobs.map(hit => hit.title).sort();
+
+  it("answers C++ with C++/CPP jobs only and no C-suite company or title", async () => {
+    const result = await runUniversalSearch("C++", world());
+    expect(result.kind).toBe("job-title");
+    expect(result.companies).toEqual([]);
+    expect(result.jobs.map(hit => hit.title).sort()).toEqual(["CPP Engineer", "Senior C++ Developer"]);
+    expect(result.jobs.map(hit => hit.title)).not.toContain("Executive Assistant - C Suite");
+    expect(result.jobs.map(hit => hit.title)).not.toContain("C# Developer");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("answers C# with C#/CSharp jobs only and no C-suite company or title", async () => {
+    const result = await runUniversalSearch("C#", world());
+    expect(result.kind).toBe("job-title");
+    expect(result.companies).toEqual([]);
+    expect(result.jobs.map(hit => hit.title).sort()).toEqual(["C# Developer", "CSharp Engineer"]);
+  });
+
+  it("answers .NET with .NET/DotNet/ASP.NET jobs only, never Network roles or Netgear", async () => {
+    const result = await runUniversalSearch(".NET", world());
+    expect(result.kind).toBe("job-title");
+    expect(result.companies).toEqual([]);
+    expect(result.jobs.map(hit => hit.title).sort()).toEqual(["ASP.NET Developer", "DotNet Engineer", "Senior .NET Developer"]);
+    expect(result.jobs.map(hit => hit.title)).not.toContain("Senior Network Engineer - Wifi Architect");
+    expect(result.jobs.map(hit => hit.title)).not.toContain("Automation Engineer - Networking");
+  });
+
+  it("keeps every skill and role term AND-ed in the universal search", async () => {
+    expect(await titlesFor("C++ developer")).toEqual(["CPP Engineer", "Senior C++ Developer"]);
+    expect(await titlesFor("C# developer")).toEqual(["C# Developer", "CSharp Engineer"]);
+    expect(await titlesFor(".NET developer")).toEqual(["ASP.NET Developer", "DotNet Engineer", "Senior .NET Developer"]);
+    expect(await titlesFor("Node.js developer")).toEqual(["Node JS Engineer", "Node.js Developer", "NodeJS Developer"]);
+  });
+
+  it("matches nodejs and Node JS to the same Node.js titles", async () => {
+    expect(rankJobTitle("Node.js Developer", [], "nodejs")).toBeDefined();
+    expect(rankJobTitle("Node JS Developer", [], "Node.js")).toBeDefined();
+    expect(await titlesFor("nodejs")).toEqual(["Node JS Engineer", "Node.js Developer", "NodeJS Developer"]);
+    expect(await titlesFor("Node JS")).toEqual(["Node JS Engineer", "Node.js Developer", "NodeJS Developer"]);
+    expect(await titlesFor("Node.js")).toEqual(["Node JS Engineer", "Node.js Developer", "NodeJS Developer"]);
+  });
+
+  it("gives the database the same whole-token patterns for skill queries", () => {
+    const patternsFor = (query: string) => {
+      const statement = titleTermsSql(query, sql`j.title`, sql`c.name`);
+      if (!statement) throw new Error("expected a predicate");
+      const rendered = render(statement);
+      expect(rendered.sql).not.toContain(query);
+      return rendered.params.map(pattern => asJavaScript(String(pattern)));
+    };
+    const cplusplus = patternsFor("C++");
+    for (const title of ["Senior C++ Developer", "CPP Engineer", "C++"]) {
+      expect(cplusplus.some(pattern => pattern.test(title)), title).toBe(true);
+    }
+    for (const title of ["C# Developer", "Executive Assistant - C Suite", "Creative Director", "C Developer", "c"]) {
+      expect(cplusplus.some(pattern => pattern.test(title)), title).toBe(false);
+    }
+    const csharp = patternsFor("C#");
+    expect(csharp.some(pattern => pattern.test("C# Developer"))).toBe(true);
+    expect(csharp.some(pattern => pattern.test("C++ Developer"))).toBe(false);
+    expect(csharp.some(pattern => pattern.test("C Suite"))).toBe(false);
+    const dotnet = patternsFor(".NET");
+    for (const title of [".NET Developer", "DotNet Engineer", "ASP.NET Developer"]) {
+      expect(dotnet.some(pattern => pattern.test(title)), title).toBe(true);
+    }
+    for (const title of ["Senior Network Engineer", "Netflix Engineer", "Automation Engineer - Networking"]) {
+      expect(dotnet.some(pattern => pattern.test(title)), title).toBe(false);
+    }
+    const node = patternsFor("nodejs");
+    expect(node.some(pattern => pattern.test("Node.js Developer"))).toBe(true);
+    expect(node.some(pattern => pattern.test("Node JS Developer"))).toBe(true);
+    expect(node.some(pattern => pattern.test("NodeJS Developer"))).toBe(true);
+    expect(node.some(pattern => pattern.test("Node Developer"))).toBe(false);
+  });
+
+  it("canonicalizes technical skills in the SQL rank expression from bound parameters", () => {
+    const renderRank = (query: string) => render(searchRankSql(query, {
+      title: sql`j.title`, locations: sql`j.locations`, companyName: sql`c.name`, companyId: sql`j.companyId`,
+    }, []));
+    const cplusplus = renderRank("C++");
+    expect(cplusplus.sql).not.toContain("C++");
+    expect(cplusplus.params).toContain("cplusplus");
+    expect(cplusplus.params.some(value => typeof value === "string" && value.includes("c[+][+]"))).toBe(true);
+    const dotnet = renderRank(".NET");
+    expect(dotnet.sql).not.toContain(".NET");
+    expect(dotnet.params).toContain("dotnet");
+    expect(dotnet.params).not.toContain("net*");
+    const node = renderRank("nodejs");
+    expect(node.params).toContain("nodejs");
+  });
+
+  it("keeps a plain one-letter query and existing role searches unchanged", async () => {
+    expect(rankJobTitle("Executive Assistant - C Suite", [], "c")).toBeDefined();
+    expect(rankJobTitle("Product Manager", [], "c")).toBeUndefined();
+    expect(rankJobTitle("Senior Product Manager", [], "sr pm")).toBe(3);
   });
 });

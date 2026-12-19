@@ -15,7 +15,7 @@ import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
-import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, rankJobTitleWithSynonyms, type JobTitleTermGroup } from "../shared/jobTitleTerms";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
 import { isRemoteJobsQuery, splitLeadingRemote } from "../shared/jobsResults";
 import { splitTrailingLocation } from "./locationSearch";
@@ -618,29 +618,44 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         if (match) discovered = [match];
       }
     }
-    const websiteJobs = shape === "company-website" && owner && deps.catalogEnabled();
-    const pagedJobs = websiteJobs ? jobs : offset !== undefined ? jobs.slice(offset, offset + SEARCH_JOB_LIMIT) : jobs;
-    const total = pageTotal ?? jobs.length;
-    return searchResponseSchema.parse({
-      kind: shape,
-      query,
-      companies: owner ? [companyHit(owner, snapshot.presentIds)] : [],
-      discovered,
-      ...(discoveryState ? { discoveryState } : {}),
-      jobLink,
-      jobs: pagedJobs,
-      catalogState,
-      ...(updatedAt ? { updatedAt } : {}),
-      ...(locationResult ? { locationResult } : {}),
-      ...(offset !== undefined ? { total, nextOffset: searchNextOffset(offset, pagedJobs.length, total) } : {}),
-    });
+    // D-775: a dotted technical skill ("Node.js", "Next.js", "React.js", "Vue.js") is read as a bare host
+    // by classifySearchInput but resolves no directory owner, board or discovered company; answer it through
+    // the text branch like any job title instead of an empty company-website dead end. A real unknown domain
+    // (salesforce.com, stripe.com, careers.zalando.co.uk) keeps today's website answer.
+    const skillWebsiteFallback = shape === "company-website" && !owner && !board && !forbidden
+      && discovered.length === 0 && queryHasTechnicalSkill(query);
+    if (!skillWebsiteFallback) {
+      const websiteJobs = shape === "company-website" && owner && deps.catalogEnabled();
+      const pagedJobs = websiteJobs ? jobs : offset !== undefined ? jobs.slice(offset, offset + SEARCH_JOB_LIMIT) : jobs;
+      const total = pageTotal ?? jobs.length;
+      return searchResponseSchema.parse({
+        kind: shape,
+        query,
+        companies: owner ? [companyHit(owner, snapshot.presentIds)] : [],
+        discovered,
+        ...(discoveryState ? { discoveryState } : {}),
+        jobLink,
+        jobs: pagedJobs,
+        catalogState,
+        ...(updatedAt ? { updatedAt } : {}),
+        ...(locationResult ? { locationResult } : {}),
+        ...(offset !== undefined ? { total, nextOffset: searchNextOffset(offset, pagedJobs.length, total) } : {}),
+      });
+    }
   }
 
   const bySlug = new Map(snapshot.companies.map(company => [company.slug, company]));
-  const matchedFor = (text: string) => searchCompanies(snapshot.companies, text)
-    .map(company => bySlug.get(company.slug))
-    .filter((company): company is AdminCompany => company !== undefined)
-    .slice(0, SEARCH_COMPANY_LIMIT);
+  // SEARCH-tech-skill-queries (D-775): a technical skill is never a company name by its stripped letters
+  // ("C++" -> "c" would match every C company; ".NET" -> "net" would match Netgear). Strip only the skill
+  // spellings; any company word typed beside them ("stripe C++") still matches.
+  const matchedFor = (text: string) => {
+    const companyText = queryHasTechnicalSkill(text) ? stripTechnicalSkillTerms(text) : text;
+    if (!companyText) return [];
+    return searchCompanies(snapshot.companies, companyText)
+      .map(company => bySlug.get(company.slug))
+      .filter((company): company is AdminCompany => company !== undefined)
+      .slice(0, SEARCH_COMPANY_LIMIT);
+  };
   // D-441: "software engineer bengaluru" searches "software engineer" with Bengaluru first, unless the
   // location box already says where. A place the seeker chose still wins; the connection's country default
   // (D-514) is not a chosen place, so a place typed in the words splits and wins over it (BUG-2671).
@@ -892,10 +907,10 @@ function isSynonymStemToken(token: string): boolean {
 
 /** Whether a normalized alternative must end where a title word ends (the ranking's endsAtWordEnd). */
 function alternativeEndsAtWordEnd(alternative: string): boolean {
-  const tokens = normalizeTitleText(alternative).split(" ").filter(Boolean);
+  const tokens = tokenizeJobTitleWords(alternative);
   const first = tokens[0];
   if (!first) return false;
-  return tokens.length > 1 || isShortTermToken(first) || isSynonymStemToken(first);
+  return tokens.length > 1 || isShortTermToken(first) || isSynonymStemToken(first) || isTechnicalSkillTerm(first);
 }
 
 /** The ranking's phraseAliasVariants: the last typed word as its longer reviewed synonym ("dev" → "developer"). */
@@ -974,6 +989,19 @@ function locationRankSql(canonicalQuery: string, words: readonly string[], locat
 }
 
 /**
+ * SEARCH-tech-skill-queries (D-775): the normalized title with every reviewed skill spelling rewritten to
+ * its canonical token, so "C++ Developer", "CPP Engineer" and "C++" rank against the same phrase the
+ * canonical alternative carries. Built from bound parameters and the shared skill table only.
+ */
+function technicalSkillCanonicalTitle(title: SQL): SQL {
+  let expression = sql`LOWER(${title})`;
+  for (const { pattern, replacement } of technicalSkillSqlReplacements(SQL_ALNUM)) {
+    expression = sql`REGEXP_REPLACE(${expression}, ${pattern}, ${replacement})`;
+  }
+  return expression;
+}
+
+/**
  * SEARCH-api-paging: the plain search's ranked order as one SQL expression, so a page at any offset is a
  * contiguous slice of the same total order (no job skipped or repeated, and offset=0 equals the plain answer).
  * -1 is a company the search names (D-500), 0..5 are rankJobTitleWithSynonyms's ranks, NULL means no match.
@@ -985,11 +1013,13 @@ export function searchRankSql(
   ownCompanyIds: readonly number[] = [],
 ): SQL {
   const rawCompact = query.trim().toLowerCase().replace(/\s+/g, " ");
-  const typedWords = normalizeTitleText(query).split(" ").filter(Boolean);
+  const typedWords = tokenizeJobTitleWords(query);
   // The ranking's canonical query folds compounds ("front end" → "frontend"); the term groups' first
   // alternative is that folded word, so the phrase reads "Frontend" and "Front End" alike.
   const canonicalWords = buildJobTitleTermGroups(query).map(group => group[0]).filter((word): word is string => Boolean(word));
-  const normTitle = sql`TRIM(REGEXP_REPLACE(LOWER(${columns.title}), '[^[:alnum:]]+', ' '))`;
+  const normTitle = queryHasTechnicalSkill(query)
+    ? sql`TRIM(REGEXP_REPLACE(${technicalSkillCanonicalTitle(columns.title)}, '[^[:alnum:]]+', ' '))`
+    : sql`TRIM(REGEXP_REPLACE(LOWER(${columns.title}), '[^[:alnum:]]+', ' '))`;
   const phrase = phraseRegex(canonicalWords);
   const aliases = phraseAliasPhrases(typedWords).map(alias => phraseRegex(alias.split(" "))).filter((pattern): pattern is string => pattern !== null);
   const cases: SQL[] = [];
