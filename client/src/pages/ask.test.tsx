@@ -166,6 +166,22 @@ describe("Ask composer page (goal, W2)", () => {
     expect(posts(vi.mocked(globalThis.fetch as never) as never)).toEqual([]);
   });
 
+  it("shows the signed-out evidence line on /ask instead of an endless loading line", async () => {
+    authState.isSignedIn = false;
+    stub();
+    renderPage();
+    await waitFor(() => expect(page().getByRole("heading", { name: "Get referred." })).toBeTruthy());
+    const group = screen.getByRole("group", { name: "Evidence for referrers" });
+    expect(group.textContent).toContain("Sign in to add verified past employers and share them with a request.");
+    expect(group.textContent).not.toContain("Loading your verified employers…");
+    expect(group.textContent).not.toContain("No verified past employers yet");
+    fillLink();
+    fireEvent.click(within(group).getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith("/ask"));
+    const saved = JSON.parse(sessionStorage.getItem(ASK_PREFILL_KEY) ?? "null");
+    expect(saved).toMatchObject({ targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer" });
+  });
+
   it("picks up the sign-in handoff prefill for its company and clears it once sent", async () => {
     const fetchMock = stub();
     sessionStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1234567-product-designer", note: "Led a checkout redesign that cut drop-off 18%.\nShipped a design system used by 40 teams.", savedAt: Date.now() }));
