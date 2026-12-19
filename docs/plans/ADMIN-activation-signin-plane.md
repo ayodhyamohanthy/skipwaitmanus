@@ -105,4 +105,4 @@ key, dependency, price, money, login, identity, privacy, legal, matching or rank
 
 ## Status
 
-- ADMIN-activation-signin-plane: registered — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 9761 — 2026-12-19 — CEO review (D-644); restored after a concurrent docs merge resolution dropped the first landing (PR #3488); build, tests and admin readback pending.
+- ADMIN-activation-signin-plane: in progress — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-19 — branch agent/queue/admin-activation-signin-plane — red-first tests and plane filter pending.
