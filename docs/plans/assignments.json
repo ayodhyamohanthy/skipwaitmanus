@@ -27558,8 +27558,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-copy-auto-send.md",
-      "syncedTo": "D-711",
-      "status": "todo",
+      "syncedTo": "D-713",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27580,7 +27580,7 @@
         "docs/plans/AGENT-copy-auto-send.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-711 CEO review (D-153, D-444, D-443, D-434, D-085): live web/API 2f889486a renders on signed-out /agents \"It never sends on its own and never buys referrals or plans\", on /developers \"You approve every send\", \"Every ask it drafts waits for your approval\", \"You approve every ask before it is sent\" and \"each referral is sent only after you approve it\", and on /assistants \"You stay in control of every referral\" with the signed-in panel \"Always ask before a referral is sent\"; GoalConnectAssistant.tsx:21 labels the send scope \"Send a referral — only after you approve each one\". Yet wrangler.jsonc:87-89 has SKIPPIE_AGENT_ENABLED=true, SKIPPIE_AGENT_USER_IDS=all and SKIPPIE_AGENT_AUTOSEND_ENABLED=true, src/worker.ts:29 forwards it, server/seekerAgentRoutes.ts:1314 executes an auto-send grant's send without a tap, and GoalAgents.tsx:155-166 offers \"Turn on auto-send\" with \"Your assistant will send referral requests without asking you each time, within this grant's limits\". GoalDevelopers.tsx:20-24,42,44,77 also understate the live grant REST surface (llms.txt:67 lists send-request, withdraw, progress, reconfirm, confirm-referred, job alerts, interests). Update GoalAgents.tsx, GoalDevelopers.tsx, ConnectionPanels.tsx, GoalConnectAssistant.tsx and (only if needed) GoalAssistants.tsx; update the pinned tests seekerAgents.test.tsx:97-98,165, developersGoal.test.tsx:98, retirement.behavior.test.tsx:75-76,206 and retirement.test.tsx red-first and assert the old universal claims are gone. No behaviour, route, API, switch, schema, migration, env, dependency, price, money, login, identity, privacy or legal-text change."
+      "note": "Done — ZCode · 6694, 2026-12-19 (PR #3521): made the agent pages truthful about opt-in auto-send and the live grant REST surface. GoalAgents.tsx signed-out next step, create-form intro, send scope checkbox and description now say the agent can ask for approval or send within the grant's limits when auto-send is turned on (never buys referrals or plans) and drop \"never sends on its own\"/\"cannot send or buy referrals\"; GoalDevelopers.tsx removes the four universal approval claims and \"Same tools, same limits\", states approval by default or opt-in auto-send within a grant's limits, and names the live grant REST surface while keeping the MCP tools table and quick start; ConnectionPanels.tsx replaces the per-send approval lines and \"You review before it sends\" with the truthful auto-send and grant-limits wording; GoalConnectAssistant.tsx relabels the send scope. Red-first test pins updated in seekerAgents.test.tsx, developersGoal.test.tsx, retirement.behavior.test.tsx and retirement.test.tsx plus assertions the old claims are gone; focused 65 + neighbours 99 tests pass, pnpm check/build and audits OK. No behaviour, route, API, switch, schema, migration, env, dependency, price, money, login, identity, privacy or legal-text change."
     },
     {
       "row": "ROADMAP",
@@ -27785,7 +27785,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QA-demo-test-billing-parts.md",
       "syncedTo": "D-723",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 1,
       "dependsOn": [],
@@ -27952,6 +27952,56 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-727 CEO review (money and funnel numbers, D-018/D-393/D-309/D-085; issue #3466): server/flowBaseline.ts:52-58 passes windowStartMs to loadTransitionsSince but calls source.countRequestsWithoutTransitions() with no argument; server/flowBaselineSource.ts:28,61-66 filters only isNull(referralTransitionEvents.id), so the data-quality count includes every request ever written and the sandbox seeker, while loadRequests (:35-40) excludes SANDBOX_SEEKER_EMAIL and every other figure is cut to the 28-day window. In-memory drizzle fixture on main: requests old(60d, no transition), sandbox(2d, no transition), recent with transition, recent without -> countRequestsWithoutTransitions = 3 (101,102,104) vs loadRequests [101,103,104]; windowed sandbox-excluded answer is 1. The pushed branch baseline-no-transition-window (6acd22d95, no PR) adds a second .where(ne(...)) after .where(and(isNull, gte)), which overwrites the first condition in Drizzle (select.js:610-618) and returns [101,103,104] instead of [104]. Change the interface to countRequestsWithoutTransitions(sinceMs: number), pass windowStartMs, combine isNull + gte(createdAt, new Date(sinceMs)) + sandbox ne in ONE and(...) where, and update the hint at server/flowBaseline.ts:196 to say in this window and sandbox excluded. Red-first: flowBaseline.test.ts asserts windowStartMs is passed and hint wording; new server/flowBaselineNoTransition.test.ts with createInMemoryDrizzle asserts only the in-window non-sandbox unrecorded request is counted (fails on the double-where form). Keep every other D-018 metric unchanged. Shares flowBaseline files with open ADMIN-north-star-pct, ADMIN-demand-eligibility, COMPANY-response-review-action rows (D-309). No schema, migration, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-paged-location.md",
+      "syncedTo": "D-728",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "EXPLORE-paged-location",
+      "title": "The /explore paged search results drop the D-441 location split and show the worldwide count as the location count: /explore?q=dev says 11,565 jobs match while /jobs?q=dev&location=India says 505, and /explore?q=welder shows 36 jobs with no no-jobs-at-location line",
+      "lane": "explore-paged-location",
+      "branch": "agent/queue/explore-paged-location",
+      "owns": [
+        "client/src/pages/explore/SearchJobsPaged.tsx",
+        "client/src/pages/explore/SearchJobList.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore/SearchJobsPaged.test.tsx",
+        "shared/jobsResults.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "docs/plans/EXPLORE-paged-location.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-728 CEO review (D-441, D-153, D-720, D-639, D-434, D-085): live web/API 3665fafca signed-out 1280 and 390 /explore?q=dev (location India) shows 11,565 jobs match this search with pages 1 2 3 ... 232 and heading Matching jobs, while the See all jobs link /jobs?q=dev&location=India shows 505 jobs match this search; /explore?q=welder shows 36 jobs match this search with Matching jobs Welder SpaceX McGregor TX and no No matching jobs in India right now line, while /explore?q=plumber (6 matches) shows it (SearchJobsPaged.tsx:30-38 passes location undefined and loc, :60 prints worldwide data.total, :62 renders one JobList bypassing LocatedJobs; UniversalSearchResults.tsx:92-106 uses it for every job-title search with 20+ matches; SearchJobList.tsx:34-45 LocatedJobs splits locationMatch and prints the no-jobs line; shared/jobsResults.ts:112-114 loc is a ranking hint and location is the strict filter; server/jobExplorerStore.ts:166-172,411-414 uses loc only in pageOrderBy so total is worldwide). Restore D-441 location split and No matching jobs in <place> right now. Here are jobs in other locations. in the paged results and make the count truthful (location-filtered count beside or instead of the worldwide total), keeping the first-20 fallback, alert, See all jobs link, Ask drawer and pager; if a server field is needed add it to shared/jobsResults.ts and server/jobExplorerStore.ts with route and store tests. Shares SearchJobsPaged.tsx, UniversalSearchResults.tsx, universalSearch.test.tsx and SearchJobsPaged.test.tsx with EXPLORE-pager-url (PR #3538 open); merge main and keep both changes. No schema, migration, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-surface-signin-intent.md",
+      "syncedTo": "D-721",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REFER-surface-signin-intent",
+      "title": "Referrer surfaces keep the work-email sign-in: AppShell's signed-out Sign in and the /referrer/find-candidates gate open the seeker sign-in instead of the work-email path",
+      "lane": "refer-surface-signin-intent",
+      "branch": "agent/queue/refer-surface-signin-intent",
+      "owns": [
+        "client/src/components/AppShell.tsx",
+        "client/src/pages/goal/referrer/FindCandidates.tsx",
+        "client/src/pages/loginRule.test.tsx",
+        "client/src/components/appShell.test.tsx",
+        "client/src/pages/goal/referrer/findCandidates.test.tsx",
+        "docs/plans/REFER-surface-signin-intent.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-721 CEO review (D-030, D-081/D-511, D-064, D-153, D-434, D-085): live signed-out /referrer/find-candidates at 1280 has one page action Sign in calling window.location.assign(\"/sign-in\") (client/src/pages/goal/referrer/FindCandidates.tsx:301-308) and lands on /sign-in with no intent or returnTo, where Find a referral is pressed, \"Use your personal email or Google.\" and you@example.com show; at 390 the AppShell top banner shows Sign in -> /sign-in beside Give a referral Work email only. client/src/components/AppShell.tsx:61-70 builds its signed-out menu as an unconditional Link href=\"/sign-in\" although it already computes onReferrerSurface (:25,48) from REFERRER_SURFACE and GoalAppShell.tsx:60 uses onReferrerSurface ? referrerSignInHref() : \"/sign-in\"; live /referrer shows the work-email dialog while its sidebar Sign in points at /sign-in, and the same AppShell wraps /verify, /referrer-home, /referrer-setup, /referrer/impact and /referrer/find-candidates. Use referrerSignInHref() in the AppShell signed-out referrer menu (and add onReferrerSurface to the useMemo deps) and referrerSignInHref(\"/referrer/find-candidates\") for the FindCandidates gate; add FindCandidates.tsx and AppShell.tsx to the loginRule.test.tsx pin and add signed-out assertions in findCandidates.test.tsx and appShell.test.tsx (seeker /requests stays /sign-in). Shared-file rows already open: SHELL-who-signed-in, OFFER-claim-button-shell, RADAR-seeker-home on AppShell.tsx; REFER-fears-signin and AUTH-password-everyone-release on loginRule.test.tsx. Red-first, pnpm check, focused tests, pnpm build, exact-head required CI, live 1280/390 readback with Gauge 8/8 and Human line. No login method, sign-in page, server, route, API shape, schema, migration, switch, env key, dependency, price, money, identity, privacy or legal-text change."
     }
   ]
 }
