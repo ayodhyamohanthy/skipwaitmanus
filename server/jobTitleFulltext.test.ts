@@ -18,19 +18,48 @@ describe("full-text title query (JOBS-search-scale, D-501 section 4.4)", () => {
   it("builds a boolean-mode MATCH query over every-word groups, compounds and reviewed synonyms", () => {
     expect(buildTitleFulltext("frontend developer")).toEqual({
       mode: "fulltext",
-      booleanQuery: '+(frontend* "front end") +(engineer* dev*)',
+      booleanQuery: '+(frontend* "front end") +(developer* engineer* dev devops* "dev ops")',
       phraseQuery: '"frontend developer"',
     });
     expect(buildTitleFulltext("software engineer")).toEqual({
       mode: "fulltext",
-      booleanQuery: '(+software* +(engineer* dev*)) (+(sde* "software development engineer" "software engineer"))',
+      booleanQuery: '(+software* +(engineer* developer* dev devops* "dev ops")) (+(sde "software development engineer" "software engineer"))',
       phraseQuery: '"software engineer"',
     });
     expect(buildTitleFulltext("product manager")).toEqual({
       mode: "fulltext",
-      booleanQuery: '(+product* +(manager* mgr*)) (+"product manager")',
+      booleanQuery: '(+product* +(manager* mgr)) (+"product manager")',
       phraseQuery: '"product manager"',
     });
+  });
+
+  it("issue #3397: short role words match the role word itself, never Development, Device or Designated", () => {
+    expect(buildTitleFulltext("dev")).toEqual({
+      mode: "fulltext",
+      booleanQuery: '+(dev devops* "dev ops" developer* engineer*)',
+      phraseQuery: '"dev"',
+    });
+    expect(buildTitleFulltext("developer")).toEqual({
+      mode: "fulltext",
+      booleanQuery: '+(developer* engineer* dev devops* "dev ops")',
+      phraseQuery: '"developer"',
+    });
+    expect(buildTitleFulltext("design")).toEqual({
+      mode: "fulltext",
+      booleanQuery: '+(design designer*)',
+      phraseQuery: '"design"',
+    });
+    expect(buildTitleFulltext("product design")).toEqual({
+      mode: "fulltext",
+      booleanQuery: '+product* +(design designer*)',
+      phraseQuery: '"product design"',
+    });
+    // dev and design are whole words in the index: no "dev*" / "design*" prefix reaches Development, Device or Designated.
+    for (const query of ["dev", "developer", "design"]) {
+      const plan = buildTitleFulltext(query);
+      if (plan.mode !== "fulltext") throw new Error("expected a full-text plan");
+      expect(plan.booleanQuery, query).not.toMatch(/(?<![a-z])(dev|design)\*/);
+    }
   });
 
   it("falls back to LIKE when a typed word is a stopword the full-text index drops", () => {

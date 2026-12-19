@@ -1409,7 +1409,7 @@
       "tier": 2,
       "lane": "jobs-sources-fallback",
       "branch": "agent/queue/jobs-sources-fallback",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-609",
       "dependsOn": [],
       "owns": [
@@ -1457,7 +1457,7 @@
       "tier": 2,
       "lane": "jobs-sources-new-providers",
       "branch": "agent/queue/jobs-sources-new-providers",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-614",
       "dependsOn": [
         "JOBS-sources-fallback"
@@ -1570,7 +1570,7 @@
       "tier": 2,
       "lane": "jobs-cc-older-crawls",
       "branch": "agent/queue/jobs-cc-older-crawls",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-616",
       "dependsOn": [],
       "owns": [
@@ -1621,7 +1621,7 @@
       "tier": 2,
       "lane": "jobs-numbered-pages",
       "branch": "agent/queue/jobs-numbered-pages",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-612",
       "dependsOn": [
         "JOBS-newest-first"
@@ -3282,8 +3282,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-617",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-inbox-alerts",
       "title": "Inbox and alerts tell the truth: withdrawn requests leave 'Waiting on them', role-aware empty states, withdrawn requests resolve their alerts, menu shows only usable links",
@@ -20701,7 +20701,7 @@
       "lane": "d057-continuity-release",
       "branch": "agent/queue/d057-continuity-release",
       "status": "todo",
-      "syncedTo": "D-553",
+      "syncedTo": "D-620",
       "dependsOn": [
         "D-057-referrer-continuity.qa"
       ],
@@ -26601,6 +26601,28 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/ASK-evidence-signed-out.md",
+      "syncedTo": "D-626",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ASK-evidence-signed-out",
+      "title": "A signed-out seeker sees \"Loading your verified employers…\" forever on /ask and in the ask drawer: show an honest signed-out evidence line instead of the endless spinner",
+      "lane": "ask-evidence-signed-out",
+      "branch": "agent/queue/ask-evidence-signed-out",
+      "owns": [
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/components/ask/EvidenceChoices.tsx",
+        "client/src/components/ask/evidenceChoices.test.tsx",
+        "client/src/pages/ask.test.tsx",
+        "docs/plans/ASK-evidence-signed-out.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-626 CEO review (D-572/D-153/D-434): live signed-out /ask?jobUrl=https://job-boards.greenhouse.io/capco/jobs/400940 and the /explore/wipro ask drawer both show 'Verified past employer emails Loading your verified employers…' after 6 s and make no /api/seeker/verified-employers request. useAskComposer.tsx:386-391 enables the verifiedEmployers query only when isLoaded && isSignedIn && online; :1095-1096 maps isPending to 'loading', and a disabled query stays pending forever. Fix: a 'signed-out' evidence state in useAskComposer.tsx and an honest signed-out line in EvidenceChoices.tsx (sign-in link/button), keeping the AI-summary consent checkbox; red-first pins in evidenceChoices.test.tsx and ask.test.tsx. No server, route, API-shape, price, money, login, identity, privacy, legal, matching or ranking change; no new dependency, switch or env key."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-location-url.md",
       "syncedTo": "D-602",
       "status": "todo",
@@ -26770,6 +26792,204 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-617 owner request, Dec 19. Codex is preparing the dedicated implementation PR. Replace the two landing tabs with a single input, preserve the existing search and request destinations, and check localized desktop, phone and prerendered entry. No change to payments, sign-in, employer verification or referral submission."
+    },
+    {
+      "id": "FIRSTVISIT-email-steps-release",
+      "title": "Release step emails: flip FIRSTVISIT_EMAIL_STEPS_ENABLED=true after real-inbox proof of the Referred email, daily DM digest and review summary on the D-393 sandbox (D-060, D-516)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-dark-releases.md",
+      "tier": 1,
+      "lane": "firstvisit-email-steps-release",
+      "branch": "agent/queue/firstvisit-email-steps-release",
+      "status": "todo",
+      "syncedTo": "D-619",
+      "dependsOn": [
+        "FIRSTVISIT-seeker-email-steps",
+        "QA-test-inbox"
+      ],
+      "epic": "FIRSTVISIT-fixes",
+      "owns": [
+        "wrangler.jsonc",
+        "server/configContract.test.ts",
+        "server/firstVisitSeekerEmailSteps.test.ts",
+        "scripts/liveQaInbox.mjs",
+        "scripts/live-qa-inbox.mjs",
+        "scripts/liveQaInbox.test.ts",
+        ".github/workflows/live-qa.yml",
+        "docs/qa/firstvisit-seeker-email-steps.md",
+        "design/goal-ui/captures/firstvisit-email-steps/**",
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "AGENTS.md"
+      ],
+      "note": "D-619 CEO review (D-481, D-097, D-060, D-019(e), D-516): built behind default-off FIRSTVISIT_EMAIL_STEPS_ENABLED with no release row; the QA-test-inbox row finished before the build landed, so the D-516 Referred-mail proof is still owed. Prove on the D-393 sandbox with the switch on through the protected Testmail path (fail closed when owner secrets are missing; no bodies, links, emails or codes in logs or artifacts): the Referred seeker email arrives once with one direct /conversation/:id link and referral-only words (no credit or noun ask); a replay or other milestone sends nothing; dm-notification-digest sends at most one count-only digest per recipient per UTC day, skips read/closed rows, retries a provider failure and captures to Sentry; /email-review/:token shows only role, company, note and locked-file count before Accept/Decline (never seeker name or file names). 1280/390 redacted captures; focused suites and exact required CI on the head. Flip only FIRSTVISIT_EMAIL_STEPS_ENABLED=true in wrangler.jsonc vars (update the config pin to expect true; .env.example stays false, worker forward unchanged), verify live and record the 24 h Sentry watch (monitoring, D-497). Rollback: false. No date gate, money, price, legal, login or dependency change."
+    },
+    {
+      "id": "FIRSTVISIT-preference-routing-release",
+      "title": "Release preference-first routing: flip REFERRER_PREFERENCE_ROUTING_ENABLED=true after sandbox proof of match order, everyone fallback, blocked pairs and the poster’s 24 h first look (D-220)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-dark-releases.md",
+      "tier": 1,
+      "lane": "firstvisit-preference-routing-release",
+      "branch": "agent/queue/firstvisit-preference-routing-release",
+      "status": "todo",
+      "syncedTo": "D-619",
+      "dependsOn": [
+        "FIRSTVISIT-preference-routing"
+      ],
+      "epic": "FIRSTVISIT-fixes",
+      "owns": [
+        "wrangler.jsonc",
+        "server/configContract.test.ts",
+        "server/db.preferenceRouting.test.ts",
+        "docs/qa/firstvisit-preference-routing.md",
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "AGENTS.md"
+      ],
+      "note": "D-619 CEO review (D-481, D-097, D-220, D-196, D-219 (7)): built behind default-off REFERRER_PREFERENCE_ROUTING_ENABLED with no release row. Prove on a guarded MySQL/sandbox with the flag on: creation notifies only verified employees whose saved areas/levels match when any match; when none match it notifies everyone as before (no request becomes undeliverable); a blocked matching referrer is never notified and a reachable colleague receives it; the poster’s 24 h first look is unchanged (D-220); waiting-request hand-off delivers to a matching referrer before higher remaining capacity and falls back to capacity order with no match. No paid priority: D-196/D-219 (7) stays unimplemented and unsold with no price or plan change. Record time to first claim before and after; the 14-day review after the flip is monitoring only (D-497, no date gate). Exact required CI; flip only REFERRER_PREFERENCE_ROUTING_ENABLED=true in wrangler.jsonc vars (.env.example stays false; update the test pin), verify live and record the 24 h Sentry watch. Rollback: false. No money, price, legal, login or dependency change."
+    },
+    {
+      "id": "ADMIN-unmatched-domains-release",
+      "title": "Release the admin unmatched work-domain report: flip UNMATCHED_DOMAINS_ENABLED=true after admin QA on the D-393 sandbox (D-101)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-dark-releases.md",
+      "tier": 1,
+      "lane": "admin-unmatched-domains-release",
+      "branch": "agent/queue/admin-unmatched-domains-release",
+      "status": "todo",
+      "syncedTo": "D-619",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "wrangler.jsonc",
+        "server/companyDirectoryRoutes.ts",
+        "server/companyDirectoryRoutes.test.ts",
+        "docs/qa/unmatched-domains.md",
+        "design/goal-ui/captures/unmatched-domains/**",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "AGENTS.md"
+      ],
+      "note": "D-619 CEO review (D-481, D-101, D-097): built with the admin panel mounted in /admin/flow-health but UNMATCHED_DOMAINS_ENABLED is unset in wrangler.jsonc and no row turns it on. Prove on the D-393 sandbox as admin at 1280/390 with fictional data: GET /api/admin/companies/unmatched-domains lists a verified referrer on an unlisted domain once with only domain, verified-referrer count and first-verified date (no ids, names or emails); a suggested company is a reason to check, never proof; non-admin answers 401/403; switch off answers 404 and the panel renders nothing; attaching a domain to the suggested company maps it once and the row leaves the list on reload (duplicate 409, unknown company 404, write states honest). 1280/390 captures and exact required CI. Flip only UNMATCHED_DOMAINS_ENABLED=true in wrangler.jsonc vars (.env.example stays blank), verify live and record the 24 h Sentry watch (D-497). Rollback: false or removed. No date gate, money, price, legal, login or dependency change."
+    },
+    {
+      "id": "ADMIN-skippy-release",
+      "title": "Release read-only admin Skippy and its low-risk approval cards: flip SKIPPIE_ADMIN_ENABLED=true after D-393 sandbox proof (D-136, D-143, D-201, D-481)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-dark-releases.md",
+      "tier": 1,
+      "lane": "admin-skippy-release",
+      "branch": "agent/queue/admin-skippy-release",
+      "status": "todo",
+      "syncedTo": "D-619",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "wrangler.jsonc",
+        "server/configContract.test.ts",
+        "docs/qa/admin-skippy.md",
+        "design/goal-ui/captures/admin-skippy/**",
+        "docs/SKIPPY.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "AGENTS.md"
+      ],
+      "note": "D-619 CEO review (D-481, D-136, D-143, D-201, D-540): /admin/skippie is built and mounted but SKIPPIE_ADMIN_ENABLED is unset, so POST /api/admin/skippie/ask and card decisions answer 404 and no row finishes it. Prove on the D-393 sandbox as admin at 1280/390: read-only tools return real data (Sentry issues, money-check findings, deploy/health, job runs, parked payments); no tool outside the read list; text in tool output cannot trigger a tool; the daily cap is enforced; names and emails are hidden by default; an audit row per question and answer; low-risk card decisions are one-use, expire, refuse a non-admin and write an audit row; no money card or purchase (SKIPPIE_PURCHASE_ENABLED stays off). 1280/390 captures and exact required CI. Flip only SKIPPIE_ADMIN_ENABLED=true in wrangler.jsonc vars (worker forward unchanged; .env.example stays blank), verify live and record the 24 h Sentry watch (D-497). Rollback: false or removed. No date gate, money, price, legal, login or dependency change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-withdraw.md",
+      "syncedTo": "D-620",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-withdraw",
+      "title": "An agent acting for a seeker cannot withdraw their referral request: the grant API answers 404 for withdraw while it can send (D-443)",
+      "lane": "agent-act-withdraw",
+      "branch": "agent/queue/agent-act-withdraw",
+      "owns": [
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-withdraw.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-620 CEO review (D-434/D-443): live POST /api/agent/v1/requests/1/withdraw answers 404 Not found while GET /api/agent/v1/requests answers 401 This agent key is not valid; AGENT_SCOPES is lookup, draft and send; MCP_TOOLS has no withdraw tool; the person's own route is POST /api/company-referrals/:requestId/withdraw calling withdrawCompanyReferralRequest (server/db.ts:3748). Add POST /api/agent/v1/requests/:requestId/withdraw behind the existing switch and agentGuard, requiring the existing send scope (no new scope, column, migration or consent change) and calling the same withdrawCompanyReferralRequest(grant.userId, requestId) through a new withdrawRequest dep wired in server/seekerAgentDeps.ts. Answers 200 { requestId, status: withdrawn } on success and idempotent retry, 404 for another account's request, 409 with the store's own message and currentState when claimed or closed, 503 when unavailable, with one agent.withdraw audit event carrying only the request id (no MCP tool). Red-first server/seekerAgentRequests.test.ts; client/public/llms.txt lists the route and line 51 becomes truthful, pinned in scripts/llmsTxt.test.ts; live 401 readback and a signed-in sandbox withdraw with one refund before done. No schema, migration, switch, environment key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "ADMIN-waiting-demand-all",
+      "title": "Admin D-018 baseline \"Waiting demand by company\" drops every waiting request older than the 28-day window: count every pending unassigned request regardless of age (D-064, D-174)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-waiting-demand-all.md",
+      "tier": 2,
+      "lane": "admin-waiting-demand-all",
+      "branch": "agent/queue/admin-waiting-demand-all",
+      "status": "todo",
+      "syncedTo": "D-624",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-waiting-demand-all.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-624 CEO review (D-018, D-174, D-064, D-153, D-434, D-085): server/flowBaseline.ts:79-97 accumulates waitingByDomain after `if (!bucket) continue;` (line 86), so a pending unassigned request created before the 28-day window is skipped before it can count as waiting demand; buildFlowBaseline on a fixture with a 40-day-old pending unassigned request at old.example and a 2-day-old one at new.example returns demand only for new.example. The same waitingByDomain feeds coverage.waitingAsks (line 167) and demand (line 171), so both understate demand and oldestWaitingDays. The panel labels the table Waiting demand by company — Where seekers are waiting and for how long — choose a corridor from this, never from a guess (GoalFlowBaselinePanel.tsx:83-84) and D-064 makes it the founder corridor list; D-174 removed expiry so a waiting request stays open indefinitely; the test comment at server/flowBaseline.test.ts:65-67 says the Sep 18 pending ask still shows up in waiting demand but the code drops it. Move the waiting-demand block before the bucket continue so every pending unassigned request counts regardless of creation week; keep weekly buckets, uncovered, referredWithin7DaysPct, decision latency and every other metric windowed. Red-first server/flowBaseline.test.ts: 40-day-old pending unassigned request appears in demand with oldestWaitingDays 40 and in coverage.waitingAsks; a company with an old and a recent waiting ask counts both and reports the old age; out-of-window non-waiting asks stay out of weekly buckets and uncovered; existing tests stay green. No schema, migration, API shape, panel copy, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-places.md",
+      "syncedTo": "D-626",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-places",
+      "title": "Location filter still shows 96 non-place labels covering 1,790 jobs (Ontario, Canada (DNU), US > Arizona > Phoenix, UK: London, San Francisco (HQ), US: Select locations): normalize them in the shared parser (issue #1930)",
+      "lane": "jobs-1930-location-places",
+      "branch": "agent/queue/jobs-1930-location-places",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/JOBS-1930-location-places.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-626 CEO review (issue #1930, D-583, D-594, D-595): live GET /api/jobs/results (36,702 jobs) facets.locations has 2,193 labels, 96 of them non-place labels covering 1,790 jobs: Ontario, Canada (DNU) 666; US > Arizona > Phoenix 164; UK: London 120; San Francisco (HQ) 82; (North America) 57; South Korea > Hwaseong 43; Cardiff, London (UK) 32; US > Oregon > Hillsboro 28; US: Select locations 28; CAN: Vancouver (333 Seymour St) 25; Taiwan > Hsinchu 25; US > Texas >… 25; New York (NY) 23; Japan > Tokyo (Tama-shi) 22; AU: Melbourne: (260 Burwood Rd) 21; Bangalore (EcoWorld) 17; Netherlands > Almere 16. parseGreenhouseLocation keeps them as-is. Normalize: strip a leading country-code prefix (AU:, CAN:, UK:, US:, NZ:) before a place; strip a trailing parenthesised office/address/region qualifier ((HQ), (DNU), (260 Burwood Rd), (West Coast/PT), (US), (NY), (EcoWorld), (Tama-shi)) while keeping a parenthesised place qualifier that is the place itself (Germany (Berlin)); treat a > hierarchy as its place (US > Arizona > Phoenix -> Phoenix); drop labels that name no place (Select locations, All locations); keep every current fixture unchanged and the place matching/filters/API shape unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets before issue #1930 closes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-reconfirm-clarify.md",
+      "syncedTo": "D-627",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-reconfirm-clarify",
+      "title": "An agent acting for a seeker cannot confirm a waiting request over 30 days or read and answer the pre-accept clarification question: both 404 on the grant API (D-443)",
+      "lane": "agent-act-reconfirm-clarify",
+      "branch": "agent/queue/agent-act-reconfirm-clarify",
+      "owns": [
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-reconfirm-clarify.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-627 CEO review (D-443, D-434, D-200): live POST /api/agent/v1/requests/1/reconfirm, GET /api/agent/v1/requests/1/pre-accept-question and POST /api/agent/v1/requests/1/pre-accept-question/reply answer 404 Not found while GET /api/agent/v1/requests answers 401 This agent key is not valid; shared/seekerAgents.ts:23 AGENT_SCOPES is lookup, draft, send; AgentRequestView (138-152) and requestView (server/seekerAgentRoutes.ts:151) drop awaitingReconfirm which listJobSeekerCompanyReferrals already sets (server/db.ts:4071-4078); ASK_RECONFIRM_ENABLED (shared/askReconfirm.ts:4) and PRE_ACCEPT_QUESTION_ENABLED (shared/preAcceptQuestion.ts:7) are live. Add behind the existing switch and agentGuard: POST /api/agent/v1/requests/:requestId/reconfirm calling reconfirmWaitingAsk (server/db.ts:4166) through a new reconfirmRequest dep; GET /api/agent/v1/requests/:requestId/pre-accept-question calling readPreAcceptQuestion (server/preAcceptQuestionStore.ts:258) for the grant owner; POST /api/agent/v1/requests/:requestId/pre-accept-question/reply parsing preAcceptQuestionReplySchema and calling replyPreAcceptQuestion (store reply, 376). The two writes require the existing send scope (no new scope, column, migration or consent change); invalid body answers closed invalid_input 400; refusals carry the stores own closed codes and next steps (404/409/503); clarification routes answer 404 not_available_yet when PRE_ACCEPT_QUESTION_ENABLED is false; replies are idempotent on the same key and text; audit events name only the request id and never question or reply text. Add awaitingReconfirm boolean to AgentRequestView/requestView; wire the three deps in createSeekerAgentSourceDeps (server/seekerAgentDeps.ts:199; server/_core/index.ts already spreads it); update client/public/llms.txt lines 51 and 67 and pin in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool (the agent never asks a question; that is the referrer action and needs the referrer work-email session). Owns shared/seekerAgents.ts, server/seekerAgentRoutes.ts, server/seekerAgentDeps.ts, server/seekerAgentRequests.test.ts, client/public/llms.txt, scripts/llmsTxt.test.ts, the packet and docs/plans/assignments.json. No schema, migration, switch, environment key, dependency, price, money, refund, login, identity, privacy or legal-text change."
     }
   ]
 }

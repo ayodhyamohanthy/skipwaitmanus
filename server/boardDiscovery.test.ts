@@ -5,7 +5,8 @@ import {
   commonCrawlPageCountSchema, latestCommonCrawlCollection, parseCommonCrawlBoardPage,
   commonCrawlRawBlockUrl, commonCrawlRawBlocksForScope, commonCrawlRawClusterIndexUrl,
   commonCrawlRawScopePrefixes, createCommonCrawlRawIndexCache, parseCommonCrawlClusterIndex,
-  parseCommonCrawlRawBlock,
+  parseCommonCrawlRawBlock, commonCrawlWalkCollections, nextCommonCrawlWalkCollection,
+  commonCrawlWalkYieldStopped,
 } from "./boardDiscovery";
 
 const descriptor = (id = "CC-MAIN-2026-48") => ({
@@ -119,6 +120,77 @@ describe("Common Crawl collection boundary", () => {
     expect(latestCommonCrawlCollection([{ ...descriptor(), "cdx-api": endpoint }]).ok).toBe(false);
     expect(commonCrawlIndexUrl({ ...collection, endpoint }, hostScope, null))
       .toEqual({ ok: false, code: "invalid_collection" });
+  });
+});
+
+describe("Common Crawl older-collection walk (D-616)", () => {
+  const walkCollections = (payload: unknown) => {
+    const result = commonCrawlWalkCollections(payload);
+    if (!result.ok) throw new Error(result.code);
+    return result.collections;
+  };
+  const walkIds = (payload: unknown) => walkCollections(payload).map(collection => collection.id);
+
+  it("orders collections newest first by ordinal and skips legacy and pre-2023 ids", () => {
+    expect(walkIds([descriptor("CC-MAIN-2023-06"), descriptor("CC-MAIN-2026-48"), descriptor("CC-MAIN-2026-09"),
+      descriptor("CC-MAIN-2024-51"), descriptor("CC-MAIN-2022-51"), ...archives])).toEqual([
+      "CC-MAIN-2026-48", "CC-MAIN-2026-09", "CC-MAIN-2024-51", "CC-MAIN-2023-06",
+    ]);
+    // The ordinal is the year and week, so 2026-01 is newer than 2025-53.
+    expect(walkIds([descriptor("CC-MAIN-2025-53"), descriptor("CC-MAIN-2026-01")])).toEqual(["CC-MAIN-2026-01", "CC-MAIN-2025-53"]);
+    // Exact duplicates collapse; conflicting optional metadata fails the whole list.
+    expect(walkIds([descriptor(), descriptor()])).toEqual([descriptor().id]);
+    expect(commonCrawlWalkCollections([descriptor(), { ...descriptor(), name: "Contradiction" }]))
+      .toEqual({ ok: false, code: "conflicting_collections" });
+    // Nothing from 2023 on: only archives and older weekly crawls.
+    expect(commonCrawlWalkCollections(archives)).toEqual({ ok: false, code: "no_collections" });
+    expect(commonCrawlWalkCollections([descriptor("CC-MAIN-2022-51")])).toEqual({ ok: false, code: "no_collections" });
+    // Whatever is wrong with the payload still fails it whole, exactly as the latest pick does.
+    expect(commonCrawlWalkCollections([descriptor(), descriptor("CC-MAIN-2013")])).toEqual({ ok: false, code: "invalid_collections" });
+    expect(commonCrawlWalkCollections([descriptor(), { ...descriptor(), extra: true }])).toEqual({ ok: false, code: "invalid_collections" });
+    expect(commonCrawlWalkCollections(Array.from({ length: 513 }, () => descriptor("CC-MAIN-2026-48"))))
+      .toEqual({ ok: false, code: "invalid_collections" });
+    expect(commonCrawlWalkCollections([])).toEqual({ ok: false, code: "no_collections" });
+    expect(commonCrawlWalkCollections(null)).toEqual({ ok: false, code: "invalid_collections" });
+  });
+
+  it("walks newest, then older by ordinal; a newer crawl pre-empts and legacy ids are never chosen", () => {
+    const payload = [descriptor("CC-MAIN-2023-06"), descriptor("CC-MAIN-2026-48"),
+      descriptor("CC-MAIN-2026-09"), descriptor("CC-MAIN-2024-51")];
+    const ordered = walkCollections(payload);
+    const nextId = (walked: readonly number[], list = ordered) => {
+      const next = nextCommonCrawlWalkCollection(list, walked);
+      if (!next.ok) throw new Error(next.code);
+      return next.collection === null ? null : next.collection.id;
+    };
+    expect(nextId([])).toBe("CC-MAIN-2026-48");
+    expect(nextId([202648])).toBe("CC-MAIN-2026-09");
+    expect(nextId([202648, 202609])).toBe("CC-MAIN-2024-51");
+    expect(nextId([202648, 202609, 202451])).toBe("CC-MAIN-2023-06");
+    expect(nextId([202648, 202609, 202451, 202306])).toBeNull();
+    // A newer crawl in collinfo pre-empts the walk, then the walk resumes below the floor it reached.
+    const preempted = walkCollections([...payload, descriptor("CC-MAIN-2026-52")]);
+    expect(nextId([202648, 202609], preempted)).toBe("CC-MAIN-2026-52");
+    expect(nextId([202652, 202648, 202609], preempted)).toBe("CC-MAIN-2024-51");
+    // Any collection newer than the newest one walked pre-empts, not only the leader of the list.
+    expect(nextId([202609], ordered)).toBe("CC-MAIN-2026-48");
+    for (const bad of [[-1], [202648, Number.MAX_SAFE_INTEGER], [1.5], ["202648"], null, {}]) {
+      expect(nextCommonCrawlWalkCollection(ordered, bad)).toEqual({ ok: false, code: "invalid_input" });
+    }
+    const old = [{ id: "CC-MAIN-2022-51", endpoint: "https://index.commoncrawl.org/CC-MAIN-2022-51-index" }];
+    expect(nextCommonCrawlWalkCollection(old, [202648])).toEqual({ ok: false, code: "invalid_input" });
+    expect(nextCommonCrawlWalkCollection(ordered, [])).toEqual({ ok: true, collection: ordered[0] });
+  });
+
+  it("stops a collection whose proven boards are under 1 % after its first 500 candidates", () => {
+    expect(commonCrawlWalkYieldStopped(499, 0)).toBe(false);
+    expect(commonCrawlWalkYieldStopped(500, 0)).toBe(true);
+    expect(commonCrawlWalkYieldStopped(500, 4)).toBe(true);
+    expect(commonCrawlWalkYieldStopped(500, 5)).toBe(false);
+    expect(commonCrawlWalkYieldStopped(1000, 9)).toBe(true);
+    expect(commonCrawlWalkYieldStopped(1000, 10)).toBe(false);
+    expect(commonCrawlWalkYieldStopped(600, 6)).toBe(false);
+    expect(commonCrawlWalkYieldStopped(5, 5)).toBe(false);
   });
 });
 
@@ -581,5 +653,189 @@ describe("board discovery raw-index fallback (D-608)", () => {
     expect(failed).toMatchObject({ status: "failed", code: "http_429", backoffUntil: "2026-12-13T12:00:00.000Z" });
     expect(calls).toEqual([expect.stringContaining("page=0"), clusterUrl]);
     expect(h.fixture.rows(boardDiscoveryCursors)[0]).toMatchObject({ nextPage: BigInt(0), state: "source_unavailable" });
+  });
+});
+
+describe("board discovery older-collection walk through the harvester (D-616)", () => {
+  const scopeA = { host: "jobs.personio.de", matchType: "domain" } as const;
+  const scopeB = { host: "jobs.lever.co", matchType: "host" } as const;
+  const keyOf = (scope: typeof scopeA | typeof scopeB): string => `${scope.matchType}:${scope.host}`;
+  const fixture = (id: string) => ({
+    id, name: "Fixture index", timegate: `https://index.commoncrawl.org/${id}/`,
+    "cdx-api": `https://index.commoncrawl.org/${id}-index`, from: "2026-11-20T00:00:00", to: "2026-11-30T23:59:59",
+  });
+  const cursorSeed = (scope: typeof scopeA | typeof scopeB, over: Record<string, unknown> = {}) => ({
+    source: "common_crawl", month: "2026-12", scope: keyOf(scope), collectionId: null, collectionEndpoint: null,
+    totalPages: null, nextPage: BigInt(0), dataDispatches: 0, retryCount: 0, version: BigInt(0), state: "pending", ...over,
+  });
+  const walkSeed = (collectionId: string, over: Record<string, unknown> = {}) => ({
+    source: "common_crawl", month: "2026-12", scope: `collection:${collectionId}`, collectionId,
+    collectionEndpoint: over.collectionEndpoint ?? "0-0", totalPages: BigInt(Number(over.candidates ?? 0)),
+    nextPage: BigInt(Number(over.provenBoards ?? 0)), version: BigInt(Number(over.admissions ?? 0)),
+    dataDispatches: 0, retryCount: 0, state: "reading", ...over,
+  });
+  const harness = (options: {
+    collections: () => unknown;
+    scopes?: readonly (typeof scopeA | typeof scopeB)[];
+    requestsUsed?: number;
+    cursors?: readonly unknown[];
+    walk?: readonly unknown[];
+    extra?: readonly (readonly [unknown, readonly unknown[]])[];
+  }) => {
+    const scopes = options.scopes ?? [scopeA, scopeB];
+    const spent = options.requestsUsed ?? 0;
+    const fixtureRows = createInMemoryDrizzle([
+      [boardDiscoverySources, [{ source: "common_crawl", leaseOwner: null, leaseUntil: null, fence: BigInt(spent), nextDispatchAt: HARVEST_NOW, backoffUntil: null, requestSequence: BigInt(spent), inflightMonth: null, inflightScope: null, inflightPage: null, inflightKind: null, lastError: null }]],
+      [boardDiscoveryMonths, [{ source: "common_crawl", month: "2026-12", requestsUsed: options.requestsUsed ?? 0 }]],
+      [boardDiscoveryCursors, [...(options.cursors ?? scopes.map(scope => cursorSeed(scope))), ...(options.walk ?? [])]],
+      ...((options.extra ?? []) as readonly (readonly [unknown, readonly unknown[]])[]),
+    ] as never);
+    let at = HARVEST_NOW.getTime();
+    const requests: string[] = [];
+    const store = createBoardDiscoveryStore({
+      database: async () => fixtureRows.db as unknown as BoardDiscoveryDatabase, clock: () => new Date(at), enabled: () => true, scopes,
+    });
+    const transport = async (url: string) => {
+      requests.push(url);
+      if (url === COMMON_CRAWL_COLLECTION_LIST_URL) return { ok: true as const, status: 200, text: JSON.stringify(options.collections()) };
+      if (url.includes("showNumPages=true")) return { ok: true as const, status: 200, text: JSON.stringify({ pages: 1, blocks: 1, pageSize: 1 }) };
+      const parsed = new URL(url);
+      const id = /CC-MAIN-[0-9]{4}-[0-9]{2}/.exec(url)?.[0] ?? "";
+      const ordinal = id.slice(8, 12) + id.slice(13);
+      const host = parsed.searchParams.get("url") ?? "";
+      return { ok: true as const, status: 200,
+        text: `${JSON.stringify({ url: host === "jobs.lever.co" ? `https://jobs.lever.co/acme${ordinal}/jobs/1` : `https://acme${ordinal}.jobs.personio.de/jobs/1` })}\n` };
+    };
+    return {
+      fixture: fixtureRows, requests,
+      step: (scope: typeof scopeA | typeof scopeB) => harvestBoardDiscoveryStep({
+        store, transport, source: "common_crawl", month: "2026-12", scope, owner: HARVEST_OWNER, now: () => new Date(at),
+      }),
+      advance: (ms = 10_000) => { at += ms; },
+      walk: (collectionId: string) => fixtureRows.rows(boardDiscoveryCursors).find(row => row.scope === `collection:${collectionId}`),
+      cursor: (scope: typeof scopeA | typeof scopeB) => fixtureRows.rows(boardDiscoveryCursors).find(row => row.scope === keyOf(scope)),
+      listRequests: () => requests.filter(url => url === COMMON_CRAWL_COLLECTION_LIST_URL).length,
+    };
+  };
+  /** Finish the collection the scope is pinned to: count, then its single page. */
+  const finish = async (h: ReturnType<typeof harness>, scope: typeof scopeA | typeof scopeB) => {
+    h.advance();
+    expect(await h.step(scope)).toEqual({ status: "step", kind: "count", committed: true, next: "page" });
+    h.advance();
+    expect(await h.step(scope)).toEqual({ status: "step", kind: "page", committed: true, next: "complete" });
+    h.advance();
+  };
+
+  it("walks the newest collection, waits for every scope, then opens the next older one from 2023", async () => {
+    const h = harness({ collections: () => ["CC-MAIN-2026-47", "CC-MAIN-2026-46", "CC-MAIN-2023-51", "CC-MAIN-2022-51", "CC-MAIN-2012"].map(fixture) });
+    // Scope A reads the newest collection: metadata, count, page.
+    expect(await h.step(scopeA)).toEqual({ status: "step", kind: "metadata", committed: true, next: "count" });
+    await finish(h, scopeA);
+    expect(h.walk("CC-MAIN-2026-47")).toMatchObject({ state: "reading", totalPages: BigInt(1), nextPage: BigInt(0) });
+    // Scope B has not finished it: scope A waits without a request.
+    expect(await h.step(scopeA)).toEqual({ status: "complete" });
+    expect(await h.step(scopeA)).toEqual({ status: "complete" });
+    expect(h.requests).toHaveLength(3);
+    expect(h.walk("CC-MAIN-2026-46")).toBeUndefined();
+    // Scope B joins the open collection, then finishes it; only then does the walk open the next older one.
+    h.advance();
+    expect(await h.step(scopeB)).toEqual({ status: "step", kind: "metadata", committed: true, next: "count" });
+    await finish(h, scopeB);
+    expect(await h.step(scopeB)).toEqual({ status: "step", kind: "metadata", committed: true, next: "count" });
+    expect(h.walk("CC-MAIN-2026-47")).toMatchObject({ state: "complete" });
+    expect(h.walk("CC-MAIN-2026-46")).toMatchObject({ state: "reading", collectionId: "CC-MAIN-2026-46" });
+    expect(h.cursor(scopeB)).toMatchObject({ collectionId: "CC-MAIN-2026-46", state: "pending" });
+    // Scope B finishes 46, then waits for scope A, which joins 46 without reading collinfo again.
+    await finish(h, scopeB);
+    expect(await h.step(scopeB)).toEqual({ status: "complete" });
+    expect(h.walk("CC-MAIN-2026-46")).toMatchObject({ state: "reading" });
+    const lists = h.listRequests();
+    h.advance();
+    expect(await h.step(scopeA)).toEqual({ status: "step", kind: "count", committed: true, next: "page" });
+    expect(h.listRequests()).toBe(lists);
+    expect(h.cursor(scopeA)).toMatchObject({ collectionId: "CC-MAIN-2026-46" });
+    h.advance();
+    expect(await h.step(scopeA)).toEqual({ status: "step", kind: "page", committed: true, next: "complete" });
+    h.advance();
+    // Both scopes finished 46: the walk opens 2023-51, never the 2022 or legacy crawl.
+    expect(await h.step(scopeA)).toEqual({ status: "step", kind: "metadata", committed: true, next: "count" });
+    expect(h.walk("CC-MAIN-2026-46")).toMatchObject({ state: "complete" });
+    expect(h.walk("CC-MAIN-2023-51")).toMatchObject({ state: "reading" });
+    expect(h.walk("CC-MAIN-2022-51")).toBeUndefined();
+    await finish(h, scopeA);
+    expect(await h.step(scopeB)).toEqual({ status: "step", kind: "count", committed: true, next: "page" });
+    h.advance();
+    expect(await h.step(scopeB)).toEqual({ status: "step", kind: "page", committed: true, next: "complete" });
+    h.advance();
+    // Nothing older is left from 2023: the walk records the month finished and asks nothing more.
+    expect(await h.step(scopeB)).toEqual({ status: "step", kind: "metadata", committed: true, next: "complete" });
+    expect(h.walk("CC-MAIN-2023-51")).toMatchObject({ state: "complete", dataDispatches: 1 });
+    const spent = h.requests.length;
+    expect(await h.step(scopeA)).toEqual({ status: "complete" });
+    expect(await h.step(scopeB)).toEqual({ status: "complete" });
+    expect(h.requests).toHaveLength(spent);
+    // Every request of every collection came out of the same month's budget.
+    expect(h.fixture.rows(boardDiscoveryMonths)[0]).toMatchObject({ requestsUsed: spent });
+    expect(spent).toBeLessThanOrEqual(100);
+  });
+
+  it("pre-empts the walk when a newer crawl appears in collinfo and resumes below the floor it reached", async () => {
+    let published = ["CC-MAIN-2026-47", "CC-MAIN-2026-46", "CC-MAIN-2023-51"];
+    const h = harness({ collections: () => published.map(fixture), scopes: [scopeA] });
+    // Scope A walks 47 and then 46 before the new crawl is published.
+    expect(await h.step(scopeA)).toEqual({ status: "step", kind: "metadata", committed: true, next: "count" });
+    await finish(h, scopeA);
+    expect(await h.step(scopeA)).toEqual({ status: "step", kind: "metadata", committed: true, next: "count" });
+    await finish(h, scopeA);
+    expect(h.walk("CC-MAIN-2026-46")).toMatchObject({ state: "reading" });
+    // A newer crawl appears: the next metadata step pre-empts the walk to it.
+    published = ["CC-MAIN-2026-48", ...published];
+    expect(await h.step(scopeA)).toEqual({ status: "step", kind: "metadata", committed: true, next: "count" });
+    expect(h.walk("CC-MAIN-2026-46")).toMatchObject({ state: "complete" });
+    expect(h.walk("CC-MAIN-2026-48")).toMatchObject({ state: "reading" });
+    await finish(h, scopeA);
+    // Once the newer crawl is finished, the walk resumes below the floor it had reached (46), not at 47.
+    expect(await h.step(scopeA)).toEqual({ status: "step", kind: "metadata", committed: true, next: "count" });
+    expect(h.walk("CC-MAIN-2026-48")).toMatchObject({ state: "complete" });
+    expect(h.walk("CC-MAIN-2023-51")).toMatchObject({ state: "reading" });
+  });
+
+  it("skips the rest of a collection whose proven boards are under 1 % after 500 candidates", async () => {
+    const prior = {
+      id: 1, source: "common_crawl", provider: "personio", token: "prior",
+      boardUrl: "https://prior.jobs.personio.de", firstSeen: new Date(HARVEST_NOW.getTime() - 1000), outcome: "proven",
+    };
+    const h = harness({
+      collections: () => ["CC-MAIN-2026-47", "CC-MAIN-2026-46"].map(fixture), scopes: [scopeA],
+      cursors: [cursorSeed(scopeA, { collectionId: "CC-MAIN-2026-47", collectionEndpoint: "https://index.commoncrawl.org/CC-MAIN-2026-47-index",
+        totalPages: BigInt(2), nextPage: BigInt(0), dataDispatches: 0, retryCount: 0, version: BigInt(4), state: "reading" })],
+      walk: [walkSeed("CC-MAIN-2026-47", { collectionEndpoint: "1-1", candidates: 499, provenBoards: 1 })],
+      extra: [[boardDiscoveryCandidates, [prior]]],
+    });
+    // Its next page reaches 500 candidates with one proven: the walk caps the rest of the collection.
+    expect(await h.step(scopeA)).toEqual({ status: "step", kind: "page", committed: true, next: "page" });
+    expect(h.walk("CC-MAIN-2026-47")).toMatchObject({ totalPages: BigInt(500), nextPage: BigInt(1), state: "capped", collectionEndpoint: "1-2" });
+    expect(h.requests.filter(url => url.includes("page=0"))).toHaveLength(1);
+    // The remaining page is never read: the scope ends capped and the walk opens the next older collection.
+    h.advance();
+    expect(await h.step(scopeA)).toEqual({ status: "step", kind: "metadata", committed: true, next: "count" });
+    expect(h.requests.filter(url => url.includes("CC-MAIN-2026-47-index") && url.includes("page=1"))).toEqual([]);
+    expect(h.walk("CC-MAIN-2026-47")).toMatchObject({ state: "capped", totalPages: BigInt(500), nextPage: BigInt(1) });
+    expect(h.walk("CC-MAIN-2026-46")).toMatchObject({ state: "reading" });
+    expect(h.cursor(scopeA)).toMatchObject({ collectionId: "CC-MAIN-2026-46", state: "pending" });
+  });
+
+  it("holds the month's request budget across collections and stops at the cap before the older one starts", async () => {
+    const h = harness({ collections: () => ["CC-MAIN-2026-47", "CC-MAIN-2026-46"].map(fixture), scopes: [scopeA], requestsUsed: 97 });
+    expect(await h.step(scopeA)).toEqual({ status: "step", kind: "metadata", committed: true, next: "count" });
+    await finish(h, scopeA);
+    expect(h.fixture.rows(boardDiscoveryMonths)[0]).toMatchObject({ requestsUsed: 100 });
+    // The newest collection spent the last three requests: the older one never starts this month.
+    expect(await h.step(scopeA)).toEqual({ status: "capped", limit: "monthly_requests" });
+    expect(h.requests).toHaveLength(3);
+    expect(h.walk("CC-MAIN-2026-47")).toMatchObject({ state: "complete" });
+    expect(h.walk("CC-MAIN-2026-46")).toBeUndefined();
+    expect(h.cursor(scopeA)).toMatchObject({ state: "capped", totalPages: null });
+    expect(h.fixture.rows(boardDiscoveryMonths)[0]).toMatchObject({ requestsUsed: 100 });
   });
 });
