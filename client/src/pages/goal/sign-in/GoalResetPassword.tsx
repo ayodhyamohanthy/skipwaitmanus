@@ -1,7 +1,6 @@
-// Goal /reset-password (D-048-p3-signin, packet section 6 step 4). The same
-// three server routes as the kit page: GET /api/auth/password/reset/verify to
-// check the link, POST /api/auth/password/reset/confirm to finish, and the
-// server's three password rules. The token is read once from the address bar,
+// Goal /reset-password (D-048-p3-signin, packet section 6 step 4).
+// A token opens the form; POST /api/auth/password/reset/confirm validates it
+// and applies the server's rules. The token is read once from the address bar,
 // kept in memory and never rendered, logged or put in a link (section 4 rule
 // 10). The done panel says only what the server did: the confirm route signs
 // other sessions out and grants none, so this page never says "You're signed
