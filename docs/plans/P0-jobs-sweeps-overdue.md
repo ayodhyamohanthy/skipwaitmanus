@@ -42,6 +42,10 @@ Measured 2026-12-19 14:03 UTC:
 - Recent changes in the window: `e71f3a09f` (10:13 UTC, JOBS-india-readable-boards, commit `ca3f6c1b1`)
   changed `server/jobsIndexSweep.ts` (lane throttle snapshot) and `server/jobsIndexSeedBoards.ts` (three
   Indian boards first); `8e6aab03b` (12:54 UTC, GROUP-api) added three `group-plan-*` jobs to the tick.
+- The owner's 19 Dec request (D-749, JOBS-india-readable-boards) moved three Indian recorded boards
+  (Fam, Athena Education, Playpower Labs) to the front of the recorded lane; while `jobs-index-sweep` is
+  overdue they cannot be admitted — live `GET /api/search?q=Athena%20Education` and `?q=Playpower` list the
+  companies with 0 jobs.
 
 ## What to build (`owns`)
 
