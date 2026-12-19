@@ -28715,7 +28715,7 @@
       "tier": 2,
       "lane": "search-split-query-handoff",
       "branch": "agent/queue/search-split-query-handoff",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-759",
       "dependsOn": [],
       "owns": [

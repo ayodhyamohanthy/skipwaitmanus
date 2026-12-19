@@ -88,3 +88,7 @@ Owns: `shared/search.ts`, `server/search.ts`, `server/search.test.ts`,
   pass; 1280/390 captures in `design/goal-ui/captures/search-split-query-handoff/`.
 - No schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy
   or legal-text change.
+
+## Status
+
+- SEARCH-split-query-handoff: done — 9ced434cf — DeepSeek V4.1 Flash 1214 · 39d5 — 2026-12-19 — branch agent/queue/search-split-query-handoff. `locationResult.query` now carries the words the server actually searched when it split an inline place; `universalSearch.ts` exposes `rankedQuery`, and `UniversalSearchResults` uses the split words and place for `SearchJobsPaged`, the "See all jobs" link and the alert offer (no split keeps today's values). Red-first tests in `server/search.test.ts`, `universalSearch.test.tsx`, `SearchJobsPaged.test.tsx`; focused 3 files / 193 tests and related 6 files / 177 tests pass; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; full vitest 25,433 passed / 6 failed (3 known macOS script flakes `branchHygiene`/`syncClone`/`syncTidy`; 3 parallel flakes that pass 85/85, 64/64 and 64/64 alone); captures `explore-split-1280/390.png` and `jobs-split-1280/390.png` (0 overflow, 0 page errors, See all jobs href `/jobs?q=Engineer&location=Bengaluru`, count `334 in Bengaluru · 11,706 across all locations`). Live readback pending the merge and deploys.
