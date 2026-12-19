@@ -168,6 +168,20 @@ describe("crawlable landing and public snapshots", () => {
     }
   });
 
+  // AGENT-copy-auto-send-snapshot (D-711, D-153): the no-JS /developers snapshot matches the live page:
+  // approval by default with opt-in auto-send inside a grant's limits, and the full grant REST surface.
+  it("keeps the /developers snapshot truthful about auto-send and the grant REST surface", () => {
+    const developers = publicSnapshots().find(snapshot => snapshot.route === "/developers")!;
+    expect(developers.markup).toContain("draft, send, withdraw, record progress, confirm the referral email, manage job alerts and answer your interested-in-you inbox");
+    expect(developers.markup).toMatch(/auto-send/i);
+    expect(developers.markup).toMatch(/within (a|that|its) grant's limits/i);
+    expect(developers.markup).not.toContain("You approve every send.");
+    expect(developers.markup).not.toContain("Every ask it drafts waits for your approval.");
+    expect(developers.markup).not.toContain("You approve every ask before it is sent");
+    expect(developers.markup).not.toContain("each referral is sent only after you approve it");
+    expect(developers.markup).not.toContain("drafts referral requests and tracks replies");
+  });
+
   // HELP-plan-carryover-truth (D-443): an agent reading /help without JavaScript reads every answer,
   // not only the first. The first stays open and unchanged (the page's largest paint); the rest sit
   // in closed <details>, as the page's own accordion shows them, so the first paint does not grow.
