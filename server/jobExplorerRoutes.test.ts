@@ -149,6 +149,14 @@ describe("GET /api/jobs/results", () => {
     expect(results).toHaveBeenCalledExactlyOnceWith({ q: "Engineer", offset: 0 });
   });
 
+  it("JOBS-company-careers-query (D-771): passes a company-plus-careers query through unchanged and keeps the strict response", async () => {
+    const test = resultsApp();
+    const response = await request(test.app).get("/api/jobs/results?q=stripe%20careers");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(resultsBody);
+    expect(test.results).toHaveBeenCalledExactlyOnceWith({ q: "stripe careers", offset: 0 });
+  });
+
   it("wires and reads the production store with the released source switch", async () => {
     const results = vi.fn(async () => resultsBody);
     const factory = vi.spyOn(storeModule, "createJobExplorerStore").mockReturnValue({ results });
@@ -433,5 +441,25 @@ describe("GET /api/jobs/:id failure", () => {
     const response = await request(app).get("/api/jobs/458235");
     expect(response.status).toBe(503);
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ route: "/api/jobs/:id", failure: "unavailable", jobId: 458235 }));
+  });
+});
+
+describe("D-770 inline place split", () => {
+  it("accepts locDefault=1 and returns the additive split fields", async () => {
+    const splitBody = { ...resultsBody, splitQuery: "Engineer", splitLocation: "Bengaluru" };
+    const results = vi.fn(async () => splitBody);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "Engineer in Bengaluru", location: "India", locDefault: "1" });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "Engineer in Bengaluru", location: "India", locDefault: "1", offset: 0 });
+    expect(response.body.splitQuery).toBe("Engineer");
+    expect(response.body.splitLocation).toBe("Bengaluru");
+  });
+
+  it("rejects an invalid locDefault without reads", async () => {
+    const test = resultsApp();
+    const response = await request(test.app).get("/api/jobs/results?locDefault=true");
+    expect(response.status).toBe(400);
+    expect(test.results).not.toHaveBeenCalled();
   });
 });

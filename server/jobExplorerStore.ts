@@ -8,17 +8,19 @@ import {
   jobsResultsSalaryPeriodSchema, splitLeadingRemoteQuery,
   type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
-import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords } from "../shared/jobTitleTerms";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
 import { JOB_CATALOG_MAX_LOCATIONS } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
 import { buildTitleFulltext } from "./jobTitleFulltext";
+import { normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
 import { computePresentCompanyIds } from "./companyDirectory";
-import { normalizeCompanyName } from "./companySearch";
 import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
+import { splitTrailingLocation } from "./locationSearch";
+import { foldLocation } from "../shared/jobLocation";
 
 export class JobExplorerUnavailableError extends Error {
   constructor() { super("Job search is unavailable right now"); this.name = "JobExplorerUnavailableError"; }
@@ -69,7 +71,7 @@ export const JOB_EXPLORER_SNAPSHOT_CONFIG = {
 export const JOB_EXPLORER_FACET_CACHE_TTL_MS = 60_000;
 export const JOB_EXPLORER_FACET_CACHE_MAX = 500;
 
-type CachedFacets = { at: number; total: number; locationTotal?: number; updatedAt?: string; facets: JobsResultsFacets; locationFilter: SQL | undefined; locationFirstFilter?: SQL; presentIds?: ReadonlySet<number> };
+type CachedFacets = { at: number; total: number; locationTotal?: number; updatedAt?: string; facets: JobsResultsFacets; locationFilter: SQL | undefined; locationFirstFilter?: SQL; presentIds?: ReadonlySet<number>; resolvedQ: string };
 
 /** Cache key: every filter that changes the aggregates, with the company set order-normalized. */
 function facetCacheKey(query: JobsResultsQuery): string {
@@ -120,7 +122,8 @@ function companyNameSearchSql(rawQuery: string): SQL | undefined {
     return sql`LOWER(c.name) LIKE ${likeSearchPattern(normalized).slice(1)}`;
   }
   // Mixed query ("stripe frontend engineer"): the non-role words may be the company's own name.
-  const companyWords = normalizeTitleText(trimmed).split(" ").filter(word => word && !JOB_TITLE_VOCABULARY.has(word));
+  // SEARCH-tech-skill-queries (D-775): a skill word ("C++", ".NET") is a title word, never a company word.
+  const companyWords = tokenizeJobTitleWords(trimmed).filter(word => word && !JOB_TITLE_VOCABULARY.has(word));
   if (companyWords.length === 0) return undefined;
   return sql.join(companyWords.map(word => sql`LOWER(c.name) LIKE ${`%${likeSearchPattern(word).slice(1, -1)}%`}`), sql` AND `);
 }
@@ -141,10 +144,13 @@ function mixedTitleTermsSql(rawQuery: string, title: SQL, companyName: SQL): SQL
 function titleExpandedGroupsSql(rawQuery: string): SQL | undefined {
   if (/[%_'\\;]/.test(rawQuery) || /--/.test(rawQuery)) return undefined;
   const groups = buildJobTitleTermGroups(rawQuery);
-  const needsExpansion = groups.length > 1 || (groups.length === 1 && (groups[0]!.length > 1 || groups[0]![0] !== rawQuery.trim().toLowerCase()));
+  const needsExpansion = queryHasTechnicalSkill(rawQuery) || groups.length > 1 || (groups.length === 1 && (groups[0]!.length > 1 || groups[0]![0] !== rawQuery.trim().toLowerCase()));
   if (!needsExpansion) return undefined;
+  // SEARCH-tech-skill-queries (D-775): a technical skill expands to its reviewed raw spellings (bounded,
+  // title-only LIKE through likeSearchPattern); every other term is its own pattern as before.
+  const spellingsOf = (group: readonly string[]) => Array.from(new Set(group.flatMap(term => [...technicalSkillLikeSpellings(term)])));
   const renderGroups = (gList: string[][]) => sql`(${sql.join(
-    gList.map(group => sql`(${sql.join(group.map(term => sql`j.title LIKE ${likeSearchPattern(term)}`), sql` OR `)})`),
+    gList.map(group => sql`(${sql.join(spellingsOf(group).map(term => sql`j.title LIKE ${likeSearchPattern(term)}`), sql` OR `)})`),
     sql` AND `,
   )})`;
   const everyWordInTitle = renderGroups(groups);
@@ -153,6 +159,12 @@ function titleExpandedGroupsSql(rawQuery: string): SQL | undefined {
 }
 
 function titleSearchPredicate(rawQuery: string): SQL {
+  // SEARCH-tech-skill-queries (D-775): a skill query matches only the real skill titles, never the broad
+  // snippet/company/location LIKE or the full-text tokenizer's dropped "c" or "net*" reading.
+  if (queryHasTechnicalSkill(rawQuery)) {
+    const skillExpanded = titleExpandedGroupsSql(rawQuery);
+    if (skillExpanded) return skillExpanded;
+  }
   // JOBS-search-scale (section 4.4): MATCH ... AGAINST in boolean mode over the P0-title-search terms and
   // synonyms on the FULLTEXT index; LIKE is the fallback only for the queries the minimum word length drops.
   const fulltext = buildTitleFulltext(rawQuery);
@@ -412,6 +424,38 @@ const jobColumns = sql`j.id AS id, j.companyId AS companyId, c.slug AS companySl
       j.publishedAt AS publishedAt, j.employmentType AS employmentType, j.salaryMin AS salaryMin,
       j.salaryMax AS salaryMax, j.salaryCurrency AS salaryCurrency, j.salaryPeriod AS salaryPeriod`;
 
+/** D-771: how many listed company names the stripped-query check reads to spot a word that is part of a name. */
+const COMPANY_SEARCH_WORD_MATCH_LIMIT = 20;
+
+/**
+ * D-771: "stripe careers", "google jobs", "jobs at stripe" — when the whole query names no listed
+ * company and no job title, strip the company-search word (D-765's helper) and search the remaining
+ * words when they name a listed company, so the company's own jobs lead (companyFirst), newest first.
+ * The whole-query match always wins, and a word that is part of a company's own name is never stripped.
+ */
+async function resolveCompanySearchWordQuery(snapshot: JobExplorerSnapshot, query: JobsResultsQuery): Promise<JobsResultsQuery> {
+  const trimmed = query.q.trim();
+  if (!trimmed || queryHasJobTitleWords(trimmed)) return query;
+  const stripped = stripCompanySearchWord(trimmed);
+  if (!stripped) return query;
+  const listedNames = async (predicate: SQL): Promise<string[]> => rows(
+    z.strictObject({ name: z.string() }),
+    await snapshot.execute(sql`SELECT c.name AS name FROM companies c WHERE c.status = 'listed' AND ${predicate} LIMIT ${COMPANY_SEARCH_WORD_MATCH_LIMIT}`),
+  ).map(row => row.name);
+  const whole = companyNameSearchSql(trimmed);
+  if (whole && (await listedNames(whole)).length > 0) return query;
+  const remaining = companyNameSearchSql(stripped.query);
+  if (!remaining) return query;
+  const matches = await listedNames(remaining);
+  if (matches.length === 0) return query;
+  const wordInName = matches.some(name => {
+    const nameWords = normalizeCompanyName(name).split(" ");
+    return stripped.words.some(word => nameWords.includes(word));
+  });
+  if (wordInName) return query;
+  return { ...query, q: stripped.query };
+}
+
 const listedCompanyNameRow = z.strictObject({ slug: z.string(), name: z.string() });
 
 /**
@@ -439,6 +483,16 @@ async function correctedCompanyName(snapshot: JobExplorerSnapshot, q: string): P
   return corrected ? corrected.name : null;
 }
 
+/** D-770/D-514 (BUG-2671): the place as the seeker typed it, falling back to the folded place. */
+function typedSplitPlace(rawQuery: string, folded: string): string {
+  const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
+  for (let size = Math.min(5, tokens.length - 1); size >= 1; size -= 1) {
+    const tail = tokens.slice(-size).join(" ");
+    if (foldLocation(tail) === folded) return tail;
+  }
+  return folded;
+}
+
 /** One results read in the caller's snapshot: aggregates (cached 60 s) and the fresh page. */
 async function readJobResults(
   snapshot: JobExplorerSnapshot,
@@ -446,30 +500,35 @@ async function readJobResults(
   now: Date,
   places: JobPlaceResolver,
   facetCache: Map<string, CachedFacets>,
-  split: { splitQuery?: string; splitWorkMode?: "remote" } = {},
+  split: { splitQuery?: string; splitWorkMode?: "remote"; splitLocation?: string } = {},
 ): Promise<JobsResultsResponse> {
   const cacheKey = facetCacheKey(query);
   const cached = facetCache.get(cacheKey);
   const cachedAge = cached === undefined ? -1 : now.getTime() - cached.at;
   const cachedFresh = cached !== undefined && cachedAge >= 0 && cachedAge < JOB_EXPLORER_FACET_CACHE_TTL_MS;
   let aggregates: CachedFacets;
+  let effectiveQuery: JobsResultsQuery;
   if (cachedFresh && cached) {
     aggregates = cached;
+    // D-771: the cache keeps the resolved words only; the page uses this request's offset and sort.
+    effectiveQuery = cached.resolvedQ === query.q ? query : { ...query, q: cached.resolvedQ };
   } else {
+    // D-771: resolve a company-search word ("stripe careers") before any read that depends on q.
+    effectiveQuery = await resolveCompanySearchWordQuery(snapshot, query);
     let locationFilter: SQL | undefined;
     let locationFirstFilter: SQL | undefined;
-    if (query.location || query.loc) {
+    if (effectiveQuery.location || effectiveQuery.loc) {
       // One vocabulary read in the same snapshot, before counts or pagination.
       // Only q narrows it: each facet must still be able to remove its own filter.
       const vocabulary = rows(z.strictObject({ locations: z.string(), workMode: z.string() }), await snapshot.execute(sql`
         SELECT DISTINCT j.locations AS locations, j.workMode AS workMode ${source}
-        WHERE ${predicates(jobsResultsQuerySchema.parse({ q: query.q }), now)}`));
-      if (query.location) locationFilter = await jobPlaceFilter(query.location, vocabulary, { locations: sql`j.locations`, workMode: sql`j.workMode` }, places);
-      if (query.loc) locationFirstFilter = await jobPlaceFilter(query.loc, vocabulary, { locations: sql`j.locations`, workMode: sql`j.workMode` }, places);
+        WHERE ${predicates(jobsResultsQuerySchema.parse({ q: effectiveQuery.q }), now)}`));
+      if (effectiveQuery.location) locationFilter = await jobPlaceFilter(effectiveQuery.location, vocabulary, { locations: sql`j.locations`, workMode: sql`j.workMode` }, places);
+      if (effectiveQuery.loc) locationFirstFilter = await jobPlaceFilter(effectiveQuery.loc, vocabulary, { locations: sql`j.locations`, workMode: sql`j.workMode` }, places);
     }
     // The referrer facet counts the existing presence verdict; the snapshot is read-only.
     const presentIds = await snapshot.presentCompanyIdsAll();
-    const aggregatePlan = buildJobExplorerQueries(query, now, locationFilter, presentIds, locationFirstFilter);
+    const aggregatePlan = buildJobExplorerQueries(effectiveQuery, now, locationFilter, presentIds, locationFirstFilter);
     const summaryRows = rows(summaryRow, await snapshot.execute(aggregatePlan.summary));
     if (summaryRows.length !== 1 || !summaryRows[0]) throw new Error("Invalid job search total");
     const summaryValues: Record<string, number | string | null> = Object.fromEntries(Object.entries(summaryRows[0]));
@@ -559,10 +618,10 @@ async function readJobResults(
       referrer: query.referrer ? unionSingle("referrer", "verified") : { verified: requireCount("referrer_count") },
       industries: facetFromRows(rows(countRow, industryRows)),
     };
-    aggregates = { at: now.getTime(), total, ...(locationTotal === undefined ? {} : { locationTotal }), ...(updatedAt === undefined ? {} : { updatedAt }), facets, locationFilter, locationFirstFilter, presentIds: query.referrer ? presentIds : undefined };
+    aggregates = { at: now.getTime(), total, ...(locationTotal === undefined ? {} : { locationTotal }), ...(updatedAt === undefined ? {} : { updatedAt }), facets, locationFilter, locationFirstFilter, presentIds: query.referrer ? presentIds : undefined, resolvedQ: effectiveQuery.q };
   }
   // A cached aggregate keeps the presence set it was counted with, so total and page always agree.
-  const plan = buildJobExplorerQueries(query, now, aggregates.locationFilter, aggregates.presentIds, aggregates.locationFirstFilter);
+  const plan = buildJobExplorerQueries(effectiveQuery, now, aggregates.locationFilter, aggregates.presentIds, aggregates.locationFirstFilter);
   const page = rows(pageRow, await snapshot.execute(plan.page));
   if (page.length > JOBS_RESULTS_PAGE_SIZE || page.length > Math.max(0, aggregates.total - query.offset)) throw new Error("Invalid job search page");
   const ids = Array.from(new Set(page.map(job => job.companyId)));
@@ -575,6 +634,7 @@ async function readJobResults(
     ...(aggregates.locationTotal === undefined ? {} : { locationTotal: aggregates.locationTotal }),
     ...(aggregates.updatedAt === undefined ? {} : { updatedAt: aggregates.updatedAt }),
     ...(split.splitQuery === undefined ? {} : { splitQuery: split.splitQuery, splitWorkMode: split.splitWorkMode }),
+    ...(split.splitLocation === undefined ? {} : { splitLocation: split.splitLocation }),
     facets: aggregates.facets, nextOffset,
   });
   if (!cachedFresh) {
@@ -596,13 +656,30 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       const parsed = jobsResultsQuerySchema.parse(input);
       // D-772: a leading "remote" is the Remote work mode, not a required title word.
       const split = splitLeadingRemoteQuery(parsed);
-      const query = split.query;
+      let query = split.query;
+      let splitValues: { splitQuery?: string; splitWorkMode?: "remote"; splitLocation?: string } = split;
+      // D-770/D-514 (BUG-2671): a trailing place in the words splits when no place was chosen; the
+      // connection's country default (locDefault=1) is not a chosen place, so an inline place wins.
+      let placeCandidate: { query: string; location: string } | null = null;
+      if (query.q && !query.loc && (!query.location || query.locDefault === "1")) {
+        try { placeCandidate = await splitTrailingLocation(query.q); } catch { placeCandidate = null; }
+      }
       const now = (options.now ?? (() => new Date()))();
       const database = await (options.database ?? productionDatabase)();
       if (!database) throw new JobExplorerUnavailableError();
       const places = await (options.places ?? loadJobPlaceResolver)();
       return database.readSnapshot(async snapshot => {
-        const response = await readJobResults(snapshot, query, now, places, facetCache, split);
+        if (placeCandidate) {
+          // A company whose own name is the whole query ("Acme London") stays whole, never split (D-770).
+          const whole = rows(z.strictObject({ id: z.number() }), await snapshot.execute(sql
+            `SELECT c.id AS id FROM companies c WHERE c.status = 'listed' AND LOWER(TRIM(c.name)) = ${query.q.trim().toLowerCase().replace(/\s+/g, " ")} LIMIT 1`));
+          if (whole.length === 0) {
+            const place = typedSplitPlace(query.q, placeCandidate.location);
+            query = jobsResultsQuerySchema.parse({ ...query, q: placeCandidate.query, location: place });
+            splitValues = { ...splitValues, splitQuery: placeCandidate.query, splitLocation: place };
+          }
+        }
+        const response = await readJobResults(snapshot, query, now, places, facetCache, splitValues);
         // D-773: only a query that names no company and no job title, finds no jobs and did not ask for
         // the typed words exactly is a typo candidate; a clear correction re-runs the search as that company.
         if (response.total > 0 || query.exact === "1" || !query.q.trim() || queryHasJobTitleWords(query.q)) return response;
@@ -612,7 +689,8 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         const correctedResponse = await readJobResults(snapshot, correctedQuery, now, places, facetCache);
         return jobsResultsResponseSchema.parse({
           ...correctedResponse,
-          ...(split.splitQuery === undefined ? {} : { splitQuery: split.splitQuery, splitWorkMode: split.splitWorkMode }),
+          ...(splitValues.splitQuery === undefined ? {} : { splitQuery: splitValues.splitQuery, splitWorkMode: splitValues.splitWorkMode }),
+          ...(splitValues.splitLocation === undefined ? {} : { splitLocation: splitValues.splitLocation }),
           correctedQuery: corrected,
         });
 
