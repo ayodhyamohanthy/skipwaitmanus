@@ -49,7 +49,7 @@ describe("functions/jobs (numbered pages)", () => {
     expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
     expect(response.headers.get("cache-control")).toBe("public, max-age=30");
     expect(next).not.toHaveBeenCalled();
-    expect(String(assets.mock.calls[0]?.[0])).toBe("https://skipwait.me/app-shell");
+    expect(String(assets.mock.calls[0]?.[0])).toBe("https://skipwait.me/jobs-shell");
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(["https://skipwait.me/api/jobs/results?q=Engineer&offset=50"]);
     expect(html).toContain("<title>Browse roles worth a referral — skipwait.me</title>");
     expect(html).toContain('<link rel="canonical" href="https://skipwait.me/jobs?page=2" />');
