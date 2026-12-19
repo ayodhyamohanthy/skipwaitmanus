@@ -6,7 +6,7 @@
 | Lane / branch | `copy-credit-words-pages` / `agent/queue/copy-credit-words-pages` |
 | Depends on | none (shares `client/src/components/developers/mcpTools.ts` with the landed `COPY-referral-words` change; whoever lands second merges current main and keeps both, D-309/D-314) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-173, D-180, D-153) |
-| Checked | main `49f4d239a`, live web `83ca3b8e6` / API `0600b719e`, D-784 |
+| Checked | main `49f4d239a`, live web `83ca3b8e6` / API `0600b719e`, D-785 |
 
 ## Why
 
@@ -129,4 +129,4 @@ switch, dependency, route, layout or behaviour change.
 
 ## Status
 
-- COPY-credit-words-pages: todo — registered by CEO review (D-784), 2026-12-20.
+- COPY-credit-words-pages: todo — registered by CEO review (D-785), 2026-12-20.
