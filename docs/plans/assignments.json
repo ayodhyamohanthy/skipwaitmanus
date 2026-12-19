@@ -27081,6 +27081,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-630 CEO review (D-434/D-443): live POST /api/company-referrals/1/confirm-referred with a well-formed swa_ grant bearer answers 401 Sign in to confirm this referral while GET /api/agent/v1/requests answers 401 This agent key is not valid and POST /api/agent/v1/requests/1/confirm-referred answers 404; REFERRED_DEADLINE_ENABLED = true and REFERRED_LAPSE_DAYS = 5 (shared/referral.ts:96,125); confirmReferredBySeeker moves approved to intro_made and stops the 5-day clock, idempotent on seeker-confirmed:<acceptEventId> (server/db.ts:4993), wrapper confirmReferredBySeekerForUser at server/db.ts:5032. Add POST /api/agent/v1/requests/:requestId/confirm-referred behind the existing agent switch and agentGuard, requiring the existing send scope and calling the same confirmReferredBySeekerForUser via a new confirmReferredRequest dep in server/seekerAgentDeps.ts; 200 { confirmed, replayed }, 404 foreign, 409 store conflict with currentState, 409 not_available_yet when REFERRED_DEADLINE_ENABLED is false, 503 unavailable, one agent.confirm_referred audit event naming only the request id; llms.txt and its pinned test updated; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-conversation.md",
+      "syncedTo": "D-631",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-conversation",
+      "title": "An agent acting for a seeker cannot read or reply in the accepted referral conversation: the conversation routes are session-only and the agent API has no conversation route (D-443)",
+      "lane": "agent-act-conversation",
+      "branch": "agent/queue/agent-act-conversation",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/db.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentConversation.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-conversation.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-631 CEO review (D-434/D-443): live GET/POST /api/company-referrals/1/conversation with a well-formed swa_ grant bearer answer 401 Sign in to open/send while GET/POST /api/agent/v1/requests/1/conversation answer 404; GET /api/agent/v1/requests exposes unreadMessageCount (server/seekerAgentRoutes.ts:170) but no conversation route; conversation routes are session-only (server/privateReferralRoutes.ts:1900,1928), participants-only after approval (server/db.ts:5366), 30/hour and 1-3,000 chars, block check and money guard preserved; messages table already has idempotencyKey and requestFingerprint with unique (senderId, idempotencyKey) (drizzle/schema.ts:1906; dmRoutes.ts:94-95 pattern). Add GET /api/agent/v1/requests/:requestId/conversation (any live grant; same view and rules, isMine relative to grant, marks read) and POST /api/agent/v1/requests/:requestId/conversation (existing send scope, required Idempotency-Key header, trimmed 1-3,000 chars, same block/30-hour/money-request rules) behind the existing switch and agentGuard; extend sendReferralConversationMessage to dedupe on the existing columns with a requestFingerprint (same body replays 200 without a second notice, different body/request 409), message and notification in one transaction; audit events carry only request id, message count, body length and replayed; llms.txt and its pinned test updated; red-first server/seekerAgentConversation.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
     }
   ]
 }
