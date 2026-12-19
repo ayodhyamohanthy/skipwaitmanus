@@ -8,7 +8,6 @@ import { useAuth } from "@/_core/auth";
 import { readApiJson } from "@/lib/apiResponse";
 import { formatDayTime } from "@/lib/displayPrefs";
 import { cn } from "@/lib/utils";
-import { GoalButton, useOnlineStatus } from "@/components/goal";
 import {
   ATS_EMPLOYER_CAPABILITIES, ATS_EMPLOYER_SUBMIT_ENABLED, atsEmployerConsentFieldSchema,
   atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema, atsEmployerTruthLabels,
@@ -21,6 +20,8 @@ export type AtsSubmitStatusProps = { requestId: number; jobUrl?: string | null; 
 
 export const atsConsentPath = (requestId: number): string => `/api/company-referrals/${requestId}/ats-consent`;
 
+const ACTION_BUTTON = "inline-flex min-h-11 items-center rounded-g-control border border-g-control-edge px-3 text-g-label font-semibold text-g-ink disabled:cursor-not-allowed disabled:text-g-ink-3";
+const TEXT_BUTTON = "inline-flex min-h-11 items-center text-g-label font-semibold text-g-ink underline underline-offset-2";
 const LOAD_FAILED = "We couldn’t load the ATS sharing status. Try again.";
 const ACTION_FAILED = "We couldn’t save that. Try again.";
 const OFFLINE_LINE = "You’re offline. Reconnect to change ATS sharing.";
@@ -50,9 +51,22 @@ function errorMessage(payload: Record<string, unknown>): string | null {
   return typeof payload.error === "string" && payload.error.trim() ? payload.error : null;
 }
 
+function useOnline(): boolean {
+  const read = () => typeof navigator === "undefined" || navigator.onLine !== false;
+  const [online, setOnline] = useState(read);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const update = () => setOnline(read());
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, []);
+  return online;
+}
+
 function AtsSubmitStatusActive({ requestId, jobUrl, className }: AtsSubmitStatusProps) {
   const { getToken } = useAuth();
-  const online = useOnlineStatus();
+  const online = useOnline();
   const [consent, setConsent] = useState<Consent | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -135,14 +149,14 @@ function AtsSubmitStatusActive({ requestId, jobUrl, className }: AtsSubmitStatus
       case "awaiting_seeker_consent":
         body = notNow ? <>
           <p>Not now. Nothing was shared. You can still allow sending before your referrer sends it.</p>
-          <GoalButton variant="ghost" flush size="sm" className="mt-2" disabledReason={!online ? OFFLINE_LINE : undefined} onClick={() => setNotNow(false)}>Allow sending my application</GoalButton>
+          <button type="button" className={`${TEXT_BUTTON} mt-2`} disabled={!online} onClick={() => setNotNow(false)}>Allow sending my application</button>
         </> : <>
           <p className="break-words text-g-body text-g-ink">{atsEmployerTruthLabels({ state: "awaiting_seeker_consent", companyName, provider }).seeker}</p>
           <p className="mt-2">These are the only fields that would be shared: {fieldList(availableFields)}.</p>
           {canApprove ? (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <GoalButton variant="outline" size="sm" busy={busy === "allow"} busyLabel="Saving…" disabledReason={!online ? OFFLINE_LINE : undefined} onClick={() => { void act("allow"); }}>Allow sending my application</GoalButton>
-              <GoalButton variant="ghost" size="sm" flush onClick={() => setNotNow(true)}>Not now</GoalButton>
+              <button type="button" className={ACTION_BUTTON} disabled={busy !== null || !online} aria-busy={busy === "allow" || undefined} onClick={() => { void act("allow"); }}>{busy === "allow" ? "Saving…" : "Allow sending my application"}</button>
+              <button type="button" className={TEXT_BUTTON} onClick={() => setNotNow(true)}>Not now</button>
             </div>
           ) : <p role="status" className="mt-2">A full name and email are needed before this can be sent. Update your request details and reload.</p>}
         </>;
@@ -150,7 +164,7 @@ function AtsSubmitStatusActive({ requestId, jobUrl, className }: AtsSubmitStatus
       case "consented":
         body = <>
           <p className="break-words text-g-body text-g-ink">You allowed your referrer to send these fields to {companyName}’s {name}: {fieldList(consent.approvedFields)}.</p>
-          <GoalButton variant="outline" size="sm" className="mt-3" busy={busy === "withdraw"} busyLabel="Withdrawing…" disabledReason={!online ? OFFLINE_LINE : undefined} onClick={() => { void act("withdraw"); }}>Withdraw permission</GoalButton>
+          <button type="button" className={`${ACTION_BUTTON} mt-3`} disabled={busy !== null || !online} aria-busy={busy === "withdraw" || undefined} onClick={() => { void act("withdraw"); }}>{busy === "withdraw" ? "Withdrawing…" : "Withdraw permission"}</button>
         </>;
         break;
       case "withdrawn":
@@ -190,7 +204,7 @@ function AtsSubmitStatusActive({ requestId, jobUrl, className }: AtsSubmitStatus
           : loading && !consent ? <p role="status">Checking ATS sharing…</p>
             : error ? <>
               <p role="alert">{error}</p>
-              <GoalButton variant="ghost" flush size="sm" className="mt-2" onClick={() => { void load(); }}>Try again</GoalButton>
+              <button type="button" className={`${TEXT_BUTTON} mt-2`} onClick={() => { void load(); }}>Try again</button>
             </>
               : body}
         {actionError ? <p role="alert" className="mt-2 font-semibold text-g-ink">{actionError}</p> : null}

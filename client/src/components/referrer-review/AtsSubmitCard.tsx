@@ -7,7 +7,6 @@ import { useAuth } from "@/_core/auth";
 import { readApiJson } from "@/lib/apiResponse";
 import { formatDayTime } from "@/lib/displayPrefs";
 import { cn } from "@/lib/utils";
-import { GoalButton, useOnlineStatus } from "@/components/goal";
 import {
   ATS_EMPLOYER_CAPABILITIES, ATS_EMPLOYER_SUBMIT_ENABLED, atsEmployerProviderSchema,
   atsEmployerSubmitErrorCodeSchema, atsEmployerTruthLabelSchema, atsEmployerTruthLabels,
@@ -46,6 +45,21 @@ type View = z.infer<typeof viewSchema>;
 
 const providerName = (provider: AtsEmployerProvider): string => ATS_EMPLOYER_CAPABILITIES[provider].displayName;
 const reportedCopy = (companyName: string): string => atsEmployerTruthLabels({ state: "reported_by_referrer", companyName }).referrer ?? "";
+const ACTION_BUTTON = "inline-flex min-h-11 items-center rounded-g-control border border-g-control-edge px-3 text-g-label font-semibold text-g-ink disabled:cursor-not-allowed disabled:text-g-ink-3";
+const TEXT_BUTTON = "mt-2 inline-flex min-h-11 items-center text-g-label font-semibold text-g-ink underline underline-offset-2";
+
+function useOnline(): boolean {
+  const read = () => typeof navigator === "undefined" || navigator.onLine !== false;
+  const [online, setOnline] = useState(read);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const update = () => setOnline(read());
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, []);
+  return online;
+}
 
 /** The copy for one truth label; the awaiting-consent label has no referrer copy of its own in the contract. */
 function referrerLine(label: AtsEmployerTruthLabel, copy: View["copy"], provider: AtsEmployerProvider | null): string {
@@ -79,7 +93,7 @@ function errorPayload(payload: Record<string, unknown>): { code?: AtsEmployerSub
 
 function AtsSubmitCardActive({ requestId, className }: AtsSubmitCardProps) {
   const { getToken } = useAuth();
-  const online = useOnlineStatus();
+  const online = useOnline();
   const [view, setView] = useState<View | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -169,7 +183,7 @@ function AtsSubmitCardActive({ requestId, className }: AtsSubmitCardProps) {
           : loading && !view ? <p role="status">Checking ATS referral…</p>
             : error ? <>
               <p role="alert">{error}</p>
-              <GoalButton variant="ghost" flush size="sm" className="mt-2" onClick={() => { void load(); }}>Try again</GoalButton>
+              <button type="button" className={TEXT_BUTTON} onClick={() => { void load(); }}>Try again</button>
             </>
               : view && label ? <>
                 <p className="break-words text-g-body text-g-ink">{line}{label.state === "sent_to_ats" && sentAt ? ` on ${sentAt}.` : ""}</p>
@@ -187,12 +201,12 @@ function AtsSubmitCardActive({ requestId, className }: AtsSubmitCardProps) {
                   </div>
                 ) : null}
                 {label.state === "ready_to_send" && provider ? <>
-                  <GoalButton variant="outline" size="sm" className="mt-3" busy={sending} busyLabel={`Sending to ${providerName(label.provider)}…`} disabledReason={!online ? OFFLINE_LINE : undefined} onClick={() => { void send(); }}>
-                    Send referral to {providerName(label.provider)}
-                  </GoalButton>
+                  <button type="button" className={`${ACTION_BUTTON} mt-3`} disabled={sending || !online} aria-busy={sending || undefined} onClick={() => { void send(); }}>
+                    {sending ? `Sending to ${providerName(label.provider)}…` : `Send referral to ${providerName(label.provider)}`}
+                  </button>
                   <p className="mt-2 text-g-meta text-g-ink-2">Sent under {companyName}’s own {providerName(label.provider)} connection; {companyName}’s employee referral rules apply.</p>
                 </>: null}
-                {label.state === "sending" && provider ? <GoalButton variant="outline" size="sm" className="mt-3" busy busyLabel={`Sending to ${providerName(label.provider)}…`}>Sending</GoalButton> : null}
+                {label.state === "sending" && provider ? <button type="button" className={`${ACTION_BUTTON} mt-3`} disabled aria-busy="true">Sending to {providerName(label.provider)}…</button> : null}
                 {["not_connected", "unsupported_provider", "referrer_not_matched", "failed"].includes(label.state) ? (
                   <p className="mt-2 text-g-meta text-g-ink-2">You can still mark it as referred yourself — it shows as “{reportedCopy(companyName)}”.</p>
                 ) : null}
