@@ -153,4 +153,5 @@ identity, privacy, legal, matching, ranking order or `/explore`/`/jobs` change.
 
 ## Status
 
+- SEARCH-api-paging: in progress — new-provider-18/deepseekv4.1-flash-1214 · 919c (takeover from Kimi k3.1 pro · 2393), 2026-12-19 — offset/total/nextOffset on `/api/search` and MCP `search_referrals` with a bounded SQL page read and count; SQL rank order verified against the JS ranking on local MySQL 8 (3,087 rank checks, 98 query/location page-order cases); unverified: full gate, PR, live check.
 - SEARCH-api-paging: todo — registered by CEO review (D-748), 2026-12-19.

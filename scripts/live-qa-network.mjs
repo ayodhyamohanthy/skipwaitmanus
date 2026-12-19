@@ -231,6 +231,7 @@ async function coldStart(browser) {
 async function measureNetwork({ password = "", launch, fetchText, persist = writeFile, makeDir = mkdir, appendSummary = async () => {}, setOutput = async () => {}, release }) {
   const redact = redactor([password]);
   const summary = { origin: ORIGIN, release, roles: [] };
+  const releaseUnavailable = !summary.release.api || !summary.release.web;
   const publicRole = { role: "network-public", signIn: { ok: true }, routes: [] };
   const seeker = { role: "network-seeker", signIn: { ok: false, status: null, message: "Demo sign-in was not verified" }, routes: [] };
   summary.roles.push(publicRole, seeker);
@@ -257,8 +258,14 @@ async function measureNetwork({ password = "", launch, fetchText, persist = writ
     if (context) await context.close().catch(() => {});
     if (browser) await browser.close().catch(() => {});
   }
-  const expected = [[publicRole, [...PAGES.slice(0, -1).map(item => item[0]), "/offline"]], [seeker, ["/requests", "/ask"]]];
-  for (const [role, routes] of expected) for (const route of routes) if (!role.routes.some(entry => entry.route === route)) role.routes.push({ ...entryOf(route), fails: ["Required network check did not run"] });
+  // BUG-3632 (Refs #3632): an unreadable release aborts before any route is measured; do not fabricate a per-route
+  // "Required network check did not run" cascade (one bug per route) and mark the role incomplete so the filer
+  // never closes its open route issues as passed. A run that measured still flags any expected route it missed.
+  if (releaseUnavailable) publicRole.complete = false;
+  else {
+    const expected = [[publicRole, [...PAGES.slice(0, -1).map(item => item[0]), "/offline"]], [seeker, ["/requests", "/ask"]]];
+    for (const [role, routes] of expected) for (const route of routes) if (!role.routes.some(entry => entry.route === route)) role.routes.push({ ...entryOf(route), fails: ["Required network check did not run"] });
+  }
   return summary;
 }
 

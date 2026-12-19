@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
 import { useAuth } from "@/_core/auth";
 import { jobsResultsPageCount, jobsResultsPageOffset, jobsResultsPagination, type JobsResultsFilters as Filters, type JobsResultsJob } from "@shared/jobsResults";
+import { searchListUpdatedLabel } from "@shared/search";
 import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
 import { JobsResultsFilters } from "./JobsResultsFilters";
 import { JobsResultsDetail } from "./JobsResultsDetail";
@@ -76,6 +77,8 @@ export default function JobsResultsPage() {
   });
   const first = results.data;
   const jobs = first?.jobs ?? [];
+  // D-755/D-452 (8): the list's newest catalog source fetch time; nothing when the API gives no time.
+  const updatedLabel = first?.updatedAt ? searchListUpdatedLabel(first.updatedAt) : null;
   const pagination = first ? jobsResultsPagination(nav.page, first.total) : null;
   // A page past the end shows the last page: replace the address with it and load that page.
   const pastEnd = first !== undefined && nav.page > jobsResultsPageCount(first.total);
@@ -140,7 +143,7 @@ export default function JobsResultsPage() {
         {!paused && results.isPending ? <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : null}
         {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{JOBS_RESULTS_LOAD_ERROR}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={JOBS_RESULTS_LOAD_ERROR} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
         {first ? <>
-          <p role="status" className="my-4 text-g-meta text-g-ink-2"><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "job matches" : "jobs match"} this search.</p>
+          <p role="status" className="my-4 text-g-meta text-g-ink-2"><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "job matches" : "jobs match"} this search.{first.updatedAt && updatedLabel ? <> <time dateTime={first.updatedAt}>{updatedLabel}</time></> : null}</p>
           <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} />
           {first.total === 0 ? <>
             <GoalEmptyState title="No jobs match this search." body="Try fewer filters, a broader title, or another location." action={{ label: "Reset search", onClick: reset }} />

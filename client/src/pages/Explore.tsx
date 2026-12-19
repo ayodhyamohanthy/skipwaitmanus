@@ -288,7 +288,12 @@ export default function Explore() {
   const listRef = useRef<HTMLUListElement | null>(null);
   // SEARCH-dual-bar-chips (D-477): a Try: preset fills the words and the place it names, nothing else:
   // a company preset leaves the place as the seeker set it (an empty place is never cleared).
+  // SEARCH-try-chips (D-758): `Remote roles` opens the real remote-work search instead of q=roles in Remote.
   const applyTry = (chip: (typeof SEARCH_TRY_CHIPS)[number]) => {
+    if (chip.href.startsWith("/jobs")) {
+      navigate(chip.href);
+      return;
+    }
     updateQuery(chip.query);
     setExactFor(null);
     setPickedDiscovered(null);

@@ -85,7 +85,7 @@ import { isReferrerReverifyCurrent, reverifyEnforceEnabled as reverifyEnforceOn 
 import { isBillablePlanId, isRetiredPlanId, isRetiredPlanItemPrice, type BillablePlanId, type BillingPeriod, type RetiredPlanId, type WalletPlanId } from "../shared/billingCatalog";
 import { PLAN_RETIRED_CODE } from "../shared/subscriptionManagement";
 import { parseVouchBasis, VOUCH_REQUIRED_ERROR, readStoredVouchBasis, type VouchBasis } from "../shared/referralVouch";
-import { ASK_TTL_MS, COVERAGE_WAIT_DAYS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, isAskExpired, isPostApprovalReferralStatus, referralProgressUpdateStatuses, referralStatusLabels, referredDueAtMs, referredReminderAtMs, referredExtensionOperationKey, REFERRED_DEADLINE_ENABLED, REFERRED_REMINDER_DAYS, claimLapseAtMs, allocationLapseAtMs, reminderAtMs, MAX_ACTIVE_CLAIMS, type ReferralProgressUpdateStatus, type ReferralStatus } from "../shared/referral";
+import { ASK_TTL_MS, COVERAGE_WAIT_DAYS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, isAskExpired, isPostApprovalReferralStatus, referralProgressUpdateStatuses, referralStatusLabels, referredDueAtMs, referredReminderAtMs, referredExtensionOperationKey, REFERRED_DEADLINE_ENABLED, REFERRED_REMINDER_DAYS, claimLapseAtMs, allocationLapseAtMs, reminderAtMs, MAX_ACTIVE_CLAIMS, REFERRAL_DECISION_ACTIONS, type ReferralProgressUpdateStatus, type ReferralStatus } from "../shared/referral";
 import { firstLookUntilFrom, isOpportunityExpired, ownerOpportunityPostSchema, publicOpportunityPostSchema, OPPORTUNITY_TTL_MS, type OpportunityPoster, type OwnerOpportunityPost, type PublicOpportunityPost } from "../shared/companyOpportunities";
 import { companySlugFromDomain } from "../shared/companies";
 export { companySlugFromDomain };
@@ -1697,9 +1697,9 @@ export async function getPrivateReferrerImpactSummary(userId: number): Promise<P
   const rows = await db.select({ id: referralRequests.id, status: referralRequests.status }).from(referralRequests).where(eq(referralRequests.referrerId, userId));
   const statusCount = (status: ReferralStatus) => rows.filter(row => row.status === status).length;
   // Reply latency from the append-only transition log: claim instant vs the
-  // referrer's first decision (approve, review, or pass) on the same ask.
+  // referrer's first decision (approve, review, pass or a rules-post decline) on the same ask.
   // Computed in JS from stored timestamps; null when nothing decided yet.
-  const DECISION_ACTIONS = new Set(["approve", "review", "pass"]);
+  const DECISION_ACTIONS = new Set<string>(REFERRAL_DECISION_ACTIONS);
   const trail = await db.select({ requestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, at: referralTransitionEvents.createdAt }).from(referralTransitionEvents).where(eq(referralTransitionEvents.actorUserId, userId));
   // FIRSTVISIT-hired-ending: a request this referrer accepted themselves and that has since closed is a hire (an
   // accepted request closes only at the Hired milestone). It stays in their record instead of dropping out of every

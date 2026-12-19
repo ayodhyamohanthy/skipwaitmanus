@@ -7,10 +7,10 @@ import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
-import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchResponseSchema } from "../shared/search";
+import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchListUpdatedLabel, searchQuerySchema, searchResponseSchema } from "../shared/search";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { sql } from "drizzle-orm";
-import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobs, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
+import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobs, searchRankSql, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
 import { registerSearchRoutes } from "./searchRoutes";
 import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
@@ -593,7 +593,7 @@ describe("D-463 location result contract", () => {
   it("reports no inline-city match while retaining jobs in other cities", async () => {
     const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? [] : [elsewhere]);
     const result = await runUniversalSearch("product manager bengaluru", deps({ searchJobs: reads }), undefined, undefined, true);
-    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "none" });
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "none", query: "product manager" });
     expect(result.query).toBe("product manager bengaluru");
     expect(result.jobs.map(hit => hit.id)).toEqual([elsewhere.id]);
     expect(result.jobs[0]?.locationMatch).toBe(false);
@@ -604,7 +604,7 @@ describe("D-463 location result contract", () => {
   it("reports matches from the separate local read even when the general candidates have none", async () => {
     const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? [local] : [elsewhere]);
     const result = await runUniversalSearch("product manager bengaluru", deps({ searchJobs: reads }), undefined, undefined, true);
-    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "matched" });
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "matched", query: "product manager" });
     expect(result.jobs.map(hit => hit.id)).toEqual([local.id, elsewhere.id]);
     expect(result.jobs.map(hit => hit.locationMatch)).toEqual([true, false]);
     expect(reads).toHaveBeenCalledTimes(2);
@@ -639,7 +639,7 @@ describe("D-463 location result contract", () => {
     const result = await runUniversalSearch("product manager bengaluru", deps(), undefined, undefined, true);
     expect(result.catalogState).toBe("ok");
     expect(result.jobs).toEqual([]);
-    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "none" });
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "none", query: "product manager" });
   });
 
   it("reports unavailable with the catalog off and never reads jobs", async () => {
@@ -647,7 +647,7 @@ describe("D-463 location result contract", () => {
     const result = await runUniversalSearch("product manager bengaluru", deps({ catalogEnabled: () => false, searchJobs: reads }), undefined, undefined, true);
     expect(result.catalogState).toBe("unavailable");
     expect(result.jobs).toEqual([]);
-    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "unavailable" });
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "unavailable", query: "product manager" });
     expect(reads).not.toHaveBeenCalled();
   });
 
@@ -655,7 +655,7 @@ describe("D-463 location result contract", () => {
     const catalogEnabled = vi.fn<UniversalSearchDeps["catalogEnabled"]>().mockReturnValueOnce(enabled).mockReturnValue(!enabled);
     const reads = vi.fn(async () => []);
     const result = await runUniversalSearch("product manager bengaluru", deps({ catalogEnabled, searchJobs: reads }), undefined, undefined, true);
-    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: enabled ? "none" : "unavailable" });
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: enabled ? "none" : "unavailable", query: "product manager" });
     expect(result.catalogState).toBe(enabled ? "ok" : "unavailable");
     expect(catalogEnabled).toHaveBeenCalledTimes(1);
     expect(reads).toHaveBeenCalledTimes(enabled ? 2 : 0);
@@ -670,7 +670,7 @@ describe("D-463 location result contract", () => {
     const result = await runUniversalSearch("product manager bengaluru", source, undefined, undefined, true);
     expect(result.catalogState).toBe("unavailable");
     expect(result.jobs).toEqual([]);
-    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "unavailable" });
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "unavailable", query: "product manager" });
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
@@ -747,7 +747,10 @@ describe("D-463 location result contract", () => {
       { location: "", state: "none" }, { location: "  ", state: "none" },
       { location: "x".repeat(201), state: "none" }, { location: 7, state: "none" },
       { location: "Bengaluru", state: "unknown" }, { location: "Bengaluru", state: true },
-      { location: "Bengaluru", state: "none", count: 0 }, null,
+      { location: "Bengaluru", state: "none", count: 0 },
+      { location: "Bengaluru", state: "none", query: "" }, { location: "Bengaluru", state: "none", query: "  " },
+      { location: "Bengaluru", state: "none", query: "x".repeat(201) }, { location: "Bengaluru", state: "none", query: 7 },
+      { location: "Bengaluru", state: "none", query: null }, null,
     ]) {
       expect(searchResponseSchema.safeParse({ ...result, locationResult }).success).toBe(false);
     }
@@ -761,7 +764,7 @@ describe("D-463 location result contract", () => {
     const detailed = await request(app).get("/api/search").query({ q: "product manager bengaluru", locationDetails: "1" });
     expect(detailed.status).toBe(200);
     expect(search).toHaveBeenLastCalledWith("product manager bengaluru", expect.anything(), undefined, true);
-    expect(detailed.body).toHaveProperty("locationResult", { location: "bengaluru", state: "none" });
+    expect(detailed.body).toHaveProperty("locationResult", { location: "bengaluru", state: "none", query: "product manager" });
     expect(detailed.body.jobs[0]).toMatchObject({ id: elsewhere.id, locationMatch: false });
     const legacy = await request(app).get("/api/search").query({ q: "product manager bengaluru" });
     expect(legacy.status).toBe(200);
@@ -795,7 +798,7 @@ describe("D-514 country default keeps the D-441 inline-city search (BUG-2671)", 
   it("splits a place typed in the one box when loc is only the connection's country default", async () => {
     const searchJobs = reads();
     const result = await runUniversalSearch("Engineer in Bengaluru", deps({ searchJobs }), undefined, "United States", true, false, true);
-    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "matched" });
+    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "matched", query: "Engineer" });
     expect(result.query).toBe("Engineer in Bengaluru");
     expect(result.kind).toBe("job-title");
     expect(result.jobs.map(hit => hit.id)).toEqual([local.id, elsewhere.id]);
@@ -822,7 +825,7 @@ describe("D-514 country default keeps the D-441 inline-city search (BUG-2671)", 
     registerSearchRoutes(app, { search });
     const defaulted = await request(app).get("/api/search").query({ q: "Engineer in Bengaluru", loc: "United States", locationDetails: "1", locDefault: "1" });
     expect(defaulted.status).toBe(200);
-    expect(defaulted.body).toMatchObject({ query: "Engineer in Bengaluru", locationResult: { location: "Bengaluru", state: "matched" } });
+    expect(defaulted.body).toMatchObject({ query: "Engineer in Bengaluru", locationResult: { location: "Bengaluru", state: "matched", query: "Engineer" } });
     expect(search).toHaveBeenLastCalledWith("Engineer in Bengaluru", expect.anything(), "United States", true, false, true);
     expect((await request(app).get("/api/search").query({ q: "Engineer in Bengaluru", loc: "United States", locationDetails: "1" })).status).toBe(200);
     expect(search).toHaveBeenLastCalledWith("Engineer in Bengaluru", expect.anything(), "United States", true);
@@ -1299,6 +1302,226 @@ describe("SEARCH-job-link-location: a pasted job link carries the location verdi
       expect(searchResponseSchema.parse(result)).toEqual(result);
     } finally {
       resolver.mockRestore();
+    }
+  });
+});
+
+describe("SEARCH-api-paging: opt-in offset, total and nextOffset on GET /api/search", () => {
+  // 45 open jobs that all match "engineer", newest first by id (45 … 1).
+  const catalog: CatalogJobRow[] = Array.from({ length: 45 }, (_, index) => job({
+    id: index + 1,
+    title: `Engineer ${index + 1}`,
+    publishedAt: new Date(Date.UTC(2026, 10, 1 + index)).toISOString(),
+  }));
+  const ranked = catalog.slice().sort((a, b) => Date.parse(b.publishedAt ?? "") - Date.parse(a.publishedAt ?? "") || b.id - a.id);
+  const ids = (rows: readonly CatalogJobRow[]) => rows.map(row => row.id);
+  const paged = (over: Partial<UniversalSearchDeps> = {}) => deps({ searchJobs: async () => ranked, ...over });
+
+  it("accepts offset as an integer or numeric string and refuses every other value with 400", async () => {
+    expect(searchQuerySchema.safeParse({ q: "engineer", offset: 20 }).success).toBe(true);
+    expect(searchQuerySchema.safeParse({ q: "engineer", offset: "20" }).success).toBe(true);
+    for (const offset of [-1, 1.5, 1_000_001, "abc", "01", "1e3", null]) {
+      expect(searchQuerySchema.safeParse({ q: "engineer", offset }).success).toBe(false);
+    }
+    expect(searchQuerySchema.safeParse({ q: "engineer", page: 2 }).success).toBe(false);
+    const search = vi.fn(async (q: string, key?: string, location?: string, details?: boolean, typos?: boolean, locationDefault?: boolean, offset?: number) => runUniversalSearch(q, paged(), key, location, details, typos, locationDefault, offset));
+    const app = express();
+    registerSearchRoutes(app, { search });
+    for (const offset of ["0", "20", "1000000"]) {
+      const response = await request(app).get("/api/search").query({ q: "engineer", offset });
+      expect(response.status).toBe(200);
+      expect(search).toHaveBeenLastCalledWith("engineer", expect.anything(), undefined, false, false, false, Number(offset));
+    }
+    for (const offset of ["-1", "1.5", "abc", "01", "1000001", "1e3"]) {
+      expect((await request(app).get("/api/search").query({ q: "engineer", offset })).status).toBe(400);
+    }
+    expect((await request(app).get("/api/search").query({ q: "engineer", page: "2" })).status).toBe(400);
+    expect((await request(app).get("/api/search").query({ q: "engineer", typos: "1", offset: "20" })).status).toBe(200);
+    expect(search).toHaveBeenLastCalledWith("engineer", expect.anything(), undefined, false, true, false, 20);
+  });
+
+  it("offset=0 returns the same 20 jobs as the plain answer plus total and nextOffset", async () => {
+    const plain = await runUniversalSearch("engineer", paged());
+    expect(ids(plain.jobs)).toEqual(ids(ranked.slice(0, 20)));
+    expect("total" in plain || "nextOffset" in plain).toBe(false);
+    const first = await runUniversalSearch("engineer", paged(), undefined, undefined, false, false, false, 0);
+    expect(ids(first.jobs)).toEqual(ids(plain.jobs));
+    expect(first.total).toBe(45);
+    expect(first.nextOffset).toBe(20);
+    expect(searchResponseSchema.parse(first)).toEqual(first);
+  });
+
+  it("offset=20 returns the next 20 and a short last page has nextOffset null", async () => {
+    const second = await runUniversalSearch("engineer", paged(), undefined, undefined, false, false, false, 20);
+    expect(ids(second.jobs)).toEqual(ids(ranked.slice(20, 40)));
+    expect(second.total).toBe(45);
+    expect(second.nextOffset).toBe(40);
+    const last = await runUniversalSearch("engineer", paged(), undefined, undefined, false, false, false, 40);
+    expect(ids(last.jobs)).toEqual(ids(ranked.slice(40)));
+    expect(last.jobs).toHaveLength(5);
+    expect(last.total).toBe(45);
+    expect(last.nextOffset).toBeNull();
+    const past = await runUniversalSearch("engineer", paged(), undefined, undefined, false, false, false, 45);
+    expect(past.jobs).toEqual([]);
+    expect(past.total).toBe(45);
+    expect(past.nextOffset).toBeNull();
+    expect(searchResponseSchema.parse(last)).toEqual(last);
+  });
+
+  it("reads one bounded page through searchJobsPage and counts the eligible matches", async () => {
+    const searchJobsPage = vi.fn(async (_q: string, _limit: number, offset: number) => ({ jobs: ranked.slice(offset, offset + 20), total: 45 }));
+    const result = await runUniversalSearch("engineer", deps({ searchJobsPage }), undefined, undefined, false, false, false, 20);
+    expect(searchJobsPage).toHaveBeenCalledExactlyOnceWith("engineer", SEARCH_JOB_LIMIT, 20, undefined, []);
+    expect(ids(result.jobs)).toEqual(ids(ranked.slice(20, 40)));
+    expect(result.total).toBe(45);
+    expect(result.nextOffset).toBe(40);
+  });
+
+  it("keeps place-first order and locationMatch on a page with a location", async () => {
+    const local = job({ id: 101, title: "Engineer", locations: ["Bengaluru"], publishedAt: "2026-11-01T00:00:00.000Z" });
+    const elsewhere = job({ id: 102, title: "Engineer", locations: ["London"], publishedAt: "2026-11-30T00:00:00.000Z" });
+    const searchJobsPage = vi.fn(async () => ({ jobs: [local, elsewhere], total: 2, localTotal: 1 }));
+    const result = await runUniversalSearch("engineer", deps({ searchJobsPage }), undefined, "Bengaluru", true, false, false, 0);
+    expect(ids(result.jobs)).toEqual([101, 102]);
+    expect(result.jobs.map(hit => hit.locationMatch)).toEqual([true, false]);
+    expect(result.locationResult).toEqual({ location: "Bengaluru", state: "matched" });
+    expect(result.total).toBe(2);
+    expect(result.nextOffset).toBeNull();
+  });
+
+  it("keeps a named company's own jobs first across pages", async () => {
+    const coinbase = company({ id: 6, slug: "coinbase", name: "Coinbase" });
+    const own = job({ id: 201, title: "Accountant", companyId: coinbase.id, companySlug: "coinbase", companyName: "Coinbase", publishedAt: "2026-10-01T00:00:00.000Z" });
+    const mention = job({ id: 202, title: "Coinbase Partnerships Lead", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe", publishedAt: "2026-12-01T00:00:00.000Z" });
+    const searchJobsPage = vi.fn(async () => ({ jobs: [own, mention], total: 2 }));
+    const result = await runUniversalSearch("Coinbase", deps({
+      loadDirectory: async () => ({ companies: [acme, stripe, google, neutrinos, coinbase], presentIds: new Set<number>() }),
+      searchJobsPage,
+    }), undefined, undefined, false, false, false, 0);
+    expect(ids(result.jobs)).toEqual([201, 202]);
+    expect(searchJobsPage).toHaveBeenCalledWith("Coinbase", SEARCH_JOB_LIMIT, 0, undefined, [coinbase.id]);
+  });
+
+  it("pages a corrected typo search and keeps total and nextOffset", async () => {
+    const stripeJob = job({ id: 41, title: "Payments Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+    const searchJobs = vi.fn(async (_q: string, _limit: number, _loc?: string, own?: readonly number[]) => own?.includes(stripe.id) ? [stripeJob] : []);
+    const result = await runUniversalSearch("stirpe", deps({ searchJobs }), undefined, undefined, false, true, false, 0);
+    expect(result.correctedQuery).toBe("Stripe");
+    expect(ids(result.jobs)).toEqual([41]);
+    expect(result.total).toBe(1);
+    expect(result.nextOffset).toBeNull();
+  });
+
+  it("keeps the URL answer's job and reports total and nextOffset when offset is sent", async () => {
+    const exact = job({ id: 8447237, title: "People Support Associate", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe", applyUrl: "https://stripe.com/jobs/search?gh_jid=8447237" });
+    const source = deps({ findCatalogJobByUrl: async () => exact });
+    const plain = await runUniversalSearch("https://stripe.com/jobs/search?gh_jid=8447237", source);
+    expect(ids(plain.jobs)).toEqual([8447237]);
+    expect("total" in plain || "nextOffset" in plain).toBe(false);
+    const first = await runUniversalSearch("https://stripe.com/jobs/search?gh_jid=8447237", source, undefined, undefined, false, false, false, 0);
+    expect(ids(first.jobs)).toEqual([8447237]);
+    expect(first.total).toBe(1);
+    expect(first.nextOffset).toBeNull();
+    const past = await runUniversalSearch("https://stripe.com/jobs/search?gh_jid=8447237", source, undefined, undefined, false, false, false, 1);
+    expect(past.jobs).toEqual([]);
+    expect(past.total).toBe(1);
+    expect(past.nextOffset).toBeNull();
+  });
+
+  it("builds the SQL rank expression from bound parameters, never typed SQL text", () => {
+    const render = (query: string) => new MySqlDialect().sqlToQuery(searchRankSql(query, {
+      title: sql`j.title`, locations: sql`j.locations`, companyName: sql`c.name`, companyId: sql`j.companyId`,
+    }, [7]));
+    const rendered = render("engineer");
+    expect(rendered.sql).toContain("CASE");
+    expect(rendered.sql).not.toContain("engineer");
+    expect(rendered.params).toContain("engineer");
+    expect(rendered.params).toContain(7);
+    const hostile = render("x'); DROP TABLE jobs;--");
+    expect(hostile.sql).not.toContain("DROP TABLE");
+    expect(hostile.sql).not.toContain("x');");
+  });
+});
+
+describe("D-755/D-452 (8): list-level freshness", () => {
+  it("returns the catalog snapshot's newest source fetch time with the job hits and omits it when absent", async () => {
+    const timed = await runUniversalSearch("product designer", deps({
+      searchJobs: async () => [job({ id: 1, title: "Product Designer", updatedAt: "2026-12-19T14:40:00.000Z" })],
+    }));
+    expect(timed.updatedAt).toBe("2026-12-19T14:40:00.000Z");
+    expect(searchResponseSchema.parse(timed)).toEqual(timed);
+    const plain = await runUniversalSearch("product designer", deps({
+      searchJobs: async () => [job({ id: 1, title: "Product Designer" })],
+    }));
+    expect("updatedAt" in plain).toBe(false);
+  });
+
+  it("carries the page read's updatedAt on a paged search", async () => {
+    const searchJobsPage = vi.fn(async () => ({
+      jobs: [job({ id: 1, title: "Engineer" })], total: 1, updatedAt: "2026-12-19T14:40:00.000Z",
+    }));
+    const result = await runUniversalSearch("engineer", deps({ searchJobsPage }), undefined, undefined, false, false, false, 0);
+    expect(result.updatedAt).toBe("2026-12-19T14:40:00.000Z");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("carries the source fetch time of an exact catalog job-link answer", async () => {
+    const exact = job({
+      id: 8447237, title: "People Support Associate", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe",
+      applyUrl: "https://stripe.com/jobs/search?gh_jid=8447237", updatedAt: "2026-12-19T14:40:00.000Z",
+    });
+    const result = await runUniversalSearch("https://stripe.com/jobs/search?gh_jid=8447237", deps({ findCatalogJobByUrl: async () => exact }));
+    expect(result.updatedAt).toBe("2026-12-19T14:40:00.000Z");
+  });
+
+  it("accepts an ISO updatedAt in the strict schema and refuses a malformed one", () => {
+    const base = { kind: "job-title", query: "engineer", companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" };
+    expect(searchResponseSchema.parse({ ...base, updatedAt: "2026-12-19T14:40:00.000Z" }).updatedAt).toBe("2026-12-19T14:40:00.000Z");
+    for (const updatedAt of ["yesterday", "2026-12-19", 1766155200000, null]) {
+      expect(searchResponseSchema.safeParse({ ...base, updatedAt }).success).toBe(false);
+    }
+  });
+
+  it("words the updated line in minutes, hours and days and shows nothing without a time", () => {
+    const now = new Date("2026-12-19T14:52:00.000Z");
+    expect(searchListUpdatedLabel("2026-12-19T14:40:00.000Z", now)).toBe("Updated 12 min ago");
+    expect(searchListUpdatedLabel("2026-12-19T14:51:30.000Z", now)).toBe("Updated just now");
+    expect(searchListUpdatedLabel("2026-12-19T11:40:00.000Z", now)).toBe("Updated 3 hours ago");
+    expect(searchListUpdatedLabel("2026-12-19T13:40:00.000Z", now)).toBe("Updated 1 hour ago");
+    expect(searchListUpdatedLabel("2026-12-17T14:40:00.000Z", now)).toBe("Updated 2 days ago");
+    expect(searchListUpdatedLabel("2026-12-18T14:40:00.000Z", now)).toBe("Updated 1 day ago");
+    expect(searchListUpdatedLabel(undefined, now)).toBeNull();
+    expect(searchListUpdatedLabel(null, now)).toBeNull();
+    expect(searchListUpdatedLabel("not-a-date", now)).toBeNull();
+  });
+});
+
+describe("D-759 SEARCH-split-query-handoff: the split words travel with the location verdict", () => {
+  const local = job({ id: 301, title: "Engineer", locations: ["Bengaluru"] });
+  const elsewhere = job({ id: 302, title: "Engineer", locations: ["London"] });
+  const reads = () => vi.fn(async (_q: string, _limit: number, location?: string) => location ? [local] : [elsewhere]);
+
+  it("returns the words the server searched when it split an inline place", async () => {
+    const searchJobs = reads();
+    const result = await runUniversalSearch("Engineer in Bengaluru", deps({ searchJobs }), undefined, "India", true, false, true);
+    expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "matched", query: "Engineer" });
+    expect(searchJobs).toHaveBeenCalledWith("Engineer", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("omits query when no inline split happened", async () => {
+    const explicit = await runUniversalSearch("engineer", deps({ searchJobs: reads() }), undefined, "India", true, false, true);
+    expect(explicit).toHaveProperty("locationResult", { location: "India", state: "matched" });
+    expect(explicit.locationResult).not.toHaveProperty("query");
+    const noLocation = await runUniversalSearch("engineer", deps({ searchJobs: reads() }), undefined, undefined, true);
+    expect(noLocation).not.toHaveProperty("locationResult");
+  });
+
+  it("validates the optional query strictly", async () => {
+    const result = await runUniversalSearch("product manager", deps());
+    expect(searchResponseSchema.safeParse({ ...result, locationResult: { location: "Bengaluru", state: "none", query: "Engineer" } }).success).toBe(true);
+    for (const query of ["", "  ", "x".repeat(201), 7, null]) {
+      expect(searchResponseSchema.safeParse({ ...result, locationResult: { location: "Bengaluru", state: "none", query } }).success).toBe(false);
     }
   });
 });

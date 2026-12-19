@@ -239,6 +239,15 @@ describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
       .toEqual([]);
   });
 
+  it("D-755/D-452 (8): carries an optional list-level updatedAt and refuses a malformed one", () => {
+    const timed = { ...page, updatedAt: "2026-12-19T14:40:00.000Z" };
+    expect(jobsResultsResponseSchema.parse(timed)).toEqual(timed);
+    expect(jobsResultsResponseSchema.parse(page).updatedAt).toBeUndefined();
+    for (const updatedAt of ["yesterday", "2026-12-19", 1766155200000, null, ""]) {
+      expect(jobsResultsResponseSchema.safeParse({ ...page, updatedAt }).success).toBe(false);
+    }
+  });
+
   it("allows a full next page, final page and an exhausted offset", () => {
     const jobs = Array.from({ length: 50 }, (_, i) => ({ ...job, id: i + 1 }));
     expect(jobsResultsResponseSchema.parse({ ...page, jobs, total: 51, nextOffset: 50 }).nextOffset).toBe(50);

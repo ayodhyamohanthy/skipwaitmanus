@@ -132,6 +132,13 @@ snapshots and replay-safe later additions on the migrated Group tables. It creat
 candidate account, email or provider request; the existing checkout/claim/grant/UI/release rows still own
 the composed flow. Group creation stays off; local and required-CI evidence lives in the execution packet.
 
+The `GROUP-buyer-ui` slice adds the goal-native `/groups` buyer flow behind `VITE_GROUP_PLAN = false`
+(rollback: keep false): paste and review valid, invalid and duplicate recipients; choose a plan and optional
+extra referrals per candidate; read the server quote with the full cost and the D-413 renewal terms; confirm
+the order; continue to the provider payment page(s); and follow paid, partial, activation and email progress,
+with resume and add-one-seat from the original group's page. The buyer entry is hidden while the flag is off;
+no price, plan, legal, login, identity or payment rule changes.
+
 ## Mobile sign-in (D-414)
 
 The [mobile flow](plans/MOBILE-app-flow.md) gives phones a one-screen sign-in presentation behind

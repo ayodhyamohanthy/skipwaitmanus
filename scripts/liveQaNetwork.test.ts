@@ -227,6 +227,18 @@ describe("network runner safety and evidence", () => {
     expect(shouldRetryNetwork({ start: { api: null, web: null }, after: { api: shaOf("a"), web: shaOf("b") }, cleanedUp: true, attempt: 1 })).toBe(true);
   });
 
+  // BUG-3632 (Refs #3632): an unreadable release aborts before measuring; the summary must not fabricate a
+  // per-route "Required network check did not run" cascade (one bug per route) and must mark the role incomplete
+  // so the filer never closes its open route issues as passed.
+  it("records an unreadable release as /run and /release only, never a per-route cascade", async () => {
+    const result = await runNetwork({ launch: vi.fn(), fetchText: async () => "not-json", persist: async () => {}, makeDir: async () => {}, wait: async () => {} });
+    expect(result.code).toBe(1);
+    expect(result.summary.roles[0].routes.map((entry: { route: string }) => entry.route)).toEqual(["/run", "/release"]);
+    expect(result.summary.roles[0].complete).toBe(false);
+    expect(result.summary.roles[0].routes.some((entry: { fails: string[] }) => entry.fails.includes("Required network check did not run"))).toBe(false);
+    expect(result.summary.roles[1].routes).toEqual([]);
+  });
+
   it("allows only read traffic, preview and the armed synthetic sandbox request", async () => {
     let handler: (route: object) => Promise<void> = async () => {};
     const state = { armed: false, note: "synthetic-note", postSeen: 0, body: null, key: null };
