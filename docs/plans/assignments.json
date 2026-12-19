@@ -27746,6 +27746,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-722 CEO review (D-434/D-443): live GET /api/blocks/mine, POST /api/blocks and DELETE /api/blocks/1 with a well-formed swa_ grant bearer answer 401 session-only messages while GET/POST /api/agent/v1/blocks, DELETE /api/agent/v1/blocks/1 and POST /api/agent/v1/requests/1/block answer 404; blocksRoutes has defaultBlockUser (37, idempotent pair insert under transaction and push gates), defaultUnblockUser (63, own block only), defaultListBlocks (71), defaultFindCounterpart (77-85, caller must be seeker or referrer), BlockCheckUnavailableError 503; person routes 168/202/214 mounted at _core/index.ts:592; settingsApi.ts:191,195 + privacyPanels.tsx:27-44 (list/Unblock) and GoalReport.tsx:154 (POST /api/blocks { referralRequestId }); seekerAgentRoutes.ts has no block route; AGENT_SCOPES lookup/draft/send; MCP stays read+propose_ask. Export the four helpers unchanged; add GET /api/agent/v1/blocks (any live grant, own { blocks: [{ id, reason, createdAt }] } no blockedUserId/identity), POST /api/agent/v1/blocks (existing send scope, strict { referralRequestId, reason? } no raw member id, findCounterpart then same blockUser, 201 new / 200 created:false, audit only ids/created), DELETE /api/agent/v1/blocks/:blockId (send scope, same unblockUser, 200 { unblocked: true }, 404 not owned); AGENT_ERROR.blocksScope; explicit route limiter; llms.txt and pinned test updated; red-first server/seekerAgentBlocks.test.ts. Safety reports stay person-only. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-share-link.md",
+      "syncedTo": "D-723",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-share-link",
+      "title": "An agent acting for a seeker cannot preview, create, read or revoke the share link for a waiting request: the share-link routes are session-only and the agent API has no share-link route (D-443)",
+      "lane": "agent-act-share-link",
+      "branch": "agent/queue/agent-act-share-link",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-share-link.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-723 CEO review (D-443, D-427, D-507, D-178, D-141, D-434, D-085): live API cf8a46954 with a well-formed unknown swa_ key answers 401 This agent key is not valid on GET /api/agent/v1/requests, 401 sign_in_required on GET /api/company-referrals/1/share-link/preview, GET /api/company-referrals/1/share-link, POST /api/company-referrals/1/share-link and POST /api/company-referrals/1/share-link/revoke (with Origin https://skipwait.me), and 404 Not found on GET/POST /api/agent/v1/requests/1/share-link and POST /api/agent/v1/requests/1/share-link/revoke. shared/requestSharing.ts:4 has REQUEST_SHARING_ENABLED = true, :87-97 the strict create input (operationId, publicationDigest) and response (created with url/expiresAt, or already_created), :99-105 owner metadata, :106-107 strict empty revoke input and { revoked }, :117-125 the closed error union including weekly_link_cap with nextSlotAt. server/requestShareRoutes.ts:143,158,173,205 are session-only (signedInUserId at :127-141), :72-86 the early gate, :104-114 the error mapping with Retry-After. server/requestShareStore.ts:197,206,276,311 are preview, create, metadata and revoke taking { userId, requestId }. Add GET /api/agent/v1/requests/:requestId/share-link/preview, GET /api/agent/v1/requests/:requestId/share-link, POST /api/agent/v1/requests/:requestId/share-link and POST /api/agent/v1/requests/:requestId/share-link/revoke behind the existing agent switch, agentGuard and REQUEST_SHARING_ENABLED; preview/metadata for any live grant, create/revoke need the send scope (403 AGENT_ERROR.shareLinkScope); call the same requestShareStore methods with userId: grant.userId through new optional deps in server/seekerAgentDeps.ts; map RequestShareStoreError to its own status and closed body (weekly_link_cap 429 with Retry-After), 400 malformed input, 404 missing/foreign, 503 unavailable; one audit event per call naming only the request id; list the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
