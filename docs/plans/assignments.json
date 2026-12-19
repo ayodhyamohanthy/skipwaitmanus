@@ -29173,6 +29173,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-774 CEO review (D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (main c60e16f8e), with a well-formed unknown swa_ grant bearer: GET /api/agent/v1/requests answers 401 This agent key is not valid; POST /api/privacy/export-requests answers 401 Sign in to request your data export; GET /api/privacy/export-requests/latest answers 401 Sign in to view your data export; GET /api/privacy/export-requests/1/download answers 401 Sign in to download your data export; GET /api/privacy/export answers 401 Sign in to export your data; GET /api/privacy/requests answers 401 Sign in to view privacy requests; POST /api/privacy/requests/erasure answers 401 Sign in to request account deletion; GET/POST /api/agent/v1/privacy/export-requests and GET /api/agent/v1/exports answer 404 Not found. Code: server/privateReferralRoutes.ts:846,854,865,872,881,884 are the session-only privacy routes with deps types :269-272; server/dataExport.ts:12-14 has EXPORT_MAX_BYTES 10 MB, EXPORT_TTL_MS 7 days, EXPORT_COOLDOWN_MS 24 hours, :41-42 ExportStatus/ExportSummary, :50 requestDataExport (active-key row, 24-hour cooldown), :69 getLatestDataExport, :76 getDataExportFile (owner, ready, unexpired); server/_core/index.ts:33,419 wires requestDataExport, getLatestDataExport and getDataExportFile; client/src/pages/goal/settings/PrivacySection.tsx:1,19-23,44-48 makes the data export the Privacy next step (Request my data / Download my data); client/src/components/settings/settingsApi.ts:68-77,200-210 holds the shape; server/seekerAgentRoutes.ts has no data-export route; shared/seekerAgents.ts:28 has scopes lookup/draft/send and :336 AGENT_ERROR; server/mcpServer.ts:35-59 exposes search_jobs, list_my_requests, list_my_alerts, list_my_resumes and propose_ask; client/public/llms.txt:51,67 lists the grant REST surface with no export path. Fix: GET /api/agent/v1/data-export (any live grant: the grant owner own latest export summary or { export: null }, same shape as /api/privacy/export-requests/latest), POST /api/agent/v1/data-export (send scope; same requestDataExport: 201 created, 200 active, 429 cooldown with Retry-After and id, retries never create a second row), GET /api/agent/v1/data-export/:exportId/download (send scope; strict positive id; same getDataExportFile: 200 ZIP with private no-store and attachment headers, 404 expired/not ready/not owner) behind the existing agent switch, agentGuard and a 30/min limiter; AGENT_ERROR.dataExportScope and strict shared summary/result schemas; wire the store in server/seekerAgentDeps.ts; llms.txt and scripts/llmsTxt.test.ts pins; audit each call with only export id/status/kind; red-first server/seekerAgentDataExport.test.ts. Account deletion/erasure stays person-only; no MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "PLANS-claim-signin-return",
+      "title": "A signed-out seeker who taps Claim on a plan loses the chosen plan at sign-in: Claim sends /sign-in?returnTo=/plans with no plan and returns to /plans with no checkout started — carry the plan through sign-in and resume its hosted checkout once",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PLANS-claim-signin-return.md",
+      "tier": 1,
+      "syncedTo": "D-776",
+      "lane": "plans-claim-signin-return",
+      "branch": "agent/queue/plans-claim-signin-return",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/plans/bandedSales.ts",
+        "client/src/components/plans/bandedSales.test.tsx",
+        "client/src/components/plans/claimReturn.ts",
+        "client/src/components/plans/claimReturn.test.ts",
+        "client/src/pages/PlansV2Connected.tsx",
+        "client/src/pages/PlansV2Connected.test.tsx",
+        "design/goal-ui/captures/plans-claim-signin-return/",
+        "docs/plans/PLANS-claim-signin-return.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-776 CEO review (D-515 stand-in, seeker journey search/request/pay; D-010, D-457, D-437, D-367, D-219, D-494, D-434, D-200, D-085): live 20 Dec 2026 on web 86a2fcbe7, API 106450a5e, signed out at 390 and 1280 on /plans, pressing Claim Mid to Senior navigates to https://skipwait.me/sign-in?returnTo=%2Fplans (no plan in the target); Claim Early to Mid on /plans?offer=early-bird navigates to https://skipwait.me/sign-in?returnTo=%2Fplans%3Foffer%3Dearly-bird (offer query kept, plan lost); GET /api/chargebee/banded/offer answers onSale true, memberPlan null, early_to_mid 500, mid_to_senior 250, senior_to_executive byApplication 100; the sign-in return lands on /plans, which shows the same Claim buttons and starts no checkout. Code: bandedSales.ts:133 calls input.openSignIn() with no returnTo when signed out (type at :111 takes no options; 401 branch at :159 does the same); auth.tsx:83-88 openSignIn falls back to window.location.href; shared/authReturnTo.ts:47-50 keeps same-origin path and query; PlansV2Connected.tsx:16-24 reads no claim marker; PlansV2.tsx:92 renders BandedPlanAction from the offer only; contrast /jobs alert action passes returnTo=/jobs?q=engineer&location=India. Fix: widen openSignIn to accept returnTo; buyPlan (signed out or 401) passes claimReturnTo(window.location.href, planId) (valid PlanFamilyId only, same-origin /plans, keeps offer and role, adds claim=<planId>); PlansV2Connected resumes the plan's hosted checkout once when signed in, offer ready and onSale, memberPlan null, plan buyable with places left, strips claim with history.replaceState before the POST; malformed/off-sale/cap-full/by-application/member/referrer claims strip with no POST and no loop; loading waits and decides once. Packet docs/plans/PLANS-claim-signin-return.md."
     }
   ]
 }
