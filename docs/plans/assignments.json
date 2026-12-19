@@ -27785,7 +27785,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QA-demo-test-billing-parts.md",
       "syncedTo": "D-723",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 1,
       "dependsOn": [],
