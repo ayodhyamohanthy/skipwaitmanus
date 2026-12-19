@@ -14,6 +14,7 @@ type FixtureOptions = {
   shareFailure?: "http" | "network";
   wallet?: "empty" | "http" | "network";
   company?: "missing" | "http";
+  uncoveredPresent?: boolean;
   ownerListFailure?: boolean;
   identity?: { audience: Audience; email: string };
   rejected?: Audience;
@@ -64,7 +65,9 @@ async function fixture(config: FixtureOptions = {}) {
             if (config.ownerListFailure) throw Error(rawFailure);
             return reply({ requests: [{ id: 41, status: "pending", companyDomain: "wipro.com", pitch: "pre-existing synthetic request" }] });
           case "/api/credits/ledger": return reply({ entries: [] });
-          case "/api/companies": return reply({ companies: [{ slug: "synthetic-uncovered", name: "Synthetic Uncovered", referrerPresence: "none" }] });
+          case "/api/companies": return reply({ companies: [{ slug: "synthetic-uncovered", name: "Synthetic Uncovered" }] });
+          case "/api/companies/synthetic-uncovered":
+            return reply({ company: { slug: "synthetic-uncovered", name: "Synthetic Uncovered", referrerPresence: config.uncoveredPresent ? "present" : "none" } });
           case "/api/referrer-fast-track/me":
             if (config.shareFailure === "network") throw Error(rawFailure);
             return reply({ link: config.shared === undefined ? shared : config.shared }, config.shareFailure === "http" ? 503 : 200);
@@ -110,10 +113,18 @@ describe("seeker journey sandbox setup and auth reporting", () => {
   it.each([access, { verifiedCompanyAccess: true, workEmailDomain: SANDBOX_DOMAIN }])("admits the exact verified demo profile and deliberately stops before UI (%j)", async validAccess => {
     const result = await fixture({ access: validAccess });
     expect(result.stopBeforeUi).toHaveBeenCalledOnce();
+    expect(result.reads).toContain("seeker:/api/companies/synthetic-uncovered");
     expect(result.reads).toContain("referrer:/api/referrer-fast-track/me");
     expect(result.signIn).toMatchObject({ ok: true, status: 200, attempts });
     expect(result.reads.filter(read => read.endsWith("/mine"))).toHaveLength(3);
     expect(result.summary.cleanup).toMatchObject({ ok: true, ids: [] });
+    expectSetupFailure(result.summary, "journey_step_failed");
+  });
+
+  it("never trusts a covered company as uncovered from the list alone (BUG-2671)", async () => {
+    const result = await fixture({ uncoveredPresent: true });
+    expect(result.stopBeforeUi).not.toHaveBeenCalled();
+    expect(result.reads).toContain("seeker:/api/companies/synthetic-uncovered");
     expectSetupFailure(result.summary, "journey_step_failed");
   });
 

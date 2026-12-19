@@ -189,6 +189,23 @@ describe("bounded worldwide jobs-index sweep", () => {
       await expect(backoff(run)).resolves.toMatchObject({ processed: 1 });
       expect(throttled).toEqual(["board0.com"]);
     });
+
+    it("still runs the recorded lane after a ladder host throttles", async () => {
+      const meter = createReadMeter();
+      const indexed: string[] = [];
+      const sweep = sweepOf({
+        enabled: () => true, concurrency: 1, meter,
+        seed: [beta, gamma], recordedBoards: new Set([beta.domain, gamma.domain]),
+        store: store({ listReachCandidates: async () => [as(acme, "reach")] }),
+        indexCandidate: async candidate => {
+          indexed.push(candidate.domain);
+          if (candidate.domain === acme.domain) { meter.record("throttled"); return { status: "unavailable" }; }
+          return { status: "added" };
+        },
+      });
+      await expect(sweep(run)).resolves.toMatchObject({ processed: 3, added: 2 });
+      expect(indexed).toEqual([acme.domain, beta.domain, gamma.domain]);
+    });
   });
 
   it("never runs more checks at once than could still be additions under the cap", async () => {
