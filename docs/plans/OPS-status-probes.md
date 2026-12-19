@@ -6,7 +6,7 @@
 | Lane / branch | `ops-status-probes` / `agent/queue/ops-status-probes` |
 | Depends on | none |
 | Tracked issue | none open |
-| Checked | main `bfea24daa` (live web and API `46641d085`, 2026-12-19), D-716 |
+| Checked | main `bfea24daa` (live web and API `46641d085`, 2026-12-19), D-717 |
 
 ## Why
 
@@ -114,4 +114,4 @@ alert recipients and the public `/status` shape stay unchanged.
 
 ## Status
 
-- OPS-status-probes: todo — registered by CEO review (D-716), 2026-12-19.
+- OPS-status-probes: todo — registered by CEO review (D-717), 2026-12-19.
