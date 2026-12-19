@@ -128,10 +128,8 @@ export default function JobsResultsPage() {
     }
     catch { setNotice("Use up to 200 characters in your search and choose filters from the list."); }
   };
-  const paste = () => {
-    try { localStorage.setItem("skipwait-job-source", "sample"); go("/start"); }
-    catch { setNotice("We could not save your progress on this device. Open the referral form and paste your job link to continue."); }
-  };
+  // D-785: the paste handoff only opens /start; the seeker's own draft is never marked as a sample role.
+  const paste = () => { go("/start"); };
   const request = (job: JobsResultsJob) => {
     if (nav.filters.q.trim()) recordReach({ kind: "directory", slug: job.companySlug });
     // A job with a live post asks through that post (its first look, or the poster alone with rules).
