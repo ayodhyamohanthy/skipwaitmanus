@@ -28313,6 +28313,24 @@
       "epic": "ROADMAP"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-reset-two-emails.md",
+      "syncedTo": "D-745",
+      "status": "owner",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AUTH-reset-two-emails",
+      "title": "Every password reset sends two emails by construction: after the preflight fix lands, the owner sets the WorkOS Password reset URL and switches off the WorkOS reset email, then proves one delivered email",
+      "lane": "auth-reset-two-emails",
+      "branch": "agent/queue/auth-reset-two-emails",
+      "owns": [
+        "docs/plans/AUTH-reset-two-emails.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-745 CEO review (D-434/D-049/D-030/D-437): issue #3458 second fault. POST /api/auth/password/forgot defers startPasswordReset (passwordResetRoutes.ts:26-35); requestWorkosPasswordReset (passwordLinks.ts:38) calls WorkOS createPasswordReset (it sends its own email) then ctx.sendEmail its own link (:49,:54); the dashboard Password reset URL is unset so resetUrlPointsHome reports reset_url_misconfigured (:31,:50, Sentry BACKEND-37). Owner dashboard step: set the URL to https://skipwait.me/reset-password and switch off the WorkOS reset email; prove one email, one working link, honest expired panel, no email on failure, rollback to URL unset. Ordering only (no queue dependency): follows AUTH-reset-link-preflight (D-643, PR #3486), not yet on main, which must land and go live first. No code, price, money, login, identity, privacy or legal change."
+    },
+    {
       "row": "D-057-referrer-continuity",
       "packet": "docs/plans/D-057-referrer-continuity-qa-matrix.md",
       "syncedTo": "D-746",
