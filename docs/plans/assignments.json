@@ -26971,7 +26971,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-reconfirm-clarify.md",
       "syncedTo": "D-627",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],

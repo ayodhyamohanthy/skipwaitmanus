@@ -4,8 +4,9 @@
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, sendReferralConversationMessage, withdrawCompanyReferralRequest } from "./db";
+import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, reconfirmWaitingAsk, sendReferralConversationMessage, withdrawCompanyReferralRequest } from "./db";
 import { getBlockedRequestIds as getBlockedReferralRequestIds } from "./blocksRoutes";
+import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
 import { bandedAskQuoteSchema } from "../shared/acceptedAskCost";
 import { createOpenReferralInterestStore, OpenReferralInterestError, type OpenReferralInterestDatabase } from "./openToReferralsInterest";
 import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
@@ -207,7 +208,8 @@ export async function createOAuthAgentGrant(input: {
   return { token, grantId: grant.id, expiresAt };
 }
 
-/** Live read-only sources + pricing helpers for the route module. */export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "openReferralInterests" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds"> {
+/** Live read-only sources + pricing helpers for the route module. */
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds"> {
   const interestStore = async () => {
     const database = await getDb();
     if (!database) return null;
@@ -253,6 +255,12 @@ export async function createOAuthAgentGrant(input: {
     listRequests: async (userId: number) => listJobSeekerCompanyReferrals(userId),
     /** D-443 (2), D-620: the same person-owned withdraw transaction the seeker's own route calls. */
     withdrawRequest: (userId: number, requestId: number) => withdrawCompanyReferralRequest(userId, requestId),
+    /** D-443 (2), D-627: the same person-owned reconfirm transaction the seeker's own Confirm control calls. */
+    reconfirmRequest: (userId, requestId) => reconfirmWaitingAsk(userId, requestId),
+    /** D-443 (2), D-627: the same clarification read the seeker's own route calls; the store limits a seeker to their own exchange. */
+    readClarification: input => readPreAcceptQuestion(input),
+    /** D-443 (2), D-627: the same clarification reply the seeker's own route calls; the store keeps every rule. */
+    replyClarification: input => replyPreAcceptQuestion(input),
     /**
      * D-443 (2), D-634 (AGENT-ACT-conversation): the person's own accepted
      * conversation read, progress, idempotent send, 30-per-hour sender count
