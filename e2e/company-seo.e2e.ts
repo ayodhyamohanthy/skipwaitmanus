@@ -264,8 +264,16 @@ test("directory lookup serves sourced jobs, honest other states and the eligible
   expect(JSON.stringify(page)).not.toContain(closedCanary);
   expect(JSON.stringify(page)).not.toContain(privateCanary);
 
+  // /sitemap.xml is the sitemap index; the page URLs live in /sitemap-pages.xml (D-545).
+  const index = await request.get("/sitemap.xml");
+  expect(index.status()).toBe(200);
+  const indexXml = await index.text();
+  const host = new URL(index.url()).host;
+  expect(indexXml).toContain("<sitemapindex");
+  expect(indexXml).toContain(`<loc>https://${host}/sitemap-pages.xml</loc>`);
+  expect(indexXml).toContain(`<loc>https://${host}/sitemap-jobs.xml</loc>`);
   // Both sitemap surfaces publish the same eligible set; only ready canonical doors appear.
-  const sitemap = await request.get("/sitemap.xml");
+  const sitemap = await request.get("/sitemap-pages.xml");
   expect(sitemap.status()).toBe(200);
   const xml = await sitemap.text();
   expect(xml).toContain(`https://skipwait.me/explore/${slugs.listed}`);
@@ -334,7 +342,9 @@ for (const width of [1280, 390]) {
     await expect(page).toHaveTitle(new RegExp(`^How to get a referral at ${names.worldwide}`));
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://skipwait.me/companies/${domains.worldwide}`);
     await expect(page.getByRole("heading", { name: worldwideTitle, exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: `Apply on the careers site for ${worldwideTitle}` })).toHaveAttribute("href", worldwideJobUrl);
+    // D-562 (#3031): the job title is the link to the original posting; no separate per-job careers-site link.
+    await expect(page.getByRole("link", { name: worldwideTitle, exact: true })).toHaveAttribute("href", worldwideJobUrl);
+    await expect(page.getByRole("link", { name: /careers site for/ })).toHaveCount(0);
     await capture(page, info, "worldwide-door", width);
     await page.getByRole("button", { name: `Request a referral for ${worldwideTitle}` }).click();
     await expect(page).toHaveURL(/\/ask/);

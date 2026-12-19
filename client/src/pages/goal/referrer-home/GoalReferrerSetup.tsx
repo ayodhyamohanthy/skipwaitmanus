@@ -10,16 +10,18 @@ import { ReferrerBonusSetup } from "@/components/bonus/referrerBonus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
+import { WallCareersPicksPanel } from "@/components/wall-picks/WallCareersPicksPanel";
 import { companyIdentity, fetchCompanyAccess, fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, saveReferrerPreferences, type CompanyAccess, type ReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { JOB_LEVELS, REFERRER_AREAS } from "@shared/jobFunctions";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 // Goal-local copy of the review-time estimate. A goal page stays inside its own tree, so it
 // does not import the kit SetupWizard module for a one-line formula.
 const minutesForCapacity = (capacity: number) => Math.max(1, Math.round(capacity * 5));
 
-export const GOAL_PAGE = { goalLine: "Help people get referred at your company." } as const;
+export const GOAL_PAGE = { goalLine: REFERRAL_DESK_PITCH } as const;
 
 const STEPS = ["Roles", "Capacity", "Notifications", "Ready"] as const;
 const toggleItem = (list: string[], value: string) => (list.includes(value) ? list.filter(item => item !== value) : [...list, value]);
@@ -219,14 +221,20 @@ export default function GoalReferrerSetup() {
             <GoalEmptyState className="mt-3" title="Verify first." body="Setup opens after a one-time code confirms your work email." />
           </>
         ) : (
-          <GoalSetupWizard
-            initial={data.preferences}
-            companyName={companyName ?? "your company"}
-            profileHandle={data.handle}
-            fetchToken={fetchToken}
-            online={online}
-            onSaved={() => { void queryClient.invalidateQueries({ queryKey: ["referrer-home"] }); void queryClient.invalidateQueries({ queryKey: ["referrer-setup"] }); }}
-          />
+          <>
+            <GoalSetupWizard
+              initial={data.preferences}
+              companyName={companyName ?? "your company"}
+              profileHandle={data.handle}
+              fetchToken={fetchToken}
+              online={online}
+              onSaved={() => { void queryClient.invalidateQueries({ queryKey: ["referrer-home"] }); void queryClient.invalidateQueries({ queryKey: ["referrer-setup"] }); }}
+            />
+            {/* WALL-refer-from-careers (D-568): offered right after the work-email code on setup. */}
+            <div className="mt-6">
+              <WallCareersPicksPanel access={{ ...data.access, companyName: companyName ?? data.access.companyName }} />
+            </div>
+          </>
         )}
       </div>
     </main>

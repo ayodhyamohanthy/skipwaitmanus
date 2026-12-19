@@ -33,6 +33,9 @@ const signinEmail = (code = "123456") => email(`${code} is your skipwait.me sign
 const signinStep = INBOX_STEPS.find(step => step.id === "signin")!;
 const exportStep = INBOX_STEPS.find(step => step.id === "export")!;
 const referredStep = INBOX_STEPS.find(step => step.id === "referred")!;
+const digestStep = INBOX_STEPS.find(step => step.id === "digest")!;
+const referredEmail = (subject = "You've been referred at acme.com", text = `A verified employee at acme.com marked your referral as Referred.\n\nOpen your referral conversation: ${CANONICAL_ORIGIN}/conversation/81`) => email(subject, text);
+const digestEmail = (count = 2, subject = `You have ${count} unread message${count === 1 ? "" : "s"} on SkipWait`, text = `You have ${count} unread message${count === 1 ? "" : "s"} on SkipWait.\n\nOpen your messages: ${CANONICAL_ORIGIN}/messages`) => email(subject, text);
 
 const response = (emails: unknown[], count = emails.length) => ({
   ok: true,
@@ -147,10 +150,24 @@ describe("step verification", () => {
   it("reports no_canonical_link when the body has no link", () => {
     expect(verifyStep([email("000005 is your skipwait.me sign-in code", "code only, no link")], signinStep).problems).toContain("no_canonical_link");
   });
-  it("exposes all three named steps with stable ids", () => {
-    expect(INBOX_STEPS.map(step => step.id)).toEqual(["signin", "export", "referred"]);
+  it("exposes all four named steps with stable ids", () => {
+    expect(INBOX_STEPS.map(step => step.id)).toEqual(["signin", "export", "referred", "digest"]);
     expect(exportStep.subjectPattern.test("Your skipwait.me personal data export is ready")).toBe(true);
-    expect(referredStep.subjectPattern.test("You were referred at SkipWait")).toBe(true);
+    expect(referredStep.subjectPattern.test("You've been referred at acme.com")).toBe(true);
+    expect(digestStep.subjectPattern.test("You have 2 unread messages on SkipWait")).toBe(true);
+    expect(digestStep.subjectPattern.test("You have 1 unread message on SkipWait")).toBe(true);
+  });
+  it("requires the referred email to link to the conversation and use referral-only words", () => {
+    expect(verifyStep([referredEmail()], referredStep)).toEqual({ id: "referred", ok: true, matches: 1, problems: [] });
+    expect(verifyStep([referredEmail("You've been referred at acme.com", `${CANONICAL_ORIGIN}/requests`)], referredStep).problems).toContain("path_mismatch");
+    expect(verifyStep([referredEmail("You've been referred at acme.com", `Your credit is confirmed. ${CANONICAL_ORIGIN}/conversation/81`)], referredStep).problems).toContain("unsafe_copy");
+  });
+  it("requires the daily digest to link to messages and rejects a duplicate or unsafe copy", () => {
+    expect(verifyStep([digestEmail()], digestStep)).toEqual({ id: "digest", ok: true, matches: 1, problems: [] });
+    expect(verifyStep([digestEmail(), digestEmail()], digestStep).problems).toContain("duplicate");
+    expect(verifyStep([digestEmail(1)], digestStep).ok).toBe(true);
+    expect(verifyStep([digestEmail(2, "You have 2 unread messages on SkipWait", `${CANONICAL_ORIGIN}/conversation/81`)], digestStep).problems).toContain("path_mismatch");
+    expect(verifyStep([digestEmail(2, "You have 2 unread messages on SkipWait", `Ask a verified employee. ${CANONICAL_ORIGIN}/messages`)], digestStep).problems).toContain("unsafe_copy");
   });
 });
 
@@ -182,12 +199,12 @@ describe("runInboxQa orchestration", () => {
     expect(f.calls).toHaveLength(0);
   });
   it("reads the run-scoped inbox once and verifies every requested step", async () => {
-    const f = fetcher(response([signinEmail(), email("Your skipwait.me personal data export is ready", `${CANONICAL_ORIGIN}/data-export/7/download`), email("You were referred at SkipWait", `${CANONICAL_ORIGIN}/requests`)]));
+    const f = fetcher(response([signinEmail(), email("Your skipwait.me personal data export is ready", `${CANONICAL_ORIGIN}/data-export/7/download`), referredEmail(), digestEmail()]));
     const result = await runInboxQa({ env, nowMs: NOW, fetchImpl: f.impl });
     expect(f.calls).toHaveLength(1);
     expect(result.ok).toBe(true);
-    expect(result.fetched).toBe(3);
-    expect(result.steps.map(step => step.id)).toEqual(["signin", "export", "referred"]);
+    expect(result.fetched).toBe(4);
+    expect(result.steps.map(step => step.id)).toEqual(["signin", "export", "referred", "digest"]);
     expect(result.steps.every(step => step.ok)).toBe(true);
   });
   it("honours a step subset so a step that has not landed is not demanded", async () => {
@@ -215,7 +232,7 @@ describe("workflow wiring", () => {
   const workflow = readFileSync(new URL("../.github/workflows/live-qa.yml", import.meta.url), "utf8");
 
   it("offers an inbox mode next to the other manual-only QA jobs", () => {
-    expect(workflow).toMatch(/options: \[navigate[^\]\n]*, inbox, meanwhile\]/);
+    expect(workflow).toMatch(/options: \[navigate[^\]\n]*, inbox, meanwhile, push\]/);
     expect(workflow).toMatch(/\n  inbox:\n/);
     const start = workflow.indexOf("\n  inbox:\n");
     const job = workflow.slice(start, workflow.indexOf("\n  # SEEKER-meanwhile-release", start));
@@ -230,6 +247,7 @@ describe("workflow wiring", () => {
     expect(job).toContain("TESTMAIL_API_KEY: ${{ secrets.TESTMAIL_API_KEY }}");
     expect(job).toContain("TESTMAIL_NAMESPACE: ${{ secrets.TESTMAIL_NAMESPACE }}");
     expect(job.indexOf("::add-mask::$TESTMAIL_KEY")).toBeLessThan(job.indexOf("node scripts/liveQaInbox.mjs"));
+    expect(job).toContain("LIVE_QA_INBOX_TAG: qa-seeker");
     expect(job).toContain("node scripts/liveQaInbox.mjs");
     expect(job).toContain("path: live-qa/inbox/");
     expect(job).toContain("if: ${{ always() && hashFiles('live-qa/inbox/summary.json') != '' }}");

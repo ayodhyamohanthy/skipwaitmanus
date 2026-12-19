@@ -1,0 +1,308 @@
+{
+  "route": "/post-opportunity",
+  "fixture": "local verified referrer",
+  "tags": [
+    "wcag2a",
+    "wcag2aa",
+    "wcag21a",
+    "wcag21aa",
+    "wcag22a",
+    "wcag22aa"
+  ],
+  "before": [
+    {
+      "width": 1280,
+      "height": 900,
+      "status": 200,
+      "file": "before-1280.png",
+      "sha256": "eda4391e3a1e0702818793f8f21ad17855119cce60c062f9835cb808323d0d55",
+      "goalTag": "h2",
+      "h1Count": 0,
+      "h1": [],
+      "buttons": [
+        {
+          "name": "Hiring now",
+          "subline": "A role open to referrals.",
+          "ariaLabel": "Hiring now",
+          "labelledBy": null,
+          "describedBy": null,
+          "pressed": "true"
+        },
+        {
+          "name": "Walk-in",
+          "subline": "A public event.",
+          "ariaLabel": "Walk-in",
+          "labelledBy": null,
+          "describedBy": null,
+          "pressed": "false"
+        }
+      ],
+      "initial": {
+        "step": "STEP 1 OF 2 · VERIFIED COMPANY OPPORTUNITY",
+        "pressed": "Hiring now"
+      },
+      "keyboard": [
+        {
+          "keys": "Shift+Tab, Enter",
+          "step": "STEP 1 OF 3 · VERIFIED COMPANY OPPORTUNITY",
+          "pressed": "Walk-in"
+        },
+        {
+          "keys": "Shift+Tab, Space",
+          "step": "STEP 1 OF 2 · VERIFIED COMPANY OPPORTUNITY",
+          "pressed": "Hiring now"
+        }
+      ],
+      "axe": {
+        "version": "4.14.1",
+        "passes": 24,
+        "incomplete": [
+          "label-content-name-mismatch"
+        ],
+        "violations": [
+          {
+            "rule": "label-content-name-mismatch",
+            "impact": "serious",
+            "selectors": [
+              ".border-g-ink",
+              ".hover_border-g-control-edge"
+            ]
+          }
+        ]
+      },
+      "overflowPx": 0,
+      "errors": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "timing": {
+        "goalVisibleMs": 761,
+        "readyMs": 866,
+        "axeMs": 531,
+        "totalMs": 1737
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "file": "before-390.png",
+      "sha256": "e27a10a9bed7f628f2d903e292c78d3a1a17c2a4ec20061c83434bd2bfcdbb0f",
+      "goalTag": "h2",
+      "h1Count": 0,
+      "h1": [],
+      "buttons": [
+        {
+          "name": "Hiring now",
+          "subline": "A role open to referrals.",
+          "ariaLabel": "Hiring now",
+          "labelledBy": null,
+          "describedBy": null,
+          "pressed": "true"
+        },
+        {
+          "name": "Walk-in",
+          "subline": "A public event.",
+          "ariaLabel": "Walk-in",
+          "labelledBy": null,
+          "describedBy": null,
+          "pressed": "false"
+        }
+      ],
+      "initial": {
+        "step": "STEP 1 OF 2 · VERIFIED COMPANY OPPORTUNITY",
+        "pressed": "Hiring now"
+      },
+      "keyboard": [
+        {
+          "keys": "Shift+Tab, Enter",
+          "step": "STEP 1 OF 3 · VERIFIED COMPANY OPPORTUNITY",
+          "pressed": "Walk-in"
+        },
+        {
+          "keys": "Shift+Tab, Space",
+          "step": "STEP 1 OF 2 · VERIFIED COMPANY OPPORTUNITY",
+          "pressed": "Hiring now"
+        }
+      ],
+      "axe": {
+        "version": "4.14.1",
+        "passes": 24,
+        "incomplete": [
+          "label-content-name-mismatch"
+        ],
+        "violations": [
+          {
+            "rule": "label-content-name-mismatch",
+            "impact": "serious",
+            "selectors": [
+              ".border-g-ink",
+              ".hover_border-g-control-edge"
+            ]
+          }
+        ]
+      },
+      "overflowPx": 0,
+      "errors": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "timing": {
+        "goalVisibleMs": 477,
+        "readyMs": 547,
+        "axeMs": 561,
+        "totalMs": 1359
+      }
+    }
+  ],
+  "after": [
+    {
+      "width": 1280,
+      "height": 900,
+      "status": 200,
+      "file": "after-1280.png",
+      "sha256": "eda4391e3a1e0702818793f8f21ad17855119cce60c062f9835cb808323d0d55",
+      "goalTag": "h1",
+      "h1Count": 1,
+      "h1": [
+        "Share one useful signal."
+      ],
+      "buttons": [
+        {
+          "name": "Hiring now",
+          "subline": "A role open to referrals.",
+          "ariaLabel": null,
+          "labelledBy": null,
+          "describedBy": "goal-opp-hiring_now-description",
+          "pressed": "true"
+        },
+        {
+          "name": "Walk-in",
+          "subline": "A public event.",
+          "ariaLabel": null,
+          "labelledBy": null,
+          "describedBy": "goal-opp-walk_in-description",
+          "pressed": "false"
+        }
+      ],
+      "initial": {
+        "step": "STEP 1 OF 2 · VERIFIED COMPANY OPPORTUNITY",
+        "pressed": "Hiring now"
+      },
+      "keyboard": [
+        {
+          "keys": "Shift+Tab, Enter",
+          "step": "STEP 1 OF 3 · VERIFIED COMPANY OPPORTUNITY",
+          "pressed": "Walk-in"
+        },
+        {
+          "keys": "Shift+Tab, Space",
+          "step": "STEP 1 OF 2 · VERIFIED COMPANY OPPORTUNITY",
+          "pressed": "Hiring now"
+        }
+      ],
+      "axe": {
+        "version": "4.14.1",
+        "passes": 24,
+        "incomplete": [
+          "label-content-name-mismatch"
+        ],
+        "incompleteTargets": [
+          {
+            "rule": "label-content-name-mismatch",
+            "selector": ".-mr-1",
+            "role": "button",
+            "name": "Dismiss welcome",
+            "label": "×"
+          }
+        ],
+        "violations": []
+      },
+      "overflowPx": 0,
+      "errors": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "timing": {
+        "goalVisibleMs": 1033,
+        "readyMs": 1068,
+        "axeMs": 481,
+        "totalMs": 1786
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "file": "after-390.png",
+      "sha256": "e27a10a9bed7f628f2d903e292c78d3a1a17c2a4ec20061c83434bd2bfcdbb0f",
+      "goalTag": "h1",
+      "h1Count": 1,
+      "h1": [
+        "Share one useful signal."
+      ],
+      "buttons": [
+        {
+          "name": "Hiring now",
+          "subline": "A role open to referrals.",
+          "ariaLabel": null,
+          "labelledBy": null,
+          "describedBy": "goal-opp-hiring_now-description",
+          "pressed": "true"
+        },
+        {
+          "name": "Walk-in",
+          "subline": "A public event.",
+          "ariaLabel": null,
+          "labelledBy": null,
+          "describedBy": "goal-opp-walk_in-description",
+          "pressed": "false"
+        }
+      ],
+      "initial": {
+        "step": "STEP 1 OF 2 · VERIFIED COMPANY OPPORTUNITY",
+        "pressed": "Hiring now"
+      },
+      "keyboard": [
+        {
+          "keys": "Shift+Tab, Enter",
+          "step": "STEP 1 OF 3 · VERIFIED COMPANY OPPORTUNITY",
+          "pressed": "Walk-in"
+        },
+        {
+          "keys": "Shift+Tab, Space",
+          "step": "STEP 1 OF 2 · VERIFIED COMPANY OPPORTUNITY",
+          "pressed": "Hiring now"
+        }
+      ],
+      "axe": {
+        "version": "4.14.1",
+        "passes": 24,
+        "incomplete": [
+          "label-content-name-mismatch"
+        ],
+        "incompleteTargets": [
+          {
+            "rule": "label-content-name-mismatch",
+            "selector": ".-mr-1",
+            "role": "button",
+            "name": "Dismiss welcome",
+            "label": "×"
+          }
+        ],
+        "violations": []
+      },
+      "overflowPx": 0,
+      "errors": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "timing": {
+        "goalVisibleMs": 984,
+        "readyMs": 1012,
+        "axeMs": 437,
+        "totalMs": 1621
+      }
+    }
+  ]
+}

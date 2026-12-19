@@ -4,9 +4,10 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { trackClarityEvent } from "@/lib/clarity";
 import { buildEndorsementDraft, ENDORSEMENT_DRAFT_MAX } from "@shared/endorsementDraft";
 import type { ReferralPacketData } from "@shared/referralPacket";
+import { PortalKit } from "@/components/referrer-review/PortalKit";
 
 /** Private, already-authorized values only. The owning conversation supplies the access-gated packet. */
-export function ReferralPacket({ packet }: { packet: ReferralPacketData | null }) {
+export function ReferralPacket({ packet, canMessage = false }: { packet: ReferralPacketData | null; canMessage?: boolean }) {
   const headingId = useId();
   const draftId = useId();
   const draftHelpId = useId();
@@ -46,6 +47,8 @@ export function ReferralPacket({ packet }: { packet: ReferralPacketData | null }
           </li>
         ))}
       </ul>
+      {/* REFER-portal-kit (D-556): the same fields as one paste, and the email the form will ask for. */}
+      <PortalKit packet={packet} canMessage={canMessage} onCopy={(value, done, event) => { void copyText(value, done, event); }} />
       {packet.resume ? (
         <a href={packet.resume.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 max-w-full items-center gap-2 text-g-meta text-g-ink underline underline-offset-2" onClick={() => trackClarityEvent("journey_referral_packet_resume_opened")}>
           <Download aria-hidden="true" className="size-4 shrink-0" />
@@ -58,7 +61,7 @@ export function ReferralPacket({ packet }: { packet: ReferralPacketData | null }
           <p id={draftHelpId} className="mt-1 text-g-meta text-g-ink-2">Drafted from their reasons and résumé. Edit it to sound like you, then copy it into your company’s referral form.</p>
           <textarea id={draftId} aria-describedby={draftHelpId} value={draft} rows={7} maxLength={ENDORSEMENT_DRAFT_MAX} onChange={event => setDraft(event.target.value)} className="mt-2 min-h-32 w-full resize-y rounded-g-control border border-g-control-edge bg-g-surface px-3 py-2 text-pretty text-g-body text-g-ink focus:border-g-ink focus:shadow-g-focus focus:outline-none" />
           <div className="mt-2">
-            <GoalButton variant="outline" size="sm" leadingIcon={Copy} aria-label="Copy endorsement note" onClick={() => { void copyDraft(); }}>Copy note</GoalButton>
+            <GoalButton variant="outline" size="sm" leadingIcon={Copy} aria-label="Copy endorsement note" onClick={() => { void copyDraft(); }}>Copy endorsement note</GoalButton>
           </div>
         </div>
       ) : null}

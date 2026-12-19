@@ -1,7 +1,7 @@
 // The full job description under the stored summary on the /jobs detail panel
 // (SEARCH-full-description, D-465 (6)). It is read from the job's own posting when the panel
 // opens and says where and when it was read. Provider text is drawn as text nodes only. A
-// failure says what happened and never replaces the summary or the careers site link, which
+// failure says what happened and never replaces the summary or the title's posting link, which
 // belong to the panel above. While JOB_FULL_DESCRIPTION_ENABLED is false nothing is requested
 // or rendered.
 import { useQuery } from "@tanstack/react-query";
@@ -85,7 +85,7 @@ export function JobDescription({ jobId, companyName }: { jobId: number; companyN
 
   if (query.isError) {
     return frame(<>
-      <p role="status" className="mt-2 text-g-meta text-g-ink-2">The full description didn’t load. The summary and the careers site link above still work.</p>
+      <p role="status" className="mt-2 text-g-meta text-g-ink-2">The full description didn’t load. The summary and the posting link in the title above still work.</p>
       {retry}
     </>);
   }

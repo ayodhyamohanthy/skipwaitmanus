@@ -37,7 +37,7 @@ const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json }
 function stubPages(tracker: unknown = { tracker: { referred: 4, interview: 3, hired: 1 }, bonus: BONUS }) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const path = String(input);
-    if (path.endsWith("/api/company-referrals/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+    if (path.includes("/api/company-referrals/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
     if (path.endsWith("/api/referrer-preferences")) return ok({ preferences: PREFS });
     if (path.endsWith("/api/company-referrals/inbox?scope=new")) return ok({ requests: [], hasEverReviewed: true });
     if (path.endsWith("/api/company-referrals/inbox?scope=completed")) return ok({ requests: [] });
@@ -88,7 +88,7 @@ describe("REFERRER-why-bonus page wiring", () => {
     expect(screen.queryByText(REFERRAL_BONUS_HONESTY)).toBeNull();
     cleanup();
     mount(<ReferrerHome />);
-    expect(await screen.findAllByText("Help people get referred at your company.")).toBeTruthy();
+    expect(await screen.findAllByText("Review referral requests from people looking to join your company, when you are ready.")).toBeTruthy();
     expect(screen.queryByText("Your referral tracker")).toBeNull();
     expect(screen.queryByText(REFERRAL_BONUS_HONESTY)).toBeNull();
     expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/api/referrer/bonus-tracker"))).toBe(false);
