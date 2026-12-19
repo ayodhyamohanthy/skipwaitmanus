@@ -1,0 +1,418 @@
+// GROUP-recovery (§6.7, D-413): refund evidence from provider credit notes, the locked
+// refund decision and its ledger effects, cancellation ending only the included term,
+// and bounded idempotent recovery batches over the real store on in-memory drizzle.
+import { getTableColumns } from "drizzle-orm";
+import type { MySqlTable } from "drizzle-orm/mysql-core";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  bandedReferralBalances, canonicalPeople, groupPlanAllocations, groupPlanEmailOutbox, groupPlanGrantReceipts,
+  groupPlanGroups, groupPlanOrders, groupPlanPaymentComponents, groupPlanProviderEvents, operationalActivityLogs,
+  tokenBalances, tokenTransactions, users, verifiedLoginAliases,
+} from "../drizzle/schema";
+import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
+import { bandedPlanItemPriceId, bandedReferralItemPriceId } from "../shared/bandedCatalog";
+import { assessGroupPlanRefund } from "./groupPlanRefunds";
+import {
+  buildGroupPlanRefundEvidence, createGroupPlanRecoveryService, createGroupPlanRecoveryStore,
+  GROUP_CANCELLATION_ACTION, GROUP_REFUND_RECORDED_ACTION, GROUP_REFUND_REVIEW_ACTION,
+  type GroupPlanRecoveryServiceDeps, type GroupPlanRecoverySnapshot,
+} from "./groupPlanRecovery";
+import { createGroupPlanGrantStore } from "./groupPlanGrantStore";
+import {
+  groupIncludedCycleKey, groupProviderTermKey, groupPurchaseLotKey,
+} from "./groupPlanGrants";
+import type { GroupProviderCreditNote } from "./groupPlanProvider";
+
+const mem = createInMemoryDrizzle();
+const full = (table: MySqlTable, values: Row): Row => ({
+  ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])), ...values,
+});
+
+const SITE = "group-proof", ENVIRONMENT = "test" as const;
+const NOW = new Date("2026-12-19T10:00:00.000Z");
+const TERM_START = new Date("2026-12-19T00:00:00.000Z");
+const TERM_END = new Date("2027-01-19T00:00:00.000Z");
+const CUSTOMER = "cust-group-1", SUB = "sub-group-1";
+const INVOICE = "inv-extras-1", PLAN_INVOICE = "inv-plan-1";
+const REFERRAL_AMOUNT = 39800, PLAN_AMOUNT = 89900;
+const PLAN_ITEM = bandedPlanItemPriceId("mid_to_senior", "INR");
+const EXTRAS_ITEM = bandedReferralItemPriceId("mid", "INR");
+const GROUP = "44444444-4444-4444-8444-444444444444";
+const ORDER = "55555555-5555-4555-8555-555555555555";
+const ALLOCATION_A = "11111111-1111-4111-8111-111111111111";
+const ALLOCATION_B = "11111111-1111-4111-8111-222222222222";
+const PLAN_COMPONENT = "22222222-2222-4222-8222-111111111111";
+const REFERRAL_COMPONENT = "22222222-2222-4222-8222-222222222222";
+const BUYER_PERSON = 1, BUYER_USER = 2;
+const CANDIDATE_USER = 11, CANDIDATE_PERSON = 7, ALIAS_ID = 9, WALLET_ID = 30;
+const CANDIDATE_B_USER = 12, CANDIDATE_B_PERSON = 8, ALIAS_B_ID = 10, WALLET_B_ID = 31;
+const LOT_KEY = groupPurchaseLotKey(SITE, ENVIRONMENT, INVOICE, REFERRAL_COMPONENT);
+const TERM_KEY = groupProviderTermKey(SITE, ENVIRONMENT, SUB, TERM_START);
+const CYCLE_KEY = groupIncludedCycleKey(SITE, ENVIRONMENT, SUB, TERM_START, "mid");
+const LEDGER_PURCHASE_ID = 500;
+const LEDGER_B_PURCHASE_ID = 501;
+
+type SeedOptions = {
+  readonly allocationState?: string;
+  readonly receipts?: boolean;
+  readonly spentUnits?: number;
+  readonly secondAllocation?: boolean;
+  readonly outboxReview?: boolean;
+  readonly claimedAt?: boolean;
+};
+
+function seed(options: SeedOptions = {}) {
+  const withReceipts = options.receipts !== false;
+  const spent = options.spentUnits ?? 0;
+  const allocationState = options.allocationState ?? "active";
+  const claimedAt = options.claimedAt === false ? null : TERM_START;
+  const allocationRow = (id: string, index: number, candidatePerson: number | null, aliasId: number | null) => full(groupPlanAllocations, {
+    id, groupId: GROUP, orderId: ORDER, recipientIndex: index, normalizedEmail: `asha${index + 1}@example.test`,
+    buyerCanonicalPersonId: BUYER_PERSON, candidateCanonicalPersonId: candidatePerson, verifiedAliasId: aliasId,
+    plan: "mid_to_senior", extras: [{ level: "mid", quantity: 2 }], currency: "INR",
+    subtotal: BigInt(REFERRAL_AMOUNT), discount: BigInt(0), total: BigInt(REFERRAL_AMOUNT),
+    state: allocationState, paymentComponentId: REFERRAL_COMPONENT, paidAt: TERM_START, claimedAt,
+    activatedAt: allocationState === "active" ? TERM_START : null, createdAt: TERM_START, updatedAt: TERM_START,
+  });
+  const receipts: Row[] = withReceipts ? [
+    full(groupPlanGrantReceipts, {
+      id: 1, allocationId: ALLOCATION_A, componentId: PLAN_COMPONENT, providerTermKey: TERM_KEY, level: "mid",
+      grantKind: "included", ledgerTransactionId: 400, grantedUnits: BigInt(5), remainingUnits: BigInt(5),
+      revokedUnits: BigInt(0), candidateProofAt: TERM_START, createdAt: TERM_START,
+    }),
+    full(groupPlanGrantReceipts, {
+      id: 2, allocationId: ALLOCATION_A, componentId: REFERRAL_COMPONENT, providerTermKey: LOT_KEY, level: "mid",
+      grantKind: "purchased", ledgerTransactionId: LEDGER_PURCHASE_ID, grantedUnits: BigInt(2),
+      remainingUnits: BigInt(2), revokedUnits: BigInt(0), candidateProofAt: TERM_START, createdAt: TERM_START,
+    }),
+    ...(options.secondAllocation ? [full(groupPlanGrantReceipts, {
+      id: 3, allocationId: ALLOCATION_B, componentId: REFERRAL_COMPONENT, providerTermKey: LOT_KEY, level: "mid",
+      grantKind: "purchased", ledgerTransactionId: LEDGER_B_PURCHASE_ID, grantedUnits: BigInt(2),
+      remainingUnits: BigInt(2), revokedUnits: BigInt(0), candidateProofAt: TERM_START, createdAt: TERM_START,
+    })] : []),
+  ] : [];
+  mem.reset([
+    [canonicalPeople, [
+      full(canonicalPeople, { id: BUYER_PERSON }), full(canonicalPeople, { id: CANDIDATE_PERSON }),
+      ...(options.secondAllocation ? [full(canonicalPeople, { id: CANDIDATE_B_PERSON })] : []),
+    ]],
+    [users, [
+      full(users, { id: BUYER_USER, canonicalPersonId: BUYER_PERSON, suspended: false }),
+      full(users, { id: CANDIDATE_USER, canonicalPersonId: CANDIDATE_PERSON, suspended: false }),
+      ...(options.secondAllocation ? [full(users, { id: CANDIDATE_B_USER, canonicalPersonId: CANDIDATE_B_PERSON, suspended: false })] : []),
+    ]],
+    [verifiedLoginAliases, [
+      full(verifiedLoginAliases, { id: ALIAS_ID, provider: "workos", subject: "s1", openId: "o1", canonicalPersonId: CANDIDATE_PERSON, canonicalUserId: CANDIDATE_USER, verifiedAt: TERM_START }),
+      ...(options.secondAllocation ? [full(verifiedLoginAliases, { id: ALIAS_B_ID, provider: "workos", subject: "s2", openId: "o2", canonicalPersonId: CANDIDATE_B_PERSON, canonicalUserId: CANDIDATE_B_USER, verifiedAt: TERM_START })] : []),
+    ]],
+    [tokenBalances, [
+      full(tokenBalances, { id: WALLET_ID, userId: CANDIDATE_USER, role: "job_seeker", balance: 0, monthlyCreditsRemaining: 3, monthlyAllowance: 3, monthlyCycleKey: "2026-12", plan: "mid_to_senior", subscriptionId: SUB, subscriptionStatus: "active", subscriptionCurrency: "INR", subscriptionCurrentTermStart: TERM_START, subscriptionCurrentTermEnd: TERM_END }),
+      ...(options.secondAllocation ? [full(tokenBalances, { id: WALLET_B_ID, userId: CANDIDATE_B_USER, role: "job_seeker", balance: 0, monthlyCreditsRemaining: 3, monthlyAllowance: 3, monthlyCycleKey: "2026-12", plan: "mid_to_senior", subscriptionId: SUB, subscriptionStatus: "active", subscriptionCurrency: "INR", subscriptionCurrentTermStart: TERM_START, subscriptionCurrentTermEnd: TERM_END })] : []),
+    ]],
+    [bandedReferralBalances, [
+      full(bandedReferralBalances, {
+        userId: CANDIDATE_USER, level: "mid",
+        includedRemaining: withReceipts ? 5 : 0,
+        includedCycleKey: withReceipts ? CYCLE_KEY : null,
+        includedExpiresAt: withReceipts ? TERM_END : null,
+        purchasedRemaining: (withReceipts ? 2 : 0) - spent,
+      }),
+      ...(options.secondAllocation ? [full(bandedReferralBalances, { userId: CANDIDATE_B_USER, level: "mid", includedRemaining: 0, includedCycleKey: null, includedExpiresAt: null, purchasedRemaining: 2 })] : []),
+    ]],
+    [tokenTransactions, withReceipts ? [
+      full(tokenTransactions, { id: 400, userId: CANDIDATE_USER, role: "job_seeker", tokenCount: 5, kind: "plan_grant", source: "banded:included:mid", referenceType: "group_plan_term", referenceId: `${ALLOCATION_A}:mid`, idempotencyKey: "inc-a" }),
+      ...([
+        full(tokenTransactions, { id: LEDGER_PURCHASE_ID, userId: CANDIDATE_USER, role: "job_seeker", tokenCount: 2, kind: "purchase", source: "banded:purchased:mid", referenceType: "group_plan_allocation", referenceId: `${ALLOCATION_A}:mid`, idempotencyKey: "pur-a" }),
+        ...(spent > 0 ? [full(tokenTransactions, { id: 502, userId: CANDIDATE_USER, role: "job_seeker", tokenCount: -spent, kind: "credit_spend", source: "banded:spend", referenceType: "ask", referenceId: "ask-1", idempotencyKey: "spend-a", creditGrantId: LEDGER_PURCHASE_ID })] : []),
+        ...(options.secondAllocation ? [full(tokenTransactions, { id: LEDGER_B_PURCHASE_ID, userId: CANDIDATE_B_USER, role: "job_seeker", tokenCount: 2, kind: "purchase", source: "banded:purchased:mid", referenceType: "group_plan_allocation", referenceId: `${ALLOCATION_B}:mid`, idempotencyKey: "pur-b" })] : []),
+      ]),
+    ] : []],
+    [operationalActivityLogs, []],
+    [groupPlanProviderEvents, []],
+    [groupPlanGroups, [full(groupPlanGroups, {
+      id: GROUP, buyerCanonicalPersonId: BUYER_PERSON, buyerUserId: BUYER_USER, site: SITE, environment: ENVIRONMENT,
+      createdAt: TERM_START, updatedAt: TERM_START,
+    })]],
+    [groupPlanOrders, [full(groupPlanOrders, {
+      id: ORDER, groupId: GROUP, buyerCanonicalPersonId: BUYER_PERSON, kind: "initial", state: "complete",
+      site: SITE, environment: ENVIRONMENT, currency: "INR", billingRoute: "chargebee_hosted",
+      policyVersion: "v1", catalogVersion: "v1", quoteFingerprint: "f".repeat(64), idempotencyKey: "e".repeat(64),
+      recipientCount: options.secondAllocation ? 2 : 1, subtotal: BigInt(REFERRAL_AMOUNT * (options.secondAllocation ? 2 : 1)),
+      discount: BigInt(0), total: BigInt(REFERRAL_AMOUNT * (options.secondAllocation ? 2 : 1)),
+      normalizedRecipients: [], createdAt: TERM_START, updatedAt: TERM_START,
+    })]],
+    [groupPlanAllocations, [
+      allocationRow(ALLOCATION_A, 0, CANDIDATE_PERSON, ALIAS_ID),
+      ...(options.secondAllocation ? [allocationRow(ALLOCATION_B, 1, CANDIDATE_B_PERSON, ALIAS_B_ID)] : []),
+    ]],
+    [groupPlanPaymentComponents, [
+      full(groupPlanPaymentComponents, {
+        id: PLAN_COMPONENT, orderId: ORDER, site: SITE, environment: ENVIRONMENT, purpose: "plan", kind: "recurring",
+        itemPriceId: PLAN_ITEM, quantity: BigInt(1), amount: BigInt(PLAN_AMOUNT), currency: "INR", state: "paid",
+        idempotencyKey: "p".repeat(64), providerCustomerId: CUSTOMER, providerInvoiceId: PLAN_INVOICE,
+        providerSubscriptionId: SUB, termStart: TERM_START, termEnd: TERM_END, paidAt: TERM_START,
+        createdAt: TERM_START, updatedAt: TERM_START,
+      }),
+      full(groupPlanPaymentComponents, {
+        id: REFERRAL_COMPONENT, orderId: ORDER, site: SITE, environment: ENVIRONMENT, purpose: "referrals", kind: "one_time",
+        itemPriceId: EXTRAS_ITEM, quantity: BigInt(2), amount: BigInt(REFERRAL_AMOUNT), currency: "INR", state: "paid",
+        idempotencyKey: "r".repeat(64), providerCustomerId: CUSTOMER, providerInvoiceId: INVOICE,
+        paidAt: TERM_START, createdAt: TERM_START, updatedAt: TERM_START,
+      }),
+    ]],
+    [groupPlanGrantReceipts, receipts],
+    [groupPlanEmailOutbox, options.outboxReview ? [full(groupPlanEmailOutbox, {
+      id: 77, allocationId: ALLOCATION_A, purpose: "activation", destination: "asha@example.test",
+      attempts: 5, nextAttemptAt: TERM_START, providerState: "review", failureCode: "delivery_failed",
+      createdAt: TERM_START, updatedAt: TERM_START,
+    })] : []],
+  ]);
+}
+
+function creditNote(over: Partial<GroupProviderCreditNote> = {}): GroupProviderCreditNote {
+  return {
+    creditNoteId: "cn-1", customerId: CUSTOMER, referenceInvoiceId: INVOICE, type: "refundable", status: "refunded",
+    currency: "INR", total: REFERRAL_AMOUNT, date: NOW, amountRefunded: REFERRAL_AMOUNT, amountAllocated: 0,
+    amountAvailable: 0, refundedAt: NOW, voidedAt: null, resourceVersion: 2,
+    linkedRefunds: [{
+      txnId: "rf-1", appliedAmount: REFERRAL_AMOUNT, appliedAt: NOW, txnStatus: "success",
+      txnDate: NOW, txnAmount: REFERRAL_AMOUNT, refundReasonCode: null,
+    }],
+    ...over,
+  };
+}
+
+const refundRequest = (over: Record<string, unknown> = {}) => ({
+  version: 1, site: SITE, environment: ENVIRONMENT, allocationId: ALLOCATION_A,
+  componentId: REFERRAL_COMPONENT, creditNoteId: "cn-1", refundId: null, source: "reconcile", ...over,
+});
+
+function service(over: Partial<GroupPlanRecoveryServiceDeps> = {}) {
+  return createGroupPlanRecoveryService({
+    store: createGroupPlanRecoveryStore(mem.db as never),
+    readCreditNote: async () => creditNote(),
+    now: () => NOW,
+    ...over,
+  });
+}
+
+const rows = (table: MySqlTable) => mem.rows(table);
+const row = (table: MySqlTable, id: string | number) => rows(table).find(candidate => candidate.id === id);
+
+beforeEach(() => seed());
+
+describe("Group refund evidence from provider credit notes", () => {
+  const snapshot = (over: Partial<GroupPlanRecoverySnapshot> = {}): GroupPlanRecoverySnapshot => ({
+    allocation: {
+      version: 1, id: ALLOCATION_A, groupId: GROUP, orderId: ORDER, recipientIndex: 0,
+      normalizedEmail: "asha@example.test", buyerCanonicalPersonId: BUYER_PERSON, candidateId: CANDIDATE_PERSON,
+      verifiedAliasId: ALIAS_ID, plan: "mid_to_senior", extras: [{ level: "mid", quantity: 2 }], currency: "INR",
+      amountShare: { subtotal: REFERRAL_AMOUNT, discount: 0, total: REFERRAL_AMOUNT }, state: "active",
+      paymentComponentId: REFERRAL_COMPONENT, paidAt: TERM_START.toISOString(), claimedAt: TERM_START.toISOString(),
+      activatedAt: TERM_START.toISOString(), refundedAt: null, createdAt: TERM_START.toISOString(),
+      updatedAt: TERM_START.toISOString(),
+    },
+    order: {
+      id: ORDER, groupId: GROUP, state: "complete", site: SITE, environment: ENVIRONMENT,
+      buyerCanonicalPersonId: BUYER_PERSON, total: REFERRAL_AMOUNT, subtotal: REFERRAL_AMOUNT, discount: 0,
+    },
+    components: [{
+      id: REFERRAL_COMPONENT, orderId: ORDER, site: SITE, environment: ENVIRONMENT, purpose: "referrals",
+      kind: "one_time", itemPriceId: EXTRAS_ITEM, quantity: 2, amount: REFERRAL_AMOUNT, currency: "INR",
+      state: "paid", idempotencyKey: "r".repeat(64), providerCustomerId: CUSTOMER, providerPageId: "hp-1",
+      providerInvoiceId: INVOICE, providerSubscriptionId: null, termStart: null, termEnd: null,
+      paidAt: TERM_START.toISOString(),
+    }],
+    receipts: [{
+      id: 2, componentId: REFERRAL_COMPONENT, providerTermKey: LOT_KEY, level: "mid", grantKind: "purchased",
+      ledgerTransactionId: LEDGER_PURCHASE_ID, grantedUnits: 2, remainingUnits: 2, revokedUnits: 0, spentUnits: 0,
+    }],
+    balances: [{ level: "mid", includedRemaining: 0, includedCycleKey: null, includedExpiresAt: null, purchasedRemaining: 2 }],
+    refundHistory: [], historyUnreadable: false,
+    ...over,
+  });
+  const build = (note: GroupProviderCreditNote | null, over: Partial<GroupPlanRecoverySnapshot> = {}, refundId: string | null = null) =>
+    buildGroupPlanRefundEvidence({ site: SITE, allocationId: ALLOCATION_A, componentId: REFERRAL_COMPONENT, snapshot: snapshot(over), creditNote: note, refundId });
+
+  it("maps a verified full invoice refund to the unused purchased lot", () => {
+    const evidence = build(creditNote());
+    expect(assessGroupPlanRefund(evidence)).toEqual({
+      kind: "revoke_purchased", allocationId: ALLOCATION_A, grantReference: LOT_KEY, level: "mid", revokeUnits: 2,
+    });
+  });
+
+  it("treats a credit note for another customer or invoice as untrusted and never revokes", () => {
+    for (const note of [creditNote({ customerId: "cust-other" }), creditNote({ referenceInvoiceId: "inv-other" })]) {
+      const evidence = build(note);
+      expect(evidence.refund.trust).toBe("untrusted");
+      expect(evidence.refund.scope).toBeNull();
+      expect(assessGroupPlanRefund(evidence)).toEqual({ kind: "requires_review", reason: "untrusted_refund", revokeUnits: 0 });
+    }
+  });
+
+  it("never guesses one refund when a note links several and none is selected", () => {
+    const note = creditNote({
+      linkedRefunds: [
+        { txnId: "rf-1", appliedAmount: REFERRAL_AMOUNT, appliedAt: NOW, txnStatus: "success", txnDate: NOW, txnAmount: REFERRAL_AMOUNT, refundReasonCode: null },
+        { txnId: "rf-2", appliedAmount: 100, appliedAt: NOW, txnStatus: "success", txnDate: NOW, txnAmount: 100, refundReasonCode: null },
+      ],
+    });
+    expect(assessGroupPlanRefund(build(note))).toEqual({ kind: "requires_review", reason: "unreadable_refund", revokeUnits: 0 });
+    // With an explicit refund id the selected refund is unambiguous.
+    expect(assessGroupPlanRefund(build(note, {}, "rf-1"))).toMatchObject({ kind: "revoke_purchased", revokeUnits: 2 });
+  });
+
+  it("reports a failed or pending linked refund as not final", () => {
+    const failed = creditNote({ linkedRefunds: [{ txnId: "rf-1", appliedAmount: REFERRAL_AMOUNT, appliedAt: NOW, txnStatus: "failure", txnDate: NOW, txnAmount: REFERRAL_AMOUNT, refundReasonCode: null }] });
+    const pending = creditNote({ linkedRefunds: [{ txnId: "rf-1", appliedAmount: REFERRAL_AMOUNT, appliedAt: NOW, txnStatus: "in_progress", txnDate: NOW, txnAmount: REFERRAL_AMOUNT, refundReasonCode: null }] });
+    expect(assessGroupPlanRefund(build(failed))).toEqual({ kind: "not_final", outcome: "failed", revokeUnits: 0 });
+    expect(assessGroupPlanRefund(build(pending))).toEqual({ kind: "not_final", outcome: "pending", revokeUnits: 0 });
+  });
+
+  it("never treats a plan-term credit note as a revocable purchased lot", () => {
+    const withoutPurchased = snapshot({
+      components: [{
+        id: REFERRAL_COMPONENT, orderId: ORDER, site: SITE, environment: ENVIRONMENT, purpose: "plan",
+        kind: "recurring", itemPriceId: PLAN_ITEM, quantity: 1, amount: REFERRAL_AMOUNT, currency: "INR",
+        state: "paid", idempotencyKey: "r".repeat(64), providerCustomerId: CUSTOMER, providerPageId: "hp-1",
+        providerInvoiceId: INVOICE, providerSubscriptionId: SUB, termStart: TERM_START.toISOString(),
+        termEnd: TERM_END.toISOString(), paidAt: TERM_START.toISOString(),
+      }],
+    });
+    const evidence = buildGroupPlanRefundEvidence({
+      site: SITE, allocationId: ALLOCATION_A, componentId: REFERRAL_COMPONENT,
+      snapshot: withoutPurchased, creditNote: creditNote(), refundId: null,
+    });
+    expect(assessGroupPlanRefund(evidence)).toEqual({ kind: "requires_review", reason: "included_plan_requires_review", revokeUnits: 0 });
+  });
+});
+
+describe("Group refund recovery over the locked store", () => {
+  it("revokes the exact unused purchased lot once with one ledger row and an immutable receipt", async () => {
+    const result = await service().recoverRefund(refundRequest());
+    expect(result).toMatchObject({
+      allocationId: ALLOCATION_A, componentId: REFERRAL_COMPONENT, refundId: "rf-1",
+      applied: { status: "revoked", revokeUnits: 2, grantReference: LOT_KEY, level: "mid" },
+    });
+    expect(row(groupPlanGrantReceipts, 2)).toMatchObject({ revokedUnits: 2n, remainingUnits: 0n });
+    const balance = rows(bandedReferralBalances).find(candidate => candidate.userId === CANDIDATE_USER && candidate.level === "mid");
+    expect(balance).toMatchObject({ purchasedRemaining: 0, includedRemaining: 5 });
+    const ledger = rows(tokenTransactions).filter(candidate => candidate.kind === "withdrawal_refund");
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]).toMatchObject({ userId: CANDIDATE_USER, tokenCount: -2, creditGrantId: LEDGER_PURCHASE_ID, referenceType: "group_plan_refund", referenceId: `${ALLOCATION_A}:mid` });
+    const receipt = rows(operationalActivityLogs).find(candidate => candidate.action === GROUP_REFUND_RECORDED_ACTION);
+    expect(JSON.parse(String(receipt?.metadata))).toMatchObject({ refundId: "rf-1", decision: "revoke_purchased", revokeUnits: 2, amountMinor: REFERRAL_AMOUNT });
+    expect(rows(groupPlanProviderEvents)).toEqual([expect.objectContaining({ refundId: "rf-1", outcome: "refunded", componentId: REFERRAL_COMPONENT, amount: BigInt(REFERRAL_AMOUNT) })]);
+
+    const replay = await service().recoverRefund(refundRequest());
+    expect(replay.applied).toEqual({ status: "duplicate", decision: { kind: "duplicate", revokeUnits: 0 } });
+    expect(rows(tokenTransactions).filter(candidate => candidate.kind === "withdrawal_refund")).toHaveLength(1);
+    expect(row(groupPlanGrantReceipts, 2)).toMatchObject({ revokedUnits: 2n, remainingUnits: 0n });
+  });
+
+  it("parks a partial refund in durable review with zero revocation and zero money moved", async () => {
+    const partial = creditNote({ amountRefunded: 1000, total: 1000 });
+    const result = await service({ readCreditNote: async () => partial }).recoverRefund(refundRequest());
+    expect(result.applied).toEqual({ status: "requires_review", reason: "partial_refund" });
+    expect(row(groupPlanGrantReceipts, 2)).toMatchObject({ revokedUnits: 0n, remainingUnits: 2n });
+    expect(rows(bandedReferralBalances).find(candidate => candidate.userId === CANDIDATE_USER && candidate.level === "mid")?.purchasedRemaining).toBe(2);
+    expect(rows(tokenTransactions).filter(candidate => candidate.kind === "withdrawal_refund")).toHaveLength(0);
+    expect(row(groupPlanAllocations, ALLOCATION_A)?.state).toBe("requires_review");
+    expect(row(groupPlanPaymentComponents, REFERRAL_COMPONENT)?.state).toBe("requires_review");
+    expect(rows(groupPlanOrders)[0]?.state).toBe("requires_review");
+    expect(rows(operationalActivityLogs).some(candidate => candidate.action === GROUP_REFUND_REVIEW_ACTION)).toBe(true);
+    expect(rows(groupPlanProviderEvents)).toEqual([expect.objectContaining({ refundId: "rf-1", outcome: "requires_review" })]);
+  });
+
+  it("prevents activation when a verified refund arrives before any grant", async () => {
+    seed({ receipts: false, allocationState: "paid" });
+    const result = await service().recoverRefund(refundRequest());
+    expect(result.applied).toEqual({ status: "prevented", allocationId: ALLOCATION_A });
+    expect(row(groupPlanAllocations, ALLOCATION_A)).toMatchObject({ state: "refunded", refundedAt: NOW });
+    expect(row(groupPlanPaymentComponents, REFERRAL_COMPONENT)?.state).toBe("refunded");
+    expect(rows(groupPlanGrantReceipts)).toEqual([]);
+    expect(rows(tokenTransactions).filter(candidate => candidate.kind === "withdrawal_refund")).toHaveLength(0);
+    // A delayed repeat never re-activates or revokes later.
+    const replay = await service().recoverRefund(refundRequest());
+    expect(replay.applied).toMatchObject({ status: "duplicate" });
+  });
+
+  it("sends a partially spent lot to review instead of taking the balance negative", async () => {
+    seed({ spentUnits: 1 });
+    const result = await service().recoverRefund(refundRequest());
+    expect(result.applied).toEqual({ status: "requires_review", reason: "spent_units" });
+    expect(rows(bandedReferralBalances).find(candidate => candidate.userId === CANDIDATE_USER && candidate.level === "mid")?.purchasedRemaining).toBe(1);
+    expect(rows(tokenTransactions).filter(candidate => candidate.kind === "withdrawal_refund")).toHaveLength(0);
+    expect(row(groupPlanGrantReceipts, 2)).toMatchObject({ revokedUnits: 0n, remainingUnits: 2n });
+  });
+
+  it("keeps two allocations funded by the same invoice independent", async () => {
+    seed({ secondAllocation: true });
+    const first = await service().recoverRefund(refundRequest());
+    expect(first.applied).toMatchObject({ status: "revoked", revokeUnits: 2 });
+    const second = await service().recoverRefund(refundRequest({ allocationId: ALLOCATION_B }));
+    expect(second.applied).toMatchObject({ status: "revoked", revokeUnits: 2 });
+    expect(row(groupPlanGrantReceipts, 2)).toMatchObject({ revokedUnits: 2n });
+    expect(row(groupPlanGrantReceipts, 3)).toMatchObject({ revokedUnits: 2n });
+    expect(rows(tokenTransactions).filter(candidate => candidate.kind === "withdrawal_refund")).toHaveLength(2);
+    expect((await service().recoverRefund(refundRequest())).applied).toMatchObject({ status: "duplicate" });
+  });
+
+  it("cancellation ends only the current included term and keeps purchased units", async () => {
+    const readSubscription = vi.fn(async () => ({
+      subscriptionId: SUB, customerId: CUSTOMER, status: "cancelled" as const, currency: "INR" as const,
+      currentTermStart: TERM_START, currentTermEnd: TERM_END, nextBillingAt: null, resourceVersion: 3, items: [],
+    }));
+    const result = await service({ readSubscription }).recoverCancelledSubscription({ site: SITE, environment: ENVIRONMENT, subscriptionId: SUB });
+    expect(result).toEqual({ allocations: 1, endedIncludedUnits: 5 });
+    const balance = rows(bandedReferralBalances).find(candidate => candidate.userId === CANDIDATE_USER && candidate.level === "mid");
+    expect(balance).toMatchObject({ includedRemaining: 0, includedCycleKey: null, purchasedRemaining: 2 });
+    expect(row(groupPlanGrantReceipts, 1)).toMatchObject({ revokedUnits: 5n, remainingUnits: 0n });
+    expect(row(groupPlanGrantReceipts, 2)).toMatchObject({ revokedUnits: 0n, remainingUnits: 2n });
+    expect(rows(tokenTransactions).filter(candidate => candidate.kind === "plan_credit_expiry")).toEqual([
+      expect.objectContaining({ tokenCount: -5, referenceType: "group_plan_cancellation" }),
+    ]);
+    expect(rows(operationalActivityLogs).some(candidate => candidate.action === GROUP_CANCELLATION_ACTION)).toBe(true);
+    // Repeated cancellation is idempotent.
+    expect(await service({ readSubscription }).recoverCancelledSubscription({ site: SITE, environment: ENVIRONMENT, subscriptionId: SUB }))
+      .toEqual({ allocations: 1, endedIncludedUnits: 0 });
+    expect(rows(tokenTransactions).filter(candidate => candidate.kind === "plan_credit_expiry")).toHaveLength(1);
+  });
+});
+
+describe("Bounded Group recovery batches and review queue", () => {
+  it("retries only claimed paid allocations, applies the grant once, and records one bounded batch activity", async () => {
+    seed({ receipts: false, allocationState: "claimed" });
+    const grantStore = createGroupPlanGrantStore(mem.db as never);
+    const svc = service({ grantStore });
+    const first = await svc.runBatch({ limit: 1 });
+    expect(first).toMatchObject({ allocationsRetried: 1, grantsApplied: 1 });
+    expect(row(groupPlanAllocations, ALLOCATION_A)?.state).toBe("active");
+    const receiptsAfter = rows(groupPlanGrantReceipts).length;
+    expect(receiptsAfter).toBeGreaterThan(0);
+    const second = await svc.runBatch({ limit: 1 });
+    expect(second).toMatchObject({ allocationsRetried: 0, grantsApplied: 0 });
+    expect(rows(groupPlanGrantReceipts)).toHaveLength(receiptsAfter);
+    expect(rows(operationalActivityLogs).filter(candidate => candidate.action === "group.recovery.batch")).toHaveLength(2);
+  });
+
+  it("lists allocation review and activation-email review rows for the admin queue", async () => {
+    seed({ allocationState: "requires_review", outboxReview: true });
+    const items = await createGroupPlanRecoveryStore(mem.db as never).listReviewItems(10);
+    expect(items).toHaveLength(2);
+    expect(items.find(item => item.kind === "activation_email")).toMatchObject({ id: "77", allocationId: ALLOCATION_A, state: "review", reason: "delivery_failed" });
+    expect(items.find(item => item.kind === "allocation")).toMatchObject({ id: ALLOCATION_A, state: "requires_review" });
+  });
+
+  it("records an admin acknowledgement as an immutable activity row and nothing else", async () => {
+    const store = createGroupPlanRecoveryStore(mem.db as never);
+    const before = rows(groupPlanAllocations);
+    const svc = service({ store });
+    await svc.acknowledgeReview({ allocationId: ALLOCATION_A, actorUserId: BUYER_USER, note: "Checked with provider" });
+    expect(rows(groupPlanAllocations)).toEqual(before);
+    expect(rows(operationalActivityLogs)).toEqual([expect.objectContaining({
+      actorUserId: BUYER_USER, action: "group.review.acknowledged", outcome: "success",
+      resourceType: "group_plan_allocation", resourceId: ALLOCATION_A,
+    })]);
+  });
+});
