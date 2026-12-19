@@ -125,4 +125,4 @@ legal or ranking-order change.
 
 ## Status
 
-- AUTH-referrer-passkey-first: todo — registered by CEO review (D-792), 2026-12-20.
+- AUTH-referrer-passkey-first: in progress — DeepSeek V4.1 Flash · 6bea — 2026-12-20 — branch agent/queue/referrer-passkey-first.
