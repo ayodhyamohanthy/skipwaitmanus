@@ -40,6 +40,6 @@ legal-text change.
 
 ## Status
 
-- SKIPPY-large-job-pages: in progress — DeepSeek V4.1 Flash 1214 · e2e0 — 2026-12-19 — branch agent/queue/skippy-large-job-pages
+- SKIPPY-large-job-pages: done — 156f6c847 — DeepSeek V4.1 Flash 1214 · e2e0 — 2026-12-19 — branch agent/queue/skippy-large-job-pages. Core fix already on main via PR #3577 (`e76dda097`, `e464db695`); this branch adds the missing `server/jobLinkPreview.test.ts` bounded-options tests (512 KB / 5 s defaults, 2 MB / 15 s caps, clamping), exports `boundedPublicJobLinkOption`, and makes `stripRawTextBlocks` stop on an unclosed raw-text tag so repeated `<script>` tags cannot rescan quadratically (20,000 unclosed `<script>` tags return null). Red-first: the new `jobLinkPreview.test.ts` cases fail without the exported helper; the unclosed-script test fails on main's `continue` behavior. Gate: `pnpm check` 0 · token audit OK · migration lint OK · deploy triggers OK · `pnpm build` 0 · full vitest 25,116 passed / 59 skipped / 6 failed (2 server files pass 39/39 in isolation; 3 known macOS script flakes `branchHygiene`, `syncClone`, `syncTidy`; `classifyCiChange` passes in isolation). Live check: `fetchJobText` on a Google Careers job link (1.44 MB page) returned 15,805 chars in 2.1 s instead of null. Scope-check: 7 owned paths.
 - 2026-12-19: registered from open PR #3567 (branch `fix/skippy-large-job-pages`, queue gate) so the fix can
   land on its own `agent/queue/skippy-large-job-pages` branch.
