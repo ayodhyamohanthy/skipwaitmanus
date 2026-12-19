@@ -1567,3 +1567,92 @@ describe("D-759 SEARCH-split-query-handoff: the split words travel with the loca
     }
   });
 });
+
+// SEARCH-board-job-link (D-763): a pasted Greenhouse board link answers with its open catalog job and
+// company through the (provider, boardToken, externalId) lookup the preview route uses, before the posting read.
+describe("SEARCH-board-job-link (D-763): a pasted Greenhouse board link finds its open catalog job", () => {
+  const stripeJob = job({
+    id: 491182, title: "Head of Specialist Solutions Architecture, Revenue Suite (Billing)",
+    companyId: stripe.id, companySlug: "stripe", companyName: "Stripe", locations: ["Bengaluru"],
+    applyUrl: "https://stripe.com/jobs/search?gh_jid=8467511", updatedAt: "2026-12-19T14:40:00.000Z",
+  });
+  const spacexJob = job({
+    id: 9001, title: "Integration Engineer", companyId: google.id, companySlug: "google", companyName: "Google",
+    locations: ["Hawthorne, CA"], applyUrl: "https://boards.greenhouse.io/spacex/jobs/8994268002?gh_jid=8994268002",
+  });
+
+  it.each([
+    ["the Stripe board link", "https://boards.greenhouse.io/stripe/jobs/8467511", { provider: "greenhouse", boardToken: "stripe", externalId: "8467511" }, stripeJob],
+    ["the Stripe board link with ?gh_jid=", "https://boards.greenhouse.io/stripe/jobs/8467511?gh_jid=8467511", { provider: "greenhouse", boardToken: "stripe", externalId: "8467511" }, stripeJob],
+    ["the job-boards host", "https://job-boards.greenhouse.io/spacex/jobs/8994268002", { provider: "greenhouse", boardToken: "spacex", externalId: "8994268002" }, spacexJob],
+    ["a stored board URL with ?gh_jid=", "https://boards.greenhouse.io/spacex/jobs/8994268002", { provider: "greenhouse", boardToken: "spacex", externalId: "8994268002" }, spacexJob],
+  ] as const)("answers %s with its catalog job and company", async (_name, pasted, expectedInput, row) => {
+    const findCatalogJobByBoard = vi.fn(async () => row);
+    const result = await runUniversalSearch(pasted, deps({ findCatalogJobByBoard, loadDirectory: async () => snapshot([row.companyId]) }));
+    expect(findCatalogJobByBoard).toHaveBeenCalledWith(expectedInput);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+    expect(result.kind).toBe("job-link");
+    expect(result.jobs).toEqual([{
+      id: row.id, companySlug: row.companySlug, companyName: row.companyName, title: row.title,
+      locations: row.locations, applyUrl: row.applyUrl, publishedAt: row.publishedAt, level: row.level,
+      referrerPresence: "present",
+    }]);
+    expect(result.companies.map(hit => hit.slug)).toEqual([row.companySlug]);
+    expect(result.companies[0]?.referrerPresence).toBe("present");
+    expect(result.jobLink).toBeNull();
+  });
+
+  it("carries the source fetch time and the location verdict of the board-link catalog job", async () => {
+    const source = deps({ findCatalogJobByBoard: async () => stripeJob });
+    const timed = await runUniversalSearch("https://boards.greenhouse.io/stripe/jobs/8467511", source);
+    expect(timed.updatedAt).toBe("2026-12-19T14:40:00.000Z");
+    const located = await runUniversalSearch("https://boards.greenhouse.io/stripe/jobs/8467511", source, undefined, "India", true);
+    expect(located.jobs[0]?.locationMatch).toBe(true);
+    expect(located.locationResult).toEqual({ location: "India", state: "matched" });
+    expect(searchResponseSchema.parse(located)).toEqual(located);
+  });
+
+  it("keeps the exact applyUrl match first and never asks the board lookup", async () => {
+    const exact = job({ id: 7, title: "Product Designer", applyUrl: "https://boards.greenhouse.io/acme/jobs/123" });
+    const findCatalogJobByBoard = vi.fn(async () => stripeJob);
+    const result = await runUniversalSearch("https://boards.greenhouse.io/acme/jobs/123", deps({ findCatalogJobByUrl: async () => exact, findCatalogJobByBoard }));
+    expect(result.jobs.map(hit => hit.id)).toEqual([7]);
+    expect(findCatalogJobByBoard).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the posting read when the board holds no open job for the link", async () => {
+    const readJobPosting = vi.fn(async () => undefined);
+    const findCatalogJobByBoard = vi.fn(async () => null);
+    const result = await runUniversalSearch("https://boards.greenhouse.io/stripe/jobs/8467511", deps({ findCatalogJobByBoard, readJobPosting }));
+    expect(findCatalogJobByBoard).toHaveBeenCalledWith({ provider: "greenhouse", boardToken: "stripe", externalId: "8467511" });
+    expect(readJobPosting).toHaveBeenCalledTimes(1);
+    expect(result.kind).toBe("job-link");
+    expect(result.jobs).toEqual([]);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("never asks the board lookup for a forbidden host, a board root or with the catalog switched off", async () => {
+    const findCatalogJobByBoard = vi.fn(async () => stripeJob);
+    await runUniversalSearch("https://www.linkedin.com/jobs/view/123", deps({ findCatalogJobByBoard }));
+    await runUniversalSearch("https://boards.greenhouse.io/stripe", deps({ findCatalogJobByBoard }));
+    const off = await runUniversalSearch("https://boards.greenhouse.io/stripe/jobs/8467511", deps({ findCatalogJobByBoard, catalogEnabled: () => false }));
+    expect(findCatalogJobByBoard).not.toHaveBeenCalled();
+    expect(off.jobs).toEqual([]);
+  });
+
+  it("marks the catalog unavailable and reports once when the board lookup fails", async () => {
+    const readJobPosting = vi.fn(async () => undefined);
+    const result = await runUniversalSearch("https://boards.greenhouse.io/stripe/jobs/8467511", deps({
+      findCatalogJobByBoard: async () => { throw new Error("private database detail"); },
+      readJobPosting,
+    }));
+    expect(result.catalogState).toBe("unavailable");
+    expect(result.jobs).toEqual([]);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+    expect(captureServerError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), { route: "/api/search", failure: "catalog_read" });
+  });
+
+  it("wires the production board lookup into the search deps", () => {
+    expect(typeof createUniversalSearchDeps(async () => undefined).findCatalogJobByBoard).toBe("function");
+  });
+});

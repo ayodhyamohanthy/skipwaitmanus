@@ -994,6 +994,32 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(await screen.findByRole("heading", { name: "Jobs at Wipro" })).toBeTruthy();
   });
 
+  // SEARCH-board-job-link (D-763): a pasted Greenhouse job link answers with its catalog job, and a link
+  // with no open catalog job carries itself to /ask?jobUrl= instead of asking the seeker to paste it again.
+  it("answers a pasted Greenhouse job link with its catalog job card and no paste-a-link line", async () => {
+    const link = "https://boards.greenhouse.io/stripe/jobs/8467511";
+    searchState.value = `?q=${encodeURIComponent(link)}`;
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-link", query: link, companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 491182, companySlug: "stripe", companyName: "Stripe", title: "Head of Specialist Solutions Architecture", locations: ["Bengaluru"], applyUrl: "https://stripe.com/jobs/search?gh_jid=8467511", publishedAt: null, level: 5, referrerPresence: "none" }],
+    } });
+    renderWithQuery(<Explore />);
+    const results = await screen.findByTestId("universal-search-results");
+    expect(within(results).getByRole("link", { name: /Head of Specialist Solutions Architecture/ }).getAttribute("href")).toBe("https://stripe.com/jobs/search?gh_jid=8467511");
+    expect(screen.queryByTestId("company-search-no-match")).toBeNull();
+    expect(screen.queryByText(/Paste a https?:\/\//)).toBeNull();
+  });
+
+  it("carries a pasted job link with no open catalog job to /ask?jobUrl=", async () => {
+    const link = "https://boards.greenhouse.io/stripe/jobs/777";
+    searchState.value = `?q=${encodeURIComponent(link)}`;
+    stubDirectory(ALL_OPEN, [], { search: { kind: "job-link", query: link, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" } });
+    renderWithQuery(<Explore />);
+    const empty = await screen.findByTestId("company-search-no-match");
+    expect(within(empty).getByRole("link", { name: "Request a referral with this job link" }).getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent(link)}`);
+    expect(within(empty).queryByText(/Paste a https?:\/\//)).toBeNull();
+  });
+
   it("shows no place field when the universal search is off: there is nothing to rank there", async () => {
     flags.typeahead = false;
     stubDirectory();
