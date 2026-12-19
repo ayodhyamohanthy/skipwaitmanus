@@ -132,6 +132,12 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     expect(screen.getAllByRole("link", { name: "support@skipwait.me" }).every(link => link.getAttribute("href") === "mailto:support@skipwait.me")).toBe(true);
   });
 
+  it("D-791: Guidelines say referral requests, not the noun asks", () => {
+    const { container } = render(<Guidelines />);
+    expect(container.textContent).toContain("Don't send identical referral requests in bulk or follow up more than once if there's no reply.");
+    expect(container.textContent).not.toContain("identical asks");
+  });
+
   it("Guidelines carry the no-money rules and the D-063 cost line, published, with no intro paragraph", () => {
     const { container } = render(<Guidelines />);
     expect(document.querySelector('[data-skipwait-screen="guidelines"]')).toBeTruthy();
