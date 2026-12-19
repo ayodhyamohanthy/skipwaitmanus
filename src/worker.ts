@@ -60,7 +60,7 @@ export class SkipwaitApi extends Container {
 }
 
 import { fetchContainerReplayingIdempotent, fetchContainerWithStoppedRecovery } from "./containerRecovery";
-import { buildJobsTickRequest, isInternalApiPath, withoutJobsTickHeader } from "../shared/jobsTick";
+import { buildJobsTickRequest, isInternalApiPath, JOBS_SWEEPS_CRON, withoutJobsTickHeader, type JobsTickScope } from "../shared/jobsTick";
 import { withEdgeClientIp } from "../shared/clientIp";
 import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
 import { serveEdgeCachedJobs } from "../shared/edgeJobsCache";
@@ -131,16 +131,19 @@ export default {
     }, upstream);
   },
 
-  // Cron trigger (wrangler.jsonc triggers.crons): POST the scheduled-jobs tick
+  // Cron triggers (wrangler.jsonc triggers.crons): POST the scheduled-jobs tick
   // to the same container, signed with HMAC(JWT_SECRET, minute) per
   // shared/jobsTick.ts. The container runs each due job once per window, so a
   // replay after a stopped-instance start is safe. A non-2xx answer throws so
   // the cron invocation is marked failed in Workers observability.
+  // P0-jobs-sweeps-overdue: the :30 trigger runs only the two heavy search sweeps; the hourly trigger
+  // runs every other job, so neither tick approaches the Worker's 15-minute wall-clock limit.
   async scheduled(controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
     const secret = typeof env.JWT_SECRET === "string" ? env.JWT_SECRET : "";
     if (!secret) throw new Error("Scheduled jobs tick skipped: JWT_SECRET is not set on the Worker");
     const container = getContainer(env.SkipwaitApi, `skipwaitmanus-api-${releaseOf(env)}`);
-    const response = await fetchContainerReplayingIdempotent(container, () => buildJobsTickRequest(secret, Date.now()));
+    const scope: JobsTickScope = controller.cron === JOBS_SWEEPS_CRON ? "sweeps" : "main";
+    const response = await fetchContainerReplayingIdempotent(container, () => buildJobsTickRequest(secret, Date.now(), undefined, scope));
     const body = await response.text();
     if (!response.ok) throw new Error(`Scheduled jobs tick (${controller.cron}) failed with HTTP ${response.status}`);
     console.log(`[jobs] tick ${controller.cron} ${body.slice(0, 1000)}`);

@@ -67,6 +67,8 @@ const RULES: Rule[] = [
   rule("/w", 1, true),
   // VERIFIED-history (D-553): the browser route for a verified-work-history share token.
   rule("/history", 1, true),
+  // GROUP-candidate-ui (D-413 §6.10, D-475): the candidate's paid-seat claim token is a credential.
+  rule("/groups/claim", 1, true),
 ];
 
 /** A path (or path with query/hash) with every token segment replaced by `:token`, query and hash dropped. */

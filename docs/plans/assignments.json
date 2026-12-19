@@ -28361,7 +28361,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-multi-city.md",
       "syncedTo": "D-747",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [
@@ -28497,7 +28497,7 @@
       "tier": 2,
       "lane": "p0-jobs-sweeps-overdue",
       "branch": "agent/queue/p0-jobs-sweeps-overdue",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-752",
       "dependsOn": [],
       "owns": [
@@ -28614,9 +28614,11 @@
         "server/jobPlaceFilter.test.ts",
         "server/jobExplorerStore.test.ts",
         "docs/plans/LOC-typeahead-city-match.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts"
       ],
-      "note": "D-756 CEO review (D-464, D-441, D-153, D-434, D-200, D-085): live 19 Dec 2026 (API 8e6aab03b, 390 signed-out) GET /api/locations?q=San%20Francisco first suggestion is San Francisco, California, United States; GET /api/jobs/results?q=engineer&loc=San%20Francisco returns locationTotal 1745 while loc=San%20Francisco%2C%20California%2C%20United%20States returns locationTotal 2; /explore?q=engineer&location=San+Francisco%2C+California%2C+United+States shows 2 in San Francisco, California, United States · 11,703 across all locations; London 481 vs 274, Paris 124 vs 70, Toronto 233 vs 230, New York 955 vs 945, Seattle 507 vs 507. Source: server/jobPlaces.ts:203-245 sourceIdsOnce resolves a bare ambiguous city name (San Francisco) to no placeIds; compile (268-296) sets placeIds to the specific city id and rawTerms to the full joined label for multi-part queries, so matcher only matches jobs whose resolved placeIds include the city id or whose text contains the full label; server/jobPlaceFilter.ts:17-40 uses that matcher; server/locationRoutes.ts:18 returns the full City, Region, Country label the location box inserts. Fix: make a qualified city query match a job whose stored location text names that city but resolves to no place id because the bare city name is ambiguous, while a job that explicitly names a different region/country (San Francisco, Caraga, Philippines) still does not match; keep single-part queries, hierarchy, aliases, remote and placeholders unchanged; red-first tests in server/jobPlaces.test.ts, server/jobPlaceFilter.test.ts and server/jobExplorerStore.test.ts. Shares server/jobPlaces.ts with LOC-typeahead and LOC-job-places; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching order or /jobs change."
+      "note": "D-756 CEO review (D-464, D-441, D-153, D-434, D-200, D-085): live 19 Dec 2026 (API 8e6aab03b, 390 signed-out) GET /api/locations?q=San%20Francisco first suggestion is San Francisco, California, United States; GET /api/jobs/results?q=engineer&loc=San%20Francisco returns locationTotal 1745 while loc=San%20Francisco%2C%20California%2C%20United%20States returns locationTotal 2; /explore?q=engineer&location=San+Francisco%2C+California%2C+United+States shows 2 in San Francisco, California, United States · 11,703 across all locations; London 481 vs 274, Paris 124 vs 70, Toronto 233 vs 230, New York 955 vs 945, Seattle 507 vs 507. Source: server/locationSearch.ts:19-33 maps gazetteer matches to the full City, Region, Country label only; server/jobPlaces.ts:268-296 keeps a qualified query precise (server/discoveredCompanyJobs.test.ts:397-410 requires Dublin, IE not to match bare Dublin), so the fix is on the suggestion side: when a bare query exactly matches a city name or alias whose canonical name is shared by more than one gazetteer city, prepend a bare-name suggestion (id name:<folded>, kind city, label canonical name) before the specific cities; keep qualified queries, unique city names, regions, countries, Remote and prefix queries unchanged; red-first tests in server/locationSearch.test.ts. Shares server/locationSearch.ts with LOC-typeahead; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching order or /jobs change."
     },
     {
       "id": "COMPANY-response-decline-action",
