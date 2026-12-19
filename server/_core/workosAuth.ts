@@ -83,6 +83,17 @@ export function workosRefusalReasonOf(error: unknown): (typeof WORKOS_REFUSAL_RE
   return WORKOS_REFUSAL_REASONS.find(reason => candidates.includes(reason)) ?? null;
 }
 
+/**
+ * WorkOS issues a single-use authorization code and answers a reused, expired or forged one with HTTP 400
+ * `invalid_grant`, which the SDK raises as OauthException. That is the person's retry or a stale tab, not a server
+ * fault: on 19 Dec 2026 one such code was reported as a 502 and read like an outage in the alert stream.
+ */
+export function isUnusableAuthorizationCode(error: unknown): boolean {
+  if (!(error instanceof Error) || error.name !== "OauthException") return false;
+  const shaped = error as Error & { error?: unknown; rawData?: { error?: unknown } };
+  return shaped.error === "invalid_grant" || shaped.rawData?.error === "invalid_grant";
+}
+
 export function configuredWorkosClientId(): string {
   const clientId = (process.env.WORKOS_CLIENT_ID || "").trim();
   if (!CLIENT_ID_PATTERN.test(clientId)) throw new Error("WORKOS_CLIENT_ID is missing or malformed");
@@ -453,6 +464,13 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
         event("success", { userId: outcome.userId });
         res.redirect(302, returnTo);
       } catch (error) {
+        // A single-use code that is reused, expired or forged is the person's retry, not a server fault: answer 400
+        // with an honest line instead of a 502, and keep the failure visible in the auth log.
+        if (stage === "authenticate" && isUnusableAuthorizationCode(error)) {
+          console.warn("[workos-callback]", { stage, code: "invalid_grant" });
+          event("failure", { reason: "invalid_request" });
+          return res.status(400).set("Cache-Control", "no-store").type("text/plain").send("This sign-in link has expired or was already used. Start again.");
+        }
         const errorName = error instanceof Error ? error.name : "unknown";
         const safeMessage = error instanceof Error ? error.message.slice(0,160).replace(/[\w.+-]+@[\w.-]+/g,"[redacted]") : "unknown";
         const correlationId = randomUUID();
