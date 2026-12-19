@@ -223,6 +223,25 @@ describe("UniversalSearchResults", () => {
     await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=London&offset=50"));
   });
 
+  it("keeps the D-441 location split and truthful count in the paged results (D-728)", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({
+      jobs: [resultJob(1, { locations: ["Bengaluru"], locationMatch: true }), resultJob(2, { locations: ["London"], locationMatch: false })],
+      total: 11565, locationTotal: 505, nextOffset: null,
+    });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "India" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    expect(await screen.findByRole("list", { name: "Matching jobs in India" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Matching jobs in other locations" })).toBeTruthy();
+    expect(screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"))).toBe("505 in India · 11,565 across all locations");
+  });
+
   it("says a request goes to the company's employees as they join when it has none (D-439)", () => {
     renderResults(<UniversalSearchResults state={ready({ jobs: [job({ referrerPresence: "none" })] })} onOpenJobLink={vi.fn()} />);
     expect(screen.getByText(/Request now · goes to .+ employees as they join/)).toBeTruthy();
