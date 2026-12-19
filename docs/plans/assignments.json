@@ -27329,11 +27329,13 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QA-demo-test-billing-release.md",
-      "syncedTo": "D-641",
+      "syncedTo": "D-723",
       "status": "owner",
       "epic": "ROADMAP",
       "tier": 1,
-      "dependsOn": [],
+      "dependsOn": [
+        "QA-demo-test-billing-parts"
+      ],
       "id": "QA-demo-test-billing-release",
       "title": "Release demo test billing: flip DEMO_TEST_BILLING_ENABLED=true after the owner provisions the Chargebee TEST site secrets and webhook endpoint and the sandbox demo seeker buys, spends and refunds on the TEST site (D-393, D-481)",
       "lane": "qa-demo-test-billing-release",
@@ -27778,6 +27780,41 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-715 CEO review (the money and funnel numbers, D-054 analytics; D-054, D-204 (3), D-466 (4), D-443, D-434, D-085): the owner's 19 Dec 2026 direction (\"Use\", recorded on issue #3462) adopts Mixpanel as the client-side journey sink and asks for an experiments table with Experiment, Channel, Status, Target date, Visits, Qualified, Next step and Conversion. The implementation is already on origin branch agent/queue/analytics-mixpanel-consent (head ba903eb7f, 15 files, +598/-4) with mixpanel.ts consent-gated load after Accept all (no replay, opt-out on Essential only or withdrawal, track_pageview false, ip false, localStorage, ignore_dnt false), journeyEvents.ts (landing_view, signup_start, signup_complete, first_qualified_action with source/device/experiment/channel), shared/journeyDimensions.ts, CSP hosts cdn.mxpnl.com/api-js.mixpanel.com/api.mixpanel.com, and tests client/src/lib/mixpanel.test.ts and shared/journeyDimensions.test.ts; it was never registered on main (its proposed D-631 collides with main's D-631), no row or PR carries it, and live https://skipwait.me/ plus /assets/index-DeGwW3Ua.js have no Mixpanel. Builder: merge current main into the existing branch, drop its duplicate DECISIONS.md/assignments.json edits, renumber D-631 comment references to D-715, declare VITE_MIXPANEL_TOKEN= (blank) in .env.example with a config-contract pin in server/configContract.test.ts, and open the PR on agent/queue/analytics-mixpanel-consent. Keep consent rules, no email/token/free-text/person id, D-054-activation-funnel stays the trusted server-side number; arrival proof in the Mixpanel project waits on the owner adding the project token (no secret in the repo). No server-side tracking, price, money, login, identity, privacy-text, legal, schema or migration change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-demo-test-billing-parts.md",
+      "syncedTo": "D-723",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "QA-demo-test-billing-parts",
+      "title": "Finish demo TEST billing: TEST webhook, ledger marking, TEST recovery and keep TEST money out of real admin revenue and paying subscribers",
+      "lane": "qa-demo-test-billing-parts",
+      "branch": "agent/queue/qa-demo-test-billing-parts",
+      "owns": [
+        "server/demoTestBilling.ts",
+        "server/demoTestBillingWebhook.ts",
+        "server/chargebeeRoutes.ts",
+        "server/paymentWebhooks.ts",
+        "server/chargebeePendingReconcile.ts",
+        "server/dailyMoneyCheck.ts",
+        "server/db.ts",
+        "server/flowBaselineSource.ts",
+        "server/demoTestBilling.test.ts",
+        "server/demoTestBillingRoutes.test.ts",
+        "server/demoTestBillingWebhook.test.ts",
+        "server/demoTestBillingRecovery.test.ts",
+        "server/chargebeePendingReconcile.test.ts",
+        "server/dailyMoneyCheck.test.ts",
+        "server/adminRevenueBanded.test.ts",
+        "server/flowBaselineSource.test.ts",
+        "docs/plans/QA-demo-test-billing-parts.md",
+        "docs/plans/QA-demo-test-billing-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-723 CEO review (money and funnel numbers; D-393, D-641, D-481, D-593, D-018, D-153, D-085): QA-demo-test-billing is marked done and D-641 tells the owner to add the webhook endpoint in the Chargebee TEST dashboard, but only checkout was built. Build commit 26023e0e4 says Webhook, ledger marking, daily money check and recovery are remaining parts; docs/plans/QA-demo-test-billing.md:31-38 names them; server/demoTestBilling.ts:45-56 defines resolveDemoTestWebhookSecret and demoTestReference with no source caller outside server/demoTestBilling.test.ts:65-75; server/chargebeeRoutes.ts:417-418 registers only /api/chargebee/webhook authenticated by resolveChargebeeWebhookSecret (live secret in production, server/chargebeeEnvironment.ts:48-50), no test-webhook route; demo checkout persists site test intents (server/bandedCheckout.ts:156,187,255,289 via resolveBillingRuntimeForAccount server/demoTestBilling.ts:36-41); server/dailyMoneyCheck.ts and server/chargebeePendingReconcile.ts have no demo-test reference; server/demoTestBillingRoutes.test.ts covers checkout only. Also D-393 (4) report exclusion is absent: getRevenueSummary sums all fulfilled bandedCheckoutIntents with no site filter (server/db.ts:6826) and loadSubscriberWallets reads all tokenBalances without sandbox exclusion (server/flowBaselineSource.ts:59). Build POST /api/chargebee/test-webhook behind demoTestBillingEnabled() with resolveDemoTestWebhookSecret, map only TEST intents/subscriptions for the fixed demo account (unmapped/real events record once, grant nothing, alert; live webhook keeps refusing TEST events); apply TEST grants/debits/refunds/cancellations through existing banded handlers with site test and demoTestReference markers; make chargebeePendingReconcile and refund recovery read TEST runtime for TEST-marked intents only; dailyMoneyCheck flags TEST-marked rows on non-demo accounts and excludes demo TEST activity; filter getRevenueSummary banded rows to resolveBillingEnvironment() and exclude the two fixed sandbox accounts from loadSubscriberWallets (null-safe SQL). Red-first server/demoTestBillingWebhook.test.ts, server/demoTestBillingRecovery.test.ts, server/dailyMoneyCheck.test.ts, server/adminRevenueBanded.test.ts and server/flowBaselineSource.test.ts; existing suites stay green. Make QA-demo-test-billing-release dependOn this row (syncedTo D-723), keep it owner-parked. No schema, migration, new env key, dependency, price, plan content, legal, login, identity or privacy change; DEMO_TEST_BILLING_ENABLED stays off on main."
     },
     {
       "id": "FIX-red-main-0175-deploy-owned",
