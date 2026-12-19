@@ -80,7 +80,7 @@ import {
   type DeveloperApp,
 } from "../shared/assistant";
 import { FREE_MONTHLY_ALLOWANCE, currentMonthlyCycleKey } from "../shared/subscriptionPlans";
-import { REVERIFY_EPOCH_MS, reverifyDueCutoff } from "../shared/reverify";
+import { isReferrerReverifyCurrent, reverifyEnforceEnabled as reverifyEnforceOn } from "../shared/reverify";
 import { isBillablePlanId, isRetiredPlanId, isRetiredPlanItemPrice, type BillablePlanId, type BillingPeriod, type RetiredPlanId, type WalletPlanId } from "../shared/billingCatalog";
 import { PLAN_RETIRED_CODE } from "../shared/subscriptionManagement";
 import { parseVouchBasis, VOUCH_REQUIRED_ERROR, readStoredVouchBasis, type VouchBasis } from "../shared/referralVouch";
@@ -2490,12 +2490,12 @@ export function resolvePostRulesDeclineIndex(value: unknown, rules: OpportunityA
  */
 async function resolveAskFirstLookTx(tx: LedgerTx, input: { posterUserId: number; seekerUserId: number; domains: readonly string[]; nowMs: number }) {
   if (input.posterUserId === input.seekerUserId) return null;
-  const rows = await tx.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+  const rows = await tx.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
     .from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.userId, input.posterUserId)).limit(1);
   const poster = rows[0];
   if (!poster) return null;
   const allocated = Number((await tx.select({ allocated: count() }).from(referralAvailabilitySlots).where(and(eq(referralAvailabilitySlots.referrerId, input.posterUserId), eq(referralAvailabilitySlots.status, "allocated"))))[0]?.allocated ?? 0);
-  if (!isOpenReferrer(poster, input.domains, allocated) || !referrerReverifyCurrent(poster.workEmailVerifiedAt, input.nowMs)) return null;
+  if (!isOpenReferrer(poster, input.domains, allocated, input.nowMs) || !referrerReverifyCurrent(poster.workEmailVerifiedAt, input.nowMs, poster.workEmailBouncedAt)) return null;
   return { referrerId: input.posterUserId, until: firstLookUntilFrom(new Date(input.nowMs)) };
 }
 
@@ -2813,11 +2813,11 @@ export async function previewBandedAskCost(userId: number, input: string | { tar
     const now = new Date();
     const reconciled = await reconcileWalletTx(tx, wallet, now);
     const { domains } = await resolveListedCompanyDomainFamily(tx, companyDomain);
-    const candidates = await tx.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(profiles.accountType, "referrer"), inArray(profiles.workEmailDomain, domains), isNotNull(profiles.workEmailVerifiedAt)));
+    const candidates = await tx.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(and(eq(profiles.accountType, "referrer"), inArray(profiles.workEmailDomain, domains), isNotNull(profiles.workEmailVerifiedAt)));
     const counts = await readAllocatedSlotCountsTx(tx, candidates.map(candidate => candidate.userId));
     // D-393 (a): a sandbox request is covered at any company, because the demo referrer acts as its verified employee.
     const sandboxSeeker = isSandboxSeeker((await tx.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1))[0]?.email);
-    const covered = sandboxSeeker || candidates.some(candidate => isOpenReferrer(candidate, domains, counts.get(candidate.userId) ?? 0) && referrerReverifyCurrent(candidate.workEmailVerifiedAt, now.getTime()));
+    const covered = sandboxSeeker || candidates.some(candidate => isOpenReferrer(candidate, domains, counts.get(candidate.userId) ?? 0, now.getTime()) && referrerReverifyCurrent(candidate.workEmailVerifiedAt, now.getTime(), candidate.workEmailBouncedAt));
     const allocation = await readBandedAllocationTx(tx, reconciled.wallet, level, now);
     const acceptedCost = covered ? allocation.cost : { ...allocation.cost, units: 0 as const, source: [] };
     return bandedAskQuoteSchema.parse({ level, cost: covered ? 1 : 0, totalAvailable: allocation.available, shortfall: covered && allocation.available === 0 ? 1 : 0, coverageStatus: covered ? "covered" : "waiting_for_company_coverage", acceptedCost });
@@ -3026,7 +3026,7 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
     const { domains } = await resolveListedCompanyDomainFamily(tx, companyDomain);
     if (input.directReferrerId !== undefined) {
       // D-480: the interested referrer is bound here from the locked interest (never a request body), and must still be a verified employee of this company.
-      const direct = (await tx.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.userId, input.directReferrerId)).limit(1).for("share"))[0];
+      const direct = (await tx.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.userId, input.directReferrerId)).limit(1).for("share"))[0];
       if (!direct || direct.userSuspended || direct.personSuspended === true || !isVerifiedEmployeeOfCompany(direct, domains)) throw new Error("OPEN_REFERRAL_ACCESS_LOST");
       fastTrackLink = { referrerId: input.directReferrerId, companyDomain };
       directReferral = true;
@@ -3065,20 +3065,20 @@ async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: 
       const existingForPost = (await tx.select({ id: referralRequests.id }).from(referralRequests).where(and(eq(referralRequests.opportunityId, opportunity.id), eq(referralRequests.jobSeekerId, userId))).limit(1))[0];
       if (existingForPost) throw new DuplicatePostRequestError();
     }
-    const eligibleCandidates=fastTrackLink?await tx.select({userId:profiles.userId,accountType:profiles.accountType,workEmailDomain:profiles.workEmailDomain,workEmailVerifiedAt:profiles.workEmailVerifiedAt,paused:profiles.paused,referralCapacity:profiles.referralCapacity,userSuspended:users.suspended,personSuspended:canonicalPeople.suspended,email:users.email,preferAreas:profiles.preferAreas,preferLevels:profiles.preferLevels}).from(profiles).innerJoin(users,eq(users.id,profiles.userId)).leftJoin(canonicalPeople,eq(canonicalPeople.id,users.canonicalPersonId)).where(eq(profiles.userId,fastTrackLink.referrerId)):await tx.select({userId:profiles.userId,accountType:profiles.accountType,workEmailDomain:profiles.workEmailDomain,workEmailVerifiedAt:profiles.workEmailVerifiedAt,paused:profiles.paused,referralCapacity:profiles.referralCapacity,userSuspended:users.suspended,personSuspended:canonicalPeople.suspended,email:users.email,preferAreas:profiles.preferAreas,preferLevels:profiles.preferLevels}).from(profiles).innerJoin(users,eq(users.id,profiles.userId)).leftJoin(canonicalPeople,eq(canonicalPeople.id,users.canonicalPersonId)).where(and(eq(profiles.accountType,"referrer"),inArray(profiles.workEmailDomain,domains),isNotNull(profiles.workEmailVerifiedAt)));
+    const eligibleCandidates=fastTrackLink?await tx.select({userId:profiles.userId,accountType:profiles.accountType,workEmailDomain:profiles.workEmailDomain,workEmailVerifiedAt:profiles.workEmailVerifiedAt,workEmailBouncedAt:profiles.workEmailBouncedAt,paused:profiles.paused,referralCapacity:profiles.referralCapacity,userSuspended:users.suspended,personSuspended:canonicalPeople.suspended,email:users.email,preferAreas:profiles.preferAreas,preferLevels:profiles.preferLevels}).from(profiles).innerJoin(users,eq(users.id,profiles.userId)).leftJoin(canonicalPeople,eq(canonicalPeople.id,users.canonicalPersonId)).where(eq(profiles.userId,fastTrackLink.referrerId)):await tx.select({userId:profiles.userId,accountType:profiles.accountType,workEmailDomain:profiles.workEmailDomain,workEmailVerifiedAt:profiles.workEmailVerifiedAt,workEmailBouncedAt:profiles.workEmailBouncedAt,paused:profiles.paused,referralCapacity:profiles.referralCapacity,userSuspended:users.suspended,personSuspended:canonicalPeople.suspended,email:users.email,preferAreas:profiles.preferAreas,preferLevels:profiles.preferLevels}).from(profiles).innerJoin(users,eq(users.id,profiles.userId)).leftJoin(canonicalPeople,eq(canonicalPeople.id,users.canonicalPersonId)).where(and(eq(profiles.accountType,"referrer"),inArray(profiles.workEmailDomain,domains),isNotNull(profiles.workEmailVerifiedAt)));
     // D-393 (a): a sandbox request reaches the demo referrer alone. The demo referrer is a verified employee of
     // whatever company the request names, for sandbox requests only, so the company-domain and capacity rules
     // that pick real employees do not apply to it — and a missing demo referrer reaches nobody, never a real one.
-    const sandboxReferrer=sandbox?(await tx.select({userId:profiles.userId,accountType:profiles.accountType,workEmailDomain:profiles.workEmailDomain,workEmailVerifiedAt:profiles.workEmailVerifiedAt,paused:profiles.paused,referralCapacity:profiles.referralCapacity,userSuspended:users.suspended,personSuspended:canonicalPeople.suspended,email:users.email,preferAreas:profiles.preferAreas,preferLevels:profiles.preferLevels}).from(profiles).innerJoin(users,eq(users.id,profiles.userId)).leftJoin(canonicalPeople,eq(canonicalPeople.id,users.canonicalPersonId)).where(eq(users.email,SANDBOX_REFERRER_EMAIL)).limit(1))[0]:undefined;
+    const sandboxReferrer=sandbox?(await tx.select({userId:profiles.userId,accountType:profiles.accountType,workEmailDomain:profiles.workEmailDomain,workEmailVerifiedAt:profiles.workEmailVerifiedAt,workEmailBouncedAt:profiles.workEmailBouncedAt,paused:profiles.paused,referralCapacity:profiles.referralCapacity,userSuspended:users.suspended,personSuspended:canonicalPeople.suspended,email:users.email,preferAreas:profiles.preferAreas,preferLevels:profiles.preferLevels}).from(profiles).innerJoin(users,eq(users.id,profiles.userId)).leftJoin(canonicalPeople,eq(canonicalPeople.id,users.canonicalPersonId)).where(eq(users.email,SANDBOX_REFERRER_EMAIL)).limit(1))[0]:undefined;
     // SEARCH-worldwide-request-release (D-431): a discovered-company request is composed as free-waiting, so the demo
     // seeker's one reaches nobody, exactly as a real one at a company with no referrer: it waits free instead of being
     // refused as "coverage opened up", and delivery never hands a sandbox request to a real employee (deliverWaitingAskTx).
-    const eligible=sandbox&&input.openCompanyRequest?[]:sandboxReachableReferrers(sandbox,sandboxReferrer,eligibleCandidates.filter(profile=>isVerifiedEmployeeOfCompany(profile,domains)&&(sandbox||(!isSandboxAccount(profile.email)&&referrerReverifyCurrent(profile.workEmailVerifiedAt,nowMs)))));
+    const eligible=sandbox&&input.openCompanyRequest?[]:sandboxReachableReferrers(sandbox,sandboxReferrer,eligibleCandidates.filter(profile=>isVerifiedEmployeeOfCompany(profile,domains)&&(sandbox||(!isSandboxAccount(profile.email)&&referrerReverifyCurrent(profile.workEmailVerifiedAt,nowMs,profile.workEmailBouncedAt)))));
     // D-034/D-062: coverage means an *available* referrer (verified, unpaused, under monthly
     // capacity — the directory's own predicate), never merely a verified employee. A personal
     // link is covered by its owner alone and keeps today's single-step lifecycle.
     const allocatedByReferrer=fastTrackLink||sandbox?new Map<number,number>():await readAllocatedSlotCountsTx(tx,eligible.map(profile=>profile.userId));
-    const available=sandbox||fastTrackLink?eligible:eligible.filter(profile=>isOpenReferrer(profile,domains,allocatedByReferrer.get(profile.userId)??0));
+    const available=sandbox||fastTrackLink?eligible:eligible.filter(profile=>isOpenReferrer(profile,domains,allocatedByReferrer.get(profile.userId)??0,nowMs));
     // D-517 (4): a post with rules is covered by its own poster alone, so its request never waits for coverage
     // delivery that could hand it to a colleague.
     const coverageStatus=postRules?"covered" as const:companyCoverageStatus(available.length);const isWaiting=coverageStatus==="waiting_for_company_coverage";
@@ -3345,12 +3345,12 @@ export async function prepareReferrerReviewEmailNotifications(requestId: number)
   const seekerEmail = (await db.select({ email: users.email }).from(users).where(eq(users.id, current.jobSeekerId)).limit(1))[0]?.email;
   if (isSandboxSeeker(seekerEmail)) return [];
   const { domains } = await resolveListedCompanyDomainFamily(db, current.companyDomain);
-  const recipients = await db.select({ userId: profiles.userId, email: users.email, workEmailDomain: profiles.workEmailDomain, accountType: profiles.accountType, workEmailVerifiedAt: profiles.workEmailVerifiedAt, paused: profiles.paused, notifyNewAsk: profiles.notifyNewAsk }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).where(and(eq(profiles.accountType, "referrer"), inArray(profiles.workEmailDomain, domains), isNotNull(profiles.workEmailVerifiedAt)));
+  const recipients = await db.select({ userId: profiles.userId, email: users.email, workEmailDomain: profiles.workEmailDomain, accountType: profiles.accountType, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, paused: profiles.paused, notifyNewAsk: profiles.notifyNewAsk }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).where(and(eq(profiles.accountType, "referrer"), inArray(profiles.workEmailDomain, domains), isNotNull(profiles.workEmailVerifiedAt)));
   const passes = await db.select({ referrerId: referralRequestPasses.referrerId }).from(referralRequestPasses).where(eq(referralRequestPasses.referralRequestId, requestId));
   const passed = new Set(passes.map(row => row.referrerId));
   // D-022: while the poster's 48-hour first look runs, no one else is emailed or Slacked.
   const prepNowMs = Date.now();
-  const eligible = await filterCurrentReferrerEmploymentForDispatch(db, recipients.filter(recipient => !recipient.paused && recipient.notifyNewAsk !== false && !isSandboxAccount(recipient.email) && !passed.has(recipient.userId) && !firstLookExcludesViewer(current, recipient.userId, prepNowMs) && (!current.referrerId || recipient.userId === current.referrerId) && isVerifiedEmployeeOfCompany(recipient, domains) && referrerReverifyCurrent(recipient.workEmailVerifiedAt, prepNowMs)), domains, new Date(prepNowMs));
+  const eligible = await filterCurrentReferrerEmploymentForDispatch(db, recipients.filter(recipient => !recipient.paused && recipient.notifyNewAsk !== false && !isSandboxAccount(recipient.email) && !passed.has(recipient.userId) && !firstLookExcludesViewer(current, recipient.userId, prepNowMs) && (!current.referrerId || recipient.userId === current.referrerId) && isVerifiedEmployeeOfCompany(recipient, domains) && referrerReverifyCurrent(recipient.workEmailVerifiedAt, prepNowMs, recipient.workEmailBouncedAt)), domains, new Date(prepNowMs));
   // P0-block-delivery: no link, delivery row, email or Slack for an employee blocked with the seeker (either way); fail-open (server/blockedPairs.ts).
   const blockedWithSeeker = await blockedCounterpartsFailOpen(db, current.jobSeekerId, eligible.map(recipient => recipient.userId), "review_email_delivery");
   // Check the delivery address against the employee's verified domain. The
@@ -3994,8 +3994,8 @@ export async function releaseFirstLookForRequest(requestId: number, nowMs: numbe
     if (Number(cleared[0]?.affectedRows ?? 0) !== 1) throw new Error("The first look could not be released");
     // Mirror creation's eligible set minus the poster and anyone who already passed on the ask.
     const { domains } = await resolveListedCompanyDomainFamily(tx, current.companyDomain);
-    const employees = await tx.select({ userId: profiles.userId, email: users.email, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, passedByYou: referralRequestPasses.id }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(referralRequestPasses, and(eq(referralRequestPasses.referralRequestId, requestId), eq(referralRequestPasses.referrerId, profiles.userId))).where(and(eq(profiles.accountType, "referrer"), inArray(profiles.workEmailDomain, domains), isNotNull(profiles.workEmailVerifiedAt)));
-    const colleagues = employees.filter(employee => isVerifiedEmployeeOfCompany(employee, domains) && referrerReverifyCurrent(employee.workEmailVerifiedAt, nowMs) && employee.userId !== posterId && !employee.passedByYou);
+    const employees = await tx.select({ userId: profiles.userId, email: users.email, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, passedByYou: referralRequestPasses.id }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(referralRequestPasses, and(eq(referralRequestPasses.referralRequestId, requestId), eq(referralRequestPasses.referrerId, profiles.userId))).where(and(eq(profiles.accountType, "referrer"), inArray(profiles.workEmailDomain, domains), isNotNull(profiles.workEmailVerifiedAt)));
+    const colleagues = employees.filter(employee => isVerifiedEmployeeOfCompany(employee, domains) && referrerReverifyCurrent(employee.workEmailVerifiedAt, nowMs, employee.workEmailBouncedAt) && employee.userId !== posterId && !employee.passedByYou);
     // P0-block-delivery: nobody blocked with the seeker (either way) is told; fail-open (server/blockedPairs.ts).
     const blockedWithSeeker = await blockedCounterpartsFailOpen(tx, request.jobSeekerId, colleagues.map(employee => employee.userId), "first_look_release");
     const recipients = colleagues.filter(employee => !blockedWithSeeker.has(employee.userId));
@@ -4197,7 +4197,7 @@ async function selectDeliveryCandidatesTx(tx: Pick<LedgerTx, "select">, input: {
     .from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
     .where(and(eq(profiles.accountType, "referrer"), inArray(profiles.workEmailDomain, input.domains), isNotNull(profiles.workEmailVerifiedAt)));
   // D-393 (a): a real request's delivery never targets a sandbox login, even at the demo account's own domain.
-  const available = rows.filter(row => row.userId !== input.seekerUserId && !isSandboxAccount(row.email) && isVerifiedEmployeeOfCompany(row, input.domains) && referrerReverifyCurrent(row.workEmailVerifiedAt, input.nowMs) && !row.paused && !row.userSuspended && row.personSuspended !== true);
+  const available = rows.filter(row => row.userId !== input.seekerUserId && !isSandboxAccount(row.email) && isVerifiedEmployeeOfCompany(row, input.domains) && referrerReverifyCurrent(row.workEmailVerifiedAt, input.nowMs, row.workEmailBouncedAt) && !row.paused && !row.userSuspended && row.personSuspended !== true);
   const allocated = await readAllocatedSlotCountsTx(tx, available.map(row => row.userId));
   const preferenceOn = referrerPreferenceRoutingEnabled() && Boolean(input.request);
   return available
@@ -4278,7 +4278,7 @@ async function deliverWaitingAskTx(tx: LedgerTx, input: { domains: readonly stri
   // D-393 (a): a real request never reaches a sandbox login either, even at the demo account's own domain (a real
   // request at reviewer.skipwait.me would otherwise pass the verified-domain check below).
   if (!isSandboxSeeker(sandboxSeekerEmail) && isSandboxAccount(referrer.email)) return { outcome: "waiting", requestId: input.requestId, returnedToWaiting: false };
-  if (!isOpenReferrer(referrer, input.domains, await readAllocatedSlotsForUpdateTx(tx, input.referrerId)) || (!isSandboxSeeker(sandboxSeekerEmail) && !referrerReverifyCurrent(referrer.workEmailVerifiedAt, input.nowMs))) return { outcome: "waiting", requestId: input.requestId, returnedToWaiting: false };
+  if (!isOpenReferrer(referrer, input.domains, await readAllocatedSlotsForUpdateTx(tx, input.referrerId), input.nowMs) || (!isSandboxSeeker(sandboxSeekerEmail) && !referrerReverifyCurrent(referrer.workEmailVerifiedAt, input.nowMs, referrer.workEmailBouncedAt))) return { outcome: "waiting", requestId: input.requestId, returnedToWaiting: false };
   // P0-block-delivery: a blocked pair never receives the ask, either way; fail-open and reported (server/blockedPairs.ts).
   if ((await blockedCounterpartsFailOpen(tx, input.referrerId, [request.jobSeekerId], "coverage_delivery")).has(request.jobSeekerId)) return { outcome: "blocked", requestId: input.requestId };
   const now = new Date(input.nowMs);
@@ -4390,10 +4390,10 @@ async function listReservedWaitingAsksForReferrerTx(tx: LedgerTx, input: { refer
 async function handOffWaitingAsksToReferrerTx(tx: LedgerTx, input: { referrerId: number; companyDomain: string; maxDeliveries?: number; nowMs: number }): Promise<{ deliveredRequestIds: number[]; held: number; skipped: number }> {
   // D-057 employment-access.callers: employment authority is acquired before the profile/request locks.
   const employment = await readReferrerCallerEmploymentTx(tx, { userId: input.referrerId, now: new Date(input.nowMs) });
-  const referrer = (await tx.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+  const referrer = (await tx.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
     .from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.userId, input.referrerId)).limit(1).for("update"))[0];
   const allocated = await readAllocatedSlotsForUpdateTx(tx, input.referrerId);
-  const remaining = referrer && isOpenReferrer(referrer, input.companyDomain, allocated) && referrerReverifyCurrent(referrer.workEmailVerifiedAt, input.nowMs) ? referralCapacityRemaining(referrer, allocated) : 0;
+  const remaining = referrer && isOpenReferrer(referrer, input.companyDomain, allocated, input.nowMs) && referrerReverifyCurrent(referrer.workEmailVerifiedAt, input.nowMs, referrer.workEmailBouncedAt) ? referralCapacityRemaining(referrer, allocated) : 0;
   const target = Math.min(input.maxDeliveries ?? remaining, remaining);
   const summary = { deliveredRequestIds: [] as number[], held: 0, skipped: 0 };
   if (target <= 0) return summary;
@@ -4551,7 +4551,7 @@ export async function getReferralFlowHealth() {
     // the current status. The builder ignores ids outside the non-sandbox request list.
     db.selectDistinct({ referralRequestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action })
       .from(referralTransitionEvents).where(inArray(referralTransitionEvents.action, [...FLOW_HEALTH_TRANSITION_ACTIONS])),
-    db.select({ accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+    db.select({ accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, workEmailBouncedAt: profiles.workEmailBouncedAt, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
       .from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.accountType, "referrer")),
     db.select({ action: operationalActivityLogs.action, outcome: operationalActivityLogs.outcome }).from(operationalActivityLogs).orderBy(desc(operationalActivityLogs.createdAt)).limit(1000),
     getDomainIntegrity(1),
@@ -4569,7 +4569,7 @@ export async function getReferralFlowHealth() {
       .orderBy(desc(operationalActivityLogs.createdAt)).limit(5000),
   ]);
   // D-610: one verified-referrer rule and the same operator/sandbox domain exclusions as the D-018 baseline.
-  const coverageGaps = computeCoverageGaps(referrerProfiles, requests, operatorDomains());
+  const coverageGaps = computeCoverageGaps(referrerProfiles.map(row => ({ ...row, reverifyCurrent: referrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt) })), requests, operatorDomains());
   return {
     funnel: buildFlowHealthFunnel(requests, funnelTransitions),
     coverageGaps,
@@ -6192,22 +6192,15 @@ export function promoGrantsEnabled(): boolean { return process.env.PROMO_GRANTS_
  * equal to its job's classified level (L1=1 ... L10=10); off keeps the flat
  * 1-credit cost. Changeable default per the owner. */
 export function askLevelCostEnabled(): boolean { return process.env.ASK_LEVEL_COST === "true"; }
-/** FIRSTVISIT-reverify-enforce (queue task 6): only REVERIFY_ENFORCE="true" enforces the 90-day work-email re-check; off keeps the dry run. */
-export function reverifyEnforceEnabled(): boolean { return process.env.REVERIFY_ENFORCE === "true"; }
+/** FIRSTVISIT-reverify-enforce (D-494, D-724): only REVERIFY_ENFORCE="true" enforces the 30-day work-email re-check; off keeps the dry run. */
+export function reverifyEnforceEnabled(): boolean { return reverifyEnforceOn(); }
 /**
- * Whether a verified referrer may receive new requests under the 90-day re-check. With the switch off every
- * verified referrer counts. With it on, a work email verified before the due cutoff (never earlier than the
- * grandfathered REVERIFY_EPOCH_MS window) must be re-verified before any new request is routed to them.
+ * Whether a verified referrer may receive new requests under the D-494 30-day re-check. With the switch off
+ * every verified referrer counts. With it on, a work email older than 30 days (grandfathered to the epoch) or
+ * bounced at any time is stale until re-verified.
  */
-export function referrerReverifyCurrent(workEmailVerifiedAt: Date | string | number | null | undefined, nowMs: number = Date.now()): boolean {
-  if (!reverifyEnforceEnabled()) return true;
-  const verifiedMs = workEmailVerifiedAt instanceof Date ? workEmailVerifiedAt.getTime()
-    : typeof workEmailVerifiedAt === "number" ? workEmailVerifiedAt
-      : typeof workEmailVerifiedAt === "string" ? Date.parse(workEmailVerifiedAt)
-        : Number.NaN;
-  if (!Number.isFinite(verifiedMs)) return false;
-  const cutoffMs = reverifyDueCutoff(nowMs).getTime();
-  return cutoffMs <= REVERIFY_EPOCH_MS || verifiedMs >= cutoffMs;
+export function referrerReverifyCurrent(workEmailVerifiedAt: Date | string | number | null | undefined, nowMs: number = Date.now(), workEmailBouncedAt: Date | string | number | null | undefined = null): boolean {
+  return isReferrerReverifyCurrent(workEmailVerifiedAt, nowMs, workEmailBouncedAt);
 }
 /** FIRSTVISIT-preference-routing (packet §2.5), default off: saved referrer areas/levels guide creation notices and waiting hand-off. */
 export function referrerPreferenceRoutingEnabled(): boolean { return process.env.REFERRER_PREFERENCE_ROUTING_ENABLED === "true"; }

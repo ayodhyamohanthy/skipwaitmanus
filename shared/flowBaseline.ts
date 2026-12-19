@@ -138,6 +138,9 @@ export type CoverageReferrerCandidate = {
   accountType?: string | null;
   workEmailDomain?: string | null;
   workEmailVerifiedAt?: Date | string | null;
+  workEmailBouncedAt?: Date | string | null;
+  /** Caller-computed D-494 freshness predicate (REVERIFY_ENFORCE on: verified in 30 days and not bounced). */
+  reverifyCurrent?: boolean;
   userSuspended?: boolean | null;
   personSuspended?: boolean | null;
 };
@@ -150,7 +153,7 @@ export type CoverageReferrerCandidate = {
  * isExternalReferrerDomain.
  */
 export function isVerifiedReferrerProfile(row: CoverageReferrerCandidate): boolean {
-  return row.accountType === "referrer" && Boolean(row.workEmailVerifiedAt) && !row.userSuspended && row.personSuspended !== true;
+  return row.accountType === "referrer" && Boolean(row.workEmailVerifiedAt) && row.reverifyCurrent !== false && !row.userSuspended && row.personSuspended !== true;
 }
 
 /** Verified, external referrers grouped by normalised work-email domain. */

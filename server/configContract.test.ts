@@ -552,3 +552,14 @@ describe("preference routing release turns the switch on in production and keeps
     expect(workerPassthroughKeys()).toContain("REFERRER_PREFERENCE_ROUTING_ENABLED");
   });
 });
+
+// REVERIFY-enforce-release (D-494, D-724): production turns the 30-day work-email stale-routing stop on through
+// wrangler.jsonc vars; the local example stays false so a fresh clone keeps the dry run and setting it false is the rollback.
+it("REVERIFY-enforce-release turns the stale-routing stop on in production and keeps the local default off", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^REVERIFY_ENFORCE=false$/m);
+  const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+  const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+  expect(vars).toMatch(/"REVERIFY_ENFORCE"\s*:\s*"true"/);
+  expect(workerPassthroughKeys()).toContain("REVERIFY_ENFORCE");
+});
