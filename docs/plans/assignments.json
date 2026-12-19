@@ -27081,6 +27081,36 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-630 CEO review (D-434/D-443): live POST /api/company-referrals/1/confirm-referred with a well-formed swa_ grant bearer answers 401 Sign in to confirm this referral while GET /api/agent/v1/requests answers 401 This agent key is not valid and POST /api/agent/v1/requests/1/confirm-referred answers 404; REFERRED_DEADLINE_ENABLED = true and REFERRED_LAPSE_DAYS = 5 (shared/referral.ts:96,125); confirmReferredBySeeker moves approved to intro_made and stops the 5-day clock, idempotent on seeker-confirmed:<acceptEventId> (server/db.ts:4993), wrapper confirmReferredBySeekerForUser at server/db.ts:5032. Add POST /api/agent/v1/requests/:requestId/confirm-referred behind the existing agent switch and agentGuard, requiring the existing send scope and calling the same confirmReferredBySeekerForUser via a new confirmReferredRequest dep in server/seekerAgentDeps.ts; 200 { confirmed, replayed }, 404 foreign, 409 store conflict with currentState, 409 not_available_yet when REFERRED_DEADLINE_ENABLED is false, 503 unavailable, one agent.confirm_referred audit event naming only the request id; llms.txt and its pinned test updated; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+        "row": "ROADMAP",
+        "packet": "docs/plans/ANALYTICS-mixpanel-consent.md",
+        "syncedTo": "D-631",
+        "status": "in_progress",
+        "epic": "ROADMAP",
+        "tier": 2,
+        "dependsOn": [],
+        "id": "ANALYTICS-mixpanel-consent",
+        "title": "Consent-gated Mixpanel journey sink: landing view, signup start, signup complete and first qualified action, each carrying experiment and channel dimensions (D-631; supersedes D-204 (3)/D-466 (4) on the client SDK only)",
+        "lane": "analytics-mixpanel-consent",
+        "branch": "agent/queue/analytics-mixpanel-consent",
+        "owns": [
+            "client/src/lib/mixpanel.ts",
+            "client/src/lib/mixpanelConfig.ts",
+            "client/src/lib/journeyEvents.ts",
+            "client/src/lib/mixpanel.test.ts",
+            "shared/journeyDimensions.ts",
+            "shared/journeyDimensions.test.ts",
+            "client/src/components/CookieConsent.tsx",
+            "client/src/pages/Home.tsx",
+            "client/src/pages/goal/sign-in/GoalSeekerForm.tsx",
+            "client/src/pages/goal/sign-in/GoalSeekerEmailCode.tsx",
+            "client/src/pages/explore/useAskComposer.tsx",
+            "functions/_middleware.ts",
+            "docs/plans/ANALYTICS-mixpanel-consent.md",
+            "docs/plans/assignments.json"
+        ],
+        "note": "Owner direction 19 Dec 2026 (\"Use\") recorded as D-631; supersedes D-204 (3) and D-466 (4) on the client SDK only, keeps D-054-activation-funnel as the trusted server-side number. Sink loads Mixpanel's snippet only after cookie consent, no replay, opt-out on withdrawal, no email/token/free-text/account id; four events with source/device/experiment/channel labels from shared/journeyDimensions.ts; CSP allows only cdn.mxpnl.com and api-js/api.mixpanel.com. Arrival proof blocked on the project token (no vault login; Mixpanel Google sign-in stops at a phone prompt on the owner's device)."
     }
   ]
 }

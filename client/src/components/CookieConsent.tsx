@@ -2,6 +2,7 @@ import Clarity from "@microsoft/clarity";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { isClarityActive } from "@/lib/clarity";
+import { initMixpanel, optOutMixpanel } from "@/lib/mixpanel";
 import { isClarityConfigured } from "@/lib/clarityConfig";
 import { useLandingContent } from "@/lib/landingLocale";
 
@@ -46,6 +47,10 @@ export function saveCookieConsent(choice: CookieConsentChoice): void {
  * analytics storage is denied. No-op when Clarity is not configured.
  */
 export function applyAnalyticsConsent(choice: CookieConsentChoice | null): void {
+  // D-631: Mixpanel is the journey sink. It initialises only on "Accept all"; "Essential only"
+  // and a later withdrawal opt the browser out, and no pre-consent event is queued or replayed.
+  if (choice === "all") initMixpanel();
+  else optOutMixpanel();
   if (!isClarityActive()) return;
   try {
     Clarity.consentV2({ ad_Storage: "denied", analytics_Storage: choice === "all" ? "granted" : "denied" });
