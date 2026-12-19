@@ -1,7 +1,7 @@
 # JOBS-index-deadlock-retry-backoff: admission deadlock retry must ride out 3-way admission races
 
 - **Row:** `JOBS-index-deadlock-retry-backoff` · Tier 2 · lane `jobs-index-deadlock-retry-backoff` · branch `agent/queue/jobs-index-deadlock-retry-backoff`
-- **Registered by:** D-634 CEO review (Dec 19 2026), D-547, D-520, D-309, D-434, D-085
+- **Registered by:** D-636 CEO review (Dec 19 2026), D-547, D-520, D-309, D-434, D-085
 - **Owns:** `server/jobsIndex.ts`, `server/jobsIndex.test.ts`, `e2e/jobs-index.e2e.ts`, `docs/plans/JOBS-index-deadlock-retry-backoff.md`, `docs/plans/assignments.json`
 
 ## Goal contribution
