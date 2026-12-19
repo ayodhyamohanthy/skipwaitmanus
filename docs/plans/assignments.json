@@ -27746,6 +27746,34 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-722 CEO review (D-434/D-443): live GET /api/blocks/mine, POST /api/blocks and DELETE /api/blocks/1 with a well-formed swa_ grant bearer answer 401 session-only messages while GET/POST /api/agent/v1/blocks, DELETE /api/agent/v1/blocks/1 and POST /api/agent/v1/requests/1/block answer 404; blocksRoutes has defaultBlockUser (37, idempotent pair insert under transaction and push gates), defaultUnblockUser (63, own block only), defaultListBlocks (71), defaultFindCounterpart (77-85, caller must be seeker or referrer), BlockCheckUnavailableError 503; person routes 168/202/214 mounted at _core/index.ts:592; settingsApi.ts:191,195 + privacyPanels.tsx:27-44 (list/Unblock) and GoalReport.tsx:154 (POST /api/blocks { referralRequestId }); seekerAgentRoutes.ts has no block route; AGENT_SCOPES lookup/draft/send; MCP stays read+propose_ask. Export the four helpers unchanged; add GET /api/agent/v1/blocks (any live grant, own { blocks: [{ id, reason, createdAt }] } no blockedUserId/identity), POST /api/agent/v1/blocks (existing send scope, strict { referralRequestId, reason? } no raw member id, findCounterpart then same blockUser, 201 new / 200 created:false, audit only ids/created), DELETE /api/agent/v1/blocks/:blockId (send scope, same unblockUser, 200 { unblocked: true }, 404 not owned); AGENT_ERROR.blocksScope; explicit route limiter; llms.txt and pinned test updated; red-first server/seekerAgentBlocks.test.ts. Safety reports stay person-only. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REVERIFY-enforce-release.md",
+      "syncedTo": "D-724",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "REVERIFY-enforce-release",
+      "title": "Release the work-email stale-routing stop: align REVERIFY_ENFORCE to D-494's 30-day window and bounce staleness, prove it, then flip it on",
+      "lane": "reverify-enforce-release",
+      "branch": "agent/queue/reverify-enforce-release",
+      "owns": [
+        "wrangler.jsonc",
+        "shared/reverify.ts",
+        "server/db.ts",
+        "server/workEmailReverifySweep.ts",
+        "server/workEmailReverify.test.ts",
+        "shared/flowBaseline.ts",
+        "shared/flowBaseline.test.ts",
+        "server/companyDirectory.ts",
+        "server/configContract.test.ts",
+        "docs/plans/REVERIFY-enforce-release.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-724 CEO review (D-481, D-494, D-030, D-408, D-064, D-153, D-434, D-085): wrangler.jsonc:92 sets REVERIFY_ENFORCE=false despite PR #2959 merging d407ea632 (FIRSTVISIT-reverify-enforce) and its row counting done; server/db.ts:6196 reads it and referrerReverifyCurrent (:6202-6211) returns true for all while off; no release row exists because FINAL-open-all §5/§5.2 recount only *_ENABLED=false constants, missing this env string. The built routing stop uses REVERIFY_DAYS=90 (shared/reverify.ts:2) and checks only workEmailVerifiedAt (not workEmailBouncedAt), while D-494 (owner, 9 Dec) sets 30 days with the live day-25 confirm (PASSWORD_EVERYONE_ENABLED=true, workEmailReverifySweep.ts:84-88) and says nothing is routed to them past 30 days and a bounce is stale at once; routing calls referrerReverifyCurrent at db.ts:2498,2820,3076,3353,3998,4200,4281,4396 and coverage predicates in shared/flowBaseline.ts / server/companyDirectory.ts ignore staleness. Align shared/reverify.ts to 30 days, treat workEmailBouncedAt as stale, use the same freshness predicate in coverage, flip wrangler.jsonc REVERIFY_ENFORCE to true (.env.example stays false; false is the rollback) after focused tests, composed real-MySQL/sandbox proof of stale -> notice -> confirm -> routed, 1280/390 captures, config-contract pin, FINAL-open-all §5 and exact-head CI, then live readback and 24h Sentry watch. Shared db.ts/wrangler.jsonc rows already open: build ahead, merge at landing. No schema, migration, route, API shape, env key, dependency, price, money, login method, identity, privacy or legal-text change."
     }
   ]
 }
