@@ -129,13 +129,46 @@ export function checkCatalog(response) {
   return result(name, true, `${CATALOG_KEYS.length} keys`);
 }
 
-export function checkSitemap(response) {
+/** The live origin whose sitemap index children must stay same-origin (D-545, D-598). */
+export const SITEMAP_ORIGIN = "https://skipwait.me";
+
+function sitemapChildLocs(body) {
+  const locs = [];
+  const re = /<loc>\s*([^<]*?)\s*<\/loc>/gi;
+  let match;
+  while ((match = re.exec(body))) locs.push(match[1]);
+  return locs;
+}
+
+export function checkSitemap(response, origin = SITEMAP_ORIGIN) {
   const name = "/sitemap.xml answers";
   const failed = transportFailed(name, response);
   if (failed) return failed;
   if (response.status !== 200) return result(name, false, statusDetail(response));
-  if (!/<urlset[\s>]/.test(String(response.body))) return result(name, false, "no <urlset>");
-  return result(name, true, "status 200");
+  const body = String(response.body);
+  if (/<urlset[\s>]/.test(body)) return result(name, true, "status 200");
+  if (!/<sitemapindex[\s>]/.test(body)) return result(name, false, "no <urlset>");
+  const locs = sitemapChildLocs(body);
+  if (!locs.length) return result(name, false, "no child sitemap");
+  let expectedHost;
+  try {
+    expectedHost = new URL(origin).host;
+  } catch {
+    expectedHost = new URL(SITEMAP_ORIGIN).host;
+  }
+  for (const raw of locs) {
+    const loc = raw.trim();
+    if (!/^https?:\/\//i.test(loc)) return result(name, false, "invalid sitemap child");
+    let url;
+    try {
+      url = new URL(loc);
+    } catch {
+      return result(name, false, "invalid sitemap child");
+    }
+    if (url.host !== expectedHost) return result(name, false, "foreign sitemap child");
+    if (!loc.endsWith(".xml")) return result(name, false, "non-XML sitemap child");
+  }
+  return result(name, true, `status 200, sitemap index (${locs.length} children)`);
 }
 
 export function checkSignedOut(response) {
@@ -156,15 +189,34 @@ export function checkAdminGate(response) {
   return result(name, true, "status 302");
 }
 
-/** Console lines the browser prints for a response this smoke expects: the signed-out 401s. */
+const FEDCM_NO_ACCOUNT_LINE = "Provider's accounts list is empty.";
+
+/**
+ * Console lines the browser prints for expected states: the signed-out 401s,
+ * and Chrome's own FedCM line, "Provider's accounts list is empty.", when a
+ * signed-out visitor has no Google account to offer One Tap (D-172). Page code
+ * cannot suppress that line; like the 401 line it reports the browser's
+ * expected no-account state, not a page failure.
+ */
 export function isExpectedConsoleError(text) {
-  return /^Failed to load resource: the server responded with a status of 401\b/.test(String(text));
+  const line = String(text);
+  return /^Failed to load resource: the server responded with a status of 401\b/.test(line) || line === FEDCM_NO_ACCOUNT_LINE;
 }
+
+/**
+ * Google's sign-in library logs the FedCM rejection that follows the line
+ * above. Chrome gives other FedCM failures (such as Google's accounts endpoint
+ * not answering) the same NetworkError text, so this line alone does not prove
+ * the no-account state: it is expected only on a page whose console also holds
+ * the browser's exact no-account line (#2835, #2892, #2896).
+ */
+const GSI_NO_ACCOUNT_REJECTION_LINE = "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.";
 
 /**
  * One signed-out page load. Fails on a page error, any 5xx response, a request
  * that never completed on this origin, or a console error other than the
- * browser's own line for an expected 401.
+ * browser's own lines for an expected 401 or the FedCM no-account state, and
+ * Google's log of that same rejection when the no-account line is present.
  */
 export function evaluatePage({ route, pageErrors = [], responses = [], consoleErrors = [], navigationError = null }) {
   const name = `page ${route} loads clean`;
@@ -174,8 +226,11 @@ export function evaluatePage({ route, pageErrors = [], responses = [], consoleEr
   for (const res of responses) {
     if (res.status >= 500) problems.push(`${res.status} ${templatePath(res.url)}`);
   }
+  const noGoogleAccount = consoleErrors.some(text => String(text) === FEDCM_NO_ACCOUNT_LINE);
   for (const text of consoleErrors) {
-    if (!isExpectedConsoleError(text)) problems.push(`console: ${String(text).slice(0, 160)}`);
+    if (isExpectedConsoleError(text)) continue;
+    if (noGoogleAccount && String(text) === GSI_NO_ACCOUNT_REJECTION_LINE) continue;
+    problems.push(`console: ${String(text).slice(0, 160)}`);
   }
   if (problems.length) return result(name, false, problems.slice(0, 4).join("; "));
   return result(name, true, `${responses.length} responses`);
@@ -239,6 +294,20 @@ export function expectedApiSha(lsRemoteOutput) {
 const ACTIVE = new Set(["queued", "in_progress", "waiting", "requested", "pending"]);
 
 /**
+ * Any queued, waiting, pending, requested or running deploy run on main (D-551).
+ * The live site can change under a smoke while one is active, so a dispatched
+ * verification is superseded rather than smoking a moving site (D-240).
+ */
+export function activeDeployRun(runs) {
+  for (const run of runs || []) {
+    if (!ACTIVE.has(run.status)) continue;
+    if (!DEPLOY_WORKFLOWS.includes(run.name) || run.head_branch !== "main") continue;
+    return run;
+  }
+  return null;
+}
+
+/**
  * A verification triggered by a deploy run is superseded when a newer run of
  * the same deploy workflow is still going (its completion triggers its own
  * verification), or when a run of the other deploy workflow is still going:
@@ -278,6 +347,11 @@ export function planVerification({ event, trigger = null, dispatchSha = null, ru
   const apiSha = expectedApiSha(apiTagOutput);
   let statusSha;
   if (event === "workflow_dispatch") {
+    // D-551: a dispatched verification (for example the release-verify catch-up) must
+    // not smoke the live site while a deploy run is queued or running. The deploy's
+    // completion triggers a fresh verification, and the catch-up retries after it.
+    const active = activeDeployRun(runs);
+    if (active) return { action: "superseded", reason: `${active.name} run ${active.id} is ${active.status}` };
     statusSha = dispatchSha;
   } else if (event === "workflow_run") {
     if (!trigger) return { action: "skip", reason: "no triggering deploy run" };

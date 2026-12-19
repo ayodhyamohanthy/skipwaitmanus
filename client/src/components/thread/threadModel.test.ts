@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { vi, describe, expect, it } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../../../../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../../../../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 
 import { CREDIT_ENDED_CAVEAT } from "@shared/moneyCopy";
 import { canMessage, referrerPendingCopy, seekerWaitingCopy } from "./threadModel";
@@ -30,6 +36,13 @@ describe("seekerWaitingCopy", () => {
   it("states the coverage wait and the held-for-credit next step (D-034/D-047)", () => {
     expect(seekerWaitingCopy({ ...base, referrerId: null, queueStatus: "waiting_for_coverage" }, now)).toBe("No verified Acme employee is available yet. Your ask waits at no cost, and when one can see it, 1 is deducted from your balance — we'll notify you.");
     expect(seekerWaitingCopy({ ...base, referrerId: null, queueStatus: "held_for_credit" }, now)).toBe("A verified Acme employee can see asks now. Add a credit to send yours.");
+  });
+
+  it("tells the seeker an anonymous employee passed and what happens next (FIRSTVISIT-inbox-alerts)", () => {
+    expect(seekerWaitingCopy({ ...base, referrerId: null, passedAt: new Date(now - 3600_000).toISOString() }, now))
+      .toBe("A verified Acme referrer passed on your request. It stays active for other verified employees at Acme; you can leave it open or withdraw it.");
+    expect(seekerWaitingCopy({ ...base, companyDomain: "skipwait.me", companyName: null, companyInitials: null, referrerId: null, passedAt: new Date(now).toISOString() }, now))
+      .toBe("A verified referrer passed on your request. It stays active for other verified employees; you can leave it open or withdraw it.");
   });
 });
 

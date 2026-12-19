@@ -47,6 +47,20 @@ describe("GoalAppShell with a code_required verified referrer (D-057)", () => {
     expect(screen.queryAllByTestId("goal-give-referral").length).toBe(0);
   });
 
+  it.each(["verified", "code_required", "checking", "unverified"] as const)("hides allowance on the referrer side of an inbox conversation while access is %s", referrer => {
+    state.referrer = referrer;
+    render(<GoalAppShell active="inbox" pageTitle="Conversation" referrerSurface><p>Referrer conversation</p></GoalAppShell>);
+    expect(screen.queryAllByTestId("goal-credits-pill")).toHaveLength(0);
+    expect(screen.getByRole("banner").className).not.toContain("88px");
+  });
+
+  it.each(["verified", "code_required"] as const)("preserves allowance on the seeker side of an inbox conversation for %s referrers", referrer => {
+    state.referrer = referrer;
+    render(<GoalAppShell active="inbox" pageTitle="Conversation"><p>Own request</p></GoalAppShell>);
+    expect(screen.getAllByTestId("goal-credits-pill")).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "9 referrals left. Open plan details" })).toHaveLength(2);
+  });
+
   it("keeps the seeker navigation unchanged for an unverified account", () => {
     state.referrer = "unverified";
     render(<GoalAppShell active="asks" pageTitle="My asks"><p>page</p></GoalAppShell>);

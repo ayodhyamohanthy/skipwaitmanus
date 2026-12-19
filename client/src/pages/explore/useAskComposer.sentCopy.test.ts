@@ -26,8 +26,40 @@ describe("D-174: the composer's sent-state line", () => {
     }
   });
 
-  it("switch on still names the withdrawal refund and the spent-after-pickup rule", () => {
-    expect(sentAskDetail(base, true)).toContain("withdrawing before pickup returns the credit");
-    expect(sentAskDetail(base, true)).toContain("once someone picks it up, the credit stays spent");
+  it("switch on names the withdrawal refund and says a pickup stays used unless they step back or miss the deadline", () => {
+    for (const input of [{ ...base, fastTrack: true }, { ...base, firstLook: true }, base]) {
+      const text = sentAskDetail(input, true);
+      expect(text).toContain("withdrawing before any verified employee picks it up or passes returns it to your balance");
+      expect(text).toContain("Once someone picks it up, it stays used, unless they step back or don’t confirm the referral in time");
+      expect(text).not.toContain("once someone picks it up, it stays used");
+    }
+  });
+});
+
+describe("MAGIC-sent-followup (D-442, D-180): every sent state says where updates arrive, in referral words", () => {
+  const states = [{}, { fastTrack: true }, { waitingForCoverage: true }, { firstLook: true }];
+  const input = { company: "OpenAI", where: "openai.com ", fastTrack: false, waitingForCoverage: false, firstLook: false, levelCost: false };
+  it.each(states.flatMap(state => [true, false].map(noExpiry => [state, noExpiry] as const)))("%o with no-expiry %s", (state, noExpiry) => {
+    const text = sentAskDetail({ ...input, ...state }, noExpiry);
+    expect(text).toContain("You'll see every update in My referrals and in your notifications.");
+    expect(text).not.toMatch(/credit/i);
+    expect(text).not.toMatch(/\byour ask\b|\ban ask\b/i);
+  });
+  it("a waiting request promises the notice the server actually writes when an employee can see it", () => {
+    expect(sentAskDetail({ ...input, waitingForCoverage: true }, true)).toContain("We'll notify you the moment one can see it.");
+  });
+});
+
+describe("D-393: a sandbox request says only the demo referrer sees it, never that it reached verified employees", () => {
+  it.each([true, false])("no-expiry %s: names the sandbox and keeps the update sentence in referral words", noExpiry => {
+    const text = sentAskDetail({ ...base, company: "Stripe", where: "stripe.com ", sandbox: true }, noExpiry);
+    expect(text).toContain("This is a sandbox request");
+    expect(text).toContain("Only the demo referrer can see it");
+    expect(text).toMatch(/no real employees were notified/i);
+    expect(text).not.toMatch(/reached verified/i);
+    expect(text).not.toMatch(/stripe\.com employees/i);
+    expect(text).toContain("You'll see every update in My referrals and in your notifications.");
+    expect(text).not.toMatch(/credit/i);
+    expect(text).not.toMatch(/\ban ask\b|\byour ask\b/i);
   });
 });

@@ -12,10 +12,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanyDirectoryResponse, PublicCompany } from "@shared/companies";
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { SEARCH_QUERY_MAX } from "@shared/search";
+import { askCostLine } from "@shared/moneyCopy";
+import type * as CompaniesModule from "@shared/companies";
+import type * as DiscoveredJobsModule from "@shared/discoveredJobs";
 
-const { go, flag, events, eventArgs } = vi.hoisted(() => ({
+const { go, flag, events, eventArgs, recordReach } = vi.hoisted(() => ({
   go: vi.fn(),
-  flag: { on: false },
+  recordReach: vi.fn(),
+  flag: { on: false, request: false },
   events: [] as string[],
   /** Every argument every event was sent with, serialised: the no-query-text check reads this. */
   eventArgs: [] as string[],
@@ -42,6 +46,14 @@ vi.mock("./useCompanySearch", async importOriginal => {
   const actual = await importOriginal<typeof import("./useCompanySearch")>();
   return { ...actual, get COMPANY_TYPEAHEAD_ENABLED() { return flag.on; } };
 });
+vi.mock("@shared/companies", async importOriginal => ({
+  ...await importOriginal<typeof CompaniesModule>(),
+  get DISCOVERED_REQUEST_ENABLED() { return flag.request; },
+}));
+vi.mock("@shared/discoveredJobs", async importOriginal => ({
+  ...await importOriginal<typeof DiscoveredJobsModule>(), DISCOVERED_JOBS_ENABLED: false,
+}));
+vi.mock("./reachTelemetry", () => ({ useReachTelemetry: () => recordReach }));
 
 import Explore from "../Explore";
 import * as companySearchModule from "./useCompanySearch";
@@ -60,7 +72,7 @@ const json = (status: number, body: unknown) => ({ ok: status >= 200 && status <
 type SearchAnswer = { status: number; body: unknown };
 /** D-394: /explore now reads GET /api/search; the legacy company body is wrapped into the universal answer so every existing pin keeps its meaning. */
 function universalAnswer(q: string, body: unknown): unknown {
-  const legacy = body as { companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string };
+  const legacy = body as { companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string; correctedQuery?: string; suggestions?: unknown[]; catalogState?: "ok" | "unavailable" };
   const companies = (legacy.companies ?? []).map(row => {
     const { openToReferrals: _drop, ...rest } = row;
     return { ...rest, referrerPresence: "none" };
@@ -72,23 +84,28 @@ function universalAnswer(q: string, body: unknown): unknown {
     companies,
     discovered,
     ...(legacy.discoveryState ? { discoveryState: legacy.discoveryState } : {}),
+    ...(legacy.correctedQuery ? { correctedQuery: legacy.correctedQuery } : {}),
+    ...(legacy.suggestions ? { suggestions: legacy.suggestions } : {}),
     jobLink: null,
     jobs: [],
-    catalogState: "unavailable",
+    // A healthy empty answer proves no-match; an unavailable catalog must opt in explicitly below.
+    catalogState: legacy.catalogState ?? "ok",
   };
 }
-function stub(search: (q: string) => SearchAnswer | Promise<SearchAnswer>, directory: () => SearchAnswer | Promise<SearchAnswer> = () => ({ status: 200, body: DIRECTORY })) {
-  const fetchMock = vi.fn(async (input: string) => {
+function stub(search: (q: string, params?: URLSearchParams) => SearchAnswer | Promise<SearchAnswer>, directory: () => SearchAnswer | Promise<SearchAnswer> = () => ({ status: 200, body: DIRECTORY })) {
+  const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
     if (path === "/api/companies") { const answer = await directory(); return json(answer.status, answer.body); }
+    if (path === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
     if (path.startsWith("/api/companies/search?")) {
       const q = new URL(path, "http://x").searchParams.get("q") ?? "";
       const answer = await search(q);
       return json(answer.status, answer.body);
     }
     if (path.startsWith("/api/search?")) {
-      const q = new URL(path, "http://x").searchParams.get("q") ?? "";
-      const answer = await search(q);
+      const params = new URL(path, "http://x").searchParams;
+      const q = params.get("q") ?? "";
+      const answer = await search(q, params);
       return json(answer.status, answer.status === 200 ? universalAnswer(q, answer.body) : answer.body);
     }
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
@@ -114,12 +131,14 @@ const expectNoQueryInEvents = (query: string) => {
 
 beforeEach(() => {
   flag.on = false;
+  flag.request = false;
   events.length = 0;
   eventArgs.length = 0;
   go.mockReset();
+  recordReach.mockReset();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("the switch (dark in this test environment; production and preview builds resolve it through vite.typeahead-flag.ts)", () => {
   it("is false here: no VITE_COMPANY_TYPEAHEAD is set and vitest does not apply the vite.config define; main-branch builds ship it on after the 2026-11-18 release flip", async () => {
@@ -229,6 +248,7 @@ describe("switch on: typeahead on /explore", () => {
     fireEvent.keyDown(box, { key: "ArrowDown" });
     fireEvent.keyDown(box, { key: "Enter" });
     expect(go).toHaveBeenCalledWith("/explore/wipro");
+    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }]]);
     expect(events).toEqual(["journey_company_suggested"]);
     expectNoAvailabilityText();
     expectNoQueryInEvents("w");
@@ -246,6 +266,7 @@ describe("switch on: typeahead on /explore", () => {
     fireEvent.change(box, { target: { value: "merk" } });
     fireEvent.mouseDown(await screen.findByRole("option", { name: "Merkle" }));
     expect(go).toHaveBeenCalledWith("/explore/merkle");
+    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "merkle" }]]);
     expect(option).toBeTruthy();
   });
 
@@ -262,16 +283,17 @@ describe("switch on: typeahead on /explore", () => {
     fireEvent.mouseDown(option);
     const card = await screen.findByTestId("company-discovery-confirm");
     expect(card.textContent).toContain("Google · google.com");
-    expect(card.textContent).toContain("No referral door at Google yet");
-    expect(card.textContent).toContain("this pick can't start an ask by itself");
+    expect(card.textContent).toContain("Google is not in the company directory yet");
+    expect(card.textContent).not.toMatch(/referral door|open the door/);
     expect(within(card).getByRole("link", { name: "Paste a job link on the ask page" }).getAttribute("href")).toBe("/ask");
-    expect(within(card).getByRole("link", { name: "Ask us to open the door" }).getAttribute("href")).toBe("/invite");
+    expect(within(card).getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
     expect(go).not.toHaveBeenCalledWith("/explore/google");
     expect(screen.queryByRole("listbox")).toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: "Back to results" }));
     await screen.findByTestId("company-discovery-option");
     expect(screen.queryByTestId("company-discovery-confirm")).toBeNull();
     expect(events).toEqual(["journey_company_suggested"]);
+    expect(recordReach).not.toHaveBeenCalled();
     expectNoAvailabilityText();
     expectNoQueryInEvents("google");
   });
@@ -289,6 +311,29 @@ describe("switch on: typeahead on /explore", () => {
     const saved = JSON.parse(localStorage.getItem("skipwait:discovery-handoff") ?? "null");
     expect(saved).toMatchObject({ name: "Acme Corp", domain: "acme.example" });
     expect(typeof saved.at).toBe("number");
+    localStorage.clear();
+  });
+
+  it.each([false, true])("request switch %s works independently of jobs and never admits a company on pick", async enabled => {
+    flag.request = enabled;
+    localStorage.clear();
+    const pick = { name: "Acme Corp", domain: "acme.example" };
+    const fetchMock = stub(() => ({ status: 200, body: { companies: [], discovered: [{ ...pick, source: "wikidata" }] } }));
+    renderExplore();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "acme" } });
+    fireEvent.mouseDown(await screen.findByTestId("company-discovery-option"));
+    const card = await screen.findByTestId("company-discovery-confirm");
+    expect(card.textContent).toContain("Acme Corp · acme.example");
+    expect(card.textContent).not.toMatch(/referral door|open the door/);
+    const action = within(card).getByRole("link", { name: enabled ? "Request a referral" : "Paste a job link on the ask page" });
+    expect(action.getAttribute("href")).toBe("/ask");
+    if (enabled) expect(card.textContent).toContain(askCostLine({ open: false, balance: null }).line);
+    else expect(within(card).queryByRole("link", { name: "Request a referral" })).toBeNull();
+    fireEvent.click(action);
+    expect(JSON.parse(localStorage.getItem("skipwait:discovery-handoff") ?? "null")).toEqual({ ...pick, at: expect.any(Number) });
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method && init.method !== "GET")).toHaveLength(0);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("discovered-companies/jobs"))).toBe(false);
+    expect(go).not.toHaveBeenCalled();
     localStorage.clear();
   });
 
@@ -336,7 +381,7 @@ describe("switch on: typeahead on /explore", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tata" } });
     const option = await screen.findByRole("option", { name: "TCS" });
     expect(option).toBeTruthy();
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&typos=1"]);
   });
 
   it("directory suggestions come first, discovered candidates after; arrows cross both kinds", async () => {
@@ -384,7 +429,7 @@ describe("switch on: typeahead on /explore", () => {
     const loading = await screen.findByTestId("company-search-loading");
     expect(loading.getAttribute("aria-busy")).toBe("true");
     expect(loading.textContent).toContain("Searching companies");
-    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata"]));
+    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&typos=1"]));
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expectNoAvailabilityText();
@@ -396,14 +441,20 @@ describe("switch on: typeahead on /explore", () => {
     expectNoQueryInEvents("tata");
   });
 
-  it("error: a failed search shows a retry line, the client filter still works, no event fires, and Try again re-runs the search", async () => {
+  it("error: a failed search retries once, keeps the client filter and offers manual recovery", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     let fail = true;
     const fetchMock = stub(() => (fail ? { status: 500, body: { error: "boom" } } : { status: 200, body: { companies: [searchRow("tcs")] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
     fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tcs" } });
-    const alert = await screen.findByRole("alert");
+    await waitFor(() => expect(searchCalls(fetchMock)).toHaveLength(1));
+    expect(screen.getByTestId("company-search-loading")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    const alert = await screen.findByRole("alert", {}, { timeout: 2_500 });
     expect(alert.textContent).toContain("We couldn’t search companies.");
+    expect(alert.textContent).toContain("Search hit a problem on our side. Try again in a moment.");
+    expect(alert.textContent).not.toContain("Check your connection");
     const retry = within(alert).getByRole("button", { name: "Try again" });
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
     expect(screen.queryByRole("listbox")).toBeNull();
@@ -411,15 +462,47 @@ describe("switch on: typeahead on /explore", () => {
     expect(screen.queryByTestId("company-search-loading")).toBeNull();
     expect(events).toEqual([]);
     expectNoAvailabilityText();
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs"]);
+    expect(searchCalls(fetchMock)).toEqual(Array(2).fill("/api/companies/search?q=tcs&typos=1"));
     fail = false;
     fireEvent.click(retry);
     await screen.findByRole("option", { name: "TCS" });
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs", "/api/companies/search?q=tcs"]);
+    expect(searchCalls(fetchMock)).toEqual(Array(3).fill("/api/companies/search?q=tcs&typos=1"));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(events).toEqual(["journey_company_suggested"]);
+    expect(recordReach).not.toHaveBeenCalled();
     expectNoAvailabilityText();
     expectNoQueryInEvents("tcs");
+  });
+
+  it.each([true, false])("fetch failure shows truthful copy after recovery fails (online %s)", async online => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+    const fetchMock = stub(() => { throw new TypeError("private transport details"); });
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
+    const alert = await screen.findByRole("alert", {}, { timeout: 2_500 });
+    expect(alert.textContent).toContain(online ? "Search hit a problem on our side. Try again in a moment." : "Check your connection and try again.");
+    if (online) expect(alert.textContent).not.toContain("Check your connection");
+    expect(searchCalls(fetchMock)).toHaveLength(2);
+    expect(screen.queryByTestId("company-search-no-match")).toBeNull();
+    expect(events).toEqual([]);
+    expectNoQueryInEvents("zzqx");
+  });
+
+  it("shows unavailable jobs without claiming the query has no match", async () => {
+    const fetchMock = stub(() => ({ status: 200, body: { companies: [], catalogState: "unavailable" } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
+    const status = await screen.findByTestId("company-search-catalog-unavailable");
+    expect(status.textContent).toContain("Job search is briefly unavailable.");
+    expect(screen.queryByTestId("company-search-no-match")).toBeNull();
+    expect(screen.queryByText("No matching companies yet")).toBeNull();
+    expect(events).toEqual([]);
+    expect(searchCalls(fetchMock)).toHaveLength(1);
+    fireEvent.click(within(status).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(searchCalls(fetchMock)).toHaveLength(2));
+    expectNoQueryInEvents("zzqx");
   });
 
   it("empty: a blank box asks nothing and shows no search state; an answer with no company shows the no-match path, with no availability text", async () => {
@@ -435,6 +518,7 @@ describe("switch on: typeahead on /explore", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
     expect(events).toEqual([]);
+    expect(recordReach).not.toHaveBeenCalled();
     fireEvent.change(box, { target: { value: "Qwerty Works" } });
     const empty = await screen.findByTestId("company-search-no-match");
     expect(within(empty).getByRole("link", { name: "Paste a Qwerty Works job link to request a referral" }).getAttribute("href")).toBe("/ask");
@@ -442,6 +526,52 @@ describe("switch on: typeahead on /explore", () => {
     expect(events).toEqual(["journey_company_no_match"]);
     expectNoAvailabilityText();
     expectNoQueryInEvents("Qwerty Works");
+  });
+});
+
+describe("switch on: a company-name typo is forgiven in the open (SEARCH-company-typos, D-498)", () => {
+  beforeEach(() => { flag.on = true; });
+
+  it("a clear typo says which company the results are for, and Search instead re-asks for the typed words exactly", async () => {
+    const fetchMock = stub((q, params) => ({ status: 200, body: q === "wiprp" && params?.get("exact") !== "1" ? { companies: [searchRow("wipro")], discovered: [], correctedQuery: "Wipro" } : { companies: [], discovered: [] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "wiprp" } });
+    const line = await screen.findByTestId("company-search-corrected");
+    expect(line.textContent).toContain("Showing results for Wipro.");
+    expect(await screen.findByRole("option", { name: "Wipro" })).toBeTruthy();
+    expect(events.filter(name => name.startsWith("journey_company_typo"))).toEqual(["journey_company_typo_corrected"]);
+    fireEvent.click(within(line).getByRole("button", { name: "Search instead for “wiprp”" }));
+    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=wiprp&typos=1", "/api/companies/search?q=wiprp&typos=1&exact=1"]));
+    await waitFor(() => expect(screen.queryByTestId("company-search-corrected")).toBeNull());
+    expect(screen.queryByRole("option", { name: "Wipro" })).toBeNull();
+    expect(events.filter(name => name.startsWith("journey_company_typo"))).toEqual(["journey_company_typo_corrected", "journey_company_typo_declined"]);
+    expectNoQueryInEvents("wiprp");
+  });
+
+  it("an unclear typo offers Did you mean links to each company's page and corrects nothing", async () => {
+    stub(q => ({ status: 200, body: q === "tcx" ? { companies: [], discovered: [], suggestions: [{ slug: "tcs", name: "TCS" }, { slug: "merkle", name: "Merkle" }] } : { companies: [], discovered: [] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tcx" } });
+    const line = await screen.findByTestId("company-search-did-you-mean");
+    expect(line.textContent).toBe("Did you mean: TCS · Merkle?");
+    expect(within(line).getByRole("link", { name: "TCS" }).getAttribute("href")).toBe("/explore/tcs");
+    expect(within(line).getByRole("link", { name: "Merkle" }).getAttribute("href")).toBe("/explore/merkle");
+    expect(screen.queryByTestId("company-search-corrected")).toBeNull();
+    expect(events).toContain("journey_company_typo_suggested");
+    expectNoQueryInEvents("tcx");
+  });
+
+  it("an answer with no typo help shows no correction line", async () => {
+    stub(() => ({ status: 200, body: { companies: [searchRow("tcs")], discovered: [] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tcs" } });
+    expect(await screen.findByRole("option", { name: "TCS" })).toBeTruthy();
+    expect(screen.queryByTestId("company-search-corrected")).toBeNull();
+    expect(screen.queryByTestId("company-search-did-you-mean")).toBeNull();
+    expect(events.filter(name => name.startsWith("journey_company_typo"))).toEqual([]);
   });
 });
 
@@ -495,7 +625,7 @@ describe("switch on: search and directory filter stay distinct and truthful", ()
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
     fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
-    await screen.findByRole("alert");
+    await screen.findByRole("alert", {}, { timeout: 2_500 });
     expect(document.body.textContent ?? "").not.toMatch(EMPTY_CLAIM);
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
     expect(events).toEqual([]);
@@ -534,14 +664,16 @@ describe("useCompanySearch states", () => {
     let fail = true;
     const fetchMock = stub(() => (fail ? { status: 503, body: {} } : { status: 200, body: { companies: [] } }));
     const { result } = renderHook(() => useCompanySearch("zeta", true), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe("error"));
+    await waitFor(() => expect(result.current.status).toBe("error"), { timeout: 2_500 });
     expect(result.current.suggestions).toEqual([]);
     expect(result.current.noMatch).toBe(false);
+    expect(result.current.errorMessage).toBe("Search hit a problem on our side. Try again in a moment.");
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zeta", "/api/companies/search?q=zeta"]);
     fail = false;
     act(() => { result.current.retry(); });
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(result.current.noMatch).toBe(true);
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zeta", "/api/companies/search?q=zeta"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zeta", "/api/companies/search?q=zeta", "/api/companies/search?q=zeta"]);
   });
 
   it("idle and sends nothing when the switch is off", async () => {
@@ -686,11 +818,13 @@ describe("invalid input (route 400) is not a connection failure", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const { result } = renderHook(() => useCompanySearch("wip", true), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe("error"));
+    await waitFor(() => expect(result.current.status).toBe("error"), { timeout: 2_500 });
+    expect(result.current.errorMessage).toBe("Search hit a problem on our side. Try again in a moment.");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     drop = false;
     act(() => { result.current.retry(); });
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("switch on, /explore: an actual 400 shows no retry line, no paste-a-link, no event, and the client filter keeps working", async () => {
@@ -706,7 +840,7 @@ describe("invalid input (route 400) is not a connection failure", () => {
     expect(screen.queryByTestId("company-search-loading")).toBeNull();
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs&typos=1"]);
     expect(events).toEqual([]);
     expectNoQueryInEvents("tcs");
   });
@@ -807,7 +941,7 @@ describe("switch on: invalid input says why, and nothing claims the company is m
     await wait();
     expect(screen.getByTestId("company-search-invalid").textContent).toBe(REFUSED);
     expect(screen.queryByText(TOO_LONG)).toBeNull();
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zzqq"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zzqq&typos=1"]);
     expectNoMissingClaim();
     expectNoRetryNoPasteNoEvent("zzqq");
     expectNoAvailabilityText();
@@ -834,5 +968,103 @@ describe("switch on: invalid input says why, and nothing claims the company is m
     await wait();
     expect(screen.queryByTestId("company-search-invalid")).toBeNull();
     expect(screen.getByText("No matching companies yet")).toBeTruthy();
+  });
+});
+
+describe("explicit Explore reach selections", () => {
+  it("does not count bare directory browsing or whitespace, but counts a filtered row once", async () => {
+    stub(() => ({ status: 200, body: { companies: [] } }));
+    renderExplore();
+    const row = await screen.findByTestId("goal-company-wipro");
+    fireEvent.click(within(row).getByRole("link"));
+    expect(go).toHaveBeenLastCalledWith("/explore?company=wipro", { replace: true });
+    expect(recordReach).not.toHaveBeenCalled();
+    const box = screen.getByRole("searchbox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "   " } });
+    fireEvent.click(within(screen.getByTestId("goal-company-wipro")).getByRole("link"));
+    expect(recordReach).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: "wip" } });
+    expect(recordReach).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByTestId("goal-company-wipro")).getByRole("link"));
+    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }]]);
+    expect(go).toHaveBeenLastCalledWith("/explore?company=wipro", { replace: true });
+  });
+
+  it("Find commits a client-filtered company exactly once", async () => {
+    stub(() => ({ status: 200, body: { companies: [] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search companies" }), { target: { value: "wipro" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find your company" }));
+    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }]]);
+  });
+
+  it.each(["mouse", "keyboard"])("counts a witnessed discovered %s pick, not confirmation propagation or Back", async gesture => {
+    flag.on = true;
+    flag.request = true;
+    const witness = `proof.${"a".repeat(64)}`;
+    stub(() => ({ status: 200, body: { companies: [], discovered: [{ name: "Acme Corp", domain: "acme.example", source: "wikidata", reachWitness: witness }] } }));
+    renderExplore();
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "acme" } });
+    const option = await screen.findByTestId("company-discovery-option");
+    expect(recordReach).not.toHaveBeenCalled();
+    if (gesture === "mouse") fireEvent.mouseDown(option);
+    else {
+      fireEvent.keyDown(box, { key: "ArrowDown" });
+      fireEvent.keyDown(box, { key: "Enter" });
+    }
+    const card = await screen.findByTestId("company-discovery-confirm");
+    expect(recordReach.mock.calls).toEqual([[{ kind: "discovered", domain: "acme.example", witness }]]);
+    fireEvent.click(within(card).getByRole("button", { name: "Back to results" }));
+    await screen.findByTestId("company-discovery-option");
+    expect(recordReach).toHaveBeenCalledTimes(1);
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("cached suggestions and filter changes are passive; intentional repeat selections count again", async () => {
+    flag.on = true;
+    const fetchMock = stub(() => ({ status: 200, body: { companies: [searchRow("wipro")] } }));
+    renderExplore();
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "wip" } });
+    fireEvent.mouseDown(await screen.findByRole("option", { name: "Wipro" }));
+    expect(recordReach).toHaveBeenCalledTimes(1);
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Product" }));
+    fireEvent.click(screen.getByRole("button", { name: "All companies" }));
+    fireEvent.change(box, { target: { value: "wip" } });
+    const option = await screen.findByRole("option", { name: "Wipro" });
+    expect(recordReach).toHaveBeenCalledTimes(1);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=wip&typos=1"]);
+    fireEvent.mouseDown(option);
+    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }], [{ kind: "directory", slug: "wipro" }]]);
+    expect(go).toHaveBeenLastCalledWith("/explore/wipro");
+  });
+});
+
+describe("Enter and Find take the top company suggestion (AUDIT-first-minute-polish, B8)", () => {
+  it("pressing Enter opens the top suggested company instead of asking the visitor to pick", async () => {
+    flag.on = true;
+    stub(() => ({ status: 200, body: { companies: [searchRow("wipro"), searchRow("tcs")] } }));
+    renderExplore();
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "alpha" } });
+    await screen.findByRole("listbox", { name: "Company suggestions" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(go).toHaveBeenCalledWith("/explore/wipro");
+  });
+
+  it("Find is enabled and opens the top suggested company when the search answers with several companies", async () => {
+    flag.on = true;
+    stub(() => ({ status: 200, body: { companies: [searchRow("wipro"), searchRow("tcs")] } }));
+    renderExplore();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "alpha" } });
+    await screen.findByRole("listbox", { name: "Company suggestions" });
+    const commit = screen.getByRole("button", { name: "Find your company" });
+    expect(commit.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(commit);
+    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
   });
 });

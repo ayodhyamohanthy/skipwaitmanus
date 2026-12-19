@@ -1,0 +1,112 @@
+// JOBS-numbered-pages (D-612, D-443): the server-rendered /jobs HTML carries the same 50-role page, total and
+// numbered page links the app renders, so crawlers and agents without JavaScript can read and follow them.
+import { describe, expect, it } from "vitest";
+import { EMPTY_JOBS_RESULTS_FACETS, type JobsResultsResponse } from "./jobsResults";
+import { jobsListCanonicalUrl, jobsListMarkup, renderJobsListPage, renderJobsListStream, splitJobsListShell } from "./jobsListPageHtml";
+import { jobPath } from "./jobPath";
+
+const job = {
+  id: 91, companySlug: "acme", companyName: "Acme", title: "Senior <Engineer>", locations: ["London", "Remote"],
+  workMode: "hybrid" as const, department: "Platform", jobFunction: "Engineering" as const, level: 5,
+  applyUrl: "https://careers.acme.example/jobs/91", snippet: "Build reliable systems.", publishedAt: "2026-12-10T08:00:00.000Z",
+  referrerPresence: "none" as const, employmentType: "full_time" as const, postedSalary: null,
+};
+const page = (changes: Partial<JobsResultsResponse> = {}): JobsResultsResponse => ({
+  jobs: [job], total: 5000, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null, ...changes,
+});
+const SHELL = `<!doctype html><html><head><title>Generic</title><meta name="description" content="generic" /><meta name="robots" content="index" /><link rel="canonical" href="https://skipwait.me/jobs" /><meta property="og:title" content="generic" /><meta property="og:description" content="generic" /><meta property="og:url" content="https://skipwait.me/jobs" /><meta name="twitter:title" content="generic" /><meta name="twitter:description" content="generic" /></head><body><div id="root"></div></body></html>`;
+
+describe("jobsListMarkup", () => {
+  it("renders the total, the current page's roles as links to their role pages and the same numbered page links", () => {
+    const html = jobsListMarkup(page(), { q: "Engineer", location: "London" }, 7, 5);
+    expect(html).toContain('<main data-skipwait-snapshot="jobs">');
+    expect(html).toContain("<h1>Browse roles worth a referral.</h1>");
+    expect(html).toContain("<strong>5,000</strong> jobs match this search.");
+    expect(html).toContain(`<a href="${jobPath(job)}">Senior &lt;Engineer&gt;</a>`);
+    expect(html).toContain("Acme");
+    expect(html).toContain("London · Remote · Hybrid · Full-time");
+    expect(html).toContain('<time datetime="2026-12-10">2026-12-10</time>');
+    expect(html).not.toContain("<Engineer>");
+    const nav = /<nav aria-label="Job results pages">(.*?)<\/nav>/.exec(html)?.[1] ?? "";
+    expect(nav).toContain('<a href="/jobs?q=Engineer&amp;location=London&amp;page=4&amp;job=7" rel="prev" aria-label="Previous page">Previous</a>');
+    expect(nav).toContain('<a href="/jobs?q=Engineer&amp;location=London&amp;job=7" aria-label="Page 1">1</a>');
+    expect(nav).toContain('<a href="/jobs?q=Engineer&amp;location=London&amp;page=5&amp;job=7" aria-label="Page 5" aria-current="page">5</a>');
+    expect(nav).toContain('<a href="/jobs?q=Engineer&amp;location=London&amp;page=100&amp;job=7" aria-label="Page 100">100</a>');
+    expect(nav).toContain('<a href="/jobs?q=Engineer&amp;location=London&amp;page=6&amp;job=7" rel="next" aria-label="Next page">Next</a>');
+    expect(nav).toContain("…");
+    expect(nav.match(/<a /g)?.length).toBe(9);
+  });
+
+  it("states an honest empty page and lists every page for small totals", () => {
+    const empty = jobsListMarkup(page({ jobs: [], total: 0 }), { q: "" }, null, 1);
+    expect(empty).toContain("No jobs match this search.");
+    expect(empty).not.toContain("Job results pages");
+    const small = jobsListMarkup(page({ total: 120 }), { q: "" }, null, 2);
+    expect(small).toContain('aria-label="Page 1"');
+    expect(small).toContain('aria-label="Page 2" aria-current="page"');
+    expect(small).toContain('aria-label="Page 3"');
+    expect(small).not.toContain("…");
+    expect(small).toContain('aria-label="Next page"');
+    expect(small).not.toContain('aria-label="Page 4"');
+    const last = jobsListMarkup(page({ total: 120 }), { q: "" }, null, 3);
+    expect(last).toContain('aria-label="Previous page"');
+    expect(last).not.toContain('rel="next"');
+  });
+});
+
+describe("renderJobsListPage", () => {
+  it("rewrites the shell title, description, self-canonical, social tags, body and ItemList JSON-LD", () => {
+    const html = renderJobsListPage(SHELL, page(), { q: "Engineer" }, null, 2);
+    expect(html).not.toBeNull();
+    expect(html).toContain("<title>Browse roles worth a referral — skipwait.me</title>");
+    expect(html).toContain('<meta name="description" content="Search published roles, save the ones you like, and request a private referral from a verified employee at the company." />');
+    expect(html).toContain('<link rel="canonical" href="https://skipwait.me/jobs?page=2" />');
+    expect(html).toContain('<meta property="og:url" content="https://skipwait.me/jobs?page=2" />');
+    expect(html).toContain('<div id="root"><main data-skipwait-snapshot="jobs">');
+    expect(html).toContain('<script type="application/ld+json" data-skipwait-jsonld="jobs-list">');
+    const ld = /<script type="application\/ld\+json" data-skipwait-jsonld="jobs-list">(.*?)<\/script>/.exec(html ?? "");
+    expect(ld?.[1]).not.toContain("<");
+    const parsed = JSON.parse(ld?.[1] ?? "null") as { "@type": string; numberOfItems: number; itemListElement: Array<Record<string, unknown>> };
+    expect(parsed["@type"]).toBe("ItemList");
+    expect(parsed.numberOfItems).toBe(5000);
+    expect(parsed.itemListElement[0]).toMatchObject({ "@type": "ListItem", position: 51, url: `https://skipwait.me${jobPath(job)}`, name: "Senior <Engineer> at Acme" });
+  });
+
+  it("keeps page 1 canonical at /jobs and refuses a shell without the empty root", () => {
+    expect(jobsListCanonicalUrl(1)).toBe("https://skipwait.me/jobs");
+    expect(jobsListCanonicalUrl(3)).toBe("https://skipwait.me/jobs?page=3");
+    expect(renderJobsListPage(SHELL, page(), { q: "" }, null, 1)).toContain('<link rel="canonical" href="https://skipwait.me/jobs" />');
+    expect(renderJobsListPage(SHELL.replace('<div id="root"></div>', '<div id="root"><main>x</main></div>'), page(), { q: "" }, null, 1)).toBeNull();
+  });
+});
+
+describe("streamed /jobs page (D-744)", () => {
+  it("splits the rewritten shell at the opening root so the head can be sent before the API answers", () => {
+    const parts = splitJobsListShell(SHELL, 1);
+    expect(parts).not.toBeNull();
+    expect(parts?.head).toContain("<title>Browse roles worth a referral — skipwait.me</title>");
+    expect(parts?.head).toContain('<link rel="canonical" href="https://skipwait.me/jobs" />');
+    expect(parts?.head.endsWith('<div id="root">')).toBe(true);
+    expect(parts?.head).not.toContain("Platform Engineer");
+    expect(parts?.tail).toBe("</body></html>");
+    expect(splitJobsListShell(SHELL.replace('<div id="root"></div>', '<div id="root"><main>x</main></div>'), 1)).toBeNull();
+  });
+
+  it("injects the whole no-JS list, page links and ItemList JSON-LD in the second chunk", () => {
+    const streamed = renderJobsListStream(SHELL, page(), { q: "Engineer" }, null, 1);
+    expect(streamed).not.toBeNull();
+    const html = `${streamed?.head ?? ""}${streamed?.body ?? ""}`;
+    expect(html).toContain("<title>Browse roles worth a referral — skipwait.me</title>");
+    expect(html).toContain('<link rel="canonical" href="https://skipwait.me/jobs" />');
+    expect(html).toContain(`<a href="${jobPath(job)}">Senior &lt;Engineer&gt;</a>`);
+    expect(html).toContain("<strong>5,000</strong> jobs match this search.");
+    expect(html).toContain('aria-label="Page 1" aria-current="page"');
+    expect(html).toContain('aria-label="Page 100"');
+    expect(html).toContain('data-skipwait-jsonld="jobs-list"');
+    expect(html).toContain("</div>");
+    expect(html).toContain("</body></html>");
+    expect(streamed?.body).toContain("childNodes.length>1");
+    expect(streamed?.body).not.toContain("<title>");
+    expect(renderJobsListStream(SHELL.replace('<div id="root"></div>', '<div id="root"><main>x</main></div>'), page(), { q: "" }, null, 1)).toBeNull();
+  });
+});

@@ -3,8 +3,9 @@
 // Respects Lever's 1-second Crawl-delay.
 
 import { z } from "zod";
-import { fetchGuardedJson, type GuardedFetchFailure, ALLOWED_JOB_SOURCE_HOSTS } from "./fetch";
-import { parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
+import { fetchGuardedJobBoardJson, ALLOWED_JOB_SOURCE_HOSTS } from "./fetch";
+import { secondRouteBoardIo } from "./secondRoute";
+import { catalogEmploymentTypeFromSource, catalogSalaryFields, parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
 import { stripHtml } from "./ashby";
 import type { fetch as undiciFetch } from "undici";
 
@@ -46,6 +47,13 @@ const leverPostingSchema = z.object({
     .nullable()
     .optional(),
   workplaceType: z.string().nullable().optional(),
+  // JOBS-search-scale: the posting's own structured salary range, when published.
+  salaryRange: z.object({
+    min: z.number().nullable().optional(),
+    max: z.number().nullable().optional(),
+    currency: z.string().nullable().optional(),
+    interval: z.string().nullable().optional(),
+  }).nullable().optional(),
   description: z.string().optional(),
   descriptionPlain: z.string().optional(),
   additionalPlain: z.string().optional(),
@@ -67,10 +75,6 @@ export function parseLeverJobs(payload: unknown): NormalizedCatalogJob[] {
       workMode = "remote";
     } else if (wp.includes("onsite") || wp.includes("on-site")) {
       workMode = "onsite";
-    } else if (rawLocation) {
-      if (/\bhybrid\b/i.test(rawLocation)) workMode = "hybrid";
-      else if (/\bremote\b/i.test(rawLocation)) workMode = "remote";
-      else workMode = "onsite";
     }
 
     const locations = [...parsedPrimary.locations];
@@ -99,6 +103,13 @@ export function parseLeverJobs(payload: unknown): NormalizedCatalogJob[] {
       ? item.descriptionPlain
       : stripHtml(item.description ?? "");
 
+    const salary = catalogSalaryFields({
+      min: item.salaryRange?.min, max: item.salaryRange?.max,
+      currency: item.salaryRange?.currency, period: item.salaryRange?.interval,
+    });
+
+    const employmentType = catalogEmploymentTypeFromSource(item.categories?.commitment);
+    const hasSalary = salary.salaryMin !== null || salary.salaryMax !== null;
     return {
       externalId: item.id,
       title: item.text,
@@ -106,15 +117,18 @@ export function parseLeverJobs(payload: unknown): NormalizedCatalogJob[] {
       locations,
       workMode,
       department: item.categories?.department || item.categories?.team || null,
-      applyUrl: item.applyUrl || item.hostedUrl,
+      // The hosted posting page carries the full description, not the /apply form (issue #3054, D-562).
+      applyUrl: item.hostedUrl,
       snippet: snippetSource.slice(0, 400),
       publishedAt,
+      ...(employmentType ? { employmentType } : {}),
+      ...(hasSalary ? salary : {}),
     };
   });
 }
 
 export async function fetchLeverJobBoard(
-  source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string },
+  source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
   if (source.provider !== "lever") return { ok: false, reason: "invalid_input" };
@@ -147,11 +161,19 @@ export async function fetchLeverJobBoard(
   }
 
   const url = `https://${host}/v0/postings/${encodeURIComponent(token)}?mode=json`;
-  const res = await fetchGuardedJson(url, { allowedHost: host, fetchImpl: opts.fetchImpl });
-  if (!res.ok) return res;
+  const res = await fetchGuardedJobBoardJson(url, { allowedHost: host, etag: source.etag, fetchImpl: opts.fetchImpl });
+  if (!res.ok) {
+    const { isThrottleOrRefusal, readLeverPageBoard, toFetchFailure } = await import("./providerPageFallback");
+    if (!opts.skipCrawlDelay) await waitLeverCrawlDelay();
+    const page = await readLeverPageBoard(secondRouteBoardIo(opts.fetchImpl), token, host === LEVER_EU_API_HOST ? "eu" : undefined);
+    if (page.ok) return { ok: true, notModified: false, jobs: page.jobs, bytes: page.bytes, etag: null };
+    if (isThrottleOrRefusal(page)) return toFetchFailure(page);
+    return res;
+  }
+  if (res.notModified) return res;
 
   const parsed = leverBoardResponseSchema.safeParse(res.payload);
   if (!parsed.success) return { ok: false, reason: "invalid_payload" };
 
-  return { ok: true, jobs: parseLeverJobs(parsed.data), bytes: res.bytes };
+  return { ok: true, notModified: false, jobs: parseLeverJobs(parsed.data), bytes: res.bytes, etag: res.etag };
 }

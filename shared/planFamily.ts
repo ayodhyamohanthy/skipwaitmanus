@@ -65,13 +65,28 @@ export const PLAN_FAMILY: readonly PlanFamilyEntry[] = [
 ] as const;
 
 /**
- * FREE ALLOWANCE (controlling rule, unchanged): 3 referrals per month at ANY
- * level including Executive, verified card required, no carry-forward.
- * Additional to the paid bundles. The $1 starter pack was NOT adopted.
+ * FREE ALLOWANCE (controlling rule, D-219 (3)): 3 referrals per month at ANY
+ * level including Executive, no carry-forward. D-079's card check is built
+ * behind FREE_CREDITS_REQUIRE_CARD_VALIDATION, which is off in production
+ * (.env.example sets it false; wrangler.jsonc leaves it unset), so no card is
+ * required today. Flip this with that switch; shared/planFamily.test.ts fails
+ * if the two disagree.
  */
 export const FREE_REFERRALS_PER_MONTH = 3;
-export const FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = true;
+export const FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = false;
 export const FREE_ALLOWANCE_NO_CARRY_FORWARD = true;
+
+/**
+ * WHAT IS ON SALE (D-219, D-370 (6); live since BANDED-release #1664): the
+ * banded plans and in-band extra referrals are on sale, Senior to Executive by
+ * application; legacy credit packs are paused, passes are unsold and no
+ * referrer plan is sold. The Worker reads BANDED_SALES_ENABLED (wrangler.jsonc
+ * sets the exact string "true"; server/bandedCheckout.ts). The prerendered
+ * pages (/pricing, /premium, the /plans free card) fetch nothing, so they
+ * state this mirror of the same switch; shared/planFamily.test.ts fails if
+ * the two disagree. Flip both together.
+ */
+export const BANDED_SALES_ON = true;
 
 /**
  * Purchased referrals never expire; free monthly referrals still end with the
@@ -103,12 +118,13 @@ export const VOLUME_DISCOUNTS: readonly { minQuantity: number; savePct: number }
 ] as const;
 
 /**
- * SPENDING ORDER (frozen): included referral for that level first, then the
- * free allowance, then a purchased referral. Outside your band only the free
- * allowance applies. Balance and charge shown before sending; spend only when
- * a verified employee can see the request.
+ * SPENDING ORDER (D-473): included for the level, monthly free, supply reward,
+ * then purchased. Free and supply rewards apply across bands. Supply rewards
+ * remain unavailable while SUPPLY_REWARD_V2_ENABLED is false; the backend
+ * allocator keeps the existing included/free/purchased behavior until built.
+ * Show the charge before sending; spend only at first employee visibility.
  */
-export const SPENDING_ORDER = ["included", "free", "purchased"] as const;
+export const SPENDING_ORDER = ["included", "free", "supply_reward", "purchased"] as const;
 export type SpendSource = (typeof SPENDING_ORDER)[number];
 
 /**

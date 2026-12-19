@@ -9,9 +9,10 @@
 //   has joined at the company, paused or full included (D-360 (5)/D-363).
 //   Sent only on the single-company public response.
 // Never a count, an id or a name leaves the server.
-import { adminCompanySchema, companyDirectoryResponseSchema, companyFunctionsSchema, publicCompanySchema, type AdminCompany, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence } from "../shared/companies";
+import { adminCompanySchema, companyDirectoryResponseSchema, companyInitialsFromDomain, companySlugFromDomain, publicCompanySchema, type AdminCompany, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence } from "../shared/companies";
+import type { PublicOpportunityPost } from "../shared/companyOpportunities";
 import { resolveCompanySource, type CompanyDirectorySource, type CompanyDomainRecord, type CompanyRecord } from "./companyDirectorySource";
-import { notifySeekerAlertsForCompany } from "./db";
+import { listCompanyOpportunityPostsForSlug, notifySeekerAlertsForCompany } from "./db";
 import { isOpenReferrer, isVerifiedEmployeeOfCompany, type ReferrerAvailability, type ReferrerCandidate } from "./referrerAvailability";
 
 // The availability rule moved to server/referrerAvailability.ts (D-034/D-047/
@@ -22,13 +23,13 @@ export { DEFAULT_REFERRAL_CAPACITY, isOpenReferrer } from "./referrerAvailabilit
 const normalize = (domain: string) => domain.trim().toLowerCase();
 const unique = <T,>(values: readonly T[]) => Array.from(new Set(values));
 
-export function computeOpenCompanyIds(domains: readonly CompanyDomainRecord[], candidates: readonly ReferrerCandidate[], allocated: ReadonlyMap<number, number>): Set<number> {
+export function computeOpenCompanyIds(domains: readonly CompanyDomainRecord[], candidates: readonly ReferrerCandidate[], allocated: ReadonlyMap<number, number>, nowMs: number = Date.now()): Set<number> {
   const companyByDomain = new Map(domains.map(row => [normalize(row.domain), row.companyId]));
   const open = new Set<number>();
   for (const candidate of candidates) {
     const domain = normalize(candidate.workEmailDomain ?? "");
     const companyId = companyByDomain.get(domain);
-    if (companyId !== undefined && isOpenReferrer(candidate, domain, allocated.get(candidate.userId) ?? 0)) open.add(companyId);
+    if (companyId !== undefined && isOpenReferrer(candidate, domain, allocated.get(candidate.userId) ?? 0, nowMs)) open.add(companyId);
   }
   return open;
 }
@@ -56,7 +57,7 @@ export function assembleCompanies(records: readonly CompanyRecord[], domains: re
     const own = domains.filter(row => row.companyId === record.id).sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
     let functions: unknown;
     try { functions = JSON.parse(record.functions); } catch { functions = null; }
-    const parsedFunctions = companyFunctionsSchema.safeParse(functions);
+    const parsedFunctions = publicCompanySchema.shape.functions.safeParse(functions);
     const primary = own[0];
     if (!parsedFunctions.success || !primary) continue;
     const candidate = adminCompanySchema.safeParse({ id: record.id, slug: record.slug, name: record.name, initials: record.initials, industry: record.industry, location: record.location, functions: parsedFunctions.data, blurb: record.blurb, domains: own.map(row => normalize(row.domain)), primaryDomain: normalize(primary.domain), openToReferrals: openCompanyIds.has(record.id), status: record.status, sortOrder: record.sortOrder, updatedAt: record.updatedAt.toISOString() });
@@ -69,6 +70,43 @@ export function assembleCompanies(records: readonly CompanyRecord[], domains: re
 export function toPublicCompany(company: AdminCompany, referrerPresence?: ReferrerPresence): PublicCompany {
   return publicCompanySchema.parse({ slug: company.slug, name: company.name, initials: company.initials, industry: company.industry, location: company.location, functions: company.functions, blurb: company.blurb, domains: company.domains, ...(referrerPresence ? { referrerPresence } : {}) });
 }
+
+/**
+ * D-536: live opening rows that belong to an unlisted-domain page `slug`.
+ * Rows must derive that exact slug through companySlugFromDomain, and a domain that
+ * belongs to a listed company is excluded so a listed company's page is never shadowed.
+ */
+export function filterUnlistedOpeningPosts<T extends { companyDomain?: unknown }>(slug: string, rows: readonly T[], listedDomains: readonly string[]): T[] {
+  const wanted = slug.trim().toLowerCase();
+  if (!wanted) return [];
+  const excluded = new Set(listedDomains.map(domain => domain.trim().toLowerCase()).filter(Boolean));
+  return rows.filter(row => {
+    const domain = typeof row.companyDomain === "string" ? row.companyDomain.trim().toLowerCase() : "";
+    return Boolean(domain) && companySlugFromDomain(domain) === wanted && !excluded.has(domain);
+  });
+}
+
+/**
+ * D-536: the only public shape of an opening-only company page. Every value is factual:
+ * the posting domain, its derived initials and the existing employee presence rule.
+ * No invented company name, industry, location, functions or blurb.
+ */
+export function openingOnlyPublicCompany(slug: string, domain: string, referrerPresence: ReferrerPresence): PublicCompany {
+  const normalized = domain.trim().toLowerCase();
+  return publicCompanySchema.parse({
+    slug,
+    name: normalized,
+    initials: companyInitialsFromDomain(normalized),
+    industry: "",
+    location: "",
+    functions: [],
+    blurb: "",
+    domains: [normalized],
+    referrerPresence,
+  });
+}
+
+export type OpeningOnlyCompanyPage = { company: PublicCompany; opportunities: PublicOpportunityPost[] };
 
 export type CompanyIdentityRecord = { slug: string; name: string; initials: string };
 
@@ -121,6 +159,13 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
       }
       return result;
     },
+    /** D-536: verified-employee presence on one domain, using the same rule as listed-company presence. */
+    async presenceForDomain(domain: string): Promise<ReferrerPresence> {
+      const normalized = normalize(domain);
+      if (!normalized) return "none";
+      const candidates = await source.loadReferrerCandidates([normalized]);
+      return candidates.some(candidate => isJoinedReferrer(candidate, normalized)) ? "present" : "none";
+    },
     /** Every domain of the company that owns `domain`, primary first, plus its name. */
     async findByDomain(domain: string): Promise<{ name: string; domains: string[] } | undefined> {
       const [records, rows] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
@@ -135,7 +180,34 @@ export function createCompanyDirectory(source: CompanyDirectorySource) {
 
 const live = async () => createCompanyDirectory(await resolveCompanySource());
 export const listCompanyDirectory = async () => (await live()).list();
-export const getCompanyDirectoryEntry = async (slug: string) => (await live()).get(slug);
+/**
+ * D-536: a verified employee's live opening at an unlisted domain gets a factual opening-only
+ * company page. A listed company slug always wins, and a domain owned by a listed company is
+ * never duplicated here. Returns undefined when no live opening exists for the slug.
+ */
+export async function resolveUnlistedOpeningCompany(slug: string, nowMs: number = Date.now()): Promise<OpeningOnlyCompanyPage | undefined> {
+  const directory = await live();
+  const { companies } = await directory.list();
+  if (companies.some(company => company.slug === slug)) return undefined;
+  const listedDomains = companies.flatMap(company => company.domains);
+  const rows = await listCompanyOpportunityPostsForSlug(slug, listedDomains, nowMs);
+  const opportunities = filterUnlistedOpeningPosts(slug, rows, listedDomains);
+  if (opportunities.length === 0) return undefined;
+  const rawDomain = opportunities[0].companyDomain;
+  const domain = rawDomain.trim().toLowerCase();
+  const company = openingOnlyPublicCompany(slug, domain, await directory.presenceForDomain(domain));
+  return { company, opportunities };
+}
+
+/** The listed directory entry for a slug, else D-536's factual opening-only company page when one exists. */
+export const getCompanyDirectoryEntry = async (slug: string) => {
+  const directory = await live();
+  const listed = await directory.get(slug);
+  if (listed) return listed;
+  return (await resolveUnlistedOpeningCompany(slug))?.company;
+};
+/** D-536: verified-employee presence for an unlisted posting domain (same joined-referrer rule as listed presence). */
+export const getDomainReferrerPresence = async (domain: string): Promise<ReferrerPresence> => (await live()).presenceForDomain(domain);
 /** Internal reader (company-claim dashboard): the listed record, availability included. Not a public response. */
 export const getCompanyDirectoryRecord = async (slug: string): Promise<AdminCompany | undefined> => (await live()).record(slug);
 export const listAdminCompanies = async (query?: string) => (await live()).adminList(query);

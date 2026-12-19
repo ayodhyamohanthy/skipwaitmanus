@@ -1,5 +1,6 @@
 // D-148: wires the plans page to the seeker's own picked level (flag-gated by the route in App.tsx).
 import { useAuth } from "@/_core/auth";
+import type { PlanPriceBook } from "@shared/planFamily";
 import { browserPaymentRoute } from "@/lib/paymentRoute";
 import { usePlansCatalog } from "@/components/plans/plansCatalogApi";
 import { useBandedSales } from "@/components/plans/bandedSales";
@@ -12,17 +13,18 @@ function PlansV2ConnectedContent() {
   const utils = trpc.useUtils();
   const level = trpc.profile.level.useQuery(undefined, { enabled: Boolean(isSignedIn), retry: false, staleTime: 60_000 });
   const save = trpc.profile.setLevel.useMutation({ onSuccess: () => utils.profile.level.invalidate() });
-  // Same currency rule as the live Plans page: ?currency= wins, then the server's region answer, then the browser guess.
-  const param = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("currency");
+  // The price book follows the server's location answer, then the browser guess; there is no manual currency selection.
+  const searchParams = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
+  const offerHighlight = searchParams?.get("offer") === "early-bird";
   const catalog = usePlansCatalog(true).data ?? null;
-  const book: "INR" | "USD" = param === "INR" || param === "USD" ? param : ((catalog?.currency ?? browserPaymentRoute()) === "USD" ? "USD" : "INR");
+  const book: PlanPriceBook = catalog?.currency ?? browserPaymentRoute();
   // BANDED-ui: buying follows the server's banded offer. D-055: the referrer role is
   // never offered a purchase, so it never reads the offer and keeps the read-only page.
-  const isReferrer = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("role") === "referrer";
+  const isReferrer = searchParams?.get("role") === "referrer";
   const banded = useBandedSales({ book, isSignedIn: Boolean(isSignedIn), getToken, openSignIn, enabled: !isReferrer });
   const sales = isReferrer ? undefined : banded;
-  if (!isSignedIn) return <PlansV2 book={book} sales={sales} />;
-  return <PlansV2 book={book} sales={sales} seekerLevel={level.data ?? null} onPickLevel={next => save.mutate({ level: next })} />;
+  if (!isSignedIn) return <PlansV2 book={book} sales={sales} offerHighlight={offerHighlight} earlyBirdEnabled={isReferrer ? false : undefined} />;
+  return <PlansV2 book={book} sales={sales} offerHighlight={offerHighlight} earlyBirdEnabled={isReferrer ? false : undefined} seekerLevel={level.data ?? null} onPickLevel={next => save.mutate({ level: next })} />;
 }
 
 export default function PlansV2Connected() {

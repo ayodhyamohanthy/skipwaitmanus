@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-// D-093.picker (packet §5.4): the endonym picker and the one-time consent line. Only English is reviewed today,
-// so both components are invisible in production by design; these tests fix that behaviour with a two-language
-// fixture and pin the rules that matter: endonyms carry their own `lang`, no flags, 44px targets, and the consent
+// D-093.picker (packet §5.4): the endonym picker and the one-time consent line. English, español and
+// Português (Brasil) are reviewed (I18N-es-pt-landing, native reviews recorded Dec 7 2026), so the components
+// render in production; these tests fix that behaviour with the real registry and a two-language fixture and
+// pin the rules that matter: endonyms carry their own `lang`, no flags, 44px targets, and the consent
 // line never navigates.
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -33,9 +34,27 @@ beforeEach(() => { visible.list = []; setLanguage("en", { persistLocal: false })
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("GoalLanguagePicker (D-093.picker)", () => {
-  it("renders nothing while English is the only visible language", () => {
+  it("renders nothing while only English has translated app screens (the real registry reviewed es/pt are hidden)", () => {
+    const { container } = render(<GoalLanguagePicker variant="settings" />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("renders nothing with a single-language fixture", () => {
+    visible.list = [{ code: "en", endonym: "English", script: "Latn", dir: "ltr", reviewed: true }];
     const { container } = render(<GoalLanguagePicker />);
     expect(container.innerHTML).toBe("");
+  });
+
+  it("lists the selectable translated languages once more than English is wired", () => {
+    visible.list = [
+      { code: "en", endonym: "English", script: "Latn", dir: "ltr", reviewed: true },
+      { code: "ta", endonym: "தமிழ்", script: "Taml", dir: "ltr", reviewed: true },
+      { code: "te", endonym: "తెలుగు", script: "Telu", dir: "ltr", reviewed: true },
+    ];
+    const { container } = render(<GoalLanguagePicker variant="settings" />);
+    const options = Array.from(container.querySelectorAll("option"));
+    expect(options.map(option => option.textContent)).toEqual(["English", "தமிழ்", "తెలుగు"]);
+    expect(options.map(option => option.getAttribute("lang"))).toEqual(["en", "ta", "te"]);
   });
 
   it("lists endonyms with their own lang attribute, and no flags or images", () => {
@@ -64,6 +83,14 @@ describe("GoalLanguagePicker (D-093.picker)", () => {
 });
 
 describe("GoalLanguageConsent (D-093.picker)", () => {
+  it("stays hidden for reviewed but untranslated device languages (es/pt) while only English is wired", () => {
+    render(<GoalLanguageConsent deviceLanguages={["es-ES"]} />);
+    expect(screen.queryByRole("region", { name: "Language suggestion" })).toBeNull();
+    cleanup();
+    render(<GoalLanguageConsent deviceLanguages={["pt-BR"]} />);
+    expect(screen.queryByRole("region", { name: "Language suggestion" })).toBeNull();
+  });
+
   it("shows once for a visible device language that differs from the active one", () => {
     visible.list = [...TWO];
     render(<GoalLanguageConsent deviceLanguages={["hi-IN", "en"]} />);

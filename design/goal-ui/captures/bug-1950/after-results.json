@@ -1,0 +1,26 @@
+[
+  {
+    "route": "/explore (composer open)",
+    "width": 1280,
+    "mismatches": [],
+    "writes": []
+  },
+  {
+    "route": "/inbox",
+    "width": 1280,
+    "mismatches": [],
+    "writes": []
+  },
+  {
+    "route": "/explore (composer open)",
+    "width": 390,
+    "mismatches": [],
+    "writes": []
+  },
+  {
+    "route": "/inbox",
+    "width": 390,
+    "mismatches": [],
+    "writes": []
+  }
+]

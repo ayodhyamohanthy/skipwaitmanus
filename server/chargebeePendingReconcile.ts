@@ -12,10 +12,12 @@
 // Anything that is paid but cannot be matched is parked as requires_review and
 // the administrator is alerted, exactly like the webhook and credit-recovery.
 // Unpaid pending rows are normal (abandoned checkouts) and are only re-checked.
-import { and, asc, eq, gt, isNull, lt, like, or } from "drizzle-orm";
-import { paymentFulfillments } from "../drizzle/schema";
+import { and, asc, eq, gt, isNotNull, isNull, lt, like, or } from "drizzle-orm";
+import { bandedCheckoutIntents, paymentFulfillments, users } from "../drizzle/schema";
 import { retrieveChargebeeHostedPage } from "./chargebee";
 import { resolveChargebeeRuntime } from "./chargebeeEnvironment";
+import { DEMO_TEST_BILLING_EMAIL, demoTestBillingEnabled, resolveBillingRuntimeForAccount } from "./demoTestBilling";
+import { alertDemoTestWebhook } from "./demoTestBillingWebhook";
 import { applyChargebeeSubscriptionEvent, fulfillChargebeePayment, getDb, listPendingSubscriptionCheckoutIntents, markChargebeePaymentForReview, markSubscriptionCheckoutIntentCancelled, markSubscriptionCheckoutIntentReview } from "./db";
 import { createPaymentReviewAlerter, createRetiredPlanAlerter } from "./errorAlerting";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
@@ -75,15 +77,18 @@ async function retrieveFromConfiguredSite(hostedPageId: string): Promise<Reconci
   return retrieveChargebeeHostedPage(hostedPageId, { site: runtime.site, apiKey: runtime.apiKey });
 }
 
-export function createChargebeePendingReconcile(deps: PendingReconcileDeps = {
+const DEFAULT_PENDING_RECONCILE_DEPS: PendingReconcileDeps = {
   listPending: listPendingChargebeePayments,
   retrieveHostedPage: retrieveFromConfiguredSite,
   fulfill: fulfillChargebeePayment,
   markReview: markChargebeePaymentForReview,
   touch: touchPending,
   alert: createPaymentReviewAlerter(),
-}) {
-  return async ({ nowMs }: JobRunContext): Promise<JobRunOutput> => {
+};
+
+export function createChargebeePendingReconcile(injected?: PendingReconcileDeps) {
+  const deps = injected ?? DEFAULT_PENDING_RECONCILE_DEPS;
+  const runLive = async ({ nowMs }: JobRunContext): Promise<JobRunOutput> => {
     const now = new Date(nowMs);
     const pending = await deps.listPending(new Date(nowMs - PENDING_GRACE_MS), new Date(nowMs - PENDING_MAX_AGE_MS), new Date(nowMs - PENDING_RECHECK_MS), PENDING_RECONCILE_BATCH);
     const output: JobRunOutput = { processed: 0, failed: 0 };
@@ -118,6 +123,21 @@ export function createChargebeePendingReconcile(deps: PendingReconcileDeps = {
     // fail the window so it is retried and reaches Sentry instead of looking clean.
     if (unverifiable >= UNVERIFIABLE_ALARM_MIN && unverifiable === pending.length) fail(new Error(`Chargebee could not be read for ${unverifiable} pending checkouts in one window; check the API key, site and BILLING_ENV`));
     return output;
+  };
+  // QA-demo-test-billing-parts (D-393): the production job (no injected deps) also reconciles the fixed
+  // demo seeker's TEST-site banded intents on the TEST runtime. An injected test run stays exactly the
+  // live loop it asked for, so live recovery tests never read TEST intents.
+  if (injected !== undefined) return runLive;
+  const runDemoTest = createDemoTestPendingReconcile();
+  return async (ctx: JobRunContext): Promise<JobRunOutput> => mergeJobOutputs(await runLive(ctx), await runDemoTest(ctx));
+}
+
+/** Adds one run's counts to another, keeping the first error either reported. */
+export function mergeJobOutputs(live: JobRunOutput, extra: JobRunOutput): JobRunOutput {
+  return {
+    processed: live.processed + extra.processed,
+    failed: live.failed + extra.failed,
+    ...(live.firstError !== undefined ? { firstError: live.firstError } : extra.firstError !== undefined ? { firstError: extra.firstError } : {}),
   };
 }
 
@@ -216,5 +236,152 @@ export function createSubscriptionPendingReconcile(deps: SubscriptionReconcileDe
     }
     console.log(`[Chargebee] subscription reconcile: ${activated} activated, ${cancelled} expired, ${stillPending} pending, ${review} review, ${failed} failed of ${intents.length}`);
     return { processed: intents.length, failed, firstError };
+  };
+}
+
+// ---- QA-demo-test-billing-parts (D-393): the demo seeker's TEST-site banded intents reconcile on the TEST runtime ----
+
+export const DEMO_TEST_PENDING_RECONCILE_BATCH = 25;
+/** TEST banded checkouts older than this are no longer auto-rechecked (the webhook and manual recovery still work). */
+export const DEMO_TEST_PENDING_MAX_AGE_MS = 3 * 86_400_000;
+
+export type DemoTestPendingIntent = { id: number; kind: "plan" | "referral"; hostedPageId: string; checkoutIntentId: string; userId: number | null; expectedTotal: number; currency: string };
+export type DemoTestPendingReconcileDeps = {
+  enabled: () => boolean;
+  demoSeekerUserId: () => Promise<number | null>;
+  listPending: (olderThan: Date, newerThan: Date, recheckBefore: Date, limit: number) => Promise<DemoTestPendingIntent[]>;
+  retrieveHostedPage: (hostedPageId: string) => Promise<ReconciledHostedPage | undefined>;
+  retrieveCheckout: (hostedPageId: string) => Promise<RetrievedCheckoutSubscription | null>;
+  fulfillReferral: (input: { eventId: string; hostedPageId: string; invoiceId?: string; passThruContent: string; amount: number; currency: string; site: "test" }) => Promise<{ status: string; reason?: string }>;
+  applyPlanSubscription: (input: NonNullable<ReturnType<typeof subscriptionEventFromCheckoutPage>> & { site: "test" }) => Promise<{ status?: string; reason?: string }>;
+  markReview: (intentId: number, reason: string) => Promise<void>;
+  cancelPlanIntent: (hostedPageId: string, failureReason: string) => Promise<void>;
+  touch: (intentId: number, checkedAt: Date) => Promise<void>;
+  alert: (input: { intentId: number; kind: string; reason: string }) => Promise<unknown>;
+};
+
+async function listPendingDemoTestBandedIntents(olderThan: Date, newerThan: Date, recheckBefore: Date, limit: number): Promise<DemoTestPendingIntent[]> {
+  const db = await getDb();
+  if (!db) throw new JobRunStoreUnavailableError();
+  const rows = await db.select({
+    id: bandedCheckoutIntents.id, kind: bandedCheckoutIntents.kind, hostedPageId: bandedCheckoutIntents.hostedPageId,
+    checkoutIntentId: bandedCheckoutIntents.checkoutIntentId, userId: bandedCheckoutIntents.userId,
+    expectedTotal: bandedCheckoutIntents.expectedTotal, currency: bandedCheckoutIntents.currency,
+  }).from(bandedCheckoutIntents).where(and(
+    eq(bandedCheckoutIntents.site, "test"),
+    eq(bandedCheckoutIntents.status, "pending"),
+    isNotNull(bandedCheckoutIntents.hostedPageId),
+    lt(bandedCheckoutIntents.createdAt, olderThan),
+    gt(bandedCheckoutIntents.createdAt, newerThan),
+    or(isNull(bandedCheckoutIntents.lastCheckedAt), lt(bandedCheckoutIntents.lastCheckedAt, recheckBefore)),
+  )).orderBy(asc(bandedCheckoutIntents.createdAt), asc(bandedCheckoutIntents.id)).limit(limit);
+  return rows.flatMap(row => row.hostedPageId ? [{ id: row.id, kind: row.kind, hostedPageId: row.hostedPageId, checkoutIntentId: row.checkoutIntentId, userId: row.userId, expectedTotal: row.expectedTotal, currency: row.currency }] : []);
+}
+
+async function markDemoTestBandedIntentReview(intentId: number, reason: string) {
+  const db = await getDb();
+  if (!db) throw new JobRunStoreUnavailableError();
+  await db.update(bandedCheckoutIntents).set({ status: "requires_review", failureReason: reason.slice(0, 255), lastCheckedAt: new Date() }).where(and(eq(bandedCheckoutIntents.id, intentId), eq(bandedCheckoutIntents.status, "pending")));
+}
+
+async function touchDemoTestBandedIntent(intentId: number, checkedAt: Date) {
+  const db = await getDb();
+  if (!db) throw new JobRunStoreUnavailableError();
+  await db.update(bandedCheckoutIntents).set({ lastCheckedAt: checkedAt }).where(and(eq(bandedCheckoutIntents.id, intentId), eq(bandedCheckoutIntents.status, "pending")));
+}
+
+async function demoTestSeekerUserId(): Promise<number | null> {
+  const db = await getDb();
+  if (!db) throw new JobRunStoreUnavailableError();
+  const [row] = await db.select({ id: users.id }).from(users).where(eq(users.email, DEMO_TEST_BILLING_EMAIL)).limit(1);
+  return row?.id ?? null;
+}
+
+function demoTestRuntime() {
+  return resolveBillingRuntimeForAccount({ email: DEMO_TEST_BILLING_EMAIL });
+}
+
+async function retrieveDemoTestHostedPage(hostedPageId: string): Promise<ReconciledHostedPage | undefined> {
+  try {
+    const runtime = demoTestRuntime();
+    return await retrieveChargebeeHostedPage(hostedPageId, { site: runtime.site, apiKey: runtime.apiKey });
+  } catch { return undefined; }
+}
+
+async function retrieveDemoTestCheckout(hostedPageId: string): Promise<RetrievedCheckoutSubscription | null> {
+  try {
+    const runtime = demoTestRuntime();
+    return await retrieveCheckoutSubscription(runtime, hostedPageId);
+  } catch { return null; }
+}
+
+async function demoTestAlert(input: { intentId: number; kind: string; reason: string }) {
+  return alertDemoTestWebhook({ eventId: `demo-test-intent:${input.intentId}`, eventType: `test_reconcile_${input.kind}`, reason: input.reason });
+}
+
+export const defaultDemoTestPendingReconcileDeps: DemoTestPendingReconcileDeps = {
+  enabled: () => demoTestBillingEnabled(),
+  demoSeekerUserId: demoTestSeekerUserId,
+  listPending: listPendingDemoTestBandedIntents,
+  retrieveHostedPage: retrieveDemoTestHostedPage,
+  retrieveCheckout: retrieveDemoTestCheckout,
+  fulfillReferral: async input => fulfillChargebeePayment(input),
+  applyPlanSubscription: async input => applyChargebeeSubscriptionEvent(input),
+  markReview: markDemoTestBandedIntentReview,
+  cancelPlanIntent: markSubscriptionCheckoutIntentCancelled,
+  touch: touchDemoTestBandedIntent,
+  alert: demoTestAlert,
+};
+
+/** Reconciles pending TEST-site banded intents for the fixed demo seeker on the TEST runtime only. */
+export function createDemoTestPendingReconcile(deps: DemoTestPendingReconcileDeps = defaultDemoTestPendingReconcileDeps) {
+  return async ({ nowMs }: JobRunContext): Promise<JobRunOutput> => {
+    if (!deps.enabled()) return { processed: 0, failed: 0 };
+    const now = new Date(nowMs);
+    const olderThan = new Date(nowMs - PENDING_GRACE_MS);
+    const newerThan = new Date(nowMs - DEMO_TEST_PENDING_MAX_AGE_MS);
+    const recheckBefore = new Date(nowMs - PENDING_RECHECK_MS);
+    const intents = await deps.listPending(olderThan, newerThan, recheckBefore, DEMO_TEST_PENDING_RECONCILE_BATCH);
+    let processed = 0;
+    let failed = 0;
+    let firstError: unknown;
+    const fail = (error: unknown) => { failed += 1; if (firstError === undefined) firstError = error; };
+    const demoId = await deps.demoSeekerUserId();
+    for (const intent of intents) {
+      const alertRefusal = (reason: string) => { void deps.alert({ intentId: intent.id, kind: intent.kind, reason }).catch(() => undefined); };
+      try {
+        if (demoId === null || intent.userId !== demoId) {
+          await deps.markReview(intent.id, "non_demo_account");
+          alertRefusal("non_demo_account");
+          continue;
+        }
+        if (intent.kind === "plan") {
+          const page = await deps.retrieveCheckout(intent.hostedPageId);
+          if (!page) { await deps.touch(intent.id, now); continue; }
+          if (page.state === "cancelled" || page.state === "expired") { await deps.cancelPlanIntent(intent.hostedPageId, "checkout_expired"); await deps.touch(intent.id, now); processed += 1; continue; }
+          if (page.state !== "succeeded") { await deps.touch(intent.id, now); continue; }
+          const event = subscriptionEventFromCheckoutPage(page);
+          const mismatched = !event || page.passThruContent !== intent.checkoutIntentId || (event.currency && event.currency !== intent.currency);
+          if (mismatched) { await deps.markReview(intent.id, "review_mismatch"); alertRefusal("review_mismatch"); continue; }
+          if (event.status !== "active" && event.status !== "non_renewing") { await deps.markReview(intent.id, "review_status"); alertRefusal("review_status"); continue; }
+          const result = await deps.applyPlanSubscription({ ...event, site: "test" });
+          if (result?.status === "applied" || result?.status === "duplicate") { processed += 1; continue; }
+          await deps.markReview(intent.id, "review_refused");
+          alertRefusal(result?.reason ?? "review_refused");
+          continue;
+        }
+        const page = await deps.retrieveHostedPage(intent.hostedPageId);
+        if (!page) { await deps.touch(intent.id, now); continue; }
+        if (!page.paid) { await deps.touch(intent.id, now); continue; }
+        if (!page.passThruContent || !Number.isInteger(page.amount) || !page.currency) { await deps.markReview(intent.id, "review_incomplete"); alertRefusal("review_incomplete"); continue; }
+        if (page.passThruContent !== intent.checkoutIntentId || page.amount !== intent.expectedTotal || page.currency !== intent.currency) { await deps.markReview(intent.id, "review_mismatch"); alertRefusal("review_mismatch"); continue; }
+        const result = await deps.fulfillReferral({ eventId: `hosted_page:${page.hostedPageId}`, hostedPageId: page.hostedPageId, invoiceId: page.invoiceId, passThruContent: page.passThruContent, amount: page.amount as number, currency: page.currency, site: "test" });
+        if (result.status === "credited" || result.status === "duplicate") { processed += 1; continue; }
+        await deps.markReview(intent.id, "reconciliation_rejected");
+        alertRefusal(result.reason ?? "reconciliation_rejected");
+      } catch (error) { fail(error); }
+    }
+    console.log(`[Chargebee] demo TEST reconcile: ${processed} processed, ${failed} failed of ${intents.length}`);
+    return { processed, failed, firstError };
   };
 }

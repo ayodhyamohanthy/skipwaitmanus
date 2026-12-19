@@ -5,7 +5,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import MyRequests from "./MyRequests";
+import { MyRequestsView } from "./MyRequests";
 
 const { go, getToken, auth } = vi.hoisted(() => ({ go: vi.fn(), getToken: vi.fn().mockResolvedValue("test-token"), auth: { openSignIn: vi.fn() } }));
 
@@ -23,7 +23,7 @@ vi.mock("sonner", () => ({ toast: vi.fn() }));
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MyRequests /></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MyRequestsView openToReferralsEnabled={false} /></QueryClientProvider>);
 }
 
 function stubRequests(requests: unknown[]) {
@@ -40,8 +40,8 @@ describe("My asks empty state", () => {
     renderPage();
     await waitFor(() => expect(screen.getByTestId("goal-empty-state")).toBeTruthy());
     // Exactly one "No asks yet." line: the section note and the empty state must not both render.
-    expect(screen.getAllByText("No asks yet.").length).toBe(1);
-    expect(screen.getByText("Pick a company, find a verified referrer, and write one great ask.")).toBeTruthy();
+    expect(screen.getAllByText("No referral requests yet.").length).toBe(1);
+    expect(screen.getByText("Pick a company, find a verified referrer, and write a referral request.")).toBeTruthy();
     // No share card, no illustrative activity, no old kit copy.
     expect(document.querySelector('[data-skipwait-zero-action="job_seeker"]')).toBeNull();
     expect(document.querySelector('[data-skipwait-empty-preview]')).toBeNull();
@@ -50,7 +50,7 @@ describe("My asks empty state", () => {
     // The one action is real and leads to the live company directory.
     fireEvent.click(screen.getByRole("button", { name: "Explore companies" }));
     expect(go).toHaveBeenCalledWith("/explore");
-    expect(screen.getByRole("link", { name: "New ask" }).getAttribute("href")).toBe("/explore");
+    expect(screen.getByRole("link", { name: "New request" }).getAttribute("href")).toBe("/explore");
     // The kit's second next step survives the move (0e1ccba4): finish the profile.
     expect(screen.getByRole("link", { name: "Finish setup" }).getAttribute("href")).toBe("/onboarding");
   });

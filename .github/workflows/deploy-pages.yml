@@ -7,15 +7,18 @@ on:
       - "client/**"
       - "shared/**"
       - "functions/**"
-      # `pnpm build` writes the no-JavaScript HTML through these two files, so a
-      # change to either changes the deployed site even when no client file
+      # `pnpm build` writes the no-JavaScript HTML through these files, so a
+      # change to one changes the deployed site even when no client file
       # moves. Without them a copy or metadata-only edit merges and never ships.
       - "scripts/prerender-public-pages.tsx"
       - "scripts/prerenderSeo.ts"
+      - "scripts/routePreload.ts"
       - "vite.config.ts"
       - "package.json"
       - "pnpm-lock.yaml"
       - ".github/workflows/deploy-pages.yml"
+      # The Pages Functions' bindings (the API service binding for company pages).
+      - "wrangler.toml"
   workflow_dispatch:
 
 concurrency:
@@ -83,6 +86,7 @@ jobs:
         run: pnpm build
         env:
           VITE_WORKOS_CLIENT_ID: client_01M17TTFJ6784B1CN6MHAHB60Y
+          VITE_GOOGLE_ONE_TAP_CLIENT_ID: ${{ vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID }}
           VITE_WORKOS_ENABLED: "true"
           VITE_GIT_COMMIT_SHA: ${{ github.sha }}
           VITE_SENTRY_DSN: ${{ secrets.VITE_SENTRY_DSN }}
@@ -90,6 +94,14 @@ jobs:
           # D-394 (owner, Nov 24): company search-as-you-type with worldwide discovery is live.
           # Rollback: set "false" (or remove the line) and redeploy (client/src/pages/explore/useCompanySearch.ts).
           VITE_COMPANY_TYPEAHEAD: "true"
+          # BYOR-release (D-090/D-426); rollback both this and the server manifest flag.
+          VITE_BYOR_LINK: "true"
+          # SHARE-impact-card-release (D-106/D-426); rollback: set "false" here and SHARE_IMPACT_CARD_ENABLED in the API Worker vars.
+          VITE_SHARE_IMPACT_CARD: "true"
+          # COMPANY-claim-release (D-107/D-481); rollback: set "false" here and COMPANY_CLAIM_ENABLED in the API Worker vars.
+          VITE_COMPANY_CLAIM: "true"
+          # D-099-bonus-release (D-099/D-374/D-538); rollback: set "false" here and BONUS_PAGES_ENABLED in the API Worker vars.
+          VITE_BONUS_PAGES: "true"
 
       # REL-rollback-skew (D-212): new client code must not reach an API that is still
       # rolling out (15 to 40 minutes). Wait until /api/health/ready reports this SHA or a
@@ -119,7 +131,8 @@ jobs:
           gh label create incident --color B60205 >/dev/null 2>&1 || true
           num=$(gh issue list --label incident --state open --limit 100 --json number,title | TITLE="$title" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const i=JSON.parse(s||"[]").find(x=>x.title===process.env.TITLE);process.stdout.write(i?String(i.number):"")})' || true)
           if [ -n "$num" ]; then gh issue comment "$num" --body "$msg" || true
-          else gh issue create --title "$title" --label incident --body "$msg" || true
+          # First line is the notify step's marker, so a retitled issue still closes on the next success.
+          else gh issue create --title "$title" --label incident --body "$(printf 'Deploy failure — workflow: %s, commit: %s, run: %s/%s/actions/runs/%s\n\n%s' "$WORKFLOW" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$msg")" || true
           fi
 
       # Last look before the production write: CI may have been re-run red since
@@ -169,7 +182,12 @@ jobs:
             const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
             try {
               const open = await github.paginate(github.rest.issues.listForRepo, { owner, repo, state: 'open', labels: 'incident', per_page: 100 });
-              const existing = open.find(issue => issue.title === title && !issue.pull_request);
+              // A person may retitle the incident to name the bug (#2509 was): it is still this workflow's
+              // incident while its body opens with this workflow's marker, so the next success still closes it.
+              const marker = `— workflow: ${{ github.workflow }}, commit: `;
+              const ours = issue => !issue.pull_request && (issue.title === title
+                || (/^Deploy [a-z]+ — workflow: /.test(issue.body ?? '') && (issue.body ?? '').split('\n')[0].includes(marker)));
+              const existing = open.find(ours);
               if (status === 'success') {
                 if (existing) {
                   await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });

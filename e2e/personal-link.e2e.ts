@@ -14,7 +14,8 @@ test("a personal link survives sign-in", async ({ referrerPage, context, page })
 
   // Signed out, the link opens on the referrer's company.
   await page.goto(linkPath);
-  await expect(page.getByRole("heading", { name: `Get referred at ${REFERRER_COMPANY}.` })).toBeVisible();
+  // D-421: the released inbox-link headline; a fresh link has a generated alias, so no screen name shows.
+  await expect(page.getByRole("heading", { name: `Ask a verified employee at ${REFERRER_COMPANY}.` })).toBeVisible();
 
   // The composer for that link, still signed out: write the request and press Send.
   const asks: string[] = [];
@@ -37,5 +38,5 @@ test("a personal link survives sign-in", async ({ referrerPage, context, page })
   expect(body.fastTrackCode, "the request still names the referrer's personal link").toBe(link.linkCode);
   expect(body.targetRoleUrl).toBe(jobLink);
   expectCreated(status);
-  await expect(page.getByText(`Ask sent to ${REFERRER_COMPANY}.`)).toBeVisible();
+  await expect(page.getByText(`Referral request sent to ${REFERRER_COMPANY}.`)).toBeVisible();
 });

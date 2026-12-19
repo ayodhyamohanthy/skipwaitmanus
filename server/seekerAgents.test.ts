@@ -53,13 +53,13 @@ const companies: PublicCompany[] = [
   { slug: "tcs", name: "TCS", initials: "TC", industry: "IT", location: "Mumbai", functions: ["engineering"], blurb: "b", domains: ["tcs.com"], openToReferrals: false },
 ] as never;
 
-function makeApp(opts: { userId?: number; enabled?: boolean; now?: () => number; allowed?: ReadonlySet<number> } = {}) {
+function makeApp(opts: { userId?: number; enabled?: boolean; now?: () => number; allowed?: ReadonlySet<number> | "all" } = {}) {
   const { store, grants, drafts, events, sendRequests } = fakeStore();
   const app = express(); app.use(express.json());
   registerSeekerAgentRoutes(app, {
     enabled: () => opts.enabled ?? true,
     autoSendEnabled: () => opts.enabled ?? true,
-    allowedUserIds: () => opts.allowed ?? new Set([7, 8]),
+    allowedUser: userId => opts.allowed === "all" || (opts.allowed ?? new Set([7, 8])).has(userId),
     resolveIdentity: async () => (opts.userId ? { account: { id: opts.userId } } : undefined),
     store,
     listCompanies: async () => companies,
@@ -84,6 +84,30 @@ async function grantKey(app: ReturnType<typeof makeApp>["app"], body: Record<str
 beforeEach(() => resetAgentCallWindowsForTest());
 
 describe("seeker agents (Skippy step 5)", () => {
+  it.each([
+    { userId: 7, enabled: false, allowed: new Set([7]), available: false },
+    { userId: 7, enabled: true, allowed: new Set<number>(), available: false },
+    { userId: 7, enabled: true, allowed: new Set([8]), available: false },
+    { userId: 7, enabled: true, allowed: new Set([7]), available: true },
+  ])("reports only signed-in account availability without exposing or reading grants: %j", async options => {
+    const { app, grants, drafts, events } = makeApp(options);
+    const response = await request(app).get("/api/seeker/agents/access?userId=8");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ available: options.available });
+    expect(response.headers["cache-control"]).toContain("no-store");
+    expect(grants).toEqual([]);
+    expect(drafts).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  it.each([false, true])("requires a session for availability even when enabled is %s", async enabled => {
+    const { app } = makeApp({ enabled });
+    const response = await request(app).get("/api/seeker/agents/access");
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "Sign in to continue" });
+    expect(response.headers["cache-control"]).toContain("no-store");
+  });
+
   it("is 404 on both surfaces while the flag is off", async () => {
     const { app } = makeApp({ userId: 7, enabled: false });
     expect((await request(app).get("/api/seeker/agents")).status).toBe(404);
@@ -151,6 +175,14 @@ describe("seeker agents (Skippy step 5)", () => {
     const { app } = makeApp({ userId: 7, allowed: new Set() });
     expect((await request(app).get("/api/seeker/agents")).status).toBe(404);
     expect((await request(app).post("/api/seeker/agents").send({ name: "hidden" })).status).toBe(404);
+  });
+
+  it("D-444: the exact allow-all predicate opens seeker routes and agent keys to any positive account", async () => {
+    const { app } = makeApp({ userId: 7, allowed: "all" });
+    expect((await request(app).get("/api/seeker/agents/access")).body).toEqual({ available: true });
+    const key = await grantKey(app);
+    expect((await request(app).get("/api/agent/v1/me").set("Authorization", `Bearer ${key}`)).status).toBe(200);
+    expect((await request(app).get("/api/seeker/agents")).status).toBe(200);
   });
 
   it("shows the key exactly once, never in the list view", async () => {

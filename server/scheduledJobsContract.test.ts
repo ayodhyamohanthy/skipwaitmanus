@@ -70,7 +70,21 @@ describe("scheduled jobs contract", () => {
     // D-038 adds referral-timers (48 h claim and allocation lapses; referred deadline behind its switch).
     // D-384 adds pool-review-email (one review email per pool delivery, one per referrer per day; off with POOL_NUDGES_ENABLED).
     // ADMIN-activity-log (D-393) adds auth-activity-retention (sign-in rows kept 90 days).
-    expect(SCHEDULED_JOB_NAMES).toEqual(["ask-expiry-sweep", "ask-invite-expiry", "first-look-release", "plan-credit-cycles", "chargebee-pending-reconcile", "chargebee-subscription-reconcile", "work-email-reverify-sweep", "data-export-sweep", "work-email-otp-purge", "coverage-delivery-retry", "referral-timers", "daily-money-check", "daily-ops-check", "billing-review-retry", "job-catalog-sync", "review-delivery-retry", "agent-auto-send-digest", "pool-review-email", "auth-activity-retention"]);
+    // REACH-backend (D-429) adds reach-telemetry-retention (bounded minimization of reach rows, runs while off).
+    // SEARCH-careers-site-detect (D-432) adds careers-site-refresh (re-checks recently viewed careers sites).
+    // SEARCH-jobs-index (D-432 (3)) adds jobs-index-sweep, last so it never delays another job.
+    // PUSH-backend (D-427/D-435) adds push-notification-sweep before the last two search sweeps.
+    // SEO-company-backend (D-430/D-537) adds company-seo-refresh after careers-site-refresh (nothing while COMPANY_SEO_ENABLED is false).
+    // RSEARCH-api (D-460/D-475) adds referrer-search-weekly-note and referrer-search-expiry (inert while off).
+    // ALERTS-backend (D-455/D-475) adds seeker-alerts-digest before the push sweep and the last two search sweeps.
+    // PRIVACY-erasure-recovery (D-436/D-481) adds privacy-erasure-recovery-tick before the last two search sweeps.
+    // FIRSTVISIT-seeker-email-steps adds dm-notification-digest (one daily digest per recipient; switch off).
+    // OPEN-release (D-425) adds open-referrals-sweep before the last two search sweeps.
+    // WAIT-reconfirm-email (D-060, D-061, D-631) adds ask-reconfirm-email before the last two search sweeps.
+    // OUTCOME-referrer-notify-wire (D-556) adds outcome-referrer-notify-reconcile before the last two search sweeps.
+    // JOBS-freshness-watchdog (D-611) adds jobs-freshness-watchdog right after job-catalog-sync.
+    // GROUP-api (D-413, §6.7) adds group-plan-reconcile, group-plan-activation and group-plan-email before open-referrals-sweep.
+    expect(SCHEDULED_JOB_NAMES).toEqual(["ask-expiry-sweep", "ask-invite-expiry", "first-look-release", "plan-credit-cycles", "chargebee-pending-reconcile", "chargebee-subscription-reconcile", "work-email-reverify-sweep", "data-export-sweep", "work-email-otp-purge", "coverage-delivery-retry", "referral-timers", "daily-money-check", "daily-ops-check", "billing-review-retry", "job-catalog-sync", "jobs-freshness-watchdog", "review-delivery-retry", "agent-auto-send-digest", "dm-notification-digest", "pool-review-email", "auth-activity-retention", "reach-telemetry-retention", "careers-site-refresh", "company-seo-refresh", "referrer-search-weekly-note", "referrer-search-expiry", "seeker-alerts-digest", "push-notification-sweep", "privacy-erasure-recovery-tick", "outcome-referrer-notify-reconcile", "ask-reconfirm-email", "group-plan-reconcile", "group-plan-activation", "group-plan-email", "open-referrals-sweep", "board-discovery-sweep", "jobs-index-sweep"]);
     expect(new Set(SCHEDULED_JOB_NAMES).size).toBe(SCHEDULED_JOB_NAMES.length);
     expect(Math.max(...SCHEDULED_JOB_NAMES.map(name => name.length))).toBeLessThanOrEqual(64);
   });

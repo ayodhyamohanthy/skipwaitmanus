@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { applySeo, faqJsonLd, jobsJsonLd } from "./seo";
+import { applyOwnedSeo, applySeo, faqJsonLd, jobsJsonLd } from "./seo";
 
 describe("seo utilities", () => {
   it("applies per-route title, description, canonical, and JSON-LD to the document", () => {
@@ -50,5 +50,41 @@ describe("seo utilities", () => {
     expect(ld.itemListElement[0].item["@type"]).toBe("JobPosting");
     expect(ld.itemListElement[0].item.hiringOrganization.name).toBe("Acme");
     expect(ld.itemListElement[0].item.url).toBe("https://skipwait.me/jobs?job=3");
+  });
+
+  it("resets company robots on an ordinary route and supports explicit absence of a canonical", () => {
+    applySeo({ title: "Company not found", path: "/companies/missing.com", canonicalUrl: null, robots: "noindex,follow" });
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(document.querySelector('meta[property="og:url"]')).toBeNull();
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
+    applySeo({ title: "Browse roles", path: "/jobs" });
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://skipwait.me/jobs");
+  });
+
+  it("holds meaningful owned metadata against a loader but never erases the next ordinary page", () => {
+    const release = applyOwnedSeo({ title: "Get referred at Cedar Labs", description: "Browse verified jobs.", path: "/explore/cedar-labs", robots: "index,follow", jsonLd: { "@type": "WebPage" } });
+    applySeo({ title: "Loading", path: "/explore/cedar-labs" });
+    expect(document.title).toBe("Get referred at Cedar Labs · skipwait.me");
+    applySeo({ title: "About", path: "/about", jsonLd: { "@type": "Organization" } });
+    release();
+    expect(document.title).toBe("About · skipwait.me");
+    expect(document.getElementById("route-jsonld")?.textContent).toContain("Organization");
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+    expect(document.querySelector('meta[name="description"]')).toBeNull();
+  });
+
+  it("cleans owned JSON-LD and canonical without deleting unrelated structured data", () => {
+    const unrelated = document.createElement("script");
+    unrelated.type = "application/ld+json";
+    unrelated.textContent = '{"@type":"Organization"}';
+    document.head.append(unrelated);
+    const release = applyOwnedSeo({ title: "Company", path: "/companies/cedar-labs.com", robots: "noindex,follow", jsonLd: { "@type": "WebPage" } });
+    release();
+    expect(document.getElementById("route-jsonld")).toBeNull();
+    expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+    expect(document.querySelector('meta[name="robots"]')).toBeNull();
+    expect(unrelated.isConnected).toBe(true);
+    unrelated.remove();
   });
 });

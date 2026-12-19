@@ -1,7 +1,7 @@
 // D-093 "measure first": the language registry. This is a catalogue of
 // endonyms, never a guess about a person. Only reviewed entries are selectable;
 // an unreviewed language is never stored or rendered (packet §4.7, §10.4).
-export type LanguageCode = "en" | "hi" | "te" | "or" | "ta" | "kn";
+export type LanguageCode = "en" | "hi" | "te" | "or" | "ta" | "kn" | "es" | "pt";
 export type SignupLanguage = LanguageCode | "other";
 
 export type LanguageEntry = {
@@ -19,11 +19,15 @@ export const LANGUAGES: readonly LanguageEntry[] = [
   { code: "or", endonym: "ଓଡ଼ିଆ", script: "Orya", dir: "ltr", reviewed: false },
   { code: "ta", endonym: "தமிழ்", script: "Taml", dir: "ltr", reviewed: false },
   { code: "kn", endonym: "ಕನ್ನಡ", script: "Knda", dir: "ltr", reviewed: false },
+  // I18N-es-pt-landing: es and pt reviewed by native-level reviewers (Dec 7 2026, waves B
+  // and C); "pt" is the primary subtag the capture keeps for pt-BR.
+  { code: "es", endonym: "español", script: "Latn", dir: "ltr", reviewed: true },
+  { code: "pt", endonym: "Português (Brasil)", script: "Latn", dir: "ltr", reviewed: true },
 ];
 
-// Capture starts off. Nothing is collected and no new language appears until
-// the release row turns it on with the owner's approved wording (§7, §8 Q1).
-export const LANGUAGE_CAPTURE_ENABLED = false;
+// Capture is enabled for the D-093 measure-first release.
+// Language visibility remains limited to reviewed entries.
+export const LANGUAGE_CAPTURE_ENABLED = true;
 
 export const visibleLanguages = (): readonly LanguageEntry[] => LANGUAGES.filter(entry => entry.reviewed);
 

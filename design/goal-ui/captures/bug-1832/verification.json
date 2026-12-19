@@ -1,0 +1,27 @@
+{
+  "fixture": "Synthetic signed-in seeker, actual GoalSeekerAgents and GoalShell, disabled availability response; no live credentials",
+  "results": [
+    {
+      "width": 1280,
+      "requests": [
+        "/api/seeker/agents/access",
+        "/api/seeker/agents/access"
+      ],
+      "errors": [],
+      "failed": [],
+      "overflow": false,
+      "createVisible": false
+    },
+    {
+      "width": 390,
+      "requests": [
+        "/api/seeker/agents/access",
+        "/api/seeker/agents/access"
+      ],
+      "errors": [],
+      "failed": [],
+      "overflow": false,
+      "createVisible": false
+    }
+  ]
+}

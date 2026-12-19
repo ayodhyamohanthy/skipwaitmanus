@@ -1,0 +1,191 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { classifyNewestFinished, decideApiCatchUp, liveApiShaOf, rollbackState } from "./deployApiCatchUp.mjs";
+import { matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
+
+// DEPLOY-api-catch-up (D-541): a Deploy API run refused while main CI was cancelled or red ships by
+// itself once a later main CI is green, never over a rollback or a real deploy failure.
+const workflowText = (file: string) => readFileSync(new URL(`../.github/workflows/${file}`, import.meta.url), "utf8");
+const API = workflowText("deploy-api.yml");
+const CATCH_UP = workflowText("deploy-api-catch-up.yml");
+
+const LIVE = "a".repeat(40);
+const HEAD = "b".repeat(40);
+const base = {
+  ciConclusion: "success",
+  ciEvent: "push",
+  ciBranch: "main",
+  ciHead: HEAD,
+  mainTip: HEAD,
+  liveSha: LIVE,
+  liveIsAncestor: true,
+  changedFiles: ["docs/DEPLOY.md", "server/db.ts"],
+  paths: webPathsOf(API),
+  rollback: "none",
+  activeDeploy: false,
+  newestFinished: "refused",
+};
+
+describe("the owed-deploy decision", () => {
+  it("deploys when the live API is behind, an API path changed and the last run was refused", () => {
+    expect(decideApiCatchUp(base)).toMatchObject({ deploy: true, notice: false, reason: expect.stringMatching(/server\/db\.ts/) });
+  });
+  it.each(["refused", "replaced", "success", "none"])("deploys after a newest finished run that is %s", newestFinished => {
+    expect(decideApiCatchUp({ ...base, newestFinished })).toMatchObject({ deploy: true });
+  });
+  it.each([
+    [{ ciConclusion: "failure" }, /concluded failure/],
+    [{ ciConclusion: "cancelled" }, /concluded cancelled/],
+    [{ ciEvent: "pull_request" }, /not a push to main/],
+    [{ ciEvent: "workflow_dispatch" }, /not a push to main/],
+    [{ ciBranch: "feature" }, /not a push to main/],
+  ])("skips a CI run that is not a green push to main (%o)", (patch, reason) => {
+    expect(decideApiCatchUp({ ...base, ...patch })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(reason) });
+  });
+  it("skips when main has moved past the CI head, so the newer commit's own CI decides", () => {
+    expect(decideApiCatchUp({ ...base, mainTip: "c".repeat(40) })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/moved on/) });
+  });
+  it("skips with a warning when the live API commit cannot be read", () => {
+    expect(decideApiCatchUp({ ...base, liveSha: null })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/could not read the live API commit/) });
+  });
+  it("skips when the live API already carries the commit", () => {
+    expect(decideApiCatchUp({ ...base, liveSha: HEAD })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/already live/) });
+  });
+  it("skips with a warning when the live commit is not an ancestor of the head", () => {
+    expect(decideApiCatchUp({ ...base, liveIsAncestor: false })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/not an ancestor/) });
+  });
+  it("skips when nothing on an API path changed since the live commit", () => {
+    expect(decideApiCatchUp({ ...base, changedFiles: ["docs/DEPLOY.md", "client/src/App.tsx", "README.md"] })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/no API-path change/) });
+  });
+  it("skips with a warning while a rollback is in force or under way", () => {
+    expect(decideApiCatchUp({ ...base, rollback: "in-force" })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/rollback is in force/) });
+    expect(decideApiCatchUp({ ...base, rollback: "under-way" })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/rollback is queued or running/) });
+  });
+  it("skips while any Deploy API run is queued, waiting or running", () => {
+    expect(decideApiCatchUp({ ...base, activeDeploy: true })).toMatchObject({ deploy: false, notice: false, reason: expect.stringMatching(/already queued or running/) });
+  });
+  it("skips with a warning when the newest Deploy API run failed after its release gate passed", () => {
+    expect(decideApiCatchUp({ ...base, newestFinished: "failed-after-gate" })).toMatchObject({ deploy: false, notice: true, reason: expect.stringMatching(/failed after its release gate/) });
+  });
+  it("checks in the packet's order: the first failing check names the skip", () => {
+    const all = { ...base, ciConclusion: "failure", liveSha: null, rollback: "in-force", activeDeploy: true, newestFinished: "failed-after-gate" };
+    expect(decideApiCatchUp(all).reason).toMatch(/concluded failure/);
+    expect(decideApiCatchUp({ ...all, ciConclusion: "success" }).reason).toMatch(/could not read/);
+    expect(decideApiCatchUp({ ...all, ciConclusion: "success", liveSha: LIVE, changedFiles: ["docs/a.md"] }).reason).toMatch(/no API-path change/);
+    expect(decideApiCatchUp({ ...all, ciConclusion: "success", liveSha: LIVE }).reason).toMatch(/rollback/);
+    expect(decideApiCatchUp({ ...all, ciConclusion: "success", liveSha: LIVE, rollback: "none" }).reason).toMatch(/already queued or running/);
+  });
+});
+
+describe("path matching reads the Deploy API push filter", () => {
+  const paths = webPathsOf(API);
+  it("takes the list from deploy-api.yml push.paths", () => {
+    for (const p of ["server/**", "shared/**", "drizzle/**", "src/worker.ts", "wrangler.jsonc", ".github/workflows/deploy-api.yml"]) expect(paths).toContain(p);
+    expect(paths.some(p => p.startsWith("#"))).toBe(false);
+  });
+  it("matches API files and leaves docs, client and the README alone", () => {
+    expect(matchesAnyPath("server/_core/index.ts", paths)).toBe(true);
+    expect(matchesAnyPath("drizzle/deploy/0147_seeker_job_alerts.sql", paths)).toBe(true);
+    expect(matchesAnyPath("src/worker.ts", paths)).toBe(true);
+    expect(matchesAnyPath("docs/DEPLOY.md", paths)).toBe(false);
+    expect(matchesAnyPath("client/src/App.tsx", paths)).toBe(false);
+    expect(matchesAnyPath("README.md", paths)).toBe(false);
+    expect(matchesAnyPath("src/worker.test.ts", paths)).toBe(false);
+  });
+});
+
+describe("liveApiShaOf", () => {
+  it("reads a full lowercase commitSha from /api/health", () => {
+    expect(liveApiShaOf(JSON.stringify({ ok: true, commitSha: HEAD }))).toBe(HEAD);
+  });
+  it.each([
+    ["a short SHA", JSON.stringify({ commitSha: "abc1234" })],
+    ["an uppercase SHA", JSON.stringify({ commitSha: HEAD.toUpperCase() })],
+    ["no commitSha", JSON.stringify({ ok: true })],
+    ["a non-string commitSha", JSON.stringify({ commitSha: 42 })],
+    ["a JSON array", JSON.stringify([HEAD])],
+    ["invalid JSON", `<html>${HEAD}</html>`],
+    ["an empty body", ""],
+  ])("returns null for %s", (_label, body) => {
+    expect(liveApiShaOf(body)).toBeNull();
+  });
+});
+
+describe("rollbackState", () => {
+  const deployedAt = "2026-12-17T10:00:00Z";
+  const done = (createdAt: string, recoverApi: string | null) => ({ status: "completed", createdAt, recoverApi });
+  it("is none with no rollback runs", () => {
+    expect(rollbackState({ rollbackRuns: [], liveDeployedAt: deployedAt })).toBe("none");
+  });
+  it("ignores a rollback whose recover-api job was skipped (web only or refused)", () => {
+    expect(rollbackState({ rollbackRuns: [done("2026-12-17T11:00:00Z", "skipped")], liveDeployedAt: deployedAt })).toBe("none");
+  });
+  it("is in force when recover-api ran after the live commit's newest successful deploy", () => {
+    expect(rollbackState({ rollbackRuns: [done("2026-12-17T11:00:00Z", "success")], liveDeployedAt: deployedAt })).toBe("in-force");
+    expect(rollbackState({ rollbackRuns: [done("2026-12-17T11:00:00Z", "failure")], liveDeployedAt: deployedAt })).toBe("in-force");
+  });
+  it("is none when the rollback came before the live commit's deploy", () => {
+    expect(rollbackState({ rollbackRuns: [done("2026-12-17T09:00:00Z", "success")], liveDeployedAt: deployedAt })).toBe("none");
+  });
+  it("is under way while a rollback run is queued or running", () => {
+    expect(rollbackState({ rollbackRuns: [{ status: "queued", createdAt: "2026-12-17T08:00:00Z", recoverApi: null }], liveDeployedAt: deployedAt })).toBe("under-way");
+    expect(rollbackState({ rollbackRuns: [{ status: "in_progress", createdAt: "2026-12-17T08:00:00Z", recoverApi: null }], liveDeployedAt: deployedAt })).toBe("under-way");
+  });
+  it("treats any API rollback as in force when no successful deploy of the live commit is known", () => {
+    expect(rollbackState({ rollbackRuns: [done("2026-11-23T20:17:55Z", "success")], liveDeployedAt: null })).toBe("in-force");
+    expect(rollbackState({ rollbackRuns: [done("2026-11-23T20:17:55Z", "skipped")], liveDeployedAt: null })).toBe("none");
+  });
+});
+
+describe("classifyNewestFinished", () => {
+  const jobs = (gate: string | null, deploy = "skipped") => [
+    ...(gate ? [{ name: "release-gate", conclusion: gate }] : []),
+    { name: "deploy", conclusion: deploy },
+  ];
+  it("is none when no Deploy API run has finished", () => {
+    expect(classifyNewestFinished(null)).toBe("none");
+  });
+  it("is success for a successful run", () => {
+    expect(classifyNewestFinished({ conclusion: "success", jobs: jobs("success", "success") })).toBe("success");
+  });
+  it("is refused when the release gate failed or was cancelled", () => {
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: jobs("failure") })).toBe("refused");
+    expect(classifyNewestFinished({ conclusion: "cancelled", jobs: jobs("cancelled") })).toBe("refused");
+  });
+  it("is replaced when the run was cancelled in the queue before any job started", () => {
+    expect(classifyNewestFinished({ conclusion: "cancelled", jobs: [] })).toBe("replaced");
+  });
+  it("is failed-after-gate when the gate passed and the run then failed or was cancelled", () => {
+    expect(classifyNewestFinished({ conclusion: "failure", jobs: jobs("success", "failure") })).toBe("failed-after-gate");
+    expect(classifyNewestFinished({ conclusion: "cancelled", jobs: jobs("success", "cancelled") })).toBe("failed-after-gate");
+  });
+});
+
+describe("the catch-up workflow", () => {
+  it("runs after CI completes on main", () => {
+    expect(CATCH_UP).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
+  });
+  it("can dispatch and read runs, nothing more", () => {
+    expect(CATCH_UP).toMatch(/^permissions:\n {2}contents: read\n {2}actions: write$/m);
+  });
+  it("lets the newest CI completion decide", () => {
+    expect(CATCH_UP).toMatch(/^concurrency:\n {2}group: deploy-api-catch-up\n {2}cancel-in-progress: true$/m);
+  });
+  it("decides with the module, then dispatches Deploy API on main only when owed, with no inputs", () => {
+    expect(CATCH_UP).toMatch(/run: node scripts\/deployApiCatchUp\.mjs >> "\$GITHUB_OUTPUT"/);
+    expect(CATCH_UP).toMatch(/if: steps\.owed\.outputs\.deploy == 'true'\n {8}env:[\s\S]*?run: gh workflow run deploy-api\.yml --ref main\s*$/);
+    const dispatch = CATCH_UP.split("\n").filter(l => /gh workflow run/.test(l));
+    expect(dispatch).toEqual(["        run: gh workflow run deploy-api.yml --ref main"]);
+    expect(CATCH_UP).not.toMatch(/ -f | -F |--field|--raw-field|--json|reset_reviewer_passwords/);
+  });
+  it("never deploys itself: no wrangler, no Cloudflare secret, no secret but GITHUB_TOKEN, no gate bypass", () => {
+    expect(CATCH_UP).not.toMatch(/wrangler|CLOUDFLARE_|require-green-release/);
+    for (const m of CATCH_UP.matchAll(/secrets\.([A-Z_]+)/g)) expect(m[1]).toBe("GITHUB_TOKEN");
+  });
+  it("leaves Deploy API's own triggers and gate untouched", () => {
+    expect(API).toMatch(/^ {2}push:\n {4}branches: \[main\]\n {4}paths:$/m);
+    expect(API).toMatch(/^ {2}workflow_dispatch:/m);
+    expect(API).not.toMatch(/workflow_run/);
+    expect(API).toMatch(/run: node scripts\/require-green-release\.mjs --target api\s*$/m);
+  });
+});

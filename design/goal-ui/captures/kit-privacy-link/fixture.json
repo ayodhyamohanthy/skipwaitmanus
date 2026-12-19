@@ -1,0 +1,18 @@
+{
+  "signedIn": false,
+  "localStorage": {
+    "skipwait:cookie-consent": "essential"
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/chargebee/banded/offer",
+      "status": 409,
+      "body": { "error": "not_on_sale" }
+    }
+  ],
+  "actions": [
+    { "waitFor": "a[href='/settings']:has-text('Open privacy controls')" },
+    { "scroll": "a[href='/settings']:has-text('Open privacy controls')" }
+  ]
+}

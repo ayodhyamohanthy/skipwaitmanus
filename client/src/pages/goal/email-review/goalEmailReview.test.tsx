@@ -10,17 +10,15 @@ import { assertGoalPage } from "@/test/goalPageContract";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import EmailReviewAction from "../../EmailReviewAction";
 import { GOAL_PAGE } from "./GoalEmailReviewAction";
-const { authState, go, surfaces, routeToken, sentryMock } = vi.hoisted(() => ({
+const { authState, go, routeToken, sentryMock } = vi.hoisted(() => ({
   authState: { isSignedIn: true, isLoaded: true },
   go: vi.fn(),
-  surfaces: { on: new Set<string>() },
   routeToken: { value: "tok-1" },
   sentryMock: { captureClientError: vi.fn() },
 }));
 
 const getToken = vi.fn().mockResolvedValue("test-token");
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isSignedIn: authState.isSignedIn, isLoaded: authState.isLoaded, getToken }) }));
-vi.mock("@/lib/goalSurfaces", () => ({ goalSurfaceOn: (id: string) => surfaces.on.has(id) }));
 vi.mock("@/lib/sentry", async () => {
   const actual = await vi.importActual<typeof import("@/lib/sentry")>("@/lib/sentry");
   return {
@@ -38,7 +36,6 @@ const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json }
 const fail = (status: number, json: unknown) => ({ ok: false, status, json: async () => json });
 
 beforeEach(() => {
-  surfaces.on = new Set(["email-review"]);
   routeToken.value = "tok-1";
   sentryMock.captureClientError.mockClear();
 });
@@ -53,8 +50,7 @@ afterEach(() => {
 });
 
 describe("Goal /email-review entry retirement", () => {
-  it("renders the goal page directly, regardless of the local surface override", async () => {
-    surfaces.on = new Set();
+  it("renders the goal page directly", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ok({ review: { ready: true } })));
     const { container } = render(<EmailReviewAction />);
     expect(await screen.findByText("PRIVATE REVIEW")).toBeTruthy();
@@ -110,7 +106,7 @@ describe("Goal /email-review states", () => {
 
   it("records an accept only after the ethics line is confirmed", async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-      if (String(url).endsWith("/decision")) return ok({ status: "approved" });
+      if (String(url).endsWith("/decision")) return ok({ status: "approved", vouchBasis: "profile_match", replayed: false });
       return ok({ review: { ready: true } });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -120,13 +116,41 @@ describe("Goal /email-review states", () => {
     fireEvent.click(accept);
     expect(fetchMock.mock.calls.filter(call => String(call[0]).endsWith("/decision"))).toHaveLength(0);
     fireEvent.click(screen.getByRole("checkbox"));
+    // REFER-honest-vouch: the ethics tick alone is not enough; the answer is explicit and never preselected.
+    expect(screen.getAllByRole("radio").some(radio => (radio as HTMLInputElement).checked)).toBe(false);
+    expect(screen.getByRole("button", { name: "Accept & connect" }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Profile match: I haven’t worked with them" }));
     fireEvent.click(screen.getByRole("button", { name: "Accept & connect" }));
     expect(await screen.findByText("Request accepted.")).toBeTruthy();
+    // The page states the answer the server stored, only to this referrer.
+    expect(screen.getByText("Profile match: I haven’t worked with them")).toBeTruthy();
+    expect(screen.getByText(/only you see this answer/)).toBeTruthy();
     const decision = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/decision"));
     expect(String(decision?.[0])).toContain("/api/referrer-review-links/tok-1/decision");
-    expect(String(decision?.[1]?.body)).toBe(JSON.stringify({ decision: "approved", ethicsConfirmed: true }));
+    expect(String(decision?.[1]?.body)).toBe(JSON.stringify({ decision: "approved", ethicsConfirmed: true, vouchBasis: "profile_match" }));
     fireEvent.click(screen.getByRole("button", { name: "Open My Company Inbox" }));
     expect(go).toHaveBeenCalledWith("/inbox");
+  });
+
+  it("a failed acceptance never claims it was saved, points to the inbox, and keeps the answer for the retry", async () => {
+    let decisions = 0;
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      if (String(url).endsWith("/decision")) { decisions += 1; return { ok: false, status: 409, json: async () => ({ error: "You already accepted this request with a different answer", code: "vouch_conflict" }) }; }
+      return ok({ review: { ready: true } });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<EmailReviewAction />);
+    expect(await screen.findByText("PRIVATE REVIEW")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Accept & connect" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("You already accepted this request with a different answer");
+    expect(screen.queryByText("Request accepted.")).toBeNull();
+    expect(screen.getByText("If your decision went through, it’s in My Company Inbox.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("PRIVATE REVIEW")).toBeTruthy();
+    expect((screen.getByRole("radio", { name: "I know their work" }) as HTMLInputElement).checked).toBe(true);
+    expect(decisions).toBe(1);
   });
 
   it("records a decline with its reason, referral-only copy, and no unapproved disclosure", async () => {

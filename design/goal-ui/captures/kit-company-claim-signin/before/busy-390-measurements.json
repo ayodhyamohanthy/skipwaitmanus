@@ -1,0 +1,188 @@
+{
+  "state": "busy",
+  "width": 390,
+  "height": 844,
+  "paths": {
+    "full": "before/busy-390-page.png",
+    "panel": "before/busy-390-panel.png"
+  },
+  "initialScroll": {
+    "x": 0,
+    "y": 0
+  },
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "scroll": {
+    "x": 0,
+    "y": 434
+  },
+  "pageHeight": 1425,
+  "horizontalOverflowPx": 0,
+  "panelRect": {
+    "x": 20,
+    "y": 320.78,
+    "width": 350,
+    "height": 522.95,
+    "pageY": 754.78
+  },
+  "paragraphs": [
+    {
+      "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+      "className": "",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "400",
+      "display": "block"
+    },
+    {
+      "text": "Signed in with a code before? Use Forgot password to set one. It's the same account.",
+      "className": "text-xs leading-relaxed text-muted-foreground",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "400",
+      "display": "block"
+    },
+    {
+      "text": "New to skipwait.me? Create a free account",
+      "className": "auth-new",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "400",
+      "display": "block"
+    }
+  ],
+  "alert": null,
+  "controls": [
+    {
+      "tag": "INPUT",
+      "id": "seeker-email",
+      "name": "",
+      "type": "email",
+      "autocomplete": "username",
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 57.66,
+        "y": 441.45,
+        "width": 300.34,
+        "height": 21,
+        "pageY": 875.45
+      },
+      "focused": false
+    },
+    {
+      "tag": "INPUT",
+      "id": "seeker-password",
+      "name": "",
+      "type": "password",
+      "autocomplete": "current-password",
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 55.72,
+        "y": 529.45,
+        "width": 263.22,
+        "height": 21,
+        "pageY": 963.45
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "Show password",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 328.94,
+        "y": 521.95,
+        "width": 29.06,
+        "height": 36,
+        "pageY": 955.95
+      },
+      "focused": false
+    },
+    {
+      "tag": "A",
+      "id": "",
+      "name": "Forgot password?",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 220.94,
+        "y": 574.95,
+        "width": 149.06,
+        "height": 36,
+        "pageY": 1008.95
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "Signing in…",
+      "type": "submit",
+      "autocomplete": null,
+      "disabled": true,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 20,
+        "y": 624.95,
+        "width": 350,
+        "height": 54,
+        "pageY": 1058.95
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "Use another method",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 20,
+        "y": 761.73,
+        "width": 350,
+        "height": 36,
+        "pageY": 1195.73
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "Create a free account",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 176.45,
+        "y": 807.73,
+        "width": 171.17,
+        "height": 36,
+        "pageY": 1241.73
+      },
+      "focused": false
+    }
+  ],
+  "overflowElements": []
+}

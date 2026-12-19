@@ -225,6 +225,16 @@ describe("reconcile and the scheduled safety net", () => {
     expect(await ensureTokenWallet(9, "referrer")).toMatchObject({ monthlyAllowance: 3, monthlyCreditsRemaining: 3 });
     expect(txns({ userId: 9 })).toHaveLength(1);
   });
+
+  it("two first requests for one new wallet both succeed: the loser reads the winner's row", async () => {
+    db.wallets = [];
+    db.txns = [];
+    // Same token_balances_user_role_unique insert path both roles share; the referrer role has no cycle
+    // transaction here, so the fixture's lack of row locks does not stand in for MySQL's FOR UPDATE serialization.
+    const [first, second] = await Promise.all([ensureTokenWallet(10, "referrer"), ensureTokenWallet(10, "referrer")]);
+    expect(first?.id).toBe(second?.id);
+    expect(db.wallets.filter(row => row.userId === 10 && row.role === "referrer")).toHaveLength(1);
+  });
 });
 
 // D-067: Pro and Max are removed completely (owner attests no subscribers; no dry run).

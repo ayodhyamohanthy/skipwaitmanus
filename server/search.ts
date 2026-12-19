@@ -1,7 +1,7 @@
 // SEARCH-universal (D-394): the one search answer. One box takes a job title,
 // a job link, a company name or a company website and answers with careers job
-// links, referrer presence, "Apply on the careers site" and "Ask for a
-// referral". Classification and ranking are pure; the route
+// links (each job's applyUrl, the original posting), referrer presence and
+// "Ask for a referral". Classification and ranking are pure; the route
 // (server/searchRoutes.ts) owns HTTP and the default wiring reads the same
 // directory, discovery, preview and catalog sources the existing surfaces use.
 //
@@ -9,19 +9,34 @@
 // companyDomains), worldwide discovery (Wikidata), the existing job-link
 // preview and the catalog jobs table. Presence is the one referrer fact a
 // public answer may carry (D-360 (5), D-363) and is never availability (D-176).
-import { and, eq, isNull, like, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, like, or, sql, type SQL } from "drizzle-orm";
+import { getDomainWithoutSuffix } from "tldts";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
+import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
-import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
+import { foldLocation } from "../shared/jobLocation";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, jobTitleTermPattern, queryHasJobTitleWords, rankJobTitleWithSynonyms } from "../shared/jobTitleTerms";
+import { buildTitleFulltext } from "./jobTitleFulltext";
+import { splitTrailingLocation } from "./locationSearch";
+import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, searchJobLinkSchema, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
+import { canonicalJobApplyUrl, isForbiddenJobLinkHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
+import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
+import { parseCareerPage } from "./jobSources/careerPage";
+import { careerIo, permittedCareerRead } from "./jobSources/careerRead";
 import { catalogJobs, companies as companiesTable, companyJobSources } from "../drizzle/schema";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { searchCompanies } from "./companySearch";
+import { namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
+import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
+import { loadJobPlaceResolver } from "./jobPlaces";
+import { jobPlaceFilter } from "./jobPlaceFilter";
+import { captureServerError } from "./sentry";
+import { catalogLocationsSchema, createCatalogRowValidator, isTransientCatalogError, readCatalogWithRetry, reportSearchFailure, SearchRecoveryError, type CatalogJobCandidateRow } from "./searchRecovery";
 
 /** What the input is, before any data is read. */
 export type SearchInputShape = "job-link" | "company-website" | "text";
@@ -58,19 +73,16 @@ export function hostOf(value: string): string | null {
 
 /**
  * 0 title equals the phrase, 1 title starts with it, 2 title contains it,
- * 3 a location contains it, undefined for no match. The phrase is compared
- * after case and whitespace folding, so "Product  Designer" still ranks first.
+ * 3 all words/synonyms match in order (hyphen/space folded), 4 all words/synonyms
+ * match anywhere, 5 a location contains it, undefined for no match (D-500).
+ * With `companyName`, a term the title does not say may be a whole word of that name ("stripe frontend engineer").
  */
-export function rankJobTitle(title: string, locations: readonly string[], query: string): number | undefined {
-  const q = normalize(query);
-  if (!q) return undefined;
-  const name = normalize(title);
-  if (name === q) return 0;
-  if (name.startsWith(q)) return 1;
-  if (name.includes(q)) return 2;
-  if (locations.some(location => normalize(location).includes(q))) return 3;
-  return undefined;
+export function rankJobTitle(title: string, locations: readonly string[], query: string, companyName?: string): number | undefined {
+  return rankJobTitleWithSynonyms(title, locations, query, companyName);
 }
+
+/** The rank of a job at a company the search names: its own jobs come before any other match. */
+const OWN_COMPANY_RANK = -1;
 
 /** One catalog row as the search reads it; `closedAt` is how "open only" is enforced. */
 export type CatalogJobRow = {
@@ -84,6 +96,8 @@ export type CatalogJobRow = {
   publishedAt: string | null;
   level: number;
   closedAt: string | null;
+  workMode?: string;
+  locationMatch?: boolean;
 };
 
 function publishedTime(row: CatalogJobRow): number {
@@ -92,14 +106,43 @@ function publishedTime(row: CatalogJobRow): number {
 }
 
 /** Open jobs only, ranked by rankJobTitle, newest first inside a rank, id descending as the stable tiebreak. */
-export function searchCatalogJobs(rows: readonly CatalogJobRow[], query: string, limit: number): CatalogJobRow[] {
+export function searchCatalogJobs(rows: readonly CatalogJobRow[], query: string, limit: number, ownCompanyIds?: ReadonlySet<number>): CatalogJobRow[] {
+  // `ownCompanyIds` are the companies the search names: every open job of theirs matches and comes first.
   return rows
     .filter(row => row.closedAt === null)
-    .map(row => ({ row, rank: rankJobTitle(row.title, row.locations, query) }))
+    .map(row => ({ row, rank: ownCompanyIds?.has(row.companyId) ? OWN_COMPANY_RANK : rankJobTitle(row.title, row.locations, query, row.companyName) }))
     .filter((hit): hit is { row: CatalogJobRow; rank: number } => hit.rank !== undefined)
     .sort((a, b) => a.rank - b.rank || publishedTime(b.row) - publishedTime(a.row) || b.row.id - a.row.id)
     .slice(0, Math.max(0, limit))
     .map(hit => hit.row);
+}
+
+/**
+ * D-441: with a location, jobs there come first (ranked as usual), then jobs elsewhere fill the answer,
+ * so a seeker sees "none in your location" and the other locations instead of an empty list.
+ */
+export async function rankedSearchJobs(deps: Pick<UniversalSearchDeps, "searchJobs">, query: string, location?: string, ownCompanyIds: readonly number[] = [], validator = createCatalogRowValidator()): Promise<CatalogJobRow[]> {
+  // The extra argument travels only when the search names a company, so every other read is exactly as before.
+  const own = ownCompanyIds.length > 0 ? new Set(ownCompanyIds) : undefined;
+  const read = async (place?: string) => validator.validate(await readCatalogWithRetry(() => own
+    ? deps.searchJobs(query, SEARCH_JOB_LIMIT * 5, place, ownCompanyIds)
+    : place === undefined ? deps.searchJobs(query, SEARCH_JOB_LIMIT * 5) : deps.searchJobs(query, SEARCH_JOB_LIMIT * 5, place)));
+  const candidates = await read();
+  if (!location) {
+    validator.assertAvailable();
+    return searchCatalogJobs(candidates, query, SEARCH_JOB_LIMIT, own);
+  }
+  let matches: ReturnType<Awaited<ReturnType<typeof loadJobPlaceResolver>>["matcher"]>;
+  try {
+    matches = (await loadJobPlaceResolver()).matcher(location);
+  } catch {
+    throw new SearchRecoveryError("location_resolver");
+  }
+  const localCandidates = await read(location);
+  validator.assertAvailable();
+  const local = searchCatalogJobs(localCandidates.filter(row => matches(row.locations, row.workMode)), query, SEARCH_JOB_LIMIT, own);
+  const elsewhere = searchCatalogJobs(candidates.filter(row => !matches(row.locations, row.workMode)), query, SEARCH_JOB_LIMIT - local.length, own);
+  return [...local.map(row => ({ ...row, locationMatch: true })), ...elsewhere.map(row => ({ ...row, locationMatch: false }))];
 }
 
 /** The directory rows and the presence ids one search answer needs, read once. */
@@ -108,13 +151,30 @@ export type DirectorySnapshot = {
   presentIds: ReadonlySet<number>;
 };
 
+/** One job page read for a pasted link: its JobPosting, company evidence and canonical apply URL. */
+export type JobPostingRead = {
+  job: NormalizedCatalogJob;
+  companyName?: string;
+  companyDomain?: string;
+  canonicalUrl: string;
+};
+
 export type UniversalSearchDeps = {
   loadDirectory: () => Promise<DirectorySnapshot>;
   discover: (query: string, clientKey?: string) => Promise<DiscoveryOutcome>;
   preview: (url: string) => Promise<JobLinkPreview>;
-  /** Candidate rows for a text query (bounded); ranking happens here. */
-  searchJobs: (query: string, candidateLimit: number) => Promise<CatalogJobRow[]>;
+  /**
+   * Candidate rows for a text query (bounded), only rows naming `location` when given (D-441); ranking happens here.
+   * `ownCompanyIds` (D-500 follow-up) are the companies the search names: their open jobs are candidates too, and come first.
+   */
+  searchJobs: (query: string, candidateLimit: number, location?: string, ownCompanyIds?: readonly number[]) => Promise<CatalogJobCandidateRow[]>;
   catalogEnabled: () => boolean;
+  /** JOBS-url-any: exact open catalog job on its canonical apply URL, when one exists. */
+  findCatalogJobByUrl?: (canonicalUrl: string) => Promise<CatalogJobRow | undefined>;
+  /** JOBS-url-any: read the single JobPosting on a permitted board's job URL or a company's own page. */
+  readJobPosting?: (canonicalUrl: string) => Promise<JobPostingRead | undefined>;
+  /** JOBS-url-any: queue a permitted board for jobs-index admission (best effort; never fails the answer). */
+  queueJobBoard?: (boardUrl: string) => Promise<unknown>;
 };
 
 const domainMatches = (host: string, domain: string) => host === domain || host.endsWith(`.${domain}`) || domain.endsWith(`.${host}`);
@@ -145,7 +205,7 @@ function companyHit(company: AdminCompany, presentIds: ReadonlySet<number>): Sea
   };
 }
 
-function jobHit(row: CatalogJobRow, presentIds: ReadonlySet<number>): SearchJobHit {
+function jobHit(row: CatalogJobRow, presentIds: ReadonlySet<number>, locationDetails: boolean): SearchJobHit {
   return {
     id: row.id,
     companySlug: row.companySlug,
@@ -156,6 +216,7 @@ function jobHit(row: CatalogJobRow, presentIds: ReadonlySet<number>): SearchJobH
     publishedAt: row.publishedAt,
     level: row.level,
     referrerPresence: presentIds.has(row.companyId) ? "present" : "none",
+    ...(locationDetails && row.locationMatch !== undefined ? { locationMatch: row.locationMatch } : {}),
   };
 }
 
@@ -169,6 +230,64 @@ function jobLinkOf(preview: JobLinkPreview, snapshot: DirectorySnapshot): Search
     employerConfidence: preview.employerConfidence,
     status: preview.status,
   };
+}
+
+/** Only one directory company may answer a handle or name; any other match stays unresolved (JOBS-url-any). */
+function companyForToken(snapshot: DirectorySnapshot, raw: string | undefined): AdminCompany | undefined {
+  const token = normalizedEmployerKey(raw ?? "");
+  if (!token) return undefined;
+  const matches = snapshot.companies.filter(company => {
+    if (normalizedEmployerKey(company.slug) === token || normalizedEmployerKey(company.name) === token) return true;
+    if ((COMPANY_NAME_ALIASES[company.slug] ?? []).some(alias => normalizedEmployerKey(alias) === token)) return true;
+    return company.domains.some(domain => {
+      const label = domain.trim().toLowerCase().replace(/^www\./, "").split(".")[0] ?? "";
+      return normalizedEmployerKey(label) === token;
+    });
+  });
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+function companyForName(snapshot: DirectorySnapshot, name: string | undefined): AdminCompany | undefined {
+  const key = normalizedEmployerKey(name ?? "");
+  if (!key) return undefined;
+  const matches = snapshot.companies.filter(company => normalizedEmployerKey(company.name) === key
+    || normalizedEmployerKey(company.slug) === key
+    || (COMPANY_NAME_ALIASES[company.slug] ?? []).some(alias => normalizedEmployerKey(alias) === key));
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+/** A forbidden host is never asked for its company: only exact reviewed evidence or one unambiguous link-text handle. */
+function companyForForbiddenHostLink(url: string, snapshot: DirectorySnapshot): AdminCompany | undefined {
+  const reviewed = verifiedEmployerDomainFromProtectedHostedListing(url);
+  const fromReviewed = reviewed ? companyForDomain(snapshot, reviewed) : undefined;
+  if (fromReviewed) return fromReviewed;
+  const candidates = forbiddenHostEmployerCandidatesFromTargetUrl(url);
+  return candidates.length === 1 ? companyForToken(snapshot, candidates[0]) : undefined;
+}
+
+function companyForPosting(posting: JobPostingRead, snapshot: DirectorySnapshot, boardToken?: string): AdminCompany | undefined {
+  const fromDomain = posting.companyDomain ? companyForDomain(snapshot, posting.companyDomain) : undefined;
+  if (fromDomain) return fromDomain;
+  const fromName = companyForName(snapshot, posting.companyName);
+  if (fromName) return fromName;
+  return boardToken ? companyForToken(snapshot, boardToken) : undefined;
+}
+
+function searchJobLinkFromPosting(posting: JobPostingRead, owner: AdminCompany | undefined, confidence: SearchJobLink["employerConfidence"]): SearchJobLink | null {
+  try {
+    const url = canonicalJobApplyUrl(posting.job.applyUrl) ?? posting.canonicalUrl;
+    const companyName = owner?.name ?? posting.companyName?.trim() ?? null;
+    return searchJobLinkSchema.parse({
+      url,
+      companySlug: owner?.slug ?? null,
+      companyName: companyName || null,
+      roleTitle: posting.job.title.trim() || null,
+      employerConfidence: confidence,
+      status: "fresh",
+    });
+  } catch {
+    return null;
+  }
 }
 
 /** Discovery candidates the directory does not hold, deduped by domain (the existing route's rule). */
@@ -189,39 +308,157 @@ async function discoverSafely(deps: UniversalSearchDeps, query: string, clientKe
   }
 }
 
+/** The search is this company's name: its name, or one of its listed other names, after the usual folding. */
+function isExactCompanyName(text: string, name: string, aliases: readonly string[] = []): boolean {
+  const q = normalizeCompanyName(text);
+  return q.length > 0 && [name, ...aliases].some(candidate => normalizeCompanyName(candidate) === q);
+}
+
+/** The fewest characters at which a lone company whose name starts with the search is taken as the one meant. */
+const OWN_COMPANY_PREFIX_MIN = 3;
+
+/**
+ * D-500 follow-up: the directory companies a search names, whose own open jobs lead the answer. Before this, a
+ * company search listed only the jobs whose TITLE says the company's name: "coinbase" answered with 1 of its 255
+ * jobs under the heading "Jobs at Coinbase". An exact name (or listed other name) always names the company.
+ * While typing, the only company whose name starts with the search does too, unless the search holds a
+ * job-title word ("sales" is not Salesforce). Several partial matches name no one company.
+ */
+export function companiesNamedBy(matched: readonly AdminCompany[], text: string): AdminCompany[] {
+  const exact = matched.filter(company => isExactCompanyName(text, company.name, COMPANY_NAME_ALIASES[company.slug]));
+  if (exact.length > 0) return exact;
+  const q = normalizeCompanyName(text);
+  const only = matched.length === 1 ? matched[0] : undefined;
+  if (!only || q.length < OWN_COMPANY_PREFIX_MIN || queryHasJobTitleWords(text)) return [];
+  return normalizeCompanyName(only.name).startsWith(q) ? [only] : [];
+}
+
+/**
+ * D-514/D-441 (BUG-2671): the place as the seeker typed it. `splitTrailingLocation` folds its place for
+ * matching; the answer and the heading keep the typed words ("Bengaluru", not "bengaluru"), falling back
+ * to the folded place when the tail cannot be found.
+ */
+function typedPlace(query: string, folded: string): string {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  for (let size = Math.min(5, tokens.length - 1); size >= 1; size -= 1) {
+    const tail = tokens.slice(-size).join(" ");
+    if (foldLocation(tail) === folded) return tail;
+  }
+  return folded;
+}
+
 /**
  * The one answer. A URL resolves to its company (the preview's domain first,
  * then the host after the work-domain rules); text answers with directory
  * companies, worldwide candidates and open catalog jobs. Every branch parses
  * with the shared strict schema before it leaves.
  */
-export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string): Promise<SearchResponse> {
+/**
+ * `correctTypos` (SEARCH-company-typos, D-498; GET /api/search?typos=1, the public MCP): when the words name no
+ * directory company, find no job and hold no job-title word, a clear company-name typo answers as a search for that
+ * company (`correctedQuery`), and an unclear one adds up to three `suggestions`. Off, the answer is unchanged.
+ * `locationDefault` (D-514/D-441, BUG-2671; GET /api/search?locDefault=1): `location` is only the connection's
+ * country default, never a place the seeker chose, so a place typed in the words still splits from the phrase
+ * and wins; an explicit location keeps precedence over an inline city (D-463).
+ */
+export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string, location?: string, locationDetails = false, correctTypos = false, locationDefault = false): Promise<SearchResponse> {
   const query = rawQuery.trim();
   const shape = classifySearchInput(query);
   const snapshot = await deps.loadDirectory();
-  const catalogState: SearchResponse["catalogState"] = deps.catalogEnabled() ? "ok" : "unavailable";
+  let catalogState: SearchResponse["catalogState"] = deps.catalogEnabled() ? "ok" : "unavailable";
+  let locationResult: SearchResponse["locationResult"];
 
   if (shape !== "text") {
     const url = completeTargetRoleUrl(query);
     const host = hostOf(url);
+    const canonicalUrl = isValidTargetRoleUrl(url) ? canonicalJobApplyUrl(url) : null;
     let jobLink: SearchJobLink | null = null;
-    if (shape === "job-link" && isValidTargetRoleUrl(url)) {
-      try {
-        jobLink = jobLinkOf(await deps.preview(url), snapshot);
-      } catch {
-        jobLink = null;
+    let jobs: SearchJobHit[] = [];
+    let owner: AdminCompany | undefined;
+    const forbidden = host ? isForbiddenJobLinkHost(host) : false;
+    const board = host && !forbidden ? permittedJobBoardFromUrl(url) : null;
+    if (shape === "job-link" && isValidTargetRoleUrl(url) && canonicalUrl) {
+      let exact: CatalogJobRow | undefined;
+      if (deps.findCatalogJobByUrl && deps.catalogEnabled()) {
+        try {
+          exact = await deps.findCatalogJobByUrl(canonicalUrl);
+        } catch (error) {
+          catalogState = "unavailable";
+          if (!(error instanceof SearchRecoveryError && error.reported)) {
+            reportSearchFailure(error instanceof SearchRecoveryError ? error.failure : "catalog_read");
+          }
+        }
       }
+      if (exact) {
+        // 1. Exact catalog match on the canonical apply URL: that job.
+        owner = snapshot.companies.find(company => company.id === exact.companyId || company.slug === exact.companySlug);
+        if (locationDetails && location) {
+          try {
+            const matches = (await loadJobPlaceResolver()).matcher(location);
+            const locationMatch = matches(exact.locations, exact.workMode);
+            jobs = [jobHit({ ...exact, locationMatch }, snapshot.presentIds, locationDetails)];
+            locationResult = { location, state: locationMatch ? "matched" : "none" };
+          } catch {
+            catalogState = "unavailable";
+            locationResult = { location, state: "unavailable" };
+            reportSearchFailure("location_resolver");
+          }
+        } else {
+          jobs = [jobHit(exact, snapshot.presentIds, false)];
+        }
+      } else if (forbidden) {
+        // 4. A host we may not read: never fetched to check; the company comes only from the link text when unambiguous.
+        owner = companyForForbiddenHostLink(url, snapshot);
+      } else if (deps.readJobPosting) {
+        // 2 and 3. A permitted board's job URL or a page on the company's own domain: read that one posting.
+        const ownDomain = Boolean(host && directEmployerDomainFromTargetUrl(url));
+        if (board?.isJobUrl || ownDomain) {
+          let posting: JobPostingRead | undefined;
+          try { posting = await deps.readJobPosting(canonicalUrl); } catch { posting = undefined; }
+          if (posting) {
+            owner = companyForPosting(posting, snapshot, board?.boardToken);
+            if (board?.isJobUrl && deps.queueJobBoard) {
+              try { await deps.queueJobBoard(board.boardUrl); } catch { /* queueing never fails the answer */ }
+            }
+            jobLink = searchJobLinkFromPosting(posting, owner, ownDomain ? "direct-domain" : owner ? "verified" : "ambiguous");
+          } else {
+            owner = host ? companyForHost(snapshot, host) : undefined;
+          }
+        } else {
+          owner = host ? companyForHost(snapshot, host) : undefined;
+        }
+      } else {
+        // Existing preview path, kept for callers that supply no JobPosting reader.
+        try {
+          jobLink = searchJobLinkSchema.parse(jobLinkOf(await deps.preview(url), snapshot));
+          if (board?.isJobUrl && deps.queueJobBoard && jobLink.status === "fresh") {
+            try { await deps.queueJobBoard(board.boardUrl); } catch { /* queueing never fails the answer */ }
+          }
+        } catch {
+          reportSearchFailure("job_link_preview");
+          jobLink = null;
+        }
+        owner = (jobLink?.companySlug ? snapshot.companies.find(company => company.slug === jobLink?.companySlug) : undefined)
+          ?? (host ? companyForHost(snapshot, host) : undefined);
+      }
+    } else if (shape === "job-link" && !forbidden) {
+      owner = host ? companyForHost(snapshot, host) : undefined;
     }
-    const owner = (jobLink?.companySlug ? snapshot.companies.find(company => company.slug === jobLink?.companySlug) : undefined)
-      ?? (host ? companyForHost(snapshot, host) : undefined);
+    owner ??= host && !forbidden ? companyForHost(snapshot, host) : undefined;
     let discovered: DiscoveredCompany[] = [];
     let discoveryState: "ok" | "degraded" | undefined;
-    if (!owner && host) {
-      const label = workDomainFor(host).split(".")[0] ?? "";
+    if (!owner && host && !forbidden && !board) {
+      const workDomain = workDomainFor(host);
+      const brand = shape === "company-website" ? getDomainWithoutSuffix(workDomain) : null;
+      const label = brand ?? workDomain.split(".")[0] ?? "";
       const outcome = await discoverSafely(deps, label, clientKey);
       discoveryState = outcome.state;
-      discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" })
-        .filter(candidate => domainMatches(host, candidate.domain) || domainMatches(workDomainFor(host), candidate.domain));
+      const candidates = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
+      discovered = candidates.filter(candidate => domainMatches(host, candidate.domain) || domainMatches(workDomain, candidate.domain));
+      if (!discovered.length && brand) {
+        const match = candidates.find(candidate => getDomainWithoutSuffix(candidate.domain) === brand);
+        if (match) discovered = [match];
+      }
     }
     return searchResponseSchema.parse({
       kind: shape,
@@ -230,32 +467,102 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       discovered,
       ...(discoveryState ? { discoveryState } : {}),
       jobLink,
-      jobs: [],
+      jobs,
       catalogState,
+      ...(locationResult ? { locationResult } : {}),
     });
   }
 
   const bySlug = new Map(snapshot.companies.map(company => [company.slug, company]));
-  const companies = searchCompanies(snapshot.companies, query)
+  const matchedFor = (text: string) => searchCompanies(snapshot.companies, text)
     .map(company => bySlug.get(company.slug))
     .filter((company): company is AdminCompany => company !== undefined)
-    .slice(0, SEARCH_COMPANY_LIMIT)
-    .map(company => companyHit(company, snapshot.presentIds));
-  const outcome = await discoverSafely(deps, query, clientKey);
+    .slice(0, SEARCH_COMPANY_LIMIT);
+  // D-441: "software engineer bengaluru" searches "software engineer" with Bengaluru first, unless the
+  // location box already says where. A place the seeker chose still wins; the connection's country default
+  // (D-514) is not a chosen place, so a place typed in the words splits and wins over it (BUG-2671).
+  // A company whose own name ends with a place still matches whole.
+  const whole = matchedFor(query);
+  let split: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
+  if ((!location || locationDefault) && whole.length === 0) {
+    try {
+      split = await splitTrailingLocation(query);
+    } catch {
+      catalogState = "unavailable";
+      reportSearchFailure("location_split");
+    }
+  }
+  let matched = whole.length > 0 || !split ? whole : matchedFor(split.query);
+  const inline = whole.length === 0 && split ? split : null;
+  let searchText = inline ? inline.query : query;
+  const effectiveLocation = inline ? typedPlace(query, inline.location) : location;
+  // A failed optional source is attempted only once per request, including the typo pre-read.
+  const validator = createCatalogRowValidator();
+  const readJobs = async (text: string, own: readonly number[] = []): Promise<CatalogJobRow[]> => {
+    if (catalogState === "unavailable") return [];
+    try {
+      return await rankedSearchJobs(deps, text, effectiveLocation, own, validator);
+    } catch (error) {
+      catalogState = "unavailable";
+      if (!(error instanceof SearchRecoveryError && error.reported)) {
+        reportSearchFailure(error instanceof SearchRecoveryError ? error.failure : "catalog_read");
+      }
+      return [];
+    }
+  };
+  // SEARCH-company-typos (D-498): only a search that found no company, no job and names no job title is a typo
+  // candidate; the jobs read for that check is reused when nothing is corrected.
+  let typo: Pick<SearchResponse, "correctedQuery" | "suggestions"> = {};
+  let uncorrectedJobs: CatalogJobRow[] | undefined;
+  let typedDiscovery: Awaited<ReturnType<typeof discoverSafely>> | undefined;
+  if (correctTypos && matched.length === 0 && !queryHasJobTitleWords(searchText)) {
+    uncorrectedJobs = await readJobs(searchText);
+    if (uncorrectedJobs.length === 0) {
+      const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
+      // #3328: a real company of exactly the typed name is never corrected into a different listed one.
+      if (forgiven.correctedQuery) {
+        typedDiscovery = await discoverSafely(deps, searchText, clientKey);
+        if (namesDiscoveredCompany(searchText, typedDiscovery.discovered)) forgiven.correctedQuery = undefined;
+        else typedDiscovery = undefined;
+      }
+      if (forgiven.correctedQuery) {
+        matched = forgiven.companies.slice(0, SEARCH_COMPANY_LIMIT);
+        searchText = forgiven.correctedQuery;
+        uncorrectedJobs = undefined;
+        typo = { correctedQuery: forgiven.correctedQuery };
+      } else if (forgiven.suggestions) {
+        typo = { suggestions: forgiven.suggestions };
+      }
+    }
+  }
+  const companies = matched.map(company => companyHit(company, snapshot.presentIds));
+  // A job-title search (D-500) never waits on worldwide company discovery: the title vocabulary already
+  // keeps loose Wikidata hits out of company-name classification, and a live Wikidata/Wikipedia round can
+  // take seconds while the catalog answer is ready (JOBS-search-scale section 4.4: universal search p95
+  // <= 300 ms). Company-name searches keep discovery exactly as before.
+  const titleSearch = queryHasJobTitleWords(searchText);
+  const outcome = titleSearch ? { discovered: [], state: "ok" as const } : typedDiscovery ?? await discoverSafely(deps, searchText, clientKey);
   const discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
-  const jobs = deps.catalogEnabled()
-    ? searchCatalogJobs(await deps.searchJobs(query, SEARCH_JOB_LIMIT * 5), query, SEARCH_JOB_LIMIT).map(row => jobHit(row, snapshot.presentIds))
-    : [];
-  const kind: SearchInputKind = companies.length > 0 || discovered.length > 0 ? "company-name" : "job-title";
+  // D-500 follow-up: a search that names a directory company lists that company's own open jobs first.
+  const own = companiesNamedBy(matched, searchText).map(company => company.id);
+  const rankedJobs = uncorrectedJobs ?? await readJobs(searchText, own);
+  const jobs = rankedJobs.map(row => jobHit(row, snapshot.presentIds, locationDetails));
+  locationResult = locationDetails && effectiveLocation ? {
+    location: effectiveLocation,
+    state: catalogState === "unavailable" ? "unavailable" : rankedJobs.some(row => row.locationMatch === true) ? "matched" : "none",
+  } : undefined;
+  const kind: SearchInputKind = classifyTextSearchKind(searchText, companies.length, discovered);
   return searchResponseSchema.parse({
     kind,
     query,
     companies,
     discovered,
-    ...(COMPANY_DISCOVERY_ENABLED && normalize(query).length >= COMPANY_DISCOVERY_MIN_QUERY ? { discoveryState: outcome.state } : {}),
+    ...(COMPANY_DISCOVERY_ENABLED && !titleSearch && normalize(searchText).length >= COMPANY_DISCOVERY_MIN_QUERY ? { discoveryState: outcome.state } : {}),
     jobLink: null,
     jobs,
     catalogState,
+    ...(locationResult ? { locationResult } : {}),
+    ...typo,
   });
 }
 
@@ -270,21 +577,217 @@ async function loadDirectorySnapshot(): Promise<DirectorySnapshot> {
   return { companies: assembleCompanies(listed, own, new Set<number>()), presentIds: computePresentCompanyIds(own, candidates) };
 }
 
-function parseLocations(value: string): string[] {
+/** MySQL's ICU class for "a letter or digit". Every pattern is a bound parameter, never SQL text. */
+const SQL_ALNUM = "[:alnum:]";
+
+/**
+ * D-500 follow-up: the typed terms as one predicate, reading them the way the ranking does
+ * (shared/jobTitleTerms.ts jobTitleTermPattern): whole words, compounds in any spelling, reviewed synonyms. A term
+ * the title does not say may be a whole word of the company's name. Undefined for a search with no readable term.
+ */
+export function titleTermsSql(query: string, title: SQL, companyName: SQL): SQL | undefined {
+  const patternsOf = (texts: readonly string[], whole: boolean) =>
+    Array.from(new Set(texts.map(text => jobTitleTermPattern(text, SQL_ALNUM, whole)).filter((pattern): pattern is string => pattern !== null)));
+  const plans = buildJobTitleTermPlans(query).map(plan => sql`(${sql.join(plan.map(group => {
+    const inTitle = patternsOf(group.alternatives, false).map(pattern => sql`REGEXP_LIKE(${title}, ${pattern}, 'i')`);
+    const inCompany = patternsOf(group.typed, true).map(pattern => sql`REGEXP_LIKE(${companyName}, ${pattern}, 'i')`);
+    return sql`(${sql.join([...inTitle, ...(inCompany.length > 0 ? [sql`(${sql.join(inCompany, sql` AND `)})`] : [])], sql` OR `)})`;
+  }), sql` AND `)})`);
+  return plans.length > 0 ? sql`(${sql.join(plans, sql` OR `)})` : undefined;
+}
+
+/**
+ * The term predicate is new SQL on the path every search takes. If its statement fails where the plain reading
+ * would not (a database that refuses the pattern), the failure is reported once with a closed reason and the
+ * search answers with the plain reading instead of failing for everyone (D-499). A failure both readings share
+ * (the database is down) still fails, with its own error.
+ */
+export async function withPlainFallback<T>(read: (withPatterns: boolean) => Promise<T>, hasTerms: boolean, report: (error: unknown) => void): Promise<T> {
+  if (!hasTerms) return read(false);
   try {
-    const parsed: unknown = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
-  } catch {
-    return [];
+    return await read(true);
+  } catch (error) {
+    if (isTransientCatalogError(error)) throw error;
+    const result = await read(false);
+    report(error);
+    return result;
   }
 }
 
-/** Candidate rows: verified sources only, listed companies only, open jobs only, bounded before ranking. */
-async function searchCatalogJobRows(query: string, candidateLimit: number): Promise<CatalogJobRow[]> {
+/** The database's own error code (ER_...), read from the error or its cause; never its message, which can hold the search text. */
+export function sqlErrorCode(error: unknown): string {
+  for (const candidate of [error, error instanceof Error ? error.cause : undefined]) {
+    const code = typeof candidate === "object" && candidate !== null && "code" in candidate ? candidate.code : undefined;
+    if (typeof code === "string" && /^[A-Z0-9_]{1,64}$/.test(code)) return code;
+  }
+  return "unknown";
+}
+
+function reportTermsFallback(error: unknown): void {
+  // No SQL, message or search text reaches the log (D-059): a closed reason and the database's error code only.
+  const context = { route: "/api/search", failure: "title_terms", code: sqlErrorCode(error) };
+  console.error("[Search] term patterns failed; answered with the plain reading", context);
+  captureServerError(new Error("Search term patterns failed"), context);
+}
+
+/**
+ * Candidate rows: verified sources only, listed companies only, open jobs only, bounded before ranking.
+ * A row is a candidate when every typed term is in its title or its company's name, when a location holds the
+ * whole phrase, or when it belongs to a company the search names: exactly the rows rankJobTitle keeps, so the
+ * bound is never spent on rows the ranking drops ("pm" no longer fetches every "Development" title).
+ *
+ * Because the read is bounded, it is ordered the way the ranking orders it: a named company's own jobs, then
+ * whole-phrase titles, then titles that say the terms, then place-only matches, newest first. Unordered, the
+ * bound kept whichever company's rows the database happened to hold first, so "software engineer" answered
+ * with one company's jobs.
+ */
+export async function searchCatalogJobRows(query: string, candidateLimit: number, location?: string, ownCompanyIds: readonly number[] = []): Promise<CatalogJobCandidateRow[]> {
   const db = await getDb();
-  if (!db) return [];
+  if (!db) throw new SearchRecoveryError("catalog_read");
+  return withPlainFallback(
+    withPatterns => readCatalogJobRows(db, query, candidateLimit, location, ownCompanyIds, withPatterns),
+    buildTitleFulltext(query).mode === "fulltext" || buildJobTitleTermGroups(query).length > 0, reportTermsFallback);
+}
+
+async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, query: string, candidateLimit: number, location: string | undefined, ownCompanyIds: readonly number[], withPatterns: boolean): Promise<CatalogJobCandidateRow[]> {
   const pattern = likeSearchPattern(query);
-  const rows = await db
+  const own = ownCompanyIds.length > 0 ? inArray(catalogJobs.companyId, [...ownCompanyIds]) : undefined;
+  const eligibilityBase: SQL = sql`${isNull(catalogJobs.closedAt)} AND ${eq(companyJobSources.status, "verified")} AND ${eq(companiesTable.status, "listed")}`;
+  const limit = Math.min(Math.max(candidateLimit, 1), 200);
+  const columns = {
+    id: catalogJobs.id,
+    companyId: catalogJobs.companyId,
+    companySlug: companiesTable.slug,
+    companyName: companiesTable.name,
+    title: catalogJobs.title,
+    locations: catalogJobs.locations,
+    applyUrl: catalogJobs.applyUrl,
+    publishedAt: catalogJobs.publishedAt,
+    level: catalogJobs.level,
+    closedAt: catalogJobs.closedAt,
+    workMode: catalogJobs.workMode,
+  };
+  const rowsFrom = () => db
+    .select(columns)
+    .from(catalogJobs)
+    .innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))
+    .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)));
+  const placeFilterFor = async (match: SQL): Promise<SQL | undefined> => {
+    if (!location) return undefined;
+    const placeValues = await db.selectDistinct({ locations: catalogJobs.locations, workMode: catalogJobs.workMode })
+      .from(catalogJobs).innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))
+      .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
+      .where(and(eligibilityBase, match));
+    const safePlaceValues = placeValues.filter(value => catalogLocationsSchema.safeParse(value.locations).success && typeof value.workMode === "string");
+    return jobPlaceFilter(location, safePlaceValues, { locations: catalogJobs.locations, workMode: catalogJobs.workMode });
+  };
+  const fulltext = withPatterns ? buildTitleFulltext(query) : { mode: "like" as const };
+  if (fulltext.mode === "fulltext") {
+    // JOBS-search-scale (section 4.4): the FULLTEXT index answers the title read; the bounded ranking still
+    // runs in searchCatalogJobs. Short/stopword-only queries keep the LIKE reading below.
+    const match = sql`MATCH(${catalogJobs.title}) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE)`;
+    // Phrase-first candidate order: exact, prefix and contains (the phrase) first; rankJobTitleWithSynonyms
+    // orders the bounded candidates afterwards. Re-evaluating MATCH in ORDER BY cost ~60 ms on 1M rows.
+    const titleOrder = [
+      ...(own ? [sql`(${own}) DESC`] : []),
+      sql`(${catalogJobs.title} = ${query.trim()}) DESC`,
+      sql`(${like(catalogJobs.title, pattern.slice(1))}) DESC`,
+      sql`(${like(catalogJobs.title, pattern)}) DESC`,
+      sql`(${catalogJobs.publishedAt} IS NULL) ASC`,
+      desc(catalogJobs.publishedAt),
+      desc(catalogJobs.id),
+    ];
+    const titleMatch: SQL = own ? (or(own, match) ?? match) : match;
+    // A term the title does not say may be the company's own name: the directory table is small and the
+    // matching company ids read through the existing companyId index. A place holding the whole phrase
+    // (P0-title-search rank 5) counts only when the query names no job-title word.
+    const companyTerms = titleTermsSql(query, sql`NULL`, sql`${companiesTable.name}`);
+    const companyIds = companyTerms ? (await db.select({ id: companiesTable.id }).from(companiesTable)
+      .where(and(eq(companiesTable.status, "listed"), companyTerms)).limit(200)).map(row => row.id) : [];
+    const matches: SQL[] = [titleMatch];
+    if (companyIds.length > 0) matches.push(inArray(catalogJobs.companyId, companyIds));
+    if (!queryHasJobTitleWords(query)) matches.push(like(catalogJobs.locations, pattern));
+    const queryMatch: SQL = matches.length === 1 ? titleMatch : (or(...matches) ?? titleMatch);
+    const placeFilter = await placeFilterFor(queryMatch);
+    return rowsFrom().where(and(...[eligibilityBase, queryMatch, ...(placeFilter ? [placeFilter] : [])])).orderBy(...titleOrder).limit(limit);
+  }
+  const terms = withPatterns ? titleTermsSql(query, sql`${catalogJobs.title}`, sql`${companiesTable.name}`) : undefined;
+  // The plain reading (P0-title-search): the whole phrase, or every word group, anywhere in the title.
+  const termGroups = buildJobTitleTermGroups(query);
+  const collapsedGroups = buildPhraseCollapsedGroups(query);
+  const groupSql = (groups: string[][]) =>
+    and(...groups.map(group => or(...group.map(term => like(catalogJobs.title, likeSearchPattern(term))))));
+  const titleWordsMatch = termGroups.length > 0
+    ? (collapsedGroups ? or(groupSql(termGroups), groupSql(collapsedGroups)) : groupSql(termGroups))
+    : undefined;
+  const queryMatch: SQL = terms
+    ? (or(own, terms, like(catalogJobs.locations, pattern)) ?? like(catalogJobs.locations, pattern))
+    : (or(own, like(catalogJobs.title, pattern), titleWordsMatch, like(catalogJobs.locations, pattern)) ?? like(catalogJobs.locations, pattern));
+  const eligibility = and(eligibilityBase, queryMatch)!;
+  const order = [
+    ...(own ? [sql`(${own}) DESC`] : []),
+    sql`(${catalogJobs.title} = ${query.trim()}) DESC`,
+    sql`(${like(catalogJobs.title, pattern.slice(1))}) DESC`,
+    sql`(${like(catalogJobs.title, pattern)}) DESC`,
+    // A title that says the terms comes before a row that only names the phrase as a place.
+    ...(terms ? [sql`(${terms}) DESC`] : []),
+    sql`(${catalogJobs.publishedAt} IS NULL) ASC`,
+    desc(catalogJobs.publishedAt),
+    desc(catalogJobs.id),
+  ];
+  const placeFilter = await placeFilterFor(queryMatch);
+  return rowsFrom().where(and(...[eligibility, ...(placeFilter ? [placeFilter] : [])])).orderBy(...order).limit(limit);
+}
+
+/** Raw spellings read per link: canonical, without and with a trailing slash, each with and without `www.`. */
+const APPLY_URL_SPELLINGS = 8;
+/** The pasted link and, for an Ashby or Lever job, its posting page or application form (issue #3054). */
+const APPLY_URL_VARIANTS = APPLY_URL_SPELLINGS * 2;
+
+/** Raw apply URL spellings that share one canonical form, so the exact lookup stays an indexed equality read. */
+function applyUrlSpellings(canonicalUrl: string): string[] {
+  const forms = new Set<string>([canonicalUrl]);
+  try {
+    const url = new URL(canonicalUrl);
+    url.hash = "";
+    url.hostname = url.hostname.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
+    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, "");
+    const bare = url.toString();
+    forms.add(bare);
+    const withSlash = url.pathname.length > 1 ? `${url.pathname}/` : url.pathname;
+    if (withSlash !== url.pathname) {
+      const slash = new URL(bare);
+      slash.pathname = withSlash;
+      forms.add(slash.toString());
+    }
+    if (!url.hostname.startsWith("www.")) {
+      for (const path of [url.pathname, withSlash]) {
+        const www = new URL(bare);
+        www.hostname = `www.${url.hostname}`;
+        www.pathname = path;
+        forms.add(www.toString());
+      }
+    }
+  } catch { /* canonicalUrl is already a parsed URL */ }
+  return Array.from(forms).slice(0, APPLY_URL_SPELLINGS);
+}
+
+/**
+ * Every raw spelling of the pasted link and of its Ashby or Lever counterpart. The catalog stores the posting
+ * page, while a row synced before issue #3054 holds the application form until the next hourly sync, and a
+ * seeker may paste either one.
+ */
+function applyUrlQueryForms(canonicalUrl: string): string[] {
+  const counterpart = jobApplyUrlCounterpart(canonicalUrl);
+  const forms = new Set([...applyUrlSpellings(canonicalUrl), ...(counterpart ? applyUrlSpellings(counterpart) : [])]);
+  return Array.from(forms).slice(0, APPLY_URL_VARIANTS);
+}
+
+async function findCatalogJobByApplyUrl(canonicalUrl: string): Promise<CatalogJobRow | undefined> {
+  const db = await getDb();
+  if (!db) throw new SearchRecoveryError("catalog_read");
+  const forms = applyUrlQueryForms(canonicalUrl);
+  const rows = await readCatalogWithRetry(() => db
     .select({
       id: catalogJobs.id,
       companyId: catalogJobs.companyId,
@@ -296,23 +799,72 @@ async function searchCatalogJobRows(query: string, candidateLimit: number): Prom
       publishedAt: catalogJobs.publishedAt,
       level: catalogJobs.level,
       closedAt: catalogJobs.closedAt,
+      workMode: catalogJobs.workMode,
     })
     .from(catalogJobs)
     .innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))
-    .innerJoin(companyJobSources, eq(companyJobSources.id, catalogJobs.sourceId))
+    .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
     .where(and(
-      isNull(catalogJobs.closedAt),
-      eq(companyJobSources.status, "verified"),
-      eq(companiesTable.status, "listed"),
-      or(like(catalogJobs.title, pattern), like(catalogJobs.locations, pattern)),
+      isNull(catalogJobs.closedAt), eq(companyJobSources.status, "verified"), eq(companiesTable.status, "listed"),
+      inArray(catalogJobs.applyUrl, forms),
     ))
-    .limit(Math.min(Math.max(candidateLimit, 1), 200));
-  return rows.map(row => ({
-    ...row,
-    locations: parseLocations(row.locations),
-    publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
-    closedAt: row.closedAt ? row.closedAt.toISOString() : null,
-  }));
+    .orderBy(desc(catalogJobs.publishedAt), desc(catalogJobs.id))
+    .limit(APPLY_URL_VARIANTS));
+  const valid = createCatalogRowValidator().validate(rows);
+  const counterpart = jobApplyUrlCounterpart(canonicalUrl);
+  // The row holding the exact pasted link wins; the same job's other page (posting or form) answers otherwise.
+  return valid.find(row => canonicalJobApplyUrl(row.applyUrl) === canonicalUrl)
+    ?? (counterpart ? valid.find(row => canonicalJobApplyUrl(row.applyUrl) === counterpart) : undefined);
+}
+
+/**
+ * One permitted job page (or a company's own page): robots.txt first, one request through the shared career
+ * reader, then its JobPosting. A forbidden host is refused before any request (JOBS-url-any).
+ */
+async function readJobPostingFromPage(requestedUrl: string): Promise<JobPostingRead | undefined> {
+  try {
+    const parsed = new URL(requestedUrl);
+    if (isForbiddenJobLinkHost(parsed.hostname)) return undefined;
+    const page = await permittedCareerRead(careerIo, requestedUrl, "text");
+    if (!page.ok || !("text" in page)) return undefined;
+    const finalUrl = "finalUrl" in page && typeof page.finalUrl === "string" ? page.finalUrl : requestedUrl;
+    const board = parseCareerPage(page.text, finalUrl, Date.now());
+    if (board.jobs.length === 0) return undefined;
+    const canonical = canonicalJobApplyUrl(requestedUrl);
+    const finalCanonical = canonicalJobApplyUrl(finalUrl);
+    const matched = board.jobs.filter(job => {
+      const apply = canonicalJobApplyUrl(job.applyUrl);
+      return apply !== null && (apply === canonical || apply === finalCanonical);
+    });
+    const job = matched.length === 1 ? matched[0] : board.jobs.length === 1 ? board.jobs[0] : undefined;
+    if (!job) return undefined;
+    const website = board.website ? directEmployerDomainFromTargetUrl(board.website) : undefined;
+    const companyDomain = website ?? directEmployerDomainFromTargetUrl(finalUrl);
+    return {
+      job,
+      ...(board.name ? { companyName: board.name } : {}),
+      ...(companyDomain ? { companyDomain } : {}),
+      canonicalUrl: canonicalJobApplyUrl(job.applyUrl) ?? canonical ?? finalUrl,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Queue the permitted board as a durable candidate for jobs-index admission; no host is read here. */
+async function queueJobBoardForIndex(boardUrl: string): Promise<void> {
+  try {
+    const { boardCandidateFromUrl } = await import("../shared/boardDiscovery");
+    const candidate = boardCandidateFromUrl(boardUrl);
+    if (!candidate) return;
+    const { createBoardDiscoveryStore } = await import("./boardDiscoveryStore");
+    // A seeker's own link is queued now; the monthly discovery harvest and proof keep their own switch.
+    await createBoardDiscoveryStore({ enabled: () => true }).enqueueBatch({
+      source: candidate.source,
+      now: new Date().toISOString(),
+      candidates: [candidate],
+    });
+  } catch { /* queueing is best effort; the search answer never fails on it */ }
 }
 
 /** Production wiring: the same sources the existing directory, discovery, preview and catalog surfaces read. */
@@ -323,10 +875,13 @@ export function createUniversalSearchDeps(resolveEmployerDomainFromTargetUrl: (u
     preview: url => previewJobLink(url, resolveEmployerDomainFromTargetUrl),
     searchJobs: searchCatalogJobRows,
     catalogEnabled: () => JOB_CATALOG_ENABLED,
+    findCatalogJobByUrl: findCatalogJobByApplyUrl,
+    readJobPosting: readJobPostingFromPage,
+    queueJobBoard: queueJobBoardForIndex,
   };
 }
 
 export function createUniversalSearch(resolveEmployerDomainFromTargetUrl: (url: string) => Promise<string | undefined>) {
   const deps = createUniversalSearchDeps(resolveEmployerDomainFromTargetUrl);
-  return (query: string, clientKey?: string) => runUniversalSearch(query, deps, clientKey);
+  return (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean) => runUniversalSearch(query, deps, clientKey, location, locationDetails, correctTypos);
 }

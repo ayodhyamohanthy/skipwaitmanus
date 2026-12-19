@@ -259,7 +259,7 @@ describe("ask expiry", () => {
     expect(result).toMatchObject({ expired: true, status: "closed" });
     expect(tables.wallets).toEqual(before);
     expect(tables.txns).toEqual([]);
-    expect(tables.notes).toEqual([expect.objectContaining({ userId: 7, title: "Your ask expired — slot freed" })]);
+    expect(tables.notes).toEqual([expect.objectContaining({ userId: 7, title: "Your referral request expired — slot freed" })]);
   });
 
   it("withdraws a free ask without touching credits, and still refuses a reserved debit that went missing", async () => {

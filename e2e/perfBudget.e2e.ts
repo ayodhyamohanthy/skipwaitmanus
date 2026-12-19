@@ -1,0 +1,156 @@
+// Actual local production build, fresh phone contexts and real API responses.
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { GOAL_LANDING_H1 } from "../shared/landingContent";
+import type { BrowserContext, Page, Response } from "playwright/test";
+import { test, expect, devSignIn, SEEDED_REFERRER_EMAIL, REFERRER_COMPANY } from "./fixtures";
+import { PHONE, throttleSlow4G } from "../scripts/liveQaNetwork.mjs";
+import { REAL_PAGE_BUDGET_MS, PERF_BUDGET_MODE, buildPerfReport } from "../scripts/perf-budget.mjs";
+import { PERF_ROUTES, newPerfEvidence, perfAccessMatches, perfDataReady, perfDomReady, readPerfIdentity, recordPerfResponse, type PerfRoute } from "./perfBudgetReady";
+
+const phone = { viewport: PHONE, screen: PHONE, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: "block" as const };
+test.use({ ...phone, contextOptions: phone, screenshot: "off", trace: "off", video: "off" });
+
+interface Measurement {
+  id: PerfRoute["id"];
+  audience: PerfRoute["audience"];
+  path: PerfRoute["path"];
+  readiness: PerfRoute["readiness"];
+  status: "measured" | "error" | "setup_failed";
+  realPageMs?: number;
+  responseStatus?: number;
+  finalPath?: PerfRoute["path"];
+  ready: boolean;
+  routeMatched: boolean;
+  authMatched: boolean;
+  identityMatched: boolean;
+  setupComplete: boolean;
+  screenshot?: string;
+}
+const seedSchema = z.object({ accounts: z.record(z.string(), z.string().min(1)) });
+const authPath = "/api/trpc/auth.me?batch=1";
+const observed = new Set(["/api/companies", "/api/company-referrals/mine", "/api/company-referrals/access",
+  "/api/company-referrals/inbox", "/api/referrer/home-bundle", "/api/referrer-preferences"]);
+const anchors: Record<PerfRoute["id"], string> = {
+  home: '[data-testid="goal-mobile-landing"] h1',
+  explore: '[data-testid="goal-directory-summary"], [data-testid="goal-empty-state"] p',
+  requests: 'section[aria-labelledby="requests-next-step"]',
+  "referrer-home": "#referrer-requests-heading",
+  queue: 'section[aria-labelledby="queue-h"] [data-testid="goal-list-row"], [data-testid="goal-empty-state"] p',
+  inbox: '[data-skipwait-screen="inbox"] [data-testid="goal-list-row"], section[aria-labelledby="goal-next-step-heading"] p',
+};
+
+async function prepareIdentity(context: BrowserContext, route: PerfRoute, origin: string): Promise<string | null> {
+  let expectedEmail: string | null = null;
+  if (route.audience === "seeker") expectedEmail = (await devSignIn(context)).email;
+  if (route.audience === "referrer") {
+    const seed = seedSchema.parse(JSON.parse(await readFile(fileURLToPath(new URL(".auth/seed.json", import.meta.url)), "utf8")));
+    const cookie = seed.accounts[SEEDED_REFERRER_EMAIL];
+    if (!cookie) throw new Error("seed_session_missing");
+    await context.addCookies([{ name: "app_session_id", value: cookie, url: origin }]);
+    expectedEmail = SEEDED_REFERRER_EMAIL;
+  }
+  const me = await context.request.get(new URL(authPath, origin).href);
+  if (!me.ok()) throw new Error("auth_preflight_failed");
+  const identity = readPerfIdentity(await me.text());
+  if (identity === undefined || (expectedEmail === null ? identity !== null : identity === null || identity.email !== expectedEmail)) throw new Error("identity_preflight_failed");
+  if (route.audience === "referrer") {
+    const access = await context.request.get(new URL("/api/company-referrals/access", origin).href);
+    if (!access.ok() || !perfAccessMatches(await access.text(), REFERRER_COMPANY)) throw new Error("access_preflight_failed");
+  }
+  return identity === null ? null : String(identity.id);
+}
+
+function exactRoute(page: Page, origin: string, route: PerfRoute): boolean {
+  const url = new URL(page.url());
+  return url.origin === origin && url.pathname === route.path && url.search === "" && url.hash === "";
+}
+
+// Uses the real app's data and DOM. No route fulfillment, cached page or synthetic baseline.
+test("phone Slow 4G real-page performance budget", async ({ newContext, baseURL }, info) => {
+  test.setTimeout(420_000);
+  const directory = info.outputPath("perf-budget");
+  await mkdir(info.outputPath("perf-budget", "screenshots"), { recursive: true });
+  const measurements: Measurement[] = [];
+  for (const route of PERF_ROUTES) {
+    const result: Measurement = { ...route, status: "setup_failed",
+      ready: false, routeMatched: false, authMatched: false, identityMatched: false, setupComplete: false };
+    measurements.push(result);
+    const evidence = newPerfEvidence();
+    let context: BrowserContext | undefined;
+    let page: Page | undefined;
+    let runtimeFailed = false;
+    let observing = false;
+    const pending = new Set<Promise<void>>();
+    try {
+      if (!baseURL) throw new Error("local_base_url_missing");
+      const base = new URL(baseURL);
+      if (base.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(base.hostname)) throw new Error("local_target_required");
+      const origin = base.origin;
+      context = await newContext();
+      // newContext is the shared local fixture; it receives the explicit phone contextOptions above.
+      const expectedId = await prepareIdentity(context, route, origin);
+      page = await context.newPage();
+      const samplePage = page;
+      const cdp = await context.newCDPSession(page);
+      await throttleSlow4G(cdp);
+      await cdp.send("Runtime.evaluate", { expression: "1 + 1", returnByValue: true });
+      result.setupComplete = true;
+      page.on("pageerror", () => { runtimeFailed = true; });
+      page.on("response", (response: Response) => {
+        if (!observing || response.request().method() !== "GET") return;
+        const url = new URL(response.url());
+        if (url.origin !== origin || (!observed.has(url.pathname) && !url.pathname.startsWith("/api/trpc/"))) return;
+        const work = (async () => {
+          try { recordPerfResponse(evidence, { path: url.pathname + url.search, status: response.status(), body: await response.text() }, expectedId, REFERRER_COMPANY); }
+          catch { /* No successful response evidence; the bounded readiness wait will fail. */ }
+        })();
+        pending.add(work);
+        void work.finally(() => pending.delete(work));
+      });
+      observing = true;
+      const navigation = await page.goto(new URL(route.path, origin).href, { waitUntil: "domcontentloaded", timeout: 45_000 });
+      if (navigation) result.responseStatus = navigation.status();
+      if (!navigation?.ok()) throw new Error("navigation_http_error");
+      await expect.poll(async () => {
+        if (runtimeFailed || !exactRoute(samplePage, origin, route)) throw new Error("navigation_or_runtime_failed");
+        if (!perfDataReady(route.id, evidence)) return false;
+        // Scroll is measured. A below-fold DOM marker alone never proves a visible main-content paint.
+        await samplePage.evaluate(selector => document.querySelector(selector)?.scrollIntoView({ block: "center", behavior: "instant" }), anchors[route.id]);
+        return samplePage.evaluate(perfDomReady, { id: route.id, homeHeading: GOAL_LANDING_H1 });
+      }, { timeout: 45_000, intervals: [25, 50, 100], message: `${route.id}: resolved_content_missing` }).toBe(true);
+      // Observe a paint opportunity after all required data and content have resolved.
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      result.ready = await page.evaluate(perfDomReady, { id: route.id, homeHeading: GOAL_LANDING_H1 }) && perfDataReady(route.id, evidence) && !runtimeFailed;
+      result.realPageMs = await page.evaluate(() => performance.now());
+      result.routeMatched = exactRoute(page, origin, route);
+      if (result.routeMatched) result.finalPath = route.path;
+      result.status = result.ready && result.routeMatched ? "measured" : "error";
+    } catch {
+      // Only closed status/boolean failures reach artifacts, never URLs, account data or raw exceptions.
+      result.status = result.setupComplete ? "error" : "setup_failed";
+    } finally {
+      observing = false;
+      await Promise.allSettled([...pending]);
+      result.authMatched = evidence.authMatched;
+      result.identityMatched = evidence.identityMatched;
+      if (page) {
+        // Every attempted route gets the same safe screenshot path, including failed measurements.
+        try {
+          await page.screenshot({ path: info.outputPath("perf-budget", "screenshots", `${route.id}.png`), timeout: 5_000, animations: "disabled" });
+          result.screenshot = `screenshots/${route.id}.png`;
+        } catch { /* Missing capture stays an integrity failure, never a fabricated screenshot. */ }
+      }
+      try { await context?.close(); } catch { result.status = "error"; }
+    }
+  }
+  const sha = process.env.GITHUB_SHA;
+  const sourceSha = sha && /^[a-f0-9]{40}$/.test(sha) ? sha : undefined;
+  const report = buildPerfReport({ requiredRoutes: [...PERF_ROUTES], measurements, mode: PERF_BUDGET_MODE, sourceSha });
+  await writeFile(`${directory}/report.json`, `${JSON.stringify(report, null, 2)}\n`);
+  await writeFile(`${directory}/summary.md`, `${report.markdown}\n`);
+  await info.attach("perf-budget-summary", { path: info.outputPath("perf-budget", "summary.md"), contentType: "text/markdown" });
+  expect(REAL_PAGE_BUDGET_MS, "persisted_real_page_budget_ms").toBe(2500);
+  expect(report.ok, report.markdown).toBe(true);
+});

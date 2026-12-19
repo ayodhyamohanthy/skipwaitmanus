@@ -1,0 +1,146 @@
+// B10 AUDIT-status-page (D-443, D-520): public /status readable without JavaScript,
+// fed by the existing watchdog probe definitions. No new paid service, no internal
+// hostnames and no provider or error text in the page. A check with no recent answer
+// is rendered as unknown, never up.
+import { breadcrumbJsonLd, canonicalUrl, publicRoute } from "../shared/publicRoutes";
+import { PROBES, STATUS_REPO, evaluateProbe, probeRequestHeaders, type Fetched, type ProbeName, type ProbeOutcome } from "../watchdog/src/core";
+
+export type StatusState = "up" | "degraded" | "down" | "unknown";
+export type StatusService = { readonly name: string; readonly state: StatusState; readonly lastCheckedAt: string | null };
+export type StatusIncident = { readonly services: readonly string[]; readonly startedAt: string; readonly endedAt: string | null };
+export type PublicStatus = { readonly checkedAt: string; readonly services: readonly StatusService[]; readonly incidents: readonly StatusIncident[] };
+
+/** The five public services B10 names, each read from the existing watchdog probes. */
+export const STATUS_SERVICES: ReadonlyArray<{ readonly name: string; readonly probes: readonly ProbeName[] }> = [
+  { name: "Search", probes: ["ready", "home"] },
+  { name: "Sign-in", probes: ["signin-google"] },
+  { name: "Requests", probes: ["jobs"] },
+  { name: "Email codes", probes: ["otp-send", "email-code-send"] },
+  { name: "Payments", probes: ["catalog", "latency"] },
+];
+const SERVICE_BY_PROBE: Record<ProbeName, string> = {
+  home: "Search", ready: "Search", latency: "Payments", jobs: "Requests", catalog: "Payments",
+  "signin-google": "Sign-in", "otp-send": "Email codes", "email-code-send": "Email codes",
+};
+export const STATUS_HISTORY_DAYS = 30;
+const DAY_MS = 86_400_000;
+const INCIDENT_PREFIX = "SkipWait DOWN:";
+const githubIssues = () => `https://api.github.com/repos/${STATUS_REPO}/issues?state=all&labels=incident&per_page=100`;
+
+type Env = { API?: Fetcher; API_ORIGIN?: string; ASSETS?: Fetcher };
+type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
+
+function parseMode(raw: string | null | undefined, nowMs: number): { mode: "recent" | "stale" | "none"; at: number | null } {
+  if (!raw) return { mode: "none", at: null };
+  try {
+    const value = JSON.parse(raw) as { at?: unknown };
+    const at = typeof value.at === "number" && Number.isFinite(value.at) ? value.at : null;
+    if (at === null) return { mode: "none", at: null };
+    // Watchdog checks every five minutes; an answer older than 15 minutes is stale.
+    return { mode: nowMs - at <= 15 * 60_000 ? "recent" : "stale", at };
+  } catch {
+    return { mode: "none", at: null };
+  }
+}
+
+/** Pure projection of watchdog probes into the public five-service view. */
+export function statusFromOutcomes(outcomes: readonly ProbeOutcome[], at: string, nowMs?: number, storedAt?: number | null): StatusService[] {
+  const isRecent = storedAt === undefined || storedAt === null || nowMs === undefined || nowMs - storedAt <= 15 * 60_000;
+  return STATUS_SERVICES.map(service => {
+    const reads = service.probes.map(name => outcomes.find(outcome => outcome.name === name)).filter((outcome): outcome is ProbeOutcome => Boolean(outcome));
+    const answered = reads.filter(outcome => outcome.status !== "timeout" && outcome.status !== "network");
+    if (reads.length === 0 || answered.length === 0 || !isRecent) return { name: service.name, state: "unknown", lastCheckedAt: null };
+    const passes = reads.filter(outcome => outcome.pass).length;
+    const state: StatusState = passes === reads.length ? "up" : passes > 0 ? "degraded" : "down";
+    return { name: service.name, state, lastCheckedAt: at };
+  });
+}
+
+export async function readProbeStatus(fetcher: Fetcher | undefined, origin: string, nowMs: number): Promise<ProbeOutcome[]> {
+  const base = origin.replace(/\/$/, "");
+  return Promise.all(PROBES.map(async spec => {
+    let fetched: Fetched;
+    try {
+      const url = new URL(spec.path, base).toString();
+      const init: RequestInit = {
+        method: spec.method, redirect: spec.redirect,
+        headers: probeRequestHeaders(spec, base),
+        ...(spec.body ? { body: spec.body } : {}), signal: AbortSignal.timeout(10_000),
+      };
+      // The API Worker answers only /api/*, the sitemaps and the company SEO paths; the home
+      // probe must read the public HTML from the Pages origin instead (D-717).
+      const api = spec.path.startsWith("/api/") ? fetcher : undefined;
+      const response = await (api ? api.fetch(url, init) : fetch(url, init));
+      const body = (await response.text()).slice(0, 200_000);
+      fetched = { kind: "response", status: response.status, contentType: response.headers.get("content-type") ?? "", location: response.headers.get("location"), body };
+    } catch (error) {
+      const name = error instanceof Error ? error.name : "";
+      fetched = { kind: "error", error: name === "TimeoutError" || name === "AbortError" ? "timeout" : "network" };
+    }
+    return evaluateProbe(spec, fetched, base);
+  }));
+}
+
+export function renderStatusHtml(status: PublicStatus, nowMs: number): string {
+  const esc = (value: string) => value.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[char] ?? char);
+  const stamp = (iso: string | null) => iso === null ? "No recent answer" : `${iso.slice(0, 16).replace("T", " ")} UTC`;
+  const rows = status.services.map(service => `<tr><th scope="row">${esc(service.name)}</th><td data-state="${service.state}">${esc(service.state)}</td><td>${esc(stamp(service.lastCheckedAt))}</td></tr>`).join("");
+  const incidents = status.incidents.length === 0
+    ? "<p>No incidents were recorded in the last 30 days.</p>"
+    : `<ul>${status.incidents.map(incident => `<li>${esc(incident.services.join(", "))} — ${esc(incident.startedAt.slice(0, 16).replace("T", " "))} UTC to ${incident.endedAt ? `${esc(incident.endedAt.slice(0, 16).replace("T", " "))} UTC` : "ongoing"}</li>`).join("")}</ul>`;
+  // QUALITY-public-agent-read (D-528, D-443): the page's title, description,
+  // canonical and WebPage/breadcrumb JSON-LD all come from @shared/publicRoutes,
+  // so they match the /status entry the prerender and sitemap declare.
+  const route = publicRoute("/status");
+  const title = route?.seoTitle ?? `${route?.title ?? "Service status"} — skipwait.me`;
+  const description = route?.description ?? "Current skipwait.me service status: search, sign-in, requests, email codes and payments, checked every five minutes.";
+  const canonical = canonicalUrl("/status");
+  const webpage = {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": `${canonical}#webpage`,
+    url: canonical,
+    name: route?.title ?? "Service status",
+    description,
+    isPartOf: { "@id": "https://skipwait.me/#website" },
+    inLanguage: route?.lang ?? "en",
+  };
+  const breadcrumb = breadcrumbJsonLd("/status");
+  const jsonLd = `<script type="application/ld+json">${JSON.stringify(breadcrumb ? [webpage, breadcrumb] : [webpage])}</script>`;
+  return `<!doctype html><html lang="${esc(route?.lang ?? "en")}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(canonical)}" />${jsonLd}</head><body><main data-skipwait-snapshot="status"><nav aria-label="Breadcrumb"><a href="/">Home</a> / <span>Service status</span></nav><p>skipwait.me</p><h1>Service status</h1><p>The current health of skipwait.me, checked every five minutes from outside the site. When a check has no recent answer, its state is <strong>unknown</strong> — never shown as up.</p><table><caption>Current service states</caption><thead><tr><th scope="col">Service</th><th scope="col">State</th><th scope="col">Last checked</th></tr></thead><tbody>${rows}</tbody></table><section aria-labelledby="incidents"><h2 id="incidents">Incidents — last 30 days</h2>${incidents}</section><footer><p>This page is plain HTML and updates from the same external probes that alert the administrator. It shows no internal hostname or error text. Checked ${esc(status.checkedAt.slice(0, 16).replace("T", " "))} UTC.</p><p><a href="/status">Status</a> · <a href="/llms.txt">llms.txt</a> · <a href="/sitemap.xml">Sitemap</a> · <a href="/support">Support</a></p></footer></main></body></html>`;
+}
+
+/** Incidents come from the watchdog's existing public incident issues, limited to 30 days. */
+export async function readIncidents(nowMs: number): Promise<StatusIncident[]> {
+  try {
+    const response = await fetch(githubIssues(), { headers: { Accept: "application/vnd.github+json", "User-Agent": "skipwait-status" }, signal: AbortSignal.timeout(4_000) });
+    if (!response.ok) return [];
+    const items = await response.json() as Array<{ title?: unknown; created_at?: unknown; closed_at?: unknown }>;
+    const since = nowMs - STATUS_HISTORY_DAYS * DAY_MS;
+    return items.flatMap(item => {
+      if (typeof item.title !== "string" || !item.title.startsWith(INCIDENT_PREFIX) || typeof item.created_at !== "string") return [];
+      const started = Date.parse(item.created_at);
+      const ended = typeof item.closed_at === "string" ? Date.parse(item.closed_at) : null;
+      if (!Number.isFinite(started) || started < since) return [];
+      const names = item.title.slice(INCIDENT_PREFIX.length).split("(")[0]!.split(",").map(name => name.trim()).filter((name): name is ProbeName => PROBES.some(probe => probe.name === name));
+      const services = Array.from(new Set(names.map(name => SERVICE_BY_PROBE[name])));
+      return [{ services: services.length ? services : ["Search"], startedAt: new Date(started).toISOString(), endedAt: ended !== null && Number.isFinite(ended) ? new Date(ended).toISOString() : null }];
+    }).slice(0, 50);
+  } catch {
+    return [];
+  }
+}
+
+export const onRequest: PagesFunction<Env> = async context => {
+  if (context.request.method !== "GET") return context.next();
+  const nowMs = Date.now();
+  const mode = parseMode(context.request.headers.get("x-skipwait-checked-at"), nowMs);
+  const origin = context.env.API_ORIGIN || "https://skipwait.me";
+  const [outcomes, incidents] = await Promise.all([readProbeStatus(context.env.API, origin, nowMs), readIncidents(nowMs)]);
+  const checkedAt = new Date(nowMs).toISOString();
+  const status: PublicStatus = { checkedAt, services: statusFromOutcomes(outcomes, checkedAt, nowMs, mode.at), incidents };
+  return new Response(renderStatusHtml(status, nowMs), {
+    status: 200,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=60", "x-skipwait-snapshot": "status" },
+  });
+};

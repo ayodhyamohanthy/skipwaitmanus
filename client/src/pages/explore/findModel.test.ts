@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCompany } from "@shared/companies";
 import { TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
-import { companyMatches, directorySummary, filterCompanies, linkHint, roleTitleFromUrl } from "./findModel";
+import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, linkHint, roleTitleFromUrl, visibleDirectoryChunk } from "./findModel";
 
 const company = (name: string, over: Partial<Pick<PublicCompany, "openToReferrals" | "functions" | "domains" | "industry">> = {}): PublicCompany => ({
   slug: name.toLowerCase().replace(/\s+/g, "-"),
@@ -44,6 +44,16 @@ describe("find-a-referral directory", () => {
     expect(directorySummary([alpha, beta, gamma])).toEqual({ total: 3 });
     expect(directorySummary([])).toEqual({ total: 0 });
   });
+
+  it("chunks the directory 24 rows at a time without changing order", () => {
+    const listed = Array.from({ length: 60 }, (_, index) => company(`Company ${String(index + 1).padStart(2, "0")}`));
+    expect(DIRECTORY_CHUNK_SIZE).toBe(24);
+    expect(visibleDirectoryChunk(listed, DIRECTORY_CHUNK_SIZE).map(item => item.name)).toEqual(listed.slice(0, 24).map(item => item.name));
+    expect(visibleDirectoryChunk(listed, DIRECTORY_CHUNK_SIZE * 2)).toHaveLength(48);
+    expect(visibleDirectoryChunk(listed, 200)).toEqual(listed);
+    expect(visibleDirectoryChunk([alpha, beta, gamma], DIRECTORY_CHUNK_SIZE)).toEqual([alpha, beta, gamma]);
+    expect(visibleDirectoryChunk([], DIRECTORY_CHUNK_SIZE)).toEqual([]);
+  });
 });
 
 describe("job-link hint", () => {
@@ -63,8 +73,22 @@ describe("job-link hint", () => {
     expect(linkHint("https://other.com/jobs/1", acme, false)).toEqual({ tone: "error", text: "This link isn’t from Acme. Paste a job link from Acme’s own careers page." });
   });
 
-  it("accepts a hosted job board but says the employer is confirmed at send", () => {
-    expect(linkHint("https://www.linkedin.com/jobs/view/1", acme, false)).toEqual({ tone: "muted", text: "We’ll confirm it’s a Acme role when you send." });
+  it("asks for the employer instead of promising a sendable match when none is selected", () => {
+    expect(linkHint("https://jobs.ashbyhq.com/openai/1", null, false)).toEqual({
+      tone: "muted",
+      text: "Select the company listed on the job. The link must match it before you can send.",
+    });
+  });
+
+  it.each([
+    ["OpenAI", "an OpenAI"],
+    ["Meta", "a Meta"],
+  ])("says a hosted link must be checked as %s before sending", (name, describedCompany) => {
+    const selected = company(name, { domains: [`${name.toLowerCase()}.com`] });
+    expect(linkHint("https://jobs.ashbyhq.com/board/1", selected, false)).toEqual({
+      tone: "muted",
+      text: `We’ll check whether this job link belongs to ${describedCompany} role before creating your request.`,
+    });
   });
 
   it("uses the plural possessive for a name that ends in s", () => {
@@ -86,5 +110,12 @@ describe("role title from the job link", () => {
     expect(roleTitleFromUrl("https://www.linkedin.com/jobs/view/4446365088")).toBeNull();
     expect(roleTitleFromUrl("not a url")).toBeNull();
     expect(roleTitleFromUrl("")).toBeNull();
+  });
+
+  it("treats Ashby and Lever UUIDs and opaque long hex ids as job ids, never role titles", () => {
+    expect(roleTitleFromUrl("https://jobs.ashbyhq.com/aiprise/4994f7fc-b974-420f-9823-32d6c493f5c2")).toBeNull();
+    expect(roleTitleFromUrl("https://jobs.lever.co/mindtickle/af7eca69-e4cf-4eda-a17e-430d44af5be0")).toBeNull();
+    expect(roleTitleFromUrl("https://jobs.ashbyhq.com/openai/9a625bed-2432-43c2-a31e-05e862633819")).toBeNull();
+    expect(roleTitleFromUrl("https://acme.com/jobs/9a625bed243243c2a31e05e862633819")).toBeNull();
   });
 });

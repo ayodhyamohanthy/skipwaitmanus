@@ -1,0 +1,560 @@
+{
+  "phase": "after",
+  "synthetic": true,
+  "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+  "preflightMain": "7ea5c5b89",
+  "priorClaimOnly": "4bebc915a",
+  "protectedRefusal": {
+    "status": 403,
+    "error": "Confirm your work email with a code to continue.",
+    "code": "work_email_code_required"
+  },
+  "evidence": [
+    {
+      "scenario": "seeker",
+      "width": 1280,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-seeker-1280-checking.png",
+        "after-seeker-1280.png",
+        "after-seeker-1280-offline.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 1280,
+      "document": 1280,
+      "ownVisible": true,
+      "keyboard": true,
+      "loadedRowsSurviveOffline": true
+    },
+    {
+      "scenario": "verified",
+      "width": 1280,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        },
+        {
+          "event": "protected-request",
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "beforeAccess": false
+        }
+      ],
+      "protectedCalls": [
+        {
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "method": "GET",
+          "beforeAccess": false,
+          "status": 200
+        }
+      ],
+      "files": [
+        "after-verified-1280-checking.png",
+        "after-verified-1280.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 1280,
+      "document": 1280,
+      "ownVisible": true,
+      "keyboard": true
+    },
+    {
+      "scenario": "code-required",
+      "width": 1280,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-code-required-1280-checking.png",
+        "after-code-required-1280.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 1280,
+      "document": 1280,
+      "ownVisible": true,
+      "keyboard": true
+    },
+    {
+      "scenario": "access-error",
+      "width": 1280,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 503
+        },
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 503
+        },
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-access-error-1280-checking.png",
+        "after-access-error-1280-error.png",
+        "after-access-error-1280.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 1280,
+      "document": 1280,
+      "ownVisible": true,
+      "keyboard": true
+    },
+    {
+      "scenario": "empty",
+      "width": 1280,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-empty-1280.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "ownVisible": false,
+      "keyboard": false
+    },
+    {
+      "scenario": "mine-error",
+      "width": 1280,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-mine-error-1280-error.png",
+        "after-mine-error-1280.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "viewport": 1280,
+      "document": 1280,
+      "ownVisible": true,
+      "keyboard": true
+    },
+    {
+      "scenario": "seeker",
+      "width": 390,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-seeker-390-checking.png",
+        "after-seeker-390.png",
+        "after-seeker-390-offline.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 390,
+      "document": 390,
+      "ownVisible": true,
+      "keyboard": true,
+      "loadedRowsSurviveOffline": true
+    },
+    {
+      "scenario": "verified",
+      "width": 390,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        },
+        {
+          "event": "protected-request",
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "beforeAccess": false
+        }
+      ],
+      "protectedCalls": [
+        {
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "method": "GET",
+          "beforeAccess": false,
+          "status": 200
+        }
+      ],
+      "files": [
+        "after-verified-390-checking.png",
+        "after-verified-390.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 390,
+      "document": 390,
+      "ownVisible": true,
+      "keyboard": true
+    },
+    {
+      "scenario": "code-required",
+      "width": 390,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-code-required-390-checking.png",
+        "after-code-required-390.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 390,
+      "document": 390,
+      "ownVisible": true,
+      "keyboard": true
+    },
+    {
+      "scenario": "access-error",
+      "width": 390,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 503
+        },
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 503
+        },
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-access-error-390-checking.png",
+        "after-access-error-390-error.png",
+        "after-access-error-390.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 390,
+      "document": 390,
+      "ownVisible": true,
+      "keyboard": true
+    },
+    {
+      "scenario": "empty",
+      "width": 390,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-empty-390.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "viewport": 390,
+      "document": 390,
+      "ownVisible": false,
+      "keyboard": false
+    },
+    {
+      "scenario": "mine-error",
+      "width": 390,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-mine-error-390-error.png",
+        "after-mine-error-390.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "viewport": 390,
+      "document": 390,
+      "ownVisible": true,
+      "keyboard": true
+    },
+    {
+      "scenario": "seeker",
+      "width": 320,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-seeker-320-checking.png",
+        "after-seeker-320.png",
+        "after-seeker-320-offline.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 320,
+      "document": 320,
+      "ownVisible": true,
+      "keyboard": true,
+      "loadedRowsSurviveOffline": true
+    },
+    {
+      "scenario": "verified",
+      "width": 320,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        },
+        {
+          "event": "protected-request",
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "beforeAccess": false
+        }
+      ],
+      "protectedCalls": [
+        {
+          "path": "/api/referrer/home-bundle?parts=inbox",
+          "method": "GET",
+          "beforeAccess": false,
+          "status": 200
+        }
+      ],
+      "files": [
+        "after-verified-320-checking.png",
+        "after-verified-320.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 320,
+      "document": 320,
+      "ownVisible": true,
+      "keyboard": true
+    },
+    {
+      "scenario": "code-required",
+      "width": 320,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-code-required-320-checking.png",
+        "after-code-required-320.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 320,
+      "document": 320,
+      "ownVisible": true,
+      "keyboard": true
+    },
+    {
+      "scenario": "access-error",
+      "width": 320,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 503
+        },
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 503
+        },
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-access-error-320-checking.png",
+        "after-access-error-320-error.png",
+        "after-access-error-320.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "ownVisibleWhileChecking": true,
+      "viewport": 320,
+      "document": 320,
+      "ownVisible": true,
+      "keyboard": true
+    },
+    {
+      "scenario": "empty",
+      "width": 320,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-empty-320.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "viewport": 320,
+      "document": 320,
+      "ownVisible": false,
+      "keyboard": false
+    },
+    {
+      "scenario": "mine-error",
+      "width": 320,
+      "sourceHead": "77daa891cb5c6366e0b2fd70aa1f7b29dd5a33dd",
+      "events": [
+        {
+          "event": "access-request"
+        },
+        {
+          "event": "access-response",
+          "status": 200
+        }
+      ],
+      "protectedCalls": [],
+      "files": [
+        "after-mine-error-320-error.png",
+        "after-mine-error-320.png"
+      ],
+      "pageErrors": [],
+      "passed": true,
+      "viewport": 320,
+      "document": 320,
+      "ownVisible": true,
+      "keyboard": true
+    }
+  ]
+}

@@ -35,6 +35,7 @@ function stubServer(options: { agents?: unknown[]; firstRead?: "fail" | "not-ena
   let reads = 0;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "POST") return response({ key: "fixture-key-not-real" });
+    if (url.endsWith("/agents/access")) return response({ available: true });
     reads += 1;
     if (options.firstRead === "fail" && reads === 1) return response({ error: "Server error" }, 500);
     if (options.firstRead === "not-enabled") return response({ error: "Not found" }, 404);
@@ -92,9 +93,11 @@ describe("goal /agents", () => {
     }
     expect(screen.getByLabelText("Look up companies and prices")).toBeTruthy();
     expect(screen.getByLabelText("Draft referrals (never sends)")).toBeTruthy();
-    // SKIPPY-6 (D-290 (1)): the send permission is a request, never a send.
-    expect(screen.getByLabelText("Ask me to approve a send (never sends on its own)")).toBeTruthy();
-    expect(container.textContent).toContain("it never sends on its own and never buys referrals or plans.");
+    // D-711: the send permission can ask for approval, or auto-send within the grant's limits once turned on.
+    expect(screen.getByLabelText("Ask me to approve a send, or send within the grant's limits when I turn on auto-send")).toBeTruthy();
+    expect(container.textContent).toContain("it can ask you to approve a send, or send within the grant's limits when you turn on auto-send.");
+    expect(container.textContent).not.toContain("never sends on its own");
+    expect(container.textContent).toContain("It never buys referrals or plans.");
     expect(screen.getByRole("button", { name: "Pause all agents" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Revoke" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Activity" })).toBeTruthy();
@@ -122,6 +125,7 @@ describe("goal /agents", () => {
   it("shows the audit trail for one agent and failed activity stays recoverable", async () => {
     let detailFails = true;
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/agents/access")) return response({ available: true });
       if (url.includes("/drafts")) return detailFails ? response({ error: "Server error" }, 500) : response({ drafts: [{ id: 3, companySlug: "fictional", targetRoleUrl: "https://jobs.fictional.invalid/role", note: "Fictional draft", jobLevel: 1, creditCost: 1, status: "draft", createdAt: new Date().toISOString() }] });
       if (url.includes("/events")) return response({ events: [{ id: 5, agentName: "Fictional draft helper", action: "agent.draft", outcome: "success", detail: null, createdAt: new Date().toISOString() }] });
       return response({ agents: [agent], paused: false });
@@ -160,7 +164,8 @@ describe("goal /agents", () => {
     render(<SeekerAgents />);
     fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
     expect(authState.openSignIn).toHaveBeenCalled();
-    expect(screen.getByText("Sign in to let your agent prepare referrals. It cannot send or buy referrals.")).toBeTruthy();
+    expect(screen.getByText("Sign in to let your agent prepare referrals. With the send permission it can ask you to approve a send, or send within the grant's limits when you turn on auto-send. It never buys referrals or plans.")).toBeTruthy();
+    expect(screen.queryByText(/cannot send or buy referrals/)).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

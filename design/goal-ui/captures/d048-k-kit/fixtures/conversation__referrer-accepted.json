@@ -1,0 +1,84 @@
+{
+  "signedIn": {
+    "id": 9,
+    "name": "Priya N.",
+    "email": "priya@example.com",
+    "role": "user"
+  },
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/company-referrals/mine",
+      "status": 200,
+      "body": {
+        "requests": [],
+        "expiredRequestIds": []
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/company-referrals/601/preview",
+      "status": 404,
+      "body": {
+        "error": "claimed"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/company-referrals/601",
+      "status": 200,
+      "body": {
+        "request": {
+          "id": 601,
+          "title": "Product Designer",
+          "targetRoleUrl": "https://careers.example.com/jobs/product-designer",
+          "companyDomain": "example.com",
+          "companyName": "Example Co",
+          "companyInitials": "E",
+          "jobFunction": "Design",
+          "candidateName": "Asha R.",
+          "candidateMessage": "I've led two end-to-end redesigns for enterprise workflow products.",
+          "status": "approved",
+          "referrerId": 9,
+          "attachments": [],
+          "referredDueAt": "2026-10-13T12:00:00.000Z",
+          "extensionUsed": false
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/company-referrals/access",
+      "status": 200,
+      "body": {
+        "verifiedCompanyAccess": true,
+        "domain": "example.com",
+        "companyName": "Example Co",
+        "companyInitials": "E"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/company-referrals/601/conversation",
+      "status": 200,
+      "body": {
+        "messages": [],
+        "canMessage": true
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications",
+      "status": 200,
+      "body": {
+        "notifications": [],
+        "unreadCount": 0
+      }
+    }
+  ],
+  "actions": [
+    {
+      "waitFor": "text=Submit through your company."
+    }
+  ]
+}

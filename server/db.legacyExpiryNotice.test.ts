@@ -1,4 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import type { Row } from "./inMemoryDrizzle.testkit";
 import { expireStalePendingReferralRequest, withdrawCompanyReferralRequest } from "./db";
 import { LINK_OWNER, NOW, PERSONAL_LINK_LEAD, REQUEST_ID, SEEKER, SPEND_ID, askById, askRow, daysAgo, legacyDebitRow, noticesFor, releaseLogs, reversalsOf, seedHeldAsks, spendRow, store, walletOf, walletRow } from "./heldAsk.testkit";
@@ -26,8 +32,8 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); });
 
 const UNCLAIMED_LEAD = "No verified employee claimed it within 7 days.";
-const ENDED = "The credit came from a bucket that has since ended, so it could not be returned; send a fresh ask anytime.";
-const FULL = "Your monthly credits are already full, so this one could not be added back; send a fresh ask anytime.";
+const ENDED = "The charge came from an allowance that has since ended, so it could not be refunded; you can send a new referral request anytime.";
+const FULL = "Your monthly allowance is already full, so this charge could not be added back; you can send a new referral request anytime.";
 const stale = (over: Row = {}): Row => askRow({ createdAt: daysAgo(8), updatedAt: daysAgo(8), ...over });
 const expire = () => expireStalePendingReferralRequest(SEEKER, REQUEST_ID, NOW);
 const audit = () => releaseLogs().map(row => JSON.parse(String(row.metadata)));
@@ -41,7 +47,7 @@ describe("expiring an ask whose legacy reserved credit cannot come back", () => 
     expect(askById()).toMatchObject({ status: "closed", referrerId: null });
     expect(reversalsOf()).toEqual([expect.objectContaining({ kind: "expiry_refund", tokenCount: 0, referenceId: "501" })]);
     expect(walletOf()).toMatchObject({ balance: 0, monthlyCreditsRemaining: 2 });
-    expect(notice()).toEqual([{ title: "Your ask expired", body: `${PERSONAL_LINK_LEAD} ${ENDED}` }]);
+    expect(notice()).toEqual([{ title: "Your referral request expired", body: `${PERSONAL_LINK_LEAD} ${ENDED}` }]);
     expect(audit()).toEqual([{ reason: "expired", creditReturned: false, referrerId: LINK_OWNER }]);
   });
 
@@ -50,7 +56,7 @@ describe("expiring an ask whose legacy reserved credit cannot come back", () => 
     expect(await expire()).toMatchObject({ expired: true, status: "closed" });
     expect(reversalsOf()).toEqual([expect.objectContaining({ kind: "expiry_refund", tokenCount: 0, referenceId: "501" })]);
     expect(walletOf()).toMatchObject({ balance: 0, monthlyCreditsRemaining: 3 });
-    expect(notice()).toEqual([{ title: "Your ask expired", body: `${PERSONAL_LINK_LEAD} ${FULL}` }]);
+    expect(notice()).toEqual([{ title: "Your referral request expired", body: `${PERSONAL_LINK_LEAD} ${FULL}` }]);
     expect(audit()).toEqual([{ reason: "expired", creditReturned: false, referrerId: LINK_OWNER }]);
   });
 
@@ -58,7 +64,7 @@ describe("expiring an ask whose legacy reserved credit cannot come back", () => 
     seedHeldAsks({ asks: [stale({ referrerId: null })], spends: [legacyDebitRow({ sourceCycleKey: "2026-09" })] });
     expect(await expire()).toMatchObject({ expired: true, status: "closed" });
     expect(reversalsOf()).toEqual([expect.objectContaining({ kind: "expiry_refund", tokenCount: 0 })]);
-    expect(notice()).toEqual([{ title: "Your ask expired", body: `${UNCLAIMED_LEAD} ${ENDED}` }]);
+    expect(notice()).toEqual([{ title: "Your referral request expired", body: `${UNCLAIMED_LEAD} ${ENDED}` }]);
     expect(audit()).toEqual([]);
   });
 
@@ -68,7 +74,7 @@ describe("expiring an ask whose legacy reserved credit cannot come back", () => 
     expect(await expire()).toMatchObject({ expired: true, status: "closed" });
     expect(reversalsOf()).toEqual([expect.objectContaining({ id: 62 })]);
     expect(walletOf()?.monthlyCreditsRemaining).toBe(2);
-    expect(notice()).toEqual([{ title: "Your ask expired — slot freed", body: `${PERSONAL_LINK_LEAD} Its open slot is free again; send a fresh ask anytime.` }]);
+    expect(notice()).toEqual([{ title: "Your referral request expired — slot freed", body: `${PERSONAL_LINK_LEAD} Its open slot is free again; you can send a new referral request anytime.` }]);
     expect(audit()).toEqual([{ reason: "expired", creditReturned: false, referrerId: LINK_OWNER }]);
   });
 
@@ -80,7 +86,7 @@ describe("expiring an ask whose legacy reserved credit cannot come back", () => 
     expect(await expire()).toMatchObject({ expired: true, status: "closed" });
     expect(reversalsOf()).toEqual([expect.objectContaining({ kind: "expiry_refund", tokenCount: 1 })]);
     expect(walletOf()).toMatchObject(wallet);
-    expect(notice()).toEqual([{ title: "Your ask expired — credit returned", body: `${PERSONAL_LINK_LEAD} Your reserved credit is back on your balance; send a fresh ask anytime.` }]);
+    expect(notice()).toEqual([{ title: "Your referral request expired — charge refunded", body: `${PERSONAL_LINK_LEAD} The reserved charge was refunded to your balance; you can send a new referral request anytime.` }]);
     expect(audit()).toEqual([{ reason: "expired", creditReturned: true, referrerId: LINK_OWNER }]);
   });
 

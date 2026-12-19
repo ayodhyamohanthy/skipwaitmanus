@@ -3,13 +3,16 @@ import { useRoute } from "wouter";
 import { useAuth, useUser } from "@/_core/auth";
 import { ConversationSignInGate, SeekerConversation } from "./conversation/SeekerConversation";
 import { ReferrerConversation } from "./conversation/ReferrerConversation";
+import { useLiveMessages } from "./conversation/useLiveMessages";
 import { ShareWinCard } from "@/components/thread/ShareWinCard";
 import { canMessage, companyName, isAccepted } from "@/components/thread/threadModel";
 import { usePersistFn } from "@/hooks/usePersistFn";
-import { decideReview, confirmReferredBySeeker, extendReferredDeadline, loadConversation, loadThread, recordProgress, sendConversationMessage, stepBackFromReferral, withdrawThreadRequest, type ThreadMessage, type ThreadRequest, type ThreadRole } from "@/lib/threadApi";
+import { acceptReview, decideReview, confirmReferredBySeeker, extendReferredDeadline, loadConversation, loadThread, recordProgress, sendConversationMessage, stepBackFromReferral, withdrawThreadRequest, type ThreadMessage, type ThreadRequest, type ThreadRole } from "@/lib/threadApi";
 import { trpc } from "@/lib/trpc";
 
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
+/** Sent messages never change, so the same ids in the same order is the same list. */
+const sameMessages = (current: readonly ThreadMessage[], next: readonly ThreadMessage[]) => current.length === next.length && current.every((message, index) => message.id === next[index]?.id);
 
 export default function ReferralConversation(_props: { framed?: boolean } = {}) {
   const [, params] = useRoute("/conversation/:requestId");
@@ -27,10 +30,16 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [passed, setPassed] = useState(false);
+  // #2078: a step back ends this referrer's access, so the page closes in place instead of reloading a refused request.
+  const [steppedBack, setSteppedBack] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [messageError, setMessageError] = useState("");
   const sendingRef = useRef(false);
+  // FIRSTVISIT-chat-live: bumped around every send, so a refresh that was in flight across it is dropped.
+  const sendGeneration = useRef(0);
+  // True while the alert on screen is "could not load these messages": a later successful refresh clears only that.
+  const messagesLoadFailed = useRef(false);
 
   trpc.profile.mine.useQuery(undefined, { enabled: Boolean(isSignedIn) && role === "seeker", retry: false, staleTime: 60_000 });
   // The signed-in account, the same auth.me the auth layer already holds: the
@@ -53,26 +62,45 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
       try {
         const conversation = await loadConversation(requestId, fetchToken);
         setMessages(conversation.messages); setReferenceId(conversation.referenceId);
+        messagesLoadFailed.current = false;
         setMessageError("");
-      } catch (reason) { setMessageError(errorText(reason, "We could not load these private messages")); }
+      } catch (reason) { messagesLoadFailed.current = true; setMessageError(errorText(reason, "We could not load these private messages")); }
     } catch (reason) { setError(errorText(reason, "We could not open this private thread")); }
     finally { setLoading(false); }
   }, [fetchToken, isSignedIn, requestId, validId]);
 
   useEffect(() => { void reload(); }, [reload]);
 
+  // FIRSTVISIT-chat-live (packet §2.23): while this thread is open and messaging is available, ask for new messages
+  // every few seconds (visible and online only) so a reply appears without a reload. An answer that raced a send,
+  // or that changes nothing, is dropped, so the list never flickers and the scroll position is left alone.
+  useLiveMessages({
+    enabled: Boolean(isSignedIn) && validId && !loading && !error && !passed && !steppedBack && request !== null && role !== null && canMessage(role, request),
+    poll: async () => {
+      const generation = sendGeneration.current;
+      const conversation = await loadConversation(requestId, fetchToken, { poll: true });
+      return generation === sendGeneration.current && !sendingRef.current ? conversation : null;
+    },
+    onResult: conversation => {
+      if (!conversation) return;
+      setMessages(current => (sameMessages(current, conversation.messages) ? current : conversation.messages));
+      setReferenceId(conversation.referenceId);
+      if (messagesLoadFailed.current) { messagesLoadFailed.current = false; setMessageError(""); }
+    },
+  });
+
   if (!isSignedIn) return <ConversationSignInGate returnPath={returnPath} />;
 
   const send = async () => {
     const body = draft.trim();
     if (!body || sendingRef.current || !request) return;
-    sendingRef.current = true; setSending(true); setMessageError("");
+    sendingRef.current = true; sendGeneration.current += 1; setSending(true); messagesLoadFailed.current = false; setMessageError("");
     try {
       await sendConversationMessage(request.id, body, fetchToken);
       setDraft("");
       setMessages((await loadConversation(request.id, fetchToken)).messages);
     } catch (reason) { setMessageError(errorText(reason, "We could not send this private message")); }
-    finally { sendingRef.current = false; setSending(false); }
+    finally { sendingRef.current = false; sendGeneration.current += 1; setSending(false); }
   };
 
   const failure = validId ? error : "This private thread link is invalid.";
@@ -116,20 +144,21 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
         onReload={() => { void reload(); }}
         returnPath={returnPath}
         passed={passed}
-        ownName={request && isAccepted(request) ? user?.fullName ?? null : null}
+        steppedBack={steppedBack}
+        ownName={request && isAccepted(request) && !steppedBack ? user?.fullName ?? null : null}
         messages={messages}
         messageError={messageError}
         referenceId={referenceId}
-        canMessage={Boolean(request) && canMessage(role, request!)}
+        canMessage={!steppedBack && Boolean(request) && canMessage(role, request!)}
         draft={draft}
         setDraft={setDraft}
         sending={sending}
         onSend={() => { void send(); }}
-        onAccept={async () => { await decideReview(request!.id, "approved", undefined, fetchToken); await reload(); }}
+        onAccept={async vouchBasis => { await acceptReview(request!.id, vouchBasis, fetchToken); await reload(); }}
         onPass={async (reason, passReason) => { await decideReview(request!.id, "declined", reason, fetchToken, passReason); setPassed(true); }}
         onMarkReferred={async reference => { await recordProgress(request!.id, "intro_made", fetchToken, reference); await reload(); }}
         onExtendReferredDeadline={async () => { await extendReferredDeadline(request!.id, fetchToken); await reload(); }}
-        onStepBack={async () => { await stepBackFromReferral(request!.id, fetchToken); await reload(); }}
+        onStepBack={async () => { await stepBackFromReferral(request!.id, fetchToken); setMessages([]); setSteppedBack(true); }}
       />
   );
 }

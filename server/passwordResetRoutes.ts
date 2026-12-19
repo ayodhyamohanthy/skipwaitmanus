@@ -6,6 +6,7 @@ import {
   failUnexpectedly, guardPasswordPost, passLimits, recordPasswordActivity, reportPasswordFailure, sendPasswordError, type PasswordRouteContext,
 } from "./_core/passwordResponses";
 import { finishPasswordLogin } from "./_core/passwordSession";
+import { passwordEveryoneOn } from "./_core/referrerPassword";
 import type { PasswordUser } from "./_core/passwordWorkosClient";
 import { classifyWorkosPasswordError } from "./_core/workosPasswordErrors";
 import { startPasswordReset } from "./passwordLinks";
@@ -68,7 +69,13 @@ export function registerPasswordResetRoutes(app: Express, ctx: PasswordRouteCont
       try {
         const outcome = user.emailVerified === true ? await finishPasswordLogin(req, res, { authentication: { user }, mode: "reset", emailStanding: ctx.emailStanding, witness: ctx.witness }) : undefined;
         // A referrer's work email gets the work-email-code answer: no session, nobody signed out (D-078 ruling 3).
+        // D-494: with the password-everyone switch on the reset itself succeeded; the person signs in with the new
+        // password (the sign-in form leads with it) instead of a code or an automatic session here.
         if (outcome?.status === "refused" && outcome.code === "use_work_email_code") {
+          if (passwordEveryoneOn()) {
+            recordPasswordActivity(res, user.email, "auth.password_reset", "success", { code: "reset_only_work_email" });
+            return sendResetDone(res, false);
+          }
           recordPasswordActivity(res, user.email, "auth.password_reset", "denied", { code: outcome.code });
           return sendPasswordError(res, "use_work_email_code");
         }

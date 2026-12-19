@@ -154,7 +154,7 @@ const PRE_ACCEPTANCE =
 
 /** Post markers must be anchored to acceptance or claiming, never to any other time. */
 const POST_ACCEPTANCE =
-  /\bpost-acceptance\b|\b(?:after|once|when|on|following|upon)\b(?:\s+[\w']+){0,3}\s(?:accept(?:s|ed|ing)?|acceptance|claim(?:s|ed|ing)?|approv(?:e|ed|es|al))\b/i;
+  /\bpost-acceptance\b|\b(?:after|once|when|on|following|upon)\b(?:\s+[\w']+){0,3}\s(?:accept(?:s|ed|ing)?|acceptance|claim(?:s|ed|ing)?|approv(?:e|ed|es|al))\b|\bonly\s+(?:if|when|after|once)\s+you\s+accept\b/i;
 
 const CONCEALMENT =
   /\b(?:hidden|hide|hides|private|locked|withheld|not (?:shown|visible|shared|revealed|sent)|never (?:shown|shared|revealed)|isn't (?:shown|visible|shared)|stays? (?:hidden|private)|remain(?:s)? (?:hidden|private)|only after)\b/i;
@@ -412,9 +412,16 @@ function expectPreservedPromises(container: HTMLElement): void {
  * the render sent no request, and the OTP step was never reached (the email
  * control is rendered and the six-digit step is not). No click happens here.
  */
-function renderPreChoice(element: React.ReactElement): HTMLElement {
+function renderPreChoice(element: React.ReactElement, options: { allowPasskeyAvailability?: boolean } = {}): HTMLElement {
   const view = render(element);
-  expect(fetchMock, "a static pre-choice render must not send any network request").not.toHaveBeenCalled();
+  const urls = fetchMock.mock.calls.map(call => String(call[0]));
+  if (options.allowPasskeyAvailability) {
+    // D-408: the released referrer form checks the public passkey availability endpoint on mount;
+    // nothing else may be sent before the person chooses to request a work-email code.
+    expect(urls.every(url => url === "/api/auth/passkey/referrer/availability"), "only the public passkey availability probe may run").toBe(true);
+  } else {
+    expect(fetchMock, "a static pre-choice render must not send any network request").not.toHaveBeenCalled();
+  }
   const container = view.container;
   expect(
     container.querySelector("input[placeholder='you@company.com']"),
@@ -511,6 +518,8 @@ describe("sanity: pre-choice resume-promise detector", () => {
     expect(promisesResumeBeforeChoice("You can open the resume after you accept.")).toBe(false);
     expect(promisesResumeBeforeChoice("You can open the resume immediately after you accept.")).toBe(false);
     expect(promisesResumeBeforeChoice("Once you accept you can read the resume.")).toBe(false);
+    // REFER-fears-signin (D-511): the fifth employer-rules point uses the same acceptance condition.
+    expect(promisesResumeBeforeChoice("Their name and resume open only if you accept.")).toBe(false);
   });
 
   it("does not flag a denial of pre-choice access", () => {
@@ -705,27 +714,40 @@ describe("WorkEmailSignIn (noncompact) pre-choice privacy copy", () => {
  * ------------------------------------------------------------------ */
 
 describe("GoalOtpSignIn pre-choice privacy copy", () => {
+  const renderGoalPreChoice = () => renderPreChoice(<GoalOtpSignIn />, { allowPasskeyAvailability: true });
   it("does not promise the resume before the referrer chooses", () => {
-    const container = renderPreChoice(<GoalOtpSignIn />);
+    const container = renderGoalPreChoice();
     expectNoPreChoiceResumePromise(container);
   });
 
   it("states that the name and resume stay hidden until acceptance", () => {
-    const container = renderPreChoice(<GoalOtpSignIn />);
+    const container = renderGoalPreChoice();
     expectHiddenUntilAcceptanceBoundary(container);
   });
 
   it("makes post-acceptance file access conditional on active access", () => {
-    const container = renderPreChoice(<GoalOtpSignIn />);
+    const container = renderGoalPreChoice();
     expectConditionalFileAccess(container);
   });
 
   it("keeps the work-email control, the decline/context/no-send promises and sends nothing", () => {
-    const container = renderPreChoice(<GoalOtpSignIn />);
+    const container = renderGoalPreChoice();
     const emailControl = container.querySelector("#goal-otp-referrer-email");
     expect(emailControl, "the goal company-email control must keep its stable id").not.toBeNull();
     expect(emailControl?.getAttribute("type")).toBe("email");
     expectPreservedPromises(container);
-    expect(fetchMock).not.toHaveBeenCalled();
+    const urls = fetchMock.mock.calls.map(call => String(call[0]));
+    expect(urls.every(url => url === "/api/auth/passkey/referrer/availability")).toBe(true);
+  });
+
+  it("keeps the detailed privacy explanation inside a collapsed How it works disclosure", () => {
+    const container = renderGoalPreChoice();
+    const disclosure = container.querySelector("details");
+    expect(disclosure).not.toBeNull();
+    expect(disclosure?.open).toBe(false);
+    expect(disclosure?.querySelector("summary")?.textContent).toBe("How it works");
+    expect(disclosure?.textContent).toContain("not employment or employer endorsement");
+    expect(disclosure?.textContent).toContain("name and resume stay hidden until you accept");
+    expect(disclosure?.textContent).toContain("Nothing is sent from your account.");
   });
 });
