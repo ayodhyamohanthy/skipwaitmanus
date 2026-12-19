@@ -697,9 +697,10 @@ export function createGroupPlanRecoveryStore(db: GroupPlanDb): GroupPlanRecovery
       const orderId = groupPlanIdSchema.parse(orderIdInput);
       const [actor] = await db.select({ canonicalPersonId: users.canonicalPersonId })
         .from(users).where(and(eq(users.id, userId), eq(users.suspended, false))).limit(1);
-      if (!actor) return null;
+      if (!actor || actor.canonicalPersonId === null) return null;
+      const buyerPersonId = actor.canonicalPersonId;
       const [order] = await db.select().from(groupPlanOrders)
-        .where(and(eq(groupPlanOrders.id, orderId), eq(groupPlanOrders.buyerCanonicalPersonId, actor.canonicalPersonId))).limit(1);
+        .where(and(eq(groupPlanOrders.id, orderId), eq(groupPlanOrders.buyerCanonicalPersonId, buyerPersonId))).limit(1);
       if (!order) return null;
       const allocations = await db.select().from(groupPlanAllocations)
         .where(eq(groupPlanAllocations.orderId, orderId)).orderBy(asc(groupPlanAllocations.recipientIndex), asc(groupPlanAllocations.id));
