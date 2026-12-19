@@ -101,4 +101,4 @@ job-link path).
 
 ## Status
 
-- SEARCH-job-link-location: registered — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — CEO review (D-740); build, tests and live readback pending.
+- SEARCH-job-link-location: in progress — DeepSeek V4.1 Flash 1214 · 4d52 — 2026-12-19 — branch agent/queue/search-job-link-location
