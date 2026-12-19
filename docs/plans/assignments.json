@@ -27432,7 +27432,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MONEY-check-housekeeping.md",
-      "syncedTo": "D-706",
+      "syncedTo": "D-707",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -27450,7 +27450,7 @@
         "docs/plans/MONEY-check-housekeeping.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-706 CEO review (money, D-065/D-393/D-085/D-457): dailyMoneyCheck.ts:1009 pushes provider_recon_coverage into findings on every check (a zero-counter line sends the founder an email on a clean day) and auditWallets reads the two reviewer demo wallets (the sandbox top-up drift, D-393 (a)). Add notes?: string[] to JobRunOutput; a clean coverage line is a note, a real gap a finding; skip SANDBOX_SANDBOX_EMAIL and SANDBOX_REFERRER_EMAIL wallets. Branch money-check-housekeeping (aa43bad6e) predates main by 300 commits: merge current main. No balance, payment, transaction, price, ledger, switch, schema, migration, login, identity, privacy or legal change."
+      "note": "D-707 CEO review (money, D-065/D-393/D-085/D-457): dailyMoneyCheck.ts:1009 pushes provider_recon_coverage into findings on every check (a zero-counter line sends the founder an email on a clean day) and auditWallets reads the two reviewer demo wallets (the sandbox top-up drift, D-393 (a)). Add notes?: string[] to JobRunOutput; a clean coverage line is a note, a real gap a finding; skip SANDBOX_SANDBOX_EMAIL and SANDBOX_REFERRER_EMAIL wallets. Branch money-check-housekeeping (aa43bad6e) predates main by 300 commits: merge current main. No balance, payment, transaction, price, ledger, switch, schema, migration, login, identity, privacy or legal change."
     }
   ]
 }

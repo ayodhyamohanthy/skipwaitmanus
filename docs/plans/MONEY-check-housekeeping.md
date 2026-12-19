@@ -1,4 +1,4 @@
-# MONEY-check-housekeeping: stop reporting the reviewer demo wallets and the all-zero coverage line (D-706)
+# MONEY-check-housekeeping: stop reporting the reviewer demo wallets and the all-zero coverage line (D-707)
 
 | Field | Value |
 |---|---|
@@ -6,7 +6,7 @@
 | Lane / branch | `money-check-housekeeping` / `agent/queue/money-check-housekeeping` |
 | Depends on | none |
 | Tracked issue | #3465 (open, 19 Dec 2026) |
-| Checked | main `461241811`, D-706 |
+| Checked | main `461241811`, D-707 |
 
 ## Why
 
