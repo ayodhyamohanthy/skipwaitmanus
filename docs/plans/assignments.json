@@ -27351,6 +27351,29 @@
       "note": "D-641 CEO review (D-481 focus: a switched-off feature with no finishing row; D-393, D-387 (4), D-619, D-079, D-042, D-055, D-219, D-540, D-434, D-085): DEMO_TEST_BILLING_ENABLED is built on main (server/demoTestBilling.ts runtime selection by identity, demo checkout/webhook/recovery paths, server/demoTestBilling.test.ts, server/demoTestBillingRoutes.test.ts, config contract at server/configContract.test.ts:172-173; QA-demo-test-billing done) but false in .env.example, absent from wrangler.jsonc vars, and no queue row or open PR flips it. The packet's owner actions are the only missing inputs: set the Chargebee TEST site API key and webhook secret as production secrets through the release-time secrets file path (OPS-deploy-secrets-file; QA_CHARGEBEE_TEST_API_KEY already exists as a repository secret, D-387 (4)); add the webhook endpoint the build names in the Chargebee TEST dashboard; turn DEMO_TEST_BILLING_ENABLED on after QA. Parked at owner with the release condition: owner provisions the TEST site secrets and webhook endpoint -> the row returns to todo for the sandbox QA on the deployed exact SHA (demo seeker buys one plan and one extra referral with test Visa 4012 8888 8888 1881 on the TEST site from skipwait.me, the grant lands, one paid referral is spent on a sandbox request to a real company, a refund settles, the subscription is cancelled; a real account's /plans still reads onSale:false; captures at 1280/390; 24 h Sentry watch) -> flip DEMO_TEST_BILLING_ENABLED: \"true\" in wrangler.jsonc vars only (.env.example stays false; false rollback), update the config pin, verify live. Every other off switch is deliberate or has a row: REFERRER_ACCEPT_REWARDS_ENABLED off for good (D-055), PASS_SALES_ENABLED off (D-219), REFERRER_PURCHASES_ENABLED unimplemented/unsold (D-219 (7)), SKIPPIE_PURCHASE_ENABLED off (D-540), CREDIT_PACKS_ON_SALE false (D-219), COMPANY_RESPONSE_SIGNAL_ENABLED deliberately not registered (D-619), PROMO_GRANTS_ENABLED off until the #35 rebuild (D-079), ENABLE_ADMIN_BOOTSTRAP off by design, and the remaining off switches have their own release rows. No price, plan, legal, login, identity or dependency change; never a real card, never the live site for a demo TEST checkout, never a TEST checkout for a real account."
     },
     {
+      "id": "AUTH-reset-link-preflight",
+      "title": "P0: /reset-password preflights the retired /api/auth/password/reset/verify route (live 404), so every valid reset link reads \"This link has expired or was already used\" before the person types anything (issue #3458)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-reset-link-preflight.md",
+      "tier": 1,
+      "lane": "auth-reset-link-preflight",
+      "branch": "agent/queue/auth-reset-link-preflight",
+      "status": "todo",
+      "syncedTo": "D-643",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "priority": "P0",
+      "priorityBy": "D-643",
+      "owns": [
+        "client/src/pages/goal/sign-in/GoalResetPassword.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "client/src/components/continuity/LinkPersonalPassword.test.tsx",
+        "docs/plans/AUTH-reset-link-preflight.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-643 CEO review (D-019, D-049, D-494, D-153, D-437, D-434, D-085): live GET https://skipwait.me/api/auth/password/reset/verify?token=abc answers 404 {\"error\":\"Not found\"} (live API 30c19f00ca9a77922d5f6efb9d1709a67519c6bc), while client/src/pages/goal/sign-in/GoalResetPassword.tsx:71 still fetches that retired route in checkLink and maps any non-OK answer to the invalid panel (:133-137 \\\"This link has expired or was already used\\\"); the live web chunk assets/ResetPassword-Mzl1N63O.js (web d09f386ee767e22e54c27a8dd3add85b7cb66fb5) contains reset/verify, reset/confirm and that sentence. POST /api/auth/password/reset/confirm is alive (server/passwordResetRoutes.ts:41) and classifies expired (:56); the page already maps code expired/consumed to the invalid panel after submit (:109). Issue #3458 (the founder hit: valid link showed expired at once, and two reset emails) carries the ready rebased branch fix/reset-form-preflight-removal at 1446d3a1f (four commits, only GoalResetPassword.tsx and its two tests; issue reports 36/36 and 34/34 local tests), no PR. Remove the retired preflight so a token opens the form and confirm validates it; update signInGoal.test.tsx and LinkPersonalPassword.test.tsx red-first; pnpm check, focused tests, pnpm build, required exact-head CI; live readback that the live ResetPassword-*.js chunk no longer contains reset/verify. The double-email half is WorkOS createPasswordReset plus SkipWait's own email (server/passwordLinks.ts:49,54; D-078 ruling 6): the WorkOS dashboard Password reset URL and disabling WorkOS's own reset email is the owner's provider-dashboard step, recorded on #3458, not code. No server, schema, migration, route, API-shape, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change; no replacement preflight route."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/P0-jobs-page-fallback.md",
       "syncedTo": "D-645",
