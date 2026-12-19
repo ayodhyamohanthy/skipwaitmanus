@@ -199,6 +199,18 @@ export type AgentProgressResultView = z.infer<typeof agentProgressResultSchema>;
 export type AgentOutcomeStateView = ReferralOutcomeState;
 export type AgentOutcomeWriteResultView = ReferralOutcomeWriteResult;
 
+/**
+ * D-443 (2), D-630 (AGENT-ACT-confirm-referred): what
+ * `POST /api/agent/v1/requests/<id>/confirm-referred` answers. The store's own
+ * `{ confirmed, replayed }` only: a first confirm is `{ confirmed: true, replayed: false }`
+ * and an idempotent retry is `{ confirmed: false, replayed: true }`.
+ */
+export const agentConfirmReferredResultSchema = z.strictObject({
+  confirmed: z.boolean(),
+  replayed: z.boolean(),
+});
+export type AgentConfirmReferredResultView = z.infer<typeof agentConfirmReferredResultSchema>;
+
 export type AgentEventView = {
   id: number;
   agentName: string;
@@ -235,10 +247,14 @@ export const AGENT_ERROR = {
   interestNotFound: "This interest was not found.",
   interestClosed: "This interest is no longer open.",
   interestUnavailable: "Open to referrals is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-640: saving, pausing or removing job-search alerts needs the grant's `draft` scope. */
+  alertsScope: "This agent cannot manage job alerts",
   /** D-443 (2), D-635: recording a referral milestone needs the same `send` scope a send needs. */
   progressScope: "This agent cannot record referral progress",
   /** D-443 (2), AGENT-ACT-outcomes: reporting a referral outcome needs the same `send` scope a send needs. */
   outcomeScope: "This agent cannot report referral outcomes",
   /** D-443 (2), AGENT-ACT-outcomes: sharing an outcome is the person's own signed-in choice, never an agent's. */
   outcomeSharing: "Sharing an outcome with the referrer or company counts must be changed in the person's own signed-in account.",
+  /** D-443 (2), D-630: confirming the referral email needs the same `send` scope a send needs. */
+  confirmReferredScope: "This agent cannot confirm referrals",
 } as const;

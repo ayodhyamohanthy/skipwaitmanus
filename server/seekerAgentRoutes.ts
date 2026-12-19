@@ -25,7 +25,7 @@ import {
 } from "../shared/openToReferrals";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
 import { getBlockedRequestIds as defaultGetBlockedRequestIds } from "./blocksRoutes";
-import { isReferralProgressUpdateStatus, type ReferralProgressUpdateStatus } from "../shared/referral";
+import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import {
   AGENT_DAILY_CALL_CAP,
@@ -43,6 +43,8 @@ import {
   type AgentScope,
   type AgentSendRequestView,
   type AgentWithdrawResultView,
+  agentConfirmReferredResultSchema,
+  type AgentConfirmReferredResultView,
   agentProgressResultSchema,
   agentWithdrawResultSchema,
   createAgentGrantInputSchema,
@@ -71,6 +73,16 @@ import {
   type ReferralOutcomeError, type ReferralOutcomeWrite,
 } from "../shared/referralOutcomes";
 import type { ReferralOutcomeReadStoreResult, ReferralOutcomeWriteStoreResult } from "./referralOutcomeStore";
+import {
+  ALERTS_DIGEST_ENABLED,
+  savedJobAlertDeleteResponseSchema,
+  savedJobAlertInputSchema,
+  savedJobAlertListResponseSchema,
+  savedJobAlertPauseInputSchema,
+  savedJobAlertResponseSchema,
+  type SavedJobAlert,
+} from "../shared/seekerJobAlerts";
+import { SeekerJobAlertsStoreError } from "./seekerJobAlertsStore";
 
 export type GrantRow = {
   id: number;
@@ -157,6 +169,16 @@ export type SeekerAgentRouteDeps = {
    */
   reconfirmRequest?: (userId: number, requestId: number) => Promise<AskReconfirmResponse>;
   /**
+   * D-443 (2), D-630 (AGENT-ACT-confirm-referred): the person's own confirm-referred
+   * transaction (`confirmReferredBySeekerForUser(userId, requestId, nowMs)` in
+   * server/db.ts), so an agent confirms the referral email on the exact same ownership,
+   * accepted-state, idempotency, `intro_made` transition, notification and 5-day
+   * Referred clock rules. Optional so older callers answer 503 until wired.
+   */
+  confirmReferredRequest?: (userId: number, requestId: number) => Promise<{ confirmed: boolean; replayed?: boolean }>;
+  /** D-630: defaults to the live REFERRED_DEADLINE_ENABLED rollback switch. */
+  referredDeadlineEnabled?: () => boolean;
+  /**
    * D-443 (2), D-627: the person's own clarification read
    * (`readPreAcceptQuestion`), scoped to the grant owner; the store keeps every
    * authority and pair rule. Optional so older callers fail honestly (503).
@@ -181,6 +203,19 @@ export type SeekerAgentRouteDeps = {
     inbox: (userId: number) => Promise<OpenReferralSeekerInbox>;
     quote: (userId: number, catalogJobId: number) => Promise<BandedAskQuote>;
     decide: (userId: number, interestRef: string, input: OpenReferralDecisionInput) => Promise<OpenReferralDecisionResult>;
+  };
+  /**
+   * D-443 (2), D-640 (AGENT-ACT-job-alerts): the person's own saved job-search
+   * store (`getSeekerJobAlertsStore()`), scoped by the grant owner's user id.
+   * Optional so an older caller answers 503 until wired; `enabled` defaults to
+   * ALERTS_DIGEST_ENABLED.
+   */
+  jobAlerts?: {
+    enabled?: () => boolean;
+    list: (userId: number) => Promise<SavedJobAlert[]>;
+    create: (userId: number, input: unknown) => Promise<{ alert: SavedJobAlert; replayed: boolean }>;
+    setPaused: (userId: number, alertId: number, input: unknown) => Promise<SavedJobAlert>;
+    remove: (userId: number, alertId: number) => Promise<{ deleted: true; id: number }>;
   };
   /**
    * D-443 (2), D-635 (AGENT-ACT-progress): the person's own progress transaction
@@ -337,6 +372,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   // One shared limiter on the reconfirm and clarification handlers, beside the per-grant call cap inside agentGuard.
   const agentActLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const clarificationOn = () => (deps.clarificationEnabled ? deps.clarificationEnabled() : PRE_ACCEPT_QUESTION_ENABLED);
+  const referredActionsOn = () => (deps.referredDeadlineEnabled ? deps.referredDeadlineEnabled() : REFERRED_DEADLINE_ENABLED);
   const clarificationFail = (res: Response, status: number, code: PreAcceptQuestionErrorCode) =>
     noStore(res).status(status).json(preAcceptQuestionErrorSchema.parse({ error: code, message: PRE_ACCEPT_QUESTION_ERRORS[code] }));
   const event = (input: Parameters<SeekerAgentStore["recordEvent"]>[0]) => { void deps.store.recordEvent(input).catch(() => undefined); };
@@ -651,6 +687,60 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   });
 
   /**
+   * D-443 (2), D-630 (AGENT-ACT-confirm-referred): an agent holding the `send`
+   * scope confirms the grant owner's referral email through the same person-owned
+   * transaction as the person's own Confirm control (`confirmReferredBySeekerForUser`):
+   * the same ownership, accepted-state, idempotency, `intro_made` transition,
+   * notification and 5-day Referred clock rules. Answers 200 `{ confirmed, replayed }`
+   * on success and on the store's idempotent replay; a missing request is 404 and a
+   * not-accepted/state conflict is 409 with the store's own message and currentState.
+   * Audit detail names only the request id and the confirmed/replayed booleans.
+   */
+  app.post("/api/agent/v1/requests/:requestId/confirm-referred", agentActLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.confirm_referred");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: AGENT_ERROR.confirmReferredScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.confirmReferredScope });
+    }
+    const rawRequestId = req.params.requestId ?? "";
+    const requestId = /^[1-9]\d*$/.test(rawRequestId) ? Number(rawRequestId) : NaN;
+    if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    if (!referredActionsOn()) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: `request ${requestId}` });
+      return noStore(res).status(409).json({ code: "not_available_yet", error: "This option is not available yet. Nothing has changed." });
+    }
+    const unavailable = () => noStore(res).status(503).json({ error: "Confirming this referral email is unavailable right now. Try again in a moment." });
+    if (!deps.confirmReferredRequest) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "failure", detail: `request ${requestId}` });
+      return unavailable();
+    }
+    try {
+      const result = await deps.confirmReferredRequest(grant.userId, requestId);
+      const view: AgentConfirmReferredResultView = agentConfirmReferredResultSchema.parse({ confirmed: result.confirmed === true, replayed: result.replayed === true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "success", detail: `request ${requestId} confirmed=${view.confirmed} replayed=${view.replayed}` });
+      return noStore(res).status(200).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "We could not confirm this referral email";
+      if (/Database unavailable/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "failure", detail: `request ${requestId}` });
+        return unavailable();
+      }
+      if (/not in your account|not found|no longer exists/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: `request ${requestId}` });
+        return noStore(res).status(404).json({ error: message });
+      }
+      const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.confirm_referred", outcome: "denied", detail: `request ${requestId}` });
+      return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
+    }
+  });
+
+  /**
    * D-443 (2), D-627: the grant owner's live pre-accept clarification exchange
    * (CLARIFY, D-475) through the person's own store read (`readPreAcceptQuestion`).
    * Any live grant may read it, as with `GET /requests`; the store limits a
@@ -912,6 +1002,133 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof OpenReferralInterestError && error.code !== "storage_unavailable";
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: denied ? "denied" : "failure", detail: `interest ${ref}` });
       return interestError(res, error);
+    }
+  });
+
+  // ---- AGENT-ACT-job-alerts (D-443 (2), D-640): the person's own saved job searches ----
+  // Same store the person's /api/seeker-job-alerts routes call: canonical-person scope, idempotency
+  // replay, duplicate search, saved-search cap and pause/delete ownership stay single-sourced.
+  const jobAlertsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const jobAlertsOn = () => (deps.jobAlerts?.enabled ? deps.jobAlerts.enabled() : ALERTS_DIGEST_ENABLED);
+  const alertIdOf = (req: Request): number | undefined => {
+    const raw = req.params.alertId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const jobAlertsError = (res: Response, error: unknown, fallback: string): Response => {
+    if (error instanceof SeekerJobAlertsStoreError) return noStore(res).status(error.status).json({ error: error.message });
+    return noStore(res).status(503).json({ error: fallback });
+  };
+
+  app.get("/api/agent/v1/job-alerts", jobAlertsLimit, async (req, res) => {
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.job_alerts_list");
+    if (!grant) return;
+    if (!deps.jobAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alerts_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not load your saved job searches." });
+    }
+    try {
+      const alerts = await deps.jobAlerts.list(grant.userId);
+      const view = savedJobAlertListResponseSchema.parse({ alerts });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alerts_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alerts_list", outcome: "failure" });
+      return jobAlertsError(res, error, "We could not load your saved job searches.");
+    }
+  });
+
+  app.post("/api/agent/v1/job-alerts", jobAlertsLimit, async (req, res) => {
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.job_alert_create");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "denied", detail: AGENT_ERROR.alertsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.alertsScope });
+    }
+    const parsed = savedJobAlertInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Check the job search and try again." });
+    }
+    if (!deps.jobAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not save this alert." });
+    }
+    try {
+      const result = await deps.jobAlerts.create(grant.userId, parsed.data);
+      const view = savedJobAlertResponseSchema.parse({ alert: result.alert });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: "success", detail: `alert ${result.alert.id}${result.replayed ? " replayed" : ""}` });
+      return noStore(res).status(result.replayed ? 200 : 201).json(view);
+    } catch (error) {
+      const denied = error instanceof SeekerJobAlertsStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_create", outcome: denied ? "denied" : "failure", detail: error instanceof SeekerJobAlertsStoreError ? error.code : undefined });
+      return jobAlertsError(res, error, "We could not save this alert.");
+    }
+  });
+
+  app.patch("/api/agent/v1/job-alerts/:alertId", jobAlertsLimit, async (req, res) => {
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.job_alert_update");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "denied", detail: AGENT_ERROR.alertsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.alertsScope });
+    }
+    const alertId = alertIdOf(req);
+    if (alertId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "denied", detail: "invalid saved search" });
+      return noStore(res).status(400).json({ error: "Invalid saved search." });
+    }
+    const body = savedJobAlertPauseInputSchema.safeParse(req.body);
+    if (!body.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "denied", detail: `alert ${alertId} invalid pause` });
+      return noStore(res).status(400).json({ error: "Choose pause or resume for this saved search." });
+    }
+    if (!deps.jobAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "failure", detail: `alert ${alertId}` });
+      return noStore(res).status(503).json({ error: "We could not update this alert." });
+    }
+    try {
+      const alert = await deps.jobAlerts.setPaused(grant.userId, alertId, body.data);
+      const view = savedJobAlertResponseSchema.parse({ alert });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: "success", detail: `alert ${alertId} paused ${alert.paused}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof SeekerJobAlertsStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_update", outcome: denied ? "denied" : "failure", detail: `alert ${alertId}` });
+      return jobAlertsError(res, error, "We could not update this alert.");
+    }
+  });
+
+  app.delete("/api/agent/v1/job-alerts/:alertId", jobAlertsLimit, async (req, res) => {
+    if (!deps.enabled() || !jobAlertsOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.job_alert_delete");
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "denied", detail: AGENT_ERROR.alertsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.alertsScope });
+    }
+    const alertId = alertIdOf(req);
+    if (alertId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "denied", detail: "invalid saved search" });
+      return noStore(res).status(400).json({ error: "Invalid saved search." });
+    }
+    if (!deps.jobAlerts) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "failure", detail: `alert ${alertId}` });
+      return noStore(res).status(503).json({ error: "We could not remove this alert." });
+    }
+    try {
+      const result = await deps.jobAlerts.remove(grant.userId, alertId);
+      const view = savedJobAlertDeleteResponseSchema.parse(result);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: "success", detail: `alert ${alertId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof SeekerJobAlertsStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.job_alert_delete", outcome: denied ? "denied" : "failure", detail: `alert ${alertId}` });
+      return jobAlertsError(res, error, "We could not remove this alert.");
     }
   });
 

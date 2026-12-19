@@ -64,6 +64,7 @@ type Deps = {
   recordEvent: ReturnType<typeof vi.fn>;
   withdrawRequest: ReturnType<typeof vi.fn> | undefined;
   reconfirmRequest: ReturnType<typeof vi.fn> | undefined;
+  confirmReferredRequest: ReturnType<typeof vi.fn> | undefined;
   readClarification: ReturnType<typeof vi.fn> | undefined;
   replyClarification: ReturnType<typeof vi.fn> | undefined;
   recordProgress: ReturnType<typeof vi.fn> | undefined;
@@ -77,6 +78,8 @@ function makeApp(options: {
   paused?: boolean;
   withdrawRequest?: ReturnType<typeof vi.fn> | false;
   reconfirmRequest?: ReturnType<typeof vi.fn> | false;
+  confirmReferredRequest?: ReturnType<typeof vi.fn> | false;
+  referredDeadlineEnabled?: () => boolean;
   readClarification?: ReturnType<typeof vi.fn> | false;
   replyClarification?: ReturnType<typeof vi.fn> | false;
   clarificationEnabled?: () => boolean;
@@ -93,6 +96,9 @@ function makeApp(options: {
     reconfirmRequest: options.reconfirmRequest === false
       ? undefined
       : (options.reconfirmRequest ?? vi.fn(async (_userId: number, requestId: number) => ({ requestId, confirmed: true }))),
+    confirmReferredRequest: options.confirmReferredRequest === false
+      ? undefined
+      : (options.confirmReferredRequest ?? vi.fn(async () => ({ confirmed: true }))),
     readClarification: options.readClarification === false
       ? undefined
       : (options.readClarification ?? vi.fn(async () => ({ ok: true, state: { state: "unavailable" } }))),
@@ -130,6 +136,8 @@ function makeApp(options: {
     notifySendRequest: async () => undefined,
     ...(deps.withdrawRequest ? { withdrawRequest: deps.withdrawRequest as unknown as SeekerAgentRouteDeps["withdrawRequest"] } : {}),
     ...(deps.reconfirmRequest ? { reconfirmRequest: deps.reconfirmRequest as unknown as SeekerAgentRouteDeps["reconfirmRequest"] } : {}),
+    ...(deps.confirmReferredRequest ? { confirmReferredRequest: deps.confirmReferredRequest as unknown as SeekerAgentRouteDeps["confirmReferredRequest"] } : {}),
+    ...(options.referredDeadlineEnabled ? { referredDeadlineEnabled: options.referredDeadlineEnabled } : {}),
     ...(deps.readClarification ? { readClarification: deps.readClarification as unknown as SeekerAgentRouteDeps["readClarification"] } : {}),
     ...(deps.replyClarification ? { replyClarification: deps.replyClarification as unknown as SeekerAgentRouteDeps["replyClarification"] } : {}),
     ...(options.clarificationEnabled ? { clarificationEnabled: options.clarificationEnabled } : {}),
@@ -505,6 +513,138 @@ describe("POST /api/agent/v1/requests/:requestId/reconfirm (D-443, D-627)", () =
     const { app, deps } = makeApp();
     await post(app, 31);
     expect(deps.recordEvent.mock.calls.map(call => call[0].detail)).toEqual(["request 31"]);
+    expect(JSON.stringify(deps.recordEvent.mock.calls)).not.toMatch(/Priya|Sharma|wipro|email/i);
+  });
+});
+
+describe("POST /api/agent/v1/requests/:requestId/confirm-referred (D-443, D-630)", () => {
+  const post = (app: express.Express, id: string | number = 31, key = KEY) =>
+    request(app).post(`/api/agent/v1/requests/${id}/confirm-referred`).set("Authorization", `Bearer ${key}`);
+
+  it("confirms the grant owner's accepted request through the person-owned store function and records one audit event", async () => {
+    const { app, deps } = makeApp();
+    const res = await post(app, 31);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ confirmed: true, replayed: false });
+    expect(deps.confirmReferredRequest).toHaveBeenCalledTimes(1);
+    expect(deps.confirmReferredRequest).toHaveBeenCalledWith(7, 31);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({
+      userId: 7, grantId: 1, agentName: "hunt-bot", action: "agent.confirm_referred", outcome: "success", detail: "request 31 confirmed=true replayed=false",
+    }));
+  });
+
+  it("answers 200 with the store's replay on a second confirm and never reports a new event", async () => {
+    const confirmReferredRequest = vi.fn(async () => ({ confirmed: false, replayed: true }));
+    const { app, deps } = makeApp({ confirmReferredRequest });
+    const res = await post(app, 31);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ confirmed: false, replayed: true });
+    expect(confirmReferredRequest).toHaveBeenCalledWith(7, 31);
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "success", detail: "request 31 confirmed=false replayed=true" }));
+  });
+
+  it("answers 404 with the store's message for another account's request", async () => {
+    const confirmReferredRequest = vi.fn(async () => { throw new Error("Referral Request not in your account"); });
+    const { app, deps } = makeApp({ confirmReferredRequest });
+    const res = await post(app, 99);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "Referral Request not in your account" });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "denied", detail: "request 99" }));
+  });
+
+  it("answers 409 with the store's own message and currentState when the request is not accepted", async () => {
+    const conflict = Object.assign(new Error("This referral request has not been accepted"), { currentState: { status: "pending", revision: 2 } });
+    const { app, deps } = makeApp({ confirmReferredRequest: vi.fn(async () => { throw conflict; }) });
+    const res = await post(app, 31);
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: "This referral request has not been accepted", currentState: { status: "pending", revision: 2 } });
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "denied", detail: "request 31" }));
+  });
+
+  it("answers 403 without the send scope and never calls the store", async () => {
+    const { app, deps } = makeApp({ grant: grantFor({ canSend: false }) });
+    const res = await post(app, 31);
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: AGENT_ERROR.confirmReferredScope });
+    expect(deps.confirmReferredRequest).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "denied", detail: AGENT_ERROR.confirmReferredScope }));
+  });
+
+  it("refuses an invalid request id with 400 before calling the store", async () => {
+    for (const id of ["abc", "0", "-1", "1.5", "7e2", "01"]) {
+      const { app, deps } = makeApp();
+      const res = await post(app, id);
+      expect(res.status, id).toBe(400);
+      expect(deps.confirmReferredRequest).not.toHaveBeenCalled();
+    }
+  });
+
+  it("answers 404 while the agent switch is off", async () => {
+    const { app, deps } = makeApp({ enabled: false });
+    const res = await post(app, 31);
+    expect(res.status).toBe(404);
+    expect(deps.confirmReferredRequest).not.toHaveBeenCalled();
+  });
+
+  it("answers the person's own not_available_yet refusal while the Referred deadline switch is off", async () => {
+    const { app, deps } = makeApp({ referredDeadlineEnabled: () => false });
+    const res = await post(app, 31);
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ code: "not_available_yet", error: "This option is not available yet. Nothing has changed." });
+    expect(deps.confirmReferredRequest).not.toHaveBeenCalled();
+    expect(deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "denied", detail: "request 31" }));
+  });
+
+  it("refuses a missing or malformed key without calling the store", async () => {
+    const { app, deps } = makeApp();
+    expect((await request(app).post("/api/agent/v1/requests/31/confirm-referred")).status).toBe(401);
+    expect((await post(app, 31, "nope")).status).toBe(401);
+    expect(deps.confirmReferredRequest).not.toHaveBeenCalled();
+  });
+
+  it("refuses revoked, expired and paused grants exactly as the other agent routes do", async () => {
+    const revoked = makeApp({ grant: grantFor({ revokedAt: NOW }) });
+    const revokedRes = await post(revoked.app, 31);
+    expect(revokedRes.status).toBe(401);
+    expect(revokedRes.body.error).toBe(AGENT_ERROR.revoked);
+    expect(revoked.deps.confirmReferredRequest).not.toHaveBeenCalled();
+
+    const expired = makeApp({ grant: grantFor({ expiresAt: new Date(NOW.getTime() - HOUR) }) });
+    expect((await post(expired.app, 31)).status).toBe(401);
+    expect(expired.deps.confirmReferredRequest).not.toHaveBeenCalled();
+
+    const paused = makeApp({ paused: true });
+    const pausedRes = await post(paused.app, 31);
+    expect(pausedRes.status).toBe(403);
+    expect(pausedRes.body.error).toBe(AGENT_ERROR.paused);
+    expect(paused.deps.confirmReferredRequest).not.toHaveBeenCalled();
+  });
+
+  it("refuses a call over the per-grant cap with 429 and never reaches the store", async () => {
+    resetAgentCallWindowsForTest();
+    const { app, deps } = makeApp();
+    for (let i = 0; i < AGENT_HOURLY_CALL_CAP; i += 1) expect((await post(app, 31)).status).toBe(200);
+    const over = await post(app, 31);
+    expect(over.status).toBe(429);
+    expect(over.body.error).toBe(AGENT_ERROR.rateLimited);
+    expect(deps.confirmReferredRequest).toHaveBeenCalledTimes(AGENT_HOURLY_CALL_CAP);
+  });
+
+  it("answers 503 with a plain error and records a failure when the store is unavailable or unwired", async () => {
+    const down = makeApp({ confirmReferredRequest: vi.fn(async () => { throw new Error("Database unavailable"); }) });
+    const res = await post(down.app, 31);
+    expect(res.status).toBe(503);
+    expect(res.body.error).toMatch(/unavailable right now/i);
+    expect(down.deps.recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.confirm_referred", outcome: "failure", detail: "request 31" }));
+
+    const unwired = makeApp({ confirmReferredRequest: false });
+    expect((await post(unwired.app, 31)).status).toBe(503);
+  });
+
+  it("records only the request id and the confirmed/replayed booleans in the audit detail", async () => {
+    const { app, deps } = makeApp();
+    await post(app, 31);
+    expect(deps.recordEvent.mock.calls.map(call => call[0].detail)).toEqual(["request 31 confirmed=true replayed=false"]);
     expect(JSON.stringify(deps.recordEvent.mock.calls)).not.toMatch(/Priya|Sharma|wipro|email/i);
   });
 });

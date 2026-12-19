@@ -182,7 +182,7 @@ export async function seekerSendsAcmeAsk(context: BrowserContext): Promise<void>
   await attachResume(page);
   const { status } = await sendAsk(page);
   expectCreated(status);
-  await expect(page.getByText(`Ask sent to ${REFERRER_COMPANY}.`)).toBeVisible();
+  await expect(page.getByText(`Referral request sent to ${REFERRER_COMPANY}.`)).toBeVisible();
   await page.close();
 }
 

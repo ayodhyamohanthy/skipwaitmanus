@@ -108,6 +108,21 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("accepting one also needs the grant's auto-send opt-in and stays inside its limits");
   });
 
+  it("documents the agent job-alert routes on the grant REST surface and the truthful acting sentence (D-443, D-640)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("saving and managing that person's own job-search alerts");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/job-alerts/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/job-alerts`");
+    expect(line).toContain("`/job-alerts/<id>`");
+    expect(line).toContain("same saved-search fields and `idempotencyKey`");
+    expect(line).toContain("duplicate and saved-search cap rules");
+    expect(line).toContain("at most one email a day");
+    expect(line).toContain("any live grant may list the grant owner's own alerts");
+    expect(line).toContain("saving, pausing/resuming or removing one needs the `draft` scope");
+  });
+
   it("documents the agent progress route on the grant REST surface and its scope and milestone rules (D-443, D-635)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/progress"));
     expect(line).toBeDefined();
@@ -129,6 +144,20 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toBeDefined();
     expect(acting).toContain("only under that person's own live grant");
     expect(acting).toContain("reporting their own private referral outcome through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+  });
+
+  it("documents the agent confirm-referred route on the grant REST surface and the corrected acting sentence (D-443, D-630)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/confirm-referred"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/confirm-referred`");
+    expect(line).toContain("the confirm-referred route needs the `send` scope and follows the same rules as the person's own confirm");
+    expect(line).toContain("moves it to `intro_made` and stops the 5-day Referred clock");
+    expect(line).toContain("an idempotent retry reports a replay without a second event");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("only under that person's own live grant");
+    expect(acting).toContain("confirming the referral email on that person's accepted request");
     expect(acting).toContain("never acts as a referrer");
   });
 
