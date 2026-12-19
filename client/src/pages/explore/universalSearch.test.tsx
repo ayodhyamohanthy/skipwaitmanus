@@ -168,19 +168,28 @@ describe("useUniversalSearch", () => {
     const fetchMock = stub(200, answer({
       query: "Engineer in Bengaluru",
       jobs: [job({ title: "Engineering Manager", locations: ["Bengaluru"], locationMatch: true })],
-      locationResult: { location: "Bengaluru", state: "matched" },
+      locationResult: { location: "Bengaluru", state: "matched", query: "Engineer" },
     }));
     const { result } = renderHook(() => useUniversalSearch("Engineer in Bengaluru", true, "United States", undefined, true), { wrapper });
     await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1&locDefault=1");
     expect(result.current.location).toBe("United States");
     expect(result.current.rankedLocation).toBe("Bengaluru");
+    expect(result.current.rankedQuery).toBe("Engineer");
     expect(result.current.noMatch).toBe(false);
+  });
+
+  it("D-759: exposes no rankedQuery when the server did not split an inline place", async () => {
+    stub(200, answer({ query: "engineer", locationResult: { location: "India", state: "matched" } }));
+    const { result } = renderHook(() => useUniversalSearch("engineer", true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.rankedLocation).toBe("India");
+    expect(result.current.rankedQuery).toBeUndefined();
   });
 });
 
 describe("UniversalSearchResults", () => {
-  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation">> = {}) => ({
+  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation" | "rankedQuery">> = {}) => ({
     status: "ready" as const, query: "product designer", kind: "job-title" as const,
     suggestions: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" as const, noMatch: false,
     retry: () => undefined, ...over,
@@ -409,14 +418,43 @@ describe("UniversalSearchResults", () => {
     expect(container.textContent).toContain("Saves “product designer”.");
   });
 
-  it("labels matching jobs with the place the server ranked while the alert keeps the saved place (BUG-2671)", () => {
+  it("labels matching jobs with the place the server ranked and saves the split words and place (BUG-2671, D-759)", () => {
     renderResults(<UniversalSearchResults
-      state={ready({ query: "Engineer in Bengaluru", location: "United States", rankedLocation: "Bengaluru",
+      state={ready({ query: "Engineer in Bengaluru", location: "United States", rankedLocation: "Bengaluru", rankedQuery: "Engineer",
         jobs: [job({ title: "Engineering Manager", locations: ["Bengaluru"], locationMatch: true })] })}
       onOpenJobLink={vi.fn()}
     />);
     expect(within(screen.getByRole("list", { name: "Matching jobs in Bengaluru" })).getByText("Engineering Manager")).toBeTruthy();
-    expect(screen.getByText(/Saves “Engineer in Bengaluru” in United States\./)).toBeTruthy();
+    expect(screen.getByText(/Saves “Engineer” in Bengaluru\./)).toBeTruthy();
+  });
+
+  it("D-759: uses the split words and place for the paged list, the See all jobs link and the alert offer", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({
+      jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1, { locations: ["Bengaluru"], locationMatch: true })),
+      total: 11706, locationTotal: 334, nextOffset: 50,
+    });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ query: "Engineer in Bengaluru", location: "India", rankedLocation: "Bengaluru", rankedQuery: "Engineer", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
+    await screen.findByRole("list", { name: "Matching jobs in Bengaluru" });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=Engineer&sort=relevant&loc=Bengaluru&offset=0");
+    const count = screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"));
+    expect(count).toBe("334 in Bengaluru · 11,706 across all locations");
+    expect(screen.getByRole("link", { name: "See all jobs for “Engineer in Bengaluru”" }).getAttribute("href")).toBe("/jobs?q=Engineer&location=Bengaluru");
+    expect(screen.getByText(/Saves “Engineer” in Bengaluru\./)).toBeTruthy();
+  });
+
+  it("D-759: without a split keeps the raw query and the explicit place for the link and alert", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    renderResults(<UniversalSearchResults state={ready({ query: "product designer", location: "India", rankedLocation: "India", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "See all jobs for “product designer”" }).getAttribute("href")).toBe("/jobs?q=product+designer&location=India");
+    expect(screen.getByText(/Saves “product designer” in India\./)).toBeTruthy();
   });
 });
 
