@@ -10,6 +10,7 @@ import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import type { CatalogJob } from "@shared/jobCatalog";
 import type { BandedAskQuote } from "@shared/acceptedAskCost";
 import type { PublicOpportunityPost } from "@shared/companyOpportunities";
+import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
 import ExploreCompany from "../ExploreCompany";
 
 const { catalogJob, authState, routeState, trackEvent } = vi.hoisted(() => ({
@@ -246,6 +247,36 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     fireEvent.keyDown(within(drawer).getByPlaceholderText(/One result/), { key: "Enter", metaKey: true });
     expect(posts(fetchMock)).toHaveLength(0);
     expect(within(drawer).getByRole("button", { name: "Send referral request" }).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  // D-781: the company-less reasons hand-off from /ask restores in the company
+  // door's drawer; the unreadable link does not travel, and picking a role still sends.
+  it("restores the reasons typed for an unreadable link and picks a catalog role without the link", async () => {
+    const fetchMock = stub();
+    const note = "Led a checkout redesign that cut drop-off by eighteen percent.\nShipped a design system used by forty product teams.\nBuilt the onboarding flow end to end.";
+    sessionStorage.setItem(ASK_PREFILL_KEY, JSON.stringify({ companySlug: null, targetRoleUrl: "", note, savedAt: Date.now() }));
+    renderDoor();
+    fireEvent.click(await screen.findByRole("button", { name: "Ask for a referral" }));
+    const drawer = await screen.findByTestId("goal-drawer");
+    await waitFor(() => expect((within(drawer).getByPlaceholderText(/One result/) as HTMLTextAreaElement).value).toBe("Led a checkout redesign that cut drop-off by eighteen percent."));
+    expect((within(drawer).getByPlaceholderText(/Another result/) as HTMLTextAreaElement).value).toBe("Shipped a design system used by forty product teams.");
+    expect((within(drawer).getByPlaceholderText(/A third reason/) as HTMLTextAreaElement).value).toBe("Built the onboarding flow end to end.");
+    expect((within(drawer).getByLabelText("Job link") as HTMLInputElement).value).toBe("");
+    fireEvent.click(await screen.findByRole("button", { name: "Pick catalog job" }));
+    await waitFor(() => expect(quotes(fetchMock).some(([path]) => new URL(String(path), "https://skipwait.me").searchParams.get("catalogJobId") === "701")).toBe(true));
+    await waitFor(() => expect(within(drawer).getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
+    await within(drawer).findByText("ada-resume.pdf");
+    expect(within(drawer).queryByLabelText("Job link")).toBeNull();
+    fireEvent.click(within(drawer).getByRole("button", { name: "Send referral request" }));
+    await screen.findByText("Referral request sent to Wipro.");
+    expect(sentBody(fetchMock)).toEqual({
+      catalogJobId: 701,
+      expectedCost: acceptedCost,
+      attachmentIds: [77],
+      candidateMessage: note,
+      companySlug: "wipro",
+    });
+    expect(sentBody(fetchMock)).not.toHaveProperty("targetRoleUrl");
   });
 
   // BUG-2030 (#2030): one failed price check left Send disabled for good, and a picked job has no link to edit.
