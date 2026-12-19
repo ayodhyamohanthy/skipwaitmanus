@@ -77,7 +77,7 @@ read against this packet (D-202):
 
 No code or behaviour change: `REFERRER_CONTINUITY_ENABLED` remains false until the release flip.
 
-## Owner ask (D-744, December 19, 2026)
+## Owner ask (D-746, December 19, 2026)
 
 The row moves to `owner` (waits for the owner) while the remaining QA matrix is built under
 `D-057-referrer-continuity.qa-matrix` on a fresh branch with both creation switches off. The owner's part is the
@@ -90,7 +90,7 @@ are not release proof.
 ## Status
 
 D-057-referrer-continuity.release: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — personal continuity remains off/unbuilt; real provider, canonical release, captures and 24-hour watch remain unverified.
-- D-057-referrer-continuity.release: owner — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — CEO review D-744 moves the row to `owner` (waits for the owner) with the owner ask above; the remaining composed QA matrix is registered as `D-057-referrer-continuity.qa-matrix` on a fresh branch; both creation switches stay false.
+- D-057-referrer-continuity.release: owner — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — CEO review D-746 moves the row to `owner` (waits for the owner) with the owner ask above; the remaining composed QA matrix is registered as `D-057-referrer-continuity.qa-matrix` on a fresh branch; both creation switches stay false.
 - D-057-referrer-continuity.release: unblock ruling — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 3baf — 2026-12-19 — D-618 widens owns with server/referrerEmploymentAccess.test.ts and server/referrerEmploymentCallers.test.ts so the release PR can update the two REFERRER_CONTINUITY_ENABLED switch pins; all packet evidence gates unchanged; switch stays false until the flip, CI and live proof.
 - D-057-referrer-continuity.release: re-sync — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — D-554..D-618 reviewed against the packet; D-618 recorded above (owns now includes the two REFERRER_CONTINUITY_ENABLED pin tests, every evidence gate still blocks the flip); syncedTo set to D-618; docs only.
 - D-057-referrer-continuity.release: re-sync — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 8260 — 2026-12-19 — D-619 reviewed against the packet (CEO review of four unrelated release rows; no change here); syncedTo set to D-619; docs only, no code or switch change.

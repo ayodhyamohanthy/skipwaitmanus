@@ -1,6 +1,6 @@
 # D-057 continuity QA matrix: finish the remaining composed journeys, races, recovery and captures
 
-Status: registered by CEO review D-744 (D-085, D-200) from the blocked `D-057-referrer-continuity.release` row, 2026-12-19.
+Status: registered by CEO review D-746 (D-085, D-200) from the blocked `D-057-referrer-continuity.release` row, 2026-12-19.
 Focus: finish the remaining composed QA matrix for D-057 personal-login continuity on a fresh branch, with both creation switches off.
 
 ## Finding (19 Dec 2026; main `99c35d9dc`)
@@ -62,4 +62,4 @@ reserved list: steps that need his own accounts stay his).
 
 ## Status
 
-- D-057-referrer-continuity.qa-matrix: registered — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — CEO review (D-744); build, tests and captures pending.
+- D-057-referrer-continuity.qa-matrix: registered — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — CEO review (D-746); build, tests and captures pending.

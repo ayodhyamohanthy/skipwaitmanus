@@ -20712,7 +20712,7 @@
       "lane": "d057-continuity-release",
       "branch": "agent/queue/d057-continuity-release",
       "status": "owner",
-      "syncedTo": "D-744",
+      "syncedTo": "D-746",
       "dependsOn": [
         "D-057-referrer-continuity.qa"
       ],
@@ -20731,7 +20731,7 @@
         "server/referrerEmploymentAccess.test.ts",
         "server/referrerEmploymentCallers.test.ts"
       ],
-      "note": "Parent section 4, release packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change. D-744 CEO review: moved to owner (waits for the owner) for the real WorkOS password/inbox and Google attestations, same-account later sign-ins, exact-release verification and 24-hour Sentry watch; the remaining composed QA matrix is registered as D-057-referrer-continuity.qa-matrix on a fresh branch; both creation switches stay false.",
+      "note": "Parent section 4, release packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change. D-746 CEO review: moved to owner (waits for the owner) for the real WorkOS password/inbox and Google attestations, same-account later sign-ins, exact-release verification and 24-hour Sentry watch; the remaining composed QA matrix is registered as D-057-referrer-continuity.qa-matrix on a fresh branch; both creation switches stay false.",
       "priority": "P0",
       "priorityBy": "D-614"
     },
@@ -28269,7 +28269,7 @@
     {
       "row": "D-057-referrer-continuity",
       "packet": "docs/plans/D-057-referrer-continuity-qa-matrix.md",
-      "syncedTo": "D-744",
+      "syncedTo": "D-746",
       "status": "todo",
       "epic": "D-057",
       "tier": 1,
@@ -28286,7 +28286,7 @@
         "docs/plans/D-057-referrer-continuity-qa-matrix.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-744 CEO review (D-200, D-057, D-245, D-398, D-400, D-406, D-408, D-414, D-415, D-433, D-434, D-547, D-618, D-085): the QA row landed the first composed real-MySQL slice in PR #1835 (9bfd0cffb, 3/3 local pass) and the QA report says the row stays todo with the remaining matrix unfinished, but because PR #1835 merged the picker treats the QA row as done (landed evidence) while its status stays todo, so the remaining QA matrix is not pickable and the blocked D-057-referrer-continuity.release row held the queue. Finish the remaining QA packet journey matrix items 3-12 (two-connection races, response-loss/crash, revocation/suspension, employer change and gap, old-work policy refusal, own-employer, founder protection, Find, flags-off) and the D-433 journeys on a fresh branch agent/queue/d057-continuity-qa-matrix, with signed-in 1280/390 captures and the real-MySQL composed server; update the QA and release packet evidence checklists with exact results and any named gap. Both creation switches stay off; simulated provider attestations stay explicit and are not release proof. No production source, switch, schema, migration, provider, price, money, login, identity, privacy or legal-text change."
+      "note": "D-746 CEO review (D-200, D-057, D-245, D-398, D-400, D-406, D-408, D-414, D-415, D-433, D-434, D-547, D-618, D-085): the QA row landed the first composed real-MySQL slice in PR #1835 (9bfd0cffb, 3/3 local pass) and the QA report says the row stays todo with the remaining matrix unfinished, but because PR #1835 merged the picker treats the QA row as done (landed evidence) while its status stays todo, so the remaining QA matrix is not pickable and the blocked D-057-referrer-continuity.release row held the queue. Finish the remaining QA packet journey matrix items 3-12 (two-connection races, response-loss/crash, revocation/suspension, employer change and gap, old-work policy refusal, own-employer, founder protection, Find, flags-off) and the D-433 journeys on a fresh branch agent/queue/d057-continuity-qa-matrix, with signed-in 1280/390 captures and the real-MySQL composed server; update the QA and release packet evidence checklists with exact results and any named gap. Both creation switches stay off; simulated provider attestations stay explicit and are not release proof. No production source, switch, schema, migration, provider, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
