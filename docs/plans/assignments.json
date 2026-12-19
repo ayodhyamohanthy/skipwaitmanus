@@ -29209,7 +29209,7 @@
       "syncedTo": "D-777",
       "lane": "search-remote-jobs-query",
       "branch": "agent/queue/search-remote-jobs-query",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "shared/jobsResults.ts",
