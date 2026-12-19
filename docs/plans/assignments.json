@@ -29770,6 +29770,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-799 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-018, D-729, D-624, D-704, D-710, D-610, D-153, D-437, D-434, D-515, D-085): on main fc79a3750 server/flowBaseline.ts:26 sets MAX_COMPANY_ROWS = 12 and :195-197 builds demand from waitingByDomain, sorts by waiting asks desc, oldest waiting desc, then domain, and slices to 12; shared/flowBaseline.ts:57-65 has coverageSummary but no demandSummary; client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:87-88 renders baseline.demand with no note (the coverage table's note is at :61, D-729). Fixture on main fc79a3750 (buildFlowBaseline, fixed clock 2026-10-16 12:00 UTC, 15 companies each with one pending unassigned ask created 1-15 days before nowMs): demand.length 12, demand domains demand15.example..demand04.example, demandSummary undefined — demand01.example, demand02.example and demand03.example are absent with no count on the panel. Live /api/company-demand is empty and the admin panel was not read live (no admin session). Fix: add optional demandSummary { totalCompanies, shownCompanies } to flowBaselineSchema in shared/flowBaseline.ts (zeros in emptyFlowBaseline); in server/flowBaseline.ts keep the full sorted demand list before slicing and return demandSummary beside the unchanged top-12 demand rows; in GoalFlowBaselinePanel.tsx show the coverage-table note style when demandSummary is present and totalCompanies > demand.length (Showing the top {demand.length} of {totalCompanies} companies with waiting demand.); keep the 12 rows, their order, coverage, coverageSummary and every other baseline number unchanged. Red-first tests in server/flowBaseline.test.ts (15 companies with waiting demand -> demand.length 12 and demandSummary { totalCompanies: 15, shownCompanies: 12 }; empty baseline { totalCompanies: 0, shownCompanies: 0 }; existing demand tests green) and client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx (note renders when totalCompanies > demand.length and is absent when equal or missing); keep every existing fixture unchanged. No schema, migration, API shape break, panel copy for existing rows, switch, environment key, dependency, provider call, price, money, login, identity, privacy or legal-text change; aggregates only. Packet docs/plans/ADMIN-demand-summary.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-sandbox-ask-release.md",
+      "syncedTo": "D-800",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-sandbox-ask-release",
+      "title": "Turn on the admin support view's 'Try this in the sandbox' control now that QA-sandbox-requests is done: flip SANDBOX_ASKS_AVAILABLE true, replace the stale disabled reason and prove the handoff opens /ask for the demo seeker (D-800)",
+      "lane": "admin-sandbox-ask-release",
+      "branch": "agent/queue/admin-sandbox-ask-release",
+      "owns": [
+        "shared/adminSupport.ts",
+        "client/src/pages/goal/admin/GoalAdminSupport.tsx",
+        "server/adminSupport.test.ts",
+        "client/src/pages/goal/admin/adminSupport.goal.test.tsx",
+        "design/goal-ui/captures/admin-sandbox-ask-release/",
+        "docs/plans/ADMIN-sandbox-ask-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-800 CEO review (D-481 final-version list, D-393, D-153, D-086, D-087, D-437, D-434, D-200, D-085): live web 20 Dec 2026 (main 64c3933e0) assets/GoalAdminSupport-mhkCBAzY.js carries 'Sandbox requests arrive with QA-sandbox-requests; until then a demo send would reach a real company.' and 'Try this in the sandbox'; shared/adminSupport.ts:21-26 keeps SANDBOX_ASKS_AVAILABLE = false and :215-216 sandboxAskTarget answers available false; server/adminSupport.ts:210 passes it to the support view; client/src/pages/goal/admin/GoalAdminSupport.tsx:121-135 renders the disabled control; server/adminSupport.test.ts:206-211 and client/src/pages/goal/admin/adminSupport.goal.test.tsx:114-120 pin the off state and stale reason; QA-sandbox-requests is done and server/db.ts:3018-3100 routes every sandbox request to the demo referrer alone and out of every real count. Fix: set SANDBOX_ASKS_AVAILABLE = true and update the comment; replace the stale disabled reason with a truthful no-job-link reason; keep the enabled handoff (saveAskPrefill then /ask), helper line and rest of the page unchanged; red-first tests in server/adminSupport.test.ts and client/src/pages/goal/admin/adminSupport.goal.test.tsx; 1280/390 captures in design/goal-ui/captures/admin-sandbox-ask-release/; live readback after deploy (chunk has no stale reason; admin session GET /api/admin/support answers sandbox.available true for a request with a job link). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
