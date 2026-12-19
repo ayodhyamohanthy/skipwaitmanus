@@ -29132,7 +29132,7 @@
       "tier": 2,
       "lane": "jobs-company-typo-query",
       "branch": "agent/queue/jobs-company-typo-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-773",
       "dependsOn": [],
       "owns": [
