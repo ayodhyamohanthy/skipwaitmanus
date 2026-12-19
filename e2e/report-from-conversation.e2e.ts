@@ -34,11 +34,11 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
   await attachResume(seekerPage);
   const { status } = await sendAsk(seekerPage);
   expectCreated(status);
-  await expect(seekerPage.getByText(`Ask sent to ${REFERRER_COMPANY}.`)).toBeVisible();
+  await expect(seekerPage.getByText(`Referral request sent to ${REFERRER_COMPANY}.`)).toBeVisible();
   await dismissBothRolesPromptIfShown(seekerPage);
 
   // Seeker opens a referral request from My referrals -> /conversation/<id>
-  await seekerPage.getByRole("link", { name: "See my asks" }).click();
+  await seekerPage.getByRole("link", { name: "See my referrals" }).click();
   await seekerPage.getByRole("link", { name: "View request" }).first().click();
   await expect(seekerPage).toHaveURL(/\/conversation\/\d+/);
   const askUrl = seekerPage.url();

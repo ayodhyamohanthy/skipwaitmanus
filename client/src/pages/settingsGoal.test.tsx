@@ -179,6 +179,8 @@ describe("Goal /settings: section content", () => {
     renderAt("?section=notifications");
     expect(await screen.findByRole("heading", { name: "How we reach you" })).toBeTruthy();
     expect(screen.getByText("Always on")).toBeTruthy();
+    expect(screen.getByText("Accepts, declines and Referred")).toBeTruthy();
+    expect(screen.queryByText(/repl(y|ies)/i)).toBeNull();
     expect(screen.getByRole("link", { name: "Open Alerts" }).getAttribute("href")).toBe("/alerts");
     const toggle = await screen.findByRole("switch", { name: "Email when a new referral request arrives" });
     expect(toggle.getAttribute("aria-checked")).toBe("true");

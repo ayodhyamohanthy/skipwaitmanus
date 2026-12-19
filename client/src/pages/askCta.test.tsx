@@ -98,7 +98,7 @@ describe("Ask CTA next step and blocked recovery", () => {
     expect(posts(fetchMock)).toHaveLength(0);
     fillReasons(); await waitFor(()=>expect(screen.queryByTestId("ask-send-guidance")).toBeNull());
     fireEvent.click(screen.getByRole("button",{name:"Send referral request"}));
-    expect(await screen.findByText("Ask sent to Wipro.")).toBeTruthy(); expect(posts(fetchMock)).toHaveLength(1);
+    expect(await screen.findByText("Referral request sent to Wipro.")).toBeTruthy(); expect(posts(fetchMock)).toHaveLength(1);
   });
   it("shows offline guidance and never posts", async () => {
     Object.defineProperty(navigator,"onLine",{configurable:true,value:false});
@@ -116,6 +116,6 @@ describe("Ask CTA next step and blocked recovery", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("Your balance is too low. View referral options in Plans.");
     expect(posts(fetchMock)).toHaveLength(1);
     expect(screen.getByLabelText("Job link")).toHaveProperty("value","https://careers.wipro.com/jobs/1234567-product-designer");
-    expect(screen.queryByText("Ask sent to Wipro.")).toBeNull();
+    expect(screen.queryByText("Referral request sent to Wipro.")).toBeNull();
   });
 });

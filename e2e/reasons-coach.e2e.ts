@@ -160,7 +160,7 @@ async function fillAsk(page: Page) {
 }
 
 async function waitForSend(page: Page) {
-  await expect(page.getByRole("heading", { name: "Ask sent to Wipro." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Referral request sent to Wipro." })).toBeVisible();
 }
 
 function expectSendBody(body: Record<string, unknown>, reasons = REASONS) {
