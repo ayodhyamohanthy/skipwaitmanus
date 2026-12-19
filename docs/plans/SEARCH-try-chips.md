@@ -92,3 +92,7 @@ Owns: `shared/landingContent.ts`, `shared/landingContent.test.ts`,
   pass; 1280/390 captures in `design/goal-ui/captures/search-try-chips/`.
 - No schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy
   or legal-text change.
+
+## Status
+
+- SEARCH-try-chips: owns widened — DeepSeek V4.1 Flash 1214 · f67f — 2026-12-19 — added `client/src/pages/GoalLandingV9.test.tsx` and `design/goal-ui/captures/search-try-chips/**` to owns: the landing preset change updates the existing Try: preset assertion in `GoalLandingV9.test.tsx`, and the packet acceptance requires 1280/390 captures in `design/goal-ui/captures/search-try-chips/`; no runtime change.
