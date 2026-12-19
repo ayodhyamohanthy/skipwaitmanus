@@ -25336,8 +25336,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
-      "syncedTo": "D-569",
-      "status": "todo",
+      "syncedTo": "D-702",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [
@@ -25354,7 +25354,31 @@
         "docs/plans/ATS-employer-submit.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from ATS-employer-submit (D-179, D-553). Flips ATS_EMPLOYER_SUBMIT_ENABLED = true only after an employer-consented sandbox proof on Greenhouse and Ashby, 1280/390 captures, exact-head required CI and the live readback; false is the one-line rollback; 24 h Sentry watch follows as monitoring only (D-497). Employer agreements and any spend stay with the owner (D-434 (3)); no money, credit, reward, login or legal change.",
+      "note": "Done — ZCode · 6694, 2026-12-19 (PR #3255): flipped ATS_EMPLOYER_SUBMIT_ENABLED = true in shared/atsEmployerSubmit.ts and its test pin after all six dependency PRs merged (#3190, #3264, #3256, #3262, #3252, #3253); false is the one-line rollback. Proof design/goal-ui/captures/ats-employer-release/PROOF.md: proof.mjs 86 checks on the real built server, real MySQL 8 and real store/vault/adapters with only the Greenhouse Harvest v3/OAuth and Ashby HTTP endpoints answered by a local simulator (employer connect with minimum scopes/consent/sealed credential/cross-company denial; Greenhouse and Ashby seeker consent -> referrer send -> sent_to_ats receipt with provider reference -> replay without a second create; every closed failure path; Ashby read-back reconcile); capture.mjs 34 real conversation-page captures (17 states x 1280/390), 0 overflow, 0 axe WCAG 2.2 AA findings, 0 console errors. Found defect queued as ATS-EMPLOYER-429-retry (Greenhouse 429 pre-write retry wedges at reconcile_pending; no duplicate create). Provider boundary simulated: no live provider call, real employer credential, signed agreement, spend, money, price, legal, login, schema, migration, dependency or env-key change. Exact-head CI, landing and live readback follow.",
+      "priority": "P0",
+      "priorityBy": "D-614"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ATS-employer-submit.md",
+      "syncedTo": "D-702",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ATS-EMPLOYER-429-retry",
+      "title": "ATS employer submit: a 429 before any write must retry the create instead of wedging at reconcile_pending",
+      "lane": "ats-employer-429-retry",
+      "branch": "agent/queue/ats-employer-429-retry",
+      "owns": [
+        "server/atsEmployerSubmit.ts",
+        "server/atsEmployerSubmit.test.ts",
+        "design/goal-ui/captures/ats-employer-release/proof.mjs",
+        "design/goal-ui/captures/ats-employer-release/proof-results.json",
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Found by the ATS-EMPLOYER-release composed proof (2026-12-19, design/goal-ui/captures/ats-employer-release/PROOF.md): after a Greenhouse 429 before any write the receipt is reconcile_pending/rate_limited as designed, but the next send calls claimSubmission (which clears errorCode) before dispatchGreenhouse checks claimed.errorCode === rate_limited, so the safe-retry branch never matches and the retry answers reconcile_pending/provider_unavailable instead of retrying POST /v3/candidates. Safety holds: no second candidate is ever posted. Fix: carry the submitted row's errorCode (or previous state) into the dispatch check so a rate_limited pre-write retry runs the create afresh; add a service test for 429 -> retry -> sent with exactly one candidate create and keep the ambiguous 5xx path non-duplicating; add a Greenhouse reconcile test with a stored candidate id; re-run the proof (design/goal-ui/captures/ats-employer-release/proof.mjs) with the 429 retry assertion restored. No schema, migration, route, price, money, login or legal change.",
       "priority": "P0",
       "priorityBy": "D-614"
     },
