@@ -27136,8 +27136,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QA-verify-fixed-bug-issues.md",
-      "syncedTo": "D-633",
-      "status": "todo",
+      "syncedTo": "D-634",
+      "status": "in-review",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
