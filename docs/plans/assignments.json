@@ -27081,6 +27081,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-630 CEO review (D-434/D-443): live POST /api/company-referrals/1/confirm-referred with a well-formed swa_ grant bearer answers 401 Sign in to confirm this referral while GET /api/agent/v1/requests answers 401 This agent key is not valid and POST /api/agent/v1/requests/1/confirm-referred answers 404; REFERRED_DEADLINE_ENABLED = true and REFERRED_LAPSE_DAYS = 5 (shared/referral.ts:96,125); confirmReferredBySeeker moves approved to intro_made and stops the 5-day clock, idempotent on seeker-confirmed:<acceptEventId> (server/db.ts:4993), wrapper confirmReferredBySeekerForUser at server/db.ts:5032. Add POST /api/agent/v1/requests/:requestId/confirm-referred behind the existing agent switch and agentGuard, requiring the existing send scope and calling the same confirmReferredBySeekerForUser via a new confirmReferredRequest dep in server/seekerAgentDeps.ts; 200 { confirmed, replayed }, 404 foreign, 409 store conflict with currentState, 409 not_available_yet when REFERRED_DEADLINE_ENABLED is false, 503 unavailable, one agent.confirm_referred audit event naming only the request id; llms.txt and its pinned test updated; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-in-office.md",
+      "syncedTo": "D-632",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "JOBS-1930-location-places"
+      ],
+      "id": "JOBS-1930-location-in-office",
+      "title": "Location filter shows work-mode labels as places: In-Office (82 jobs), San Francisco - In Office (82) and Onsite (11) — normalize them in the shared parser (issue #1930)",
+      "lane": "jobs-1930-location-in-office",
+      "branch": "agent/queue/jobs-1930-location-in-office",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/JOBS-1930-location-in-office.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-632 CEO review (issue #1930, D-625): live GET /api/jobs/results (36,702 jobs) facets.locations includes work-mode labels as places: In-Office 82 (Cloudflare), San Francisco - In Office 82 (Hedge), Onsite 11; parseGreenhouseLocation keeps them as-is and the in-progress JOBS-1930-location-places row (D-625) covers country prefixes, > hierarchies, parenthesised qualifiers and trailing HQ/Office words but not In-Office/Onsite. Normalize: strip a trailing \"- In Office\"/\"- In-Office\"/\"In Office\"/\"In-Office\" phrase to the place (San Francisco - In Office -> San Francisco), drop a label that is only a work-mode word (In-Office, Onsite) while keeping workMode onsite, keep every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets before issue #1930 closes. Shares server/jobSources/greenhouse.ts and its test with the in-progress JOBS-1930-location-places row; land after it. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
     }
   ]
 }
