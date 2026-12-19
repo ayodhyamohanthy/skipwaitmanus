@@ -27892,7 +27892,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-office-suffix.md",
       "syncedTo": "D-726",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
