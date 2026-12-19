@@ -29445,7 +29445,7 @@
       "syncedTo": "D-786",
       "lane": "search-company-title-query",
       "branch": "agent/queue/search-company-title-query",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "server/search.ts",
