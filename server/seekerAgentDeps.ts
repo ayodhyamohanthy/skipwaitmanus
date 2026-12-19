@@ -4,7 +4,7 @@
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { askLevelCostEnabled, listJobSeekerCompanyReferrals, previewBandedAskCost, withdrawCompanyReferralRequest } from "./db";
+import { askLevelCostEnabled, listJobSeekerCompanyReferrals, previewBandedAskCost, updateReferralProgress, withdrawCompanyReferralRequest } from "./db";
 import { bandedAskQuoteSchema } from "../shared/acceptedAskCost";
 import { createOpenReferralInterestStore, OpenReferralInterestError, type OpenReferralInterestDatabase } from "./openToReferralsInterest";
 import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
@@ -206,7 +206,7 @@ export async function createOAuthAgentGrant(input: {
   return { token, grantId: grant.id, expiresAt };
 }
 
-/** Live read-only sources + pricing helpers for the route module. */export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "openReferralInterests"> {
+/** Live read-only sources + pricing helpers for the route module. */export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "openReferralInterests" | "recordProgress"> {
   const interestStore = async () => {
     const database = await getDb();
     if (!database) return null;
@@ -252,6 +252,8 @@ export async function createOAuthAgentGrant(input: {
     listRequests: async (userId: number) => listJobSeekerCompanyReferrals(userId),
     /** D-443 (2), D-620: the same person-owned withdraw transaction the seeker's own route calls. */
     withdrawRequest: (userId: number, requestId: number) => withdrawCompanyReferralRequest(userId, requestId),
+    /** D-443 (2), D-635 (AGENT-ACT-progress): the same person-owned progress transaction the conversation route calls. */
+    recordProgress: (userId, input) => updateReferralProgress(userId, input),
     /**
      * D-443 (2), D-629 (AGENT-ACT-interests): the person's own "Interested in you"
      * store and banded quote, scoped by the grant owner's user id. The agent routes
