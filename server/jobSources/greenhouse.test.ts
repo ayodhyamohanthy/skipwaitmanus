@@ -265,9 +265,9 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     ["Roncadelle (BS)", ["Roncadelle"]],
     ["Finland > Helsinki", ["Helsinki"]],
     ["Ireland > Lucan, Co. Dublin", ["Lucan, Co. Dublin"]],
-    ["Los Angeles HQ (OK)", ["Los Angeles HQ"]],
-    ["New York Office (or)", ["New York Office"]],
-    ["Salt Lake City Office (or)", ["Salt Lake City Office"]],
+    ["Los Angeles HQ (OK)", ["Los Angeles"]],
+    ["New York Office (or)", ["New York"]],
+    ["Salt Lake City Office (or)", ["Salt Lake City"]],
   ] as const)("normalizes the other live label shapes: %s", (raw, locations) => {
     expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
   });
@@ -318,16 +318,79 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     }
   });
 
-  it("leaves an unparenthesised office word as the board wrote it, never a fragment", () => {
-    for (const raw of [
-      "San Francisco HQ",
-      "Stockholm HQ",
-      "London - Office",
-      "New York Privy HQ",
-      "Singapore - Singapore Office",
-      "Office Location",
-    ]) {
-      expect(parseGreenhouseLocation(raw)).toEqual({ locations: [raw], workMode: "onsite" });
+  // JOBS-1930-location-office-suffix (D-726): a trailing Office/HQ/Headquarters word is an office
+  // suffix, not a place; a label that is only an office word or "Multiple Locations" names no place.
+  it.each([
+    ["Stockholm HQ", ["Stockholm"]],
+    ["San Francisco Office", ["San Francisco"]],
+    ["New York Office", ["New York"]],
+    ["San Francisco HQ", ["San Francisco"]],
+    ["New York City Office", ["New York"]],
+    ["NYC Office", ["New York"]],
+    ["Berlin Office", ["Berlin"]],
+    ["London - Office", ["London"]],
+    ["London Office", ["London"]],
+    ["Chariot HQ", ["Chariot"]],
+    ["Weave HQ", ["Weave"]],
+    ["SF Headquarters", ["San Francisco"]],
+    ["San Leandro HQ", ["San Leandro"]],
+    ["Los Angeles Office", ["Los Angeles"]],
+    ["Seattle Office", ["Seattle"]],
+    ["Toronto office", ["Toronto"]],
+    ["Toronto Office", ["Toronto"]],
+    ["Amsterdam office", ["Amsterdam"]],
+    ["São Paulo Office", ["São Paulo"]],
+    ["India Office", ["India"]],
+    ["New York HQ", ["New York"]],
+    ["NYC HQ", ["New York"]],
+    ["NYC Office Optional", ["New York"]],
+    ["Boulder Office", ["Boulder"]],
+    ["Raleigh Office", ["Raleigh"]],
+    ["South San Francisco HQ", ["South San Francisco"]],
+    ["DC Office", ["Washington, DC"]],
+    ["Singapore Office", ["Singapore"]],
+    ["Warsaw Office", ["Warsaw"]],
+    ["Happl HQ", ["Happl"]],
+    ["Iasi Office", ["Iasi"]],
+    ["Los Angeles HQ", ["Los Angeles"]],
+    ["Nashville Office", ["Nashville"]],
+    ["New York Privy HQ", ["New York Privy"]],
+    ["Salt Lake City Office", ["Salt Lake City"]],
+    ["Singapore - Singapore Office", ["Singapore"]],
+    ["Cosmic HQ", ["Cosmic"]],
+    ["Credal HQ", ["Credal"]],
+    ["Santa Monica HQ", ["Santa Monica"]],
+  ] as const)("strips a trailing office/HQ word from a live place label: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  it.each([
+    ["HQ", []],
+    ["Office", []],
+    ["Headquarters", []],
+    ["Office Location", []],
+    ["Multiple Locations", []],
+  ] as const)("drops a live label that names no place: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  it("leaves no Office, HQ or Headquarters suffix and no Multiple Locations on the live office labels", () => {
+    const live = [
+      "HQ", "Stockholm HQ", "San Francisco Office", "New York Office", "San Francisco HQ",
+      "New York City Office", "NYC Office", "Berlin Office", "London - Office", "London Office",
+      "Chariot HQ", "Weave HQ", "SF Headquarters", "San Leandro HQ", "Los Angeles Office",
+      "Seattle Office", "Multiple Locations", "Cosmic HQ", "Credal HQ", "Santa Monica HQ",
+      "Toronto office", "Toronto Office", "Amsterdam office", "São Paulo Office", "India Office",
+      "New York HQ", "Boulder Office", "NYC HQ", "NYC Office Optional", "Raleigh Office",
+      "South San Francisco HQ", "DC Office", "Singapore Office", "Warsaw Office", "Happl HQ",
+      "Iasi Office", "Los Angeles HQ", "Nashville Office", "New York Privy HQ", "Office Location",
+      "Salt Lake City Office", "Singapore - Singapore Office",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/\s(?:Office|HQ|Headquarters)$/i);
+        expect(label, raw).not.toBe("Multiple Locations");
+      }
     }
   });
 

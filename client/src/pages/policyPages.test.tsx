@@ -314,12 +314,16 @@ describe("paused credit packs copy guard (D-044, D-153, D-219, PR666 F2)", () =>
     cleanup();
   });
 
-  // D-588 / D-173 / D-180: the buyer-facing unit is a referral request, so the
-  // About page's paused-pack sentence never says "credit"/"credits".
-  it("About states the paused packs as extra referral requests and never says credit", () => {
+  // D-153 / D-732: About §02 renders the live on-sale truth from shared/moneyCopy — the
+  // same words as /pricing, /premium and /plans — and never says "credit"/"credits".
+  it("About states the live on-sale plans and extra referrals, legacy packs paused, and never says credit", () => {
     const { container: about } = render(<About />);
     const text = about.textContent ?? "";
-    expect(text).toContain("one-off extra referral requests are currently paused");
+    expect(text).toContain("3 free referrals a month at any level; no carry-forward.");
+    expect(text).toContain("Plans are on sale: Early to Mid and Mid to Senior can be bought, and Senior to Executive is by application.");
+    expect(text).toContain("Extra referrals can be bought for the referral levels your plan covers, with volume discounts.");
+    expect(text).toContain("Legacy referral packs are paused, and referral requests already bought still work.");
+    expect(text).not.toContain("one-off extra referral requests are currently paused");
     expect(text).not.toMatch(/\bcredits?\b/i);
     cleanup();
   });

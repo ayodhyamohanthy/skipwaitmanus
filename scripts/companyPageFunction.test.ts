@@ -97,21 +97,6 @@ describe("functions/explore/[slug]", () => {
     expect(renderCompanyPage(SHELL, company, [], { company: { ...detail.company, slug: "other" } })).not.toContain('id="skipwait-company-data"');
   });
 
-  it("retries one failing company read before it gives up on the page (D-645)", async () => {
-    let calls = 0;
-    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
-      if (String(input).endsWith("/companies/openai")) {
-        calls += 1;
-        return calls === 1 ? new Response("busy", { status: 503 }) : new Response(JSON.stringify(COMPANY));
-      }
-      return new Response(JSON.stringify(String(input).endsWith("/jobs") ? JOBS : OPENINGS));
-    }));
-    const response = await run(context("openai").ctx);
-    expect(response.headers.get("x-skipwait-snapshot")).toBe("company");
-    expect(await response.text()).toContain("<h1>How to get a referral at OpenAI.</h1>");
-    expect(calls).toBe(2);
-  });
-
   it("reads the API through the service binding with the canonical URL, never a same-zone fetch", async () => {
     const globalFetch = vi.fn(async () => new Response("not found", { status: 404 }));
     vi.stubGlobal("fetch", globalFetch);
@@ -167,5 +152,67 @@ describe("functions/explore/[slug]", () => {
       expect(next).toHaveBeenCalledTimes(1);
     }
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("retries a timed-out company read once with a longer bound and renders the company from the retry", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    let companyCalls = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = String(input);
+      if (url.endsWith("/jobs")) return new Response(JSON.stringify(JOBS));
+      if (url.endsWith("/opportunities")) return new Response(JSON.stringify(OPENINGS));
+      if (url.endsWith("/alias")) return new Response("{}", { status: 404 });
+      companyCalls += 1;
+      if (companyCalls === 1) throw Object.assign(new Error("timeout"), { name: "TimeoutError" });
+      return new Response(JSON.stringify(COMPANY));
+    }));
+    const { ctx, next } = context("openai");
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(next).not.toHaveBeenCalled();
+    expect(companyCalls).toBe(2);
+    expect(html).toContain("<h1>How to get a referral at OpenAI.</h1>");
+    expect(timeout.mock.calls.map(([ms]) => ms).filter(ms => ms === 6000)).toHaveLength(1);
+    expect(timeout.mock.calls.map(([ms]) => ms).filter(ms => ms === 2500)).toHaveLength(3);
+  });
+
+  it("retries a 503 company read once and renders the company from the 200", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    let companyCalls = 0;
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+      const url = String(input);
+      if (url.endsWith("/jobs")) return new Response(JSON.stringify(JOBS));
+      if (url.endsWith("/opportunities")) return new Response(JSON.stringify(OPENINGS));
+      if (url.endsWith("/alias")) return new Response("{}", { status: 404 });
+      companyCalls += 1;
+      return companyCalls === 1 ? new Response("busy", { status: 503 }) : new Response(JSON.stringify(COMPANY));
+    }));
+    const { ctx, next } = context("openai");
+    const response = await run(ctx);
+    expect(next).not.toHaveBeenCalled();
+    expect(companyCalls).toBe(2);
+    expect(await response.text()).toContain("<h1>How to get a referral at OpenAI.</h1>");
+    expect(timeout.mock.calls.map(([ms]) => ms).filter(ms => ms === 6000)).toHaveLength(1);
+  });
+
+  it("never retries a real 404 or a schema-invalid 200 from the company read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const answer of [new Response("none", { status: 404 }), new Response(JSON.stringify({ company: { slug: "openai" } }))]) {
+      vi.restoreAllMocks();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      let companyCalls = 0;
+      vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+        const url = String(input);
+        if (url.endsWith("/jobs")) return new Response(JSON.stringify(JOBS));
+        if (url.endsWith("/opportunities")) return new Response(JSON.stringify(OPENINGS));
+        if (url.endsWith("/alias")) return new Response("{}", { status: 404 });
+        companyCalls += 1;
+        return companyCalls === 1 ? answer : new Response(JSON.stringify(COMPANY));
+      }));
+      const { ctx, next } = context("openai");
+      await run(ctx);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(companyCalls).toBe(1);
+    }
   });
 });

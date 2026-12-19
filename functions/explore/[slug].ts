@@ -4,7 +4,7 @@
 // it for people. Every failure falls back to exactly today's response; nothing here can break the page.
 import { COMPANY_PAGE_SLUG, companyPageCompanySchema, companyPageJobsSchema, companyPageOpeningsSchema, renderCompanyPage, type CompanyPageJob, type CompanyPageOpening } from "../../shared/companyPageHtml";
 import { companyDetailResponseSchema } from "../../shared/companies";
-import { PUBLIC_PAGE_READ_BOUNDS, readPublicPageJson } from "../../shared/publicPageRead";
+import { readPublicPageJson, type PublicPageRead, type PublicPageReadSchema } from "../../shared/publicPageRead";
 import { z } from "zod";
 
 /**
@@ -13,20 +13,20 @@ import { z } from "zod";
  * `API` service binding (wrangler.toml) calls the API Worker directly; the canonical URL it receives passes
  * src/worker.ts's host check. Without the binding, the configured origin is tried, and any failure serves the
  * page unchanged.
- *
- * P0-jobs-page-fallback (D-645): each read is retried once with a longer bound, read through the one shared helper.
  */
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
 /** The pristine SPA shell the build saves (scripts/prerender-public-pages.tsx); index.html holds the landing page. */
 export const APP_SHELL_PATH = "/app-shell";
-const READ_HEADERS = { accept: "application/json", "user-agent": "skipwait-company-page/1.0 (+https://skipwait.me/llms.txt)" };
 
 type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
 type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
 
-async function readJson(api: Fetcher | undefined, url: string): Promise<{ status: number; body: unknown } | null> {
-  const read = await readPublicPageJson(api, url, { ...PUBLIC_PAGE_READ_BOUNDS, headers: READ_HEADERS });
-  return read === null ? null : { status: read.status, body: read.json };
+const COMPANY_READ_SCHEMA = z.object({ company: z.unknown() });
+const ALIAS_READ_SCHEMA = z.object({ slug: z.string().regex(COMPANY_PAGE_SLUG) });
+const READ_HEADERS = { "user-agent": "skipwait-company-page/1.0 (+https://skipwait.me/llms.txt)" };
+
+async function readJson<T>(api: Fetcher | undefined, url: string, schema: PublicPageReadSchema<T>): Promise<PublicPageRead<T>> {
+  return readPublicPageJson({ url, schema, fetcher: api, headers: READ_HEADERS });
 }
 
 export const onRequest: PagesFunction<Env> = async context => {
@@ -38,37 +38,35 @@ export const onRequest: PagesFunction<Env> = async context => {
 
   const [shellResponse, companyRead, jobsRead, openingsRead] = await Promise.all([
     context.env.ASSETS.fetch(new URL(APP_SHELL_PATH, context.request.url)).catch(() => null),
-    readJson(context.env.API, base),
-    readJson(context.env.API, `${base}/jobs`),
-    readJson(context.env.API, `${base}/opportunities`),
+    readJson(context.env.API, base, COMPANY_READ_SCHEMA),
+    readJson(context.env.API, `${base}/jobs`, companyPageJobsSchema),
+    readJson(context.env.API, `${base}/opportunities`, companyPageOpeningsSchema),
   ]);
 
   // Never trust a non-success answer enough to change the page's status: on Dec 2 an unreachable API answered 404
   // for every company and turned real company pages into 404s. Anything but a parsed company serves today's page.
-  const company = z.object({ company: companyPageCompanySchema }).safeParse(companyRead?.body);
+  const body: unknown = companyRead.ok ? companyRead.data : null;
+  const company = z.object({ company: companyPageCompanySchema }).safeParse(body);
   if (!shellResponse?.ok || !company.success || company.data.company.slug !== slug) {
     // EXPLORE-clean-slugs (0149): a company address that was renamed answers 301 to the address that
     // replaced it, so a link indexed or shared before the rename still lands on the company.
-    const aliasRead = await readJson(context.env.API, `${apiOrigin}/api/companies/${encodeURIComponent(slug)}/alias`);
-    const alias = z.object({ slug: z.string().regex(COMPANY_PAGE_SLUG) }).safeParse(aliasRead?.body);
-    if (alias.success && alias.data.slug !== slug) {
+    const aliasRead = await readJson(context.env.API, `${apiOrigin}/api/companies/${encodeURIComponent(slug)}/alias`, ALIAS_READ_SCHEMA);
+    if (aliasRead.ok && aliasRead.data.slug !== slug) {
       return new Response(null, {
         status: 301,
-        headers: { location: new URL(`/explore/${alias.data.slug}`, context.request.url).toString(), "cache-control": "public, max-age=300" },
+        headers: { location: new URL(`/explore/${aliasRead.data.slug}`, context.request.url).toString(), "cache-control": "public, max-age=300" },
       });
     }
-    console.error(`[company-page] fell back for ${slug}: shell=${shellResponse?.status ?? "error"} company=${companyRead?.status ?? "error"}`);
+    console.error(`[company-page] fell back for ${slug}: shell=${shellResponse?.status ?? "error"} company=${companyRead.ok ? 200 : companyRead.status ?? "error"}`);
     return context.next();
   }
-  const jobsParsed = jobsRead?.status === 200 ? companyPageJobsSchema.safeParse(jobsRead.body) : null;
-  const jobs: CompanyPageJob[] | null = jobsParsed?.success ? jobsParsed.data : null;
+  const jobs: CompanyPageJob[] | null = jobsRead.ok ? jobsRead.data : null;
   // RULES-ask (D-517): employee-posted roles and their rules, readable without JavaScript.
-  const openingsParsed = openingsRead?.status === 200 ? companyPageOpeningsSchema.safeParse(openingsRead.body) : null;
-  const openings: CompanyPageOpening[] | null = openingsParsed?.success ? openingsParsed.data : null;
+  const openings: CompanyPageOpening[] | null = openingsRead.ok ? openingsRead.data : null;
 
   // Reuse only the existing public response, never request cookies or personalized data. Incomplete
   // details still produce the established readable HTML, but cannot become a client placeholder.
-  const detail = companyDetailResponseSchema.safeParse(companyRead?.body);
+  const detail = companyDetailResponseSchema.safeParse(body);
   const snapshot = detail.success && detail.data.company.slug === slug ? detail.data : undefined;
   const html = renderCompanyPage(await shellResponse.text(), company.data.company, jobs, snapshot, openings);
   if (!html) {

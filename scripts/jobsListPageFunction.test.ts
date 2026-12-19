@@ -14,16 +14,21 @@ const job = (id: number) => ({
 });
 const results = (changes: Partial<JobsResultsResponse> = {}): JobsResultsResponse => ({ jobs: [job(1)], total: 5000, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null, ...changes });
 
-function context(search: string, options: { shell?: Response | "throw"; method?: string; api?: ((url: string) => Response | "throw") } = {}) {
+type Answer = Response | "throw" | Error;
+function context(search: string, options: { shell?: Response | "throw"; method?: string; api?: Answer | Answer[] | ((url: string, call: number) => Answer) } = {}) {
   const next = vi.fn(async () => new Response(LANDING, { status: 200, headers: { "content-type": "text/html" } }));
   const assets = vi.fn(async () => {
     if (options.shell === "throw") throw new Error("no assets");
     return options.shell ?? new Response(SHELL, { status: 200 });
   });
-  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+  let call = 0;
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
     const url = String(input);
-    const answer = options.api ? options.api(url) : new Response(JSON.stringify(results()), { status: 200 });
+    const index = call;
+    call += 1;
+    const answer = typeof options.api === "function" ? options.api(url, index) : Array.isArray(options.api) ? options.api[index] : options.api ?? new Response(JSON.stringify(results()), { status: 200 });
     if (answer === "throw") throw new Error("network");
+    if (answer instanceof Error) throw answer;
     return answer;
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -49,7 +54,7 @@ describe("functions/jobs (numbered pages)", () => {
     expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
     expect(response.headers.get("cache-control")).toBe("public, max-age=30");
     expect(next).not.toHaveBeenCalled();
-    expect(String(assets.mock.calls[0]?.[0])).toBe("https://skipwait.me/app-shell");
+    expect(String(assets.mock.calls[0]?.[0])).toBe("https://skipwait.me/jobs-shell");
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(["https://skipwait.me/api/jobs/results?q=Engineer&offset=50"]);
     expect(html).toContain("<title>Browse roles worth a referral — skipwait.me</title>");
     expect(html).toContain('<link rel="canonical" href="https://skipwait.me/jobs?page=2" />');
@@ -96,38 +101,11 @@ describe("functions/jobs (numbered pages)", () => {
     }
   });
 
-  it("answers an unreadable API with the marked, uncached shell instead of a 200 that claims a rendered page (D-645)", async () => {
+  it("falls back to today's response when the API, the shell or the parsed results fail", async () => {
     for (const options of [
       { api: () => new Response("nope", { status: 503 }) },
       { api: () => new Response(JSON.stringify({ jobs: [] }), { status: 200 }) },
       { api: () => "throw" as const },
-    ]) {
-      const { ctx, next } = context("?page=2", options);
-      const response = await run(ctx);
-      expect(await response.text()).toContain("<div id=\"root\"></div>");
-      expect(response.headers.get("x-skipwait-snapshot")).toBeNull();
-      expect(response.headers.get("x-skipwait-snapshot-fallback")).toBe("1");
-      expect(response.headers.get("cache-control")).toBe("no-store");
-      expect(next).not.toHaveBeenCalled();
-    }
-  });
-
-  it("retries one slow or failing read before it falls back (D-645)", async () => {
-    for (const first of [() => "throw" as const, () => new Response("busy", { status: 503 })]) {
-      let calls = 0;
-      const { ctx, next, fetchMock } = context("?page=2", {
-        api: () => (calls++ === 0 ? first() : new Response(JSON.stringify(results()), { status: 200 })),
-      });
-      const response = await run(ctx);
-      expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
-      expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(next).not.toHaveBeenCalled();
-    }
-  });
-
-  it("keeps today's response when the shell itself cannot be read", async () => {
-    for (const options of [
       { shell: "throw" as const },
       { shell: new Response("<html>no root</html>", { status: 200 }) },
     ]) {
@@ -144,5 +122,82 @@ describe("functions/jobs (numbered pages)", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
     expect(await response.text()).toBe("");
+  });
+
+  it("retries a timed-out first read once with a longer bound and renders the page from the retry", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { ctx, next, fetchMock } = context("?q=Engineer&page=2", {
+      api: [Object.assign(new Error("timeout"), { name: "TimeoutError" }), new Response(JSON.stringify(results({ jobs: [job(51), job(52)], total: 5000 })), { status: 200 })],
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
+    expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("public, max-age=30");
+    expect(next).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500, 6000]);
+    expect(html).toContain("Platform Engineer 51");
+    expect(html).toContain("<strong>5,000</strong> jobs match this search.");
+  });
+
+  it("retries a 503 first answer once and renders the page instead of the shell", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { ctx, next, fetchMock } = context("?q=Engineer&page=2", {
+      api: [new Response("busy", { status: 503 }), new Response(JSON.stringify(results({ jobs: [job(51)], total: 5000 })), { status: 200 })],
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
+    expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
+    expect(next).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500, 6000]);
+    expect(html).toContain("Platform Engineer 51");
+  });
+
+  it("retries the clamped last-page read once and renders the last page", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { ctx, next, fetchMock } = context("?page=99", {
+      api: [
+        new Response(JSON.stringify(results({ jobs: [], total: 120 })), { status: 200 }),
+        "throw",
+        new Response(JSON.stringify(results({ jobs: [job(101), job(102)], total: 120 })), { status: 200 }),
+      ],
+    });
+    const response = await run(ctx);
+    const html = await response.text();
+    expect(next).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([2500, 2500, 6000]);
+    expect(html).toContain('<link rel="canonical" href="https://skipwait.me/jobs?page=3" />');
+    expect(html).toContain("Platform Engineer 101");
+    expect(response.headers.get("x-skipwait-snapshot")).toBe("jobs");
+    expect(response.headers.get("x-skipwait-snapshot-fallback")).toBeNull();
+  });
+
+  it("marks a real fallback with the fallback header and no-store after a 4xx, an invalid 200, a failed retry or a broken shell", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const cases: Array<[string, { api?: Answer | Answer[]; shell?: Response | "throw" }]> = [
+      ["a 404 answer", { api: [new Response("none", { status: 404 }), new Response(JSON.stringify(results()), { status: 200 })] }],
+      ["a 400 answer", { api: [new Response("bad", { status: 400 }), new Response(JSON.stringify(results()), { status: 200 })] }],
+      ["a schema-invalid 200", { api: [new Response(JSON.stringify({ jobs: [] }), { status: 200 }), new Response(JSON.stringify(results()), { status: 200 })] }],
+      ["a 503 twice", { api: [new Response("down", { status: 503 }), new Response("down", { status: 503 })] }],
+      ["a timeout twice", { api: [Object.assign(new Error("t"), { name: "TimeoutError" }), Object.assign(new Error("t"), { name: "TimeoutError" })] }],
+      ["a trial shell that throws", { shell: "throw" }],
+    ];
+    for (const [label, options] of cases) {
+      vi.restoreAllMocks();
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { ctx, next, fetchMock } = context("?page=2", options);
+      const response = await run(ctx);
+      expect(response.headers.get("x-skipwait-snapshot-fallback"), label).toBe("1");
+      expect(response.headers.get("x-skipwait-snapshot"), label).toBeNull();
+      expect(response.headers.get("cache-control"), label).toBe("no-store");
+      expect(next, label).toHaveBeenCalledTimes(1);
+      expect(await response.text(), label).toBe(LANDING);
+      if (label === "a 404 answer" || label === "a 400 answer" || label === "a schema-invalid 200") expect(fetchMock, label).toHaveBeenCalledTimes(1);
+    }
   });
 });

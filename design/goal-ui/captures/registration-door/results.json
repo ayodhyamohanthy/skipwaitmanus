@@ -1,0 +1,128 @@
+[
+  {
+    "name": "landing-en-1280",
+    "path": "/",
+    "w": 1280,
+    "h": 900,
+    "href": "/sign-in",
+    "text": "New here? Create a free account",
+    "rect": {
+      "x": 199,
+      "y": 519,
+      "w": 210,
+      "h": 44
+    },
+    "hasHelp": false,
+    "overflowX": false,
+    "title": "Get referred by a verified employee — skipwait.me"
+  },
+  {
+    "name": "landing-en-390",
+    "path": "/",
+    "w": 390,
+    "h": 844,
+    "href": "/sign-in",
+    "text": "New here? Create a free account",
+    "rect": {
+      "x": 24,
+      "y": 670,
+      "w": 225,
+      "h": 44
+    },
+    "hasHelp": false,
+    "overflowX": false,
+    "title": "Get referred by a verified employee — skipwait.me"
+  },
+  {
+    "name": "landing-es-1280",
+    "path": "/es",
+    "w": 1280,
+    "h": 900,
+    "href": "/sign-in",
+    "text": "¿Primera vez aquí? Crea una cuenta gratis.",
+    "rect": {
+      "x": 117,
+      "y": 662,
+      "w": 275,
+      "h": 44
+    },
+    "hasHelp": false,
+    "overflowX": false,
+    "title": "Consigue un referido de un empleado verificado — skipwait.me"
+  },
+  {
+    "name": "landing-es-390",
+    "path": "/es",
+    "w": 390,
+    "h": 844,
+    "href": "/sign-in",
+    "text": "¿Primera vez aquí? Crea una cuenta gratis.",
+    "rect": {
+      "x": 24,
+      "y": 760,
+      "w": 294,
+      "h": 44
+    },
+    "hasHelp": false,
+    "overflowX": false,
+    "title": "Consigue un referido de un empleado verificado — skipwait.me"
+  },
+  {
+    "name": "landing-ptbr-1280",
+    "path": "/pt-br",
+    "w": 1280,
+    "h": 900,
+    "href": "/sign-in",
+    "text": "Primeira vez aqui? Crie uma conta grátis.",
+    "rect": {
+      "x": 103,
+      "y": 662,
+      "w": 263,
+      "h": 44
+    },
+    "hasHelp": false,
+    "overflowX": false,
+    "title": "Consiga uma indicação de um funcionário verificado — skipwait.me"
+  },
+  {
+    "name": "landing-ptbr-390",
+    "path": "/pt-br",
+    "w": 390,
+    "h": 844,
+    "href": "/sign-in",
+    "text": "Primeira vez aqui? Crie uma conta grátis.",
+    "rect": {
+      "x": 24,
+      "y": 760,
+      "w": 282,
+      "h": 44
+    },
+    "hasHelp": false,
+    "overflowX": false,
+    "title": "Consiga uma indicação de um funcionário verificado — skipwait.me"
+  },
+  {
+    "name": "signin-seeker-desktop-1280",
+    "path": "/sign-in?intent=seeker",
+    "w": 1280,
+    "h": 900,
+    "href": null,
+    "text": null,
+    "rect": null,
+    "hasHelp": true,
+    "overflowX": false,
+    "title": "Sign in · skipwait.me"
+  },
+  {
+    "name": "signin-seeker-phone-390",
+    "path": "/sign-in?intent=seeker",
+    "w": 390,
+    "h": 844,
+    "href": null,
+    "text": null,
+    "rect": null,
+    "hasHelp": true,
+    "overflowX": false,
+    "title": "Sign in · skipwait.me"
+  }
+]

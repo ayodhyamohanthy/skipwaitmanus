@@ -1,131 +1,142 @@
-// @vitest-environment node
-// P0-jobs-page-fallback (D-645): one bounded read that retries a slow or failing answer once, never retries a
-// real answer, and marks a genuine fallback so it is neither presented nor cached as a rendered page.
-import { describe, expect, it, vi } from "vitest";
-import { PUBLIC_PAGE_READ_BOUNDS, publicPageFallback, readPublicPageJson } from "../shared/publicPageRead";
+// PUBLIC-PAGE-READ (D-645): one bounded JSON read for the server-rendered public pages; the two bounds and
+// the single retry live here and nowhere else.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import {
+  PUBLIC_PAGE_READ_FIRST_TIMEOUT_MS,
+  PUBLIC_PAGE_READ_RETRY_TIMEOUT_MS,
+  readPublicPageJson,
+  type PublicPageReadOptions,
+} from "./publicPageRead";
 
-type Answer = Response | "throw" | "timeout";
+const SCHEMA = z.object({ ok: z.boolean() });
+type Data = { ok: boolean };
+const DATA: Data = { ok: true };
+const URL_UNDER_TEST = "https://skipwait.me/api/jobs/results?offset=50";
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const timedOut = () => Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
 
-/** A fetcher that answers each call in order, then repeats the last answer. */
-function fetcherOf(...answers: Answer[]) {
-  const calls: { url: string; timeout: number | null }[] = [];
-  let index = 0;
-  return {
-    calls,
+function arrange(answers: Array<Response | Error>) {
+  let call = 0;
+  const calls: Array<{ input: Request | URL | string; init?: RequestInit }> = [];
+  const fetcher = {
     fetch: vi.fn(async (input: Request | URL | string, init?: RequestInit) => {
-      const signal = init?.signal as AbortSignal | undefined;
-      calls.push({ url: String(input), timeout: signal ? 0 : null });
-      const answer = answers[Math.min(index, answers.length - 1)]!;
-      index += 1;
-      if (answer === "throw") throw new Error("network");
-      if (answer === "timeout") throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+      calls.push({ input, init });
+      const answer = answers[call];
+      call += 1;
+      if (answer === undefined) throw new Error("unexpected fetch");
+      if (answer instanceof Error) throw answer;
       return answer;
     }),
   };
+  const read = (over: Partial<PublicPageReadOptions<Data>> = {}) => readPublicPageJson<Data>({
+    url: URL_UNDER_TEST,
+    schema: SCHEMA,
+    fetcher,
+    headers: { "user-agent": "skipwait-test/1.0" },
+    ...over,
+  });
+  return { read, calls, fetcher };
 }
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-describe("shared/publicPageRead", () => {
-  it("keeps the two bounds ordered, so a retry is always given more time than the first attempt", () => {
-    expect(PUBLIC_PAGE_READ_BOUNDS.retryTimeoutMs).toBeGreaterThan(PUBLIC_PAGE_READ_BOUNDS.firstTimeoutMs);
-    expect(PUBLIC_PAGE_READ_BOUNDS.firstTimeoutMs).toBe(2500);
-    expect(PUBLIC_PAGE_READ_BOUNDS.retryTimeoutMs).toBe(6000);
+describe("publicPageRead", () => {
+  it("reads the JSON once on a first success with the JSON accept header and the caller's headers", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { read, calls } = arrange([json(DATA)]);
+    expect(await read()).toEqual({ ok: true, data: DATA });
+    expect(calls).toHaveLength(1);
+    expect(String(calls[0].input)).toBe(URL_UNDER_TEST);
+    expect(calls[0].init?.headers).toMatchObject({ accept: "application/json", "user-agent": "skipwait-test/1.0" });
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([PUBLIC_PAGE_READ_FIRST_TIMEOUT_MS]);
   });
 
-  it("refuses two bounds that would retry inside the same window", async () => {
-    const fetcher = fetcherOf(json({}));
-    await expect(readPublicPageJson(fetcher, "https://skipwait.me/api/x", { firstTimeoutMs: 6000, retryTimeoutMs: 2500 }))
-      .rejects.toThrow(/retryTimeoutMs must be longer/);
-    expect(fetcher.calls).toHaveLength(0);
-  });
-
-  it("reads once and answers when the first attempt is fine", async () => {
-    const fetcher = fetcherOf(json({ ok: true }));
-    const read = await readPublicPageJson(fetcher, "https://skipwait.me/api/jobs/results", PUBLIC_PAGE_READ_BOUNDS);
-    expect(read).toEqual({ status: 200, json: { ok: true } });
-    expect(fetcher.calls).toHaveLength(1);
-  });
-
-  it("retries a timed-out first attempt and answers the second", async () => {
-    const fetcher = fetcherOf("timeout", json({ ok: true }));
-    const read = await readPublicPageJson(fetcher, "https://skipwait.me/api/jobs/results", PUBLIC_PAGE_READ_BOUNDS);
-    expect(read).toEqual({ status: 200, json: { ok: true } });
-    expect(fetcher.calls).toHaveLength(2);
-  });
-
-  it("retries a 503 and answers the second attempt", async () => {
-    const fetcher = fetcherOf(new Response("busy", { status: 503 }), json({ ok: true }));
-    const read = await readPublicPageJson(fetcher, "https://skipwait.me/api/jobs/results", PUBLIC_PAGE_READ_BOUNDS);
-    expect(read).toEqual({ status: 200, json: { ok: true } });
-    expect(fetcher.calls).toHaveLength(2);
-  });
-
-  it("retries a network error and a throttled answer", async () => {
-    for (const first of ["throw", new Response("slow down", { status: 429 }), new Response("timeout", { status: 408 })] as const) {
-      const fetcher = fetcherOf(first as Answer, json({ ok: true }));
-      const read = await readPublicPageJson(fetcher, "https://skipwait.me/api/jobs/results", PUBLIC_PAGE_READ_BOUNDS);
-      expect(read).toEqual({ status: 200, json: { ok: true } });
-      expect(fetcher.calls).toHaveLength(2);
-    }
-  });
-
-  it("never retries a real 404, and reports it so the caller can answer it", async () => {
-    const fetcher = fetcherOf(new Response("nope", { status: 404 }), json({ ok: true }));
-    const read = await readPublicPageJson(fetcher, "https://skipwait.me/api/jobs/1", PUBLIC_PAGE_READ_BOUNDS);
-    expect(read).toEqual({ status: 404, json: null });
-    expect(fetcher.calls).toHaveLength(1);
-  });
-
-  it("never retries a 200 whose body is not JSON, and reports it as an unreadable read", async () => {
-    const fetcher = fetcherOf(new Response("<html>not json</html>", { status: 200 }), json({ ok: true }));
-    const read = await readPublicPageJson(fetcher, "https://skipwait.me/api/jobs/results", PUBLIC_PAGE_READ_BOUNDS);
-    expect(read).toEqual({ status: 200, json: null });
-    expect(fetcher.calls).toHaveLength(1);
-  });
-
-  it("gives up after the second retryable failure", async () => {
-    const fetcher = fetcherOf("timeout", new Response("busy", { status: 502 }), json({ ok: true }));
-    const read = await readPublicPageJson(fetcher, "https://skipwait.me/api/jobs/results", PUBLIC_PAGE_READ_BOUNDS);
-    expect(read).toBeNull();
-    expect(fetcher.calls).toHaveLength(2);
-  });
-
-  it("sends the caller's headers on both attempts", async () => {
-    const fetcher = fetcherOf("timeout", json({ ok: true }));
-    await readPublicPageJson(fetcher, "https://skipwait.me/api/jobs/results", {
-      ...PUBLIC_PAGE_READ_BOUNDS, headers: { accept: "application/json", "user-agent": "skipwait-jobs-page/1.0" },
-    });
-    const fetchMock = fetcher.fetch;
-    for (const call of fetchMock.mock.calls) {
-      expect(call[1]?.headers).toEqual({ accept: "application/json", "user-agent": "skipwait-jobs-page/1.0" });
-      expect(call[1]?.signal).toBeInstanceOf(AbortSignal);
-    }
-  });
-
-  it("reads the global fetch when no binding is given", async () => {
-    const globalFetch = vi.fn(async () => json({ ok: true }));
+  it("uses the service binding when one is given and never the global fetch", async () => {
+    const globalFetch = vi.fn(async () => new Response("not found", { status: 404 }));
     vi.stubGlobal("fetch", globalFetch);
-    try {
-      const read = await readPublicPageJson(undefined, "https://skipwait.me/api/jobs/results", PUBLIC_PAGE_READ_BOUNDS);
-      expect(read).toEqual({ status: 200, json: { ok: true } });
-      expect(globalFetch).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.unstubAllGlobals();
+    const { read } = arrange([json(DATA)]);
+    expect(await read()).toEqual({ ok: true, data: DATA });
+    expect(globalFetch).not.toHaveBeenCalled();
+  });
+
+  it("retries a timed-out first read once with a longer bound and answers from the retry", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { read, calls } = arrange([timedOut(), json(DATA)]);
+    expect(await read()).toEqual({ ok: true, data: DATA });
+    expect(calls).toHaveLength(2);
+    expect(String(calls[1].input)).toBe(URL_UNDER_TEST);
+    expect(calls[1].init?.headers).toMatchObject({ accept: "application/json", "user-agent": "skipwait-test/1.0" });
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([PUBLIC_PAGE_READ_FIRST_TIMEOUT_MS, PUBLIC_PAGE_READ_RETRY_TIMEOUT_MS]);
+    expect(PUBLIC_PAGE_READ_FIRST_TIMEOUT_MS).toBe(2500);
+    expect(PUBLIC_PAGE_READ_RETRY_TIMEOUT_MS).toBe(6000);
+    expect(PUBLIC_PAGE_READ_RETRY_TIMEOUT_MS).toBeGreaterThan(PUBLIC_PAGE_READ_FIRST_TIMEOUT_MS);
+    expect(PUBLIC_PAGE_READ_FIRST_TIMEOUT_MS + PUBLIC_PAGE_READ_RETRY_TIMEOUT_MS).toBeLessThan(30_000);
+  });
+
+  it("retries a 5xx first answer once and answers from the retry", async () => {
+    for (const status of [500, 502, 503, 504]) {
+      vi.restoreAllMocks();
+      const { read, calls } = arrange([new Response("down", { status }), json(DATA)]);
+      expect(await read()).toEqual({ ok: true, data: DATA });
+      expect(calls).toHaveLength(2);
     }
   });
 
-  it("marks a real fallback so it is not cached and not passed off as a rendered page", async () => {
-    const response = publicPageFallback("<html>shell</html>");
-    expect(response).not.toBeNull();
-    expect(response?.status).toBe(200);
-    expect(response?.headers.get("cache-control")).toBe("no-store");
-    expect(response?.headers.get("x-skipwait-snapshot-fallback")).toBe("1");
-    expect(response?.headers.get("x-skipwait-snapshot")).toBeNull();
-    expect(await response?.text()).toBe("<html>shell</html>");
+  it("retries a network failure and a 408/429 answer once", async () => {
+    for (const first of [new Error("connect ECONNREFUSED"), new Response("slow", { status: 408 }), new Response("slow", { status: 429 })]) {
+      vi.restoreAllMocks();
+      const { read, calls } = arrange([first, json(DATA)]);
+      expect(await read()).toEqual({ ok: true, data: DATA });
+      expect(calls).toHaveLength(2);
+    }
   });
 
-  it("answers null when the shell itself could not be read, so the caller keeps today's response", () => {
-    expect(publicPageFallback(null)).toBeNull();
+  it("never retries a real 4xx: 400, 401, 403 and 404 come back after one read", async () => {
+    for (const status of [400, 401, 403, 404]) {
+      vi.restoreAllMocks();
+      const { read, calls } = arrange([new Response("no", { status }), json(DATA)]);
+      expect(await read()).toEqual({ ok: false, status });
+      expect(calls).toHaveLength(1);
+    }
+  });
+
+  it("never retries a 2xx that fails its schema or is not JSON", async () => {
+    for (const body of [{ notOk: true }, "not json"] as const) {
+      vi.restoreAllMocks();
+      const response = typeof body === "string" ? new Response(body, { status: 200 }) : json(body);
+      const { read, calls } = arrange([response, json(DATA)]);
+      expect(await read()).toEqual({ ok: false, status: 200 });
+      expect(calls).toHaveLength(1);
+    }
+  });
+
+  it("gives up after the single retry and returns the second failure", async () => {
+    const cases: Array<[Response | Error, Response | Error, { ok: false; status: number | null }]> = [
+      [new Response("down", { status: 503 }), new Response("down", { status: 503 }), { ok: false, status: 503 }],
+      [new Response("down", { status: 503 }), new Response("gone", { status: 404 }), { ok: false, status: 404 }],
+      [timedOut(), timedOut(), { ok: false, status: null }],
+      [timedOut(), new Error("reset"), { ok: false, status: null }],
+      [new Response("down", { status: 500 }), json({ notOk: true }), { ok: false, status: 200 }],
+    ];
+    for (const [first, second, expected] of cases) {
+      vi.restoreAllMocks();
+      const { read, calls } = arrange([first, second]);
+      expect(await read()).toEqual(expected);
+      expect(calls).toHaveLength(2);
+    }
+  });
+
+  it("never retries a non-5xx status that is not ok, such as 304", async () => {
+    const { read, calls } = arrange([new Response(null, { status: 304 }), json(DATA)]);
+    expect(await read()).toEqual({ ok: false, status: 304 });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("honours the caller's first and retry bounds", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const { read } = arrange([timedOut(), json(DATA)]);
+    expect(await read({ firstTimeoutMs: 1000, retryTimeoutMs: 4000 })).toEqual({ ok: true, data: DATA });
+    expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([1000, 4000]);
   });
 });
