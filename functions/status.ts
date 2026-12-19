@@ -3,7 +3,7 @@
 // hostnames and no provider or error text in the page. A check with no recent answer
 // is rendered as unknown, never up.
 import { breadcrumbJsonLd, canonicalUrl, publicRoute } from "../shared/publicRoutes";
-import { PROBES, STATUS_REPO, evaluateProbe, type Fetched, type ProbeName, type ProbeOutcome } from "../watchdog/src/core";
+import { PROBES, STATUS_REPO, evaluateProbe, probeRequestHeaders, type Fetched, type ProbeName, type ProbeOutcome } from "../watchdog/src/core";
 
 export type StatusState = "up" | "degraded" | "down" | "unknown";
 export type StatusService = { readonly name: string; readonly state: StatusState; readonly lastCheckedAt: string | null };
@@ -64,10 +64,13 @@ export async function readProbeStatus(fetcher: Fetcher | undefined, origin: stri
       const url = new URL(spec.path, base).toString();
       const init: RequestInit = {
         method: spec.method, redirect: spec.redirect,
-        headers: { "User-Agent": "skipwait-watchdog", Accept: "application/json, text/html", ...(spec.body ? { "Content-Type": "application/json" } : {}) },
+        headers: probeRequestHeaders(spec, base),
         ...(spec.body ? { body: spec.body } : {}), signal: AbortSignal.timeout(10_000),
       };
-      const response = await (fetcher ? fetcher.fetch(url, init) : fetch(url, init));
+      // The API Worker answers only /api/*, the sitemaps and the company SEO paths; the home
+      // probe must read the public HTML from the Pages origin instead (D-717).
+      const api = spec.path.startsWith("/api/") ? fetcher : undefined;
+      const response = await (api ? api.fetch(url, init) : fetch(url, init));
       const body = (await response.text()).slice(0, 200_000);
       fetched = { kind: "response", status: response.status, contentType: response.headers.get("content-type") ?? "", location: response.headers.get("location"), body };
     } catch (error) {

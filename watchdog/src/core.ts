@@ -15,6 +15,17 @@ export interface ProbeSpec {
 
 const MALFORMED = JSON.stringify({ email: "watchdog-probe" });
 
+/**
+ * Headers every probe sends. A POST probe carries the base URL's Origin so the
+ * login-CSRF guard (D-406) treats it like the same-origin browser request it is.
+ */
+export function probeRequestHeaders(spec: ProbeSpec, baseUrl: string): Record<string, string> {
+  const headers: Record<string, string> = { "User-Agent": "skipwait-watchdog", Accept: "application/json, text/html" };
+  if (spec.body) headers["Content-Type"] = "application/json";
+  if (spec.method === "POST") headers.Origin = new URL(baseUrl).origin;
+  return headers;
+}
+
 /** Every probe is read-only: none signs in, sends a code, writes a row or costs money. */
 export const PROBES: readonly ProbeSpec[] = [
   { name: "home", method: "GET", path: "/", redirect: "follow" },
