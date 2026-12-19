@@ -27221,6 +27221,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-635 CEO review (D-434/D-443): live POST /api/company-referrals/1/progress with {\"status\":\"interview\"} and a well-formed swa_ grant bearer answers 401 Sign in to record private referral progress while POST /api/agent/v1/requests/1/progress answers 404 and GET /api/agent/v1/requests answers 401 This agent key is not valid; referralProgressUpdateStatuses is intro_made/interview/offer/closed (shared/referral.ts:23); the person route is session-only (server/privateReferralRoutes.ts:1862); updateReferralProgress authorizes accepted participants, uses the idempotent progress:<userId>:<status> operation key, later-milestone order and notification (server/db.ts:5381); requestView exposes status but no progress route. Add POST /api/agent/v1/requests/:requestId/progress behind the existing switch and agentGuard, requiring the existing send scope and validating requestId/status/referenceId with the shared helpers, same block check, calling the same updateReferralProgress via a recordProgress dep in server/seekerAgentDeps.ts; 200 { progress: { status, revision, replayed, changed } }, 400 plain messages, 403/409 store refusal with currentState, 503 unavailable, one agent.progress audit event with request id and status only; llms.txt and its pinned test updated; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-review-link-dead-end.md",
+      "syncedTo": "D-638",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REFER-review-link-dead-end",
+      "title": "A signed-in referrer opening an expired, used or invalid private review email link sees only 'Review link unavailable' and Try again with no route to their queue or inbox (D-437, D-153)",
+      "lane": "refer-review-link-dead-end",
+      "branch": "agent/queue/refer-review-link-dead-end",
+      "owns": [
+        "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
+        "client/src/pages/goal/email-review/goalEmailReview.test.tsx",
+        "client/src/pages/goal/email-review/goalEmailReview.stepUp.test.tsx",
+        "docs/plans/REFER-review-link-dead-end.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-638 CEO review (D-437, D-153, D-434, D-085): live 390 signed-in https://skipwait.me/email-review/invalid-token-xyz renders heading Review link unavailable, alert This private review link is invalid and only button Try again, with no link to /inbox, /queue, /referrer or help. client/src/pages/goal/email-review/GoalEmailReviewAction.tsx:320-343 shows Open My Company Inbox only when decisionFailed (a failed decision POST), never for a link that fails to load; :269 renders a missing token as the heading alone; :107-117 step-up access-read failure offers only Try again and the unverified-work-email sentence has no link; :160 loads GET /api/referrer-review-links/:linkToken and shows payload.error. server/privateReferralRoutes.ts:1820-1837 answers 400 This private review link is invalid for a malformed token and 409 from the store otherwise; server/db.ts:3370-3375 resolveReferrerReviewEmailLink throws This private review link is unavailable for consumed, expired, non-pending, wrong-referrer or unverified-employment links. Fix (client-only): in state error always show a working My Company Inbox (/inbox) link beside Try again, keep Try again for transient network/5xx/503 failures, add the sign-in/verify route to the unverified step-up message, and give the missing-token and step-up failure states a plain next step; do not change the decision POST, one-click rules, step-up gate, sign-in rule (D-030/D-057/D-245/D-494), server routes/messages or privacy boundaries. Red-first goalEmailReview.test.tsx (and stepUp if changed): invalid/unavailable link error shows the exact server reason and a working /inbox link, unverified message offers the sign-in/verify route, existing retry/offline/step-up tests stay green; proof at 390 and 1280. No server route, schema, migration, login rule, identity, privacy, legal text, price, money, switch, environment key or dependency change."
     }
   ]
 }
