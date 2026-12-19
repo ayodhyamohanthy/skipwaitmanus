@@ -65,7 +65,8 @@ function htmlToText(html: string): string {
     .replace(/<\/(p|div|li|h[1-6]|br|tr|section|article)>/gi, "\n")
     .replace(/<li[\s>]/gi, "\n- ")
     .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    // Decode &amp; last: &amp;lt; must stay literal "&lt;", not become "<" (double-unescape).
+    .replace(/&nbsp;/gi, " ").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'").replace(/&amp;/gi, "&")
     .replace(/[ \t]+/g, " ")
     .replace(/\n\s+/g, "\n")
     .replace(/\n{3,}/g, "\n\n")

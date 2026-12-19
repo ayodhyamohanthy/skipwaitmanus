@@ -82,6 +82,16 @@ describe("Skippy job text uses the bounded public fetcher", () => {
     expect(result).toContain(description.trim());
   });
 
+  it("decodes entities once so a double-escaped tag stays literal text", async () => {
+    const safeReader = vi.fn<SafeReader>().mockResolvedValue({
+      canonicalUrl: "https://careers.example.test/job",
+      body: `<p>${description} Write &amp;lt;team&amp;gt; in your note.</p>`,
+    });
+    const result = await readJob("https://careers.example.test/job", safeReader);
+    expect(result).toContain("Write &lt;team&gt; in your note.");
+    expect(result).not.toContain("<team>");
+  });
+
   it.each([
     ["http://localhost:3000/", "unsafe_destination"],
     ["http://[::1]/", "unsafe_destination"],
