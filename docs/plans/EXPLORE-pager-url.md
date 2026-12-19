@@ -101,4 +101,4 @@ drawer-close rewrite).
 
 ## Status
 
-- EXPLORE-pager-url: registered — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 17c3 — 2026-12-19 — CEO review (D-720); build, tests and live readback pending.
+- EXPLORE-pager-url: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · d9b3 — 2026-12-19 — branch agent/queue/explore-pager-url
