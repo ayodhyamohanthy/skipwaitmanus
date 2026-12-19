@@ -1,0 +1,84 @@
+{
+  "origin": "http://127.0.0.1:4179",
+  "api": "https://skipwait.me",
+  "results": [
+    {
+      "width": 390,
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 3180,
+      "lcpElement": "H1:Browse roles worth a referral.",
+      "commitMs": 3176,
+      "failed": [
+        "405 /api/auth/one-tap/ceremony"
+      ],
+      "elapsedMs": 7218,
+      "text": "Skip to main content | Sign in | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Filters | 1 | Paste a job link | Showing jobs in India, from your internet connection's country. Show jobs everywhere | 2,935 jobs match this search. | Sr. Backend Engineer | Zapier · India · On-site · Full-time | Posted today | Request now · goes to Zapier employees as they join | Details | Forward Deployed Engineer | Turing · Mumbai · Maharashtra, India ·"
+    },
+    {
+      "width": 390,
+      "sample": 2,
+      "status": 200,
+      "lcpMs": 3168,
+      "lcpElement": "H1:Browse roles worth a referral.",
+      "commitMs": 3165,
+      "failed": [
+        "405 /api/auth/one-tap/ceremony"
+      ],
+      "elapsedMs": 7192,
+      "text": "Skip to main content | Sign in | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Filters | 1 | Paste a job link | Showing jobs in India, from your internet connection's country. Show jobs everywhere | Loading | Find | Referrals offered | My referrals | Inbox | More | Google sign-in isn't available right now. Try again or use another way to sign in. | Other ways to sign in"
+    },
+    {
+      "width": 390,
+      "sample": 3,
+      "status": 200,
+      "lcpMs": 3144,
+      "lcpElement": "H1:Browse roles worth a referral.",
+      "commitMs": 3143,
+      "failed": [
+        "405 /api/auth/one-tap/ceremony"
+      ],
+      "elapsedMs": 7182,
+      "text": "Skip to main content | Sign in | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Filters | 1 | Paste a job link | Showing jobs in India, from your internet connection's country. Show jobs everywhere | 2,935 jobs match this search. | Sr. Backend Engineer | Zapier · India · On-site · Full-time | Posted today | Request now · goes to Zapier employees as they join | Details | Forward Deployed Engineer | Turing · Mumbai · Maharashtra, India ·"
+    },
+    {
+      "width": 1280,
+      "sample": 1,
+      "status": 200,
+      "lcpMs": 3140,
+      "lcpElement": "P:Counts show matches with the other filters applied. Date win",
+      "commitMs": 3137,
+      "failed": [
+        "405 /api/auth/one-tap/ceremony"
+      ],
+      "elapsedMs": 7174,
+      "text": "Skip to main content | Explore companies | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Date posted | Any date posted | Past 1 day (96) | Past 7 days (284) | Past 30 days (735) | Location | Clear | 2935 matches with other filters applied | Company | Any company | ▾ | Work mode | Any work mode | On-site (2521) | Hybrid (203) | Remote (210) | Work mode not specified (1) | Employment type | Any employment type | Full-time (477) | Part-t"
+    },
+    {
+      "width": 1280,
+      "sample": 2,
+      "status": 200,
+      "lcpMs": 3124,
+      "lcpElement": "P:Counts show matches with the other filters applied. Date win",
+      "commitMs": 3121,
+      "failed": [
+        "405 /api/auth/one-tap/ceremony"
+      ],
+      "elapsedMs": 7174,
+      "text": "Skip to main content | Explore companies | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Date posted | Any date posted | Past 1 day (96) | Past 7 days (284) | Past 30 days (735) | Location | Clear | 2935 matches with other filters applied | Company | Any company | ▾ | Work mode | Any work mode | On-site (2521) | Hybrid (203) | Remote (210) | Work mode not specified (1) | Employment type | Any employment type | Full-time (477) | Part-t"
+    },
+    {
+      "width": 1280,
+      "sample": 3,
+      "status": 200,
+      "lcpMs": 3164,
+      "lcpElement": "P:Counts show matches with the other filters applied. Date win",
+      "commitMs": 3160,
+      "failed": [
+        "405 /api/auth/one-tap/ceremony"
+      ],
+      "elapsedMs": 7202,
+      "text": "Skip to main content | Explore companies | Roles | Openings | Sign in | Browse roles worth a referral. | Compare jobs and referral options. | Search | Date posted | Any date posted | Past 1 day (96) | Past 7 days (284) | Past 30 days (735) | Location | Clear | 2935 matches with other filters applied | Company | Any company | ▾ | Work mode | Any work mode | On-site (2521) | Hybrid (203) | Remote (210) | Work mode not specified (1) | Employment type | Any employment type | Full-time (477) | Part-t"
+    }
+  ]
+}
