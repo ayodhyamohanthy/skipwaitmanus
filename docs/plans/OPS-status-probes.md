@@ -114,4 +114,4 @@ alert recipients and the public `/status` shape stay unchanged.
 
 ## Status
 
-- OPS-status-probes: todo — registered by CEO review (D-717), 2026-12-19.
+- OPS-status-probes: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 1543 — 2026-12-19 — branch agent/queue/ops-status-probes
