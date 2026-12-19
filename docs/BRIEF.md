@@ -63,4 +63,6 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 
 Bulk referrals, later single seats, institution-only 10%, verified-payment activation/emails.
 [Slices](plans/GROUP-plan-split.md) preserve candidate approval; D-413 records commercial terms. Build disabled;
-Orders built, unmounted.
+Orders built, unmounted. Buyer UI built dark behind `VITE_GROUP_PLAN = false` (`/groups`): paste/preview,
+per-candidate plans, server quote and renewal terms, confirm, provider page(s), progress and add-one-seat; no
+activation.
