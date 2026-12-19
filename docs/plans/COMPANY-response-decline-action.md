@@ -1,11 +1,11 @@
-# COMPANY-response-decline-action: reply signal, answer time and decision latency miss the rules-post `decline` action (D-756)
+# COMPANY-response-decline-action: reply signal, answer time and decision latency miss the rules-post `decline` action (D-757)
 
 | Field | Value |
 |---|---|
 | Task / tier | `COMPANY-response-decline-action` / Tier 2 |
 | Lane / branch | `company-response-decline-action` / `agent/queue/company-response-decline-action` |
 | Depends on | none |
-| Checked | main `3897592ce`, D-756 |
+| Checked | main `3897592ce`, D-757 |
 
 ## Why
 
@@ -58,4 +58,4 @@ legal-text change.
 
 ## Status
 
-- 2026-12-19: registered by CEO review D-756.
+- 2026-12-19: registered by CEO review D-757.
