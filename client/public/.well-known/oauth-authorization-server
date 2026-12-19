@@ -16,7 +16,7 @@
     "none"
   ],
   "scopes_supported": [
-    "read",
+    "lookup",
     "draft"
   ]
 }

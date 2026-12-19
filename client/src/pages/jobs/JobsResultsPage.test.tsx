@@ -306,3 +306,102 @@ describe("a link to one role", () => {
     expect(screen.queryByText(/We could not load this role/)).toBeNull();
   });
 });
+
+describe("D-755/D-452 (8): list freshness line", () => {
+  it("shows when the list was last updated beside the count, with the absolute time in <time datetime>", async () => {
+    const updatedAt = new Date(Date.now() - 12 * 60_000).toISOString();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ updatedAt }))));
+    mount();
+    const time = (await screen.findByText("Updated 12 min ago")).closest("time");
+    expect(time?.getAttribute("datetime")).toBe(updatedAt);
+    expect(time?.closest("p")?.textContent).toContain("jobs match this search.");
+  });
+
+  it("words hours and days truthfully and shows nothing when the API gives no time", async () => {
+    const hours = new Date(Date.now() - 3 * 3_600_000 - 60_000).toISOString();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ updatedAt: hours }))));
+    const first = mount();
+    expect((await screen.findByText("Updated 3 hours ago")).closest("time")?.getAttribute("datetime")).toBe(hours);
+    first.unmount();
+    client.clear();
+    const days = new Date(Date.now() - 2 * 86_400_000 - 60_000).toISOString();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ updatedAt: days }))));
+    const second = mount();
+    expect((await screen.findByText("Updated 2 days ago")).closest("time")?.getAttribute("datetime")).toBe(days);
+    second.unmount();
+    client.clear();
+    respond();
+    mount();
+    await screen.findByText(/match this search/);
+    expect(screen.queryByText(/Updated /)).toBeNull();
+  });
+});
+
+describe("D-773: company-name typo correction", () => {
+  it("shows the correction line and the corrected jobs, and Search instead re-asks the typed words exactly", async () => {
+    window.history.replaceState(null, "", "/jobs?q=stirpe");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("exact=1")) return jsonResponse(resultPage({ jobs: [], total: 0 }));
+      return jsonResponse(resultPage({ correctedQuery: "Stripe", total: 725, jobs: [resultJob(1, { companyName: "Stripe", title: "Engineer" })] }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    const line = await screen.findByTestId("jobs-search-corrected");
+    expect(line.textContent).toContain("Showing results for Stripe.");
+    expect(line.textContent).toContain("Search instead for “stirpe”");
+    fireEvent.click(within(line).getByRole("button", { name: "Search instead for “stirpe”" }));
+    await waitFor(() => expect(fetchMock.mock.calls.map(([u]) => String(u)).some(u => u.includes("q=stirpe") && u.includes("exact=1"))).toBe(true));
+    await screen.findByText("No jobs match this search.");
+  });
+
+  it("clears exact when the person types a new query", async () => {
+    window.history.replaceState(null, "", "/jobs?q=stirpe&exact=1");
+    const fetchMock = vi.fn(async () => jsonResponse(resultPage({ jobs: [], total: 0 })));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await screen.findByText("No jobs match this search.");
+    const box = screen.getByRole("searchbox", { name: "Search jobs" });
+    fireEvent.change(box, { target: { value: "designer" } });
+    fireEvent.submit(box.closest("form") as HTMLFormElement);
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("q")).toBe("designer"));
+    expect(new URLSearchParams(window.location.search).has("exact")).toBe(false);
+  });
+});
+
+describe("SEARCH-remote-prefix-query (D-772): a leading remote becomes the Remote work mode", () => {
+  it("applies the server's split to the query box, the Work mode filter and the URL", async () => {
+    window.history.replaceState(null, "", "/jobs?q=remote+data+analyst");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitQuery: "data analyst", splitWorkMode: "remote" }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("data analyst");
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("data analyst");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+  });
+
+  it("sends locDefault=1 when the location is only the connection's country default", async () => {
+    localStorage.setItem("skipwait:preferred-location", "India");
+    localStorage.setItem("skipwait:preferred-location-source", "network");
+    const fetchMock = respond();
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("locDefault=1"))).toBe(true));
+  });
+});
+
+describe("D-770 inline place split", () => {
+  it("applies the split to the search box, the Location filter and the URL", async () => {
+    respond(resultPage({ splitQuery: "Engineer", splitLocation: "Bengaluru" }));
+    mount();
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("location")).toBe("Bengaluru"));
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("q")).toBe("Engineer");
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("Engineer");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("Bengaluru");
+  });
+});

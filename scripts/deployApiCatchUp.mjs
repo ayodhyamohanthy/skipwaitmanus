@@ -11,8 +11,10 @@
 // Owed only when every check holds, in this order (docs/plans/DEPLOY-api-catch-up.md, "Decision rule"):
 // a green push CI on main whose head is still main's tip; a readable live API commit that differs from the
 // head and is its ancestor; an API-path change since it (deploy-api.yml's own push paths, never copied);
-// no rollback in force or under way; no Deploy API run queued or running; and the newest finished Deploy
-// API run did not fail after its release gate passed (that is a real failure for a person, not a refusal).
+// no rollback in force or under way; no Deploy API run queued or running; the newest finished Deploy API
+// run did not fail after its release gate passed (that is a real failure for a person, not a refusal); and
+// DEPLOY-throttle: a run that actually deployed finished at least MIN_MINUTES_BETWEEN_DEPLOYS ago, so a
+// burst of merges becomes one container restart rather than one per merge.
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { matchesAnyPath, webPathsOf } from "./deployWebCatchUp.mjs";
@@ -20,6 +22,14 @@ import { boundedGitReader } from "./provenanceGitOutput.mjs";
 
 const FULL_SHA = /^[0-9a-f]{40}$/;
 const HEALTH = "https://skipwait.me/api/health";
+/**
+ * DEPLOY-throttle: every deploy replaces the container, and a starting container answers 503 for a moment
+ * (19 Dec 2026: five such 503s on two routes, each beside a deploy). main took merges every few minutes, so
+ * catch-up dispatched a deploy after nearly every CI completion and the site restarted continuously. Ten
+ * minutes between deploys of a run that actually shipped turns a burst into one restart; a deploy is late
+ * by minutes at worst, and never skipped, because the next green main CI checks again.
+ */
+const MIN_MINUTES_BETWEEN_DEPLOYS = 10;
 
 /** The commit the live API runs, from /api/health's `commitSha`, or null. */
 export function liveApiShaOf(text) {
@@ -75,6 +85,12 @@ export function decideApiCatchUp(c) {
   if (c.rollback === "in-force") return skip(`a rollback is in force on live ${c.liveSha}; dispatch Deploy API on main by hand to end it`, true);
   if (c.activeDeploy) return skip(`a Deploy API run is already queued or running; its outcome decides and the next green main CI checks again`);
   if (c.newestFinished === "failed-after-gate") return skip(`the newest Deploy API run failed after its release gate passed; a person looks before any retry`, true);
+  if (c.lastDeployCompletedAt) {
+    const minutes = ((c.now ?? Date.now()) - Date.parse(c.lastDeployCompletedAt)) / 60_000;
+    if (Number.isFinite(minutes) && minutes >= 0 && minutes < MIN_MINUTES_BETWEEN_DEPLOYS) {
+      return skip(`a Deploy API run that shipped finished ${Math.round(minutes)} min ago; the next deploy waits ${MIN_MINUTES_BETWEEN_DEPLOYS} min so a burst of merges is one container restart, not one per merge`);
+    }
+  }
   return { deploy: true, notice: false, reason: `live ${c.liveSha} is behind ${c.ciHead} with ${api.length} API-path file(s) changed, e.g. ${api[0]}` };
 }
 
@@ -96,7 +112,11 @@ async function readRunState(get, liveSha) {
   const deploys = (await get(`/actions/workflows/deploy-api.yml/runs?per_page=20`)).workflow_runs ?? [];
   const activeDeploy = deploys.some(r => r.status !== "completed");
   const finished = deploys.find(r => r.status === "completed");
-  const newestFinished = classifyNewestFinished(finished ? { conclusion: finished.conclusion, jobs: await jobsOf(get, finished.id) } : null);
+  const finishedJobs = finished ? await jobsOf(get, finished.id) : [];
+  const newestFinished = classifyNewestFinished(finished ? { conclusion: finished.conclusion, jobs: finishedJobs } : null);
+  // Only a run whose release gate passed actually replaced the container: a stale run now skips at the gate.
+  const gatePassed = finishedJobs.some(j => j.name === "release-gate" && j.conclusion === "success");
+  const lastDeployCompletedAt = finished && gatePassed ? finished.created_at : null;
 
   const shipped = (await get(`/actions/workflows/deploy-api.yml/runs?head_sha=${liveSha}&status=success&per_page=1`)).workflow_runs ?? [];
   const liveDeployedAt = shipped[0]?.created_at ?? null;
@@ -109,7 +129,7 @@ async function readRunState(get, liveSha) {
     const recoverApi = relevant && r.status === "completed" ? (await jobsOf(get, r.id)).find(j => j.name === "recover-api")?.conclusion ?? null : null;
     rollbackRuns.push({ status: r.status, createdAt: r.created_at, recoverApi });
   }
-  return { activeDeploy, newestFinished, rollback: rollbackState({ rollbackRuns, liveDeployedAt }) };
+  return { activeDeploy, newestFinished, lastDeployCompletedAt, rollback: rollbackState({ rollbackRuns, liveDeployedAt }) };
 }
 
 async function readLiveSha() {
@@ -134,6 +154,7 @@ async function main(env = process.env) {
   const facts = {
     ciConclusion: env.CI_CONCLUSION, ciEvent: env.CI_EVENT, ciBranch: env.CI_BRANCH, ciHead, mainTip,
     liveSha, liveIsAncestor, changedFiles, paths, rollback: "none", activeDeploy: false, newestFinished: "none",
+    lastDeployCompletedAt: null, now: Date.now(),
   };
   // Steps 1-7 need no GitHub read; only a deploy they owe pays for steps 8-10. A read error throws (red run, no dispatch).
   let decision = decideApiCatchUp(facts);

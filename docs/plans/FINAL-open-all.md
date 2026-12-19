@@ -200,3 +200,29 @@ freshness rule at 30 days (day-25 confirm email, nothing routed past 30 days, a 
   is the one-line rollback that restores the dry run and routing. Proof: `server/workEmailReverify.test.ts`,
   `shared/flowBaseline.test.ts`, `server/configContract.test.ts` and `e2e/reverify-enforce.e2e.ts`; packet:
   `docs/plans/REVERIFY-enforce-release.md`.
+
+
+### 5.4 December 19 recount: built client features switched off with no finishing row (D-766)
+
+A recount of the Pages build env (`.github/workflows/deploy-pages.yml:88-104`) against every `VITE_*` switch the client
+reads found two built features still off with no finishing row. Both earlier recounts (D-619, D-724) scanned only
+`*_ENABLED = false` code constants and the Worker's `wrangler.jsonc`/`.env.example` strings, so Vite build-time flags set
+only in the Pages build env were missed — the same blind spot D-724 found for `REVERIFY_ENFORCE`:
+
+- `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` (D-766, Tier 1) — the seeker win card (D-105) is built and mounted on
+  the accepted-ask conversation (`ShareWinCard.tsx:7` returns null while off); the Pages build env never sets it
+  (`.env.example:385` is empty). Release after the D-393 sandbox proof of the card's copy, privacy and copy buttons at
+  1280/390: `VITE_SHARE_WIN_CARD: "true"` in `.github/workflows/deploy-pages.yml` (remove the line or "false" is the
+  rollback). Proof and captures in `docs/plans/FINAL-dark-releases-client.md` §1.
+- `VITE_ONE_TAP_PAY_SIGNIN` → `AUTH-one-tap-pay-release` (D-766, Tier 1) — the one-tap pay sign-in return (D-095 item 1)
+  is built (`seekerReturnTo.ts:15-21` honours `/premium` only with the flag on; `GoalPremium.tsx:71-72` sends a signed-out
+  buyer on a pending payment to `/sign-in` with `returnTo: /premium…`) — released: `VITE_ONE_TAP_PAY_SIGNIN: "true"` in
+  the `.github/workflows/deploy-pages.yml` build env (`.env.example` stays empty; remove the line or "false" is the
+  rollback). Proof in [docs/qa/one-tap-pay-signin-release.md](../qa/one-tap-pay-signin-release.md) and
+  `design/goal-ui/captures/one-tap-pay-signin-release/` (1280/390, code and Google, recovery states, other returns
+  unchanged, off-mode fallback); packet `docs/plans/FINAL-dark-releases-client.md` §2.
+
+Every other off switch is deliberate or has a row: D-641's list, `VITE_COMPANY_RESPONSE_SIGNAL` deliberately not
+registered (D-619), `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST` stay off with the D-132-audit work, `SKIPPIE_PURCHASE_ENABLED`
+off (D-540), `GROUP_PLAN_ENABLED`/`VITE_GROUP_PLAN` → `GROUP-release`, `PROMO_GRANTS_ENABLED` off until the #35 rebuild
+(D-079), `ENABLE_ADMIN_BOOTSTRAP` off by design, and `REVIEWER_LOGIN_ENABLED` is the QA-only demo sign-in.

@@ -36,6 +36,50 @@ describe("Cloudflare stopped container recovery", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("retries a safe request once when the container answers 503 while starting, and says so", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response("starting", { status: 503 }))
+      .mockResolvedValueOnce(new Response("jobs", { status: 200 }));
+    const start = vi.fn().mockResolvedValue(undefined);
+    const request = new Request("https://skipwait.me/api/jobs/results?location=India&offset=0");
+
+    const response = await fetchContainerWithStoppedRecovery({ fetch, start }, request);
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("jobs");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(start).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("503 answered while the container was starting"), expect.objectContaining({ path: "/api/jobs/results", retryStatus: 200 }));
+    warn.mockRestore();
+  });
+
+  it("returns the 503 when the one retry is still starting, so the failure is never hidden", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetch = vi.fn().mockResolvedValue(new Response("starting", { status: 503 }));
+    const start = vi.fn().mockResolvedValue(undefined);
+    const request = new Request("https://skipwait.me/api/jobs/results");
+
+    const response = await fetchContainerWithStoppedRecovery({ fetch, start }, request);
+
+    expect(response.status).toBe(503);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it.each(["POST", "PATCH", "PUT", "DELETE"])("never retries %s on a 503: the origin may have applied it", async (method) => {
+    const fetch = vi.fn().mockResolvedValue(new Response("starting", { status: 503 }));
+    const start = vi.fn();
+    const request = new Request("https://skipwait.me/api/payment-webhooks/chargebee", { method, body: "payload" });
+
+    const response = await fetchContainerWithStoppedRecovery({ fetch, start }, request);
+
+    expect(response.status).toBe(503);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(start).not.toHaveBeenCalled();
+  });
+
   it("does not clone or consume an upload body", async () => {
     let pulled = false;
     const body = new ReadableStream({ pull(controller) { pulled = true; controller.enqueue(new Uint8Array([1])); controller.close(); } });

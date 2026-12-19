@@ -951,10 +951,21 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(place().value).toBe("Bengaluru");
     expect(window.localStorage.getItem("skipwait:preferred-location")).toBe("Bengaluru");
     fireEvent.click(within(tries).getByRole("button", { name: "Remote roles" }));
-    expect(words().value).toBe("roles");
-    expect(place().value).toBe("Remote");
+    // SEARCH-try-chips (D-758): Remote roles opens the real remote-work search, not q=roles in Remote.
+    expect(go).toHaveBeenCalledWith("/jobs?workMode=remote");
     // No availability suffix on any chip and no hardcoded waiting count (D-176, D-086).
     expect(tries.textContent).not.toMatch(/verified insiders|pool \+ meanwhile|insiders|open pool|\d+ waiting/i);
+  });
+
+  it("D-765: the no-match line never calls a text query a job link", async () => {
+    stubDirectory(ALL_OPEN, [], { search: { kind: "job-title", query: "stripe careers", companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" } });
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(words(), { target: { value: "stripe careers" } });
+    const empty = await screen.findByTestId("company-search-no-match");
+    const link = within(empty).getByRole("link", { name: "Paste a job link to request a referral" });
+    expect(link.getAttribute("href")).toBe("/ask");
+    expect(empty.textContent).not.toContain("stripe careers job link");
   });
 
   it("leaves the place as the seeker set it when a company chip is picked, and saves a typed place", async () => {
@@ -980,6 +991,44 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(paths(fetchMock).find(path => path.startsWith("/api/search"))).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1&locDefault=1&typos=1");
     expect(words().value).toBe("Engineer in Bengaluru");
     expect(screen.getByText(/Saves “Engineer in Bengaluru” in United States\./)).toBeTruthy();
+  });
+
+  it("D-768: a pasted company website shows the resolved company's directory row and its jobs", async () => {
+    searchState.value = "?q=wipro.com";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "company-website", query: "wipro.com", companies: [{ slug: "wipro", name: "Wipro", initials: "W", industry: "Technology services", location: "Global", functions: ["Engineering", "Data", "Operations"], blurb: "Explore roles across technology, consulting, and business operations.", domains: ["wipro.com"], referrerPresence: "none" }], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Engineering Manager", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none" }],
+    } });
+    renderWithQuery(<Explore />);
+    await waitFor(() => expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/));
+    expect(screen.getByTestId("goal-company-wipro")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Jobs at Wipro" })).toBeTruthy();
+  });
+
+  // SEARCH-board-job-link (D-763): a pasted Greenhouse job link answers with its catalog job, and a link
+  // with no open catalog job carries itself to /ask?jobUrl= instead of asking the seeker to paste it again.
+  it("answers a pasted Greenhouse job link with its catalog job card and no paste-a-link line", async () => {
+    const link = "https://boards.greenhouse.io/stripe/jobs/8467511";
+    searchState.value = `?q=${encodeURIComponent(link)}`;
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-link", query: link, companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 491182, companySlug: "stripe", companyName: "Stripe", title: "Head of Specialist Solutions Architecture", locations: ["Bengaluru"], applyUrl: "https://stripe.com/jobs/search?gh_jid=8467511", publishedAt: null, level: 5, referrerPresence: "none" }],
+    } });
+    renderWithQuery(<Explore />);
+    const results = await screen.findByTestId("universal-search-results");
+    expect(within(results).getByRole("link", { name: /Head of Specialist Solutions Architecture/ }).getAttribute("href")).toBe("https://stripe.com/jobs/search?gh_jid=8467511");
+    expect(screen.queryByTestId("company-search-no-match")).toBeNull();
+    expect(screen.queryByText(/Paste a https?:\/\//)).toBeNull();
+  });
+
+  it("carries a pasted job link with no open catalog job to /ask?jobUrl=", async () => {
+    const link = "https://boards.greenhouse.io/stripe/jobs/777";
+    searchState.value = `?q=${encodeURIComponent(link)}`;
+    stubDirectory(ALL_OPEN, [], { search: { kind: "job-link", query: link, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" } });
+    renderWithQuery(<Explore />);
+    const empty = await screen.findByTestId("company-search-no-match");
+    expect(within(empty).getByRole("link", { name: "Request a referral with this job link" }).getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent(link)}`);
+    expect(within(empty).queryByText(/Paste a https?:\/\//)).toBeNull();
   });
 
   it("shows no place field when the universal search is off: there is nothing to rank there", async () => {

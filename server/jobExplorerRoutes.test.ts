@@ -149,6 +149,14 @@ describe("GET /api/jobs/results", () => {
     expect(results).toHaveBeenCalledExactlyOnceWith({ q: "Engineer", offset: 0 });
   });
 
+  it("JOBS-company-careers-query (D-771): passes a company-plus-careers query through unchanged and keeps the strict response", async () => {
+    const test = resultsApp();
+    const response = await request(test.app).get("/api/jobs/results?q=stripe%20careers");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(resultsBody);
+    expect(test.results).toHaveBeenCalledExactlyOnceWith({ q: "stripe careers", offset: 0 });
+  });
+
   it("wires and reads the production store with the released source switch", async () => {
     const results = vi.fn(async () => resultsBody);
     const factory = vi.spyOn(storeModule, "createJobExplorerStore").mockReturnValue({ results });
@@ -208,6 +216,28 @@ describe("GET /api/jobs/results", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual(located);
     expect(results).toHaveBeenCalledExactlyOnceWith({ q: "dev", loc: "India", sort: "relevant", offset: 0 });
+  });
+
+  it("D-755/D-452 (8): passes the list-level updatedAt through the strict response and refuses a malformed one", async () => {
+    const timed: JobsResultsResponse = { ...resultsBody, updatedAt: "2026-12-19T14:40:00.000Z" };
+    const test = resultsApp({ store: fullStore({ results: async () => timed }) });
+    const response = await request(test.app).get("/api/jobs/results");
+    expect(response.status).toBe(200);
+    expect(response.body.updatedAt).toBe("2026-12-19T14:40:00.000Z");
+    const bad = resultsApp({ store: fullStore({ results: async () => ({ ...resultsBody, updatedAt: "yesterday" }) }) });
+    expect((await request(bad.app).get("/api/jobs/results")).status).toBe(500);
+  });
+
+  it("D-773: passes exact=1 to the store and returns correctedQuery through the strict response", async () => {
+    const corrected: JobsResultsResponse = { ...resultsBody, correctedQuery: "Stripe" };
+    const results = vi.fn(async () => corrected);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results?q=stirpe&exact=1");
+    expect(response.status).toBe(200);
+    expect(response.body.correctedQuery).toBe("Stripe");
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "stirpe", exact: "1", offset: 0 });
+    const bad = resultsApp({ store: fullStore({ results: async () => ({ ...resultsBody, correctedQuery: "" }) }) });
+    expect((await request(bad.app).get("/api/jobs/results")).status).toBe(500);
   });
 
   it("rejects a locationTotal larger than total as an invalid response (D-441, D-728)", async () => {
@@ -300,6 +330,51 @@ describe("GET /api/jobs/results", () => {
   });
 });
 
+describe("GET /api/jobs/results with an oversized stored row (D-761)", () => {
+  it("answers 200 with the job clamped to 20 locations instead of 503", async () => {
+    const places = Array.from({ length: 23 }, (_, index) => `Place ${index + 1}`);
+    const stored = JSON.stringify(places);
+    const jobRow = {
+      id: 91, companyId: 42, companySlug: "acme", companyName: "Acme", title: "Engineer", locations: stored,
+      workMode: "remote", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+      applyUrl: "https://acme.example/careers/engineer", snippet: "Stored public snippet", publishedAt: null,
+      employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+    };
+    const summary = {
+      total: "1", location_total: null, updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: null, work_hybrid: null, work_remote: null, work_unknown: null,
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = [
+      [[summary], []],
+      [[{ locations: stored, workMode: "remote", count: "1" }], []],
+      [[], []],
+      [[], []],
+      [[
+        { facet: "levels", a: "5", b: "", count: "1" },
+        { facet: "functions", a: jobFunctionSchema.options[0], b: "", count: "1" },
+        { facet: "workModes", a: "remote", b: "", count: "1" },
+      ], []],
+      [[jobRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (): Promise<object> => replies[index++] ?? [[], []]);
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-19T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    const response = await request(app).get("/api/jobs/results?workMode=remote&offset=0");
+    expect(response.status).toBe(200);
+    expect(response.body.jobs[0].locations).toEqual(places.slice(0, 20));
+    expect(response.body.total).toBe(1);
+  });
+});
+
 describe("GET /api/jobs/:id and /api/jobs/sitemap", () => {
   it("serves one open job by id and 404s a role that is closed, unlisted or unverified", async () => {
     const job = vi.fn(async (id: number) => (id === 91 ? resultsBody.jobs[0] : null));
@@ -366,5 +441,25 @@ describe("GET /api/jobs/:id failure", () => {
     const response = await request(app).get("/api/jobs/458235");
     expect(response.status).toBe(503);
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ route: "/api/jobs/:id", failure: "unavailable", jobId: 458235 }));
+  });
+});
+
+describe("D-770 inline place split", () => {
+  it("accepts locDefault=1 and returns the additive split fields", async () => {
+    const splitBody = { ...resultsBody, splitQuery: "Engineer", splitLocation: "Bengaluru" };
+    const results = vi.fn(async () => splitBody);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "Engineer in Bengaluru", location: "India", locDefault: "1" });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "Engineer in Bengaluru", location: "India", locDefault: "1", offset: 0 });
+    expect(response.body.splitQuery).toBe("Engineer");
+    expect(response.body.splitLocation).toBe("Bengaluru");
+  });
+
+  it("rejects an invalid locDefault without reads", async () => {
+    const test = resultsApp();
+    const response = await request(test.app).get("/api/jobs/results?locDefault=true");
+    expect(response.status).toBe(400);
+    expect(test.results).not.toHaveBeenCalled();
   });
 });

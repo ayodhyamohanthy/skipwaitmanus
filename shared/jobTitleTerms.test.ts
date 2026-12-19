@@ -243,3 +243,128 @@ describe("shared/jobTitleTerms: the database pattern reads a title the way the r
     expect(rankJobTitleWithSynonyms("Développeur Full Stack", [], "developpeur")).toBe(1);
   });
 });
+
+describe("SEARCH-tech-skill-queries (D-775): technical skill terms stay distinct whole tokens", () => {
+  const rank = (title: string, query: string, companyName?: string) => rankJobTitleWithSynonyms(title, [], query, companyName);
+
+  it("builds one reviewed group per technical skill, before punctuation stripping", () => {
+    expect(buildJobTitleTermGroups("C++ developer")).toEqual([["cplusplus"], expect.arrayContaining(["developer", "engineer", "dev"])]);
+    expect(buildJobTitleTermGroups("C#")).toEqual([["csharp"]]);
+    expect(buildJobTitleTermGroups(".NET")).toEqual([["dotnet"]]);
+    expect(buildJobTitleTermGroups("Node.js")).toEqual([["nodejs"]]);
+    expect(buildJobTitleTermGroups("Next.js")).toEqual([["nextjs"]]);
+    expect(buildJobTitleTermGroups("React.js")).toEqual([["reactjs"]]);
+    expect(buildJobTitleTermGroups("Vue.js")).toEqual([["vuejs"]]);
+    expect(buildJobTitleTermPlans("nodejs").map(plan => plan.map(group => group.typed))).toEqual([[["nodejs"]]]);
+  });
+
+  it("matches C++ only as C++/CPP/cplusplus, never C#, C Suite, Creative or bare c", () => {
+    expect(rank("C++ Developer", "C++")).toBe(1);
+    expect(rank("Senior C++ Developer", "C++")).toBe(2);
+    expect(rank("CPP Developer", "C++")).toBe(1);
+    expect(rank("C++ Developer", "CPP")).toBe(1);
+    expect(rank("CPP Developer", "cplusplus")).toBe(1);
+    expect(rank("C# Developer", "C++")).toBeUndefined();
+    expect(rank("Executive Assistant - C Suite", "C++")).toBeUndefined();
+    expect(rank("Creative Director", "C++")).toBeUndefined();
+    expect(rank("C Developer", "C++")).toBeUndefined();
+  });
+
+  it("matches C# only as C#/CSharp, never C++, C Suite or Creative", () => {
+    expect(rank("C# Developer", "C#")).toBe(1);
+    expect(rank("Senior C# Developer", "C#")).toBe(2);
+    expect(rank("CSharp Developer", "C#")).toBe(1);
+    expect(rank("C# Developer", "CSharp")).toBe(1);
+    expect(rank("C++ Developer", "C#")).toBeUndefined();
+    expect(rank("Executive Assistant - C Suite", "C#")).toBeUndefined();
+    expect(rank("Creative Director", "C#")).toBeUndefined();
+  });
+
+  it("matches .NET only as .NET/DotNet/ASP.NET/ASPNet, never Network, Netflix or net*", () => {
+    expect(rank(".NET Developer", ".NET")).toBe(1);
+    expect(rank("Senior .NET Developer", ".NET")).toBe(2);
+    expect(rank("DotNet Developer", ".NET")).toBe(1);
+    expect(rank("ASP.NET Developer", ".NET")).toBe(1);
+    expect(rank("ASPNet Core Developer", "ASP.NET")).toBe(1);
+    expect(rank("DotNet Developer", "DotNet")).toBe(1);
+    expect(rank("Senior Network Engineer - Wifi Architect", ".NET")).toBeUndefined();
+    expect(rank("Senior Network Reliability Engineer - Cloud Networking", ".NET")).toBeUndefined();
+    expect(rank("Netflix Engineer", ".NET")).toBeUndefined();
+    expect(rank("Automation Engineer - Networking", ".NET developer")).toBeUndefined();
+  });
+
+  it("matches dotted JavaScript skills in every reviewed spelling, and nodejs matches Node.js", () => {
+    expect(rank("Node.js Developer", "Node.js")).toBe(1);
+    expect(rank("NodeJS Developer", "Node.js")).toBe(1);
+    expect(rank("Node JS Developer", "Node.js")).toBe(1);
+    expect(rank("Node.js Developer", "nodejs")).toBe(1);
+    expect(rank("Node JS Developer", "nodejs")).toBe(1);
+    expect(rank("NodeJS Developer", "Node JS")).toBe(1);
+    expect(rank("Node Developer", "Node.js")).toBeUndefined();
+    expect(rank("Next.js Developer", "Next.js")).toBe(1);
+    expect(rank("NextJS Developer", "nextjs")).toBe(1);
+    expect(rank("React.js Developer", "React.js")).toBe(1);
+    expect(rank("ReactJS Developer", "React JS")).toBe(1);
+    expect(rank("React Native Developer", "React.js")).toBeUndefined();
+    expect(rank("Vue.js Developer", "Vue.js")).toBe(1);
+    expect(rank("VueJS Developer", "Vue JS")).toBe(1);
+  });
+
+  it("keeps every term AND-ed for a skill plus a role word", () => {
+    expect(rank("C++ Developer", "C++ developer")).toBe(0);
+    expect(rank("C++ Engineer", "C++ developer")).toBe(3);
+    expect(rank("C++ Designer", "C++ developer")).toBeUndefined();
+    expect(rank("C# Developer", "C# developer")).toBe(0);
+    expect(rank("C# Engineer", "C# developer")).toBe(3);
+    expect(rank("C# Designer", "C# developer")).toBeUndefined();
+    expect(rank(".NET Developer", ".NET developer")).toBe(0);
+    expect(rank(".NET Engineer", ".NET developer")).toBe(3);
+    expect(rank(".NET Designer", ".NET developer")).toBeUndefined();
+    expect(rank("Node.js Developer", "Node.js developer")).toBe(0);
+    expect(rank("NodeJS Engineer", "Node.js developer")).toBe(3);
+    expect(rank("Node.js Designer", "Node.js developer")).toBeUndefined();
+  });
+
+  it("gives the database pattern the same whole-token reading as the ranking, search by search", () => {
+    const asJavaScript = (pattern: string) => new RegExp(pattern.replaceAll("[:alnum:]", "a-zA-Z0-9"), "i");
+    const titles = [
+      "C++ Developer", "Senior C++ Developer", "CPP Engineer", "C# Developer", "CSharp Engineer",
+      ".NET Developer", "Senior .NET Developer", "DotNet Engineer", "ASP.NET Developer", "ASPNet Core Developer",
+      "Node.js Developer", "NodeJS Developer", "Node JS Developer", "Next.js Developer", "NextJS Developer",
+      "React.js Developer", "ReactJS Developer", "Vue.js Developer", "VueJS Developer", "Node Developer",
+      "Executive Assistant - C Suite", "Creative Director", "Senior Network Engineer - Wifi Architect",
+      "Netflix Engineer", "C++ Designer", "C# Designer", ".NET Designer", "Node.js Designer",
+    ];
+    const queries = [
+      "C++", "CPP", "cplusplus", "C#", "CSharp", ".NET", "DotNet", "ASP.NET", "Node.js", "nodejs", "Node JS",
+      "Next.js", "React.js", "Vue.js", "C++ developer", "C# developer", ".NET developer", "Node.js developer",
+    ];
+    for (const query of queries) {
+      const plans = buildJobTitleTermPlans(query);
+      for (const title of titles) {
+        const stored = plans.some(plan => plan.every(group => group.alternatives.some(alternative => {
+          const pattern = jobTitleTermPattern(alternative, "[:alnum:]");
+          return pattern !== null && asJavaScript(pattern).test(title);
+        })));
+        expect([query, title, stored]).toEqual([query, title, rank(title, query) !== undefined]);
+      }
+    }
+  });
+
+  it("writes a technical skill as a reviewed whole-token pattern, never a single letter or net*", () => {
+    expect(jobTitleTermPattern("cplusplus", "a-z0-9")).toBe("(?<![a-z0-9])(?:c[+][+]|cpp|cplusplus)(?![a-z0-9])");
+    expect(jobTitleTermPattern("csharp", "a-z0-9")).toBe("(?<![a-z0-9])(?:c[#]|csharp)(?![a-z0-9])");
+    expect(jobTitleTermPattern("dotnet", "a-z0-9")).toBe("(?<![a-z0-9])(?:asp[.]net|[.]net|dotnet|aspnet)(?![a-z0-9])");
+    expect(jobTitleTermPattern("nodejs", "a-z0-9")).toBe("(?<![a-z0-9])(?:node[^a-z0-9]*js)(?![a-z0-9])");
+    expect(jobTitleTermPattern("nextjs", "[:alnum:]")).toBe("(?<![[:alnum:]])(?:next[^[:alnum:]]*js)(?![[:alnum:]])");
+    expect(jobTitleTermPattern("reactjs", "a-z0-9")).toBe("(?<![a-z0-9])(?:react[^a-z0-9]*js)(?![a-z0-9])");
+    expect(jobTitleTermPattern("vuejs", "a-z0-9")).toBe("(?<![a-z0-9])(?:vue[^a-z0-9]*js)(?![a-z0-9])");
+  });
+
+  it("keeps short words, synonyms and company-name matching unchanged", () => {
+    expect(rank("C Developer", "c")).toBe(1);
+    expect(rank("Senior Product Manager", "sr pm")).toBe(3);
+    expect(rank("Frontend Engineer, Link", "stripe frontend engineer", "Stripe")).toBe(3);
+    expect(rank("Complaints Analyst III", "coin analyst", "Coinbase")).toBeUndefined();
+  });
+});

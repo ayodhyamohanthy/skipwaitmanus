@@ -47,6 +47,86 @@ permissions:
   actions: read
 
 jobs:
+  # DEPLOY-tip-only: a push to main starts one run per commit, and this workflow
+  # runs serially (concurrency: deploy-api, cancel-in-progress: false), so with
+  # several merges a minute every queued run did a full typecheck, build,
+  # two-phase Cloudflare deploy and release verification of its own older commit
+  # while production trailed main by about half an hour (19 Dec 2026: /api/health
+  # on 9f66257c0, main on b4454422).
+  #
+  # This job stops a run whose commit is no longer the tip before it does any
+  # work, so the run for the current tip deploys and every stale run exits in
+  # seconds. It decides nothing about what is deployed: the run that proceeds
+  # still deploys, verifies and tags exactly the commit its own CI passed on, and
+  # records that commit. cancel-in-progress stays false on purpose - migrate-db
+  # and source-retirement must never be cancelled mid-flight. A manual dispatch
+  # is never skipped.
+  resolve-target:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tip: ${{ steps.tip.outputs.tip }}
+      live: ${{ steps.tip.outputs.live }}
+      is_tip: ${{ steps.tip.outputs.is_tip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: tip
+        env:
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          tip=$(git rev-parse origin/main)
+          live=$(curl -sS --max-time 15 https://skipwait.me/api/health | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commitSha||"unknown"))}catch{process.stdout.write("unknown")}})')
+          # Deploy when production does not carry this commit yet. Comparing against the tip alone starved
+          # deploys: with merges arriving faster than CI finishes, every commit stopped being the tip before its
+          # CI went green, so every run skipped and production sat on an old commit for forty minutes (19 Dec
+          # 2026, /api/health stuck on 7a3c6408 through six successful-looking deploy runs).
+          #
+          # Deploy only when production is strictly behind this commit, so this run is a catch-up and never a
+          # rollback. `git merge-base --is-ancestor <live> <this run>` exits 0 exactly when every commit
+          # production carries is already in this run.
+          #
+          #   live == HEAD_SHA                  skip, deploying would change nothing
+          #   live is an ancestor of HEAD_SHA   deploy, production is behind and this catches it up
+          #   HEAD_SHA is an ancestor of live   skip, production is ahead; deploying would roll it back
+          #   histories diverged                skip, deploying would drop commits production already carries
+          #
+          # The output keeps the name `is_tip` because the release-gate shape test pins it; it now means
+          # "production does not carry this commit yet".
+          if [ "$live" = "unknown" ]; then
+            is_tip=true
+            why="production sha is unreadable, so this run deploys rather than guesses"
+          elif [ "$live" = "$HEAD_SHA" ]; then
+            is_tip=false
+            why="production already runs $live"
+          elif git merge-base --is-ancestor "$live" "$HEAD_SHA" 2>/dev/null; then
+            is_tip=true
+            why="production is behind at $live and this run carries it forward"
+          elif git merge-base --is-ancestor "$HEAD_SHA" "$live" 2>/dev/null; then
+            is_tip=false
+            why="production is ahead at $live; deploying $HEAD_SHA would roll it back"
+          else
+            is_tip=false
+            why="histories diverged from $live; deploying $HEAD_SHA would drop commits production already carries"
+          fi
+          {
+            echo "tip=$tip"
+            echo "live=$live"
+            echo "is_tip=$is_tip"
+          } >> "$GITHUB_OUTPUT"
+          echo "this run: $HEAD_SHA; main tip: $tip; production: $live"
+          echo "decision: is_tip=$is_tip ($why)"
+          if [ "$is_tip" != "true" ]; then
+            echo "::notice::Skipping this run: $why."
+          elif [ "$tip" != "$HEAD_SHA" ]; then
+            echo "::notice::Main has moved on to $tip, but production $live does not carry $HEAD_SHA yet, so this run deploys it."
+          fi
+
   # P1-deploy-green-gate (#748): nothing below touches production until CI has
   # passed on this exact commit. Every job needs this one, directly or through
   # migrate-db; it waits for CI and refuses on red, cancelled, skipped, missing,
@@ -54,6 +134,8 @@ jobs:
   # already moved past. Manual recovery: dispatch this workflow on main once
   # main's CI is green (dispatch CI on main first if the tip skipped CI).
   release-gate:
+    needs: resolve-target
+    if: github.event_name == 'workflow_dispatch' || needs.resolve-target.outputs.is_tip == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -307,8 +389,9 @@ jobs:
       - name: Record sync status in workflow summary
         if: always() && steps.changes.outputs.classification != 'skip'
         run: |
-          printf '### %s\n- commit: `%s`\n- status: `%s`\n' \
-            "${{ github.workflow }}" "${{ github.sha }}" "${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          printf '### %s\n- commit: `%s`\n- status: `%s`\n- main tip when this run started: `%s`\n- production before this run: `%s`\n' \
+            "${{ github.workflow }}" "${{ github.sha }}" "${{ job.status }}" \
+            "${{ needs.resolve-target.outputs.tip }}" "${{ needs.resolve-target.outputs.live }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify sync status
         if: always() && steps.changes.outputs.classification != 'skip'

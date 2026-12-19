@@ -8,7 +8,7 @@ import { BoundedTtlCache } from "./boundedTtlCache";
 import type { EmployerSuggestion } from "./employerSuggestion";
 
 export type EmployerConfidence = "verified"|"direct-domain"|"ambiguous"|"unreachable";
-export type JobLinkPreview = { canonicalUrl:string; status:"fresh"|"unreachable"; employerConfidence:EmployerConfidence; companyDomain?:string; companyName?:string; roleTitle?:string; fetched?:boolean; companySuggestion?:EmployerSuggestion; reason:string; recoveryAction:string };
+export type JobLinkPreview = { canonicalUrl:string; status:"fresh"|"unreachable"; employerConfidence:EmployerConfidence; companyDomain?:string; companyName?:string; roleTitle?:string; fetched?:boolean; catalogListed?:boolean; companySuggestion?:EmployerSuggestion; reason:string; recoveryAction:string };
 const cache=new BoundedTtlCache<string,JobLinkPreview>(5000);
 const pending=new Map<string,Promise<JobLinkPreview>>();
 export function resetJobLinkPreviewCache(){cache.clear();pending.clear()}
@@ -29,13 +29,13 @@ export const PUBLIC_JOB_LINK_TIMEOUT_MS = 5_000;
 export const PUBLIC_JOB_LINK_MAX_BYTES_CAP = 2_000_000;
 export const PUBLIC_JOB_LINK_TIMEOUT_MS_CAP = 15_000;
 export type PublicJobLinkFetchOptions = { maxBytes?: number; timeoutMs?: number };
-function boundedFetchOption(value: number | undefined, fallback: number, cap: number): number {
+export function boundedPublicJobLinkOption(value: number | undefined, fallback: number, cap: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
   return Math.min(Math.max(1, Math.floor(value)), cap);
 }
 export async function fetchPublicJobLink(input:string, options:PublicJobLinkFetchOptions={}){
-  const maxBytes=boundedFetchOption(options.maxBytes,PUBLIC_JOB_LINK_MAX_BYTES,PUBLIC_JOB_LINK_MAX_BYTES_CAP);
-  const timeoutMs=boundedFetchOption(options.timeoutMs,PUBLIC_JOB_LINK_TIMEOUT_MS,PUBLIC_JOB_LINK_TIMEOUT_MS_CAP);
+  const maxBytes=boundedPublicJobLinkOption(options.maxBytes,PUBLIC_JOB_LINK_MAX_BYTES,PUBLIC_JOB_LINK_MAX_BYTES_CAP);
+  const timeoutMs=boundedPublicJobLinkOption(options.timeoutMs,PUBLIC_JOB_LINK_TIMEOUT_MS,PUBLIC_JOB_LINK_TIMEOUT_MS_CAP);
   let current=new URL(input);
   for(let redirect=0;redirect<8;redirect++){
     if(!["http:","https:"].includes(current.protocol))throw Error("unsupported_protocol");

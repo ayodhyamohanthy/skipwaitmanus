@@ -624,7 +624,8 @@ jobs:
     permissions:
       contents: read
       issues: write
-    timeout-minutes: 20
+      actions: read
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -648,9 +649,9 @@ jobs:
           SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
         run: |
           if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
-      # QA-deploy-settle (D-240, D-409, issues #3278/#3635): a run that overlaps a newer deploy sees an
-      # unknown or changing release and files "Required network check did not run" for every route.
-      # Wait for active deploys and the propagation grace first; a bound still settling skips capture cleanly.
+      # QA-deploy-settle (D-240, D-409, issue #3278, BUG-3629): the scheduled 12:17 UTC run measured while Deploy
+      # API/Web runs were rolling, /api/health/ready was not ready, so it read no release identity and filed /run,
+      # /release and every "did not run" bug. Wait for active deploy runs on main first, like the other QA jobs.
       - name: Wait for deploys to settle
         id: settle
         env:
