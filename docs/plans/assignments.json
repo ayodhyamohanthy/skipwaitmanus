@@ -29208,10 +29208,10 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-remote-jobs-query.md",
       "tier": 2,
+      "syncedTo": "D-777",
       "lane": "search-remote-jobs-query",
       "branch": "agent/queue/search-remote-jobs-query",
       "status": "todo",
-      "syncedTo": "D-777",
       "dependsOn": [],
       "owns": [
         "shared/jobsResults.ts",
