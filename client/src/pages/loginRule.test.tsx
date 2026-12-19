@@ -176,6 +176,17 @@ describe("login rule: referrer", () => {
     expect(readFileSync("client/src/components/AppShell.tsx", "utf8")).toMatch(/onReferrerSurface\s*\?\s*referrerSignInHref\(\)\s*:\s*"\/sign-in"/);
   });
 
+  it("D-716: the signed-out Inbox and conversation gates offer the referrer work-email sign-in", () => {
+    const inbox = readFileSync("client/src/pages/goal/inbox/GoalInbox.tsx", "utf8");
+    const conversation = readFileSync("client/src/pages/conversation/SeekerConversation.tsx", "utf8");
+    for (const [file, source] of [["GoalInbox.tsx", inbox], ["SeekerConversation.tsx", conversation]] as const) {
+      expect(source, `${file} must not use the hosted AuthKit page or SignInButton`).not.toMatch(/SignInButton|auth\/workos/);
+      expect(source, `${file} must use referrerSignInHref for the referrer work-email sign-in`).toContain("referrerSignInHref");
+    }
+    expect(inbox).toContain('referrerSignInHref("/inbox")');
+    expect(conversation).toMatch(/returnPath === "\/inbox"/);
+  });
+
   // D-510 (owner, Dec 10 2026): no Google One Tap, FedCM sheet or personal-account prompt on any referrer surface.
   it("D-510: Google One Tap and FedCM are seeker-only, never on a referrer surface", async () => {
     const sources = (readdirSync("client/src", { recursive: true }) as string[])
