@@ -190,4 +190,4 @@ privacy routes and the export store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-data-export: todo — registered by CEO review D-774 (agent readiness focus, D-443); no implementation yet.
+- AGENT-ACT-data-export: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · a8a9 — 2026-12-20 — branch agent/queue/agent-act-data-export.
