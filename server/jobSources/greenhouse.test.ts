@@ -927,6 +927,13 @@ describe("Ashby office, metro and placeholder labels (JOBS-1930-location-leftove
     ["Dublin, London, Paris, Berlin, Sweden (Remote)", ["Dublin", "London", "Paris", "Berlin"], "remote"],
     ["San Francisco, CA; Chicago, IL & New York, NY", ["San Francisco", "Chicago", "New York"], "onsite"],
     ["New York Privy HQ", ["New York"], "onsite"],
+    // Okta and SoFi live raw strings: a work-mode word leaves extra spaces, and dash-coded labels sit in a comma list.
+    ["US Remote East Coast", ["United States"], "remote"],
+    [
+      "NY-New York, SF-San Francisco. TX-Frisco, FL-Jacksonville, DE-Greenville, UT-Cottonwood Heights, NC-Charlotte",
+      ["New York", "San Francisco", "Frisco", "Jacksonville", "DE-Greenville", "Cottonwood Heights", "NC-Charlotte"],
+      "onsite",
+    ],
   ] as const)("normalizes the live raw shape %s to its whole places", (raw, locations, workMode) => {
     expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
   });

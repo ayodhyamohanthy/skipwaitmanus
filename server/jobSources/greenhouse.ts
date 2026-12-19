@@ -280,7 +280,8 @@ const LOCATION_EXACT_LABELS: Readonly<Record<string, string>> = {
 
 /** The exact-label map for a whole segment, comma part or grouped part; null when it is not one. */
 function exactLocationLabel(text: string): string | null {
-  const key = text.trim().toLowerCase();
+  // Collapse runs of whitespace: "US Remote East Coast" leaves "US   East Coast" after the mode word.
+  const key = text.trim().toLowerCase().replace(/\s+/g, " ");
   return Object.prototype.hasOwnProperty.call(LOCATION_EXACT_LABELS, key) ? LOCATION_EXACT_LABELS[key]! : null;
 }
 
@@ -705,8 +706,10 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     const commaParts = splitTopLevel(segment, "comma")
       .map(stripOfficeSuffix)
       .map(dropTrailingParenQualifier)
-      // JOBS-1930-location-leftovers (D-769): a comma part can be an exact label ("Toro", "IL & New York").
+      // JOBS-1930-location-leftovers (D-769): a comma part can be an exact label ("Toro", "IL & New York")
+      // or a dash-coded label ("FL-Jacksonville", "UT-Cottonwood Heights").
       .map(part => exactLocationLabel(part) ?? part)
+      .map(part => normalizeAshbyDashLabel(part))
       .map(mapCountryAbbreviation)
       .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part));
     // JOBS-1930-location-country-region (D-743): normalize each comma part to the whole places it names.
@@ -760,8 +763,10 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     .filter(Boolean)
     .map(part => part.replace(TRAILING_IN_OFFICE, "").trim())
     .map(stripOfficeSuffix)
-    // JOBS-1930-location-leftovers (D-769): a grouped part can be an exact label ("Berlin, Sweden").
+    // JOBS-1930-location-leftovers (D-769): a grouped part can be an exact label ("Berlin, Sweden")
+    // or a dash-coded label ("FL-Jacksonville").
     .map(part => exactLocationLabel(part) ?? part)
+    .map(part => normalizeAshbyDashLabel(part))
     .map(mapCountryAbbreviation)
     .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part))
     .map(canonicalOfficeLocation);
