@@ -28206,7 +28206,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-job-link-location.md",
       "syncedTo": "D-740",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
