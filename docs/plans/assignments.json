@@ -19865,7 +19865,7 @@
       "lane": "group-buyer-ui",
       "branch": "agent/queue/group-buyer-ui",
       "status": "todo",
-      "syncedTo": "D-542",
+      "syncedTo": "D-751",
       "dependsOn": [
         "GROUP-api"
       ],
