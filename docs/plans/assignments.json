@@ -25277,8 +25277,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
-      "syncedTo": "D-569",
-      "status": "todo",
+      "syncedTo": "D-629",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 1,
       "dependsOn": [
@@ -26886,8 +26886,8 @@
       "tier": 1,
       "lane": "admin-skippy-release",
       "branch": "agent/queue/admin-skippy-release",
-      "status": "todo",
-      "syncedTo": "D-619",
+      "status": "done",
+      "syncedTo": "D-627",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -27113,8 +27113,30 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/AGENT-ACT-conversation.md",
+      "packet": "docs/plans/JOBS-1930-location-in-office.md",
       "syncedTo": "D-632",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "JOBS-1930-location-places"
+      ],
+      "id": "JOBS-1930-location-in-office",
+      "title": "Location filter shows work-mode labels as places: In-Office (82 jobs), San Francisco - In Office (82) and Onsite (11) — normalize them in the shared parser (issue #1930)",
+      "lane": "jobs-1930-location-in-office",
+      "branch": "agent/queue/jobs-1930-location-in-office",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/JOBS-1930-location-in-office.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-632 CEO review (issue #1930, D-625): live GET /api/jobs/results (36,702 jobs) facets.locations includes work-mode labels as places: In-Office 82 (Cloudflare), San Francisco - In Office 82 (Hedge), Onsite 11; parseGreenhouseLocation keeps them as-is and the in-progress JOBS-1930-location-places row (D-625) covers country prefixes, > hierarchies, parenthesised qualifiers and trailing HQ/Office words but not In-Office/Onsite. Normalize: strip a trailing \"- In Office\"/\"- In-Office\"/\"In Office\"/\"In-Office\" phrase to the place (San Francisco - In Office -> San Francisco), drop a label that is only a work-mode word (In-Office, Onsite) while keeping workMode onsite, keep every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets before issue #1930 closes. Shares server/jobSources/greenhouse.ts and its test with the in-progress JOBS-1930-location-places row; land after it. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-conversation.md",
+      "syncedTo": "D-633",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -27134,7 +27156,7 @@
         "docs/plans/AGENT-ACT-conversation.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-632 CEO review (D-434/D-443): live GET/POST /api/company-referrals/1/conversation with a well-formed swa_ grant bearer answer 401 Sign in to open/send while GET/POST /api/agent/v1/requests/1/conversation answer 404; GET /api/agent/v1/requests exposes unreadMessageCount (server/seekerAgentRoutes.ts:170) but no conversation route; conversation routes are session-only (server/privateReferralRoutes.ts:1900,1928), participants-only after approval (server/db.ts:5366), 30/hour and 1-3,000 chars, block check and money guard preserved; messages table already has idempotencyKey and requestFingerprint with unique (senderId, idempotencyKey) (drizzle/schema.ts:1906; dmRoutes.ts:94-95 pattern). Add GET /api/agent/v1/requests/:requestId/conversation (any live grant; same view and rules, isMine relative to grant, marks read) and POST /api/agent/v1/requests/:requestId/conversation (existing send scope, required Idempotency-Key header, trimmed 1-3,000 chars, same block/30-hour/money-request rules) behind the existing switch and agentGuard; extend sendReferralConversationMessage to dedupe on the existing columns with a requestFingerprint (same body replays 200 without a second notice, different body/request 409), message and notification in one transaction; audit events carry only request id, message count, body length and replayed; llms.txt and its pinned test updated; red-first server/seekerAgentConversation.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
+      "note": "D-633 CEO review (D-434/D-443): live GET/POST /api/company-referrals/1/conversation with a well-formed swa_ grant bearer answer 401 Sign in to open/send while GET/POST /api/agent/v1/requests/1/conversation answer 404; GET /api/agent/v1/requests exposes unreadMessageCount (server/seekerAgentRoutes.ts:170) but no conversation route; conversation routes are session-only (server/privateReferralRoutes.ts:1900,1928), participants-only after approval (server/db.ts:5366), 30/hour and 1-3,000 chars, block check and money guard preserved; messages table already has idempotencyKey and requestFingerprint with unique (senderId, idempotencyKey) (drizzle/schema.ts:1906; dmRoutes.ts:94-95 pattern). Add GET /api/agent/v1/requests/:requestId/conversation (any live grant; same view and rules, isMine relative to grant, marks read) and POST /api/agent/v1/requests/:requestId/conversation (existing send scope, required Idempotency-Key header, trimmed 1-3,000 chars, same block/30-hour/money-request rules) behind the existing switch and agentGuard; extend sendReferralConversationMessage to dedupe on the existing columns with a requestFingerprint (same body replays 200 without a second notice, different body/request 409), message and notification in one transaction; audit events carry only request id, message count, body length and replayed; llms.txt and its pinned test updated; red-first server/seekerAgentConversation.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
     }
   ]
 }

@@ -62,7 +62,7 @@ export default function JobsResultsPage() {
   useEffect(() => {
     if (locationTouched.current || !preferred || nav.error || nav.selectedId !== null || nav.filters.location !== undefined) return;
     locationTouched.current = true;
-    try { nav.filter({ ...nav.filters, location: preferred }, true); setDefaulted(preferred); }
+    try { nav.filter({ ...nav.filters, location: preferred }, true, nav.page); setDefaulted(preferred); }
     catch { /* An unusable saved value leaves the search unfiltered. */ }
   }, [preferred, nav]);
   // JOBS-numbered-pages (D-612): one server page of 50 roles at a time, with `page=<n>` in the address.
