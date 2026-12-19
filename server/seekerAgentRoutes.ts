@@ -375,7 +375,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
   };
 
-  app.get("/api/agent/v1/interests", async (req, res) => {
+  app.get("/api/agent/v1/interests", interestLimit, async (req, res) => {
     if (!deps.enabled() || !openReferralsOn()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, "agent.interests");
     if (!grant) return;
