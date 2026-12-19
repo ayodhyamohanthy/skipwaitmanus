@@ -27890,6 +27890,26 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-office-suffix.md",
+      "syncedTo": "D-726",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-office-suffix",
+      "title": "Location filter still shows trailing Office/HQ words as places: 38 labels covering 653 jobs (Stockholm HQ 88, San Francisco Office 81, New York Office 75, San Francisco HQ 75, New York City Office 71, NYC Office 40, Berlin Office 31, London - Office 21, SF Headquarters 13) plus Multiple Locations 7 — strip them in the shared parser (issue #1930)",
+      "lane": "jobs-1930-location-office-suffix",
+      "branch": "agent/queue/jobs-1930-location-office-suffix",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/JOBS-1930-location-office-suffix.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-726 CEO review (issue #1930, D-625, D-632): live GET /api/jobs/results (36,905 jobs, 2,093 labels) facets.locations includes 38 labels covering 653 jobs with a trailing Office/HQ/Headquarters word (Stockholm HQ 88, San Francisco Office 81, New York Office 75, San Francisco HQ 75, New York City Office 71, NYC Office 40, Berlin Office 31, London - Office 21, London Office 21, Chariot HQ 16, Weave HQ 16, SF Headquarters 13, San Leandro HQ 12, Los Angeles Office 10, Seattle Office 10, ...) plus Multiple Locations 7; parseGreenhouseLocation keeps them unchanged (canonicalOfficeLocation strips only -hq and exact city aliases; normalizeLocationSegment strips parenthesised qualifiers and - In Office phrases). Normalize: strip a trailing Office/HQ/Headquarters word (case-insensitive, optional preceding -/–/— separator) when a place name precedes it (Stockholm HQ -> Stockholm, San Francisco Office -> San Francisco, New York City Office -> New York City, London - Office -> London, SF Headquarters -> SF), drop a label that is only a work-mode/office word or Multiple Locations, keep every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets after deploy and the affected boards next sync. Shares server/jobSources/greenhouse.ts and its test with the completed JOBS-1930-location-places and JOBS-1930-location-in-office rows; no open location PR. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-paged-location.md",
       "syncedTo": "D-728",
       "status": "todo",
