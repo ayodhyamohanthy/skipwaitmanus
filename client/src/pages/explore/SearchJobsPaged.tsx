@@ -108,7 +108,7 @@ export function SearchJobsPaged({ query, location, onOpenJobLink, fallback }: {
       </p>
       {results.isError ? <p role="alert" className="mb-3 text-g-meta text-g-ink-2">We couldn’t load that page. Your loaded results are still here. <GoalButton variant="ghost" flush onClick={() => { void results.refetch(); }}>Try again</GoalButton></p> : null}
       {located
-        ? <LocatedJobs jobs={jobs} label="Matching jobs" location={location} markers={markers} onOpenJobLink={askFor} />
+        ? <LocatedJobs jobs={jobs} label="Matching jobs" location={location} locationTotal={data.locationTotal} markers={markers} onOpenJobLink={askFor} />
         : <JobList jobs={jobs} label="Matching jobs" heading markers={markers} onOpenJobLink={askFor} />}
       <JobsResultsPagination
         pagination={jobsResultsPagination(page, data.total)}

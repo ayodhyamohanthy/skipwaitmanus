@@ -143,20 +143,20 @@ describe("search_referrals paging (SEARCH-api-paging)", () => {
   const facets = { locations: {}, companies: [], workModes: {}, levels: {}, functions: {}, posted: {}, employmentTypes: {}, postedSalary: {}, referrer: {}, industries: {} };
 
   it("pages the unfiltered answer in 10-job steps with total and nextOffset", async () => {
-    const search = vi.fn(async (_q: string, _key?: string, _loc?: string, _details?: boolean, _typos?: boolean, offset?: number) => {
+    const search = vi.fn(async (_q: string, _key?: string, _loc?: string, _details?: boolean, _typos?: boolean, _locationDefault?: boolean, offset?: number) => {
       const at = offset ?? 0;
       return { ...answer, jobs: jobs.slice(at, at + 20), total: 45, nextOffset: at + 20 < 45 ? at + 20 : null };
     });
     const { app } = appWith({ search });
     const first = await call(app, "search_referrals", { query: "openai", offset: 0 });
-    expect(search).toHaveBeenLastCalledWith("openai", expect.any(String), undefined, false, true, 0);
+    expect(search).toHaveBeenLastCalledWith("openai", expect.any(String), undefined, false, true, false, 0);
     const body = JSON.parse(first.text);
     expect(body.jobs).toHaveLength(10);
     expect(body.jobs[0].title).toBe("Engineer 1");
     expect(body.total).toBe(45);
     expect(body.nextOffset).toBe(10);
     const second = await call(app, "search_referrals", { query: "openai", offset: 10 });
-    expect(search).toHaveBeenLastCalledWith("openai", expect.any(String), undefined, false, true, 10);
+    expect(search).toHaveBeenLastCalledWith("openai", expect.any(String), undefined, false, true, false, 10);
     const secondBody = JSON.parse(second.text);
     expect(secondBody.jobs[0].title).toBe("Engineer 11");
     expect(secondBody.nextOffset).toBe(20);

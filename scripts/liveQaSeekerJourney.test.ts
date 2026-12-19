@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNTS } from "./live-qa-signed-in.mjs";
-import { UI_STEPS, VIEWPORTS, allowCreate, allowMutation, canonicalTarget, cleanupOwned, completenessProblems, displayedQuoteProblems, freeQuote, ownedRequests, quotedDebitProblems, stepResult } from "./liveQaSeekerJourney.mjs";
+import { UI_STEPS, VIEWPORTS, allowCreate, allowMutation, canonicalTarget, cleanupOwned, completenessProblems, displayedQuoteProblems, findUncoveredCompany, freeQuote, ownedRequests, quotedDebitProblems, stepResult } from "./liveQaSeekerJourney.mjs";
 import { runSeekerJourney, shouldRetryJourney } from "./live-qa-seeker-journey.mjs";
 
 const note = "QA-seeker-fixed: synthetic run-owned request";
@@ -70,6 +70,48 @@ describe("seeker write admission", () => {
   it("rejects sideways origins, admin/payment reads, and malformed request lists", () => {
     for (const url of ["https://outside.example.test/", "/api/%61dmin/users", "/api/chargebee/banded/offer", "https://user:pass@skipwait.me/"]) expect(() => canonicalTarget(url)).toThrow();
     expect(() => ownedRequests([{ id: "bad" }], state())).toThrow();
+  });
+});
+
+describe("uncovered company proof (BUG-2671)", () => {
+  it("reads a company's own detail because the list carries no presence badge (D-176)", async () => {
+    const read = vi.fn(async (slug: string) => ({ company: { slug, name: slug === "merkle" ? "Merkle" : "Wipro", referrerPresence: slug === "merkle" ? "none" : "present" } }));
+    const found = await findUncoveredCompany([{ slug: "wipro", name: "Wipro" }, { slug: "merkle", name: "Merkle" }], read);
+    expect(found).toEqual({ slug: "merkle", name: "Merkle", referrerPresence: "none" });
+    expect(read.mock.calls).toEqual([["wipro"], ["merkle"]]);
+  });
+
+  it("never trusts a presence field in the list and skips covered companies", async () => {
+    const read = vi.fn(async (slug: string) => ({ company: { slug, name: slug, referrerPresence: slug === "uncovered" ? "none" : "present" } }));
+    expect(await findUncoveredCompany([
+      { slug: "covered", referrerPresence: "none" }, { slug: "uncovered", referrerPresence: "present" },
+    ], read)).toEqual({ slug: "uncovered", name: "uncovered", referrerPresence: "none" });
+    expect(read.mock.calls).toEqual([["covered"], ["uncovered"]]);
+  });
+
+  it("ignores unsafe slugs, failed reads and mismatched details, and bounds the reads", async () => {
+    const read = vi.fn(async (slug: string) => {
+      if (slug === "error") throw Error("read failed");
+      if (slug === "wrong") return { company: { slug: "other", name: "Other", referrerPresence: "none" } };
+      if (slug === "bad-shape") return { company: { slug, name: "Bad" } };
+      return { company: { slug, name: slug, referrerPresence: "present" } };
+    });
+    expect(await findUncoveredCompany([
+      { slug: "Bad_Slug" }, { slug: "../private" }, { slug: "error" }, { slug: "wrong" }, { slug: "bad-shape" },
+    ], read)).toBeUndefined();
+    expect(read.mock.calls.map(call => call[0])).toEqual(["error", "wrong", "bad-shape"]);
+    const many = Array.from({ length: 30 }, (_, index) => ({ slug: `company-${index}` }));
+    const bounded = vi.fn(async (slug: string) => ({ company: { slug, name: slug, referrerPresence: "present" } }));
+    expect(await findUncoveredCompany(many, bounded)).toBeUndefined();
+    expect(bounded).toHaveBeenCalledTimes(20);
+  });
+
+  it("returns nothing for a malformed list", async () => {
+    const read = vi.fn(async () => ({ company: { slug: "uncovered", name: "Uncovered", referrerPresence: "none" } }));
+    for (const list of [undefined, null, "companies", {}, [null, { slug: 42 }, { slug: "" }]]) {
+      expect(await findUncoveredCompany(list as never, read)).toBeUndefined();
+    }
+    expect(read).not.toHaveBeenCalled();
   });
 });
 

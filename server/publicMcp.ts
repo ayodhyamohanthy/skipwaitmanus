@@ -30,7 +30,7 @@ const SITE = "https://skipwait.me";
 
 export type PublicMcpDeps = {
   /** Called with correctTypos on (D-498), so an agent gets the same typo help as the search box; `offset` only when asked (SEARCH-api-paging). */
-  search: (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean, offset?: number) => Promise<SearchResponse>;
+  search: (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean, locationDefault?: boolean, offset?: number) => Promise<SearchResponse>;
   getCompany: (slug: string) => Promise<PublicCompany | undefined>;
   companyJobs: (slug: string, limit: number) => Promise<PublicCompanyJobs>;
   /** JOBS-filters-more (D-501): the same /api/jobs/results query the /jobs page uses, so MCP filters match the page. */
@@ -156,7 +156,7 @@ async function callTool(name: unknown, args: unknown, clientKey: string, deps: P
     if (!hasFilters) {
       const answer = offset === undefined
         ? await deps.search(query, clientKey, location, false, true)
-        : await deps.search(query, clientKey, location, false, true, offset);
+        : await deps.search(query, clientKey, location, false, true, false, offset);
       const view = searchView(answer);
       if (offset === undefined) return textResult(view);
       // SEARCH-api-paging: 10-job steps over the same ranked order; total and nextOffset only when asked.

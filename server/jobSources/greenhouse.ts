@@ -238,6 +238,9 @@ const TRAILING_IN_OFFICE = /\s*[-–—]?\s*\bin[\s-]?office\s*$/i;
 // suffix, not a place; a label that is only an office word or "Multiple Locations" names no place.
 const TRAILING_OFFICE_SUFFIX = /(?:^|[\s\-–—]+)(?:office(?:\s+optional)?|hq|headquarters)\s*$/i;
 const NO_PLACE_OFFICE_LABEL = /^(?:office(?:\s+location)?|hq|headquarters|multiple\s+locations)$/i;
+// JOBS-1930-location-apac-uganda (D-741): a bare region code (AMER, EMEA, NAMER, S.AMER, APAC, LATAM) names
+// no place; it is dropped as a label, never offered as a place in the Location filter.
+const REGION_CODE_LABEL = /^(?:AMER|APAC|EMEA|LATAM|NAMER|S\.AMER)$/i;
 
 /** Strip a trailing office/HQ word and collapse a repeated "X - X" label left behind ("Singapore - Singapore Office"). */
 function stripOfficeSuffix(value: string): string {
@@ -338,6 +341,23 @@ function normalizeLocationSegment(raw: string): string {
   text = dropTrailingParenQualifier(text);
   text = text.replace(TRAILING_IN_OFFICE, "").trim();
   if (!text || WORK_MODE_ONLY_LABEL.test(text)) return "";
+  // JOBS-1930-location-country-region (D-743): a trailing "- APAC" note is a region code, not a place.
+  text = text.replace(TRAILING_REGION_CODE, "").trim();
+  if (!text || WORK_MODE_ONLY_LABEL.test(text)) return "";
+  // JOBS-1930-location-country-region (D-743): a leading country or region word before "-" is a prefix
+  // ("Canada - Toronto", "Canada-Toronto", "USA - Boston, MA", "APAC - Australia"); a coded
+  // "US-CA-San Francisco" keeps its shape.
+  const dashPrefix = /^([A-Za-z][A-Za-z .]*?)\s*[-–—]\s*(.+)$/.exec(text);
+  const dashWord = dashPrefix?.[1]?.trim() ?? "";
+  const dashRest = dashPrefix?.[2]?.trim() ?? "";
+  if (dashRest && dashWord &&
+      (REGION_TOKENS.has(dashWord.toLowerCase()) || REGION_WORD_LABEL.test(dashWord) || REGION_CODE_LABEL.test(dashWord)) &&
+      !/^[A-Za-z]{2}-/.test(dashRest)) {
+    // A "US-" prefix before a city outside the US ("US-Tor") keeps its conflicting geography as written.
+    const restCity = LOCATION_ALIASES.get(canonicalOfficeLocation(dashRest).toLowerCase());
+    const usBeforeForeignCity = /^us$/i.test(dashWord) && restCity !== undefined && !restCity.countries.includes("us");
+    if (!usBeforeForeignCity) text = dashRest;
+  }
   return text;
 }
 
@@ -371,6 +391,74 @@ function splitTopLevel(text: string, kind: "list" | "comma"): string[] {
   }
   parts.push(current);
   return parts.map(part => part.trim()).filter(Boolean);
+}
+
+// JOBS-1930-location-country-region (D-743): a region word names a continent or the EU, not a place; a
+// country-prefix, multi-country or region-word label is normalized to the whole places it names.
+const REGION_WORD_LABEL = /^(?:Americas|Europe|EU)$/i;
+// A trailing "- <region code>" note ("Japan - APAC", "Singapore, - APAC") is a region code, not a place.
+const TRAILING_REGION_CODE = /\s*[-–—]\s*(?:AMER|APAC|EMEA|LATAM|NAMER|S\.AMER)\s*$/i;
+const TRAILING_TIME_ZONES = /\s+time\s*zones?$/i;
+// The country and region names a multi-country label is split on ("USA/Canada", "US and Canada time zones").
+const COUNTRY_LABELS = new Set([
+  "australia", "austria", "bangladesh", "belgium", "brazil", "canada", "chile", "china", "colombia",
+  "czech republic", "czechia", "denmark", "estonia", "finland", "france", "germany", "greece", "hong kong",
+  "hungary", "india", "indonesia", "ireland", "israel", "italy", "japan", "kenya", "korea", "latvia",
+  "lithuania", "malaysia", "mexico", "netherlands", "new zealand", "nigeria", "norway", "pakistan",
+  "philippines", "poland", "portugal", "romania", "singapore", "south africa", "south korea", "spain",
+  "sri lanka", "sweden", "switzerland", "taiwan", "thailand", "turkey", "uae", "uk", "ukraine",
+  "united arab emirates", "united kingdom", "united states", "us", "usa", "vietnam",
+]);
+
+/** JOBS-1930-location-country-region (D-743): a country name is one place; "USA" in a list reads as "US". */
+function isCountryLabel(value: string): boolean {
+  return COUNTRY_LABELS.has(value.trim().toLowerCase());
+}
+function canonicalCountryPart(value: string): string {
+  const text = value.trim();
+  return text.toLowerCase() === "usa" ? "US" : text;
+}
+
+/**
+ * JOBS-1930-location-country-region (D-743): split "USA/Canada", "United States & Canada" and
+ * "US and Canada time zones" when every side names a country or a region word/code; any other label
+ * ("Dublin/London", "Trinidad and Tobago") stays as the board wrote it.
+ */
+function splitCountryLabel(value: string): string[] {
+  const text = value.trim();
+  if (!text) return [];
+  const regionSide = (side: string): boolean => REGION_WORD_LABEL.test(side) || REGION_CODE_LABEL.test(side);
+  const slash = text.split("/").map(side => side.trim());
+  if (slash.length > 1 && slash.every(side => isCountryLabel(side) || regionSide(side))) {
+    return slash.map(side => isCountryLabel(side) ? canonicalCountryPart(side) : side);
+  }
+  const ampersand = text.split("&").map(side => side.trim());
+  if (ampersand.length > 1 && ampersand.every(side => isCountryLabel(side))) return ampersand.map(canonicalCountryPart);
+  const and = text.split(/\s+and\s+/i).map(side => side.trim().replace(TRAILING_TIME_ZONES, "").trim());
+  if (and.length > 1 && and.every(side => isCountryLabel(side))) return and.map(canonicalCountryPart);
+  return [text];
+}
+
+/** JOBS-1930-location-country-region (D-743): "Canada Locations" names Canada, "Mapbox Japan" names Japan. */
+function stripLocationsWord(value: string): string {
+  return value.trim().replace(/\s+locations?$/i, "").trim();
+}
+function stripBrandBeforeCountry(value: string): string {
+  const text = value.trim();
+  if (!text || isCountryLabel(text) || REGION_WORD_LABEL.test(text) || REGION_CODE_LABEL.test(text)) return text;
+  const brand = /^(\S+)\s+(.+)$/.exec(text);
+  return brand?.[1] && brand[2] && isCountryLabel(brand[2]) ? brand[2].trim() : text;
+}
+
+/** JOBS-1930-location-country-region (D-743): normalize each comma part to the whole places it names. */
+function expandCountryParts(parts: readonly string[]): string[] {
+  return parts
+    .map(part => part.replace(/^[\s,;/\-–—]+/, "").trim())
+    .flatMap(splitCountryLabel)
+    .map(part => part.trim().replace(TRAILING_TIME_ZONES, "").trim())
+    .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part) && !REGION_WORD_LABEL.test(part))
+    .map(part => stripBrandBeforeCountry(stripLocationsWord(part)))
+    .filter(Boolean);
 }
 
 export function parseGreenhouseLocation(raw: string | null | undefined): {
@@ -420,9 +508,22 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     if (!segment) continue;
     const commaParts = splitTopLevel(segment, "comma")
       .map(stripOfficeSuffix)
-      .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part));
+      .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part));
+    // JOBS-1930-location-country-region (D-743): normalize each comma part to the whole places it names.
+    commaParts.splice(0, commaParts.length, ...expandCountryParts(commaParts));
     if (commaParts.length === 0) continue;
     if (qualifierRemoved) {
+      rawParts.push(...commaParts);
+      continue;
+    }
+    // JOBS-1930-location-country-region (D-743): "Any, United States" names one place, the United States.
+    if (commaParts.length > 1 && commaParts[0]?.toLowerCase() === "any") commaParts.shift();
+    // JOBS-1930-location-country-region (D-743): "Canada, United States" or "New York, US, Canada" names
+    // several countries, not one place: keep each part as its own label.
+    const countries = new Set(commaParts
+      .map(part => canonicalOfficeLocation(part).trim().toLowerCase())
+      .filter(name => COUNTRY_LABELS.has(name)));
+    if (countries.size >= 2) {
       rawParts.push(...commaParts);
       continue;
     }
@@ -452,7 +553,7 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     .filter(Boolean)
     .map(part => part.replace(TRAILING_IN_OFFICE, "").trim())
     .map(stripOfficeSuffix)
-    .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part))
+    .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part))
     .map(canonicalOfficeLocation);
   return { locations: Array.from(new Set(parts)), workMode };
 }

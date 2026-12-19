@@ -100,3 +100,7 @@ replacement preflight route.
 10/10 target: a person opening a valid reset link sees the form at once, sets a new password and
 is signed in; a used or expired link sees the honest expired panel only after submitting; no
 request hits a 404 and no screen says a good link has expired.
+
+## Status
+
+- AUTH-reset-link-preflight: takeover — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — branch agent/queue/auth-reset-link-preflight. Cherry-picked the ready fix (`3dda66cd4`, `24af02b78`, `79a7c22e5`, `1446d3a1f` from `fix/reset-form-preflight-removal`): `GoalResetPassword.tsx` no longer preflights the retired `GET /api/auth/password/reset/verify`; a token opens the form immediately and `POST /api/auth/password/reset/confirm` validates it on submit, keeping the expired/consumed panel, the continuity password branch, the password rules, the no-token invalid state and the in-memory token rule. `signInGoal.test.tsx` and `LinkPersonalPassword.test.tsx` prove no verify request, the form opening at once, confirm-only dispatch, expired/consumed panels after submit and the no-token invalid state. Focused `signInGoal`, `LinkPersonalPassword`, `passwordReset` and `passwordSignIn` 77/77 pass; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass on the branch merged with current `main`; required CI and the post-deploy live bundle readback follow.

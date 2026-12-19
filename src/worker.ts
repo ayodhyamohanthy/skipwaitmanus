@@ -63,6 +63,7 @@ import { fetchContainerReplayingIdempotent, fetchContainerWithStoppedRecovery } 
 import { buildJobsTickRequest, isInternalApiPath, withoutJobsTickHeader } from "../shared/jobsTick";
 import { withEdgeClientIp } from "../shared/clientIp";
 import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
+import { serveEdgeCachedJobs } from "../shared/edgeJobsCache";
 
 /**
  * Hosts this Worker answers on. skipwait.tech is the product's public site, so
@@ -121,7 +122,13 @@ export default {
     // A public request can never present the cron's tick token to the container.
     // Client-supplied X-Forwarded-For is never trusted: the container sees one
     // forwarding header, set here from Cloudflare's CF-Connecting-IP.
-    return fetchContainerWithStoppedRecovery(container, withEdgeClientIp(withoutJobsTickHeader(request)));
+    const upstream = () => fetchContainerWithStoppedRecovery(container, withEdgeClientIp(withoutJobsTickHeader(request)));
+    // PERF-jobs-cold (D-751): the default first /api/jobs/results page is served from the edge cache;
+    // every other API request goes straight to the container.
+    return serveEdgeCachedJobs(request, {
+      buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
+      waitUntil: promise => ctx.waitUntil(promise),
+    }, upstream);
   },
 
   // Cron trigger (wrangler.jsonc triggers.crons): POST the scheduled-jobs tick

@@ -55,6 +55,9 @@ const fixture = () => ({
     country(6251999, "Canada", "CA", 38_000_000),
     country(2963597, "Ireland", "IE", 5_000_000),
     region(2006, "British Columbia", "CA.02", "CA"),
+    // JOBS-1930-location-country-region (D-743): Ontario and Toronto, so "Canada - Toronto" can be proved to resolve.
+    region(6093943, "Ontario", "CA.08", "CA"),
+    city(6167865, "Toronto", "Toronto", "CA", "CA.08"),
     region(2007, "Washington", "US.WA", "US"),
     region(2008, "Leinster", "IE.L", "IE"),
     city(2759794, "Amsterdam", "Amsterdam", "NL", null),
@@ -85,6 +88,10 @@ const fixture = () => ({
     city(4140963, "Washington", "Washington", "US", "US.DC"),
     city(2356766, "Pa", "Pa", "BF", "BF.01"),
     city(2294207, "Wa", "Wa", "GH", "GH.11"),
+    // JOBS-1930-location-apac-uganda (D-741): the Ugandan town Apac, its region and country.
+    country(226074, "Uganda", "UG", 51_000_000),
+    region(8260674, "Northern Region", "UG.N", "UG"),
+    city(235130, "Apac", "Apac", "UG", "UG.N", ["Apach"]),
   ],
 });
 
@@ -339,5 +346,62 @@ describe("US state codes (JOBS-1930-location-state-codes, D-628)", () => {
     expect(places.compile("Washington, United States").placeIds).toEqual([2007]);
     expect(places.compile("Georgia, United States").placeIds).toEqual([1003]);
     expect(places.compile("Georgia").placeIds).toEqual([]);
+  });
+});
+
+// JOBS-1930-location-apac-uganda (D-741): a bare region code (AMER, EMEA, NAMER, S.AMER, APAC, LATAM) never
+// resolves to a gazetteer place, so a stored APAC row stops showing Apac, Northern Region, Uganda; the town Apac still
+// resolves to the town.
+describe("region codes stay out of the gazetteer (JOBS-1930-location-apac-uganda, D-741)", () => {
+  it("never resolves a stored APAC label to the Ugandan town, while the town Apac still resolves", () => {
+    const places = resolver();
+    expect(places.resolve(["APAC"])).toEqual({ placeIds: [], remote: false });
+    expect(places.resolve(["APAC"]).placeIds).not.toContain(235130);
+    expect(places.option("APAC")).toEqual({ label: "APAC", kind: "text", name: null, city: false });
+    expect(places.resolve(["Apac"]).placeIds).toEqual(expect.arrayContaining([235130, 8260674, 226074]));
+    expect(places.option("Apac")).toEqual({ label: "Apac, Northern Region, Uganda", kind: "place", name: "apac", city: true });
+  });
+
+  it.each(["AMER", "EMEA", "NAMER", "S.AMER", "LATAM"])("never resolves the bare region code %s to a place", (code) => {
+    const places = resolver();
+    expect(places.resolve([code]).placeIds).toEqual([]);
+    expect(places.option(code)).toEqual({ label: code, kind: "text", name: null, city: false });
+  });
+
+  it("keeps the region-code text searchable and the town's own labels unchanged", () => {
+    const places = resolver();
+    expect(places.matcher("APAC")(["APAC"])).toBe(true);
+    expect(places.matcher("APAC")(["Bengaluru"])).toBe(false);
+    expect(places.matcher("Apac, Northern Region, Uganda")(["APAC"])).toBe(false);
+    expect(places.matcher("Apac, Northern Region, Uganda")(["Apac"])).toBe(true);
+    expect(places.matcher("Northern Region")(["Apac"])).toBe(true);
+    expect(places.compile("Apac").placeIds).toEqual([235130]);
+    expect(places.compile("APAC").placeIds).toEqual([]);
+  });
+});
+
+// JOBS-1930-location-country-region (D-743): a multi-country or region-word label names no single gazetteer
+// town, and the country-qualified "Canada - Toronto" still resolves to Toronto.
+describe("multi-country and region-word labels stay out of the gazetteer (JOBS-1930-location-country-region, D-743)", () => {
+  it("resolves no town for a multi-country or region-word label", () => {
+    const places = resolver();
+    for (const label of [
+      "Americas", "Europe", "EU", "USA/Canada", "US/Canada", "US, Canada", "Canada, United States", "US/LATAM",
+      "Europe, Americas", "Americas, Europe", "Canada Locations", "Mapbox Japan", "Canada (EST)",
+    ]) {
+      expect(places.resolve([label]).placeIds, label).toEqual([]);
+      expect(places.option(label)?.kind, label).toBe("text");
+      expect(places.option(label)?.city, label).toBe(false);
+    }
+  });
+
+  it("keeps Canada - Toronto resolving to Toronto and the normalized labels to their places", () => {
+    const places = resolver();
+    expect(places.resolve(["Canada - Toronto"]).placeIds).toEqual(expect.arrayContaining([6167865, 6093943, 6251999]));
+    expect(places.option("Canada - Toronto")).toEqual({ label: "Toronto, Ontario, Canada", kind: "place", name: "toronto", city: true });
+    expect(places.resolve(["Toronto"]).placeIds).toEqual([6167865, 6093943, 6251999]);
+    expect(places.option("Toronto")?.label).toBe("Toronto, Ontario, Canada");
+    expect(places.option("United States")).toEqual({ label: "United States", kind: "place", name: "united states", city: false });
+    expect(places.option("Canada")?.label).toBe("Canada");
   });
 });

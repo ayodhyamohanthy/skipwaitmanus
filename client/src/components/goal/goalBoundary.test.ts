@@ -89,6 +89,9 @@ MOVED_SURFACES.add("pages/jobs/JobsResultsList.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsPagination.tsx");
 // D-423: new goal-native additions list, mounted only by the goal admin overview while admission is on.
 MOVED_SURFACES.add("components/admin/DiscoveredCompaniesView.tsx");
+// GROUP-recovery (D-413 §6.7): admin-only Group Plan recovery review panel, goal primitives and tokens only,
+// mounted only by the moved goal /admin/payments page while its recovery routes are unmounted.
+MOVED_SURFACES.add("components/admin/GroupPlanReview.tsx");
 // D-456 REFER-packet: new goal-styled component mounted only by the moved referrer conversation.
 MOVED_SURFACES.add("components/referrer/ReferralPacket.tsx");
 // LOC-typeahead (D-464): new Goal-native combobox shared by moved Explore and jobs views.
