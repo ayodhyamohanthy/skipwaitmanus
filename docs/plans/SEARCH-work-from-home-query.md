@@ -6,7 +6,7 @@
 | Lane / branch | `search-work-from-home-query` / `agent/queue/search-work-from-home-query` |
 | Depends on | none (shares `shared/jobsResults.ts`, `server/jobExplorerStore.ts` and `server/search.ts` with the open `SEARCH-*` rows; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-503, D-772, D-777, D-783, D-770) |
-| Checked | main `fb9665368` (live API read 2026-12-20), D-795 |
+| Checked | main `fb9665368` (live API read 2026-12-20), D-796 |
 
 ## Why
 
@@ -128,4 +128,4 @@ ranking-order change.
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-795 under D-200; docs-only carrier.
+- 20 Dec 2026: registered by CEO review D-796 under D-200; docs-only carrier.
