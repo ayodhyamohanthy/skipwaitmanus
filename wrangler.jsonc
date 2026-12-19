@@ -31,7 +31,9 @@
   ],
   // Scheduled jobs: src/worker.ts scheduled() POSTs the container's
   // /api/internal/jobs/tick, signed from JWT_SECRET (shared/jobsTick.ts JOBS_CRON).
-  "triggers": { "crons": ["0 * * * *"] },
+  // P0-jobs-sweeps-overdue: the two heaviest search sweeps run on their own :30 tick
+  // (JOBS_SWEEPS_CRON) so the hourly tick stays inside the Worker's 15-minute limit.
+  "triggers": { "crons": ["0 * * * *", "30 * * * *"] },
   "containers": [
     {
       "class_name": "SkipwaitApi",

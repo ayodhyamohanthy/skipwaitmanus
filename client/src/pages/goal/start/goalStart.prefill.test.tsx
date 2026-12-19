@@ -125,4 +125,45 @@ describe("extension entry on the real Goal start page", () => {
     view.rerender(<GoalStart />);
     expect(linkInput().value).toBe("");
   });
+
+  it("shows the catalog role title for a catalog-listed Ashby link without the open-page warning (START-catalog-preview, D-754)", async () => {
+    const ashby = "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8";
+    enter(ashby);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      canonicalUrl: ashby, status: "fresh", employerConfidence: "verified", companyDomain: "zapier.com", companyName: "Zapier",
+      roleTitle: "Sr. Backend Engineer", fetched: false, catalogListed: true,
+      reason: "This role is listed in our job catalog.", recoveryAction: "Continue to your resume.",
+    })));
+    render(<GoalStart />);
+    await settle();
+    expect(screen.getByRole("status").textContent).toContain("Company identified: Zapier");
+    expect(screen.getByRole("status").textContent).toContain("Sr. Backend Engineer");
+    expect(screen.getByRole("status").textContent).not.toContain("couldn't verify this page is still open");
+  });
+
+  it("says a closed catalog job is no longer listed and keeps Continue available (START-catalog-preview, D-754)", async () => {
+    const ashby = "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8";
+    enter(ashby);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      canonicalUrl: ashby, status: "unreachable", employerConfidence: "verified", companyDomain: "zapier.com", companyName: "Zapier",
+      roleTitle: "Sr. Backend Engineer", fetched: false, catalogListed: true,
+      reason: "This role is no longer listed.", recoveryAction: "Check that the job is still open, then continue.",
+    })));
+    render(<GoalStart />);
+    await settle();
+    expect(screen.getByRole("status").textContent).toContain("Company identified as Zapier; this role is no longer listed.");
+    expect(screen.getByRole("button", { name: "Continue" }).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("keeps the existing warning for a hosted link that was never checked (START-catalog-preview control)", async () => {
+    enter(LINK);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      canonicalUrl: LINK, status: "unreachable", employerConfidence: "verified", companyDomain: "wipro.com", companyName: "Wipro",
+      fetched: false, reason: "Company identified from its verified job board. We have not checked this posting.",
+      recoveryAction: "Check that the job is still open, then continue.",
+    })));
+    render(<GoalStart />);
+    await settle();
+    expect(screen.getByRole("status").textContent).toContain("we couldn't verify this page is still open");
+  });
 });

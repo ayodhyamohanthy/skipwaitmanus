@@ -1,7 +1,15 @@
 import type { SearchJobHit } from "@shared/search";
+import { searchListUpdatedLabel } from "@shared/search";
 import { GoalButton, GoalJobTitleLink } from "@/components/goal";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { WALL_JOB_MARKER_TEXT } from "@shared/wallJobMarker";
+
+/** D-755/D-452 (8): when the list's catalog snapshot was last updated; nothing when the API gives no time. */
+export function ListUpdatedLine({ updatedAt, className = "mt-4 text-g-meta text-g-ink-3" }: { updatedAt?: string; className?: string }) {
+  const label = searchListUpdatedLabel(updatedAt);
+  if (!updatedAt || !label) return null;
+  return <p data-testid="list-updated" className={className}><time dateTime={updatedAt}>{label}</time></p>;
+}
 
 /** One list of catalog jobs: the posting title, company, locations, honest presence label and one action. */
 export function JobList({ jobs, label, heading, markers, onOpenJobLink }: { jobs: SearchJobHit[]; label: string; heading: boolean; markers: ReadonlyMap<string, number>; onOpenJobLink(slug: string, url: string): void }) {

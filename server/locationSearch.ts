@@ -21,6 +21,17 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
   const matches = places.search(query, { limit: LOCATION_SEARCH_LIMIT });
   const folded = foldLocation(query);
   const items: LocationSuggestion[] = folded.length > 0 && "remote".startsWith(folded) ? [remote] : [];
+  // D-756: a bare ambiguous city name ("San Francisco", "SF", "Dublin") gets one bare-name
+  // suggestion first, matching every spelling the facet groups under that name; the specific
+  // City, Region, Country suggestions stay after it, and a qualified query stays precise.
+  const exactCity = !query.includes(",")
+    ? matches.find(match => match.place.kind === "city"
+      && [match.place.name, match.place.asciiName, ...match.place.aliases].some(term => foldLocation(term) === folded))
+    : undefined;
+  if (exactCity) {
+    const sameName = places.search(exactCity.place.name, { exact: true, kinds: ["city"], limit: 2 });
+    if (sameName.length > 1) items.push({ id: `name:${foldLocation(exactCity.place.name)}`, kind: "city", label: exactCity.place.name });
+  }
   for (const match of matches) {
     items.push(suggestion(match));
     if (match.place.kind === "country") items.push(remoteCountry(match));
@@ -29,6 +40,9 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
 }
 
 const TITLE_WORDS = new Set(["engineer", "engineering", "developer", "designer", "design", "product", "software", "senior", "junior", "manager", "director", "analyst", "data", "sales", "marketing", "lead", "principal", "staff", "support", "operations", "intern"]);
+// SEARCH-try-chips (D-758): common job-search words are never a trailing place, even when the gazetteer
+// has an exact alias for one (Roles is an alias of Raleigh, NC), so "Remote roles" is not split into Raleigh.
+const JOB_SEARCH_WORDS = new Set(["roles", "jobs", "openings", "careers", "hiring", "vacancies", "positions"]);
 
 /** Exact aliases only; preserve scoped Remote and never strip the complete query. */
 export async function splitTrailingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
@@ -44,6 +58,7 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     if (afterIn) rest = rest.slice(0, -1);
     const location = foldLocation(tail);
     if (!rest.length || !foldLocation(rest.join(" ")) || (location.length <= 2 && !afterIn)) continue;
+    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word))) continue;
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
     const found = location === "remote" || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),

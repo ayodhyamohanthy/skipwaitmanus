@@ -439,24 +439,41 @@ describe("Honest catalog read states", () => {
 
 describe("D-441 company jobs use the location picked on /explore", () => {
   afterEach(() => { try { window.localStorage.removeItem("skipwait:preferred-location"); } catch { /* jsdom */ } });
+  const jobsCalls = (fetchMock: ReturnType<typeof stubCatalog>) => fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url.includes("/jobs"));
 
-  it("pre-picks the matching place and offers every location back", async () => {
+  it("pre-picks the matching place in one request and offers every location back (D-753)", async () => {
     window.localStorage.setItem("skipwait:preferred-location", "Bangalore");
-    const fetchMock = stubCatalog({ ...catalog, jobs: [job, secondJob], facets });
+    const fetchMock = stubCatalog(catalog, url => {
+      if (url.searchParams.get("preferLocation") === "Bangalore") {
+        return response({ ...catalog, jobs: [secondJob], facets, preferredLocation: { place: "Bengaluru", others: 0 } });
+      }
+      return response({ ...catalog, jobs: [job, secondJob], facets });
+    });
     renderJobs();
     const note = await screen.findByTestId("company-jobs-location-note");
     expect(note.textContent).toContain("Showing jobs in Bengaluru, from your location.");
-    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("location=Bengaluru"))).toBe(true));
+    expect((screen.getByLabelText("Location") as HTMLSelectElement).value).toBe("Bengaluru");
+    expect(jobsCalls(fetchMock)).toHaveLength(1);
+    expect(jobsCalls(fetchMock)[0]).toContain("preferLocation=Bangalore");
+    expect(jobsCalls(fetchMock)[0]).not.toContain("location=");
     fireEvent.click(within(note).getByRole("button", { name: "Show all locations" }));
     await waitFor(() => expect(screen.queryByTestId("company-jobs-location-note")).toBeNull());
+    await waitFor(() => expect(jobsCalls(fetchMock)).toHaveLength(2));
+    expect(jobsCalls(fetchMock)[1]).not.toContain("preferLocation=");
+    expect(jobsCalls(fetchMock)[1]).not.toContain("location=");
+    await waitFor(() => expect(listedTitles()).toEqual([job.title, secondJob.title]));
   });
 
-  it("with no job there, says so and keeps every location listed", async () => {
+  it("with no job there, says so and keeps every location listed in one request (D-753)", async () => {
     window.localStorage.setItem("skipwait:preferred-location", "Tokyo");
-    stubCatalog({ ...catalog, jobs: [job, secondJob], facets });
+    const fetchMock = stubCatalog(catalog, url => url.searchParams.get("preferLocation") === "Tokyo"
+      ? response({ ...catalog, jobs: [job, secondJob], facets, preferredLocation: { place: null, others: 0 } })
+      : response({ ...catalog, jobs: [job, secondJob], facets }));
     renderJobs();
     expect((await screen.findByTestId("company-jobs-location-note")).textContent).toBe("No Example Works jobs in Tokyo right now. Showing jobs in other locations.");
     expect(within(screen.getByRole("list", { name: "Careers-site jobs" })).getAllByRole("listitem")).toHaveLength(2);
+    expect(jobsCalls(fetchMock)).toHaveLength(1);
+    expect(jobsCalls(fetchMock)[0]).toContain("preferLocation=Tokyo");
   });
 });
 

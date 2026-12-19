@@ -1,0 +1,205 @@
+{
+  "note": "Fictional local fixtures over the built production bundle; GROUP_PLAN_ENABLED is dark in production; no account, provider or production write.",
+  "sourceCommit": "a854bea69c80bba52958abf1ceb3082b9e4a67bd",
+  "browser": "151.0.7922.34",
+  "cases": [
+    {
+      "name": "claim-signed-out",
+      "width": 1280,
+      "height": 800,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "claim-confirm",
+      "width": 1280,
+      "height": 800,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "claim-claimed",
+      "width": 1280,
+      "height": 800,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "permissions-proposals",
+      "width": 1280,
+      "height": 800,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "permissions-proposal-detail",
+      "width": 1280,
+      "height": 800,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "permissions-delegation",
+      "width": 1280,
+      "height": 800,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "permissions-off",
+      "width": 1280,
+      "height": 800,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "claim-signed-out",
+      "width": 390,
+      "height": 844,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "claim-confirm",
+      "width": 390,
+      "height": 844,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "claim-claimed",
+      "width": 390,
+      "height": 844,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "permissions-proposals",
+      "width": 390,
+      "height": 844,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "permissions-proposal-detail",
+      "width": 390,
+      "height": 844,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "permissions-delegation",
+      "width": 390,
+      "height": 844,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "permissions-off",
+      "width": 390,
+      "height": 844,
+      "unmocked": [],
+      "pageErrors": []
+    }
+  ],
+  "captures": [
+    {
+      "name": "claim-signed-out-1280.png",
+      "width": 1280,
+      "height": 800,
+      "horizontalOverflow": 0,
+      "sha256": "57ab2bf96e061506e1ab71a18e90c80a257f90828c13f93666cb02fe314b95da"
+    },
+    {
+      "name": "claim-confirm-1280.png",
+      "width": 1280,
+      "height": 800,
+      "horizontalOverflow": 0,
+      "sha256": "8978d99f7139cb64717ddafece82a04531db8dedb24dfc6d239b86b0ad28233e"
+    },
+    {
+      "name": "claim-claimed-1280.png",
+      "width": 1280,
+      "height": 800,
+      "horizontalOverflow": 0,
+      "sha256": "c8e044d08210503745411c63ad6a32427b6bc13c2dc55ece53bead4010854667"
+    },
+    {
+      "name": "permissions-proposals-1280.png",
+      "width": 1280,
+      "height": 800,
+      "horizontalOverflow": 0,
+      "sha256": "2445f7fc2979b807959adf741b407c995bc13a7cd728a9f37e365ace3feb85e2"
+    },
+    {
+      "name": "permissions-proposal-detail-1280.png",
+      "width": 1280,
+      "height": 1058,
+      "horizontalOverflow": 0,
+      "sha256": "3a158de0a4608ec6f5c9ba9b1d2203dc217972e3d865816010f504e4b3a58838"
+    },
+    {
+      "name": "permissions-delegation-1280.png",
+      "width": 1280,
+      "height": 800,
+      "horizontalOverflow": 0,
+      "sha256": "2445f7fc2979b807959adf741b407c995bc13a7cd728a9f37e365ace3feb85e2"
+    },
+    {
+      "name": "permissions-off-1280.png",
+      "width": 1280,
+      "height": 800,
+      "horizontalOverflow": 0,
+      "sha256": "791b8b8a72f464010d0abbe3f590e939e5e1e347ff223d1d992b9fdd7b96f648"
+    },
+    {
+      "name": "claim-signed-out-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "a2506decf9842f13287ea84c0982f9325b97832f89b233e0b96050f9aa70b820"
+    },
+    {
+      "name": "claim-confirm-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "435a161307e38533cd46dd66de7cd3fe10e758aeb2ea79ea459359521d29ac55"
+    },
+    {
+      "name": "claim-claimed-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "1f948e5987969793f108990c12954835fe90f3df890b32805b7434c02ebedece"
+    },
+    {
+      "name": "permissions-proposals-390.png",
+      "width": 390,
+      "height": 869,
+      "horizontalOverflow": 0,
+      "sha256": "191abbb716f265e831838f3706d7ad86c94bdc237d29631d2af7ab51d6ec3706"
+    },
+    {
+      "name": "permissions-proposal-detail-390.png",
+      "width": 390,
+      "height": 1258,
+      "horizontalOverflow": 0,
+      "sha256": "17478add9a48a7107024a690ba9c7cb2bfc2e46f18e641c937ef81a8a791e7dd"
+    },
+    {
+      "name": "permissions-delegation-390.png",
+      "width": 390,
+      "height": 869,
+      "horizontalOverflow": 0,
+      "sha256": "afab4201008e6f366859cc3bf51e2ff305462654fe956270550a70116d3f3b48"
+    },
+    {
+      "name": "permissions-off-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "7ff1e08b49007c0ec6cb36baf3032ca165d2c9721cf0fd9fad623069b63b02aa"
+    }
+  ]
+}

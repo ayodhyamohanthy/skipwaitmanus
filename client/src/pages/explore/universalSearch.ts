@@ -63,6 +63,8 @@ export interface UniversalSearchState {
   /** D-514/D-441 (BUG-2671): the place the answer actually ranked first when it differs from `location`,
    * because a place typed in the one box won over the connection's country default. */
   rankedLocation?: string;
+  /** D-759: the words the server actually searched when it split an inline place from the query; absent when no split. */
+  rankedQuery?: string;
   /** What the server decided the input is; null until an answer arrives. */
   kind: SearchResponse["kind"] | null;
   /** Directory companies (the typeahead's suggestions), presence included. */
@@ -77,6 +79,8 @@ export interface UniversalSearchState {
   jobs: SearchJobHit[];
   /** "unavailable" when no job source is live: an empty `jobs` then says nothing about the query. */
   catalogState: "ok" | "unavailable";
+  /** D-755/D-452 (8): the newest catalog source fetch time behind the job hits, ISO datetime; absent when none. */
+  updatedAt?: string;
   /** D-498: the company the results are for when the server corrected a clear typo; null or absent otherwise. */
   correctedQuery?: string | null;
   /** D-498: up to three companies the seeker may have meant, when no one was clearly meant; absent means none. */
@@ -131,8 +135,9 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
   // A degraded discovery or unavailable catalog says nothing about whether the query matches.
   const noMatch = data.companies.length === 0 && data.discovered.length === 0 && data.jobs.length === 0 && data.jobLink === null && data.discoveryState !== "degraded" && data.catalogState === "ok";
   return {
-    status: "ready", query, location, rankedLocation: data.locationResult?.location, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
+    status: "ready", query, location, rankedLocation: data.locationResult?.location, rankedQuery: data.locationResult?.query, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
     discoveryState: data.discoveryState, jobLink: data.jobLink, jobs: data.jobs, catalogState: data.catalogState,
+    updatedAt: data.updatedAt,
     correctedQuery: data.correctedQuery ?? null, didYouMean: data.suggestions ?? [], noMatch, retry,
   };
 }
