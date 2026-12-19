@@ -6823,7 +6823,9 @@ export async function getRevenueSummary() {
   // ADMIN-revenue-banded (D-604): the live sale is banded. Fulfilled intents' expected totals are the
   // banded revenue; no refund figure is derived here (banded refunds have no stored amount and are
   // reconciled by the daily money check). Aggregate only: currency, kind, plan, total and count.
-  const bandedRows = await db.select({ kind: bandedCheckoutIntents.kind, planId: bandedCheckoutIntents.planId, currency: bandedCheckoutIntents.currency, totalAmount: sql<number>`sum(${bandedCheckoutIntents.expectedTotal})`, count: count() }).from(bandedCheckoutIntents).where(eq(bandedCheckoutIntents.status, "fulfilled")).groupBy(bandedCheckoutIntents.kind, bandedCheckoutIntents.planId, bandedCheckoutIntents.currency);
+  // D-393 (4): only intents on this process's billing site count as real revenue; a TEST-site purchase
+  // (the reviewer demo account's) never reaches the live totals.
+  const bandedRows = await db.select({ kind: bandedCheckoutIntents.kind, planId: bandedCheckoutIntents.planId, currency: bandedCheckoutIntents.currency, totalAmount: sql<number>`sum(${bandedCheckoutIntents.expectedTotal})`, count: count() }).from(bandedCheckoutIntents).where(and(eq(bandedCheckoutIntents.status, "fulfilled"), eq(bandedCheckoutIntents.site, resolveBillingEnvironment()))).groupBy(bandedCheckoutIntents.kind, bandedCheckoutIntents.planId, bandedCheckoutIntents.currency);
   const byCurrency = new Map<string, { currency: string; totalAmount: number; count: number }>();
   for (const row of credited) {
     const agg = byCurrency.get(row.currency) ?? { currency: row.currency, totalAmount: 0, count: 0 };
