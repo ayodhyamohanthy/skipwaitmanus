@@ -28567,6 +28567,25 @@
       "note": "19 Dec 2026: two production 503s on GET /api/jobs/results (1,785 ms at 22:16:19 and 1,926 ms at 22:45:28 IST) plus two at 05:49 and 05:54, each inside or within a minute of a deploy. Deploy API catch-up never deploys itself; it dispatches deploy-api.yml, which replaces the container, and a starting container answers 503. A visitor asking in that window gets an error and nothing retries it. Fix: in src/containerRecovery.ts, a safe request (GET/HEAD/OPTIONS) that answers 503 is sent once more after 400 ms; mutations are never retried, on the same reasoning as the existing stopped-container path. Every retry logs '[container] 503 answered while the container was starting; retried once' with the path and retry status so the restart stays visible in the log and alert stream - the visitor gets a 200 and we still see that it happened. A 503 that persists returns the original response after exactly one retry, so a broken dependency is never retried in a loop. Tests: a 503 then 200 returns the 200 and logs once; 503 twice returns the 503 and logs once; each mutation on a 503 is sent once. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     },
     {
+      "id": "DEPLOY-throttle",
+      "title": "P0: catch-up dispatched a deploy after nearly every green CI completion, so the container restarted continuously; wait ten minutes after a deploy that actually shipped",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-throttle.md",
+      "tier": 1,
+      "syncedTo": "D-759",
+      "lane": "deploy-throttle",
+      "branch": "agent/queue/deploy-throttle",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "scripts/deployApiCatchUp.mjs",
+        "scripts/deployApiCatchUp.test.ts",
+        "docs/plans/DEPLOY-throttle.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "19 Dec 2026: five 503s on two routes (GET /api/jobs/results four times, GET /api/jobs/:id once), each inside or within minutes of a deploy. Deploy API catch-up never deploys itself; it dispatches deploy-api.yml, which replaces the container, and main took merges every few minutes so a dispatch followed nearly every green CI completion. Fix: the decision also reads when the newest finished Deploy API run whose release-gate job succeeded finished, and skips inside ten minutes with a reason naming the window; a run that only skipped at the tip gate does not start the window because it never replaced the container. Nothing is dropped, because the next green main CI re-evaluates. Existing checks untouched. Tests: three minutes after a shipped deploy is a skip naming the window; eleven minutes after it deploys again. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
       "id": "P0-jobs-sweeps-overdue",
       "title": "P0: the hourly board-discovery-sweep and jobs-index-sweep are overdue on live (light 6 red, /status Requests down, every landing held); find the failing runs and fix them",
       "row": "ROADMAP",
