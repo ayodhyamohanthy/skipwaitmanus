@@ -642,11 +642,11 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     ? askCostLine({ open: false, balance: null })
     : quoteState.status === "pending" || quoteFailed?.retrying
     ? quoteRequired
-      ? { line: "Pricing this ask…", detail: "Send unlocks when the price is in.", blockedReason: "Pricing this ask…" }
+      ? { line: "Pricing this referral request…", detail: "Send unlocks when the price is in.", blockedReason: "Pricing this referral request…" }
       : quoteLine
     : quoteFailed
       ? quoteRequired
-        ? { line: "We could not price this ask", detail: askPriceFailureDetail(quoteFailed.failure, !jobSelection && !postSelection), blockedReason: "We could not price this ask" }
+        ? { line: "We could not price this referral request", detail: askPriceFailureDetail(quoteFailed.failure, !jobSelection && !postSelection), blockedReason: "We could not price this referral request" }
         : quoteLine
       : quoteLine;
   // Retain the dormant recovery callback and its destination for saved returns.
@@ -763,7 +763,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       return doc;
     }
     if (resumeDoc) return resumeDoc;
-    throw new Error("Add your resume before sending this ask.");
+    throw new Error("Add your resume before sending this referral request.");
   };
 
   // Saving a draft or leaving for credits keeps only the uploaded resume reference; a selected file is
@@ -854,7 +854,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(30_000),
       });
-      const payload = await readApiJson<Record<string, unknown>>(response, "We could not send this ask");
+      const payload = await readApiJson<Record<string, unknown>>(response, "We could not send this referral request");
       const capped = parseSlotCapReached(response.status, payload);
       if (capped) {
         const copy = slotCapNudgeCopy(capped.slots);
@@ -930,7 +930,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         return;
       }
       const created = response.ok ? parseSentAsk(payload) : null;
-      if (!created) throw new Error(typeof payload.error === "string" ? payload.error : "We could not send this ask");
+      if (!created) throw new Error(typeof payload.error === "string" ? payload.error : "We could not send this referral request");
       session()?.removeItem(ASK_IDEMPOTENCY_KEY);
       clearAskPrefill(session());
       clearAskTopUpSelection(session());
@@ -967,7 +967,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         queryClient.invalidateQueries({ queryKey: ["requests", "mine"] }),
       ]);
     } catch (reason) {
-      const failed = askErrorMessage(reason, "We could not send this ask");
+      const failed = askErrorMessage(reason, "We could not send this referral request");
       setSendError(failed);
       announceSendProblem(failed);
       // The server is the balance authority at commit; after a refusal the
@@ -1023,7 +1023,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       ...draftPrefillFields(savedResume.doc),
     }, store)) {
       clearAskTopUpSelection(store);
-      setSendError("We could not save your ask before opening credits. Your ask is still here. Try again.");
+      setSendError("We could not save your referral request before opening plans. Your referral request is still here. Try again.");
       return;
     }
     if (isSignedIn && company && isValidTargetRoleUrl(url.trim())) {
