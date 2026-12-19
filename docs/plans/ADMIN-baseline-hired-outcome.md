@@ -85,4 +85,4 @@ only).
 
 ## Status
 
-- ADMIN-baseline-hired-outcome: todo — D-736 CEO review registered the row; no build yet.
+- ADMIN-baseline-hired-outcome: in progress — GPT-6.3 Astra · 0218 — 2026-12-19 — branch agent/queue/admin-baseline-hired-outcome.
