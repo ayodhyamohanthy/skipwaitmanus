@@ -29302,6 +29302,39 @@
         "client/public/.well-known/oauth-protected-resource"
       ],
       "note": "D-780 CEO review (D-443, D-153, D-178, D-444, D-494, D-408, D-406, D-030, D-141, D-434, D-085): live 20 Dec 2026 (main 187afcc59, web c4fc4ce79, API 367d3d4c1), POST /api/mcp/public tools/call how_it_works answers assistants: 'This public server only reads. Acting for a person (sending, withdrawing or paying) happens only inside that person's own signed-in account. A public agent API for acting is not open yet.' and steps[1] 'Sign in (email or a social sign-in) and send one private request'; GET /llms.txt line 9 says 'Employees (\"referrers\") sign in only with a one-time code sent to their work email. Referring is free.' and line 67 says 'A grant has scopes (read, draft and send)'; live /sign-in?intent=referrer (1280/390 rendered) offers Use a passkey, Send sign-in code and Sign in with password instead; live /.well-known/oauth-authorization-server and /.well-known/oauth-protected-resource answer scopes_supported ['read','draft'] and POST /api/oauth/token scope 'read draft'. Code on main 187afcc59: server/publicMcp.ts:101-115 (HOW_IT_WORKS.assistants is the retired D-178/D-444 sentence; INSTRUCTIONS line 101); server/publicMcp.test.ts:304 pins 'only inside that person's own signed-in account'; scripts/llmsTxt.test.ts:57-65 requires llms.txt NOT contain that retired sentence; client/public/llms.txt:9 (one-time code only), :67 (read, draft and send); shared/seekerAgents.ts:28 AGENT_SCOPES = [lookup,draft,send], :75-80 createAgentGrantInputSchema; server/seekerAgentRoutes.ts:2111-2127; server/seekerAgentDeps.ts:187-212 (createOAuthAgentGrant canSend false); server/oauthRoutes.ts:55,60,136 (scopes_supported read/draft; token scope read draft). Fix: rewrite HOW_IT_WORKS.assistants/steps[1]/INSTRUCTIONS in server/publicMcp.ts to the live grant acting surface, the real seeker sign-in ways and /llms.txt as the source; replace server/publicMcp.test.ts:304 pin with live-surface pins; fix client/public/llms.txt line 9 to the founder-locked referrer sign-in rule (work email only: one-time code + one-click link, work-email passkey, work-email password from the second sign-in; never personal email/social; D-030/D-406/D-408/D-494) and line 67 to lookup, draft and send (OAuth-connected grants start lookup+draft; personal keys at /agents can include send); make server/oauthRoutes.ts metadata scopes_supported [lookup,draft] and token scope lookup draft; red-first tests in server/publicMcp.test.ts, scripts/llmsTxt.test.ts and server/oauthRoutes.test.ts. Shares client/public/llms.txt with the todo AGENT-ACT-data-export and AGENT-ACT-job-alerts rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or authorization change."
+    },
+    {
+      "id": "ASK-unresolved-link-company",
+      "title": "A pasted LinkedIn or Indeed link on /ask says \"Select the company listed on the job\", but no company choice can match that link and the only company route loses the typed reasons — show the honest unreadable-link hint, block Send for it before sign-in, and keep the reasons through choosing a company",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-unresolved-link-company.md",
+      "tier": 2,
+      "syncedTo": "D-781",
+      "lane": "ask-unresolved-link-company",
+      "branch": "agent/queue/ask-unresolved-link-company",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/explore/findModel.ts",
+        "client/src/pages/explore/findModel.test.ts",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/explore/jobLinkPrefill.ts",
+        "client/src/pages/explore/jobLinkPrefill.test.tsx",
+        "client/src/pages/explore/JobLinkFromPosting.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/CompanyAskDrawer.tsx",
+        "client/src/pages/explore/ExploreAskDrawer.tsx",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/ask.test.tsx",
+        "client/src/pages/ask.startHandoff.test.tsx",
+        "client/src/pages/explore/jobAsk.test.tsx",
+        "client/src/lib/askPrefill.ts",
+        "client/src/lib/askPrefill.test.ts",
+        "design/goal-ui/captures/ask-unresolved-link-company/",
+        "docs/plans/ASK-unresolved-link-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-781 CEO review (D-515 stand-in, seeker journey search/request/pay; D-010, D-153, D-452 (4), D-501, D-437, D-434, D-200, D-085): live 20 Dec 2026 on web c4fc4ce799, API 8accee1ff, signed out at 390 and 1280: /ask with https://www.linkedin.com/jobs/view/1234567890/ shows 'Select the company listed on the job. The link must match it before you can send.' under Job link, has no company select, and its only company control is the top All companies link href=/explore; typing three reasons and following it goes to /explore?location=India; choosing Stripe and opening its ask drawer shows the three reason textareas empty and no pasted link; nothing is saved in localStorage/sessionStorage (install and location keys only); Back returns to /ask with the link restored from the start hand-off and the reasons empty. POST /api/job-link/preview for the LinkedIn link answers canonicalUrl https://linkedin.com/jobs/view/1234567890, status unreachable, employerConfidence unreachable, fetched false, reason 'We couldn't read this link', recoveryAction 'Choose the company that posted it.'; Indeed answers the same. Code: shared/jobLinkHosts.ts:48-51 classifies LinkedIn/Indeed and the other unread platforms as forbidden and they are never fetched (D-452 (4), D-501 4.6); resolveEmployerDomainFromTargetUrl yields no domain, so createCompanyReferralRequest throws 'We could not safely identify the employer behind this job link. Paste the employer's careers-page link so we notify only the right employees.' with no company (server/db.ts:2760-2775) and CompanyLinkMismatchError with one (server/db.ts:2765-2771,2593); client linkOk treats a valid URL with no company as sendable (useAskComposer.tsx:596-598); JobLinkFromPosting stays silent for fetched:false (jobLinkPrefill.ts:44,72-93); findModel.ts:53 shows the misleading line and Ask.tsx:122 is the only company control. Fix: findModel.ts linkHint returns an error-tone honest line for a forbidden host with no company (cannot match this link; paste the company's own careers-page link or choose a role from the company page), company-domain/permitted-board/ambiguous cases unchanged; useAskComposer.tsx blocks Send with that reason before sign-in; the unreadable-link company action saves the reasons with saveAskPrefill before going to the company page/explore and restores them in that company's ask drawer (or an inline company/role picker on /ask sets the company without navigation); server refusal unchanged and no forbidden host fetched. Packet docs/plans/ASK-unresolved-link-company.md."
     }
   ]
 }
