@@ -28861,6 +28861,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-764 CEO review (D-443, D-178, D-141, D-434, D-085): live API 7a3c6408f with a well-formed unknown swa_ key answers 401 This agent key is not valid on GET /api/agent/v1/me, 401 Sign in to view your profile on GET /api/profile/me, 401 Sign in to update your profile on PUT /api/profile/me, 401 Sign in to view your setup on GET /api/profile/setup, 401 Sign in to save your setup on PATCH /api/profile/setup, 401 Sign in to view your work on GET /api/work-items, and 404 Not found on GET/POST /api/agent/v1/profile. server/profileRoutes.ts:43,79,54,63,103,162,178,195 are session-only; server/db.ts:610 getMyProfile, :619 updateMyProfile, :737 listMyWorkItems, :1175 createWorkItem, :1191 updateWorkItem, :1212 deleteWorkItem; server/seekerSetup.ts:50,56 getSeekerSetup/updateSeekerSetup; shared/seekerSetup.ts:20 seekerSetupPatchSchema; server/seekerAgentRoutes.ts:464 /api/agent/v1/me returns only the grant view and :1666 POST /api/agent/v1/drafts takes no profile facts; client/public/llms.txt:67 lists the grant REST surface with no profile path; server/mcpServer.ts:35-59 exposes search_jobs, list_my_requests, list_my_alerts, list_my_resumes, propose_ask with no profile tool. Add GET /api/agent/v1/profile (any live grant: own profile, setup and work items), PUT /api/agent/v1/profile (send scope, strict schema for headline/currentTitle/location/bio/skills/openTo/handle/profileVisibility), PATCH /api/agent/v1/profile/setup (send scope, strict seekerSetupPatchSchema), GET /api/agent/v1/work-items (any live grant), POST/PATCH/DELETE /api/agent/v1/work-items[/:itemId] (send scope) behind the existing agent switch and agentGuard, calling the same getMyProfile, updateMyProfile, getSeekerSetup, updateSeekerSetup, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem with userId: grant.userId; AGENT_ERROR.profileScope; PlanLimitError 409; 404 on a foreign work item; one audit event per call naming only the action and item id; list the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; referrer preferences and account email/password/passkeys stay person-only."
+    },
+    {
+      "id": "SEARCH-board-job-link",
+      "title": "A pasted Greenhouse job link finds its catalog job in the one search box: look up the open catalog job by (provider, boardToken, externalId) and fix the job-link no-match line",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-board-job-link.md",
+      "tier": 2,
+      "syncedTo": "D-763",
+      "lane": "search-board-job-link",
+      "branch": "agent/queue/search-board-job-link",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobLinkCatalogLookup.ts",
+        "server/jobLinkCatalogLookup.test.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "docs/plans/SEARCH-board-job-link.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet docs/plans/SEARCH-board-job-link.md. Live 19 Dec 2026 (web/API 7a3c6408f): GET /api/search?q=https://boards.greenhouse.io/stripe/jobs/8467511 answers kind job-link with companies [], jobLink null, jobs [] and catalogState ok, and /explore shows \"No matching companies yet\" plus \"Paste a https://boards.greenhouse.io/stripe/jobs/8467511 job link to request a referral\"; the catalog holds that job (id 491182, externalId 8467511, applyUrl https://stripe.com/jobs/search?gh_jid=8467511, source greenhouse boardToken stripe) and POST /api/job-link/preview with the same URL answers catalogListed true. The same gap hits https://boards.greenhouse.io/spacex/jobs/8994268002 and https://job-boards.greenhouse.io/spacex/jobs/8994268002 (jobs 0) while the stored spelling with ?gh_jid= answers jobs 1. Cause: findCatalogJobByApplyUrl matches only the canonical apply URL (query string and host kept) and readJobPostingFromPage cannot read the board page because Greenhouse redirects cross-site to the company own site and permittedCareerRead follows only same-site redirects; the preview route already resolves it via createJobLinkCatalogLookup by (provider, boardToken, externalId). Fix: use that lookup in server/search.ts job-link path before the posting read, keep the exact applyUrl match first and forbidden hosts unread, fix the job-link no-match line to carry the link to /ask?jobUrl=..., add red-first tests and 1280/390 captures. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
