@@ -455,3 +455,25 @@ describe("D-770 inline place split", () => {
     expect(test.results).not.toHaveBeenCalled();
   });
 });
+
+describe("SEARCH-role-jobs-query (D-783): role-query split fields", () => {
+  it("returns an additive splitQuery without splitWorkMode in the strict response", async () => {
+    const results = vi.fn(async () => ({ ...resultsBody, splitQuery: "engineer", total: 10 }));
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "engineer jobs" });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "engineer jobs", offset: 0 });
+    expect(response.body.splitQuery).toBe("engineer");
+    expect(response.body.splitWorkMode).toBeUndefined();
+    expect(response.body.total).toBe(10);
+  });
+
+  it("passes exact=1 to the store and skips the split", async () => {
+    const results = vi.fn(async () => resultsBody);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "engineer jobs", exact: "1" });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "engineer jobs", exact: "1", offset: 0 });
+    expect(response.body.splitQuery).toBeUndefined();
+  });
+});
