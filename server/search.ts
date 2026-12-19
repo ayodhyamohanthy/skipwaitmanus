@@ -14,6 +14,7 @@ import { getDomainWithoutSuffix } from "tldts";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
+import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, jobTitleTermPattern, queryHasJobTitleWords, rankJobTitleWithSynonyms } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
 import { splitTrailingLocation } from "./locationSearch";
@@ -333,6 +334,20 @@ export function companiesNamedBy(matched: readonly AdminCompany[], text: string)
 }
 
 /**
+ * D-514/D-441 (BUG-2671): the place as the seeker typed it. `splitTrailingLocation` folds its place for
+ * matching; the answer and the heading keep the typed words ("Bengaluru", not "bengaluru"), falling back
+ * to the folded place when the tail cannot be found.
+ */
+function typedPlace(query: string, folded: string): string {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  for (let size = Math.min(5, tokens.length - 1); size >= 1; size -= 1) {
+    const tail = tokens.slice(-size).join(" ");
+    if (foldLocation(tail) === folded) return tail;
+  }
+  return folded;
+}
+
+/**
  * The one answer. A URL resolves to its company (the preview's domain first,
  * then the host after the work-domain rules); text answers with directory
  * companies, worldwide candidates and open catalog jobs. Every branch parses
@@ -342,8 +357,11 @@ export function companiesNamedBy(matched: readonly AdminCompany[], text: string)
  * `correctTypos` (SEARCH-company-typos, D-498; GET /api/search?typos=1, the public MCP): when the words name no
  * directory company, find no job and hold no job-title word, a clear company-name typo answers as a search for that
  * company (`correctedQuery`), and an unclear one adds up to three `suggestions`. Off, the answer is unchanged.
+ * `locationDefault` (D-514/D-441, BUG-2671; GET /api/search?locDefault=1): `location` is only the connection's
+ * country default, never a place the seeker chose, so a place typed in the words still splits from the phrase
+ * and wins; an explicit location keeps precedence over an inline city (D-463).
  */
-export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string, location?: string, locationDetails = false, correctTypos = false): Promise<SearchResponse> {
+export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string, location?: string, locationDetails = false, correctTypos = false, locationDefault = false): Promise<SearchResponse> {
   const query = rawQuery.trim();
   const shape = classifySearchInput(query);
   const snapshot = await deps.loadDirectory();
@@ -461,10 +479,12 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     .filter((company): company is AdminCompany => company !== undefined)
     .slice(0, SEARCH_COMPANY_LIMIT);
   // D-441: "software engineer bengaluru" searches "software engineer" with Bengaluru first, unless the
-  // location box already says where. A company whose own name ends with a place still matches whole.
+  // location box already says where. A place the seeker chose still wins; the connection's country default
+  // (D-514) is not a chosen place, so a place typed in the words splits and wins over it (BUG-2671).
+  // A company whose own name ends with a place still matches whole.
   const whole = matchedFor(query);
   let split: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
-  if (!location && whole.length === 0) {
+  if ((!location || locationDefault) && whole.length === 0) {
     try {
       split = await splitTrailingLocation(query);
     } catch {
@@ -473,8 +493,9 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     }
   }
   let matched = whole.length > 0 || !split ? whole : matchedFor(split.query);
-  let searchText = split && whole.length === 0 ? split.query : query;
-  const effectiveLocation = location ?? (searchText === query ? undefined : split?.location);
+  const inline = whole.length === 0 && split ? split : null;
+  let searchText = inline ? inline.query : query;
+  const effectiveLocation = inline ? typedPlace(query, inline.location) : location;
   // A failed optional source is attempted only once per request, including the typo pre-read.
   const validator = createCatalogRowValidator();
   const readJobs = async (text: string, own: readonly number[] = []): Promise<CatalogJobRow[]> => {

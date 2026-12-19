@@ -72,6 +72,9 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
     onOpenJobLink(slug, url);
   };
   const location = state.location ?? "";
+  // D-514/D-441 (BUG-2671): a place typed in the one box may have won over the connection's country default;
+  // the lists name the place the answer ranked, while an alert keeps the saved place it was offered with.
+  const rankedLocation = state.rankedLocation ?? location;
   // A search that names a company shows its own jobs first; another company's job that only mentions the name is
   // labelled, never listed as the named company's (D-360 (3)).
   const named = namedCompany(state);
@@ -92,18 +95,18 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   const paged = !jobLink && !named && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && state.query.trim().length > 0;
   const own = named?.slug ? jobs.filter(job => job.companySlug === named.slug) : [];
   const others = named ? jobs.filter(job => !own.includes(job)) : [];
-  const plainList = jobs.length > 0 ? (location ? <LocatedJobs jobs={jobs} label="Matching jobs" location={location} markers={markers} onOpenJobLink={askFor} /> : <JobList jobs={jobs} label="Jobs" heading={false} markers={markers} onOpenJobLink={askFor} />) : null;
+  const plainList = jobs.length > 0 ? (rankedLocation ? <LocatedJobs jobs={jobs} label="Matching jobs" location={rankedLocation} markers={markers} onOpenJobLink={askFor} /> : <JobList jobs={jobs} label="Jobs" heading={false} markers={markers} onOpenJobLink={askFor} />) : null;
   return (
     <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">
       {jobLink ? <JobLinkCard link={jobLink} onOpen={askFor} marked={markers.has(jobLink.url)} /> : null}
       {alert}
       {named ? (
         <>
-          {own.length > 0 ? <LocatedJobs jobs={own} label={`Jobs at ${named.name}`} location={location} markers={markers} onOpenJobLink={askFor} /> : null}
+          {own.length > 0 ? <LocatedJobs jobs={own} label={`Jobs at ${named.name}`} location={rankedLocation} markers={markers} onOpenJobLink={askFor} /> : null}
           {others.length > 0 ? <JobList jobs={others} label={`Other jobs that mention “${state.query.trim()}”`} heading markers={markers} onOpenJobLink={askFor} /> : null}
         </>
       ) : paged ? (
-        <SearchJobsPaged key={`${state.query.trim()}|${location}`} query={state.query.trim()} location={location} onOpenJobLink={onOpenJobLink} fallback={plainList} />
+        <SearchJobsPaged key={`${state.query.trim()}|${rankedLocation}`} query={state.query.trim()} location={rankedLocation} onOpenJobLink={onOpenJobLink} fallback={plainList} />
       ) : plainList}
       {seeAll ? <p className="mt-4 text-g-body"><Link href={seeAll} className={TEXT_LINK}>See all jobs for “{state.query.trim()}”</Link></p> : null}
     </section>
