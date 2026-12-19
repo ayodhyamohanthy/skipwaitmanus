@@ -235,7 +235,8 @@ describe("switch on: typeahead on /explore", () => {
     expect(box.getAttribute("aria-expanded")).toBe("true");
     expect(box.getAttribute("aria-controls")).toBe(listbox.id);
     const options = within(listbox).getAllByRole("option");
-    expect(options.map(option => option.textContent)).toEqual(["TCS", "Wipro"]);
+    // SEARCH-top-employer-first (D-797): the prefix match Wipro ranks above TCS, which does not match "w".
+    expect(options.map(option => option.textContent)).toEqual(["Wipro", "TCS"]);
     fireEvent.keyDown(box, { key: "ArrowDown" });
     expect(box.getAttribute("aria-activedescendant")).toBe(options[0].id);
     expect(options[0].getAttribute("aria-selected")).toBe("true");
@@ -248,8 +249,8 @@ describe("switch on: typeahead on /explore", () => {
     expect(box.getAttribute("aria-activedescendant")).toBe(options[0].id);
     fireEvent.keyDown(box, { key: "ArrowDown" });
     fireEvent.keyDown(box, { key: "Enter" });
-    expect(go).toHaveBeenCalledWith("/explore/wipro");
-    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }]]);
+    expect(go).toHaveBeenCalledWith("/explore/tcs");
+    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "tcs" }]]);
     expect(events).toEqual(["journey_company_suggested"]);
     expectNoAvailabilityText();
     expectNoQueryInEvents("w");

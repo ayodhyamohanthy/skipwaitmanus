@@ -22,8 +22,8 @@ describe("orderCompanyOptions (D-797)", () => {
     );
     expect(labels(options)).toEqual([
       "disc:Meta Platforms",
-      "disc:Meta-Regalbau",
       "dir:Metal",
+      "disc:Meta-Regalbau",
       "dir:Hofmann Metall GmbH",
     ]);
   });
