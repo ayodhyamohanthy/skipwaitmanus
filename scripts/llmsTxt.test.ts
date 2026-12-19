@@ -68,7 +68,7 @@ describe("llms.txt (D-443)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
     expect(acting).toContain("only under that person's own live grant");
-    expect(acting).toContain("sending and withdrawing referral requests and reading and answering their \"Interested in you\" inbox through the grant surface");
+    expect(acting).toContain("sending and withdrawing referral requests, reading and replying in their accepted referral conversations, and reading and answering their \"Interested in you\" inbox through the grant surface");
     expect(acting).toContain("never acts as a referrer");
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/withdraw"));
     expect(line).toBeDefined();
@@ -82,7 +82,7 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toBeDefined();
     expect(acting).toContain("only under that person's own live grant");
     expect(acting).toContain("pause or revoke it under /agents");
-    expect(acting).toContain("sending and withdrawing referral requests and reading and answering their \"Interested in you\" inbox through the grant surface");
+    expect(acting).toContain("sending and withdrawing referral requests, reading and replying in their accepted referral conversations, and reading and answering their \"Interested in you\" inbox through the grant surface");
     expect(acting).toContain("confirming a held request and answering its pre-accept question");
     expect(acting).toContain("never acts as a referrer");
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/reconfirm"));
@@ -106,6 +106,21 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("any live grant may read the inbox and quote its own open interests");
     expect(line).toContain("answering an interest needs the `send` scope");
     expect(line).toContain("accepting one also needs the grant's auto-send opt-in and stays inside its limits");
+  });
+
+  it("documents the agent conversation routes on the grant REST surface and their scope, idempotency and limits (D-443, D-634)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("GET /api/agent/v1/requests/<id>/conversation"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/conversation`");
+    expect(line).toContain("POST /api/agent/v1/requests/<id>/conversation");
+    expect(line).toContain("isMine relative to the grant owner");
+    expect(line).toContain("progressStatus and referenceId");
+    expect(line).toContain("any live grant may read it");
+    expect(line).toContain("needs the `send` scope and an `Idempotency-Key` header");
+    expect(line).toContain("replays the same message instead of sending twice");
+    expect(line).toContain("3,000-character, 30-per-hour and block rules");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toContain("reading and replying in their accepted referral conversations");
   });
 
   it("documents the agent job-alert routes on the grant REST surface and the truthful acting sentence (D-443, D-640)", () => {
