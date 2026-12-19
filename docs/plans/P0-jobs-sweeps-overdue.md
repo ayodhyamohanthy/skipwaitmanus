@@ -100,5 +100,6 @@ legal-text change; no new dependency.
 
 ## Status
 
+- P0-jobs-sweeps-overdue: in progress — DeepSeek V4.1 Flash 1214 · 07dc — 2026-12-19 — branch agent/queue/p0-jobs-sweeps-overdue
 - 19 Dec 2026: registered by CEO review D-752 under D-200; docs-only carrier. The live release is red on
   light 6 and the public `/status` page shows Requests down; this row is the registered release fix.
