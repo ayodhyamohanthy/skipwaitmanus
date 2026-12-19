@@ -28817,6 +28817,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "Packet docs/plans/P0-jobs-results-remote-503.md. Live 19 Dec 2026 (web/API 65f91bf0f): GET /api/jobs/results?location=India&workMode=remote&offset=0 answers 503 (the Remote roles preset now opens /jobs?workMode=remote, which with the India default requests this URL and shows 'We could not load the job results'); the same for location=Remote&workMode=remote, location=Bengaluru&workMode=remote, workMode=remote&level=2&function=Marketing and company=paytm&workMode=remote&level=2&function=Marketing; offset=50 answers 200 with total 38/1 and the locations facet for the Paytm query lists 23 India places each count 1 while total is 1. One Paytm remote level 2 Marketing catalog job has 23 locations, over the 20-location cap in jobsResultsJobSchema/catalogJobSchema, so pageRow fails the Zod parse and the route returns 503. Fix: clamp locations to 20 at the sync boundary and normalize existing rows, make the page parse resilient, add a red-first regression test, verify live 200 and /jobs?workMode=remote at 390/1280. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/LOC-typeahead-new-york.md",
+      "syncedTo": "D-762",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "LOC-typeahead-new-york",
+      "title": "The location typeahead's first suggestion for New York is New York City, which matches 1 job while the New York facet has 956 (New York, United States 948): the bare-name suggestion only covers ambiguous city names, not a city alias that also names a region",
+      "lane": "loc-typeahead-new-york",
+      "branch": "agent/queue/loc-typeahead-new-york",
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "docs/plans/LOC-typeahead-new-york.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-762 CEO review (D-756, D-464, D-441, D-153, D-434, D-200, D-085): live 19 Dec 2026 (API b44544221, 390 signed-out) GET /api/locations?q=New%20York first suggestion is city:5128581 New York City, New York, United States, second region:5128638 New York, United States; GET /api/jobs/results?q=engineer&loc=New%20York returns locationTotal 956 while loc=New%20York%20City%2C%20New%20York%2C%20United%20States returns locationTotal 1 and loc=New%20York%2C%20United%20States returns 948; /explore?q=engineer&location=New+York+City%2C+New+York%2C+United+States shows 1 in New York City, New York, United States · 11,706 across all locations. Source: server/locationSearch.ts:19-40 adds the bare-name suggestion only when the query exactly matches a city name/alias whose canonical city name is shared by more than one gazetteer city; New York matches the city alias of New York City (unique city name) and the region New York, so no bare suggestion is added; server/jobPlaces.ts:268-296 keeps the qualified label precise; server/jobPlaceFacets.ts:36-44 groups every spelling under the name option. Fix: also add the bare-name suggestion when a bare query exactly matches a place name/alias and the matches include more than one place kind (New York city+region, Washington city+state, Georgia country+state), using the query's canonical name as the label; keep the ambiguous-city rule, unique single-kind places (Seattle, Bengaluru, Karnataka, India), qualified queries, Remote and prefix queries unchanged; red-first tests in server/locationSearch.test.ts. Shares server/locationSearch.ts with LOC-typeahead; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching order or /jobs change."
     }
   ]
 }
