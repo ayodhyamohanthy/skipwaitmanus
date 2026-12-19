@@ -1,4 +1,4 @@
-# REGISTRATION-door: the landing has no account door for a new visitor (D-705)
+# REGISTRATION-door: the landing has no account door for a new visitor (D-708)
 
 | Field | Value |
 |---|---|
@@ -6,7 +6,7 @@
 | Lane / branch | `registration-door` / `agent/queue/registration-door` |
 | Depends on | none |
 | Tracked issue | #3464 (open, 19 Dec 2026) |
-| Checked | main `ad00f0649` (live read 2026-12-19), D-705 |
+| Checked | main `ad00f0649` (live read 2026-12-19), D-708 |
 
 ## Why
 
@@ -137,7 +137,7 @@ their current behaviour.
   `shared/landingContentPtBr.ts:159`; `shared/landingLocales.test.ts`;
   `client/src/pages/goal/home/globalLanding.test.tsx`.
 - Branch `landing-signup-door` (`75b909ee0`) — reference only, not landable under D-166.
-- D-705, D-153, D-180, D-434, D-437, D-442, D-454, D-494, D-547, D-085.
+- D-708, D-153, D-180, D-434, D-437, D-442, D-454, D-494, D-547, D-085.
 
 ## Status
 

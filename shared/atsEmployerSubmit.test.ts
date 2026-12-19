@@ -103,8 +103,8 @@ const errorCodes = [
 ] as const;
 
 describe("ATS employer submit switch and capability matrix", () => {
-  it("starts off and keeps false as the one-line rollback", () => {
-    expect(ATS_EMPLOYER_SUBMIT_ENABLED).toBe(false);
+  it("is on and keeps false as the one-line rollback", () => {
+    expect(ATS_EMPLOYER_SUBMIT_ENABLED).toBe(true);
   });
 
   it("lists the four documented providers and only Greenhouse and Ashby record an attributed referral", () => {
