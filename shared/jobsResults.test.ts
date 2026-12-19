@@ -26,9 +26,11 @@ import {
   jobsResultsPageOffset,
   jobsResultsPagination,
   readJobsResultsUrl,
+  JOB_SEARCH_QUERY_WORDS,
   isRemoteJobsQuery,
   splitLeadingRemote,
   splitLeadingRemoteQuery,
+  stripJobSearchWord,
 } from "./jobsResults";
 
 const job = {
@@ -408,6 +410,58 @@ describe("splitLeadingRemote (SEARCH-remote-prefix-query, D-772)", () => {
     expect(defaulted.query).toMatchObject({ q: "data analyst", workMode: "remote" });
     expect(defaulted.query.location).toBeUndefined();
     expect(defaulted.query).not.toHaveProperty("locDefault");
+  });
+});
+
+describe("stripJobSearchWord (SEARCH-role-jobs-query, D-783)", () => {
+  it("holds the reviewed job-search words a seeker adds around a role", () => {
+    for (const word of ["job", "jobs", "role", "roles", "opening", "openings", "position", "positions", "vacancy", "vacancies", "hiring", "career", "careers"]) {
+      expect(JOB_SEARCH_QUERY_WORDS.has(word)).toBe(true);
+    }
+    expect(JOB_SEARCH_QUERY_WORDS.has("engineer")).toBe(false);
+    expect(JOB_SEARCH_QUERY_WORDS.has("remote")).toBe(false);
+  });
+
+  it.each([
+    ["engineer jobs", "engineer"],
+    ["software engineer jobs", "software engineer"],
+    ["data analyst jobs", "data analyst"],
+    ["nurse jobs", "nurse"],
+    ["engineer job", "engineer"],
+    ["engineer roles", "engineer"],
+    ["engineer role", "engineer"],
+    ["engineer positions", "engineer"],
+    ["engineer position", "engineer"],
+    ["engineer openings", "engineer"],
+    ["engineer opening", "engineer"],
+    ["engineer vacancies", "engineer"],
+    ["engineer vacancy", "engineer"],
+    ["engineer hiring", "engineer"],
+    ["engineer careers", "engineer"],
+    ["engineer career", "engineer"],
+    ["  Data   Analyst   Jobs  ", "Data Analyst"],
+  ] as const)("strips the job-search word from %j", (query, kept) => {
+    const stripped = stripJobSearchWord(query);
+    expect(stripped?.query).toBe(kept);
+    expect(stripped?.words.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["jobs at engineer", "engineer"],
+    ["careers at engineer", "engineer"],
+    ["jobs for engineer", "engineer"],
+  ] as const)("drops the leading pair in %j", (query, kept) => {
+    expect(stripJobSearchWord(query)?.query).toBe(kept);
+  });
+
+  it("keeps the remaining words and names the removed words", () => {
+    expect(stripJobSearchWord("data analyst jobs")).toEqual({ query: "data analyst", words: ["jobs"] });
+    expect(stripJobSearchWord("engineer jobs in india")).toEqual({ query: "engineer in india", words: ["jobs"] });
+    expect(stripJobSearchWord("jobs at stripe")).toEqual({ query: "stripe", words: ["jobs"] });
+  });
+
+  it.each(["jobs", "careers", "roles", "engineer", "  ", "", "   jobs   "])("leaves %j unchanged", query => {
+    expect(stripJobSearchWord(query)).toBeNull();
   });
 });
 

@@ -29367,7 +29367,7 @@
       "syncedTo": "D-783",
       "lane": "search-role-jobs-query",
       "branch": "agent/queue/search-role-jobs-query",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "shared/jobsResults.ts",
@@ -29379,6 +29379,7 @@
         "server/jobExplorerStore.test.ts",
         "server/jobExplorerRoutes.ts",
         "server/jobExplorerRoutes.test.ts",
+        "server/searchRoutes.ts",
         "client/src/pages/explore/universalSearch.ts",
         "client/src/pages/explore/universalSearch.test.tsx",
         "client/src/pages/explore.test.tsx",
@@ -29599,16 +29600,89 @@
       "note": "D-792 CEO review (D-495, D-494, D-408, D-030, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 3454f7120, live web 88412eeff, API 11510de60): signed-out /sign-in?intent=referrer at 1280 and 390 with a remembered work email shows the Sign in with your work email and password form (Work email, Password, Forgot password?, Sign in, Email me a code instead) and no Use a passkey button; after Email me a code instead the code form shows Use a passkey as an outline button below the email field and the fears lines (1280: Company email, five employer-rules lines, Use a passkey, Send sign-in code, Sign in with password instead; 390: Work email, fears lines, Use a passkey, Send my code, Sign in with password instead); GET /api/auth/passkey/referrer/availability answers enabled true. Code: client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx:30 starts in password mode when hasSignedInBefore(rememberedSignInEmail(\"referrer\"), \"referrer\"); :85 offers the save-passkey step after code verify; :116-123 renders ReferrerPasskeyButton without primary below the email field and fears block; ReferrerPasswordForm.tsx:43-69 has no passkey button; ReferrerPasskeySignIn.tsx:80 records recordSuccessfulSignIn({plane:\"referrer\",method:\"passkey\"}) and :114 defaults primary=false; passkeyOfferPolicy.ts:106 shouldLeadWithPasskey is only called in GoalSeekerForm.tsx:104 with seeker (GoalSeekerForm.tsx:110,180-181 leads with PasskeySignInButton enabled primary); shared/referrerPasskeys.ts:4 REFERRER_PASSKEY_SIGNIN_ENABLED true; shared/emailSignIn.ts:50 PASSWORD_EVERYONE_ENABLED true. Fix: in ReferrerPasswordForm.tsx show the referrer passkey button above the work-email field when server availability is on and browserSupportsWebAuthn (primary when shouldLeadWithPasskey(\"referrer\"), outline otherwise) keeping Work email, Password, Forgot password?, Sign in and Email me a code instead as fallbacks; in GoalReferrerCodeForm.tsx render ReferrerPasskeyButton with primary above the email field when shouldLeadWithPasskey(\"referrer\") and keep the outline button below the field otherwise; reuse ReferrerPasskeyButton/signInWithReferrerPasskey and never call a seeker passkey route (D-408 (2)); red-first tests in client/src/pages/goal/sign-in/ for the passkey-hint device (primary button above the field on both forms), a device without the hint (outline on the code form and password form), availability off (hidden), no seeker passkey route, and loginRule.test.tsx/signIn.test.tsx stay green; live readback after deploy. Packet docs/plans/AUTH-referrer-passkey-first.md."
     },
     {
-      "id": "SEARCH-top-employer-first",
-      "title": "Top-employer searches open a different company first: Meta → Metal, Intel → Solve Intelligence, EY → Beyond Reach Labs, Ola → doola — rank a discovered company whose name or domain label matches the query above a directory suggestion that only matches mid-word or contains",
+      "id": "LOC-typeahead-country-names",
+      "title": "The location typeahead suggests Ukraine for \"UK\" and nothing for \"UAE\", \"Korea\", \"Czech Republic\", \"Great Britain\" or \"United States of America\" while the job filter resolves them: match the everyday country names in the typeahead too",
       "row": "ROADMAP",
-      "packet": "docs/plans/SEARCH-top-employer-first.md",
+      "packet": "docs/plans/LOC-typeahead-country-names.md",
       "tier": 2,
       "syncedTo": "D-793",
-      "lane": "search-top-employer-first",
-      "branch": "agent/queue/search-top-employer-first",
+      "lane": "loc-typeahead-country-names",
+      "branch": "agent/queue/loc-typeahead-country-names",
       "status": "todo",
       "dependsOn": [],
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobPlaces.ts",
+        "docs/plans/LOC-typeahead-country-names.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-793 CEO review (D-464, D-441, D-756, D-762, D-778, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 922309ef6, API d9f819dee): GET /api/locations?q=UK answers Ukraine [country], Remote in Ukraine [remote], Wuhan [city], Wuhu [city] and no United Kingdom; q=UAE, q=Korea, q=Great%20Britain, q=Czech%20Republic, q=United%20States%20of%20America and q=T%C3%BCrkiye answer no suggestions; q=Ontario answers Ontario [city] first (D-778), q=New%20York New York [region] first (D-762), q=San%20Francisco San Francisco [city] first (D-756), q=India India [country] first, q=Remote Remote [remote]. GET /api/jobs/results?q=engineer&location=UK answers total 474, location=United%20Kingdom 474, location=Ukraine 13, location=UAE 18, location=Korea 148, location=South%20Korea 148, location=Great%20Britain 471, location=Czech%20Republic 10, location=United%20States%20of%20America 5559. Code: server/locationSearch.ts:15-75 findLocationSuggestions calls places.search(query); server/gazetteer.ts:85 termsOf = name, asciiName, aliases; :89 createGazetteer; :120-134 search ranks exact terms first then prefix matches by population, so UK matches Ukraine by prefix; server/jobPlaces.ts:79-82 COUNTRY_NAMES (GB [UK, Great Britain], KR [Korea, Republic of Korea], AE [UAE], CZ [Czech Republic], US [United States of America], TR [Türkiye]), :85-90 extraNames; server/data/gazetteer.json country aliases (GB [GB, GBR], KR [KOR, KR], AE [AE, ARE], CZ [CZ, CZE], US [US, USA], TR [TR, TUR]). Fix: in findLocationSuggestions, also match the everyday country names the job place resolver already knows (COUNTRY_NAMES in server/jobPlaces.ts), so q=UK suggests United Kingdom [country] and Remote in United Kingdom [remote] before Ukraine, and q=UAE, q=Korea, q=Great Britain, q=Czech Republic, q=United States of America, q=Türkiye suggest their country and Remote-in-country; keep the existing exact/prefix ranking, the D-756/D-762/D-778 bare-name rules, Remote and every existing suggestion unchanged; share the one alias table (export it from server/jobPlaces.ts or move it to a shared module) instead of copying it. Red-first server/locationSearch.test.ts for UK, UAE, Korea, Great Britain, Czech Republic, United States of America, Türkiye and unchanged Ontario, New York, San Francisco, India, Remote, London, Bengaluru, a query with no country alias; live readback after deploy. Packet docs/plans/LOC-typeahead-country-names.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-active-reverify.md",
+      "syncedTo": "D-794",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-active-reverify",
+      "title": "D-018 baseline 'External referrers active' counts stale and bounced work emails as active supply: apply the same D-494 REVERIFY_ENFORCE freshness rule the coverage table uses",
+      "lane": "admin-baseline-active-reverify",
+      "branch": "agent/queue/admin-baseline-active-reverify",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-active-reverify.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-794 CEO review (money and funnel numbers; D-018, D-494, D-724, D-593, D-610, D-153, D-437, D-434, D-200, D-085): on main efbf0817f wrangler.jsonc:101 sets REVERIFY_ENFORCE true (production) while .env.example:329 keeps false and src/worker.ts:29 forwards it. server/flowBaseline.ts:79 builds verified coverage with reverifyCurrent isReferrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt), but the active external referrer loop at :171-183 calls isVerifiedReferrerProfile(referrer) with no reverifyCurrent, so shared/flowBaseline.ts:163 (row.reverifyCurrent !== false) passes and a work email verified over 30 days ago (D-494) or bounced still counts in externalReferrers.activeLast7Days and activeInWindow, while the coverage table, routing (server/referrerAvailability.ts:79-84) and the flow-health coverage gaps (server/db.ts:4577) exclude it. Fixture on main efbf0817f with REVERIFY_ENFORCE=true at 2026-12-20 12:00 UTC: stale referrer (verified 40 days ago, acme.com, claim 1h ago), bounced referrer (verified 2 days ago, bounced yesterday, beta.com, approve 1h ago) and fresh referrer (gamma.com, verified 2 days ago, claim 1h ago) give coverage [gamma.com] and externalReferrers activeLast7Days 3, activeInWindow 3 where the fresh-only answer is 1 and 1. Existing tests use the fixed 2026-10-16 clock (grandfathered by REVERIFY_EPOCH_MS) without REVERIFY_ENFORCE, so none catches it. Fix: compute reverifyCurrent once in server/flowBaseline.ts (isReferrerReverifyCurrent with workEmailVerifiedAt, nowMs, workEmailBouncedAt) and apply it in both the coverage filter (:79) and the active loop (:179); red-first tests in server/flowBaseline.test.ts (with REVERIFY_ENFORCE=true stale and bounced referrers excluded from active counts and coverage, fresh counted; switch off unchanged; existing fixtures unchanged). No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-jobs-in-place-query.md",
+      "syncedTo": "D-795",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-jobs-in-place-query",
+      "title": "\"jobs in Bengaluru\" and \"Bengaluru jobs\" answer 0 jobs while 908 exist: answer a place-only job query (\"jobs in <place>\", \"<place> jobs\", \"openings/vacancies/careers/roles/hiring in <place>\") as the jobs in that place on /jobs and the one search box",
+      "lane": "search-jobs-in-place-query",
+      "branch": "agent/queue/search-jobs-in-place-query",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "shared/search.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "docs/plans/SEARCH-jobs-in-place-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-795 CEO review (seeker journey, search; D-783, D-770, D-777, D-789, D-793, D-765, D-771, D-759, D-441, D-503, D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main fa3515d13 (web/API 922309ef6): GET /api/jobs/results?q=jobs%20in%20bengaluru&location=India&locDefault=1&offset=0 answers total 0, splitQuery jobs, splitLocation bengaluru while ?location=Bengaluru&offset=0 answers total 908; ?q=jobs%20in%20india&location=India&locDefault=1&offset=0 answers 0 (splitLocation india) vs ?location=India 2984; ?q=jobs%20in%20london... 0 (splitLocation london) vs ?location=London 1589; ?q=jobs%20in%20new%20york... 0 (splitLocation new york) vs ?location=New%20York 3423; ?q=jobs%20in%20usa... 0 (splitLocation usa) vs ?location=United%20States 15848; ?q=jobs%20in%20remote... 0 (splitLocation remote) vs ?workMode=remote 4713; ?q=bengaluru%20jobs..., ?q=india%20jobs... and ?q=london%20jobs... answer 0 (no split); ?q=openings%20in%20bengaluru..., ?q=vacancies%20in%20london..., ?q=careers%20in%20india... and ?q=roles%20in%20remote... answer 0; controls ?q=engineer%20in%20bengaluru&location=India&locDefault=1 333, ?q=engineer%20jobs&location=India&locDefault=1 545, ?q=remote%20jobs 4713, ?q=jobs 0. GET /api/search?q=jobs%20in%20bengaluru&loc=India&locationDetails=1&locDefault=1&typos=1&offset=0 answers kind job-title, total 0, locationResult {location: bengaluru, state: none, query: jobs}; ?q=bengaluru%20jobs... 0; ?q=jobs%20in%20india/london/new%20york/usa/remote... 0; ?q=openings%20in%20bengaluru... 8 (first Future Openings - Business Development Representative); ?q=careers%20in%20india... 20 (kind company-name); ?q=roles%20in%20remote... 4 (first Solutions Architect ... New Roles); ?q=new%20york%20jobs... 3963 with locationResult {location: york, state: matched, query: new}. Rendered /jobs?q=jobs%20in%20bengaluru and /jobs?q=bengaluru%20jobs show No jobs match this search. Cause: server/locationSearch.ts:73,76-95 splitTrailingLocation leaves jobs as the query; server/jobExplorerStore.ts:660-710 and server/search.ts:660-780 search the remaining job-search word through the title predicate, and D-783 stripJobSearchWord returns null when no word remains (jobs alone stays as today); shared/jobsResults.ts:175-205,316 and shared/search.ts:117 make splitQuery min(1); server/search.ts:131-145,184-205 and shared/jobTitleTerms.ts:453-454 need a place-only catalog read for an empty title query; client/src/pages/jobs/JobsResultsPage.tsx:85-100 and client/src/pages/explore/universalSearch.ts:162 read splitQuery/splitLocation/rankedQuery. Fix: in shared/jobsResults.ts add placeOnlyJobQuery(query, place) for a query that is only job-search words (JOB_SEARCH_QUERY_WORDS) plus a place in either order (jobs in <place>, jobs <place>, <place> jobs, <place> openings, <place> vacancies, <place> careers, <place> roles, <place> hiring), returning the place and whether it is Remote; keep jobs alone, engineer in bengaluru and stripe careers unchanged. In server/jobExplorerStore.ts/server/jobExplorerRoutes.ts, when the inline-place split leaves only job-search words (or the leading-place form matches), search with q empty and the location filter set to the place (or workMode=remote for remote), returning the place jobs and total (Bengaluru 908, India 2984, London 1589, New York 3423, United States 15848, Remote 4713) with additive splitPlaceOnly true and splitLocation (no splitQuery). In server/search.ts/shared/search.ts, when the query is only job-search words plus a place, read the place jobs with no title words (the same catalog read as the remote work-mode path, rankedSearchPage with a place-only read), returning kind job-title, total = the place count, the jobs there, locationResult {location: <place>, state: matched} (no query) and additive splitPlaceOnly true. In client/src/pages/jobs/JobsResultsPage.tsx treat splitPlaceOnly as clearing the query box and applying the Location filter (or Work mode Remote) once with the URL ?location=Bengaluru (or ?workMode=remote); in client/src/pages/explore/universalSearch.ts/UniversalSearchResults.tsx when splitPlaceOnly is true rankedQuery is empty, the page lists the place jobs, the alert offer is hidden and the See all jobs link goes to /jobs?location=<place> (or /jobs?workMode=remote). Red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, shared/search.ts, server/search.ts, server/jobExplorerStore.ts, server/jobExplorerRoutes.ts, client/src/pages/jobs/JobsResultsPage.tsx and client/src/pages/explore/universalSearch.ts with the open JOBS-remote-in-place, SEARCH-remote-jobs-query, SEARCH-employment-type-query, JOBS-inline-place-query and SEARCH-company-title-query rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-top-employer-first.md",
+      "syncedTo": "D-796",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-top-employer-first",
+      "title": "Top-employer searches open a different company first: Meta → Metal, Intel → Solve Intelligence, EY → Beyond Reach Labs, Ola → doola — rank a discovered company whose name or domain label matches the query above a directory suggestion that only matches mid-word or contains",
+      "lane": "search-top-employer-first",
+      "branch": "agent/queue/search-top-employer-first",
       "owns": [
         "client/src/pages/explore/companyOptionOrder.ts",
         "client/src/pages/explore/companyOptionOrder.test.ts",
@@ -29618,7 +29692,7 @@
         "docs/plans/SEARCH-top-employer-first.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-793 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-501, D-503, D-490, D-498, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 922309ef6, API d9f819dee, web 83ca3b8e6): GET /api/search?q=Meta&offset=0 answers kind company-name, companies [metal|Metal|metal.ai, hofmann-metall-gmbh|Hofmann Metall GmbH|hofmann-metall.de], discovered [Meta Platforms|meta.com, Meta-Regalbau|meta-online.com, Meta|spaceglasses.com]; ?q=Intel&offset=0 answers companies [solve-intelligence|Solve Intelligence|solveintelligence.com], discovered [Intel|intel.com]; ?q=EY&offset=0 answers companies [beyond-reach-labs, loyalty-key-a-s, priestley-management-company, weekend-fmr-volley], discovered [Ernst & Young|ey.com]; ?q=Ola&offset=0 answers companies [doola, taboola], discovered []; /explore?q=Meta typeahead options are Metal, Hofmann Metall GmbH, Meta Platforms (meta.com), ... and Enter takes the top option (B8, D-490), opening /explore/metal; /explore?q=Intel options are Solve Intelligence, Intel (intel.com); /explore?q=EY options are Beyond Reach Labs, Loyalty Key A/S, Priestley Management Company, Weekend (fmr. Volley), Ernst & Young (ey.com); /explore?q=Ola options are doola, Taboola; the 50-employer live check (scripts/firstvisit-directory-check.mjs) reports 19 listed, 18 discovered-official, 4 listed-other (Meta, Intel, EY, Ola), 8 degraded, 1 missing (HCLTech). Code: client/src/pages/Explore.tsx:552-555 builds options = [...suggestions, ...discovered], so every directory suggestion precedes every discovered company whatever the match quality; :581-587 Enter takes options[0]; server/companySearch.ts:21-27 ranks a name prefix 0 (Metal starts with meta); server/search.ts:402-406 discoveredOnly keeps worldwide candidates the directory does not hold; server/companyDiscoveryRanking.ts:185-199 rankAndProject already ranks exact/alias relevance first; client/src/pages/explore/UniversalSearchResults.tsx:30-42 namedCompany matches only an exact name/slug. Fix: add a pure client/src/pages/explore/companyOptionOrder.ts orderCompanyOptions(query, suggestions, discovered) that merges the typeahead options and sorts by match quality — 0 exact normalized name/slug, 1 whole-word prefix or domain label equal to the query (Meta Platforms for Meta, ey.com for EY), 2 mid-word prefix (Metal), 3 word-contains, 4 contains, 5 otherwise (alias match, server order kept) — stable within a quality with directory before discovered on a tie, and a discovered company moves above a directory suggestion only when its quality is strictly better; client/src/pages/Explore.tsx CompanyTypeahead uses it; exact directory matches (Stripe, Wipro, Google), alias matches, the confirm card, keyboard navigation, the no-match line and the server answer stay unchanged; red-first tests in client/src/pages/explore/companyOptionOrder.test.ts and client/src/pages/explore/companySearch.test.tsx; 1280/390 captures in design/goal-ui/captures/search-top-employer-first/. Shares client/src/pages/Explore.tsx and client/src/pages/explore/companySearch.test.tsx with the todo SEARCH-universal, LOC-typeahead, REACH-ui, SEARCH-company-careers-query and SEARCH-role-at-company rows; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+      "note": "D-796 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-501, D-503, D-490, D-498, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 922309ef6, API d9f819dee, web 83ca3b8e6): GET /api/search?q=Meta&offset=0 answers kind company-name, companies [metal|Metal|metal.ai, hofmann-metall-gmbh|Hofmann Metall GmbH|hofmann-metall.de], discovered [Meta Platforms|meta.com, Meta-Regalbau|meta-online.com, Meta|spaceglasses.com]; ?q=Intel&offset=0 answers companies [solve-intelligence|Solve Intelligence|solveintelligence.com], discovered [Intel|intel.com]; ?q=EY&offset=0 answers companies [beyond-reach-labs, loyalty-key-a-s, priestley-management-company, weekend-fmr-volley], discovered [Ernst & Young|ey.com]; ?q=Ola&offset=0 answers companies [doola, taboola], discovered []; /explore?q=Meta typeahead options are Metal, Hofmann Metall GmbH, Meta Platforms (meta.com), ... and Enter takes the top option (B8, D-490), opening /explore/metal; /explore?q=Intel options are Solve Intelligence, Intel (intel.com); /explore?q=EY options are Beyond Reach Labs, Loyalty Key A/S, Priestley Management Company, Weekend (fmr. Volley), Ernst & Young (ey.com); /explore?q=Ola options are doola, Taboola; the 50-employer live check (scripts/firstvisit-directory-check.mjs) reports 19 listed, 18 discovered-official, 4 listed-other (Meta, Intel, EY, Ola), 8 degraded, 1 missing (HCLTech). Code: client/src/pages/Explore.tsx:552-555 builds options = [...suggestions, ...discovered], so every directory suggestion precedes every discovered company whatever the match quality; :581-587 Enter takes options[0]; server/companySearch.ts:21-27 ranks a name prefix 0 (Metal starts with meta); server/search.ts:402-406 discoveredOnly keeps worldwide candidates the directory does not hold; server/companyDiscoveryRanking.ts:185-199 rankAndProject already ranks exact/alias relevance first; client/src/pages/explore/UniversalSearchResults.tsx:30-42 namedCompany matches only an exact name/slug. Fix: add a pure client/src/pages/explore/companyOptionOrder.ts orderCompanyOptions(query, suggestions, discovered) that merges the typeahead options and sorts by match quality — 0 exact normalized name/slug, 1 whole-word prefix or domain label equal to the query (Meta Platforms for Meta, ey.com for EY), 2 mid-word prefix (Metal), 3 word-contains, 4 contains, 5 otherwise (alias match, server order kept) — stable within a quality with directory before discovered on a tie, and a discovered company moves above a directory suggestion only when its quality is strictly better; client/src/pages/Explore.tsx CompanyTypeahead uses it; exact directory matches (Stripe, Wipro, Google), alias matches, the confirm card, keyboard navigation, the no-match line and the server answer stay unchanged; red-first tests in client/src/pages/explore/companyOptionOrder.test.ts and client/src/pages/explore/companySearch.test.tsx; 1280/390 captures in design/goal-ui/captures/search-top-employer-first/. Shares client/src/pages/Explore.tsx and client/src/pages/explore/companySearch.test.tsx with the todo SEARCH-universal, LOC-typeahead, REACH-ui, SEARCH-company-careers-query and SEARCH-role-at-company rows; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }

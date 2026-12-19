@@ -6,7 +6,7 @@
 | Lane / branch | `search-top-employer-first` / `agent/queue/search-top-employer-first` |
 | Depends on | none (shares `client/src/pages/Explore.tsx` and `client/src/pages/explore/companySearch.test.tsx` with the todo `SEARCH-universal`, `LOC-typeahead`, `REACH-ui`, `SEARCH-company-careers-query` and `SEARCH-role-at-company` rows; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-064, D-501, D-503, D-490, D-498, D-153) |
-| Checked | main `922309ef6` (live API `d9f819dee`, web `83ca3b8e6`, 20 Dec 2026), D-793 |
+| Checked | main `922309ef6` (live API `d9f819dee`, web `83ca3b8e6`, 20 Dec 2026), D-796 |
 
 ## Why
 
@@ -109,4 +109,4 @@ privacy, legal or ranking-order change: the server answer is unchanged; only the
 
 ## Status
 
-- SEARCH-top-employer-first: todo — registered by CEO review (D-793), 2026-12-20.
+- SEARCH-top-employer-first: todo — registered by CEO review (D-796), 2026-12-20.
