@@ -95,4 +95,4 @@ warm-first section and the company page stay unchanged for signed-in visitors.
 
 ## Status
 
-- CIRCLE-coverage-signed-out: todo — registered by CEO review (D-735), 2026-12-19.
+- CIRCLE-coverage-signed-out: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 43f2 — 2026-12-19 — branch agent/queue/circle-coverage-signed-out
