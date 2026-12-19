@@ -1,6 +1,6 @@
 # REFER-inbox-conversation-signin: the signed-out Inbox and conversation gates keep the referrer work-email sign-in
 
-Status: registered by CEO review D-710 (D-085, D-434) from the live referrer journey review, 2026-12-19.
+Status: registered by CEO review D-712 (D-085, D-434) from the live referrer journey review, 2026-12-19.
 Focus: the referrer journey (sign-in, review, accept) on desktop and phone; the signed-out states of the
 referrer's Inbox and conversation links.
 

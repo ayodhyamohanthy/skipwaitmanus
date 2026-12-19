@@ -7,6 +7,7 @@ import { getDb } from "./db";
 import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest } from "./db";
 import { getBlockedRequestIds as getBlockedReferralRequestIds } from "./blocksRoutes";
 import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
+import { readReferralOutcomes, writeReferralOutcome } from "./referralOutcomeStore";
 import { getSeekerJobAlertsStore } from "./seekerJobAlertsStore";
 import { ALERTS_DIGEST_ENABLED } from "../shared/seekerJobAlerts";
 import { bandedAskQuoteSchema } from "../shared/acceptedAskCost";
@@ -211,7 +212,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "recordProgress" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds"> {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds"> {
   const interestStore = async () => {
     const database = await getDb();
     if (!database) return null;
@@ -259,6 +260,10 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
     withdrawRequest: (userId: number, requestId: number) => withdrawCompanyReferralRequest(userId, requestId),
     /** D-443 (2), D-635 (AGENT-ACT-progress): the same person-owned progress transaction the conversation route calls. */
     recordProgress: (userId, input) => updateReferralProgress(userId, input),
+    /** D-443 (2), AGENT-ACT-outcomes: the same person-owned outcome read the person's own route calls. */
+    readOutcome: input => readReferralOutcomes(input),
+    /** D-443 (2), AGENT-ACT-outcomes: the same person-owned outcome write the person's own route calls. */
+    writeOutcome: input => writeReferralOutcome(input),
     /** D-443 (2), D-627: the same person-owned reconfirm transaction the seeker's own Confirm control calls. */
     reconfirmRequest: (userId, requestId) => reconfirmWaitingAsk(userId, requestId),
     /** D-443 (2), D-630 (AGENT-ACT-confirm-referred): the same person-owned confirm-referred transaction the seeker's own Confirm control calls. */

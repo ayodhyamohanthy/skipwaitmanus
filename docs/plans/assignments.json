@@ -27528,8 +27528,34 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/REFER-inbox-conversation-signin.md",
+      "packet": "docs/plans/ADMIN-demand-eligibility.md",
       "syncedTo": "D-710",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-demand-eligibility",
+      "title": "D-064 corridor list counts suspended people's and admin accounts' pending requests as live demand: apply the D-086 demand-eligibility rule to waiting demand and Company coverage gaps",
+      "lane": "admin-demand-eligibility",
+      "branch": "agent/queue/admin-demand-eligibility",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaselineSource.ts",
+        "server/flowBaseline.test.ts",
+        "shared/flowBaseline.ts",
+        "server/flowHealth.test.ts",
+        "server/db.ts",
+        "shared/companyDemand.ts",
+        "shared/companyDemand.test.ts",
+        "docs/plans/ADMIN-demand-eligibility.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-710 CEO review (D-515 stand-in, D-064 supply focus; D-086, D-018, D-434, D-153): shared/companyDemand.ts:81-85 countsAsDemand excludes admin role, suspended user and suspended canonical person (pinned by shared/companyDemand.test.ts:124-127); the admin corridor list does not: flowBaselineSource.loadRequests and getReferralFlowHealth's requests select exclude only the sandbox seeker, BaselineRequestRow/CoverageGapRequest carry no eligibility fields, buildFlowBaseline counts every pending unassigned non-operator request into waitingByDomain and computeCoverageGaps reports them as gaps. Fixture on main 7f0023dd5: an admin or suspended seeker pending request gives countDemandPeople 0 / toPublicDemand none, while buildFlowBaseline returns demand [{companyDomain:acme.com,waitingAsks:1,oldestWaitingDays:2,verifiedReferrers:0}]. Share one eligibility predicate; load role/suspension fields; exclude ineligible requests from waitingByDomain and computeCoverageGaps; keep weekly asks/outcomes/uncovered, funnel and sandbox exclusion. Red-first server/flowBaseline.test.ts and server/flowHealth.test.ts. Shares server/db.ts with open agent rows. No schema, migration, API shape, copy, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-inbox-conversation-signin.md",
+      "syncedTo": "D-712",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -27547,7 +27573,7 @@
         "docs/plans/REFER-inbox-conversation-signin.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-710 CEO review (D-030, D-081, D-511, D-153, D-434, D-085): signed-out /inbox (GoalInbox.tsx:89,125-131) and /conversation/:id (SeekerConversation.tsx:270-282 ConversationSignInGate) call useAuth().openSignIn, so at 1280 /sign-in?returnTo=%2Finbox or %2Fconversation%2F123%3Ffrom%3Dinbox opens with the seeker Find a referral card selected (aria-pressed true), Use your personal email or Google and placeholder you@example.com, and at 390 asks What brings you here?; the page itself says Every referrer is work-email verified. /sign-in?intent=referrer&returnTo=%2Finbox opens Give a referral selected and you@company.com. Give the /inbox gate a visible work-email path to referrerSignInHref('/inbox') (or role-aware chooser), and in ConversationSignInGate use the work-email sign-in when returnPath is /inbox and offer the work-email link on the generic gate (referrer reply emails link to /conversation/<id> without from=inbox). Extend loginRule.test.tsx:160-175 pins to both files and update inboxGoal.test.tsx:199-207 and referralConversation.test.tsx:97-106 signed-out assertions; keep copy, layout, login rule and all other surfaces unchanged. Red-first, pnpm check, focused tests, pnpm build, exact-head required CI, live 1280/390 readback with Gauge 8/8 and Human line. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+      "note": "D-712 CEO review (D-030, D-081, D-511, D-153, D-434, D-085): signed-out /inbox (GoalInbox.tsx:89,125-131) and /conversation/:id (SeekerConversation.tsx:270-282 ConversationSignInGate) call useAuth().openSignIn, so at 1280 /sign-in?returnTo=%2Finbox or %2Fconversation%2F123%3Ffrom%3Dinbox opens with the seeker Find a referral card selected (aria-pressed true), Use your personal email or Google and placeholder you@example.com, and at 390 asks What brings you here?; the page itself says Every referrer is work-email verified. /sign-in?intent=referrer&returnTo=%2Finbox opens Give a referral selected and you@company.com. Give the /inbox gate a visible work-email path to referrerSignInHref('/inbox') (or role-aware chooser), and in ConversationSignInGate use the work-email sign-in when returnPath is /inbox and offer the work-email link on the generic gate (referrer reply emails link to /conversation/<id> without from=inbox). Extend loginRule.test.tsx:160-175 pins to both files and update inboxGoal.test.tsx:199-207 and referralConversation.test.tsx:97-106 signed-out assertions; keep copy, layout, login rule and all other surfaces unchanged. Red-first, pnpm check, focused tests, pnpm build, exact-head required CI, live 1280/390 readback with Gauge 8/8 and Human line. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
