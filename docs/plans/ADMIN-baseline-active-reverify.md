@@ -6,7 +6,7 @@
 | Lane / branch | `admin-baseline-active-reverify` / `agent/queue/admin-baseline-active-reverify` |
 | Depends on | none |
 | Tracked issue | none open |
-| Checked | main `31f15b737`, D-793 |
+| Checked | main `a3e7c045a`, D-794 |
 
 ## Why
 
@@ -130,4 +130,4 @@ call, no price, money-rule, login, identity, privacy or legal-text change (aggre
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-793 under D-200; docs-only carrier.
+- 20 Dec 2026: registered by CEO review D-794 under D-200; docs-only carrier.
