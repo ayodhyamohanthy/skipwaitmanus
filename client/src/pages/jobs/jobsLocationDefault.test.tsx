@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import JobsResultsPage from "./JobsResultsPage";
-import { jsonResponse, resultPage } from "./jobsResults.fixtures";
+import { jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
 vi.mock("wouter", () => ({ useLocation: () => ["/jobs", vi.fn()] }));
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }) }));
@@ -71,5 +71,22 @@ describe("/jobs starts in the seeker's country (D-514)", () => {
     await waitFor(() => expect(resultUrls(fetchMock).length).toBeGreaterThan(0));
     expect(resultUrls(fetchMock)[0]).not.toContain("location=");
     expect(fetchMock.mock.calls.filter(([input]) => String(input) === "/api/locations/default")).toHaveLength(1);
+  });
+  it("keeps the numbered page when the visitor's country default applies (issue #3449)", async () => {
+    window.history.replaceState(null, "", "/jobs?page=2");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/locations/default") return jsonResponse({ place: { label: "India", countryCode: "IN" } });
+      if (url.includes("/description")) return jsonResponse({ error: "Job not found" }, 404);
+      return jsonResponse(resultPage({ total: 120, jobs: [resultJob(51), resultJob(52)] }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    const note = await screen.findByTestId("jobs-location-default");
+    expect(note.textContent).toContain("Showing jobs in India");
+    expect(window.location.search).toBe("?location=India&page=2");
+    await waitFor(() => expect(resultUrls(fetchMock)).toContain("/api/jobs/results?location=India&offset=50"));
+    expect(screen.getByRole("link", { name: "Page 2" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("heading", { name: "Platform Engineer 51", level: 2 })).toBeTruthy();
   });
 });
