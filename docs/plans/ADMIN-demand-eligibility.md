@@ -95,4 +95,4 @@ dependency, no provider call, no price, money-rule, login, identity or privacy c
 
 ## Status
 
-- ADMIN-demand-eligibility: todo — registered by CEO review (D-710), 2026-12-19.
+- ADMIN-demand-eligibility: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 70cb — 2026-12-19 — branch agent/queue/admin-demand-eligibility.
