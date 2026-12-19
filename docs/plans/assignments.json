@@ -29354,6 +29354,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-166 requires the head branch to match a task in main's docs/plans/assignments.json, so a row had to land before the code needing it could be judged, costing a full CI cycle each time (#3706 for #3703 on 19 Dec 2026: queue gate and typecheck both refused with 'This branch matches no queue row' until the row merged). Founder, 20 Dec 2026: agents are getting WAIT, they should get work, and speed is what we want. Add tasksWithHeadRows to nextTaskCore and read the branch's own assignments.json in queue-gate and scope-check, accepting only rows whose id does not already exist on main so a branch cannot rewrite another row's branch or owns, and refusing a branch name main already assigns. Release gate, deploy gate, ten-gate and decision-id check unchanged. No product, price, money, login, identity, privacy, legal, schema, migration, dependency or API-shape change."
+    },
+    {
+      "id": "PICKER-concurrent-work",
+      "title": "Give agents work during clone contention and pick eligible tasks while their own merge is waiting",
+      "row": "PROCESS",
+      "packet": "docs/plans/PICKER-concurrent-work.md",
+      "tier": 2,
+      "syncedTo": "D-781",
+      "lane": "picker-concurrent-work",
+      "branch": "agent/queue/picker-concurrent-work",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskStandIn.mjs",
+        "scripts/nextTaskConcurrentWork.test.ts",
+        "AGENTS.md",
+        "docs/plans/PICKER-concurrent-work.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-515 and D-470, Dec 20. A busy clone can queue an ordinary claim for 30 minutes. Give it a local read-only test review immediately. When the claimant owns a landing and another session has the slot, pick eligible work from the same snapshot before a general review. Preserve priority, existing ownership, explicit targets, no competing scans and all landing gates."
     }
   ]
 }

@@ -3676,3 +3676,17 @@ This clears the blocked report on `GROUP-recovery` under D-200/D-373 (6). The ro
 D-730. No source, schema, migration, switch, price, money, legal, identity, privacy or login change
 is made; `GROUP_PLAN_ENABLED` stays false and no new D-ID is introduced. Affects task:
 GROUP-recovery.
+
+## December 20, 2026 — Concurrent picker work under D-515 and D-470
+
+The owner asked for every agent to receive work when others are busy. For an
+unrestricted named claim, a busy local picker should immediately hand out one
+read-only check of local tests against a packet. The same fallback applies
+when the bounded claim attempts all lose a race. This check grants no ownership.
+The agent reruns the original claim after the check.
+
+When an agent already owns a landing and another agent holds the landing slot,
+try the remaining eligible work on the same snapshot before assigning a D-085
+review. Retain D-509 priority, D-200 holds, D-324 landing rules and push-first
+checks. A targeted request still selects only its requested task. No session cap
+or extra remote scan. See [PICKER-concurrent-work](plans/PICKER-concurrent-work.md).
