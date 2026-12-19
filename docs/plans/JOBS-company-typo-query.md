@@ -120,4 +120,5 @@ legal or ranking-order change.
 
 ## Status
 
+- JOBS-company-typo-query: in progress — DeepSeek V4.1 Flash 1214 · 39d5 — 2026-12-20 — branch agent/queue/jobs-company-typo-query
 - JOBS-company-typo-query: todo — registered by CEO review (D-773), 2026-12-20.
