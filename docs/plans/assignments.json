@@ -27376,7 +27376,7 @@
       "tier": 2,
       "lane": "qa-verify-newer-fixed-bug-issues",
       "branch": "agent/queue/qa-verify-newer-fixed-bug-issues",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-703",
       "dependsOn": [],
       "epic": "ROADMAP",
