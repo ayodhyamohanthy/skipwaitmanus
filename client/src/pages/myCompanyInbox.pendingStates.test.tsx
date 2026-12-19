@@ -120,7 +120,8 @@ describe("My Company Inbox pending states", () => {
     confirmOpenAcceptStep();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Accept failed");
-    expect(alert.textContent).toContain("Another employee accepted this request a moment earlier. Nothing was charged to your credits.");
+    expect(alert.textContent).toContain("Another employee accepted this request a moment earlier. Nothing was charged to you.");
+    expect(alert.textContent).not.toMatch(/\bcredit/i);
     // The list stays in view; the referrer picks the next ask.
     expect(screen.getByRole("button", { name: /Private referral request/ })).toBeTruthy();
   });
