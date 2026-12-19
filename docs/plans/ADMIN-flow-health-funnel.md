@@ -130,4 +130,4 @@ login, identity, privacy, legal, matching or ranking change.
 
 ## Status
 
-- ADMIN-flow-health-funnel: registered — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 9761 — 2026-12-19 — CEO review (D-637); build, tests and admin readback pending.
+- ADMIN-flow-health-funnel: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 17c3 — 2026-12-19 — branch agent/queue/admin-flow-health-funnel
