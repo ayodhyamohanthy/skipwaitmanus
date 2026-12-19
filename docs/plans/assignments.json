@@ -28835,7 +28835,7 @@
         "docs/qa/p0-jobs-results-remote-503.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet docs/plans/P0-jobs-results-remote-503.md. Live 19 Dec 2026 (web/API 65f91bf0f): GET /api/jobs/results?location=India&workMode=remote&offset=0 answers 503 (the Remote roles preset now opens /jobs?workMode=remote, which with the India default requests this URL and shows 'We could not load the job results'); the same for location=Remote&workMode=remote, location=Bengaluru&workMode=remote, workMode=remote&level=2&function=Marketing and company=paytm&workMode=remote&level=2&function=Marketing; offset=50 answers 200 with total 38/1 and the locations facet for the Paytm query lists 23 India places each count 1 while total is 1. One Paytm remote level 2 Marketing catalog job has 23 locations, over the 20-location cap in jobsResultsJobSchema/catalogJobSchema, so pageRow fails the Zod parse and the route returns 503. Fix: clamp locations to 20 at the sync boundary and normalize existing rows, make the page parse resilient, add a red-first regression test, verify live 200 and /jobs?workMode=remote at 390/1280. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. D-766 CEO review (19 Dec 2026, API b44544221): the same 503 hits more locations and a second job: loc=Georgia, loc=Florida, loc=Delhi, loc=Hyderabad, loc=Chennai, loc=Kolkata, loc=Ahmedabad, loc=Jaipur, loc=Surat, loc=Telangana, loc=Gujarat, loc=West Bengal, loc=Rajasthan and loc=Andhra Pradesh all answer 503 at offset=0; loc=Georgia&workMode=remote&function=Engineering&level=5&company=databricks answers 503 while offset=50 answers 200 with total 9 and 31 locations in the facet (the Databricks remote Engineering level 5 job has 31 locations, over the 20 cap). The clamp and normalization must cover every stored job over 20 locations (not only the Paytm job), and the page parse must stay resilient."
+      "note": "Packet docs/plans/P0-jobs-results-remote-503.md. Live 19 Dec 2026 (web/API 65f91bf0f): GET /api/jobs/results?location=India&workMode=remote&offset=0 answers 503 (the Remote roles preset now opens /jobs?workMode=remote, which with the India default requests this URL and shows 'We could not load the job results'); the same for location=Remote&workMode=remote, location=Bengaluru&workMode=remote, workMode=remote&level=2&function=Marketing and company=paytm&workMode=remote&level=2&function=Marketing; offset=50 answers 200 with total 38/1 and the locations facet for the Paytm query lists 23 India places each count 1 while total is 1. One Paytm remote level 2 Marketing catalog job has 23 locations, over the 20-location cap in jobsResultsJobSchema/catalogJobSchema, so pageRow fails the Zod parse and the route returns 503. Fix: clamp locations to 20 at the sync boundary and normalize existing rows, make the page parse resilient, add a red-first regression test, verify live 200 and /jobs?workMode=remote at 390/1280. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change. D-767 CEO review (19 Dec 2026, API b44544221): the same 503 hits more locations and a second job: loc=Georgia, loc=Florida, loc=Delhi, loc=Hyderabad, loc=Chennai, loc=Kolkata, loc=Ahmedabad, loc=Jaipur, loc=Surat, loc=Telangana, loc=Gujarat, loc=West Bengal, loc=Rajasthan and loc=Andhra Pradesh all answer 503 at offset=0; loc=Georgia&workMode=remote&function=Engineering&level=5&company=databricks answers 503 while offset=50 answers 200 with total 9 and 31 locations in the facet (the Databricks remote Engineering level 5 job has 31 locations, over the 20 cap). The clamp and normalization must cover every stored job over 20 locations (not only the Paytm job), and the page parse must stay resilient."
     },
     {
       "row": "ROADMAP",
@@ -28930,6 +28930,46 @@
         "docs/plans/assignments.json"
       ],
       "note": "Packet docs/plans/SEARCH-company-careers-query.md. Live 19 Dec 2026 (web 65f91bf0f, API 7a3c6408f): GET /api/search?q=stripe%20careers answers kind job-title with companies [], discovered [], jobs [] and catalogState ok, while GET /api/search?q=stripe answers kind company-name with Stripe and 20 jobs; the same empty answer comes for stripe jobs, stripe openings, stripe hiring, jobs at stripe, careers at stripe, stripe careers india, google careers, google jobs, google careers india, amazon jobs, microsoft careers and openai careers; live /explore?q=stripe+careers shows No matching companies yet and Paste a stripe careers job link to request a referral. Cause: searchCompanies matches the whole normalized query against the company name and aliases (stripe careers matches neither), splitTrailingLocation skips careers/jobs via JOB_SEARCH_WORDS (D-758), queryHasJobTitleWords is false so classifyTextSearchKind answers job-title, and rankJobTitleWithSynonyms requires every term to match the title or the company name. Fix: in server/search.ts text branch, when the whole query names no company and no job title, try the query with the company-search word removed (trailing careers, jobs, openings, hiring, vacancies, positions or leading jobs at / careers at) and when the remaining words name a directory company answer as that company (kind company-name, company hit, its own open jobs first via companiesNamedBy); keep the whole-query match first, never strip when the whole query already matches a company, a job title or a job link, never strip a word that is part of a company own name, keep Remote roles (D-758) and the location split (D-441/D-759) unchanged; for stripe careers india / stripe jobs in bengaluru strip the company-search word and let the trailing-location split handle the place; fix the text no-match line so it never says Paste a <query> job link for a query that is not a job link (coordinate with SEARCH-board-job-link, D-763); red-first tests in server/search.test.ts, client/src/pages/explore/universalSearch.test.tsx and client/src/pages/explore.test.tsx; 1280/390 captures in design/goal-ui/captures/search-company-careers-query/. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "id": "SHARE-win-card-release",
+      "title": "Release the seeker win card: prove the opt-in copy card on an accepted ask at 1280/390, then flip VITE_SHARE_WIN_CARD=true in the Pages build env (D-105, D-481)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-dark-releases-client.md",
+      "tier": 1,
+      "syncedTo": "D-766",
+      "lane": "share-win-card-release",
+      "branch": "agent/queue/share-win-card-release",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-pages.yml",
+        "docs/qa/share-win-card-release.md",
+        "docs/plans/FINAL-dark-releases-client.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-766 CEO review (D-481 focus: a switched-off feature with no finishing row; D-105, D-097, D-393, D-434, D-085): the seeker win card is built on main (client/src/components/thread/ShareWinCard.tsx, mounted on client/src/pages/ReferralConversation.tsx:132 for an accepted ask; copy verbatim from design/goal-ui/content.json shareWin, pinned in shared/shareWinCard.test.ts; D-105-win-card done with the flag off), but VITE_SHARE_WIN_CARD is empty in .env.example:385 and absent from the .github/workflows/deploy-pages.yml build env (:88-104 sets every other live VITE_* switch), and no row or open pull request names it. Prove the card in the D-393 sandbox as the seeker at 1280/390 (shows only on an accepted ask, Accepted until Referred truthfully, copy buttons copy the exact text, a blocked clipboard keeps the text selectable, never names the referrer, posts nothing), then set VITE_SHARE_WIN_CARD: \"true\" in the Pages build env; .env.example stays empty; the rollback removes the line or sets \"false\". No price, money, login, identity, privacy, legal, schema, migration, dependency or API-shape change."
+    },
+    {
+      "id": "AUTH-one-tap-pay-release",
+      "title": "Release the one-tap pay sign-in return: prove a signed-out /premium payment confirmation returns to its pack after sign-in at 1280/390, then flip VITE_ONE_TAP_PAY_SIGNIN=true in the Pages build env (D-095 item 1, D-481)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-dark-releases-client.md",
+      "tier": 1,
+      "syncedTo": "D-766",
+      "lane": "auth-one-tap-pay-release",
+      "branch": "agent/queue/auth-one-tap-pay-release",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-pages.yml",
+        "docs/qa/one-tap-pay-signin-release.md",
+        "docs/plans/FINAL-dark-releases-client.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-766 CEO review (D-481 focus: a switched-off feature with no finishing row; D-095 item 1, D-097, D-393, D-434, D-085): the one-tap pay sign-in return is built on main (client/src/lib/oneTap.ts:6 ONE_TAP_PAY_SIGNIN from VITE_ONE_TAP_PAY_SIGNIN; client/src/pages/goal/sign-in/seekerReturnTo.ts:15-21 honours /premium only with the flag on and otherwise returns the seeker to /explore; client/src/pages/goal/premium/GoalPremium.tsx:71-72 sends a signed-out buyer on a pending payment to the in-app /sign-in with returnTo: /premium${search}; D-095-one-tap done with the flag off), but VITE_ONE_TAP_PAY_SIGNIN is empty in .env.example:372 and absent from the .github/workflows/deploy-pages.yml build env (:88-104), and no row or open pull request names it. Prove in the D-393 sandbox at 1280/390 that a signed-out seeker sent to /sign-in from a pending /premium payment returns to the same /premium?… with the pack kept after sign-in (code and Google), and that every other sign-in return is unchanged, then set VITE_ONE_TAP_PAY_SIGNIN: \"true\" in the Pages build env; .env.example stays empty; the rollback removes the line or sets \"false\". No price, money-rule, login-rule, identity, privacy, legal, schema, migration, dependency or API-shape change."
     }
   ]
 }
