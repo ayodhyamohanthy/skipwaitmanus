@@ -26601,6 +26601,28 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/ASK-evidence-signed-out.md",
+      "syncedTo": "D-626",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ASK-evidence-signed-out",
+      "title": "A signed-out seeker sees \"Loading your verified employers…\" forever on /ask and in the ask drawer: show an honest signed-out evidence line instead of the endless spinner",
+      "lane": "ask-evidence-signed-out",
+      "branch": "agent/queue/ask-evidence-signed-out",
+      "owns": [
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/components/ask/EvidenceChoices.tsx",
+        "client/src/components/ask/evidenceChoices.test.tsx",
+        "client/src/pages/ask.test.tsx",
+        "docs/plans/ASK-evidence-signed-out.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-626 CEO review (D-572/D-153/D-434): live signed-out /ask?jobUrl=https://job-boards.greenhouse.io/capco/jobs/400940 and the /explore/wipro ask drawer both show 'Verified past employer emails Loading your verified employers…' after 6 s and make no /api/seeker/verified-employers request. useAskComposer.tsx:386-391 enables the verifiedEmployers query only when isLoaded && isSignedIn && online; :1095-1096 maps isPending to 'loading', and a disabled query stays pending forever. Fix: a 'signed-out' evidence state in useAskComposer.tsx and an honest signed-out line in EvidenceChoices.tsx (sign-in link/button), keeping the AI-summary consent checkbox; red-first pins in evidenceChoices.test.tsx and ask.test.tsx. No server, route, API-shape, price, money, login, identity, privacy, legal, matching or ranking change; no new dependency, switch or env key."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/EXPLORE-location-url.md",
       "syncedTo": "D-602",
       "status": "todo",
@@ -26928,7 +26950,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-places.md",
-      "syncedTo": "D-625",
+      "syncedTo": "D-626",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -26943,7 +26965,7 @@
         "docs/plans/JOBS-1930-location-places.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-625 CEO review (issue #1930, D-583, D-594, D-595): live GET /api/jobs/results (36,702 jobs) facets.locations has 2,193 labels, 96 of them non-place labels covering 1,790 jobs: Ontario, Canada (DNU) 666; US > Arizona > Phoenix 164; UK: London 120; San Francisco (HQ) 82; (North America) 57; South Korea > Hwaseong 43; Cardiff, London (UK) 32; US > Oregon > Hillsboro 28; US: Select locations 28; CAN: Vancouver (333 Seymour St) 25; Taiwan > Hsinchu 25; US > Texas >… 25; New York (NY) 23; Japan > Tokyo (Tama-shi) 22; AU: Melbourne: (260 Burwood Rd) 21; Bangalore (EcoWorld) 17; Netherlands > Almere 16. parseGreenhouseLocation keeps them as-is. Normalize: strip a leading country-code prefix (AU:, CAN:, UK:, US:, NZ:) before a place; strip a trailing parenthesised office/address/region qualifier ((HQ), (DNU), (260 Burwood Rd), (West Coast/PT), (US), (NY), (EcoWorld), (Tama-shi)) while keeping a parenthesised place qualifier that is the place itself (Germany (Berlin)); treat a > hierarchy as its place (US > Arizona > Phoenix -> Phoenix); drop labels that name no place (Select locations, All locations); keep every current fixture unchanged and the place matching/filters/API shape unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets before issue #1930 closes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+      "note": "D-626 CEO review (issue #1930, D-583, D-594, D-595): live GET /api/jobs/results (36,702 jobs) facets.locations has 2,193 labels, 96 of them non-place labels covering 1,790 jobs: Ontario, Canada (DNU) 666; US > Arizona > Phoenix 164; UK: London 120; San Francisco (HQ) 82; (North America) 57; South Korea > Hwaseong 43; Cardiff, London (UK) 32; US > Oregon > Hillsboro 28; US: Select locations 28; CAN: Vancouver (333 Seymour St) 25; Taiwan > Hsinchu 25; US > Texas >… 25; New York (NY) 23; Japan > Tokyo (Tama-shi) 22; AU: Melbourne: (260 Burwood Rd) 21; Bangalore (EcoWorld) 17; Netherlands > Almere 16. parseGreenhouseLocation keeps them as-is. Normalize: strip a leading country-code prefix (AU:, CAN:, UK:, US:, NZ:) before a place; strip a trailing parenthesised office/address/region qualifier ((HQ), (DNU), (260 Burwood Rd), (West Coast/PT), (US), (NY), (EcoWorld), (Tama-shi)) while keeping a parenthesised place qualifier that is the place itself (Germany (Berlin)); treat a > hierarchy as its place (US > Arizona > Phoenix -> Phoenix); drop labels that name no place (Select locations, All locations); keep every current fixture unchanged and the place matching/filters/API shape unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets before issue #1930 closes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
     },
     {
       "row": "ROADMAP",
