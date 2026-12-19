@@ -9,7 +9,7 @@
 // status hues are audited away outside the goal primitive tree (R3).
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
-import { ArrowLeftRight, BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, LogOut, MessageSquare, MessageSquarePlus, Settings, Share2, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, LogOut, MessageSquare, MessageSquarePlus, Settings, Share2, Sparkles, UserRound, Users, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -111,6 +111,13 @@ function InternalOpeningsMenuItem() {
   return <MenuItem icon={Bookmark} label="Internal openings" onSelect={() => setLocation("/wall")} />;
 }
 
+/** GROUP-buyer-ui (§6.10): the buyer entry exists only while the build-time Group Plan flag is on. */
+function GroupsMenuItem() {
+  const [, setLocation] = useLocation();
+  if (import.meta.env.VITE_GROUP_PLAN !== "true") return null;
+  return <MenuItem icon={Users} label="Groups" onSelect={() => setLocation("/groups")} />;
+}
+
 /** FIRSTVISIT-inbox-alerts: the employer dashboard entry is shown only to accounts that already have an employer account. */
 function EmployerMenuItem() {
   const [, setLocation] = useLocation();
@@ -198,6 +205,7 @@ export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedb
                 <MenuItem icon={Bell} label="Notifications" onSelect={() => setLocation("/notifications")} />
                 <MenuItem icon={MessageSquare} label="Direct messages" onSelect={() => setLocation("/messages")} />
                 <MenuItem icon={FileText} label="My requests" onSelect={() => setLocation("/requests")} />
+                <GroupsMenuItem />
                 <SkippyMenuItem />
                 <InternalOpeningsMenuItem />
                 <EmployerMenuItem />
