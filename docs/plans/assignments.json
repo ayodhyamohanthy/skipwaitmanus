@@ -27459,7 +27459,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/MONEY-check-housekeeping.md",
       "syncedTo": "D-707",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -27598,6 +27598,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-713 CEO review (D-019, D-030, D-153, D-437, D-434, D-085): WorkOS issues a single-use authorization code and answers a reused, expired or forged code with HTTP 400 invalid_grant, which @workos-inc/node raises as OauthException; the callback catch at server/_core/workosAuth.ts:455 wrapped every exchange failure in the 502 at :470, so one person's stale tab or retry read like a server error in Sentry (BACKEND-1Y, four GET /api/auth/workos/callback 502 events, most recently 19 Dec 2026 00:01:58 UTC, issue #3459). The same callback already answers 400 for a missing code (:389) and a bad return-state cookie (:401). Ready unopened branch fix/auth-callback-invalid-grant at de170dd4a (parent 51bcc2a80, only workosAuth.ts +18 and workosAuth.test.ts +23; not on main, no main commit in either file since its base) adds isUnusableAuthorizationCode(error) for OauthException invalid_grant (also from rawData); at the authenticate stage it logs a warning with no code, address or provider message, records the existing auth event as failure/invalid_request, and answers 400 Cache-Control no-store text/plain 'This sign-in link has expired or was already used. Start again.'; every other failure keeps the 502 and its (step, name) diagnostic. Cherry-pick or reproduce the branch, keep the red-first test (invalid_grant answers 400 with no code or address; another OauthException code keeps the 502), run pnpm check, focused server/_core/workosAuth.test.ts, pnpm build and exact-head required CI; live readback after deploy that the callback still answers 400 for a missing code and that the deployed SHA includes the fix; a live expired-code callback needs a real WorkOS code and state cookie and is labelled unverified if no controlled account is available; 24 h Sentry watch that BACKEND-1Y invalid_grant 502s stop. No client, schema, migration, route, API shape, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-funnel-sandbox-exclusion.md",
+      "syncedTo": "D-712",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-funnel-sandbox-exclusion",
+      "title": "Admin sign-in code and activation funnel counts include the two D-393 sandbox accounts: exclude sandbox auth events from both funnels",
+      "lane": "admin-funnel-sandbox-exclusion",
+      "branch": "agent/queue/admin-funnel-sandbox-exclusion",
+      "owns": [
+        "server/funnelSandboxExclusion.ts",
+        "server/funnelSandboxExclusion.test.ts",
+        "server/db.ts",
+        "docs/plans/ADMIN-funnel-sandbox-exclusion.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-712 CEO review (money and funnel numbers; D-393, D-516, D-593, D-644, D-054, D-490 A3, D-018, D-153, D-085): getReferralFlowHealth (server/db.ts:4551-4554,4562-4564) reads every SIGN_IN_CODE_ACTIONS and success ACTIVATION_SIGN_IN_ACTIONS auth event for the 30-day window without excluding the two fixed D-393 sandbox accounts (shared/sandboxRequests.ts:14-23). buildActivationFunnel filters the sandbox seeker only from requests (shared/activationFunnel.ts:143); its sign-in loop (:149-171) counts every seeker-plane event after D-644. buildSignInCodeFunnel (server/signInCodeFunnel.ts:35-61) keys recipients by plane and emailKey/maskedEmail and has no sandbox filter. SANDBOX_EMAIL_TRANSPORT_ENABLED = true (server/sandboxEmailTransport.ts:12, D-516); seekerEmailCode.ts:61,71 and otpLogin.ts:70-72 record auth events with plane seeker/referrer, emailKey/maskedEmail and actorUserId for the sandbox seeker and referrer; scripts/liveQaInboxSignin.mjs:32-54 and scripts/live-qa-inbox-signin.mjs:187,277 hit production code endpoints at https://skipwait.me for both fixed accounts. Fixture on main: buildActivationFunnel sign_in returns 2 instead of 1 and buildSignInCodeFunnel returns sent 2/verified 2/peopleSent 2/peopleFinished 2 instead of 1/1/1/1. Add pure server/funnelSandboxExclusion.ts (buildSandboxFunnelFilter using isSandboxAccount for user ids and fixed SANDBOX_SEEKER_EMAIL/SANDBOX_REFERRER_EMAIL for authEmailKey/maskEmail; isSandboxFunnelAuthEvent matching actorUserId, metadata.emailKey or maskedEmail with malformed JSON safe; withoutSandboxAuthEvents), load both fixed account ids and build the filter with JWT_SECRET in getReferralFlowHealth, select actorUserId on code events, filter code events and activation auth events before buildSignInCodeFunnel/buildActivationFunnel; keep requests, sandboxSeekerId and every other block unchanged. Red-first server/funnelSandboxExclusion.test.ts; existing activationFunnel, signInCodeFunnel and flowHealth tests stay green; no schema, client copy, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal change."
     },
     {
       "row": "ROADMAP",
