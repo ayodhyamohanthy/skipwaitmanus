@@ -29367,7 +29367,7 @@
       "syncedTo": "D-783",
       "lane": "search-role-jobs-query",
       "branch": "agent/queue/search-role-jobs-query",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "shared/jobsResults.ts",
@@ -29379,6 +29379,7 @@
         "server/jobExplorerStore.test.ts",
         "server/jobExplorerRoutes.ts",
         "server/jobExplorerRoutes.test.ts",
+        "server/searchRoutes.ts",
         "client/src/pages/explore/universalSearch.ts",
         "client/src/pages/explore/universalSearch.test.tsx",
         "client/src/pages/explore.test.tsx",
