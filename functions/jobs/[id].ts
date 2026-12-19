@@ -4,12 +4,14 @@
 // can break the page.
 import { jobPath, jobPathSegment, parseJobPathSegment } from "../../shared/jobPath";
 import { jobsResultsJobSchema, type JobsResultsJob } from "../../shared/jobsResults";
+import { readPublicPageJson, type PublicPageRead } from "../../shared/publicPageRead";
+import { z } from "zod";
 
 const SITE = "https://skipwait.me";
 /** The pristine SPA shell the build saves (scripts/prerender-public-pages.tsx). */
 export const APP_SHELL_PATH = "/app-shell";
 const DEFAULT_API_ORIGIN = "https://skipwait.me";
-const API_TIMEOUT_MS = 2500;
+const JOB_READ_SCHEMA = z.object({ job: jobsResultsJobSchema });
 
 type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
 type Env = { API_ORIGIN?: string; API?: Fetcher; ASSETS?: Fetcher };
@@ -153,21 +155,33 @@ function notFoundDocument(shell: string | null): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${title}</title><meta name="description" content="${description}"></head><body>${body}</body></html>`;
 }
 
-function init(): RequestInit {
-  return { headers: { accept: "application/json", "user-agent": "skipwait-job-page/1.0 (+https://skipwait.me/llms.txt)" }, signal: AbortSignal.timeout(API_TIMEOUT_MS) };
+async function readJob(api: Fetcher | undefined, url: string): Promise<PublicPageRead<{ job: JobsResultsJob }>> {
+  return readPublicPageJson({
+    url, schema: JOB_READ_SCHEMA, fetcher: api,
+    headers: { "user-agent": "skipwait-job-page/1.0 (+https://skipwait.me/llms.txt)" },
+  });
 }
 
-async function readJob(api: Fetcher | undefined, url: string): Promise<{ status: number; job: JobsResultsJob | null } | null> {
-  try {
-    const response = await (api ? api.fetch(url, init()) : fetch(url, init()));
-    if (response.status === 404) return { status: 404, job: null };
-    if (!response.ok) return { status: response.status, job: null };
-    const payload: unknown = await response.json();
-    const job = jobsResultsJobSchema.safeParse((payload as { job?: unknown } | null)?.job);
-    return job.success ? { status: 200, job: job.data } : null;
-  } catch {
-    return null;
-  }
+const CANONICAL_TAG = /<link\b[^>]*\brel="canonical"[^>]*>/i;
+const HOME_CANONICAL = /href="https:\/\/skipwait\.me\/?"/i;
+
+/** A job URL's fallback never claims the home page's canonical. */
+function withoutHomeCanonical(html: string): string {
+  return html.replace(CANONICAL_TAG, tag => (HOME_CANONICAL.test(tag) ? "" : tag));
+}
+
+/** Serves today's page, says it is a fallback and keeps a hiccup from being cached as the home page. */
+async function fallback(context: Parameters<PagesFunction<Env>>[0], message: string): Promise<Response> {
+  console.error(message);
+  const response = await context.next();
+  const headers = new Headers(response.headers);
+  headers.set("cache-control", "no-store");
+  headers.set("x-skipwait-snapshot-fallback", "1");
+  if (context.request.method === "HEAD") return new Response(null, { status: response.status, statusText: response.statusText, headers });
+  const html = await response.text().catch(() => null);
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  return new Response(html === null ? null : withoutHomeCanonical(html), { status: response.status, statusText: response.statusText, headers });
 }
 
 export const onRequest: PagesFunction<Env> = async context => {
@@ -182,23 +196,28 @@ export const onRequest: PagesFunction<Env> = async context => {
   const read = await readJob(context.env.API, `${apiOrigin}/api/jobs/${parsed.id}`);
   const shellResponse = await shellPromise;
   const shell = shellResponse?.ok ? await shellResponse.text().catch(() => null) : null;
-  if (read?.status === 404) {
+  if (!read.ok && read.status === 404) {
     return new Response(notFoundDocument(shell), { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
   }
-  if (!read || read.status !== 200 || !read.job || read.job.id !== parsed.id || shell === null) {
-    console.error(`[job-page] fell back for ${segment}: shell=${shellResponse?.status ?? "error"} job=${read?.status ?? "error"}`);
-    return context.next();
+  if (!read.ok) {
+    return fallback(context, `[job-page] fell back for ${segment}: shell=${shellResponse?.status ?? "error"} job=${read.status ?? "error"}`);
   }
-  const canonicalSegment = jobPathSegment(read.job);
+  const job = read.data.job;
+  if (job.id !== parsed.id) {
+    return fallback(context, `[job-page] fell back for ${segment}: shell=${shellResponse?.status ?? "error"} job=wrong-id`);
+  }
+  if (shell === null) {
+    return fallback(context, `[job-page] fell back for ${segment}: shell=${shellResponse?.status ?? "error"} job=200`);
+  }
+  const canonicalSegment = jobPathSegment(job);
   if (segment !== canonicalSegment) {
     const target = new URL(`/jobs/${canonicalSegment}`, context.request.url);
     target.search = new URL(context.request.url).search;
     return new Response(null, { status: 301, headers: { location: `${target.pathname}${target.search}`, "cache-control": "public, max-age=300" } });
   }
-  const html = renderJobPage(shell, read.job);
+  const html = renderJobPage(shell, job);
   if (html === null) {
-    console.error(`[job-page] fell back for ${segment}: app shell is not the expected template`);
-    return context.next();
+    return fallback(context, `[job-page] fell back for ${segment}: app shell is not the expected template`);
   }
   return new Response(context.request.method === "HEAD" ? null : html, {
     status: 200,
