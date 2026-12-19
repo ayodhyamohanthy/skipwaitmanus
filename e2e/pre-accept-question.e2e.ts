@@ -156,7 +156,7 @@ for (const viewport of WIDTHS) {
       await attachResume(page);
       const sent = await sendAsk(page);
       expectCreated(sent.status);
-      await expect(page.getByText(`Ask sent to ${REFERRER_COMPANY}.`)).toBeVisible();
+      await expect(page.getByText(`Referral request sent to ${REFERRER_COMPANY}.`)).toBeVisible();
       await dismissBothRolesPromptIfShown(page);
       const [created] = await fx.select({ id: referralRequests.id, jobId: referralRequests.jobId }).from(referralRequests)
         .where(eq(referralRequests.jobSeekerId, seeker.id)).orderBy(desc(referralRequests.id)).limit(1);

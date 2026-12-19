@@ -270,6 +270,8 @@ export const AGENT_ERROR = {
   conversationUnavailable: "Private conversations are not available yet",
   conversationBlocked: "This private conversation isn't available",
   conversationBlockCheckUnavailable: "This private request is unavailable right now",
+  /** D-443 (2), D-640: saving, pausing or removing job-search alerts needs the grant's `draft` scope. */
+  alertsScope: "This agent cannot manage job alerts",
   /** D-443 (2), D-635: recording a referral milestone needs the same `send` scope a send needs. */
   progressScope: "This agent cannot record referral progress",
 } as const;

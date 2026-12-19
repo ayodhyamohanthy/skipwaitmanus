@@ -123,6 +123,21 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toContain("reading and replying in their accepted referral conversations");
   });
 
+  it("documents the agent job-alert routes on the grant REST surface and the truthful acting sentence (D-443, D-640)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("saving and managing that person's own job-search alerts");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/job-alerts/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/job-alerts`");
+    expect(line).toContain("`/job-alerts/<id>`");
+    expect(line).toContain("same saved-search fields and `idempotencyKey`");
+    expect(line).toContain("duplicate and saved-search cap rules");
+    expect(line).toContain("at most one email a day");
+    expect(line).toContain("any live grant may list the grant owner's own alerts");
+    expect(line).toContain("saving, pausing/resuming or removing one needs the `draft` scope");
+  });
+
   it("documents the agent progress route on the grant REST surface and its scope and milestone rules (D-443, D-635)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/progress"));
     expect(line).toBeDefined();

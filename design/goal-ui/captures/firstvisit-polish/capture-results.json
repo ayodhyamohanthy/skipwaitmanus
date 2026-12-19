@@ -1,0 +1,102 @@
+[
+  {
+    "scenario": "requests-seeker",
+    "width": 1280,
+    "file": "requests-seeker-1280.png",
+    "metrics": {
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "mainWidth": 1040,
+      "mainScreen": "my-requests"
+    },
+    "checks": {
+      "fillsLaptopColumn": true,
+      "noOverflow": true
+    },
+    "unmocked": [],
+    "pageErrors": []
+  },
+  {
+    "scenario": "requests-seeker",
+    "width": 390,
+    "file": "requests-seeker-390.png",
+    "metrics": {
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "mainWidth": 390,
+      "mainScreen": "my-requests"
+    },
+    "checks": {
+      "fillsLaptopColumn": true,
+      "noOverflow": true
+    },
+    "unmocked": [],
+    "pageErrors": []
+  },
+  {
+    "scenario": "settings-notifications",
+    "width": 1280,
+    "file": "settings-notifications-1280.png",
+    "metrics": {
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "mainWidth": 1040,
+      "mainScreen": "settings"
+    },
+    "checks": {
+      "emailLine": true
+    },
+    "unmocked": [],
+    "pageErrors": []
+  },
+  {
+    "scenario": "settings-notifications",
+    "width": 390,
+    "file": "settings-notifications-390.png",
+    "metrics": {
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "mainWidth": 390,
+      "mainScreen": "settings"
+    },
+    "checks": {
+      "emailLine": true
+    },
+    "unmocked": [],
+    "pageErrors": []
+  },
+  {
+    "scenario": "ask-sent",
+    "width": 1280,
+    "file": "ask-sent-1280.png",
+    "metrics": {
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "mainWidth": null,
+      "mainScreen": null
+    },
+    "checks": {
+      "oneName": true,
+      "noOverflow": true
+    },
+    "unmocked": [],
+    "pageErrors": []
+  },
+  {
+    "scenario": "ask-sent",
+    "width": 390,
+    "file": "ask-sent-390.png",
+    "metrics": {
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "mainWidth": null,
+      "mainScreen": null
+    },
+    "checks": {
+      "oneName": true,
+      "noOverflow": true
+    },
+    "unmocked": [],
+    "pageErrors": []
+  }
+]
