@@ -1,123 +1,86 @@
 # Group Plan acceptance and readiness
 
-**Overall: UNVERIFIED — no Group full-stack journey has run.** This is D-315 build-ahead
-preparation for GROUP-qa, dependent on GROUP-buyer-ui and GROUP-candidate-ui. It does not
-complete either dependency, authorize activation, or make GROUP-qa eligible to land or be marked done.
+**Overall: the composed QA journey passes on local MySQL 8 through the real Express routes, real
+MySQL stores and the real referral creator, with Chargebee and the email sender mocked. The
+remaining gaps below block a real-provider or live release; both switches stay off.**
 
-## Re-check — 2026-12-19
+## Tested state — 2026-12-19
 
-Main `ad889d86c` (merged into this branch at `74b76b10f`) now carries the Group Plan backend rows:
-GROUP-contracts, GROUP-migration (0138 in `drizzle/deploy/`), GROUP-schema, GROUP-orders,
-GROUP-quote, GROUP-checkout, GROUP-payments, GROUP-claim, GROUP-grants, GROUP-notifications,
-GROUP-recovery, GROUP-delegation, GROUP-send and GROUP-api (`server/groupPlanRoutes.ts` mounts the
-buyer orders/quotes/checkout, claim, delegation, send, recovery and admin review routes, the
-Chargebee `settleGroupPayment` settler and the bounded `group-plan-reconcile`,
-`group-plan-activation` and `group-plan-email` jobs). Both switches remain off
-(`GROUP_PLAN_ENABLED=false`, `GROUP_DELEGATED_SEND_ENABLED=false`).
-
-Still missing before the journeys below can run through the real stack:
-- GROUP-buyer-ui and GROUP-candidate-ui are still `todo`: there are no buyer or candidate screens,
-  routes or navigation entries to drive at 1280/390.
-- `e2e/group-plan.e2e.ts` and `e2e/group-plan-fixtures.ts` are this row's own files and do not exist yet.
-- The production quote witness uses the approved D-413 policy and frozen catalog with
-  `volumeDiscountBasis: "unconfirmed"` and `institutionApproved: false`, so quotes refuse
-  `group_terms_unconfirmed` until the owner confirms the pooling basis and an admin
-  institution-approval store exists.
-
-Every journey row below remains **NOT RUN / UNVERIFIED**. No runtime tests, typecheck, build,
-database connection, provider/email call or browser capture ran for this docs-only draft; no
-switch, code, config or legal text changed.
-
-## Baseline and read receipt — 2026-11-25
-
-| Item | Evidence / limit |
+| Item | Evidence |
 | --- | --- |
-| Source audit | Main `f7020bb3789e562f3e7b970da6d45469fc9fbc18`; local `origin/main` matched this SHA during this edit. Static inspection only. |
-| Current claim | GPT-6.1 Sol · 65d2; branch `agent/queue/group-qa`; initial takeover/head `2f5024b0def6c0d87ea4469e056b21d5cc79f90c`. At the initial docs checkpoint, this branch had not integrated the audit main. Docs checkpoint `3061152f4312eaa94e8cc9e60a2b6265bf08a1d7` is committed/pushed; current main `f7020bb37` is now integrated conflict-free at local merge head `a251f3da2dd1f9494cfdba6ec9db2475e17b1770`. No runtime candidate has been tested. |
-| Previous outcome | Source branch previously held only the empty `999f0f5c4` claim, “Claim GROUP-qa: Claude Code · 297e”; no QA implementation or QA PR in the primary's inspection. The acceptance document and both assigned QA code files were absent. |
-| Read receipt | Primary reports current-instruction/decision preflight through D-405. This edit reread BRIEF, PRD, AGENTS, COLLABORATION, GROUP-bulk-oct31, GROUP-plan-split (including §§6.11/9), and the newest register entries D-400–D-403/D-405 on the audit main. D-400's founder protection remains binding; D-405's grant-bound MCP approval is not Group consent authority. |
-| Goal | L6 saved progress: recover a paid allocation without losing work or paying twice. L3: candidate-approved referrals use the existing creator and can lead to the next request. No measured funnel or outcome evidence yet. |
+| Branch / code | `agent/queue/group-qa`, code commit `3f967ea48` (`e2e/group-plan-fixtures.ts`, `e2e/group-plan.e2e.ts`), merged current main `b85262346` |
+| Schema | Prepared local e2e database (`scripts/e2e-server.mjs prepare`): migration `0128_group_plan.sql` (nine group tables) plus the applied deploy migrations |
+| Policy / catalog | `group-d413-v1`; catalog `banded-d219-v1`; fixture witness `volumeDiscountBasis: "order"`, `institutionApproved: false` (named fixture assumption, never a production default) |
+| Flags | Shipped default pinned: `GROUP_PLAN_ENABLED=false`, `GROUP_DELEGATED_SEND_ENABLED=false` (`readGroupPlanFlags({})`); the journey app injects `enabled: () => true` for the journey only |
+| Command | `LANG=en_US.UTF-8 pnpm exec playwright test -c <throwaway DB-only config>` (no web server) |
+| Result | **3 passed (4.1s)**: flags/recovery, purchase→send→privacy→decline→revocation, refunds→restart recovery |
+| Typecheck | `pnpm check` clean |
 
-## Inspected prerequisites
-
-On the audit main, the only Group source modules are `shared/groupPlanRecipients.ts` and
-`server/groupPlanQuote.ts`, with their unit tests. The latter exports pure pricing/discount helpers;
-`quoteGroupPlan` appears only in a comment, not as an export. Neither module has a production caller.
-
-Missing on that main: `shared/groupPlan.ts`, `server/groupPlanFlags.ts`,
-`docs/plans/GROUP-schema-contract.md`, `e2e/group-plan-schema.e2e.ts`,
-`e2e/group-plan.e2e.ts` and `e2e/group-plan-fixtures.ts`. No Group models, declared environment
-flags/Worker passthrough, provider adapter, orders, checkout, settlement, claim, grants, recovery,
-delegation/send service, mounted API or buyer/candidate UI are delivered there. The packet's
-required disabled defaults are therefore not runtime-verified.
-
-The primary inspected these remote artifacts; their stated states/heads are a dated inspection,
-not evidence that the packet's semantic acceptance was delivered:
-
-| Artifact | Inspected content | Acceptance still outstanding |
-| --- | --- | --- |
-| [#1629](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1629) — MERGED; merge `8362b0b156fee0f02eaa979aee7be23009747c96` | Only one status-line change in GROUP-plan-split. | Shared contracts, disabled flag wiring and schema blueprint; merging the status line did not deliver them. |
-| [#1644](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1644) — buyer draft; head `47b1afcb10d805af8beb86c30adb2a29c32095b2` | Only its own status line. | Buyer route/navigation, purchase/add-one/recovery screens, component and pixel evidence. |
-| [#1647](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1647) — API draft; head `b39f3c2dbf82c6ff0a3fda5b1bdb4a613826e9b0` | Only its own status line. | Real service composition, authorization, jobs, database/provider integration and route-stack proof. |
-
-Primary will report this dependency-delivery discrepancy. This handoff changes no queue/dependency
-state. Parser/pricing unit coverage cannot establish a full-stack result; no substitute DTOs,
-internal mock services, empty tests, skips or scaffolds are added.
-
-## Harness prerequisites before execution
-
-- Reuse `e2e/playwright.config.ts`: it collects `*.e2e.ts`, runs one worker with no retries,
-  blocks service workers and retains failure traces/screenshots. Its webServer starts
-  `scripts/e2e-server.mjs` even for direct-SQL specs; a schema-only test still needs that setup.
-- `e2e/banded-schema.e2e.ts` is a reference for mysql2/promise + Drizzle and a UUID-named,
-  isolated database restricted to localhost/127.0.0.1. `E2E_DATABASE_URL` is an existing QA
-  input, never a production URL. Require strict SQL mode on every connection, including the
-  extra `connect()` factory's concurrent connections; close all connections and drop only the
-  created fixture database in `finally`. Database availability/setup and Group migration proof
-  remain UNVERIFIED; do not point the harness at production or apply production SQL here.
-- Reuse the watched browser contexts/sign-in helpers in `e2e/fixtures.ts` with fictional buyer,
-  two candidates and verified referrer, plus ownership-negative actors. Use actual mounted
-  application routes, identity resolution, MySQL transactions, creator, ledger and outbox.
-  Mock provider/email only at their external boundary; never replace internal services or ledgers.
-- Provider component contracts, Group schema and explicit versioned policy fixtures remain
-  missing/unverified. Fixtures must name their assumptions and cannot infer GROUP-terms §8
-  answers about eligibility, discount combination, terms, additions or founding treatment.
-  Unresolved production terms must refuse a payable intent.
-- No new environment keys or dependencies are needed for this docs step. Keep Group creation
-  and delegated-send defaults disabled when delivered. Provider TEST keys stay inside Actions;
-  no live recipients, card or money. If provider automation is blocked, use the current owner
-  evidence route and record the gap; never work around a captcha/bot check.
+The journey composes `registerGroupPlanRoutes` with real Drizzle stores over the local e2e database,
+the real referral creator (`previewBandedAskCost` / `createPreparedCompanyReferralRequestInTx`) and
+the real recovery/notification services. Only the external boundaries are mocked: Chargebee checkout
+pages and invoice/subscription/credit-note reads, and the transactional email sender. Fictional
+buyer, candidates, referrers and four listed companies are created per run under a unique suffix and
+removed in `finally` (verified: zero `group-qa-%` users/companies and zero group rows remain).
 
 ## Required full-stack assertions
 
-Every row is **NOT RUN / UNVERIFIED**. The assertions below are required future evidence,
-not descriptions of observed behavior.
-
-| Journey / boundary | Assertions through the real stack | Result |
+| Journey / boundary | Result | Evidence in `e2e/group-plan.e2e.ts` |
 | --- | --- | --- |
-| Initial purchase and add-one replay | Confirm immutable recipients/quote/components; verify paid seats once. Same-key replay returns the original result; changed bodies require fresh confirmation. Race duplicate/concurrent additions; failed additions preserve original seats, grants and counts. | NOT RUN / UNVERIFIED |
-| Payment negatives and partial payment | Unsigned/unpaid, wrong site/customer/invoice/item/quantity/amount/currency, browser success and active-but-unpaid subscription cannot grant or email. Partially paid components remain visible/recoverable, never a wholly paid order. Duplicate/reordered events satisfy each obligation once without a legacy/buyer grant. | NOT RUN / UNVERIFIED |
-| Candidate claim | Bind only the paid allocation's exact verified alias to its canonical candidate. Buyer, wrong/unverified candidate, stolen/expired/replayed token and suspended/deleted accounts cannot claim. Concurrent aliases cannot bind two people; no account creation, merge or login from payment. Refund-before-claim prevents activation. | NOT RUN / UNVERIFIED |
-| Allocation grants and real spends | Two allocations funded by one invoice retain distinct receipts/lots and confirmed terms. Replay never refills a spent cycle or overwrites a plan. Execute included-at-level → free → purchased-at-level through the creator; outside-band uses only free. No spend before visibility; insufficient allowance holds. Pre-pickup withdrawal reverses once; every decline and historical pickup keep the charge spent. | NOT RUN / UNVERIFIED |
-| Privacy and authorization | Cross-buyer/group/order/candidate access is denied. Buyer DTOs reveal no account existence, private history, unrelated balance, login, resume bytes, referrer identity or reply. Names/files stay hidden until the referrer's own acceptance; block and document/DM controls persist. No tokens/recipient lists/private data enter logs, analytics or artifacts. | NOT RUN / UNVERIFIED |
-| Consent, approval, denial and revocation race | Payment/claim grants no delegation. Candidate grants scoped, expiring, revocable draft/propose permission and approves exact job/note/owned files/current cost. Denial spends nothing. Race approve/approve, revoke/send and refund/approval under real locks; interruption after creator commit reconciles to one request and audit result on replay. | NOT RUN / UNVERIFIED |
-| Per-allocation refund/cancellation | Refund-before-paid/grant blocks later activation; replay revokes only attributable unspent units once. Spent/partial/ambiguous refunds go to review without negative balances. Cancellation ends only the applicable included term. Preserve other recipients, free balances and later-purchase lots, including two invoices at the same level and late renewal events. | NOT RUN / UNVERIFIED |
-| Provider/email crash and uncertain acknowledgment | Interrupt before/after provider call, binding, settlement, grant and email acceptance; persist uncertainty and reconcile after process restart. Leases/caps/backoff and recipient/day limits survive replay. Acknowledged sends do not repeat; unacknowledged provider acceptance is not inbox delivery or an exactly-once promise. Lost admin-alert acknowledgment stays recoverable; failed allocations retry without repeating successful ones. | NOT RUN / UNVERIFIED |
-| Disabled defaults and accepted-obligation recovery | Pin absent-by-default UI/CTA and server creation/send refusal before reads or provider/email writes; missing schema/config fails visibly before side effects. Existing consumer obligations remain intact. Accepted Group payment/refund/outbox recovery continues when new creation/send is off. | NOT RUN / UNVERIFIED |
-| Buyer/candidate screen states | Exercise loading, empty, validation, stale quote, pending/refused/partial payment, partial activation, email retry, offline/error, claim and consent/revoke/recovery states. Inspect clean-browser captures at 1280 and 390; persist truthful allocation and request results behind each screen. | NOT RUN / UNVERIFIED |
+| Initial purchase and add-one replay | PASS | Two-seat initial order: draft → quote → confirm → checkout (one recurring plan component for 2 seats + one one-time referrals component for 2 extras). One-seat addition order on the same group settles independently; the original order and its allocations are byte-equal before and after. |
+| Payment negatives and partial payment | PASS | Plan component settles first → order `partially_paid`, allocations stay `awaiting_payment`, recovery view shows one paid + one pending component; referrals component settles → `settled`/`paid`. Same event id and a new event id for the same paid invoice both answer `duplicate`. No grant or email before paid (`review:candidate_unclaimed`, `notification: not_paid`). |
+| Candidate claim | PASS | Token resolves without consuming; wrong candidate → 409 `email_mismatch`; buyer → 409 `buyer_cannot_claim`; verified candidate binds once; replay → 404 (token consumed); claim after refund → 409 `not_paid`. |
+| Allocation grants and real spends | PASS (single-seat) | Admin retry grants claimed allocations: included early 3, included mid 1, purchased mid 2; replay → `duplicate`; receipts match. Nine sends through the real creator across three candidates: `banded:included:early` ×3, `banded:included:mid` + `banded:free:mid` ×2, `banded:included:mid` + `banded:purchased:mid` ×2; balances and wallet free allowance decrement exactly; every debit is −1. |
+| Privacy and authorization | PASS with named gap | Buyer order DTO carries no `buyerCanonicalPersonId`, `idempotencyKey`, `candidateId`, `verifiedAliasId`, `paymentComponentId`, `documentIds` or `requestId`; buyer proposal view is coarse (no note, no request id); outsider gets 404 on order/proposal/delegation; candidate view carries no buyer email/name or document bytes. Gap: the candidate view still exposes the numeric `buyerId` and proposal `idempotencyKey` (GROUP-send review follow-up). |
+| Consent, approval, denial and revocation race | PASS | Buyer consent → 403 `candidate_proof_required`; candidate consent → 200; decline → `denied`, no debit, no request; revoke → a proposal made before revocation answers `sendable: false` and approval → 409 `delegation_inactive`; a new proposal → 409 `delegation_inactive`. The concurrent approve/revoke and refund/send races are covered by the existing real-MySQL `e2e/group-plan-send.e2e.ts`. |
+| Per-allocation refund/cancellation | PASS (service-level) | Refund before claim → `prevent_activation`, allocation `refunded`, claim refused; unspent purchased lot → `revoked` 2 units once, replay → `duplicate`, balance 0; spent shortfall → `requires_review` `spent_units`, balance unchanged and non-negative. Gap: `recoverRefund` has no mounted route or job caller yet. |
+| Provider/email crash and uncertain acknowledgment | PARTIAL | Restart recovery: a fresh app instance and `jobs.reconcile()` finish a claimed, ungranted allocation once (two receipts, second run no duplicates); `jobs.email()` and `jobs.activation()` report zero failures. Provider crash/uncertain-ack paths are covered by the existing unit/MySQL proofs (`server/groupPlanNotifications.test.ts`, `e2e/group-plan-send.e2e.ts`), not re-run here. |
+| Disabled defaults and accepted-obligation recovery | PASS | While off, every new-creation route answers 404 before identity/body/store work; buyer recovery GET answers 200 while off; outsider 404; admin review 200 for admin, 403 for buyer. |
+| Buyer/candidate screen states | NOT RE-CAPTURED | The 1280/390 captures in `design/goal-ui/captures/groups/buyer/` (28 files) and `candidate/` (16 files) cover the same screens with 0 overflow and 0 page errors per their manifests. QA did not re-capture the live browser journey because the production quote witness refuses and the real provider adapter refuses plan components (gaps below). |
 
-## Evidence required to replace UNVERIFIED
+## Remaining gaps (blocking a real-provider or live release)
 
-After the missing services/screens land, integrate current main and implement the assigned QA files
-against those actual contracts. Record the exact tested commit, migration path/checksum and MySQL
-metadata/apply-twice result, catalog/policy fixture versions, flag settings and sanitized command/CI
-output. Link persisted order/allocation/provider-component receipts, actual request ids and ledger
-source/debit/reversal/outbox rows before/after replay, race and restart; synthetic test data only.
-Retain redacted external receipts plus inspected 1280/390 captures for money, consent and recovery
-states; check traces/screenshots for credentials, tokens and recipient data before publication.
+1. **Multi-seat shared plan component cannot grant the second candidate.** Both seats share one
+   recurring plan component and one provider subscription id, while `tokenBalances.subscriptionId`
+   has a unique index (`token_balances_subscription_unique`). The second candidate's wallet update
+   fails with `ER_DUP_ENTRY` (`Duplicate entry '<subscriptionId>' for key
+   'tokenbalances.token_balances_subscription_unique'`). Pinned in the journey test so the fix flips
+   the assertion. Needs a GROUP-grants/GROUP-checkout fix (per-seat subscription or a different
+   wallet binding).
+2. **Real Chargebee adapter refuses plan/recurring components** (`unsupported_composition` in
+   `validatedOrder`, `server/groupPlanProvider.ts`), so a real plan checkout stops there. The QA
+   journey uses a mock provider that supports the multi-component composition.
+3. **Production quote witness refuses `group_terms_unconfirmed`**: `volumeDiscountBasis:
+   "unconfirmed"` and `institutionApproved: false`, with no admin institution-approval store.
+4. **Activation email enqueue is only reachable through admin retry** (`retryAllocation`); no
+   automatic enqueue after settlement/claim in the mounted composition. The journey uses the real
+   admin review route to enqueue and send.
+5. **`recoverRefund` has no mounted route or job caller**; the journey calls the real recovery
+   service directly.
+6. **Candidate proposal view exposes the numeric `buyerId` and proposal `idempotencyKey`**
+   (already flagged by the GROUP-send review).
+7. **Banded plan wallets resolve to Free entitlements** (`planEntitlementsFor` falls back to
+   `FREE_PLAN`; `openRequests` 3), so a banded-plan candidate can hold at most three open requests.
+   Observed while proving the spend buckets; needs a ruling.
+8. **Term starts at payment** (the component's provider term), not at candidate claim as D-413 (4)
+   states.
+9. **Claim route returns the numeric activation-outbox id**, not the allocation UUID (named gap
+   from GROUP-candidate-ui).
 
-No runtime tests, typecheck, build, database connection, provider/email call or browser capture ran
-for this docs-only handoff. There is no tested runtime SHA, migration checksum, payment verification,
-activated benefit, provider-accepted email, full-stack pass or release evidence. GROUP-qa remains
-UNVERIFIED. GROUP-release separately requires child acceptance, recorded GROUP-terms answers,
-BANDED-release and explicit Group activation authority plus exact API/web release proof.
+## Historical baseline and read receipt — 2026-11-25
+
+| Item | Evidence / limit |
+| --- | --- |
+| Source audit | Main `f7020bb3789e562f3e7b970da6d45469fc9fbc18`; static inspection only. |
+| Previous outcome | The branch held only the empty `999f0f5c4` claim; no QA implementation existed. |
+| Goal | L6 saved progress: recover a paid allocation without losing work or paying twice. L3: candidate-approved referrals use the existing creator and can lead to the next request. |
+
+## Evidence required to replace the remaining gaps
+
+After the multi-seat grant fix and the real provider mapping land, re-run the composed journey on
+the exact candidate SHA and record: the tested commit, migration path/checksum and apply-twice
+result, catalog/policy fixture versions, flag settings, sanitized command output, persisted
+order/allocation/provider-component receipts, request ids and ledger source/debit/reversal/outbox
+rows before/after replay, race and restart, and inspected 1280/390 captures for the money, consent
+and recovery states. GROUP-release separately requires the recorded Group activation authority,
+policy and QA, and exact API/web release proof.
