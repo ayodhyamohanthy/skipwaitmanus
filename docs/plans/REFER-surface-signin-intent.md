@@ -1,6 +1,6 @@
 # REFER-surface-signin-intent: referrer surfaces keep the work-email sign-in
 
-Status: registered by CEO review D-716 (D-085, D-434) from the live referrer journey review, 2026-12-19.
+Status: registered by CEO review D-718 (D-085, D-434) from the live referrer journey review, 2026-12-19.
 Focus: referrer supply at the companies seekers ask for most (D-064): the signed-out doors on the referrer's
 Find-candidates page and on the AppShell-wrapped referrer routes.
 
