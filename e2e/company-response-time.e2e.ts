@@ -324,12 +324,12 @@ test("SEEKER-wait-backend: real-MySQL answer cohorts, privacy floors, route isol
     expect(adminAnonymous.status).toBe(401);
     assertPrivate(adminAnonymous.headers);
 
-    // Off answers 404 before identity or storage; the shipped shared default remains false.
-    expect(COMPANY_RESPONSE_TIME_ENABLED).toBe(false);
+    // Off answers 404 before identity or storage; the shipped shared default is on after release.
+    expect(COMPANY_RESPONSE_TIME_ENABLED).toBe(true);
     let identityCalled = false;
     let sourceCalled = false;
     const offApp = express();
-    offApp.use(createCompanyResponseTimeFeatureGate());
+    offApp.use(createCompanyResponseTimeFeatureGate(() => false));
     registerCompanyResponseTimeRoutes(offApp, {
       resolveIdentity: async () => { identityCalled = true; return identities.owner; },
       source: () => { sourceCalled = true; return undefined; },

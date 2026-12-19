@@ -192,11 +192,11 @@ describe("waiting-request hand-off prefers a matching referrer before capacity",
 });
 
 describe("preference routing config contract", () => {
-  it("declares the switch off locally, ships it off, and forwards it to the container", () => {
+  it("keeps the local default off, ships the switch on in production, and forwards it to the container", () => {
     const root = join(__dirname, "..");
     expect(readFileSync(join(root, ".env.example"), "utf8")).toMatch(/^REFERRER_PREFERENCE_ROUTING_ENABLED=false$/m);
     const worker = readFileSync(join(root, "src", "worker.ts"), "utf8");
     expect(worker).toContain('"REFERRER_PREFERENCE_ROUTING_ENABLED"');
-    expect(readFileSync(join(root, "wrangler.jsonc"), "utf8")).toMatch(/"REFERRER_PREFERENCE_ROUTING_ENABLED"\s*:\s*"false"/);
+    expect(readFileSync(join(root, "wrangler.jsonc"), "utf8")).toMatch(/"REFERRER_PREFERENCE_ROUTING_ENABLED"\s*:\s*"true"/);
   });
 });

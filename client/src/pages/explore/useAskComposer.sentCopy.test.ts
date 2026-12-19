@@ -49,3 +49,17 @@ describe("MAGIC-sent-followup (D-442, D-180): every sent state says where update
     expect(sentAskDetail({ ...input, waitingForCoverage: true }, true)).toContain("We'll notify you the moment one can see it.");
   });
 });
+
+describe("D-393: a sandbox request says only the demo referrer sees it, never that it reached verified employees", () => {
+  it.each([true, false])("no-expiry %s: names the sandbox and keeps the update sentence in referral words", noExpiry => {
+    const text = sentAskDetail({ ...base, company: "Stripe", where: "stripe.com ", sandbox: true }, noExpiry);
+    expect(text).toContain("This is a sandbox request");
+    expect(text).toContain("Only the demo referrer can see it");
+    expect(text).toMatch(/no real employees were notified/i);
+    expect(text).not.toMatch(/reached verified/i);
+    expect(text).not.toMatch(/stripe\.com employees/i);
+    expect(text).toContain("You'll see every update in My referrals and in your notifications.");
+    expect(text).not.toMatch(/credit/i);
+    expect(text).not.toMatch(/\ban ask\b|\byour ask\b/i);
+  });
+});

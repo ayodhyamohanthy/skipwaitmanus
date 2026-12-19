@@ -202,7 +202,7 @@ describe("job explorer SQL plan", () => {
       function: jobFunction, posted: "week", employmentType: "full_time", postedSalary: "posted",
       referrer: "verified", industry: "Technology",
     }), now, sql`j.locations = ${"London"}`, presentIds);
-    const qParam = "+(engineer* dev*)";
+    const qParam = "+(engineer* developer* dev devops* \"dev ops\")";
     const summary = render(plan.summary);
     // Every filtered scalar column is NULL in the summary; its facet arrives from the union instead.
     for (const column of ["posted_day", "posted_week", "posted_month", "posted_salary", "referrer_count", "work_onsite", "work_hybrid", "work_remote", "work_unknown", "employment_full_time", "employment_part_time", "employment_contract", "employment_temporary", "employment_internship"]) {
@@ -340,7 +340,7 @@ describe("job explorer SQL plan", () => {
   it("JOBS-search-scale (section 4.4): indexed title queries use FULLTEXT MATCH AGAINST in boolean mode, phrase matches first", () => {
     const fe = render(buildJobExplorerQueries(query({ q: "frontend developer" }), now).summary);
     expect(fe.sql).toContain("MATCH(j.title) AGAINST (? IN BOOLEAN MODE)");
-    expect(fe.params).toContain('+(frontend* "front end") +(engineer* dev*)');
+    expect(fe.params).toContain('+(frontend* "front end") +(developer* engineer* dev devops* "dev ops")');
     expect(fe.params).not.toContain("%frontend%");
 
     const relevant = render(buildJobExplorerQueries(query({ q: "frontend developer", sort: "relevant" }), now).page);
@@ -507,6 +507,20 @@ describe("job explorer store", () => {
     expect(statements[1]?.params).toEqual(expect.arrayContaining(["hybrid", '["Bengaluru"]']));
     expect(statements.at(-1)?.params).toEqual(["hybrid", '["Bengaluru"]', 50, 0]);
     expect(test.readSnapshot).toHaveBeenCalledTimes(1);
+  });
+
+  it("D-441: ranks jobs in the chosen place first without filtering the rest out", async () => {
+    const test = fixture({ vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }], rows: [{ ...row(), locations: '["Bengaluru"]' }] });
+    const result = await test.store.results(query({ q: "engineer", loc: "Karnataka" }));
+    expect(result.total).toBe(1);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("SELECT DISTINCT j.locations");
+    const page = statements.at(-1);
+    expect(page?.sql).toContain("ORDER BY CASE WHEN");
+    expect(page?.sql).toContain("THEN 0 ELSE 1 END");
+    // The place is an ordering key only: the page WHERE keeps every eligible job.
+    expect(page?.sql.split("ORDER BY")[0]).not.toContain("j.locations IN");
+    expect(page?.params).toEqual(expect.arrayContaining(["hybrid", '["Bengaluru"]']));
   });
 
   it.each(pages)("computes nextOffset at offset %i without a 200-candidate cap", async (offset, total, expected) => {
