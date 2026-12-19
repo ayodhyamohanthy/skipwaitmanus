@@ -957,6 +957,17 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(tries.textContent).not.toMatch(/verified insiders|pool \+ meanwhile|insiders|open pool|\d+ waiting/i);
   });
 
+  it("D-765: the no-match line never calls a text query a job link", async () => {
+    stubDirectory(ALL_OPEN, [], { search: { kind: "job-title", query: "stripe careers", companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" } });
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(words(), { target: { value: "stripe careers" } });
+    const empty = await screen.findByTestId("company-search-no-match");
+    const link = within(empty).getByRole("link", { name: "Paste a job link to request a referral" });
+    expect(link.getAttribute("href")).toBe("/ask");
+    expect(empty.textContent).not.toContain("stripe careers job link");
+  });
+
   it("leaves the place as the seeker set it when a company chip is picked, and saves a typed place", async () => {
     await barOf();
     fireEvent.change(place(), { target: { value: "Pune" } });

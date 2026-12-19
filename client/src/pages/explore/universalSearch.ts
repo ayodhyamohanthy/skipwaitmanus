@@ -52,8 +52,9 @@ function useDebounced(value: string, ms: number): string {
 
 /**
  * SEARCH-board-job-link (D-763): a pasted job link that matched nothing must not tell the seeker to
- * "Paste a <url> job link"; it carries the link to /ask?jobUrl=... and says so honestly. Any other
- * query keeps the existing paste-a-link path to /ask.
+ * "Paste a <url> job link"; it carries the link to /ask?jobUrl=... and says so honestly.
+ * SEARCH-company-careers-query (D-765): a text query that matched nothing is not a job link either,
+ * so the line says "Paste a job link to request a referral" without calling the query a link.
  */
 export interface SearchNoMatchLine {
   href: string;
@@ -62,7 +63,7 @@ export interface SearchNoMatchLine {
 }
 export function searchNoMatchLine(query: string, kind: SearchResponse["kind"] | null): SearchNoMatchLine {
   const text = query.trim();
-  if (kind !== "job-link") return { href: "/ask", label: `Paste a ${text} job link to request a referral` };
+  if (kind !== "job-link") return { href: "/ask", label: "Paste a job link to request a referral" };
   return {
     href: `/ask?jobUrl=${encodeURIComponent(text)}`,
     label: "Request a referral with this job link",
