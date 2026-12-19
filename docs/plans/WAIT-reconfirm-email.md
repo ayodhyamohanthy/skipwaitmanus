@@ -119,4 +119,4 @@ rule; email copy is transactional pending-action copy (not the owner-controlled 
 
 ## Status
 
-- WAIT-reconfirm-email: in progress — DeepSeek V4.1 Flash 1214 Free · 5f3d — 2026-12-19 — branch agent/queue/wait-reconfirm-email
+- WAIT-reconfirm-email: in progress — takeover DeepSeek V4.1 Flash 1214 · dc3b — 2026-12-19 — branch agent/queue/wait-reconfirm-email; prior session · 5f3d left only claim/status (no code); building per packet.
