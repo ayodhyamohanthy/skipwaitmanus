@@ -28890,7 +28890,7 @@
       "syncedTo": "D-763",
       "lane": "search-board-job-link",
       "branch": "agent/queue/search-board-job-link",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "server/search.ts",
