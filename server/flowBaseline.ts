@@ -12,6 +12,7 @@
 //  - an outcome bucket is only counted from a row that proves it. Nothing is
 //    inferred from a missing value.
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
+import { isDemandEligibleSeeker } from "../shared/companyDemand";
 import { BASELINE_WINDOW_DAYS, baselineWeekStarts, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, isVerifiedReferrerProfile, OPERATOR_COMPANY_SLUG, weekKeyFor, type FlowBaseline, type FlowBaselineWeek } from "../shared/flowBaseline";
 import { REFERRAL_DECISION_ACTIONS } from "../shared/referral";
 import { SANDBOX_DOMAIN } from "../shared/sandboxRequests";
@@ -37,10 +38,13 @@ const toMs = (value: Date | string | number): number => (value instanceof Date ?
 
 type OutcomeCounts = { accepted: number; passed: number; expired: number; declined: number; withdrawn: number; waiting: number };
 
-function outcomeOf(request: BaselineRequestRow, wasPassed: boolean): keyof OutcomeCounts {
+function outcomeOf(request: BaselineRequestRow, wasPassed: boolean, wasHired: boolean): keyof OutcomeCounts {
   if (request.status === "approved" || request.status === "intro_made" || request.status === "interview" || request.status === "offer") return "accepted";
   if (request.status === "withdrawn") return "withdrawn";
-  if (request.status === "closed") return "expired";
+  // D-736: "closed" is also how a Hired referral ends. Only a closing progress
+  // transition (the Hired milestone) makes it accepted; expire and legacy
+  // closed rows with no transition stay expired.
+  if (request.status === "closed") return wasHired ? "accepted" : "expired";
   if (request.status === "declined") return "declined";
   return wasPassed ? "passed" : "waiting";
 }
@@ -61,6 +65,13 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   ]);
 
   const passed = new Set(passedIds);
+  // D-736: the closing transition decides a closed ask. An accepted request reaches
+  // "closed" through progress only at the Hired milestone (shared/referrerRecord.ts
+  // maps closed to hired; server/db.ts updateReferralProgress writes progress -> closed).
+  const hiredClosedIds = new Set<number>();
+  for (const transition of transitions) {
+    if (transition.action === "progress" && transition.resultingStatus === "closed") hiredClosedIds.add(transition.requestId);
+  }
   const companyByDomain = new Map(domainRows.map(row => [row.domain.trim().toLowerCase(), row.companyId]));
 
   // Coverage: external verified referrers with the directory's own availability predicate.
@@ -87,8 +98,9 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     const domain = request.companyDomain.trim().toLowerCase();
     // Waiting demand is current state, not a weekly outcome: a pending unassigned
     // request counts regardless of the week it was created (D-174/D-624), except
-    // operator domains, which are not external market demand (D-704).
-    if (request.status === "pending" && request.referrerId === null && !operatorSet.has(domain)) {
+    // operator domains, which are not external market demand (D-704), and an admin
+    // or suspended seeker, which is never live demand (D-086/D-710).
+    if (request.status === "pending" && request.referrerId === null && !operatorSet.has(domain) && isDemandEligibleSeeker(request)) {
       const demand = waitingByDomain.get(domain) ?? { waiting: 0, oldestMs: toMs(request.createdAt) };
       demand.waiting += 1;
       demand.oldestMs = Math.min(demand.oldestMs, toMs(request.createdAt));
@@ -97,7 +109,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     const bucket = buckets.get(weekKeyFor(toMs(request.createdAt), weeks) ?? "");
     if (!bucket) continue;
     bucket.asks += 1;
-    const outcome = outcomeOf(request, passed.has(request.id));
+    const outcome = outcomeOf(request, passed.has(request.id), hiredClosedIds.has(request.id));
     bucket[outcome] += 1;
     if ((coverageByDomain.get(domain)?.verified ?? 0) === 0) bucket.uncovered += 1;
   }

@@ -75,7 +75,7 @@ const CREATED = { requestId: 501, companyDomain: "wipro.com", coverageStatus: "v
 /** The goal shell reads the balance and the seeker's setup beside the directory. */
 const setup = (resume: { id: number; fileName: string } | null = null) => ({ goal: "Actively looking", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "No sponsorship needed", resume });
 
-function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportunities: PublicOpportunityPost[] = [], options: { credits?: number; resume?: { id: number; fileName: string } | null; send?: { status: number; body: unknown } } = {}) {
+function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportunities: PublicOpportunityPost[] = [], options: { credits?: number; resume?: { id: number; fileName: string } | null; send?: { status: number; body: unknown }; search?: Record<string, unknown> } = {}) {
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
     const method = init?.method ?? "GET";
@@ -89,7 +89,7 @@ function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportuni
       // SEARCH-dual-bar-chips (D-477): with the typeahead on, /explore reads GET /api/search; a healthy,
       // empty answer keeps every other test's meaning (the directory filter still shows its own rows).
       const q = new URL(path, "http://x").searchParams.get("q") ?? "";
-      return json(200, { kind: "job-title", query: q, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" });
+      return json(200, options.search ?? { kind: "job-title", query: q, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" });
     }
     if (path.endsWith("/opportunities")) return json(200, { opportunities });
     const slug = path.startsWith("/api/companies/") ? decodeURIComponent(path.slice("/api/companies/".length)) : "";
@@ -964,6 +964,22 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Stripe" }));
     expect(words().value).toBe("Stripe");
     expect(place().value).toBe("Pune");
+  });
+
+  it("sends locDefault=1 for the connection's country so a typed place still reaches its jobs (D-514, BUG-2671)", async () => {
+    window.localStorage.setItem("skipwait:preferred-location", "United States");
+    window.localStorage.setItem("skipwait:preferred-location-source", "network");
+    searchState.value = "?q=Engineer%20in%20Bengaluru";
+    const fetchMock = stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "Engineer in Bengaluru", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Engineering Manager", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none", locationMatch: true }],
+      locationResult: { location: "Bengaluru", state: "matched" },
+    } });
+    renderWithQuery(<Explore />);
+    await screen.findByRole("list", { name: "Matching jobs in Bengaluru" });
+    expect(paths(fetchMock).find(path => path.startsWith("/api/search"))).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1&locDefault=1&typos=1");
+    expect(words().value).toBe("Engineer in Bengaluru");
+    expect(screen.getByText(/Saves “Engineer in Bengaluru” in United States\./)).toBeTruthy();
   });
 
   it("shows no place field when the universal search is off: there is nothing to rank there", async () => {

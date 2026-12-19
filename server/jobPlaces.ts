@@ -63,6 +63,11 @@ const US_STATE_CODES = new Set([
   "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY", "DC",
 ]);
 
+// JOBS-1930-location-apac-uganda (D-741): the bare region codes job boards send, written in capitals. They name
+// no place: one never resolves to a gazetteer town (APAC is not the town Apac, Northern Region, Uganda), while a
+// title-case town name ("Apac") still resolves to it. Kept as written, so the label stays searchable by text.
+const REGION_CODES = new Set(["AMER", "APAC", "EMEA", "LATAM", "NAMER", "S.AMER"]);
+
 // The province and state codes postal addresses use. GeoNames' US admin1 codes are already the USPS codes.
 const PROVINCE_CODES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   CA: { "Alberta": "AB", "British Columbia": "BC", "Manitoba": "MB", "New Brunswick": "NB", "Newfoundland and Labrador": "NL",
@@ -176,6 +181,9 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
   };
 
   const candidatesFor = (part: string): Place[] => {
+    // JOBS-1930-location-apac-uganda (D-741): a bare region code (AMER, EMEA, NAMER, S.AMER, APAC, LATAM) names
+    // no gazetteer place, so a stored APAC row never resolves to the town Apac; the title-case town still does.
+    if (REGION_CODES.has(part.trim())) return [];
     const term = fold(part);
     const direct = byTerm.get(term) ?? [];
     // A canonical name wins over another place's translated alias (India / Inđija).
