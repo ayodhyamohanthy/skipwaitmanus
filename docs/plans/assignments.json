@@ -28153,6 +28153,31 @@
       ],
       "note": "Live verification of AGENT-copy-auto-send (merged 4ebd144c1) found the /developers no-JS prerender snapshot in scripts/prerender-public-pages.tsx:378 still says \"drafts referral requests and tracks replies. You approve every send.\" and \"A proposed referral request waits...\" while the client page was made truthful (approval by default, or auto-send inside a grant's limits once turned on; live grant REST surface). Update the /developers snapshot markup to the truthful copy and add a red-first pin in scripts/prerenderPublicPages.test.ts asserting the snapshot carries the auto-send and REST-surface wording and none of the old universal claims; then verify live /developers no-JS HTML after deploy. No runtime, route, API, switch, schema, migration, env, dependency, price, money, login, identity, privacy or legal-text change.",
       "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-jobs-lcp.md",
+      "syncedTo": "D-738",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "PERF-jobs-lcp",
+      "title": "`/jobs` at 390 slow 4G: bring LCP under 4000 ms and the commit-usable action under 5000 ms without changing what a seeker sees",
+      "lane": "perf-jobs-lcp",
+      "branch": "agent/queue/perf-jobs-lcp",
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/JobExplorer.tsx",
+        "client/src/pages/jobs/**",
+        "docs/plans/PERF-jobs-lcp.md",
+        "docs/qa/perf-jobs-lcp.md",
+        "design/goal-ui/captures/perf-jobs-lcp/**"
+      ],
+      "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass."
     }
   ]
 }
