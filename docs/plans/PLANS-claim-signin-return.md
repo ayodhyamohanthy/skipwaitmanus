@@ -55,3 +55,4 @@ Owns: `client/src/components/plans/bandedSales.ts`, `client/src/components/plans
 
 - 20 Dec 2026: registered by CEO review D-776 under D-200; docs-only carrier.
 - 20 Dec 2026: row restored to `docs/plans/assignments.json` by D-779 after the PR #3724 merge conflict resolution dropped it; packet unchanged.
+- PLANS-claim-signin-return: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-20 — branch agent/queue/plans-claim-signin-return
