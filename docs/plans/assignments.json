@@ -3366,7 +3366,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-demo-isolation",
       "title": "Prove demo and real accounts never see each other's requests; show the demo account's real company",
