@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-interests` / `agent/queue/agent-act-interests` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `8c5f2caf2` (API live 2026-12-19), D-627 |
+| Checked | main `8c5f2caf2` (API live 2026-12-19), D-628 |
 
 ## Why
 
