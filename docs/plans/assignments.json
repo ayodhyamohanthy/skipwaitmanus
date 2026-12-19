@@ -27528,6 +27528,32 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-demand-eligibility.md",
+      "syncedTo": "D-710",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-demand-eligibility",
+      "title": "D-064 corridor list counts suspended people's and admin accounts' pending requests as live demand: apply the D-086 demand-eligibility rule to waiting demand and Company coverage gaps",
+      "lane": "admin-demand-eligibility",
+      "branch": "agent/queue/admin-demand-eligibility",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaselineSource.ts",
+        "server/flowBaseline.test.ts",
+        "shared/flowBaseline.ts",
+        "server/flowHealth.test.ts",
+        "server/db.ts",
+        "shared/companyDemand.ts",
+        "shared/companyDemand.test.ts",
+        "docs/plans/ADMIN-demand-eligibility.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-710 CEO review (D-515 stand-in, D-064 supply focus; D-086, D-018, D-434, D-153): shared/companyDemand.ts:81-85 countsAsDemand excludes admin role, suspended user and suspended canonical person (pinned by shared/companyDemand.test.ts:124-127); the admin corridor list does not: flowBaselineSource.loadRequests and getReferralFlowHealth's requests select exclude only the sandbox seeker, BaselineRequestRow/CoverageGapRequest carry no eligibility fields, buildFlowBaseline counts every pending unassigned non-operator request into waitingByDomain and computeCoverageGaps reports them as gaps. Fixture on main 7f0023dd5: an admin or suspended seeker pending request gives countDemandPeople 0 / toPublicDemand none, while buildFlowBaseline returns demand [{companyDomain:acme.com,waitingAsks:1,oldestWaitingDays:2,verifiedReferrers:0}]. Share one eligibility predicate; load role/suspension fields; exclude ineligible requests from waitingByDomain and computeCoverageGaps; keep weekly asks/outcomes/uncovered, funnel and sandbox exclusion. Red-first server/flowBaseline.test.ts and server/flowHealth.test.ts. Shares server/db.ts with open agent rows. No schema, migration, API shape, copy, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/AUTH-callback-invalid-grant.md",
       "syncedTo": "D-713",
       "status": "todo",
