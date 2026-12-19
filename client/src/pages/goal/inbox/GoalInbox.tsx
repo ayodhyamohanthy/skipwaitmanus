@@ -29,12 +29,14 @@ import {
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { ThreadRow, splitByOwner } from "./inboxRows";
 import { useStartedInboxVerdict } from "./useStartedInboxVerdict";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Keep your referrals moving." };
 const SUBTITLE = "Every referrer is work-email verified. Names stay private until they accept.";
+const INLINE_LINK = "inline-flex min-h-11 items-center font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 
 function errorMessage(error: unknown) {
   return error instanceof Error && error.message ? error.message : "Check your connection and try again.";
@@ -141,6 +143,10 @@ export default function GoalInbox() {
           <GoalNextStep reason="Sign in to read and reply. Conversations stay private until a referrer accepts.">
             <GoalButton variant="primary" leadingIcon={LockKeyhole} className="mt-4" onClick={() => openSignIn()}>Sign in</GoalButton>
           </GoalNextStep>
+          {/* D-716: a referrer reading the Inbox gets the work-email-only sign-in, never only the seeker default. */}
+          <p className="mt-4 text-g-meta leading-relaxed text-g-ink-3">
+            Give referrals? You can <a href={referrerSignInHref("/inbox")} className={INLINE_LINK}>sign in with your work email</a>.
+          </p>
         </div>
       </main>
     );
