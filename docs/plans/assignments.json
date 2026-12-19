@@ -27382,7 +27382,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-outcomes.md",
       "syncedTo": "D-701",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
