@@ -17,6 +17,7 @@ import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, rankJobTitleWithSynonyms, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
+import { splitLeadingRemote } from "../shared/jobsResults";
 import { splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
@@ -631,6 +632,17 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   let inline = whole.length === 0 && split ? split : null;
   let searchText = inline ? inline.query : query;
   let effectiveLocation = inline ? typedPlace(query, inline.location) : location;
+  // D-772: "remote data analyst", "remote jobs data analyst" — a leading "remote" is the place Remote,
+  // not a required title word. An explicit location the seeker chose still wins (D-463); the connection
+  // default (D-514) does not.
+  if (whole.length === 0 && (!location || locationDefault)) {
+    const leading = splitLeadingRemote(searchText);
+    if (leading) {
+      searchText = leading.query;
+      effectiveLocation = leading.location;
+      inline = { query: leading.query, location: leading.location };
+    }
+  }
   // D-765: "stripe careers", "google jobs", "jobs at stripe", "stripe careers india" — when the whole
   // query names no company and no job title, strip the company-search word and answer as that company
   // (its own open jobs first via companiesNamedBy). The whole-query match always wins, and a word that
