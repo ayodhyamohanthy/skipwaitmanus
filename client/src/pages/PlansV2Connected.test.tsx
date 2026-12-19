@@ -35,9 +35,9 @@ function renderConnected() {
   return client;
 }
 
-function stubOnSale() {
+function stubOnSale(region: "IN" | "INTL" = "INTL") {
   const catalog = planCatalogResponse({
-    region: "INTL",
+    region,
     available: () => false,
     usdRecurringConfirmed: false,
     sessionsStaffed: false,
@@ -108,5 +108,21 @@ describe("PlansV2Connected early bird audience boundary (D-055, D-474)", () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/chargebee/banded/offer")).toBe(true);
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
     expect(auth.openSignIn).not.toHaveBeenCalled();
+  });
+});
+
+describe("PlansV2Connected automatic location pricing (D-122)", () => {
+  it.each([
+    { region: "IN" as const, param: "USD", price: "₹229", other: "$4.49" },
+    { region: "INTL" as const, param: "INR", price: "$4.49", other: "₹229" },
+  ])("uses the server's $region price book and ignores ?currency=$param", async ({ region, param, price, other }) => {
+    auth.isSignedIn = false;
+    window.history.pushState({}, "", `/plans?currency=${param}`);
+    stubOnSale(region);
+    renderConnected();
+    await waitFor(() => expect(screen.getByRole("region", { name: "Early to Mid" }).textContent).toContain(price));
+    expect(screen.getByRole("region", { name: "Early to Mid" }).textContent).not.toContain(other);
+    expect(screen.queryByRole("tablist", { name: "Currency" })).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
   });
 });

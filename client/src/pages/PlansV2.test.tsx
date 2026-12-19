@@ -167,14 +167,16 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     expect(screen.queryAllByRole("button", { name: /^(?:Buy|Claim) / })).toEqual([]);
   });
 
-  it("D-477: shows 4 columns (Free + 3 bands), BETA Early bird pill, highlighted Mid to Senior, and inline INR/USD currency switcher", () => {
+  it("D-477: shows 4 columns (Free + 3 bands), BETA Early bird pill, highlighted Mid to Senior, and no currency toggle", () => {
     window.history.pushState({}, "", "/plans");
-    render(<PlansV2 book="INR" earlyBirdEnabled />);
+    const { rerender } = render(<PlansV2 book="INR" earlyBirdEnabled />);
     expect(screen.getByText(/Early bird pricing/)).toBeTruthy();
     expect(screen.getByRole("region", { name: "Free" }).textContent).toContain("₹0");
     expect(screen.getByRole("region", { name: "Mid to Senior" }).getAttribute("data-featured")).toBe("true");
     expect(screen.getByRole("region", { name: "Early to Mid" }).textContent).toContain("₹229");
-    fireEvent.click(screen.getByRole("tab", { name: /USD/ }));
+    expect(screen.queryByRole("tablist", { name: "Currency" })).toBeNull();
+    expect(screen.queryByRole("tab")).toBeNull();
+    rerender(<PlansV2 book="USD" earlyBirdEnabled />);
     expect(screen.getByRole("region", { name: "Free" }).textContent).toContain("$0");
     expect(screen.getByRole("region", { name: "Early to Mid" }).textContent).toContain("$4.49");
   });
@@ -228,12 +230,6 @@ describe("PlansV2 minimal copy (owner, Dec 19 2026)", () => {
     expect(lines.className).toBe("");
   });
 
-  it("uses short currency labels with full accessible names", () => {
-    render(<PlansV2 book="INR" />);
-    expect(screen.getByRole("tab", { name: "INR (India price)" }).textContent).toBe("₹ INR");
-    expect(screen.getByRole("tab", { name: "USD (Global)" }).textContent).toBe("$ USD");
-  });
-
   it("shows one compact early-bird disclosure on the offer link instead of a duplicate top pill", () => {
     render(<PlansV2 book="INR" earlyBirdEnabled offerHighlight />);
     expect(screen.getByRole("region", { name: "Beta early bird offer" })).toBeTruthy();
@@ -243,15 +239,12 @@ describe("PlansV2 minimal copy (owner, Dec 19 2026)", () => {
 });
 
 describe("PlansV2 narrow desktop (FIRSTVISIT-speed-a11y §2.28)", () => {
-  it("stacks the header and uses two columns from 641px until the 1024px four-column layout", () => {
+  it("uses two columns from 641px until the 1024px four-column layout", () => {
     render(<PlansV2 book="INR" />);
     const planGrid = screen.getByRole("region", { name: "Free" }).parentElement;
     expect(planGrid?.className).toContain("gdesk:grid-cols-2");
     expect(planGrid?.className).toContain("min-[1024px]:grid-cols-4");
     expect(planGrid?.className).not.toContain("gdesk:grid-cols-4");
-    const header = screen.getByRole("heading", { level: 1, name: "Choose your referrers." }).closest("div.flex");
-    expect(header?.className).toContain("min-[1024px]:flex-row");
-    expect(header?.className).not.toContain("gdesk:flex-row");
     const topUpGrid = screen.getByRole("region", { name: "Extra referrals" }).querySelector("div.grid");
     expect(topUpGrid?.className).toContain("min-[1024px]:grid-cols-4");
     expect(topUpGrid?.className).not.toContain("gdesk:grid-cols-4");

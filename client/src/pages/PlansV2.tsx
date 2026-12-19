@@ -137,14 +137,7 @@ function OfferError({ sales }: { sales?: BandedSales }) {
   );
 }
 
-export default function PlansV2({ book = "INR", onBookChange, sales, offerHighlight = false, earlyBirdEnabled = EARLY_BIRD_OFFER_ENABLED }: { book?: PlanPriceBook; onBookChange?: (book: PlanPriceBook) => void; seekerLevel?: number | null; onPickLevel?: (level: number | null) => void; sales?: BandedSales; offerHighlight?: boolean; earlyBirdEnabled?: boolean }) {
-  const [localBook, setLocalBook] = useState<PlanPriceBook>(book);
-  useEffect(() => { setLocalBook(book); }, [book]);
-  const activeBook = onBookChange ? book : localBook;
-  const pickBook = (next: PlanPriceBook) => {
-    setLocalBook(next);
-    onBookChange?.(next);
-  };
+export default function PlansV2({ book = "INR", sales, offerHighlight = false, earlyBirdEnabled = EARLY_BIRD_OFFER_ENABLED }: { book?: PlanPriceBook; seekerLevel?: number | null; onPickLevel?: (level: number | null) => void; sales?: BandedSales; offerHighlight?: boolean; earlyBirdEnabled?: boolean }) {
   const cmpRef = useRef<HTMLDivElement>(null);
   const [cmpCanScrollRight, setCmpCanScrollRight] = useState(false);
   useEffect(() => {
@@ -190,38 +183,14 @@ export default function PlansV2({ book = "INR", onBookChange, sales, offerHighli
           </details>
         </section>
       ) : null}
-      <div className="mt-4 flex flex-col gap-4 min-[1024px]:flex-row min-[1024px]:items-end min-[1024px]:justify-between">
-        <div>
-          <h1 className="text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">Choose your referrers.</h1>
-          <button type="button" aria-expanded={howOpen} aria-controls={howId} onClick={() => setHowOpen(open => !open)} className="g-hit mt-2 inline-flex font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How plans work</button>
-        </div>
-        <div role="tablist" aria-label="Currency" className="inline-flex w-fit shrink-0 items-center rounded-[10px] border border-g-control-edge bg-g-surface p-1">
-          <button
-            type="button"
-            role="tab"
-            aria-label="INR (India price)"
-            aria-selected={activeBook === "INR"}
-            onClick={() => pickBook("INR")}
-            className={`h-9 rounded-[8px] px-3 text-g-small font-semibold transition-colors max-gdesk:h-10 ${activeBook === "INR" ? "bg-g-ink text-g-surface" : "text-g-ink-2 hover:text-g-ink"}`}
-          >
-            ₹ INR
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-label="USD (Global)"
-            aria-selected={activeBook === "USD"}
-            onClick={() => pickBook("USD")}
-            className={`h-9 rounded-[8px] px-3 text-g-small font-semibold transition-colors max-gdesk:h-10 ${activeBook === "USD" ? "bg-g-ink text-g-surface" : "text-g-ink-2 hover:text-g-ink"}`}
-          >
-            $ USD
-          </button>
-        </div>
+      <div className="mt-4">
+        <h1 className="text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">Choose your referrers.</h1>
+        <button type="button" aria-expanded={howOpen} aria-controls={howId} onClick={() => setHowOpen(open => !open)} className="g-hit mt-2 inline-flex font-semibold text-g-ink underline decoration-g-control-edge underline-offset-[3px]">How plans work</button>
       </div>
       <div id={howId} data-testid="how-plans-work" className={howOpen ? "" : "hidden max-gdesk:hidden"}>
         <p className="mt-2 text-g-small text-g-ink-2">{planIntroduction}</p>
         <p className="mt-2 text-g-small text-g-ink-3">
-          {activeBook === "INR"
+          {book === "INR"
             ? "Founding-member prices for India - set by your profile location, confirmed against your card's billing country at checkout."
             : "Founding-member global prices - set by your profile location, confirmed against your card's billing country at checkout."}
         </p>
@@ -253,10 +222,10 @@ export default function PlansV2({ book = "INR", onBookChange, sales, offerHighli
         </div>
       </fieldset>
       <div className="mt-8 grid gap-4 max-gdesk:mt-3 gdesk:grid-cols-2 min-[1024px]:grid-cols-4">
-        <FreePlanCard book={activeBook} />
-        {PLAN_FAMILY.map(plan => <PlanCard key={plan.id} planId={plan.id} book={activeBook} sales={sales} phoneHidden={plan.id !== shown} earlyBirdEnabled={earlyBirdEnabled} />)}
+        <FreePlanCard book={book} />
+        {PLAN_FAMILY.map(plan => <PlanCard key={plan.id} planId={plan.id} book={book} sales={sales} phoneHidden={plan.id !== shown} earlyBirdEnabled={earlyBirdEnabled} />)}
       </div>
-      <TopUpTable book={activeBook} />
+      <TopUpTable book={book} />
       <BandedExtraReferrals sales={sales} primary={bandedPrimaryTarget(sales) === "referrals"} />
     </div>
   );
