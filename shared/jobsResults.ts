@@ -206,6 +206,8 @@ export const jobsResultsResponseSchema = z.strictObject({
   total: countSchema,
   /** D-441/D-728: matches in the `loc` place (only when `loc` was sent); never larger than total. */
   locationTotal: countSchema.optional(),
+  /** D-755/D-452 (8): the newest catalog source fetch time behind this list, ISO datetime; absent when none. */
+  updatedAt: z.string().datetime().optional(),
   facets: jobsResultsFacetsSchema,
   nextOffset: offsetSchema.refine(value => value > 0).nullable(),
 }).superRefine((value, ctx) => {

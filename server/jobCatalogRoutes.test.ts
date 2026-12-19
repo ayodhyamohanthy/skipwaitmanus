@@ -126,6 +126,52 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(chosen.body.jobs.map((job: { id: number }) => job.id).sort()).toEqual([1, 2]);
   });
 
+  it("D-753: preferLocation picks the busiest matching place in the same response and filters by it", async () => {
+    const { app } = appWith({}, [
+      jobRow({ id: 1, externalId: "1", title: "Bengaluru Engineer", locations: ["Bengaluru, Karnataka, India"], workMode: "onsite" }),
+      jobRow({ id: 2, externalId: "2", title: "Remote Engineer", locations: ["Remote"], workMode: "remote" }),
+      jobRow({ id: 3, externalId: "3", title: "Hyderabad Engineer", locations: ["Hyderabad, Telangana, India"], workMode: "onsite" }),
+      jobRow({ id: 4, externalId: "4", title: "Another Bengaluru Engineer", locations: ["Bengaluru, Karnataka, India"], workMode: "onsite" }),
+    ]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ preferLocation: "India" });
+    expect(res.status).toBe(200);
+    companyJobsResponseSchema.parse(res.body);
+    expect(res.body.preferredLocation).toEqual({ place: "Bengaluru, Karnataka, India", others: 1 });
+    expect(res.body.jobs.map((j: { id: number }) => j.id).sort()).toEqual([1, 4]);
+    expect(res.body.facets.locations).toEqual({ "Bengaluru, Karnataka, India": 2, Remote: 1, "Hyderabad, Telangana, India": 1 });
+  });
+
+  it("D-753: preferLocation with no matching place returns every job and says so", async () => {
+    const { app } = appWith({}, [jobRow({ id: 1, externalId: "1", locations: ["Remote"], workMode: "remote" })]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ preferLocation: "Tokyo" });
+    expect(res.status).toBe(200);
+    companyJobsResponseSchema.parse(res.body);
+    expect(res.body.preferredLocation).toEqual({ place: null, others: 0 });
+    expect(res.body.jobs.map((j: { id: number }) => j.id)).toEqual([1]);
+  });
+
+  it("D-753: an explicit location wins over preferLocation and omits the applied preference", async () => {
+    const { app } = appWith({}, [
+      jobRow({ id: 1, externalId: "1", locations: ["Bengaluru, Karnataka, India"], workMode: "onsite" }),
+      jobRow({ id: 2, externalId: "2", locations: ["Remote"], workMode: "remote" }),
+    ]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ location: "Remote", preferLocation: "India" });
+    expect(res.status).toBe(200);
+    expect(res.body.preferredLocation).toBeUndefined();
+    expect(res.body.jobs.map((j: { id: number }) => j.id)).toEqual([2]);
+  });
+
+  it("D-753: preferLocation applies with level/function filters and pages", async () => {
+    const { app } = appWith({}, [
+      jobRow({ id: 1, externalId: "1", title: "Bengaluru Engineer", locations: ["Bengaluru, Karnataka, India"], workMode: "onsite", level: 5, jobFunction: "Engineering" }),
+      jobRow({ id: 2, externalId: "2", title: "Remote Designer", locations: ["Remote"], workMode: "remote", level: 4, jobFunction: "Design" }),
+    ]);
+    const res = await request(app).get("/api/companies/acme/jobs").query({ preferLocation: "Bengaluru", level: "5", function: "Engineering" });
+    expect(res.status).toBe(200);
+    expect(res.body.preferredLocation).toEqual({ place: "Bengaluru, Karnataka, India", others: 0 });
+    expect(res.body.jobs.map((j: { id: number }) => j.id)).toEqual([1]);
+  });
+
   it("a closed job leaves the API", async () => {
     const { app } = appWith({}, [jobRow(), jobRow({ id: 2, externalId: "2", title: "Old Role", closedAt: "2026-10-24T00:00:00.000Z" })]);
     const res = await request(app).get("/api/companies/acme/jobs");

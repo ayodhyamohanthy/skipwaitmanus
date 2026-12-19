@@ -78,6 +78,7 @@ function summaryRowFor(total: number, facets: object[][], filtered: ReadonlySet<
   return {
     total: String(total),
     location_total: String(total),
+    updated_at: null as string | null,
     posted_salary: filtered.has("postedSalary") ? null : facetCount(facets[7] ?? [], "posted"),
     referrer_count: filtered.has("referrer") ? null : facetCount(facets[8] ?? [], "verified"),
     posted_day: filtered.has("posted") ? null : facetCount(posted, "day"),
@@ -400,6 +401,12 @@ describe("job explorer SQL plan", () => {
     expect(render(plan.page).sql).not.toMatch(/SELECT\s+(?:j\.)?\*/i);
   });
 
+  it("D-755/D-452 (8): reads the newest source fetch time in the same summary scan", () => {
+    const summary = render(buildJobExplorerQueries(query(), now).summary);
+    expect(summary.sql).toContain("MAX(s.lastFetchedAt) AS `updated_at`");
+    expect(summary.sql).not.toContain("GROUP BY");
+  });
+
   it("PERF-jobs-results-latency: the job endpoint reads one eligible row by id without the search predicate", () => {
     const statement = render(buildJobByIdQuery(42));
     expect(statement.sql).toContain("j.id = ?");
@@ -549,6 +556,42 @@ describe("job explorer store", () => {
     const result = await fixture().store.results(query({ q: "engineer" }));
     expect(result.locationTotal).toBeUndefined();
     expect(result.jobs[0]?.locationMatch).toBeUndefined();
+  });
+
+  it("D-755/D-452 (8): returns the newest source fetch time from the same snapshot and omits it when no source has one", async () => {
+    const timed = fixture({ summary: { ...summaryRowFor(1, DEFAULT_FACETS(), new Set()), updated_at: "2026-12-19 14:40:00" } });
+    const result = await timed.store.results(query());
+    expect(result.updatedAt).toBe("2026-12-19T14:40:00Z");
+    expect(timed.execute).toHaveBeenCalledTimes(6);
+    const untimed = fixture({ summary: { ...summaryRowFor(1, DEFAULT_FACETS(), new Set()), updated_at: null } });
+    const plain = await untimed.store.results(query());
+    expect("updatedAt" in plain).toBe(false);
+  });
+
+  it("D-755: a cached aggregate keeps the snapshot's updatedAt", async () => {
+    const pageReply = [[row(1)], []];
+    const aggregates = aggregateReplies(1);
+    aggregates[0] = [[{ ...summaryRowFor(1, DEFAULT_FACETS(), new Set()), updated_at: "2026-12-19 14:40:00" }], []];
+    const replies = [...aggregates, pageReply, pageReply];
+    let next = 0;
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+      const reply = replies[next++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const database: JobExplorerDatabase = {
+      readSnapshot: read => read({
+        execute,
+        presentCompanyIds: vi.fn(async () => new Set<number>()),
+        presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
+      }),
+    };
+    const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver });
+    const first = await store.results(query({ q: "engineer" }));
+    const second = await store.results(query({ q: "engineer", sort: "relevant" }));
+    expect(first.updatedAt).toBe("2026-12-19T14:40:00Z");
+    expect(second.updatedAt).toBe("2026-12-19T14:40:00Z");
+    expect(execute).toHaveBeenCalledTimes(7);
   });
 
   it.each(pages)("computes nextOffset at offset %i without a 200-candidate cap", async (offset, total, expected) => {

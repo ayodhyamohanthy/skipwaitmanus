@@ -306,3 +306,33 @@ describe("a link to one role", () => {
     expect(screen.queryByText(/We could not load this role/)).toBeNull();
   });
 });
+
+describe("D-755/D-452 (8): list freshness line", () => {
+  it("shows when the list was last updated beside the count, with the absolute time in <time datetime>", async () => {
+    const updatedAt = new Date(Date.now() - 12 * 60_000).toISOString();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ updatedAt }))));
+    mount();
+    const time = (await screen.findByText("Updated 12 min ago")).closest("time");
+    expect(time?.getAttribute("datetime")).toBe(updatedAt);
+    expect(time?.closest("p")?.textContent).toContain("jobs match this search.");
+  });
+
+  it("words hours and days truthfully and shows nothing when the API gives no time", async () => {
+    const hours = new Date(Date.now() - 3 * 3_600_000 - 60_000).toISOString();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ updatedAt: hours }))));
+    const first = mount();
+    expect((await screen.findByText("Updated 3 hours ago")).closest("time")?.getAttribute("datetime")).toBe(hours);
+    first.unmount();
+    client.clear();
+    const days = new Date(Date.now() - 2 * 86_400_000 - 60_000).toISOString();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ updatedAt: days }))));
+    const second = mount();
+    expect((await screen.findByText("Updated 2 days ago")).closest("time")?.getAttribute("datetime")).toBe(days);
+    second.unmount();
+    client.clear();
+    respond();
+    mount();
+    await screen.findByText(/match this search/);
+    expect(screen.queryByText(/Updated /)).toBeNull();
+  });
+});

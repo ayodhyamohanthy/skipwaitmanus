@@ -65,7 +65,7 @@ export const JOB_EXPLORER_SNAPSHOT_CONFIG = {
 export const JOB_EXPLORER_FACET_CACHE_TTL_MS = 60_000;
 export const JOB_EXPLORER_FACET_CACHE_MAX = 500;
 
-type CachedFacets = { at: number; total: number; locationTotal?: number; facets: JobsResultsFacets; locationFilter: SQL | undefined; locationFirstFilter?: SQL; presentIds?: ReadonlySet<number> };
+type CachedFacets = { at: number; total: number; locationTotal?: number; updatedAt?: string; facets: JobsResultsFacets; locationFilter: SQL | undefined; locationFirstFilter?: SQL; presentIds?: ReadonlySet<number> };
 
 /** Cache key: every filter that changes the aggregates, with the company set order-normalized. */
 function facetCacheKey(query: JobsResultsQuery): string {
@@ -224,6 +224,8 @@ function buildSummaryQuery(query: JobsResultsQuery, now: Date, where: SQL, prese
   const columns: SQL[] = [sql`COUNT(*) AS total`];
   // D-441/D-728: the count of matches in the `loc` place, so /explore can show it beside the worldwide total.
   if (locationFirstFilter) columns.push(sql`COUNT(CASE WHEN ${locationFirstFilter} THEN 1 END) AS ${sql.identifier("location_total")}`);
+  // D-755/D-452 (8): the newest source fetch time behind this list, read in the same summary scan.
+  columns.push(sql`MAX(s.lastFetchedAt) AS ${sql.identifier("updated_at")}`);
   for (const window of Object.keys(JOBS_RESULTS_POSTED)) {
     const days = JOBS_RESULTS_POSTED[window as keyof typeof JOBS_RESULTS_POSTED];
     columns.push(query.posted
@@ -322,9 +324,17 @@ const storedLocations = z.string().transform((text, ctx) => {
 });
 const locationFacetRow = z.strictObject({ locations: storedLocations.pipe(z.array(z.string())), workMode: z.string(), count });
 const nullableCount = count.nullable();
+// Raw Drizzle execute() preserves MySQL TIMESTAMP strings rather than mapping Dates.
+const storedUpdatedAt = z.union([
+  z.date().transform(date => date.toISOString()),
+  z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/)
+    .transform(value => `${value.replace(" ", "T")}Z`),
+  z.string().datetime(),
+]).nullable();
 const summaryRow = z.strictObject({
   total: count,
   location_total: nullableCount.optional(),
+  updated_at: storedUpdatedAt,
   posted_salary: nullableCount,
   referrer_count: nullableCount,
   ...Object.fromEntries(Object.keys(JOBS_RESULTS_POSTED).map(window => [`posted_${window}`, nullableCount])),
@@ -427,7 +437,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           const aggregatePlan = buildJobExplorerQueries(query, now, locationFilter, presentIds, locationFirstFilter);
           const summaryRows = rows(summaryRow, await snapshot.execute(aggregatePlan.summary));
           if (summaryRows.length !== 1 || !summaryRows[0]) throw new Error("Invalid job search total");
-          const summaryValues: Record<string, number | null> = Object.fromEntries(Object.entries(summaryRows[0]));
+          const summaryValues: Record<string, number | string | null> = Object.fromEntries(Object.entries(summaryRows[0]));
           const requireCount = (key: string): number => {
             const value = summaryValues[key];
             if (typeof value !== "number") throw new Error(`Missing job search aggregate: ${key}`);
@@ -438,6 +448,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           };
           const total = count.parse(summaryValues.total);
           const locationTotal = locationFirstFilter ? requireCount("location_total") : undefined;
+          const updatedAt = summaryRows[0].updated_at ?? undefined;
           const locationRows = await snapshot.execute(aggregatePlan.locations);
           const companyRows = await snapshot.execute(aggregatePlan.companies);
           const industryRows = await snapshot.execute(aggregatePlan.industries);
@@ -513,7 +524,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
             referrer: query.referrer ? unionSingle("referrer", "verified") : { verified: requireCount("referrer_count") },
             industries: facetFromRows(rows(countRow, industryRows)),
           };
-          aggregates = { at: now.getTime(), total, ...(locationTotal === undefined ? {} : { locationTotal }), facets, locationFilter, locationFirstFilter, presentIds: query.referrer ? presentIds : undefined };
+          aggregates = { at: now.getTime(), total, ...(locationTotal === undefined ? {} : { locationTotal }), ...(updatedAt === undefined ? {} : { updatedAt }), facets, locationFilter, locationFirstFilter, presentIds: query.referrer ? presentIds : undefined };
         }
         // A cached aggregate keeps the presence set it was counted with, so total and page always agree.
         const plan = buildJobExplorerQueries(query, now, aggregates.locationFilter, aggregates.presentIds, aggregates.locationFirstFilter);
@@ -527,6 +538,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         const response = jobsResultsResponseSchema.parse({
           jobs, total: aggregates.total,
           ...(aggregates.locationTotal === undefined ? {} : { locationTotal: aggregates.locationTotal }),
+          ...(aggregates.updatedAt === undefined ? {} : { updatedAt: aggregates.updatedAt }),
           facets: aggregates.facets, nextOffset,
         });
         if (!cachedFresh) {

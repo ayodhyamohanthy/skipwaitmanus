@@ -462,6 +462,71 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     }
   });
 
+  // JOBS-1930-location-multi-city (D-747): multi-city lists, country abbreviations, metro area,
+  // country-code prefix and no-place labels normalize to whole place names.
+  it.each([
+    ["Cardiff, London", ["Cardiff", "London"]],
+    ["Dublin, London", ["Dublin", "London"]],
+    ["Dublin/London", ["Dublin", "London"]],
+    ["London, Berlin", ["London", "Berlin"]],
+    ["London, Dublin", ["London", "Dublin"]],
+    ["Berlin, Munich", ["Berlin", "Munich"]],
+    ["Berlin and Munich", ["Berlin", "Munich"]],
+    ["Madrid, Barcelona", ["Madrid", "Barcelona"]],
+    ["Sydney, Melbourne", ["Sydney", "Melbourne"]],
+    ["NYC, Oakland", ["New York", "Oakland"]],
+    ["SF, NY", ["San Francisco", "New York"]],
+    ["SEA, NY", ["Seattle", "New York"]],
+    ["Denver (CO), New York", ["Denver", "New York"]],
+    ["San Francisco, New York City", ["San Francisco", "New York"]],
+    ["U.S.", ["United States"]],
+    ["U.S.A", ["United States"]],
+    ["U.S. Anywhere", ["United States"]],
+    ["MX- Mexico City", ["Mexico City"]],
+    ["Washington DC metro area", ["Washington, DC"]],
+    ["Washington DC-metro area", ["Washington, DC"]],
+    ["EU", []],
+    ["Multiple", []],
+    ["available", []],
+  ] as const)("normalizes a live multi-city or abbreviation label: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  it("keeps the existing whole-place fixtures unchanged", () => {
+    expect(parseGreenhouseLocation("London, UK")).toEqual({ locations: ["London, UK"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Portland, OR")).toEqual({ locations: ["Portland, OR"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Dublin, Ireland")).toEqual({ locations: ["Dublin, Ireland"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Luxembourg, Luxembourg")).toEqual({ locations: ["Luxembourg, Luxembourg"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("San Francisco, CA")).toEqual({ locations: ["San Francisco"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("New York, NY")).toEqual({ locations: ["New York"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Pittsburgh, PA")).toEqual({ locations: ["Pittsburgh, PA"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Los Angeles, CA")).toEqual({ locations: ["Los Angeles, CA"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Los Angeles, California, United States")).toEqual({ locations: ["Los Angeles, California, United States"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Trinidad and Tobago")).toEqual({ locations: ["Trinidad and Tobago"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Cardiff, London (UK)")).toEqual({ locations: ["Cardiff, London"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Canada (Ontario)")).toEqual({ locations: ["Canada (Ontario)"], workMode: "onsite" });
+  });
+
+  it("leaves no multi-city list, country abbreviation or no-place label on the live strings", () => {
+    const live = [
+      "Cardiff, London", "Dublin, London", "Dublin/London", "London, Berlin", "London, Dublin",
+      "Berlin, Munich", "Berlin and Munich", "Madrid, Barcelona", "Sydney, Melbourne", "NYC, Oakland",
+      "SF, NY", "SEA, NY", "Denver (CO), New York", "San Francisco, New York City",
+      "U.S.", "U.S.A", "U.S. Anywhere", "MX- Mexico City",
+      "Washington DC metro area", "Washington DC-metro area", "EU", "Multiple", "available",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/^(?:U\.S\.(?:A\.?)?|U\.S\. Anywhere|EU|Multiple|available)$/i);
+        expect(label, raw).not.toMatch(/^[A-Za-z]{2}-\s/);
+        expect(label, raw).not.toMatch(/metro area/i);
+        expect(label, raw).not.toMatch(/, (?:London|Dublin|Berlin|Munich|Madrid|Barcelona|Melbourne|Oakland|New York)$/);
+        expect(label, raw).not.toMatch(/\//);
+        expect(label, raw).not.toMatch(/\band\b/i);
+      }
+    }
+  });
+
   it.each(["N/A", "n/a", "NA", "tBd", "NONE", "-"])("treats %s as an unknown location", (raw) => {
     expect(parseGreenhouseLocation(` ${raw} `)).toEqual({ locations: [], workMode: "unknown" });
   });
@@ -744,7 +809,8 @@ describe("array and object metadata values (issue #2912 follow-up)", () => {
     ["Americas", []],
     ["Europe", []],
     ["EU", []],
-    ["USA/Canada", ["US", "Canada"]],
+    // D-747 splits "/" at the list level before D-743's list normalization, and D-747 keeps US/USA as written.
+    ["USA/Canada", ["USA", "Canada"]],
     ["US/Canada", ["US", "Canada"]],
     ["US, Canada", ["US", "Canada"]],
     ["Canada, United States", ["Canada", "United States"]],

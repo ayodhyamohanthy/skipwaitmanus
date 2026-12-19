@@ -7,7 +7,7 @@ import { wallJobAskHref } from "@shared/wallJobMarker";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { JobsResultsPagination } from "@/pages/jobs/JobsResultsPagination";
 import { fetchJobsResultsPage } from "@/pages/jobs/jobsResultsClient";
-import { JobList, LocatedJobs } from "./SearchJobList";
+import { JobList, ListUpdatedLine, LocatedJobs } from "./SearchJobList";
 
 /** The 1-based page from the address; absent or invalid values start at page 1 (D-612, D-720). */
 export function readExplorePage(search: string): number {
@@ -106,6 +106,7 @@ export function SearchJobsPaged({ query, location, onOpenJobLink, fallback }: {
           ? <><GoalNum>{data.locationTotal!.toLocaleString()}</GoalNum> in {location} · <GoalNum>{data.total.toLocaleString()}</GoalNum> across all locations</>
           : <><GoalNum>{data.total.toLocaleString()}</GoalNum> {data.total === 1 ? "job matches" : "jobs match"} this search.</>}
       </p>
+      <ListUpdatedLine updatedAt={data.updatedAt} className="mb-3 text-g-meta text-g-ink-3" />
       {results.isError ? <p role="alert" className="mb-3 text-g-meta text-g-ink-2">We couldn’t load that page. Your loaded results are still here. <GoalButton variant="ghost" flush onClick={() => { void results.refetch(); }}>Try again</GoalButton></p> : null}
       {located
         ? <LocatedJobs jobs={jobs} label="Matching jobs" location={location} locationTotal={data.locationTotal} markers={markers} onOpenJobLink={askFor} />
