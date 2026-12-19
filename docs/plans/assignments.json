@@ -20711,8 +20711,8 @@
       "tier": 1,
       "lane": "d057-continuity-release",
       "branch": "agent/queue/d057-continuity-release",
-      "status": "todo",
-      "syncedTo": "D-620",
+      "status": "owner",
+      "syncedTo": "D-746",
       "dependsOn": [
         "D-057-referrer-continuity.qa"
       ],
@@ -20731,7 +20731,7 @@
         "server/referrerEmploymentAccess.test.ts",
         "server/referrerEmploymentCallers.test.ts"
       ],
-      "note": "Parent section 4, release packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change.",
+      "note": "Parent section 4, release packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change. D-746 CEO review: moved to owner (waits for the owner) for the real WorkOS password/inbox and Google attestations, same-account later sign-ins, exact-release verification and 24-hour Sentry watch; the remaining composed QA matrix is registered as D-057-referrer-continuity.qa-matrix on a fresh branch; both creation switches stay false.",
       "priority": "P0",
       "priorityBy": "D-614"
     },
@@ -27351,6 +27351,29 @@
       "note": "D-641 CEO review (D-481 focus: a switched-off feature with no finishing row; D-393, D-387 (4), D-619, D-079, D-042, D-055, D-219, D-540, D-434, D-085): DEMO_TEST_BILLING_ENABLED is built on main (server/demoTestBilling.ts runtime selection by identity, demo checkout/webhook/recovery paths, server/demoTestBilling.test.ts, server/demoTestBillingRoutes.test.ts, config contract at server/configContract.test.ts:172-173; QA-demo-test-billing done) but false in .env.example, absent from wrangler.jsonc vars, and no queue row or open PR flips it. The packet's owner actions are the only missing inputs: set the Chargebee TEST site API key and webhook secret as production secrets through the release-time secrets file path (OPS-deploy-secrets-file; QA_CHARGEBEE_TEST_API_KEY already exists as a repository secret, D-387 (4)); add the webhook endpoint the build names in the Chargebee TEST dashboard; turn DEMO_TEST_BILLING_ENABLED on after QA. Parked at owner with the release condition: owner provisions the TEST site secrets and webhook endpoint -> the row returns to todo for the sandbox QA on the deployed exact SHA (demo seeker buys one plan and one extra referral with test Visa 4012 8888 8888 1881 on the TEST site from skipwait.me, the grant lands, one paid referral is spent on a sandbox request to a real company, a refund settles, the subscription is cancelled; a real account's /plans still reads onSale:false; captures at 1280/390; 24 h Sentry watch) -> flip DEMO_TEST_BILLING_ENABLED: \"true\" in wrangler.jsonc vars only (.env.example stays false; false rollback), update the config pin, verify live. Every other off switch is deliberate or has a row: REFERRER_ACCEPT_REWARDS_ENABLED off for good (D-055), PASS_SALES_ENABLED off (D-219), REFERRER_PURCHASES_ENABLED unimplemented/unsold (D-219 (7)), SKIPPIE_PURCHASE_ENABLED off (D-540), CREDIT_PACKS_ON_SALE false (D-219), COMPANY_RESPONSE_SIGNAL_ENABLED deliberately not registered (D-619), PROMO_GRANTS_ENABLED off until the #35 rebuild (D-079), ENABLE_ADMIN_BOOTSTRAP off by design, and the remaining off switches have their own release rows. No price, plan, legal, login, identity or dependency change; never a real card, never the live site for a demo TEST checkout, never a TEST checkout for a real account."
     },
     {
+      "id": "AUTH-reset-link-preflight",
+      "title": "P0: /reset-password preflights the retired /api/auth/password/reset/verify route (live 404), so every valid reset link reads \"This link has expired or was already used\" before the person types anything (issue #3458)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-reset-link-preflight.md",
+      "tier": 1,
+      "lane": "auth-reset-link-preflight",
+      "branch": "agent/queue/auth-reset-link-preflight",
+      "status": "todo",
+      "syncedTo": "D-643",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "priority": "P0",
+      "priorityBy": "D-643",
+      "owns": [
+        "client/src/pages/goal/sign-in/GoalResetPassword.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "client/src/components/continuity/LinkPersonalPassword.test.tsx",
+        "docs/plans/AUTH-reset-link-preflight.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-643 CEO review (D-019, D-049, D-494, D-153, D-437, D-434, D-085): live GET https://skipwait.me/api/auth/password/reset/verify?token=abc answers 404 {\"error\":\"Not found\"} (live API 30c19f00ca9a77922d5f6efb9d1709a67519c6bc), while client/src/pages/goal/sign-in/GoalResetPassword.tsx:71 still fetches that retired route in checkLink and maps any non-OK answer to the invalid panel (:133-137 \\\"This link has expired or was already used\\\"); the live web chunk assets/ResetPassword-Mzl1N63O.js (web d09f386ee767e22e54c27a8dd3add85b7cb66fb5) contains reset/verify, reset/confirm and that sentence. POST /api/auth/password/reset/confirm is alive (server/passwordResetRoutes.ts:41) and classifies expired (:56); the page already maps code expired/consumed to the invalid panel after submit (:109). Issue #3458 (the founder hit: valid link showed expired at once, and two reset emails) carries the ready rebased branch fix/reset-form-preflight-removal at 1446d3a1f (four commits, only GoalResetPassword.tsx and its two tests; issue reports 36/36 and 34/34 local tests), no PR. Remove the retired preflight so a token opens the form and confirm validates it; update signInGoal.test.tsx and LinkPersonalPassword.test.tsx red-first; pnpm check, focused tests, pnpm build, required exact-head CI; live readback that the live ResetPassword-*.js chunk no longer contains reset/verify. The double-email half is WorkOS createPasswordReset plus SkipWait's own email (server/passwordLinks.ts:49,54; D-078 ruling 6): the WorkOS dashboard Password reset URL and disabling WorkOS's own reset email is the owner's provider-dashboard step, recorded on #3458, not code. No server, schema, migration, route, API-shape, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change; no replacement preflight route."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/P0-jobs-page-fallback.md",
       "syncedTo": "D-645",
@@ -28288,6 +28311,28 @@
       ],
       "note": "Open PR #3567 (branch fix/skippy-large-job-pages) implements this fix but cannot pass the D-166 queue gate because no row names its branch. Register the row and land the fix on agent/queue/skippy-large-job-pages. Skippy fetchJobText used fetchPublicJobLink fixed 512 KB / 5 s link-preview limit, so large career pages such as Google Careers (description after inline scripts, about 1.3 MB) returned an empty body and Skippy asked for pasted text. Let the job-text reader ask for a bounded 2 MB / 10 s read (hard caps 2 MB / 15 s in the shared fetcher; existing callers keep 512 KB / 5 s), strip script/style/noscript bodies in one linear pass, and decode &amp; last so entity decoding cannot double-unescape. Red-first tests in server/skippieSeekerDeps.test.ts and server/jobLinkPreview.test.ts; update docs/SYSTEM_MAP.md. No route, API shape, flag, schema, migration, env key, dependency, price, money, login, identity, privacy or legal-text change.",
       "epic": "ROADMAP"
+    },
+    {
+      "row": "D-057-referrer-continuity",
+      "packet": "docs/plans/D-057-referrer-continuity-qa-matrix.md",
+      "syncedTo": "D-746",
+      "status": "todo",
+      "epic": "D-057",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "D-057-referrer-continuity.qa-matrix",
+      "title": "D-057 continuity QA matrix: finish the remaining composed journeys, races, recovery and captures on a fresh branch with both creation switches off",
+      "lane": "d057-continuity-qa-matrix",
+      "branch": "agent/queue/d057-continuity-qa-matrix",
+      "owns": [
+        "e2e/referrer-continuity.e2e.ts",
+        "e2e/fixtures/referrerContinuity.ts",
+        "design/goal-ui/captures/d057-continuity/qa/**",
+        "docs/plans/D-057-referrer-continuity-qa.md",
+        "docs/plans/D-057-referrer-continuity-qa-matrix.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-746 CEO review (D-200, D-057, D-245, D-398, D-400, D-406, D-408, D-414, D-415, D-433, D-434, D-547, D-618, D-085): the QA row landed the first composed real-MySQL slice in PR #1835 (9bfd0cffb, 3/3 local pass) and the QA report says the row stays todo with the remaining matrix unfinished, but because PR #1835 merged the picker treats the QA row as done (landed evidence) while its status stays todo, so the remaining QA matrix is not pickable and the blocked D-057-referrer-continuity.release row held the queue. Finish the remaining QA packet journey matrix items 3-12 (two-connection races, response-loss/crash, revocation/suspension, employer change and gap, old-work policy refusal, own-employer, founder protection, Find, flags-off) and the D-433 journeys on a fresh branch agent/queue/d057-continuity-qa-matrix, with signed-in 1280/390 captures and the real-MySQL composed server; update the QA and release packet evidence checklists with exact results and any named gap. Both creation switches stay off; simulated provider attestations stay explicit and are not release proof. No production source, switch, schema, migration, provider, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
