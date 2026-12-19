@@ -27952,6 +27952,33 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-727 CEO review (money and funnel numbers, D-018/D-393/D-309/D-085; issue #3466): server/flowBaseline.ts:52-58 passes windowStartMs to loadTransitionsSince but calls source.countRequestsWithoutTransitions() with no argument; server/flowBaselineSource.ts:28,61-66 filters only isNull(referralTransitionEvents.id), so the data-quality count includes every request ever written and the sandbox seeker, while loadRequests (:35-40) excludes SANDBOX_SEEKER_EMAIL and every other figure is cut to the 28-day window. In-memory drizzle fixture on main: requests old(60d, no transition), sandbox(2d, no transition), recent with transition, recent without -> countRequestsWithoutTransitions = 3 (101,102,104) vs loadRequests [101,103,104]; windowed sandbox-excluded answer is 1. The pushed branch baseline-no-transition-window (6acd22d95, no PR) adds a second .where(ne(...)) after .where(and(isNull, gte)), which overwrites the first condition in Drizzle (select.js:610-618) and returns [101,103,104] instead of [104]. Change the interface to countRequestsWithoutTransitions(sinceMs: number), pass windowStartMs, combine isNull + gte(createdAt, new Date(sinceMs)) + sandbox ne in ONE and(...) where, and update the hint at server/flowBaseline.ts:196 to say in this window and sandbox excluded. Red-first: flowBaseline.test.ts asserts windowStartMs is passed and hint wording; new server/flowBaselineNoTransition.test.ts with createInMemoryDrizzle asserts only the in-window non-sandbox unrecorded request is counted (fails on the double-where form). Keep every other D-018 metric unchanged. Shares flowBaseline files with open ADMIN-north-star-pct, ADMIN-demand-eligibility, COMPANY-response-review-action rows (D-309). No schema, migration, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-paged-location.md",
+      "syncedTo": "D-728",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "EXPLORE-paged-location",
+      "title": "The /explore paged search results drop the D-441 location split and show the worldwide count as the location count: /explore?q=dev says 11,565 jobs match while /jobs?q=dev&location=India says 505, and /explore?q=welder shows 36 jobs with no no-jobs-at-location line",
+      "lane": "explore-paged-location",
+      "branch": "agent/queue/explore-paged-location",
+      "owns": [
+        "client/src/pages/explore/SearchJobsPaged.tsx",
+        "client/src/pages/explore/SearchJobList.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore/SearchJobsPaged.test.tsx",
+        "shared/jobsResults.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "docs/plans/EXPLORE-paged-location.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-728 CEO review (D-441, D-153, D-720, D-639, D-434, D-085): live web/API 3665fafca signed-out 1280 and 390 /explore?q=dev (location India) shows 11,565 jobs match this search with pages 1 2 3 ... 232 and heading Matching jobs, while the See all jobs link /jobs?q=dev&location=India shows 505 jobs match this search; /explore?q=welder shows 36 jobs match this search with Matching jobs Welder SpaceX McGregor TX and no No matching jobs in India right now line, while /explore?q=plumber (6 matches) shows it (SearchJobsPaged.tsx:30-38 passes location undefined and loc, :60 prints worldwide data.total, :62 renders one JobList bypassing LocatedJobs; UniversalSearchResults.tsx:92-106 uses it for every job-title search with 20+ matches; SearchJobList.tsx:34-45 LocatedJobs splits locationMatch and prints the no-jobs line; shared/jobsResults.ts:112-114 loc is a ranking hint and location is the strict filter; server/jobExplorerStore.ts:166-172,411-414 uses loc only in pageOrderBy so total is worldwide). Restore D-441 location split and No matching jobs in <place> right now. Here are jobs in other locations. in the paged results and make the count truthful (location-filtered count beside or instead of the worldwide total), keeping the first-20 fallback, alert, See all jobs link, Ask drawer and pager; if a server field is needed add it to shared/jobsResults.ts and server/jobExplorerStore.ts with route and store tests. Shares SearchJobsPaged.tsx, UniversalSearchResults.tsx, universalSearch.test.tsx and SearchJobsPaged.test.tsx with EXPLORE-pager-url (PR #3538 open); merge main and keep both changes. No schema, migration, switch, env, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
