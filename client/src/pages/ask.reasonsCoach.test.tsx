@@ -149,7 +149,7 @@ describe("/ask reasons coaching (D-094)", () => {
     expect(send.getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(send);
     const status = await screen.findByRole("status");
-    expect(within(status).getByRole("heading", { name: "Ask sent to Wipro." })).toBeTruthy();
+    expect(within(status).getByRole("heading", { name: "Referral request sent to Wipro." })).toBeTruthy();
     const sendCall = posts(fetchMock)[0] as unknown as [string, { headers: Record<string, string>; body: string }];
     expect(JSON.parse(sendCall[1].body)).toMatchObject({
       companySlug: "wipro",
