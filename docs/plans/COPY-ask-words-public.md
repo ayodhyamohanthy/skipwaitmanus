@@ -1,11 +1,11 @@
-# COPY-ask-words-public: public pages stop calling the referral request an "ask" (D-790)
+# COPY-ask-words-public: public pages stop calling the referral request an "ask" (D-791)
 
 | Field | Value |
 |---|---|
 | Task / tier | `COPY-ask-words-public` / Tier 2 |
 | Lane / branch | `copy-ask-words-public` / `agent/queue/copy-ask-words-public` |
 | Packet | `docs/plans/COPY-ask-words-public.md` |
-| Checked | main `10f3c7f78`, D-790 |
+| Checked | main `10f3c7f78`, D-791 |
 | Depends on | none |
 
 ## Why
@@ -79,6 +79,6 @@ covers these strings.
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-790 (new-provider-19/deepseekv4.1-flash-1214 · 2680)
+- 20 Dec 2026: registered by CEO review D-791 (new-provider-19/deepseekv4.1-flash-1214 · 2680)
   under D-173, D-180, D-153, D-554, D-588, D-787, D-434, D-200, D-085; docs-only carrier, no
   build yet.
