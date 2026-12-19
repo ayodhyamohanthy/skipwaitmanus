@@ -27329,11 +27329,13 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QA-demo-test-billing-release.md",
-      "syncedTo": "D-641",
+      "syncedTo": "D-723",
       "status": "owner",
       "epic": "ROADMAP",
       "tier": 1,
-      "dependsOn": [],
+      "dependsOn": [
+        "QA-demo-test-billing-parts"
+      ],
       "id": "QA-demo-test-billing-release",
       "title": "Release demo test billing: flip DEMO_TEST_BILLING_ENABLED=true after the owner provisions the Chargebee TEST site secrets and webhook endpoint and the sandbox demo seeker buys, spends and refunds on the TEST site (D-393, D-481)",
       "lane": "qa-demo-test-billing-release",
@@ -27746,6 +27748,41 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-722 CEO review (D-434/D-443): live GET /api/blocks/mine, POST /api/blocks and DELETE /api/blocks/1 with a well-formed swa_ grant bearer answer 401 session-only messages while GET/POST /api/agent/v1/blocks, DELETE /api/agent/v1/blocks/1 and POST /api/agent/v1/requests/1/block answer 404; blocksRoutes has defaultBlockUser (37, idempotent pair insert under transaction and push gates), defaultUnblockUser (63, own block only), defaultListBlocks (71), defaultFindCounterpart (77-85, caller must be seeker or referrer), BlockCheckUnavailableError 503; person routes 168/202/214 mounted at _core/index.ts:592; settingsApi.ts:191,195 + privacyPanels.tsx:27-44 (list/Unblock) and GoalReport.tsx:154 (POST /api/blocks { referralRequestId }); seekerAgentRoutes.ts has no block route; AGENT_SCOPES lookup/draft/send; MCP stays read+propose_ask. Export the four helpers unchanged; add GET /api/agent/v1/blocks (any live grant, own { blocks: [{ id, reason, createdAt }] } no blockedUserId/identity), POST /api/agent/v1/blocks (existing send scope, strict { referralRequestId, reason? } no raw member id, findCounterpart then same blockUser, 201 new / 200 created:false, audit only ids/created), DELETE /api/agent/v1/blocks/:blockId (send scope, same unblockUser, 200 { unblocked: true }, 404 not owned); AGENT_ERROR.blocksScope; explicit route limiter; llms.txt and pinned test updated; red-first server/seekerAgentBlocks.test.ts. Safety reports stay person-only. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-demo-test-billing-parts.md",
+      "syncedTo": "D-723",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "QA-demo-test-billing-parts",
+      "title": "Finish demo TEST billing: TEST webhook, ledger marking, TEST recovery and keep TEST money out of real admin revenue and paying subscribers",
+      "lane": "qa-demo-test-billing-parts",
+      "branch": "agent/queue/qa-demo-test-billing-parts",
+      "owns": [
+        "server/demoTestBilling.ts",
+        "server/demoTestBillingWebhook.ts",
+        "server/chargebeeRoutes.ts",
+        "server/paymentWebhooks.ts",
+        "server/chargebeePendingReconcile.ts",
+        "server/dailyMoneyCheck.ts",
+        "server/db.ts",
+        "server/flowBaselineSource.ts",
+        "server/demoTestBilling.test.ts",
+        "server/demoTestBillingRoutes.test.ts",
+        "server/demoTestBillingWebhook.test.ts",
+        "server/demoTestBillingRecovery.test.ts",
+        "server/chargebeePendingReconcile.test.ts",
+        "server/dailyMoneyCheck.test.ts",
+        "server/adminRevenueBanded.test.ts",
+        "server/flowBaselineSource.test.ts",
+        "docs/plans/QA-demo-test-billing-parts.md",
+        "docs/plans/QA-demo-test-billing-release.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-723 CEO review (money and funnel numbers; D-393, D-641, D-481, D-593, D-018, D-153, D-085): QA-demo-test-billing is marked done and D-641 tells the owner to add the webhook endpoint in the Chargebee TEST dashboard, but only checkout was built. Build commit 26023e0e4 says Webhook, ledger marking, daily money check and recovery are remaining parts; docs/plans/QA-demo-test-billing.md:31-38 names them; server/demoTestBilling.ts:45-56 defines resolveDemoTestWebhookSecret and demoTestReference with no source caller outside server/demoTestBilling.test.ts:65-75; server/chargebeeRoutes.ts:417-418 registers only /api/chargebee/webhook authenticated by resolveChargebeeWebhookSecret (live secret in production, server/chargebeeEnvironment.ts:48-50), no test-webhook route; demo checkout persists site test intents (server/bandedCheckout.ts:156,187,255,289 via resolveBillingRuntimeForAccount server/demoTestBilling.ts:36-41); server/dailyMoneyCheck.ts and server/chargebeePendingReconcile.ts have no demo-test reference; server/demoTestBillingRoutes.test.ts covers checkout only. Also D-393 (4) report exclusion is absent: getRevenueSummary sums all fulfilled bandedCheckoutIntents with no site filter (server/db.ts:6826) and loadSubscriberWallets reads all tokenBalances without sandbox exclusion (server/flowBaselineSource.ts:59). Build POST /api/chargebee/test-webhook behind demoTestBillingEnabled() with resolveDemoTestWebhookSecret, map only TEST intents/subscriptions for the fixed demo account (unmapped/real events record once, grant nothing, alert; live webhook keeps refusing TEST events); apply TEST grants/debits/refunds/cancellations through existing banded handlers with site test and demoTestReference markers; make chargebeePendingReconcile and refund recovery read TEST runtime for TEST-marked intents only; dailyMoneyCheck flags TEST-marked rows on non-demo accounts and excludes demo TEST activity; filter getRevenueSummary banded rows to resolveBillingEnvironment() and exclude the two fixed sandbox accounts from loadSubscriberWallets (null-safe SQL). Red-first server/demoTestBillingWebhook.test.ts, server/demoTestBillingRecovery.test.ts, server/dailyMoneyCheck.test.ts, server/adminRevenueBanded.test.ts and server/flowBaselineSource.test.ts; existing suites stay green. Make QA-demo-test-billing-release dependOn this row (syncedTo D-723), keep it owner-parked. No schema, migration, new env key, dependency, price, plan content, legal, login, identity or privacy change; DEMO_TEST_BILLING_ENABLED stays off on main."
     }
   ]
 }

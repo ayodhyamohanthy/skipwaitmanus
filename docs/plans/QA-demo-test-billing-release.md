@@ -4,7 +4,7 @@
 |---|---|
 | Task / tier | `QA-demo-test-billing-release` / Tier 1 |
 | Lane / branch | `qa-demo-test-billing-release` / `agent/queue/qa-demo-test-billing-release` |
-| Depends on | none (owner-provisioned TEST site secrets and webhook endpoint) |
+| Depends on | `QA-demo-test-billing-parts` (D-723: build the TEST webhook, ledger marking, recovery and report exclusions) and the owner-provisioned TEST site secrets and webhook endpoint |
 | Tracked issue | none open |
 | Checked | main `c1745c118`, D-640 |
 
