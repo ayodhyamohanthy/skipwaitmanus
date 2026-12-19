@@ -25376,8 +25376,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ATS-employer-submit.md",
-      "syncedTo": "D-702",
-      "status": "todo",
+      "syncedTo": "D-707",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -25393,7 +25393,7 @@
         "docs/plans/ATS-employer-submit.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Found by the ATS-EMPLOYER-release composed proof (2026-12-19, design/goal-ui/captures/ats-employer-release/PROOF.md): after a Greenhouse 429 before any write the receipt is reconcile_pending/rate_limited as designed, but the next send calls claimSubmission (which clears errorCode) before dispatchGreenhouse checks claimed.errorCode === rate_limited, so the safe-retry branch never matches and the retry answers reconcile_pending/provider_unavailable instead of retrying POST /v3/candidates. Safety holds: no second candidate is ever posted. Fix: carry the submitted row's errorCode (or previous state) into the dispatch check so a rate_limited pre-write retry runs the create afresh; add a service test for 429 -> retry -> sent with exactly one candidate create and keep the ambiguous 5xx path non-duplicating; add a Greenhouse reconcile test with a stored candidate id; re-run the proof (design/goal-ui/captures/ats-employer-release/proof.mjs) with the 429 retry assertion restored. No schema, migration, route, price, money, login or legal change.",
+      "note": "DONE — ATS-EMPLOYER-429-retry (D-179, D-553, D-614): Found by the ATS-EMPLOYER-release composed proof (2026-12-19, design/goal-ui/captures/ats-employer-release/PROOF.md): after a Greenhouse 429 before any write the receipt is reconcile_pending/rate_limited as designed, but the next send calls claimSubmission (which clears errorCode) before dispatchGreenhouse checks claimed.errorCode === rate_limited, so the safe-retry branch never matches and the retry answers reconcile_pending/provider_unavailable instead of retrying POST /v3/candidates. Safety holds: no second candidate is ever posted. Fix: carry the submitted row's errorCode (or previous state) into the dispatch check so a rate_limited pre-write retry runs the create afresh; add a service test for 429 -> retry -> sent with exactly one candidate create and keep the ambiguous 5xx path non-duplicating; add a Greenhouse reconcile test with a stored candidate id; re-run the proof (design/goal-ui/captures/ats-employer-release/proof.mjs) with the 429 retry assertion restored. No schema, migration, route, price, money, login or legal change.",
       "priority": "P0",
       "priorityBy": "D-614"
     },
@@ -27497,6 +27497,34 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-705 CEO review (D-030, D-081, D-511, D-153, D-434, D-085): signed-out /queue has one action 'Use company email' at client/src/pages/MyCompanyInbox.tsx:295 that calls go(\"/sign-in\") with no referrer intent; live 1280 /sign-in opens with the seeker Find a referral card selected (aria-pressed true), personal email or Google and placeholder you@example.com, losing returnTo=/queue, and 390 asks What brings you here? again, while /sign-in?intent=referrer&returnTo=%2Fqueue opens Give a referral selected and you@company.com. Line 305 (signed-in unverified queue 'Add work email') also calls go(\"/sign-in\") instead of linking /verify like every other referrer surface. Use referrerSignInHref(\"/queue\") for the signed-out action and /verify for the unverified action; update the pinned assertion in client/src/pages/myCompanyInbox.goalReview.test.tsx:346-353 and add an unverified-queue test; keep copy, layout, login rule (work email only, no personal email or social) and every other surface unchanged. Red-first, pnpm check, focused queue and loginRule/signIn tests, pnpm build, exact-head required CI, live 1280/390 readback with Gauge 8/8 and Human line. No schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REGISTRATION-door.md",
+      "syncedTo": "D-709",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REGISTRATION-door",
+      "title": "The landing has no account door for a new visitor: the only account control is \"Sign in\", \"Create a free account\" appears nowhere, and the phone sign-in layout drops the free-account line",
+      "lane": "registration-door",
+      "branch": "agent/queue/registration-door",
+      "owns": [
+        "shared/landingContent.ts",
+        "shared/landingContentEs.ts",
+        "shared/landingContentPtBr.ts",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/goal/home/globalLanding.test.tsx",
+        "client/src/pages/goal/sign-in/GoalSeekerEmailCode.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "shared/landingContent.test.ts",
+        "shared/landingContentEs.test.ts",
+        "shared/landingContentPtBr.test.ts",
+        "docs/plans/REGISTRATION-door.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-709 CEO review (growth funnel, D-434/D-153/D-494): live signed-out GET https://skipwait.me/ shows Fair rules 6, Give a referral 5, How it goes 4, I can refer at my company 2, Sign in 2, Create a free account 0, New here 0; the header's only account control is Sign in (client/src/pages/goal/home/GlobalLandingHero.tsx:82) and the hero helper row (:215) carries only LandingReferrerLink (:88-93); GoalSeekerEmailCode.tsx:131 drops the help sentence when compact, which GoalSeekerForm.tsx:106,135 renders on the phone layout; shared/landingContent.ts:314,407 and the es/pt-BR twins (:159) hold referrerLink. Add createAccountLink (New here? Create a free account, with es and pt-BR equivalents) to all three locales; add LandingCreateAccountLink beside LandingReferrerLink in the hero helper row pointing at /sign-in (one signup flow, header unchanged, plain accessible link); keep the short New here? This creates your free account. sentence on the compact phone layout; pin the door, the phone line and all three locale strings red-first in globalLanding.test.tsx, signInGoal.test.tsx and the landingContent tests; 1280/390 captures for en/es/pt-BR landing and phone sign-in with Gauge: and Human: lines; live readback after deploy. Reference branch landing-signup-door (75b909ee0) is not landable under D-166 (wrong branch shape and no PR); do not push to it. No server, route, API, schema, migration, switch, env key, dependency, price, money, login-rule, identity, privacy or legal-text change."
     },
     {
       "row": "ROADMAP",
