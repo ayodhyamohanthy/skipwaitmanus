@@ -4,6 +4,30 @@
 preparation for GROUP-qa, dependent on GROUP-buyer-ui and GROUP-candidate-ui. It does not
 complete either dependency, authorize activation, or make GROUP-qa eligible to land or be marked done.
 
+## Re-check — 2026-12-19
+
+Main `ad889d86c` (merged into this branch at `74b76b10f`) now carries the Group Plan backend rows:
+GROUP-contracts, GROUP-migration (0138 in `drizzle/deploy/`), GROUP-schema, GROUP-orders,
+GROUP-quote, GROUP-checkout, GROUP-payments, GROUP-claim, GROUP-grants, GROUP-notifications,
+GROUP-recovery, GROUP-delegation, GROUP-send and GROUP-api (`server/groupPlanRoutes.ts` mounts the
+buyer orders/quotes/checkout, claim, delegation, send, recovery and admin review routes, the
+Chargebee `settleGroupPayment` settler and the bounded `group-plan-reconcile`,
+`group-plan-activation` and `group-plan-email` jobs). Both switches remain off
+(`GROUP_PLAN_ENABLED=false`, `GROUP_DELEGATED_SEND_ENABLED=false`).
+
+Still missing before the journeys below can run through the real stack:
+- GROUP-buyer-ui and GROUP-candidate-ui are still `todo`: there are no buyer or candidate screens,
+  routes or navigation entries to drive at 1280/390.
+- `e2e/group-plan.e2e.ts` and `e2e/group-plan-fixtures.ts` are this row's own files and do not exist yet.
+- The production quote witness uses the approved D-413 policy and frozen catalog with
+  `volumeDiscountBasis: "unconfirmed"` and `institutionApproved: false`, so quotes refuse
+  `group_terms_unconfirmed` until the owner confirms the pooling basis and an admin
+  institution-approval store exists.
+
+Every journey row below remains **NOT RUN / UNVERIFIED**. No runtime tests, typecheck, build,
+database connection, provider/email call or browser capture ran for this docs-only draft; no
+switch, code, config or legal text changed.
+
 ## Baseline and read receipt — 2026-11-25
 
 | Item | Evidence / limit |
