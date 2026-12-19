@@ -172,11 +172,13 @@ export default function GoalStart() {
           {previewing ? <p className="mt-3 text-g-meta text-g-ink-3">Checking the link…</p> : null}
 
           {preview ? (
-            <StatusLine tone={preview.companyDomain ? "pass" : "warn"}>
+            <StatusLine tone={preview.companyDomain && !(preview.catalogListed === true && preview.status === "unreachable") ? "pass" : "warn"}>
               {preview.status === "unreachable" && previewHasSafeEmployer
-                ? <>Company identified as {preview.companyDomain}; we couldn&apos;t verify this page is still open. Check the link before sending.</>
+                ? preview.catalogListed === true
+                  ? <>Company identified as {preview.companyName || preview.companyDomain}; this role is no longer listed.</>
+                  : <>Company identified as {preview.companyDomain}; we couldn&apos;t verify this page is still open. Check the link before sending.</>
                 : preview.companyDomain
-                  ? <>Company identified: {preview.companyName || preview.companyDomain}{preview.roleTitle && preview.fetched !== false ? <> · {preview.roleTitle}</> : null}</>
+                  ? <>Company identified: {preview.companyName || preview.companyDomain}{preview.roleTitle && (preview.fetched !== false || preview.catalogListed === true) ? <> · {preview.roleTitle}</> : null}</>
                   : companySuggestion
                     ? <>{previewReason}{previewReason ? " " : ""}Is this {companySuggestion.name}?</>
                     : <>{preview.reason} {preview.recoveryAction}</>}

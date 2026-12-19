@@ -92,6 +92,8 @@ export const companyJobsResponseSchema = z
     source: companyJobSourceSchema.nullable(),
     syncedAt: z.string().datetime().nullable(),
     completeness: catalogCompletenessSchema,
+    /** D-753: the place the server applied for a `preferLocation` request, and how many other matching places exist. */
+    preferredLocation: z.object({ place: z.string().min(1).nullable(), others: z.number().int().nonnegative() }).strict().optional(),
   })
   .strict();
 export type CompanyJobsResponse = z.infer<typeof companyJobsResponseSchema>;

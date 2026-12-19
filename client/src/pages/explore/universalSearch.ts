@@ -77,6 +77,8 @@ export interface UniversalSearchState {
   jobs: SearchJobHit[];
   /** "unavailable" when no job source is live: an empty `jobs` then says nothing about the query. */
   catalogState: "ok" | "unavailable";
+  /** D-755/D-452 (8): the newest catalog source fetch time behind the job hits, ISO datetime; absent when none. */
+  updatedAt?: string;
   /** D-498: the company the results are for when the server corrected a clear typo; null or absent otherwise. */
   correctedQuery?: string | null;
   /** D-498: up to three companies the seeker may have meant, when no one was clearly meant; absent means none. */
@@ -133,6 +135,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
   return {
     status: "ready", query, location, rankedLocation: data.locationResult?.location, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
     discoveryState: data.discoveryState, jobLink: data.jobLink, jobs: data.jobs, catalogState: data.catalogState,
+    updatedAt: data.updatedAt,
     correctedQuery: data.correctedQuery ?? null, didYouMean: data.suggestions ?? [], noMatch, retry,
   };
 }

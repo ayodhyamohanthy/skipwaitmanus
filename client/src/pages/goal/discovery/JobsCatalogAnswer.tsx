@@ -56,7 +56,7 @@ export function JobsCatalogAnswer({ query, location, answer, onRetry, onAsk }: J
     if (jobs.length > 0 || response.jobLink) {
       const state: UniversalSearchState = {
         status: "ready", query: response.query, kind: response.kind, suggestions: response.companies, discovered: response.discovered,
-        discoveryState: response.discoveryState, jobLink: response.jobLink, jobs, catalogState: response.catalogState, noMatch: false, retry: onRetry,
+        discoveryState: response.discoveryState, jobLink: response.jobLink, jobs, catalogState: response.catalogState, updatedAt: response.updatedAt, noMatch: false, retry: onRetry,
       };
       return (
         <div>

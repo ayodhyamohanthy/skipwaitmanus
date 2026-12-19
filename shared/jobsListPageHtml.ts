@@ -5,6 +5,7 @@ import {
   jobsResultsPagination, jobsResultsPageHref, JOBS_RESULTS_PAGE_SIZE,
   type JobsResultsFilters, type JobsResultsJob, type JobsResultsResponse,
 } from "./jobsResults";
+import { searchListUpdatedLabel } from "./search";
 
 const SITE = "https://skipwait.me";
 export const JOBS_LIST_TITLE = "Browse roles worth a referral — skipwait.me";
@@ -62,9 +63,16 @@ export function jobsListJsonLd(response: JobsResultsResponse, page: number): Rec
   };
 }
 
-export function jobsListMarkup(response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number): string {
+/** D-755/D-452 (8): the list's newest source fetch time beside the count; nothing when the API gives no time. */
+function updatedMarkup(updatedAt: string | undefined, now: Date): string {
+  const label = searchListUpdatedLabel(updatedAt, now);
+  if (!updatedAt || !label) return "";
+  return ` <time datetime="${escapeHtml(updatedAt)}">${escapeHtml(label)}</time>`;
+}
+
+export function jobsListMarkup(response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number, now: Date = new Date()): string {
   const pagination = jobsResultsPagination(page, response.total);
-  const count = `<p role="status"><strong>${response.total.toLocaleString("en-US")}</strong> ${response.total === 1 ? "job matches" : "jobs match"} this search.</p>`;
+  const count = `<p role="status"><strong>${response.total.toLocaleString("en-US")}</strong> ${response.total === 1 ? "job matches" : "jobs match"} this search.${updatedMarkup(response.updatedAt, now)}</p>`;
   const roles = response.jobs.map(job => {
     const company = `<a href="/explore/${encodeURIComponent(job.companySlug)}">${escapeHtml(job.companyName)}</a>`;
     const where = job.locations.length ? job.locations.join(" · ") : "Location not specified";
@@ -100,11 +108,11 @@ function rewriteJobsListHead(shell: string, page: number): string | null {
 }
 
 /** Rewrite the app shell for the /jobs list: title, description, self-canonical, social tags, body and ItemList data. */
-export function renderJobsListPage(shell: string, response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number): string | null {
+export function renderJobsListPage(shell: string, response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number, now: Date = new Date()): string | null {
   const rewritten = rewriteJobsListHead(shell, page);
   if (rewritten === null) return null;
   return rewritten
-    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobsListMarkup(response, filters, selectedId, page)}</div>`)
+    .replace(/<div id="root">\s*<\/div>/, () => `<div id="root">${jobsListMarkup(response, filters, selectedId, page, now)}</div>`)
     .replace("</head>", () => `<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script></head>`);
 }
 
@@ -131,12 +139,12 @@ export function splitJobsListShell(shell: string, page: number): JobsListShellPa
  * root, the ItemList JSON-LD and the shell tail. The cleanup script removes the injected list if the
  * app has already mounted into #root (React replaces it when it mounts later).
  */
-export function renderJobsListStream(shell: string, response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number): JobsListStreamParts | null {
+export function renderJobsListStream(shell: string, response: JobsResultsResponse, filters: JobsResultsFilters, selectedId: number | null, page: number, now: Date = new Date()): JobsListStreamParts | null {
   const parts = splitJobsListShell(shell, page);
   if (parts === null) return null;
   const cleanup = `<script>(function(){var r=document.getElementById("root");var s=r&&r.querySelector('[data-skipwait-snapshot="jobs"]');if(s&&r.childNodes.length>1)s.remove();})();</script>`;
   return {
     head: parts.head,
-    body: `${jobsListMarkup(response, filters, selectedId, page)}</div>${cleanup}<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script>${parts.tail}`,
+    body: `${jobsListMarkup(response, filters, selectedId, page, now)}</div>${cleanup}<script type="application/ld+json" data-skipwait-jsonld="jobs-list">${safeJson(jobsListJsonLd(response, page))}</script>${parts.tail}`,
   };
 }
