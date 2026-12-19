@@ -355,7 +355,9 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     ["Iasi Office", ["Iasi"]],
     ["Los Angeles HQ", ["Los Angeles"]],
     ["Nashville Office", ["Nashville"]],
-    ["New York Privy HQ", ["New York Privy"]],
+    // JOBS-1930-location-leftovers (D-769): the live raw behind the "New York Privy" facet is
+    // "New York Privy HQ"; the HQ suffix is stripped and the company word dropped, leaving New York.
+    ["New York Privy HQ", ["New York"]],
     ["Salt Lake City Office", ["Salt Lake City"]],
     ["Singapore - Singapore Office", ["Singapore"]],
     ["Cosmic HQ", ["Cosmic"]],
@@ -913,6 +915,20 @@ describe("Ashby office, metro and placeholder labels (JOBS-1930-location-leftove
     ["IL & New York", ["New York"]],
   ] as const)("normalizes the live label %s to its whole place", (raw, locations) => {
     expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  // The live raw strings behind the Stripe facets: the label sits in a comma list or after a dash prefix.
+  it.each([
+    ["US - National", [], "onsite"],
+    ["US - Premium", [], "onsite"],
+    ["US-REM, CHI, ATL", ["Chicago", "Atlanta"], "onsite"],
+    ["US - East Coast, New York, US - Remote", ["United States", "New York", "US"], "remote"],
+    ["Chicago, Atlanta, US-Remote, Toro", ["Chicago", "Atlanta", "US"], "remote"],
+    ["Dublin, London, Paris, Berlin, Sweden (Remote)", ["Dublin", "London", "Paris", "Berlin"], "remote"],
+    ["San Francisco, CA; Chicago, IL & New York, NY", ["San Francisco", "Chicago", "New York"], "onsite"],
+    ["New York Privy HQ", ["New York"], "onsite"],
+  ] as const)("normalizes the live raw shape %s to its whole places", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
   });
 
   it("leaves no office, building, metro, placeholder or typo label on the live strings", () => {
