@@ -6,6 +6,8 @@ import { assistantApprovals, notifications, referralAttachments, seekerAgentCont
 import { getDb } from "./db";
 import { askLevelCostEnabled, listJobSeekerCompanyReferrals, previewBandedAskCost, reconfirmWaitingAsk, withdrawCompanyReferralRequest } from "./db";
 import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
+import { getSeekerJobAlertsStore } from "./seekerJobAlertsStore";
+import { ALERTS_DIGEST_ENABLED } from "../shared/seekerJobAlerts";
 import { bandedAskQuoteSchema } from "../shared/acceptedAskCost";
 import { createOpenReferralInterestStore, OpenReferralInterestError, type OpenReferralInterestDatabase } from "./openToReferralsInterest";
 import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
@@ -208,7 +210,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "readClarification" | "replyClarification" | "openReferralInterests"> {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts"> {
   const interestStore = async () => {
     const database = await getDb();
     if (!database) return null;
@@ -269,6 +271,17 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       inbox: async (userId: number) => (await requireInterestStore()).inbox(userId),
       quote: async (userId: number, catalogJobId: number) => bandedAskQuoteSchema.parse(await previewBandedAskCost(userId, { catalogJobId })),
       decide: async (userId: number, interestRef: string, input) => (await requireInterestStore()).decide(userId, interestRef, input),
+    },
+    /**
+     * D-443 (2), D-640 (AGENT-ACT-job-alerts): the person's own saved job-search
+     * store (`getSeekerJobAlertsStore()`), scoped by the grant owner's user id.
+     */
+    jobAlerts: {
+      enabled: () => ALERTS_DIGEST_ENABLED,
+      list: async (userId: number) => (await getSeekerJobAlertsStore()).list(userId),
+      create: async (userId: number, input: unknown) => (await getSeekerJobAlertsStore()).create(userId, input),
+      setPaused: async (userId: number, alertId: number, input: unknown) => (await getSeekerJobAlertsStore()).setPaused(userId, alertId, input),
+      remove: async (userId: number, alertId: number) => (await getSeekerJobAlertsStore()).remove(userId, alertId),
     },
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a

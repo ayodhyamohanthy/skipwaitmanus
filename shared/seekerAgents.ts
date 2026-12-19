@@ -212,4 +212,6 @@ export const AGENT_ERROR = {
   interestNotFound: "This interest was not found.",
   interestClosed: "This interest is no longer open.",
   interestUnavailable: "Open to referrals is unavailable right now. Try again in a moment.",
+  /** D-443 (2), D-640: saving, pausing or removing job-search alerts needs the grant's `draft` scope. */
+  alertsScope: "This agent cannot manage job alerts",
 } as const;
