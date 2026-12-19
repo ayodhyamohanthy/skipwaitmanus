@@ -83,4 +83,4 @@ No other files are in this row. Shares `server/locationSearch.ts` and `server/lo
 
 ## Status
 
-- SEARCH-employment-type-query: todo — registered by CEO review (D-789), 2026-12-20.
+- SEARCH-employment-type-query: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 9ddb — 2026-12-20 — branch agent/queue/search-employment-type-query.
