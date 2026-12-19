@@ -158,6 +158,37 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getAllByText("₹2290")).toHaveLength(2);
   });
 
+  it("counts the D-037 supply bar across all verified companies and discloses the top-12 slice (D-729)", async () => {
+    // 12 waiting companies in the table, none with 3 available referrers; the summary counts
+    // all 15 verified companies, 3 of which meet the 3-available bar outside the slice.
+    const truncated = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 3 },
+      coverage: Array.from({ length: 12 }, (_, index) => ({
+        companyDomain: `waiting${String(index + 1).padStart(2, "0")}.example`,
+        verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 1,
+      })),
+    };
+    stub({ health: reply({ health: HEALTH, baseline: truncated }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Companies at or above 3 available referrers: 3\./)).toBeTruthy();
+    expect(screen.getByText(/top 12 of 15 verified companies/)).toBeTruthy();
+  });
+
+  it("falls back to the shown coverage rows when an older answer has no coverageSummary, with no slice note", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Companies at or above 3 available referrers: 1\./)).toBeTruthy();
+    expect(screen.queryByText(/top 12 of/)).toBeNull();
+  });
+
+  it("shows no slice note when every verified company fits in the coverage table", async () => {
+    stub({ health: reply({ health: HEALTH, baseline: { ...BASELINE, coverageSummary: { totalCompanies: 1, shownCompanies: 1, atOrAboveThreeAvailable: 1 } } }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Companies at or above 3 available referrers: 1\./)).toBeTruthy();
+    expect(screen.queryByText(/top 12 of/)).toBeNull();
+  });
+
   it("shows the live banded plan and extra-referral revenue beside legacy credit-pack payments", async () => {
     stub();
     renderPage(<GoalAdminFlowHealth />);
