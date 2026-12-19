@@ -195,3 +195,4 @@ own block and report routes and the block store stay unchanged.
 ## Status
 
 - AGENT-ACT-blocks: registered — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 3c65 — 2026-12-19 — CEO review; row registered from live evidence; build, tests and live readback pending.
+- AGENT-ACT-blocks: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 5dea — 2026-12-19 — branch agent/queue/agent-act-blocks
