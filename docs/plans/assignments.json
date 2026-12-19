@@ -27408,6 +27408,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-704 CEO review (D-515 stand-in, D-064 supply focus; D-018, D-593, D-610, D-153): buildFlowBaseline accumulates waitingByDomain from every pending unassigned request without operatorDomains(), so demand and coverage.waitingAsks count operator domains (skipwait.me, reviewer.skipwait.me, admin mailbox); computeCoverageGaps (shared/flowBaseline.ts:176-190) reports an operator-domain waiting request as an uncovered gap with verifiedCoverage 0 while countVerifiedCoverageByDomain excludes operator referrers. Fixture run on main 2f889486a: a pending skipwait.me request with one verified skipwait.me referrer gives demand [{companyDomain:skipwait.me,waitingAsks:1,oldestWaitingDays:2,verifiedReferrers:0}], coverage [], gaps [{companyDomain:skipwait.me,waitingRequests:1,verifiedCoverage:0}]; server/flowHealth.test.ts:80-90 pins reviewer.skipwait.me as a gap. Skip operator domains in waitingByDomain and computeCoverageGaps; keep weekly asks, outcomes, uncovered and all other metrics. Red-first server/flowBaseline.test.ts and server/flowHealth.test.ts. Shares server/flowBaseline.ts with ADMIN-north-star-pct. No schema, migration, API shape, copy, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/MONEY-check-housekeeping.md",
+      "syncedTo": "D-706",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "MONEY-check-housekeeping",
+      "title": "MONEY-check housekeeping: stop reporting the reviewer demo wallets and the all-zero coverage line",
+      "lane": "money-check-housekeeping",
+      "branch": "agent/queue/money-check-housekeeping",
+      "owns": [
+        "server/dailyMoneyCheck.ts",
+        "server/dailyMoneyCheck.test.ts",
+        "server/db.ts",
+        "server/sandboxTopUp.test.ts",
+        "server/scheduledJobRunner.ts",
+        "docs/plans/MONEY-check-housekeeping.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-706 CEO review (money, D-065/D-393/D-085/D-457): dailyMoneyCheck.ts:1009 pushes provider_recon_coverage into findings on every check (a zero-counter line sends the founder an email on a clean day) and auditWallets reads the two reviewer demo wallets (the sandbox top-up drift, D-393 (a)). Add notes?: string[] to JobRunOutput; a clean coverage line is a note, a real gap a finding; skip SANDBOX_SEEKER_EMAIL and SANDBOX_REFERRER_EMAIL wallets. Branch money-check-housekeeping (aa43bad6e) predates main by 300 commits: merge current main. No balance, payment, transaction, price, ledger, switch, schema, migration, login, identity, privacy or legal change."
     }
   ]
 }
