@@ -24,6 +24,9 @@ import {
   type OpenReferralSeekerInbox,
 } from "../shared/openToReferrals";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
+import { getBlockedRequestIds as defaultGetBlockedRequestIds } from "./blocksRoutes";
+import { isReferralProgressUpdateStatus, type ReferralProgressUpdateStatus } from "../shared/referral";
+import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
 import {
   AGENT_DAILY_CALL_CAP,
   AGENT_ERROR,
@@ -43,6 +46,7 @@ import {
   type AgentConversationMessageView,
   type AgentConversationView,
   type AgentConversationSendResultView,
+  agentProgressResultSchema,
   agentWithdrawResultSchema,
   agentConversationViewSchema,
   agentConversationSendResultSchema,
@@ -190,6 +194,23 @@ export type SeekerAgentRouteDeps = {
     quote: (userId: number, catalogJobId: number) => Promise<BandedAskQuote>;
     decide: (userId: number, interestRef: string, input: OpenReferralDecisionInput) => Promise<OpenReferralDecisionResult>;
   };
+  /**
+   * D-443 (2), D-635 (AGENT-ACT-progress): the person's own progress transaction
+   * (`updateReferralProgress(userId, { requestId, status, referenceId })` in
+   * server/db.ts), so an agent records the same milestone under the same
+   * participant, order and idempotency rules. Optional so older callers answer 503.
+   */
+  recordProgress?: (userId: number, input: { requestId: number; status: ReferralProgressUpdateStatus; referenceId: string | null }) => Promise<{
+    status: string;
+    revision: number;
+    replayed: boolean;
+    changed: boolean;
+    jobSeekerId?: number | null;
+    companyDomain?: string | null;
+    roleTitle?: string | null;
+  }>;
+  /** D-635: the same block lookup the person's progress route uses; defaults to getBlockedRequestIds. */
+  getBlockedRequestIds?: (userId: number, requestIds: number[]) => Promise<Set<number>>;
   /** SKIPPY-6: one in-app notice, plus at most one email a day with a direct link (D-060). */
   notifySendRequest: (input: { userId: number; agentName: string; approvalId: number; companyName: string; cost: number; origin: string }) => Promise<void>;
   /** Optional override for testing auto-send approval execution. Defaults to decideAssistantApprovalWithAgentSend. */
@@ -575,6 +596,74 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         return noStore(res).status(409).json({ error: message });
       }
       return unavailable();
+    }
+  });
+
+  /**
+   * D-443 (2), D-635 (AGENT-ACT-progress): an agent holding the `send` scope records
+   * a factual milestone on the grant owner's own accepted request through the same
+   * `updateReferralProgress` transaction the person's conversation route calls. The
+   * strict progress view keeps only status, revision and replay flags; the audit
+   * detail names the request id and status only.
+   */
+  const progressLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  app.post("/api/agent/v1/requests/:requestId/progress", progressLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.progress");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail: AGENT_ERROR.progressScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.progressScope });
+    }
+    const rawId = req.params.requestId ?? "";
+    const requestId = /^[1-9]\d*$/.test(rawId) ? Number(rawId) : NaN;
+    const statusInput: unknown = req.body?.status;
+    const badInput = (detail: string, message: string) => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
+      return noStore(res).status(400).json({ error: message });
+    };
+    if (!Number.isSafeInteger(requestId) || requestId <= 0 || !isReferralProgressUpdateStatus(statusInput)) {
+      return badInput("invalid progress input", "Choose a real referral progress milestone");
+    }
+    const status = statusInput;
+    const referenceId = normalizeReferenceId(req.body?.referenceId);
+    if (referenceId === undefined || (referenceId !== null && status !== "intro_made")) {
+      return badInput(`request ${requestId} ${status}`, REFERENCE_ID_ERROR);
+    }
+    const detail = `request ${requestId} ${status}`;
+    const unavailable = () => noStore(res).status(503).json({ error: "Referral progress updates are unavailable right now" });
+    try {
+      const blocked = await (deps.getBlockedRequestIds ?? defaultGetBlockedRequestIds)(grant.userId, [requestId]);
+      if (blocked.has(requestId)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: "This private request is not available" });
+      }
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "failure", detail });
+      return unavailable();
+    }
+    if (!deps.recordProgress) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "failure", detail });
+      return unavailable();
+    }
+    try {
+      const result = await deps.recordProgress(grant.userId, { requestId, status, referenceId });
+      const progress = agentProgressResultSchema.parse({ status: result.status, revision: result.revision, replayed: result.replayed, changed: result.changed });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "success", detail });
+      return noStore(res).status(200).json({ progress });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "We could not record this referral progress";
+      if (/Database unavailable/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "failure", detail });
+        return unavailable();
+      }
+      if (/only available after the referral is accepted|not available to you/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
+        return noStore(res).status(403).json({ error: message });
+      }
+      const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.progress", outcome: "denied", detail });
+      return noStore(res).status(409).json({ error: message, ...(currentState === undefined ? {} : { currentState }) });
     }
   });
 
