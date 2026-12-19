@@ -227,3 +227,4 @@ unchanged.
 ## Status
 
 - AGENT-ACT-reconfirm-clarify: registered — DeepSeek V4.1 Flash 1214 Free (CEO review) — 2026-12-19 — row registered from live evidence (D-627); build, tests and live readback pending.
+- AGENT-ACT-reconfirm-clarify: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 5dea — 2026-12-19 — branch agent/queue/agent-act-reconfirm-clarify
