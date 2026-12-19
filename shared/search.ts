@@ -20,6 +20,14 @@ export const SEARCH_COMPANY_LIMIT = 10;
 export const SEARCH_JOB_LIMIT = 20;
 /** One client's requests per minute; a person typing stays far below it. */
 export const SEARCH_RATE_LIMIT = 60;
+/** SEARCH-api-paging: the `/api/jobs/results` offset bounds (0 to 1,000,000), never a catalog size. */
+export const SEARCH_MAX_OFFSET = 1_000_000;
+/** A requested job offset: an integer or a decimal HTTP string, never broad coercion. */
+export const searchOffsetSchema = z.union([
+  z.number().int().min(0).max(SEARCH_MAX_OFFSET),
+  z.string().regex(/^(?:0|[1-9]\d{0,6})$/).transform(Number).pipe(z.number().int().min(0).max(SEARCH_MAX_OFFSET)),
+]);
+export type SearchOffset = z.infer<typeof searchOffsetSchema>;
 
 /** Public query, optional preferred location, and explicit hierarchy-verdict representation. */
 export const searchQuerySchema = z.strictObject({
@@ -30,6 +38,8 @@ export const searchQuerySchema = z.strictObject({
   typos: z.literal("1").optional(),
   /** "Search instead for …": the typed words exactly, no correction. */
   exact: z.literal("1").optional(),
+  /** SEARCH-api-paging: opt-in paging; a plain answer keeps today's 7 keys and 20 jobs. */
+  offset: searchOffsetSchema.optional(),
 });
 
 /** What the server decided the input is. */
@@ -98,6 +108,32 @@ export const searchResponseSchema = z
     locationResult: searchLocationResultSchema.optional(),
     /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */
     ...companyTypoFields,
+    /** SEARCH-api-paging: the full count of matching open jobs; present only when `offset` was sent. */
+    total: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+    /** SEARCH-api-paging: the next page's offset, or null on the last page; present only when `offset` was sent. */
+    nextOffset: z.number().int().min(0).max(SEARCH_MAX_OFFSET).nullable().optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.total !== undefined && value.jobs.length > value.total) {
+      ctx.addIssue({ code: "custom", path: ["total"], message: "Total includes every job on this page" });
+    }
+    if (value.nextOffset !== undefined && value.total === undefined) {
+      ctx.addIssue({ code: "custom", path: ["nextOffset"], message: "A next offset needs the total" });
+    }
+    if (value.nextOffset !== undefined && value.nextOffset !== null
+      && (value.nextOffset <= 0 || (value.total !== undefined && value.nextOffset >= value.total))) {
+      ctx.addIssue({ code: "custom", path: ["nextOffset"], message: "A next offset stays inside the matches" });
+    }
+  });
 export type SearchResponse = z.infer<typeof searchResponseSchema>;
+
+/**
+ * SEARCH-api-paging: the next page's offset when more matches exist, else null. It is the requested offset
+ * plus the jobs actually returned, so a page never skips a job the answer did not return, and it stays
+ * inside the offset bound the route accepts.
+ */
+export function searchNextOffset(offset: number, returned: number, total: number): number | null {
+  const next = offset + returned;
+  return returned > 0 && next < total && next <= SEARCH_MAX_OFFSET ? next : null;
+}

@@ -11,7 +11,7 @@
 import express, { type Express, type Request, type Response } from "express";
 import { z } from "zod";
 import type { PublicCompany } from "../shared/companies";
-import type { SearchResponse } from "../shared/search";
+import { searchNextOffset, searchOffsetSchema, type SearchResponse } from "../shared/search";
 import { preferredLocationSchema } from "../shared/jobLocation";
 import { referrerPresenceLabel } from "../shared/referrerPresenceCopy";
 import { jobsResultsQuerySchema, jobsResultsResponseSchema, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse } from "../shared/jobsResults";
@@ -29,8 +29,8 @@ const JOB_LIMIT = 10;
 const SITE = "https://skipwait.me";
 
 export type PublicMcpDeps = {
-  /** Called with correctTypos on (D-498), so an agent gets the same typo help as the search box. */
-  search: (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean) => Promise<SearchResponse>;
+  /** Called with correctTypos on (D-498), so an agent gets the same typo help as the search box; `offset` only when asked (SEARCH-api-paging). */
+  search: (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean, offset?: number) => Promise<SearchResponse>;
   getCompany: (slug: string) => Promise<PublicCompany | undefined>;
   companyJobs: (slug: string, limit: number) => Promise<PublicCompanyJobs>;
   /** JOBS-filters-more (D-501): the same /api/jobs/results query the /jobs page uses, so MCP filters match the page. */
@@ -47,6 +47,8 @@ const searchFilterShape = jobsResultsQuerySchema.pick({
 const searchArgs = z.strictObject({
   query: z.string().trim().min(1).max(200),
   location: preferredLocationSchema.optional(),
+  /** SEARCH-api-paging: no default; present only when the caller asked to page. */
+  offset: searchOffsetSchema.optional(),
   ...searchFilterShape,
 });
 const companyArgs = z.strictObject({ slug: z.string().regex(SLUG) });
@@ -59,12 +61,13 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: 
 export const PUBLIC_MCP_TOOLS = [
   {
     name: "search_referrals",
-    description: "Search skipwait.me for a company, job title, job link or company website. Returns matching companies (with whether verified employees have joined), worldwide companies, and open jobs from companies' own careers sites, each with the page where a person can request a private referral. Optional job filters are the same as the skipwait.me/jobs page and its URL query. Read-only, public data.",
+    description: "Search skipwait.me for a company, job title, job link or company website. Returns matching companies (with whether verified employees have joined), worldwide companies, and open jobs from companies' own careers sites, each with the page where a person can request a private referral. Optional job filters are the same as the skipwait.me/jobs page and its URL query. Pass offset (0, 10, 20 …) to page through jobs 10 at a time: the answer then includes total and nextOffset. Read-only, public data.",
     inputSchema: {
       type: "object",
       properties: {
         query: { type: "string", description: "One thing: a company or brand name, a job title (e.g. software engineer), a job link or a company website. Put a place in location, not here." },
         location: { type: "string", description: "Optional place, e.g. Bengaluru or Remote: jobs there are listed first" },
+        offset: { type: "integer", minimum: 0, maximum: 1_000_000, description: "Optional 0-based job offset: returns the next page of jobs (10 at a time) with total and nextOffset" },
         company: { type: "array", items: { type: "string" }, description: "Optional company slugs (up to 25), e.g. [\"openai\"]: only jobs at those companies" },
         workMode: { type: "string", enum: ["onsite", "hybrid", "remote", "unknown"], description: "Optional work mode" },
         level: { type: "integer", minimum: 1, maximum: 10, description: "Optional job level, 1 to 10" },
@@ -148,13 +151,20 @@ async function callTool(name: unknown, args: unknown, clientKey: string, deps: P
   if (name === "search_referrals") {
     const parsed = searchArgs.safeParse(input);
     if (!parsed.success) return toolError("Send a query of 1 to 200 characters, an optional location of up to 80, and valid job filters.");
-    const { query, location, ...filterArgs } = parsed.data;
+    const { query, location, offset, ...filterArgs } = parsed.data;
     const hasFilters = FILTER_KEYS.some(key => filterArgs[key] !== undefined);
     if (!hasFilters) {
-      return textResult(searchView(await deps.search(query, clientKey, location, false, true)));
+      const answer = offset === undefined
+        ? await deps.search(query, clientKey, location, false, true)
+        : await deps.search(query, clientKey, location, false, true, offset);
+      const view = searchView(answer);
+      if (offset === undefined) return textResult(view);
+      // SEARCH-api-paging: 10-job steps over the same ranked order; total and nextOffset only when asked.
+      const total = answer.total ?? offset + answer.jobs.length;
+      return textResult({ ...view, total, nextOffset: searchNextOffset(offset, view.jobs.length, total) });
     }
     // JOBS-filters-more: the same validated query and catalog projection as GET /api/jobs/results.
-    const explorerQuery = jobsResultsQuerySchema.parse({ ...filterArgs, q: query, ...(location !== undefined ? { location } : {}) });
+    const explorerQuery = jobsResultsQuerySchema.parse({ ...filterArgs, q: query, ...(location !== undefined ? { location } : {}), ...(offset !== undefined ? { offset } : {}) });
     const answer = await deps.search(query, clientKey, location, false, true);
     let results: JobsResultsResponse;
     try {
@@ -165,10 +175,12 @@ async function callTool(name: unknown, args: unknown, clientKey: string, deps: P
     }
     // The filtered catalog read replaces the unfiltered hits and their catalog note: these jobs are live.
     const { jobs: _unfilteredJobs, note: _catalogNote, ...base } = searchView(answer);
+    const jobs = results.jobs.slice(0, JOB_LIMIT).map(filteredJobView);
     return textResult({
       ...base,
-      jobs: results.jobs.slice(0, JOB_LIMIT).map(filteredJobView),
+      jobs,
       total: results.total,
+      ...(offset !== undefined ? { nextOffset: searchNextOffset(offset, jobs.length, results.total) } : {}),
     });
   }
   if (name === "get_company") {

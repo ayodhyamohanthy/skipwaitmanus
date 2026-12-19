@@ -11,8 +11,8 @@ import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { captureServerError } from "./sentry";
 
 export type SearchRouteDeps = {
-  /** `correctTypos` (D-498) is passed only when the client asked with typos=1 and not exact=1. */
-  search: (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean) => Promise<SearchResponse>;
+  /** `correctTypos` (D-498) is passed only when the client asked with typos=1 and not exact=1; `offset` (SEARCH-api-paging) only when asked. */
+  search: (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean, offset?: number) => Promise<SearchResponse>;
   now?: () => number;
   /** REACH-backend (D-429): signs each server-returned discovered candidate while collection is on; absent or off, the answer is unchanged. */
   reachWitness?: ReachWitnessIssuer;
@@ -50,11 +50,18 @@ export function registerSearchRoutes(app: Express, deps: SearchRouteDeps) {
     try {
       // The extra arguments travel only when asked for, so every other call is exactly as before.
       const correctTypos = parsed.data.typos === "1" && parsed.data.exact !== "1";
-      const found = correctTypos
-        ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, parsed.data.locationDetails === "1", true)
-        : parsed.data.locationDetails
-          ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, true)
-          : await deps.search(parsed.data.q, req.ip, parsed.data.loc);
+      const offset = parsed.data.offset;
+      const found = offset !== undefined
+        ? correctTypos
+          ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, parsed.data.locationDetails === "1", true, offset)
+          : parsed.data.locationDetails
+            ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, true, undefined, offset)
+            : await deps.search(parsed.data.q, req.ip, parsed.data.loc, undefined, undefined, offset)
+        : correctTypos
+          ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, parsed.data.locationDetails === "1", true)
+          : parsed.data.locationDetails
+            ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, true)
+            : await deps.search(parsed.data.q, req.ip, parsed.data.loc);
       const result = deps.reachWitness ? { ...found, discovered: withReachWitnesses(found.discovered, deps.reachWitness) } : found;
       res.set("Cache-Control", result.discoveryState === "degraded" || result.catalogState === "unavailable" ? "private, no-store" : "public, max-age=30").json(result);
     } catch (error) {
