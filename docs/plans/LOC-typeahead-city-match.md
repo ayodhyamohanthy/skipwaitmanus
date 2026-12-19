@@ -5,7 +5,7 @@
 | Task / tier | `LOC-typeahead-city-match` / Tier 2 |
 | Lane / branch | `loc-typeahead-city-match` / `agent/queue/loc-typeahead-city-match` |
 | Depends on | none (follow-up to `LOC-typeahead` / `LOC-job-places`, D-464) |
-| Checked | main `930b4afae`, D-755 |
+| Checked | main `930b4afae`, D-756 |
 
 ## Why
 
@@ -107,4 +107,4 @@ matching order or `/jobs` change.
 
 ## Status
 
-- LOC-typeahead-city-match: todo — registered by CEO review (D-755), 2026-12-19.
+- LOC-typeahead-city-match: todo — registered by CEO review (D-756), 2026-12-19.
