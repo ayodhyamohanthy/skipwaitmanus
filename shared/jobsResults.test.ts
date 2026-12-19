@@ -257,6 +257,20 @@ describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
     }
   });
 
+  it("D-773: carries an optional correctedQuery and accepts exact=1 in the query", () => {
+    const corrected = { ...page, correctedQuery: "Stripe" };
+    expect(jobsResultsResponseSchema.parse(corrected)).toEqual(corrected);
+    expect(jobsResultsResponseSchema.parse(page).correctedQuery).toBeUndefined();
+    for (const correctedQuery of ["", "  ", "x".repeat(161), 7, null]) {
+      expect(jobsResultsResponseSchema.safeParse({ ...page, correctedQuery }).success).toBe(false);
+    }
+    expect(jobsResultsQuerySchema.parse({ q: "stirpe", exact: "1" }).exact).toBe("1");
+    expect(jobsResultsQuerySchema.parse({ q: "stirpe" }).exact).toBeUndefined();
+    for (const exact of ["0", "true", 1, ""]) {
+      expect(jobsResultsQuerySchema.safeParse({ q: "stirpe", exact }).success).toBe(false);
+    }
+  });
+
   it("allows a full next page, final page and an exhausted offset", () => {
     const jobs = Array.from({ length: 50 }, (_, i) => ({ ...job, id: i + 1 }));
     expect(jobsResultsResponseSchema.parse({ ...page, jobs, total: 51, nextOffset: 50 }).nextOffset).toBe(50);
@@ -328,6 +342,13 @@ describe("numbered jobs pages (JOBS-numbered-pages, D-612)", () => {
       expect(readJobsResultsUrl(malformed).error, malformed).toBeTruthy();
     }
   });
+
+  it("D-773: round-trips exact=1 in the /jobs address", () => {
+    const state = readJobsResultsUrl("?q=stirpe&exact=1");
+    expect(state).toEqual({ filters: { q: "stirpe", exact: "1" }, selectedId: null, page: 1, error: null });
+    expect(buildJobsResultsSearch(state.filters)).toBe("?q=stirpe&exact=1");
+    expect(readJobsResultsUrl("?q=stirpe&exact=0").error).toBeTruthy();
+  });
 });
 
 describe("jobs results posting age (JOBS-newest-first, D-611)", () => {
@@ -386,5 +407,16 @@ describe("splitLeadingRemote (SEARCH-remote-prefix-query, D-772)", () => {
     expect(defaulted.query).toMatchObject({ q: "data analyst", workMode: "remote" });
     expect(defaulted.query.location).toBeUndefined();
     expect(defaulted.query).not.toHaveProperty("locDefault");
+  });
+});
+
+describe("D-770 inline place split", () => {
+  it("accepts an optional splitLocation and stays strict", () => {
+    const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };
+    expect(jobsResultsResponseSchema.parse({ ...base, splitQuery: "Engineer", splitLocation: "Bengaluru" }))
+      .toMatchObject({ splitQuery: "Engineer", splitLocation: "Bengaluru" });
+    expect(jobsResultsResponseSchema.parse(base).splitLocation).toBeUndefined();
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitLocation: "" }).success).toBe(false);
+    expect(jobsResultsQuerySchema.parse({ q: "Engineer in Bengaluru", locDefault: "1" }).locDefault).toBe("1");
   });
 });

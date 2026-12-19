@@ -77,6 +77,83 @@ const SYNONYM_EQUIVALENCES: ReadonlyArray<readonly string[]> = [
 const isSynonymStem = (token: string): boolean =>
   SYNONYM_EQUIVALENCES.some(group => group.includes(token) && (token.length <= 3 || group.some(other => other !== token && other.startsWith(token))));
 
+/**
+ * SEARCH-tech-skill-queries (D-775): reviewed technical-skill terms are read before punctuation stripping,
+ * so C++/C# never collapse to the single letter "c", .NET never becomes "net" (and matches Network), and
+ * Node.js/NodeJS/Node JS/nodejs all mean one skill. Each family has one plain canonical token used in the
+ * term groups and ranking, plus the reviewed raw spellings used by the database LIKE/REGEXP reads.
+ */
+type TechnicalSkillFamily = {
+  readonly canonical: string;
+  /** Regex alternatives for the reviewed lowercase spellings (inside the whole-token boundaries). */
+  readonly source: (alnum: string) => string;
+  /** Reviewed raw spellings for a bounded title-only LIKE. */
+  readonly spellings: readonly string[];
+  /** Anchored test for one already-matched lowercase spelling. */
+  readonly exact: RegExp;
+};
+
+const TECHNICAL_SKILL_FAMILIES: readonly TechnicalSkillFamily[] = [
+  { canonical: "cplusplus", source: () => "c[+][+]|cpp|cplusplus", spellings: ["c++", "cpp", "cplusplus"], exact: /^(?:c[+][+]|cpp|cplusplus)$/ },
+  { canonical: "csharp", source: () => "c[#]|csharp", spellings: ["c#", "csharp"], exact: /^(?:c[#]|csharp)$/ },
+  { canonical: "dotnet", source: () => "asp[.]net|[.]net|dotnet|aspnet", spellings: [".net", "dotnet", "asp.net", "aspnet"], exact: /^(?:asp[.]net|[.]net|dotnet|aspnet)$/ },
+  { canonical: "nodejs", source: alnum => `node[^${alnum}]*js`, spellings: ["node.js", "nodejs", "node js"], exact: /^node[^a-z0-9]*js$/ },
+  { canonical: "nextjs", source: alnum => `next[^${alnum}]*js`, spellings: ["next.js", "nextjs", "next js"], exact: /^next[^a-z0-9]*js$/ },
+  { canonical: "reactjs", source: alnum => `react[^${alnum}]*js`, spellings: ["react.js", "reactjs", "react js"], exact: /^react[^a-z0-9]*js$/ },
+  { canonical: "vuejs", source: alnum => `vue[^${alnum}]*js`, spellings: ["vue.js", "vuejs", "vue js"], exact: /^vue[^a-z0-9]*js$/ },
+];
+
+const TECHNICAL_SKILL_CANONICALS: ReadonlySet<string> = new Set(TECHNICAL_SKILL_FAMILIES.map(family => family.canonical));
+const TECHNICAL_SKILL_BY_CANONICAL: ReadonlyMap<string, TechnicalSkillFamily> = new Map(TECHNICAL_SKILL_FAMILIES.map(family => [family.canonical, family]));
+const TECHNICAL_SKILL_RAW_SOURCE = TECHNICAL_SKILL_FAMILIES.map(family => family.source("a-z0-9")).join("|");
+const TECHNICAL_SKILL_RAW_PATTERN = new RegExp(`(?<![a-z0-9])(?:${TECHNICAL_SKILL_RAW_SOURCE})(?![a-z0-9])`, "g");
+
+/** Whether a normalized token is one of the reviewed technical-skill canonical tokens. */
+export function isTechnicalSkillTerm(token: string): boolean {
+  return TECHNICAL_SKILL_CANONICALS.has(token);
+}
+
+/** The reviewed raw spellings of a technical skill for bounded title LIKE patterns (any other term is itself). */
+export function technicalSkillLikeSpellings(term: string): readonly string[] {
+  return TECHNICAL_SKILL_BY_CANONICAL.get(term)?.spellings ?? [term];
+}
+
+/** One bound REGEXP pattern per skill family that rewrites raw title text to its canonical token. */
+export function technicalSkillSqlReplacements(alnum: string): ReadonlyArray<{ pattern: string; replacement: string }> {
+  return TECHNICAL_SKILL_FAMILIES.map(family => ({
+    pattern: `(?<![${alnum}])(?:${family.source(alnum)})(?![${alnum}])`,
+    replacement: family.canonical,
+  }));
+}
+
+const foldTitleLetters = (value: string): string =>
+  value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function canonicalTechnicalSkill(spelling: string): string {
+  const lower = spelling.toLowerCase();
+  return TECHNICAL_SKILL_FAMILIES.find(family => family.exact.test(lower))?.canonical ?? lower;
+}
+
+/**
+ * Normalized title words, with every reviewed technical-skill spelling read as its canonical token before
+ * punctuation is stripped ("C++" -> "cplusplus", "C#" -> "csharp", ".NET" -> "dotnet", "Node.js" -> "nodejs").
+ * Every other word is read exactly as normalizeTitleText reads it.
+ */
+export function tokenizeJobTitleWords(value: string): string[] {
+  const folded = foldTitleLetters(value).replace(TECHNICAL_SKILL_RAW_PATTERN, match => canonicalTechnicalSkill(match));
+  return folded.replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+}
+
+/** Whether the typed search contains a reviewed technical-skill term. */
+export function queryHasTechnicalSkill(rawQuery: string): boolean {
+  return tokenizeJobTitleWords(rawQuery).some(isTechnicalSkillTerm);
+}
+
+/** The query with its reviewed technical-skill spellings removed, leaving any company words typed beside them. */
+export function stripTechnicalSkillTerms(rawQuery: string): string {
+  return foldTitleLetters(rawQuery).replace(TECHNICAL_SKILL_RAW_PATTERN, " ").replace(/\s+/g, " ").trim();
+}
+
 /** Role/title words used to prevent loose worldwide discovery hits (e.g. "SOFEL" or "Salesforce") from turning a title query into `company-name`. */
 export const JOB_TITLE_VOCABULARY: ReadonlySet<string> = new Set([
   "engineer", "engineering", "developer", "dev", "software", "sde", "swe",
@@ -91,6 +168,7 @@ export const JOB_TITLE_VOCABULARY: ReadonlySet<string> = new Set([
   "marketing", "growth", "operations", "ops", "finance", "legal",
   "hr", "people", "recruiter", "recruiting", "talent", "support",
   "customer", "success", "consultant", "consulting", "research", "researcher",
+  "cplusplus", "csharp", "dotnet", "nodejs", "nextjs", "reactjs", "vuejs",
 ]);
 
 /** Fold accents, case and whitespace; turn hyphens/slashes into spaces while keeping alphanumeric words. */
@@ -150,10 +228,10 @@ function expandCompoundVariants(term: string): string[] {
 
 /** A term this short, or a number, is an abbreviation or a level: it matches a whole word only. */
 const isShortTerm = (token: string): boolean => token.length <= 2 || /^\d+$/.test(token);
-/** Whether an alternative must end where a title word ends: every multi-word alternative, every short term and every synonym stem. */
+/** Whether an alternative must end where a title word ends: every multi-word alternative, every short term, every synonym stem and every technical skill. */
 const endsAtWordEnd = (canonicalTokens: readonly string[]): boolean =>
-  canonicalTokens.length > 1 || isShortTerm(canonicalTokens[0] ?? "") || isSynonymStem(canonicalTokens[0] ?? "");
-const canonicalTokensOf = (text: string): string[] => foldCompoundsToCanonical(normalizeTitleText(text).split(" ").filter(Boolean));
+  canonicalTokens.length > 1 || isShortTerm(canonicalTokens[0] ?? "") || isSynonymStem(canonicalTokens[0] ?? "") || isTechnicalSkillTerm(canonicalTokens[0] ?? "");
+const canonicalTokensOf = (text: string): string[] => foldCompoundsToCanonical(tokenizeJobTitleWords(text));
 
 /** Whether a reviewed alternative reads as a whole title word (the database's boolean query uses the same reading). */
 export function jobTitleTermRequiresWordEnd(alternative: string): boolean {
@@ -177,6 +255,7 @@ export function jobTitleTermPattern(alternative: string, alnum: string, whole = 
   const tokens = canonicalTokensOf(alternative);
   if (tokens.length === 0) return null;
   const body = tokens.map(token => {
+    if (isTechnicalSkillTerm(token)) return `(?:${TECHNICAL_SKILL_BY_CANONICAL.get(token)!.source(alnum)})`;
     const parts = COMPOUND_BY_JOINED.get(token);
     return parts ? `${letterPattern(parts[0])}[^${alnum}]*${letterPattern(parts[1])}` : letterPattern(token);
   }).join(`[^${alnum}]+`);
@@ -197,10 +276,7 @@ export type JobTitleTermGroup = { typed: string[]; alternatives: string[] };
  * - "sde 2" -> [["sde", "software development engineer", "software engineer"], ["2", "ii"]]
  */
 export function buildJobTitleTermGroups(rawQuery: string): string[][] {
-  const normalized = normalizeTitleText(rawQuery);
-  if (!normalized) return [];
-
-  const words = foldCompoundsToCanonical(normalized.split(" ").filter(Boolean));
+  const words = foldCompoundsToCanonical(tokenizeJobTitleWords(rawQuery));
   if (words.length === 0) return [];
 
   const groups: string[][] = [];
@@ -238,9 +314,7 @@ export function buildPhraseCollapsedGroups(rawQuery: string): string[][] | null 
 
 /** buildPhraseCollapsedGroups with the typed words of each group kept beside its alternatives. */
 function collapsedPlan(rawQuery: string): JobTitleTermGroup[] | null {
-  const normalized = normalizeTitleText(rawQuery);
-  if (!normalized) return null;
-  const words = foldCompoundsToCanonical(normalized.split(" ").filter(Boolean));
+  const words = foldCompoundsToCanonical(tokenizeJobTitleWords(rawQuery));
   if (words.length < 2) return null;
 
   const allPhrases: Array<{ tokens: string[]; group: readonly string[] }> = [];
@@ -382,7 +456,7 @@ export function rankJobTitleWithSynonyms(
   const titleCompact = title.trim().toLowerCase().replace(/\s+/g, " ");
   if (titleCompact === rawCompact) return 0;
   // The phrase counts where it starts a word, never inside one: "pm" is not in "Development".
-  const typedWords = normalizeTitleText(rawQuery).split(" ").filter(Boolean);
+  const typedWords = tokenizeJobTitleWords(rawQuery);
   const phraseEndsAtWordEnd = typedWords.length > 0 && endsAtWordEnd([typedWords[typedWords.length - 1]!]);
   const phraseAt = phraseIndex(titleCompact, rawCompact, phraseEndsAtWordEnd);
   if (phraseAt === 0) return 1;
@@ -395,8 +469,8 @@ export function rankJobTitleWithSynonyms(
     if (aliasAt > 0) return 2;
   }
 
-  const normQueryWords = foldCompoundsToCanonical(normalizeTitleText(rawQuery).split(" ").filter(Boolean));
-  const normTitleWords = foldCompoundsToCanonical(normalizeTitleText(title).split(" ").filter(Boolean));
+  const normQueryWords = canonicalTokensOf(rawQuery);
+  const normTitleWords = canonicalTokensOf(title);
   const canonicalQuery = normQueryWords.join(" ");
   const canonicalTitle = normTitleWords.join(" ");
 
@@ -449,7 +523,7 @@ export function rankJobTitleWithSynonyms(
 
 /** True when any token in the query is a job-title or role word (e.g., "software", "engineer", "sales", "developer", "pm"). */
 export function queryHasJobTitleWords(rawQuery: string): boolean {
-  const words = foldCompoundsToCanonical(normalizeTitleText(rawQuery).split(" ").filter(Boolean));
+  const words = canonicalTokensOf(rawQuery);
   return words.some(word => JOB_TITLE_VOCABULARY.has(word));
 }
 

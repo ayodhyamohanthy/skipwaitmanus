@@ -43,16 +43,23 @@ describe("worldwide location lookup", () => {
     expect(ny.suggestions).toContainEqual({ id: "city:5128581", kind: "city", label: "New York City, New York, United States" });
     expect(ny.suggestions).toContainEqual({ id: "region:5128638", kind: "region", label: "New York, United States" });
     expect(ny.suggestions.length).toBeLessThanOrEqual(10);
-    const washington = await findLocationSuggestions("Washington", index);
-    expect(washington.suggestions[0]).toEqual({ id: "name:washington", kind: "city", label: "Washington" });
-    expect(washington.suggestions.filter(place => place.id.startsWith("name:"))).toHaveLength(1);
-    expect(washington.suggestions).toContainEqual({ id: "region:5815135", kind: "region", label: "Washington, United States" });
-    expect(washington.suggestions.length).toBeLessThanOrEqual(10);
+  });
+  it("D-778: a bare name shared by a region and another place suggests the region first and no bare name", async () => {
+    const ontario = await findLocationSuggestions("Ontario", index);
+    expect(ontario.suggestions[0]).toEqual({ id: "region:6093943", kind: "region", label: "Ontario, Canada" });
+    expect(ontario.suggestions).toContainEqual({ id: "city:5379439", kind: "city", label: "Ontario, California, United States" });
+    expect(ontario.suggestions.filter(place => place.id.startsWith("name:"))).toEqual([]);
+    expect(ontario.suggestions.length).toBeLessThanOrEqual(10);
     const georgia = await findLocationSuggestions("Georgia", index);
-    expect(georgia.suggestions[0]).toEqual({ id: "name:georgia", kind: "country", label: "Georgia" });
+    expect(georgia.suggestions[0]).toEqual({ id: "region:4197000", kind: "region", label: "Georgia, United States" });
     expect(georgia.suggestions).toContainEqual({ id: "country:614540", kind: "country", label: "Georgia" });
-    expect(georgia.suggestions).toContainEqual({ id: "region:4197000", kind: "region", label: "Georgia, United States" });
+    expect(georgia.suggestions.filter(place => place.id.startsWith("name:"))).toEqual([]);
     expect(georgia.suggestions.length).toBeLessThanOrEqual(10);
+    const washington = await findLocationSuggestions("Washington", index);
+    expect(washington.suggestions[0]).toEqual({ id: "region:5815135", kind: "region", label: "Washington, United States" });
+    expect(washington.suggestions).toContainEqual({ id: "city:4140963", kind: "city", label: "Washington, District of Columbia, United States" });
+    expect(washington.suggestions.filter(place => place.id.startsWith("name:"))).toEqual([]);
+    expect(washington.suggestions.length).toBeLessThanOrEqual(10);
   });
   it("D-762: unique single-kind places, qualified, Remote and prefix queries keep today's suggestions", async () => {
     for (const [query, firstId] of [

@@ -609,6 +609,111 @@ describe("job explorer store", () => {
     expect(execute).toHaveBeenCalledTimes(7);
   });
 
+  it("D-773: forgives a clear company-name typo when the literal search finds no jobs", async () => {
+    const stripeRow = { ...row(1), companySlug: "stripe", companyName: "Stripe", title: "Engineer" };
+    const replies = [
+      ...aggregateReplies(0), [[], []],
+      [[{ slug: "stripe", name: "Stripe" }], []],
+      ...aggregateReplies(725), [[stripeRow], []],
+    ];
+    let next = 0;
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+      const reply = replies[next++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const database: JobExplorerDatabase = {
+      readSnapshot: read => read({
+        execute,
+        presentCompanyIds: vi.fn(async () => new Set<number>()),
+        presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
+      }),
+    };
+    const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver });
+    const result = await store.results(query({ q: "stirpe" }));
+    expect(result.correctedQuery).toBe("Stripe");
+    expect(result.total).toBe(725);
+    expect(result.jobs[0]?.companyName).toBe("Stripe");
+    expect(execute).toHaveBeenCalledTimes(13);
+    const correctedSummary = render(execute.mock.calls[7]![0] as SQL);
+    expect(correctedSummary.sql).toContain("LOWER(c.name) LIKE ?");
+    expect(correctedSummary.params).toContain("stripe%");
+  });
+
+  it("D-773: exact=1 skips the correction and returns the literal empty result", async () => {
+    const replies = [...aggregateReplies(0), [[], []]];
+    let next = 0;
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+      const reply = replies[next++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const database: JobExplorerDatabase = {
+      readSnapshot: read => read({
+        execute,
+        presentCompanyIds: vi.fn(async () => new Set<number>()),
+        presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
+      }),
+    };
+    const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver });
+    const result = await store.results(query({ q: "stirpe", exact: "1" }));
+    expect(result.total).toBe(0);
+    expect(result.correctedQuery).toBeUndefined();
+    expect(execute).toHaveBeenCalledTimes(6);
+  });
+
+  it("D-773: a query that already matches jobs or names a company is not corrected", async () => {
+    const matched = fixture({ total: 1, rows: [row()] });
+    const result = await matched.store.results(query({ q: "stripe" }));
+    expect(result.correctedQuery).toBeUndefined();
+    expect(matched.execute).toHaveBeenCalledTimes(6);
+    const title = fixture({ total: 0, rows: [] });
+    const titleResult = await title.store.results(query({ q: "engineer" }));
+    expect(titleResult.correctedQuery).toBeUndefined();
+    expect(title.execute).toHaveBeenCalledTimes(6);
+  });
+
+  it("D-773: a listed company with no jobs and a far-off typo stay unchanged", async () => {
+    const replies = [...aggregateReplies(0), [[], []], [[{ slug: "acme", name: "Acme" }], []]];
+    let next = 0;
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+      const reply = replies[next++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const database: JobExplorerDatabase = {
+      readSnapshot: read => read({
+        execute,
+        presentCompanyIds: vi.fn(async () => new Set<number>()),
+        presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
+      }),
+    };
+    const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver });
+    const exactName = await store.results(query({ q: "acme" }));
+    expect(exactName.total).toBe(0);
+    expect(exactName.correctedQuery).toBeUndefined();
+    expect(execute).toHaveBeenCalledTimes(7);
+    const farReplies = [...aggregateReplies(0), [[], []], [[{ slug: "stripe", name: "Stripe" }], []]];
+    let farNext = 0;
+    const farExecute = vi.fn(async (_statement: SQL): Promise<object> => {
+      const reply = farReplies[farNext++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const farDatabase: JobExplorerDatabase = {
+      readSnapshot: read => read({
+        execute: farExecute,
+        presentCompanyIds: vi.fn(async () => new Set<number>()),
+        presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
+      }),
+    };
+    const farStore = createJobExplorerStore({ database: async () => farDatabase, now: () => now, places: async () => placeResolver });
+    const far = await farStore.results(query({ q: "zzzzzz" }));
+    expect(far.total).toBe(0);
+    expect(far.correctedQuery).toBeUndefined();
+    expect(farExecute).toHaveBeenCalledTimes(7);
+  });
+
   it.each(pages)("computes nextOffset at offset %i without a 200-candidate cap", async (offset, total, expected) => {
     const test = fixture({ total, rows: Array.from({ length: 50 }, (_, index) => row(index + 1)) });
     expect((await test.store.results(query({ offset }))).nextOffset).toBe(expected);
@@ -808,6 +913,142 @@ describe("job explorer store", () => {
   });
 });
 
+/** D-771: replies for a company-search-word query — the company-match checks, then the six catalog reads. */
+function companySearchFixture(options: {
+  checks?: string[][];
+  filtered?: string[];
+  total?: number;
+  rows?: object[];
+  facets?: object[][];
+  pages?: number;
+} = {}) {
+  const facets = options.facets ?? DEFAULT_FACETS();
+  const filtered = new Set(options.filtered ?? []);
+  const replies: object[] = [
+    ...(options.checks ?? []).map(names => [names.map(name => ({ name })), []]),
+    ...aggregateReplies(options.total ?? 1, facets, filtered),
+    ...Array.from({ length: options.pages ?? 1 }, () => [options.rows ?? [row()], []]),
+  ];
+  let index = 0;
+  const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+    const reply = replies[index++];
+    if (!reply) throw new Error("Unexpected SQL read");
+    return reply;
+  });
+  const snapshot: JobExplorerSnapshot = {
+    execute,
+    presentCompanyIds: vi.fn(async () => new Set<number>()),
+    presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
+  };
+  const database: JobExplorerDatabase = { readSnapshot: read => read(snapshot) };
+  const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver });
+  return { store, execute };
+}
+
+describe("JOBS-company-careers-query (D-771): a company name plus careers or jobs", () => {
+  it.each([
+    ["stripe careers", "Stripe", "stripe"],
+    ["stripe jobs", "Stripe", "stripe"],
+    ["jobs at stripe", "Stripe", "stripe"],
+    ["careers at stripe", "Stripe", "stripe"],
+    ["google careers", "Google", "google"],
+    ["amazon jobs", "Amazon", "amazon"],
+  ] as const)("%j searches %j so the company's own jobs lead, newest first", async (typed, companyName, company) => {
+    const test = companySearchFixture({ checks: [[], [companyName]] });
+    await test.store.results(query({ q: typed }));
+    // The whole query names no company; the stripped words name the company.
+    const wholeCheck = render(test.execute.mock.calls[0]![0] as SQL);
+    expect(wholeCheck.sql).toContain("FROM companies c");
+    expect(wholeCheck.sql).toContain("c.status = 'listed'");
+    expect(wholeCheck.params).toContain(`${typed.toLowerCase()}%`);
+    const strippedCheck = render(test.execute.mock.calls[1]![0] as SQL);
+    expect(strippedCheck.params).toContain(`${company}%`);
+    // The six catalog reads search the stripped words, not the typed company-search word.
+    const summary = render(test.execute.mock.calls[2]![0] as SQL);
+    expect(summary.params).toContain(`${company}%`);
+    expect(summary.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
+    const page = render(test.execute.mock.calls[7]![0] as SQL);
+    expect(page.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
+    expect(page.params).toContain(`${company}%`);
+    expect(page.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
+  });
+
+  it("a company whose own name contains jobs or careers still matches the whole query", async () => {
+    const test = companySearchFixture({ checks: [["Stripe Jobs"]] });
+    await test.store.results(query({ q: "stripe jobs" }));
+    // Only the whole-query check runs; the search keeps the typed words.
+    expect(test.execute).toHaveBeenCalledTimes(7);
+    const summary = render(test.execute.mock.calls[1]![0] as SQL);
+    expect(summary.params).toContain("stripe jobs%");
+    expect(summary.params).not.toContain("stripe%");
+  });
+
+  it("never strips a word that is part of a company's own name", async () => {
+    const test = companySearchFixture({ checks: [[], ["Stripe Jobs"]] });
+    await test.store.results(query({ q: "jobs at stripe" }));
+    expect(test.execute).toHaveBeenCalledTimes(8);
+    const summary = render(test.execute.mock.calls[2]![0] as SQL);
+    expect(summary.params).toContain("jobs at stripe%");
+    expect(summary.params).not.toContain("stripe%");
+  });
+
+  it("a query with no company match is unchanged", async () => {
+    const test = companySearchFixture({ checks: [[], []] });
+    await test.store.results(query({ q: "unknownco careers" }));
+    expect(test.execute).toHaveBeenCalledTimes(8);
+    const summary = render(test.execute.mock.calls[2]![0] as SQL);
+    expect(summary.params).toContain("unknownco careers%");
+    expect(summary.params).not.toContain("unknownco%");
+  });
+
+  it.each(["jobs", "careers", "software engineer careers"])("keeps a title query that contains jobs or careers unchanged: %j", async typed => {
+    const test = companySearchFixture();
+    await test.store.results(query({ q: typed }));
+    // No company-match read: the query has no company-search word to strip or names a job title.
+    expect(test.execute).toHaveBeenCalledTimes(6);
+  });
+
+  it("keeps Remote roles unchanged (D-758)", async () => {
+    const test = companySearchFixture();
+    await test.store.results(query({ q: "Remote roles" }));
+    expect(test.execute).toHaveBeenCalledTimes(6);
+    const summary = render(test.execute.mock.calls[0]![0] as SQL);
+    expect(summary.params).toContain("remote roles%");
+  });
+
+  it("a query with no company-search word is unchanged", async () => {
+    const test = companySearchFixture();
+    await test.store.results(query({ q: "stripe" }));
+    expect(test.execute).toHaveBeenCalledTimes(6);
+    const summary = render(test.execute.mock.calls[0]![0] as SQL);
+    expect(summary.params).toContain("stripe%");
+  });
+
+  it("keeps filters, sort and page unchanged when it strips the company-search word", async () => {
+    const test = companySearchFixture({ checks: [[], ["Stripe"]], filtered: ["workModes"], total: 100 });
+    await test.store.results(query({ q: "stripe careers", workMode: "remote", sort: "relevant", offset: 50 }));
+    const summary = render(test.execute.mock.calls[2]![0] as SQL);
+    expect(summary.sql).toContain("j.workMode = ?");
+    expect(summary.params).toContain("remote");
+    const page = render(test.execute.mock.calls[7]![0] as SQL);
+    expect(page.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, (LOWER(j.title) = ?) DESC");
+    expect(page.params).toEqual(expect.arrayContaining(["stripe%", "stripe", 50, 50]));
+  });
+
+  it("keeps the resolved words for a cached page so a second sort reads no company check again", async () => {
+    const test = companySearchFixture({ checks: [[], ["Stripe"]], pages: 2, total: 100 });
+    await test.store.results(query({ q: "stripe careers" }));
+    expect(test.execute).toHaveBeenCalledTimes(8);
+    await test.store.results(query({ q: "stripe careers", sort: "relevant", offset: 50 }));
+    expect(test.execute).toHaveBeenCalledTimes(9);
+    const page = render(test.execute.mock.calls[8]![0] as SQL);
+    expect(page.params).toContain("stripe%");
+    expect(page.params).not.toContain("stripe careers%");
+    // The cached page keeps this request's offset, not the first request's.
+    expect(page.params).toEqual(expect.arrayContaining([50, 50]));
+  });
+});
+
 describe("SEARCH-remote-prefix-query (D-772): a leading remote becomes the Remote work mode", () => {
   const remoteFacets = () => {
     const facets = DEFAULT_FACETS();
@@ -845,5 +1086,146 @@ describe("SEARCH-remote-prefix-query (D-772): a leading remote becomes the Remot
     expect(result.splitWorkMode).toBe("remote");
     const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
     expect(statements.some(statement => statement.sql.includes("j.workMode = ?") && statement.params.includes("remote"))).toBe(true);
+  });
+});
+
+describe("SEARCH-tech-skill-queries (D-775): technical skill terms stay whole tokens in /api/jobs results", () => {
+  const summaryFor = (q: string) => render(buildJobExplorerQueries(query({ q }), now).summary);
+  const pageFor = (q: string, sort?: "newest" | "relevant") => render(buildJobExplorerQueries(query({ q, ...(sort ? { sort } : {}) }), now).page);
+  const plansFor = (q: string) => buildJobExplorerQueries(query({ q }), now);
+  const everyStatement = (q: string) => {
+    const plan = plansFor(q);
+    return [plan.summary, plan.locations, plan.companies, plan.industries, plan.facetUnion, plan.page].map(statement => render(statement));
+  };
+
+  it("C++ matches only C++/CPP/cplusplus titles, never the old single-letter scan", () => {
+    const summary = summaryFor("C++");
+    expect(summary.sql).not.toContain("MATCH(j.title)");
+    expect(summary.sql).toContain("j.title LIKE ?");
+    for (const other of ["j.snippet LIKE ?", "c.name LIKE ?", "j.locations LIKE ?", "LOWER(c.name) LIKE ?"]) {
+      expect(summary.sql).not.toContain(other);
+    }
+    expect(summary.params).toEqual(expect.arrayContaining(["%c++%", "%cpp%", "%cplusplus%"]));
+    expect(summary.params).not.toContain("%c%");
+  });
+
+  it("C# matches only C#/CSharp titles, never the old single-letter scan", () => {
+    const summary = summaryFor("C#");
+    expect(summary.sql).not.toContain("MATCH(j.title)");
+    expect(summary.params).toEqual(expect.arrayContaining(["%c#%", "%csharp%"]));
+    expect(summary.params).not.toContain("%c%");
+  });
+
+  it(".NET matches only .NET/DotNet/ASP.NET/ASPNet titles, never Network or net*", () => {
+    const summary = summaryFor(".NET");
+    expect(summary.sql).not.toContain("MATCH(j.title)");
+    expect(summary.params).toEqual(expect.arrayContaining(["%.net%", "%dotnet%", "%asp.net%", "%aspnet%"]));
+    expect(summary.params).not.toContain("%net%");
+  });
+
+  it.each([
+    ["C++ developer", ["%c++%", "%cpp%", "%cplusplus%", "%developer%", "%engineer%", "%dev%"]],
+    ["C# developer", ["%c#%", "%csharp%", "%developer%", "%engineer%", "%dev%"]],
+    [".NET developer", ["%.net%", "%dotnet%", "%asp.net%", "%aspnet%", "%developer%", "%engineer%", "%dev%"]],
+    ["Node.js developer", ["%node.js%", "%nodejs%", "%node js%", "%developer%", "%engineer%", "%dev%"]],
+  ])("%s keeps every skill and role term AND-ed", (q, expected) => {
+    const summary = summaryFor(q);
+    expect(summary.sql).not.toContain("MATCH(j.title)");
+    expect(summary.params).toEqual(expect.arrayContaining(expected));
+    expect(summary.sql).toContain(" AND ");
+    expect(summary.sql).not.toContain("j.snippet LIKE ?");
+  });
+
+  it("a skill query matches only its real spellings in every count, facet and page read", () => {
+    for (const statement of everyStatement("C++")) {
+      expect(statement.sql).not.toContain("MATCH(j.title)");
+      expect(statement.sql).toContain("j.title LIKE ?");
+      expect(statement.params).toContain("%c++%");
+      expect(statement.params).not.toContain("%c%");
+    }
+    const newest = pageFor("C++", "newest");
+    const relevant = pageFor("C++", "relevant");
+    for (const page of [newest, relevant]) {
+      expect(page.sql).not.toContain("MATCH(j.title)");
+      expect(page.params).toContain("%c++%");
+      expect(page.params).not.toContain("%c%");
+    }
+    // The relevant order ranks the exact skill title, its prefix and drivers first, never a broad LIKE '%c%'.
+    expect(relevant.sql).toContain("(j.title LIKE ?) DESC");
+    expect(relevant.sql).not.toContain("LOWER(c.name) LIKE ?");
+  });
+
+  it("nodejs and Node.js match the same reviewed spellings", () => {
+    for (const q of ["Node.js", "nodejs", "Node JS"]) {
+      const summary = summaryFor(q);
+      expect(summary.params).toEqual(expect.arrayContaining(["%node.js%", "%nodejs%", "%node js%"]));
+      expect(summary.params).not.toContain("%node%");
+      expect(summary.sql).not.toContain("MATCH(j.title)");
+    }
+  });
+
+  it("leaves a plain one-letter query and existing short-term queries unchanged", () => {
+    const single = summaryFor("c");
+    expect(single.sql).toContain("j.title LIKE ?");
+    expect(single.sql).toContain("j.snippet LIKE ?");
+    expect(single.sql).toContain("c.name LIKE ?");
+    expect(single.sql).toContain("j.locations LIKE ?");
+    expect(single.params).toContain("%c%");
+
+    const short = summaryFor("sr frontend developer");
+    expect(short.sql).not.toContain("MATCH(j.title)");
+    expect(short.params).toEqual(expect.arrayContaining(["%frontend%", "%front-end%", "%engineer%", "%developer%"]));
+  });
+});
+
+describe("D-770 inline place split", () => {
+  it("splits a trailing place from q when no location is set and returns the split fields", async () => {
+    const test = fixture({ total: 3, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "Engineer in Bengaluru" }));
+    expect(result.total).toBe(3);
+    expect(result.splitQuery).toBe("Engineer");
+    expect(result.splitLocation).toBe("Bengaluru");
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("LOWER(TRIM(c.name)) =");
+    expect(statements[1]?.sql).toContain("SELECT DISTINCT j.locations");
+  });
+
+  it("treats locDefault=1 as only the connection default so the inline place wins", async () => {
+    const test = fixture({ total: 4, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "Engineer in Bengaluru", location: "India", locDefault: "1" }));
+    expect(result.total).toBe(4);
+    expect(result.splitQuery).toBe("Engineer");
+    expect(result.splitLocation).toBe("Bengaluru");
+  });
+
+  it("keeps an explicit location the seeker chose over an inline place", async () => {
+    const test = fixture({ total: 5, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    const result = await test.store.results(query({ q: "Engineer in Bengaluru", location: "India" }));
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("SELECT DISTINCT j.locations");
+    expect(statements[0]?.sql).not.toContain("LOWER(TRIM(c.name)) =");
+  });
+
+  it("keeps a company name ending in a place whole", async () => {
+    const test = fixture({ total: 1 });
+    test.execute.mockResolvedValueOnce([[{ id: 9 }], []]);
+    const result = await test.store.results(query({ q: "Acme London" }));
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("LOWER(TRIM(c.name)) =");
+  });
+
+  it("leaves a query with no trailing place unchanged", async () => {
+    const test = fixture({ total: 2 });
+    const result = await test.store.results(query({ q: "Engineer" }));
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).not.toContain("LOWER(TRIM(c.name)) =");
   });
 });

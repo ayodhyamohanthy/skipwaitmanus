@@ -124,6 +124,8 @@ export const jobsResultsQuerySchema = z.strictObject({
   sort: jobsResultsSortSchema.optional(),
   /** D-514/D-772: `location` is only the connection's country default, never a place the seeker chose. */
   locDefault: z.literal("1").optional(),
+  /** D-773: "Search instead for …" — the typed words exactly, no company-name typo correction (like /api/search). */
+  exact: z.literal("1").optional(),
   offset: z.union([
     offsetSchema,
     z.string().regex(/^(?:0|[1-9]\d{0,6})$/).transform(Number).pipe(offsetSchema),
@@ -254,6 +256,10 @@ export const jobsResultsResponseSchema = z.strictObject({
   splitQuery: z.string().min(1).max(SEARCH_QUERY_MAX).optional(),
   /** D-772: the work mode a leading "remote" set; absent when no split. */
   splitWorkMode: z.literal("remote").optional(),
+  /** D-770: the place split from the trailing words of q, as the seeker typed it; absent when no split. */
+  splitLocation: z.string().trim().min(1).max(200).optional(),
+  /** D-773: the company name the results are for when a clear company-name typo was forgiven; absent when none. */
+  correctedQuery: z.string().trim().min(1).max(160).optional(),
   facets: jobsResultsFacetsSchema,
   nextOffset: offsetSchema.refine(value => value > 0).nullable(),
 }).superRefine((value, ctx) => {
@@ -317,7 +323,7 @@ export function jobsResultsPagination(page: number, total: number): JobsResultsP
 }
 
 export const JOBS_RESULTS_URL_ERROR = "This search link has an invalid filter or job selection. Reset the search to continue.";
-const SINGLE_FILTER_KEYS = ["location", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort"] as const;
+const SINGLE_FILTER_KEYS = ["location", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort", "exact"] as const;
 
 export interface ParsedJobsResultsUrl {
   filters: JobsResultsFilters;

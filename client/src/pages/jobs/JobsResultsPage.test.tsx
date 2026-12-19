@@ -337,6 +337,38 @@ describe("D-755/D-452 (8): list freshness line", () => {
   });
 });
 
+describe("D-773: company-name typo correction", () => {
+  it("shows the correction line and the corrected jobs, and Search instead re-asks the typed words exactly", async () => {
+    window.history.replaceState(null, "", "/jobs?q=stirpe");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("exact=1")) return jsonResponse(resultPage({ jobs: [], total: 0 }));
+      return jsonResponse(resultPage({ correctedQuery: "Stripe", total: 725, jobs: [resultJob(1, { companyName: "Stripe", title: "Engineer" })] }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    const line = await screen.findByTestId("jobs-search-corrected");
+    expect(line.textContent).toContain("Showing results for Stripe.");
+    expect(line.textContent).toContain("Search instead for “stirpe”");
+    fireEvent.click(within(line).getByRole("button", { name: "Search instead for “stirpe”" }));
+    await waitFor(() => expect(fetchMock.mock.calls.map(([u]) => String(u)).some(u => u.includes("q=stirpe") && u.includes("exact=1"))).toBe(true));
+    await screen.findByText("No jobs match this search.");
+  });
+
+  it("clears exact when the person types a new query", async () => {
+    window.history.replaceState(null, "", "/jobs?q=stirpe&exact=1");
+    const fetchMock = vi.fn(async () => jsonResponse(resultPage({ jobs: [], total: 0 })));
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await screen.findByText("No jobs match this search.");
+    const box = screen.getByRole("searchbox", { name: "Search jobs" });
+    fireEvent.change(box, { target: { value: "designer" } });
+    fireEvent.submit(box.closest("form") as HTMLFormElement);
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("q")).toBe("designer"));
+    expect(new URLSearchParams(window.location.search).has("exact")).toBe(false);
+  });
+});
+
 describe("SEARCH-remote-prefix-query (D-772): a leading remote becomes the Remote work mode", () => {
   it("applies the server's split to the query box, the Work mode filter and the URL", async () => {
     window.history.replaceState(null, "", "/jobs?q=remote+data+analyst");
@@ -359,5 +391,17 @@ describe("SEARCH-remote-prefix-query (D-772): a leading remote becomes the Remot
     mount();
     await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("locDefault=1"))).toBe(true));
+  });
+});
+
+describe("D-770 inline place split", () => {
+  it("applies the split to the search box, the Location filter and the URL", async () => {
+    respond(resultPage({ splitQuery: "Engineer", splitLocation: "Bengaluru" }));
+    mount();
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("location")).toBe("Bengaluru"));
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("q")).toBe("Engineer");
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("Engineer");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("Bengaluru");
   });
 });
