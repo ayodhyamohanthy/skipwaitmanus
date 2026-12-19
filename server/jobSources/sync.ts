@@ -23,7 +23,7 @@
 // The store operations are injectable so the refresh semantics are testable
 // without a database; the transaction boundary lives in catalogSyncStore.ts.
 
-import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
+import { clampCatalogLocations, JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
 import { catalogJobLevel } from "../../shared/jobLevel";
 import { classifyJobFunction } from "../../shared/jobFunctionClassifier";
 import { computeJobDedupeKey } from "../../shared/jobDedupe";
@@ -111,7 +111,8 @@ export function toUpsert(source: CatalogSourceRow, job: NormalizedCatalogJob): C
   const level = catalogJobLevel(job);
   const fitted = fitCatalogFields(job);
   // "LOCATION", "TBD": a board's placeholder is no place to filter by (FIRSTVISIT-location-facets).
-  const locations = job.locations.filter(location => !isPlaceholderLocation(location));
+  // D-761: the places are capped to the public contract maximum, so one oversized row cannot fail a results page.
+  const locations = clampCatalogLocations(job.locations.filter(location => !isPlaceholderLocation(location)));
   return {
     companyId: source.companyId,
     sourceId: source.id,

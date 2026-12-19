@@ -310,6 +310,51 @@ describe("GET /api/jobs/results", () => {
   });
 });
 
+describe("GET /api/jobs/results with an oversized stored row (D-761)", () => {
+  it("answers 200 with the job clamped to 20 locations instead of 503", async () => {
+    const places = Array.from({ length: 23 }, (_, index) => `Place ${index + 1}`);
+    const stored = JSON.stringify(places);
+    const jobRow = {
+      id: 91, companyId: 42, companySlug: "acme", companyName: "Acme", title: "Engineer", locations: stored,
+      workMode: "remote", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+      applyUrl: "https://acme.example/careers/engineer", snippet: "Stored public snippet", publishedAt: null,
+      employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+    };
+    const summary = {
+      total: "1", location_total: null, updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: null, work_hybrid: null, work_remote: null, work_unknown: null,
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = [
+      [[summary], []],
+      [[{ locations: stored, workMode: "remote", count: "1" }], []],
+      [[], []],
+      [[], []],
+      [[
+        { facet: "levels", a: "5", b: "", count: "1" },
+        { facet: "functions", a: jobFunctionSchema.options[0], b: "", count: "1" },
+        { facet: "workModes", a: "remote", b: "", count: "1" },
+      ], []],
+      [[jobRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (): Promise<object> => replies[index++] ?? [[], []]);
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-19T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    const response = await request(app).get("/api/jobs/results?workMode=remote&offset=0");
+    expect(response.status).toBe(200);
+    expect(response.body.jobs[0].locations).toEqual(places.slice(0, 20));
+    expect(response.body.total).toBe(1);
+  });
+});
+
 describe("GET /api/jobs/:id and /api/jobs/sitemap", () => {
   it("serves one open job by id and 404s a role that is closed, unlisted or unverified", async () => {
     const job = vi.fn(async (id: number) => (id === 91 ? resultsBody.jobs[0] : null));

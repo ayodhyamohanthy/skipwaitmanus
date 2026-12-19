@@ -3,7 +3,7 @@
 // It appears only when the Group Plan API is on and a buyer proposal waits for this candidate's decision.
 import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MyRequestsView } from "./MyRequests";
 
@@ -58,9 +58,20 @@ function stub(proposals: unknown[] | null) {
   return fetchMock;
 }
 
-afterEach(() => { cleanup(); go.mockClear(); auth.openSignIn.mockClear(); vi.unstubAllGlobals(); auth.isLoaded = true; auth.isSignedIn = true; access.status = "unverified"; });
+afterEach(() => { cleanup(); go.mockClear(); auth.openSignIn.mockClear(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); auth.isLoaded = true; auth.isSignedIn = true; access.status = "unverified"; });
 
 describe("Group Plan approval entry on My referrals", () => {
+  beforeEach(() => { vi.stubEnv("VITE_GROUP_PLAN", "true"); });
+
+  it("BUG-3680: makes no Group Plan proposals request while VITE_GROUP_PLAN is off", async () => {
+    vi.stubEnv("VITE_GROUP_PLAN", "false");
+    const fetchMock = stub([proposal()]);
+    renderPage();
+    await screen.findByText("No referral requests yet.");
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).some(url => url.includes("/api/group-plans/proposals"))).toBe(false);
+    expect(screen.queryByText("Group Plan proposals waiting for you")).toBeNull();
+  });
+
   it("shows the entry and the permissions link when a buyer proposal waits for the candidate", async () => {
     stub([proposal(), proposal({ id: "55555555-5555-4555-8555-555555555555", state: "sent", requestId: 91 })]);
     renderPage();

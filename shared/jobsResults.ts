@@ -2,7 +2,7 @@
 // This is a catalog projection, never a crawler, request creator or billing path.
 import { z } from "zod";
 import { companySlugSchema } from "./companies";
-import { catalogJobSchema, JOB_CATALOG_PAGE_SIZE, jobLevelSchema, workModeSchema } from "./jobCatalog";
+import { catalogJobSchema, JOB_CATALOG_MAX_LOCATIONS, JOB_CATALOG_PAGE_SIZE, jobLevelSchema, workModeSchema } from "./jobCatalog";
 import { jobFunctionSchema } from "./jobFunctions";
 import { SEARCH_QUERY_MAX, searchJobHitSchema } from "./search";
 
@@ -148,7 +148,7 @@ export const jobsResultsJobSchema = catalogJobSchema.omit({
   companySlug: searchJobHitSchema.shape.companySlug,
   companyName: searchJobHitSchema.shape.companyName,
   referrerPresence: searchJobHitSchema.shape.referrerPresence,
-  locations: catalogJobSchema.shape.locations.max(20).transform(values => Array.from(new Set(values))),
+  locations: catalogJobSchema.shape.locations.max(JOB_CATALOG_MAX_LOCATIONS).transform(values => Array.from(new Set(values))),
   jobFunction: jobFunctionSchema.nullable(),
   applyUrl: applyUrlSchema,
   /** Stated by the posting itself; null/absent when it states none (JOBS-filters-more, D-501). */

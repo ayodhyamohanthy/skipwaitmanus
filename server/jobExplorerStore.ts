@@ -9,6 +9,7 @@ import {
   type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords } from "../shared/jobTitleTerms";
+import { JOB_CATALOG_MAX_LOCATIONS } from "../shared/jobCatalog";
 import { buildTitleFulltext } from "./jobTitleFulltext";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
@@ -322,7 +323,12 @@ const storedLocations = z.string().transform((text, ctx) => {
   try { return JSON.parse(text); }
   catch { ctx.addIssue({ code: "custom", message: "Invalid stored locations JSON" }); return z.NEVER; }
 });
-const locationFacetRow = z.strictObject({ locations: storedLocations.pipe(z.array(z.string())), workMode: z.string(), count });
+/** D-761: clamp a stored list over the public contract maximum before the contract parse, so one oversized row never fails the page. */
+const storedLocationsWithinContract = storedLocations.transform((value, ctx) => {
+  if (!Array.isArray(value)) return value;
+  return value.slice(0, JOB_CATALOG_MAX_LOCATIONS);
+});
+const locationFacetRow = z.strictObject({ locations: storedLocationsWithinContract.pipe(z.array(z.string())), workMode: z.string(), count });
 const nullableCount = count.nullable();
 // Raw Drizzle execute() preserves MySQL TIMESTAMP strings rather than mapping Dates.
 const storedUpdatedAt = z.union([
@@ -347,7 +353,7 @@ const salaryAmount = z.union([z.number(), z.string().regex(/^\d+$/).transform(Nu
 const storedEmploymentType = z.enum([...JOBS_RESULTS_EMPLOYMENT_TYPES, "unknown"]).nullable();
 const pageRow = jobsResultsJobSchema.omit({ referrerPresence: true, employmentType: true, postedSalary: true }).extend({
   companyId: z.number().int().positive(),
-  locations: storedLocations.pipe(jobsResultsJobSchema.shape.locations),
+  locations: storedLocationsWithinContract.pipe(jobsResultsJobSchema.shape.locations),
   // D-441/D-728: the page query's CASE WHEN returns 1/0; absent when no `loc` was sent.
   locationMatch: z.union([z.boolean(), z.number(), z.string().regex(/^[01]$/).transform(Number)]).transform(value => Boolean(Number(value))).optional(),
   // Raw Drizzle execute() preserves MySQL TIMESTAMP strings rather than mapping Dates.

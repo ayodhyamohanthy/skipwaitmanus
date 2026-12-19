@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   JOB_CATALOG_ENABLED,
+  JOB_CATALOG_MAX_LOCATIONS,
   catalogJobSchema,
+  clampCatalogLocations,
   companyJobsResponseSchema,
   companyJobSourceSchema,
 } from "./jobCatalog";
@@ -89,6 +91,14 @@ describe("job catalog contracts (D-174-job-catalog)", () => {
     expect(companyJobsResponseSchema.parse(page).jobs).toHaveLength(50);
     expect(() => companyJobsResponseSchema.parse({ ...page, jobs: [...page.jobs, job] })).toThrow();
     expect(() => companyJobsResponseSchema.parse({ ...page, completeness: "complete-ish" })).toThrow();
+  });
+
+  it("D-761: caps a job's places at the public contract maximum of 20", () => {
+    expect(JOB_CATALOG_MAX_LOCATIONS).toBe(20);
+    const places = Array.from({ length: 23 }, (_, index) => `Place ${index + 1}`);
+    expect(clampCatalogLocations(places)).toEqual(places.slice(0, 20));
+    expect(clampCatalogLocations(places.slice(0, 20))).toEqual(places.slice(0, 20));
+    expect(clampCatalogLocations([])).toEqual([]);
   });
 
   it("companyJobsResponseSchema accepts the optional preferredLocation applied place and refuses malformed ones (D-753)", () => {

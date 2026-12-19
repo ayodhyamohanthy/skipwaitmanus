@@ -443,6 +443,21 @@ describe("job explorer store", () => {
     expect(test.presentCompanyIdsAll).toHaveBeenCalledTimes(1);
   });
 
+  it("D-761: clamps a stored row over the 20-location contract instead of failing the page", async () => {
+    const places = Array.from({ length: 23 }, (_, index) => `Place ${index + 1}`);
+    const stored = JSON.stringify(places);
+    const test = fixture({
+      rows: [{ ...row(), locations: stored, workMode: "remote" }],
+      locations: [{ locations: stored, workMode: "remote", count: 1 }],
+      vocabulary: [{ locations: stored, workMode: "remote" }],
+      filtered: ["workModes"],
+    });
+    const result = await test.store.results(query({ location: "India", workMode: "remote" }));
+    expect(result.jobs[0]?.locations).toEqual(places.slice(0, 20));
+    expect(Object.keys(result.facets.locations)).toHaveLength(20);
+    expect(result.total).toBe(1);
+  });
+
   it("PERF-jobs-results-latency: filtered scalar facets come from the single union read and their summary columns stay NULL", async () => {
     const test = fixture({ total: 7, filtered: ["workModes", "employmentTypes", "posted", "postedSalary", "referrer"] });
     const result = await test.store.results(query({ workMode: "hybrid", employmentType: "full_time", posted: "week", postedSalary: "posted", referrer: "verified" }));
@@ -766,6 +781,14 @@ describe("job explorer store", () => {
     expect(test.presentCompanyIdsAll).toHaveBeenCalledTimes(1);
     expect(test.execute).toHaveBeenCalledTimes(7);
     expect(render(test.execute.mock.calls[6]![0] as SQL).params).toEqual([42, 50, 0]);
+  });
+
+  it("D-761: the single-job read clamps the same oversized row", async () => {
+    const places = Array.from({ length: 23 }, (_, index) => `Place ${index + 1}`);
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => [[{ ...row(), locations: JSON.stringify(places) }], []]);
+    const snapshot: JobExplorerSnapshot = { execute, presentCompanyIds: vi.fn(async () => new Set<number>()), presentCompanyIdsAll: vi.fn(async () => new Set<number>()) };
+    const store = createJobExplorerStore({ database: async () => ({ readSnapshot: read => read(snapshot) }) });
+    expect((await store.job(1))?.locations).toEqual(places.slice(0, 20));
   });
 
   it("PERF-jobs-results-latency: the job endpoint reads one row with the minimal predicate and its presence once", async () => {
