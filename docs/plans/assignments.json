@@ -27223,6 +27223,26 @@
       "note": "D-635 CEO review (D-434/D-443): live POST /api/company-referrals/1/progress with {\"status\":\"interview\"} and a well-formed swa_ grant bearer answers 401 Sign in to record private referral progress while POST /api/agent/v1/requests/1/progress answers 404 and GET /api/agent/v1/requests answers 401 This agent key is not valid; referralProgressUpdateStatuses is intro_made/interview/offer/closed (shared/referral.ts:23); the person route is session-only (server/privateReferralRoutes.ts:1862); updateReferralProgress authorizes accepted participants, uses the idempotent progress:<userId>:<status> operation key, later-milestone order and notification (server/db.ts:5381); requestView exposes status but no progress route. Add POST /api/agent/v1/requests/:requestId/progress behind the existing switch and agentGuard, requiring the existing send scope and validating requestId/status/referenceId with the shared helpers, same block check, calling the same updateReferralProgress via a recordProgress dep in server/seekerAgentDeps.ts; 200 { progress: { status, revision, replayed, changed } }, 400 plain messages, 403/409 store refusal with currentState, 503 unavailable, one agent.progress audit event with request id and status only; llms.txt and its pinned test updated; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, identity, privacy or legal-text change."
     },
     {
+      "id": "REFER-queue-race-credit-copy",
+      "title": "The referrer queue's accept-race error says \"Nothing was charged to your credits\": referrers are never charged (D-055) and \"credit(s)\" is retired from user-facing copy (D-173/D-180)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-queue-race-credit-copy.md",
+      "tier": 2,
+      "lane": "refer-queue-race-credit-copy",
+      "branch": "agent/queue/refer-queue-race-credit-copy",
+      "status": "todo",
+      "syncedTo": "D-638",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "docs/plans/REFER-queue-race-credit-copy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-638 CEO review (D-055, D-173, D-180, D-153, D-434, D-085): MyCompanyInbox.tsx:233 maps any one-click-review error containing \"no longer available\" (server 409 for a request another employee just accepted, server/db.ts:3441) to \"Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to your credits.\"; the same page footer at :380 says \"Referrers are never charged.\" Live web bundle assets/MyCompanyInbox-B_iiLRV4.js (web bdce7acda) contains both sentences; myCompanyInbox.pendingStates.test.tsx:123 pins the wrong sentence. Replace the race-error sentence with referrer-true copy that uses no money term, for example \"Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to you.\", keeping the Accept failed prefix, the race explanation and the queue-in-view behaviour; update the pinned assertion and add a guard that the referrer queue race alert contains no credit word; red-first, pnpm check, focused queue tests, pnpm build, required exact-head CI, live readback that the live MyCompanyInbox-*.js chunk no longer contains the sentence. No server, schema, migration, route, API shape, switch, env key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-flow-health-funnel.md",
       "syncedTo": "D-637",
