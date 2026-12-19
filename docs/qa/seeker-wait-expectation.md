@@ -2,7 +2,7 @@
 
 Status: release on the release branch, ready to land — `Claude Code · ec9f` — 2026-12-19 —
 branch `agent/queue/seeker-wait-expectation-release-20261218`, merged current `origin/main`
-`4e2d640b6` (after the build-ahead of `DeepSeek V4.1 Flash 1214 · 9cec`;
+`65e04d1d7` (after the build-ahead of `DeepSeek V4.1 Flash 1214 · 9cec`;
 `D-633` replaces the earlier `D-616` number because main took `D-622` through `D-632` for other release rows (`D-623`, `D-625`, `D-162`);
 `COMPANY_RESPONSE_TIME_ENABLED = true` in `shared/companyResponseTime.ts` (setting it
 `false` is the one-line rollback: both routes answer 404 before identity or storage work and the
