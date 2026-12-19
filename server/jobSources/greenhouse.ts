@@ -305,6 +305,10 @@ function dropTrailingParenQualifier(text: string): string {
 function normalizeLocationSegment(raw: string): string {
   let text = raw.trim();
   if (!text || LOCATION_NO_PLACE_LABEL.test(text)) return "";
+  // JOBS-1930-location-in-office (D-632): a trailing "- In Office"/"In-Office" phrase is a work mode,
+  // not a place; a label that is only a work-mode word is dropped.
+  text = text.replace(TRAILING_IN_OFFICE, "").trim();
+  if (!text || WORK_MODE_ONLY_LABEL.test(text)) return "";
   const prefixed = LOCATION_COUNTRY_PREFIX.exec(text);
   const afterPrefix = prefixed?.[1];
   if (afterPrefix !== undefined) {
@@ -320,8 +324,11 @@ function normalizeLocationSegment(raw: string): string {
       .filter(part => part.length > 0 && !LOCATION_HIERARCHY_ELLIPSIS.test(part));
     text = parts[parts.length - 1] ?? "";
   }
-  text = dropTrailingParenQualifier(text).replace(LOCATION_TRAILING_WORD, "").trim();
-  return text;
+  text = dropTrailingParenQualifier(text);
+  text = text.replace(TRAILING_IN_OFFICE, "").trim();
+  if (!text || WORK_MODE_ONLY_LABEL.test(text)) return "";
+  text = text.replace(LOCATION_TRAILING_WORD, "").trim();
+  return WORK_MODE_ONLY_LABEL.test(text) ? "" : text;
 }
 
 function splitTopLevel(text: string, kind: "list" | "comma"): string[] {
