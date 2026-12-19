@@ -98,7 +98,27 @@ export type CatalogJobRow = {
   closedAt: string | null;
   workMode?: string;
   locationMatch?: boolean;
+  /** D-755/D-452 (8): the newest source fetch time behind the read; never shown per job. */
+  updatedAt?: string | null;
 };
+
+/** D-755/D-452 (8): the newest source fetch time across the rows read, or undefined when none has one. */
+function latestUpdatedAt(rows: readonly CatalogJobRow[]): string | undefined {
+  let latest: string | undefined;
+  for (const row of rows) {
+    if (!row.updatedAt) continue;
+    if (latest === undefined || Date.parse(row.updatedAt) > Date.parse(latest)) latest = row.updatedAt;
+  }
+  return latest;
+}
+
+/** D-755/D-452 (8): a raw SQL MAX(timestamp) value as an ISO datetime, or undefined when absent/unreadable. */
+function catalogUpdatedAt(value: unknown): string | undefined {
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.toISOString() : undefined;
+  if (typeof value !== "string" || !value) return undefined;
+  const parsed = Date.parse(value.includes("T") ? value : `${value.replace(" ", "T")}Z`);
+  return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
+}
 
 function publishedTime(row: CatalogJobRow): number {
   const time = row.publishedAt ? Date.parse(row.publishedAt) : NaN;
@@ -145,7 +165,7 @@ export async function rankedSearchJobs(deps: Pick<UniversalSearchDeps, "searchJo
   return [...local.map(row => ({ ...row, locationMatch: true })), ...elsewhere.map(row => ({ ...row, locationMatch: false }))];
 }
 
-export type RankedSearchPage = { jobs: CatalogJobRow[]; total: number; localTotal?: number };
+export type RankedSearchPage = { jobs: CatalogJobRow[]; total: number; localTotal?: number; updatedAt?: string };
 
 /**
  * SEARCH-api-paging: one page of the ranked search at `offset` and the full count of matching open jobs.
@@ -163,7 +183,7 @@ export async function rankedSearchPage(
 ): Promise<RankedSearchPage> {
   const own = ownCompanyIds.length > 0 ? new Set(ownCompanyIds) : undefined;
   const readPage = deps.searchJobsPage;
-  const page: { jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number } = readPage
+  const page: { jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number; updatedAt?: string } = readPage
     ? await readCatalogWithRetry(() => readPage(query, SEARCH_JOB_LIMIT, offset, location, ownCompanyIds))
     : await (async () => {
       const rows = await readCatalogWithRetry(() => deps.searchJobs(query, offset + SEARCH_JOB_LIMIT, location, ownCompanyIds));
@@ -172,8 +192,9 @@ export async function rankedSearchPage(
     })();
   const rows = validator.validate(page.jobs);
   validator.assertAvailable();
+  const updatedAt = page.updatedAt ?? latestUpdatedAt(rows);
   if (!location) {
-    return { jobs: searchCatalogJobs(rows, query, SEARCH_JOB_LIMIT, own), total: page.total };
+    return { jobs: searchCatalogJobs(rows, query, SEARCH_JOB_LIMIT, own), total: page.total, ...(updatedAt ? { updatedAt } : {}) };
   }
   let matches: ReturnType<Awaited<ReturnType<typeof loadJobPlaceResolver>>["matcher"]>;
   try {
@@ -187,6 +208,7 @@ export async function rankedSearchPage(
     jobs: [...local.map(row => ({ ...row, locationMatch: true })), ...elsewhere.map(row => ({ ...row, locationMatch: false }))],
     total: page.total,
     ...(page.localTotal !== undefined ? { localTotal: page.localTotal } : {}),
+    ...(updatedAt ? { updatedAt } : {}),
   };
 }
 
@@ -218,7 +240,7 @@ export type UniversalSearchDeps = {
    * jobs (with the place-first count when a location was given). Absent, an offset page falls back to the
    * bounded candidate read sliced to the page.
    */
-  searchJobsPage?: (query: string, limit: number, offset: number, location?: string, ownCompanyIds?: readonly number[]) => Promise<{ jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number }>;
+  searchJobsPage?: (query: string, limit: number, offset: number, location?: string, ownCompanyIds?: readonly number[]) => Promise<{ jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number; updatedAt?: string }>;
   catalogEnabled: () => boolean;
   /** JOBS-url-any: exact open catalog job on its canonical apply URL, when one exists. */
   findCatalogJobByUrl?: (canonicalUrl: string) => Promise<CatalogJobRow | undefined>;
@@ -425,6 +447,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     const canonicalUrl = isValidTargetRoleUrl(url) ? canonicalJobApplyUrl(url) : null;
     let jobLink: SearchJobLink | null = null;
     let jobs: SearchJobHit[] = [];
+    let updatedAt: string | undefined;
     let owner: AdminCompany | undefined;
     const forbidden = host ? isForbiddenJobLinkHost(host) : false;
     const board = host && !forbidden ? permittedJobBoardFromUrl(url) : null;
@@ -442,6 +465,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       }
       if (exact) {
         // 1. Exact catalog match on the canonical apply URL: that job.
+        updatedAt = exact.updatedAt ?? undefined;
         owner = snapshot.companies.find(company => company.id === exact.companyId || company.slug === exact.companySlug);
         if (locationDetails && location) {
           try {
@@ -521,6 +545,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       jobLink,
       jobs: pagedJobs,
       catalogState,
+      ...(updatedAt ? { updatedAt } : {}),
       ...(locationResult ? { locationResult } : {}),
       ...(offset !== undefined ? { total: jobs.length, nextOffset: searchNextOffset(offset, pagedJobs.length, jobs.length) } : {}),
     });
@@ -567,12 +592,14 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   };
   let pageTotal = 0;
   let pageLocalTotal: number | undefined;
+  let pageUpdatedAt: string | undefined;
   const readJobsPage = async (text: string, own: readonly number[] = []): Promise<CatalogJobRow[]> => {
     if (catalogState === "unavailable") return [];
     try {
       const page = await rankedSearchPage(deps, text, pageOffset, effectiveLocation, own, validator);
       pageTotal = page.total;
       pageLocalTotal = page.localTotal;
+      pageUpdatedAt = page.updatedAt;
       return page.jobs;
     } catch (error) {
       catalogState = "unavailable";
@@ -641,6 +668,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     state: catalogState === "unavailable" ? "unavailable" : locationMatched ? "matched" : "none",
   } : undefined;
   const kind: SearchInputKind = classifyTextSearchKind(searchText, companies.length, discovered);
+  const updatedAt = (offsetRequested ? pageUpdatedAt : undefined) ?? latestUpdatedAt(rankedJobs);
   return searchResponseSchema.parse({
     kind,
     query,
@@ -650,6 +678,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     jobLink: null,
     jobs,
     catalogState,
+    ...(updatedAt ? { updatedAt } : {}),
     ...(locationResult ? { locationResult } : {}),
     ...typo,
     ...(offsetRequested ? { total: pageTotal, nextOffset: searchNextOffset(pageOffset, rankedJobs.length, pageTotal) } : {}),
@@ -893,7 +922,7 @@ export async function searchCatalogJobRows(query: string, candidateLimit: number
  * jobs. The page read is LIMIT/OFFSET in the same ranked order the plain search uses (searchRankSql), and
  * the count is one COUNT(*) over the same eligible snapshot; the plain search never calls this.
  */
-export async function searchCatalogJobPage(query: string, limit: number, offset: number, location?: string, ownCompanyIds: readonly number[] = []): Promise<{ jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number }> {
+export async function searchCatalogJobPage(query: string, limit: number, offset: number, location?: string, ownCompanyIds: readonly number[] = []): Promise<{ jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number; updatedAt?: string }> {
   const db = await getDb();
   if (!db) throw new SearchRecoveryError("catalog_read");
   return withPlainFallback(
@@ -917,6 +946,8 @@ async function catalogJobQueryParts(db: NonNullable<Awaited<ReturnType<typeof ge
     level: catalogJobs.level,
     closedAt: catalogJobs.closedAt,
     workMode: catalogJobs.workMode,
+    // D-755/D-452 (8): the newest source fetch time across every matching row, read in the same statement.
+    updatedAt: sql<string | Date | null>`MAX(${companyJobSources.lastFetchedAt}) OVER ()`,
   };
   const rowsFrom = () => db
     .select(columns)
@@ -995,7 +1026,7 @@ async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getD
   return parts.rowsFrom().where(and(...[parts.eligibilityBase, parts.queryMatch, ...(parts.placeFilter ? [parts.placeFilter] : [])])).orderBy(...parts.order).limit(limit);
 }
 
-async function readCatalogJobPage(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, query: string, limit: number, offset: number, location: string | undefined, ownCompanyIds: readonly number[], withPatterns: boolean): Promise<{ jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number }> {
+async function readCatalogJobPage(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, query: string, limit: number, offset: number, location: string | undefined, ownCompanyIds: readonly number[], withPatterns: boolean): Promise<{ jobs: CatalogJobCandidateRow[]; total: number; localTotal?: number; updatedAt?: string }> {
   const parts = await catalogJobQueryParts(db, query, location, ownCompanyIds, withPatterns);
   const rank = searchRankSql(query, {
     title: sql`${catalogJobs.title}`,
@@ -1015,6 +1046,8 @@ async function readCatalogJobPage(db: NonNullable<Awaited<ReturnType<typeof getD
   const boundedOffset = Math.max(0, Math.min(Math.trunc(offset), SEARCH_MAX_OFFSET));
   const countColumns = {
     total: sql<number>`COUNT(*)`,
+    // D-755/D-452 (8): the newest source fetch time across every matching row, even when this page is empty.
+    updatedAt: sql<string | Date | null>`MAX(${companyJobSources.lastFetchedAt})`,
     ...(parts.placeFilter ? { localTotal: sql<number>`COUNT(CASE WHEN ${parts.placeFilter} THEN 1 END)` } : {}),
   };
   const [jobs, totals] = await Promise.all([
@@ -1028,10 +1061,12 @@ async function readCatalogJobPage(db: NonNullable<Awaited<ReturnType<typeof getD
   const row = totals[0];
   const total = Number(row?.total ?? 0);
   const localTotal = row && "localTotal" in row ? Number(row.localTotal) : undefined;
+  const updatedAt = catalogUpdatedAt(row && "updatedAt" in row ? row.updatedAt : undefined);
   return {
     jobs,
     total: Number.isSafeInteger(total) && total >= 0 ? total : 0,
     ...(localTotal !== undefined && Number.isSafeInteger(localTotal) && localTotal >= 0 ? { localTotal } : {}),
+    ...(updatedAt ? { updatedAt } : {}),
   };
 }
 
@@ -1096,6 +1131,7 @@ async function findCatalogJobByApplyUrl(canonicalUrl: string): Promise<CatalogJo
       level: catalogJobs.level,
       closedAt: catalogJobs.closedAt,
       workMode: catalogJobs.workMode,
+      updatedAt: companyJobSources.lastFetchedAt,
     })
     .from(catalogJobs)
     .innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))

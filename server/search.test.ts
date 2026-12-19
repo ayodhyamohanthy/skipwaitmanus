@@ -7,7 +7,7 @@ import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
-import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchQuerySchema, searchResponseSchema } from "../shared/search";
+import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchListUpdatedLabel, searchQuerySchema, searchResponseSchema } from "../shared/search";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { sql } from "drizzle-orm";
 import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobs, searchRankSql, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
@@ -1437,5 +1437,58 @@ describe("SEARCH-api-paging: opt-in offset, total and nextOffset on GET /api/sea
     const hostile = render("x'); DROP TABLE jobs;--");
     expect(hostile.sql).not.toContain("DROP TABLE");
     expect(hostile.sql).not.toContain("x');");
+  });
+});
+
+describe("D-755/D-452 (8): list-level freshness", () => {
+  it("returns the catalog snapshot's newest source fetch time with the job hits and omits it when absent", async () => {
+    const timed = await runUniversalSearch("product designer", deps({
+      searchJobs: async () => [job({ id: 1, title: "Product Designer", updatedAt: "2026-12-19T14:40:00.000Z" })],
+    }));
+    expect(timed.updatedAt).toBe("2026-12-19T14:40:00.000Z");
+    expect(searchResponseSchema.parse(timed)).toEqual(timed);
+    const plain = await runUniversalSearch("product designer", deps({
+      searchJobs: async () => [job({ id: 1, title: "Product Designer" })],
+    }));
+    expect("updatedAt" in plain).toBe(false);
+  });
+
+  it("carries the page read's updatedAt on a paged search", async () => {
+    const searchJobsPage = vi.fn(async () => ({
+      jobs: [job({ id: 1, title: "Engineer" })], total: 1, updatedAt: "2026-12-19T14:40:00.000Z",
+    }));
+    const result = await runUniversalSearch("engineer", deps({ searchJobsPage }), undefined, undefined, false, false, false, 0);
+    expect(result.updatedAt).toBe("2026-12-19T14:40:00.000Z");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("carries the source fetch time of an exact catalog job-link answer", async () => {
+    const exact = job({
+      id: 8447237, title: "People Support Associate", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe",
+      applyUrl: "https://stripe.com/jobs/search?gh_jid=8447237", updatedAt: "2026-12-19T14:40:00.000Z",
+    });
+    const result = await runUniversalSearch("https://stripe.com/jobs/search?gh_jid=8447237", deps({ findCatalogJobByUrl: async () => exact }));
+    expect(result.updatedAt).toBe("2026-12-19T14:40:00.000Z");
+  });
+
+  it("accepts an ISO updatedAt in the strict schema and refuses a malformed one", () => {
+    const base = { kind: "job-title", query: "engineer", companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" };
+    expect(searchResponseSchema.parse({ ...base, updatedAt: "2026-12-19T14:40:00.000Z" }).updatedAt).toBe("2026-12-19T14:40:00.000Z");
+    for (const updatedAt of ["yesterday", "2026-12-19", 1766155200000, null]) {
+      expect(searchResponseSchema.safeParse({ ...base, updatedAt }).success).toBe(false);
+    }
+  });
+
+  it("words the updated line in minutes, hours and days and shows nothing without a time", () => {
+    const now = new Date("2026-12-19T14:52:00.000Z");
+    expect(searchListUpdatedLabel("2026-12-19T14:40:00.000Z", now)).toBe("Updated 12 min ago");
+    expect(searchListUpdatedLabel("2026-12-19T14:51:30.000Z", now)).toBe("Updated just now");
+    expect(searchListUpdatedLabel("2026-12-19T11:40:00.000Z", now)).toBe("Updated 3 hours ago");
+    expect(searchListUpdatedLabel("2026-12-19T13:40:00.000Z", now)).toBe("Updated 1 hour ago");
+    expect(searchListUpdatedLabel("2026-12-17T14:40:00.000Z", now)).toBe("Updated 2 days ago");
+    expect(searchListUpdatedLabel("2026-12-18T14:40:00.000Z", now)).toBe("Updated 1 day ago");
+    expect(searchListUpdatedLabel(undefined, now)).toBeNull();
+    expect(searchListUpdatedLabel(null, now)).toBeNull();
+    expect(searchListUpdatedLabel("not-a-date", now)).toBeNull();
   });
 });
