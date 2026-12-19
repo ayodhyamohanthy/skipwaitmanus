@@ -187,4 +187,4 @@ legal or ranking-order change; only the false matches leave.
 
 ## Status
 
-- SEARCH-tech-skill-queries: todo — registered by CEO review (D-775), 2026-12-20.
+- SEARCH-tech-skill-queries: in progress — DeepSeek V4.1 Flash · 6bea — 2026-12-20 — branch agent/queue/search-tech-skill-queries
