@@ -232,22 +232,28 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - id: retirement
+      # The classifier reads a main commit's delta. A workflow_run trigger carries no `before`, so this
+      # step names the same delta the push would have: the deployed target against its first parent,
+      # which is the previous commit on main. It runs before the classifier so that the classifier's
+      # own invocation stays the single line the release guards read.
+      - id: before
         env:
-          # The classifier reads a main commit's delta. A workflow_run trigger carries no `before`,
-          # so this job names the same delta the push would have: the deployed target against its
-          # first parent, which is the previous commit on main.
-          EVENT_NAME: ${{ github.event_name == 'workflow_run' && 'push' || github.event_name }}
-          BEFORE_SHA: ${{ github.event.before }}
+          PUSH_BEFORE: ${{ github.event.before }}
           HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
         run: |
           set -euo pipefail
-          if ! printf '%s' "$BEFORE_SHA" | grep -Eq '^[a-f0-9]{40}$'; then
-            BEFORE_SHA=$(git rev-parse "$HEAD_SHA^")
-            echo "no push before-sha on this event; classifying $BEFORE_SHA..$HEAD_SHA"
+          if printf '%s' "$PUSH_BEFORE" | grep -Eq '^[a-f0-9]{40}$'; then
+            echo "BEFORE_SHA=$PUSH_BEFORE" >> "$GITHUB_ENV"
+          else
+            before=$(git rev-parse "$HEAD_SHA^")
+            echo "BEFORE_SHA=$before" >> "$GITHUB_ENV"
+            echo "no push before-sha on this event; classifying $before..$HEAD_SHA"
           fi
-          BEFORE_SHA="$BEFORE_SHA" HEAD_SHA="$HEAD_SHA" EVENT_NAME="$EVENT_NAME" \
-            node scripts/classify-source-retirement.mjs >> "$GITHUB_OUTPUT"
+      - id: retirement
+        env:
+          EVENT_NAME: ${{ github.event_name == 'workflow_run' && 'push' || github.event_name }}
+          HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
+        run: node scripts/classify-source-retirement.mjs >> "$GITHUB_OUTPUT"
 
   # Migration-first gate: pending drizzle/deploy/*.sql must apply to production
   # MySQL before any API image ships, so code can never run ahead of its tables.
