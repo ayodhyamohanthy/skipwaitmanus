@@ -21726,6 +21726,73 @@
       "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The tokenised entry routes lack recorded Gauge 8/8 and Agent proof and live 1280/390 captures; only the /refer referrer own-link state passed at 320/390/1280 in LQ-referrer-journey. Prove each with a fresh token in live QA (or its owning sandbox journey) at 1280/390, record Gauge/Agent lines and queue real defects as their own rows (D-200). No login or money change."
     },
     {
+      "row": "QUEUE",
+      "packet": "docs/plans/QUEUE-deploy-reconcile.md",
+      "syncedTo": "D-890",
+      "status": "todo",
+      "epic": "QUEUE",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "QUEUE-deploy-reconcile",
+      "title": "Deploy API livelocked because CI completion queues a run that replaces the pending one; reconcile production with main on a ten-minute clock instead (D-890)",
+      "lane": "queue-deploy-reconcile",
+      "branch": "agent/queue/deploy-reconcile",
+      "owns": [
+        "scripts/deployReconcile.mjs",
+        "scripts/deployReconcile.test.ts",
+        ".github/workflows/deploy-reconcile.yml",
+        "docs/plans/QUEUE-deploy-reconcile.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md"
+      ],
+      "note": "Measured 20 Dec 2026: last successful Deploy API run 10:39Z, then 34 runs, 22 cancelled with zero jobs, production stuck on 47fb0d200. Owner direction: a livelock is not a queue, build the reconciliation now."
+    },
+    {
+      "row": "QUEUE",
+      "packet": "docs/plans/QUEUE-catch-up-any-earlier-run.md",
+      "syncedTo": "D-965",
+      "status": "todo",
+      "epic": "QUEUE",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "QUEUE-catch-up-any-earlier-run",
+      "title": "The catch-up workflows still decide one head three times because D-865 counted only completed runs; count a run in flight as the decision (D-965)",
+      "lane": "queue-catch-up-any-earlier-run",
+      "branch": "agent/queue/catch-up-any-earlier-run",
+      "owns": [
+        "scripts/catchUpOncePerHead.mjs",
+        "scripts/catchUpOncePerHead.test.ts",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/plans/QUEUE-catch-up-any-earlier-run.md"
+      ],
+      "note": "Measured 20 Dec 2026 11:41Z: 25 of the last 100 runs on one head, three whole dispatch batches, oldest queued run 18 minutes old. Owner direction: remove the gates that make a merge wait."
+    },
+    {
+      "row": "QUEUE",
+      "packet": "docs/plans/QUEUE-row-files.md",
+      "syncedTo": "D-849",
+      "status": "todo",
+      "epic": "QUEUE",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "QUEUE-row-files",
+      "title": "Two lanes adding work to the queue conflict in docs/plans/assignments.json: a new row goes in its own file and a generator copies it in, keeping the picker's read path and every landing instruction unchanged (D-849)",
+      "lane": "queue-row-files",
+      "branch": "agent/queue/queue-row-files",
+      "owns": [
+        "scripts/taskRows.mjs",
+        "scripts/taskRows.test.ts",
+        "docs/plans/tasks/",
+        ".gitattributes",
+        "AGENTS.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/plans/QUEUE-row-files.md"
+      ],
+      "note": "Owner direction 20 Dec 2026: remove the gates that make a merge wait, one change per PR, do not wait for one merge before starting the next. Measured before the fix: one pull request (#3909) took three collisions in twenty-five minutes. Proof in D-849 (4)."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
       "syncedTo": "D-582",
