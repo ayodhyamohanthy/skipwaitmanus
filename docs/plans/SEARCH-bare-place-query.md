@@ -7,7 +7,7 @@
 | Packet | `docs/plans/SEARCH-bare-place-query.md` |
 | Depends on | none (shares `server/locationSearch.ts`, `server/locationSearch.test.ts`, `server/jobExplorerStore.test.ts`, `server/search.test.ts` with the open search rows; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-795, D-815, D-770, D-153, D-437). Supersedes the stale unmerged PR #3791 (`SEARCH-multiword-place-query`, D-799 collided with `ADMIN-demand-summary` on main) |
-| Checked | main `c4e8eca4e` (live API `de39dc424`, web `aa70aba2f`, 20 Dec 2026), D-856 |
+| Checked | main `c4e8eca4e` (live API `de39dc424`, web `aa70aba2f`, 20 Dec 2026), D-862 |
 
 ## Why
 
@@ -102,4 +102,4 @@ Source on main `c4e8eca4e`:
 
 ## Status
 
-- SEARCH-bare-place-query: todo — registered by CEO review (D-856), 2026-12-20.
+- SEARCH-bare-place-query: todo — registered by CEO review (D-862), 2026-12-20.
