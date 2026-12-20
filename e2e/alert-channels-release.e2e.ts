@@ -53,8 +53,8 @@ async function captureState(page: Page, state: string, viewport: (typeof WIDTHS)
     // Bring the section's last control into the middle of the viewport so the fixed phone navigation
     // bar never covers the control under test (axe target-size flags an obscured target).
     const lastControl = section.locator("button, input").last();
-    if (await lastControl.count()) await lastControl.evaluate(element => element.scrollIntoView({ block: "center" }));
-    else await section.first().evaluate(element => element.scrollIntoView({ block: "center" }));
+    if (await lastControl.count()) await lastControl.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+    else await section.first().evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await page.waitForTimeout(100);
   }
   await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
@@ -64,7 +64,11 @@ async function captureState(page: Page, state: string, viewport: (typeof WIDTHS)
     await page.screenshot({ path: join(CAPTURE_DIR, `${state}-${viewport.label}.png`), fullPage: false, animations: "disabled" });
   }
   // Scan from the top of the page so no control is clipped by the sticky header or phone bar.
-  await page.evaluate(() => window.scrollTo(0, 0));
+  // The app sets `html { scroll-behavior: smooth }`, so a plain scrollTo(0, 0) is still animating
+  // when axe runs and the welcome banner's dismiss button is clipped at the viewport edge
+  // (target-size). Scroll instantly and wait until the page is actually at the top.
+  await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: "instant" }));
+  await page.waitForFunction(() => window.scrollY === 0);
   await page.waitForTimeout(50);
   const overflow = await overflowOf(page);
   const a11y = await a11yViolations(page);
