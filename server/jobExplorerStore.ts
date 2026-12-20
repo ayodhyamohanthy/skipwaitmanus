@@ -5,21 +5,21 @@ import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/sch
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, leadingPlaceCandidate, placeFirstRemoteQuery, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
+  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
   type JobsResultsEmploymentType, type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
-import { JOB_CATALOG_MAX_LOCATIONS } from "../shared/jobCatalog";
+import { JOB_CATALOG_MAX_LOCATIONS, type JobLevel } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { COMPANY_SEARCH_WORDS, correctedMixedCompanyQuery, mixedQueryWords, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
-import { isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { barePlaceQuery, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { foldLocation } from "../shared/jobLocation";
 
 export class JobExplorerUnavailableError extends Error {
@@ -429,8 +429,9 @@ const jobColumns = sql`j.id AS id, j.companyId AS companyId, c.slug AS companySl
 const COMPANY_SEARCH_WORD_MATCH_LIMIT = 20;
 
 /**
- * D-771: "stripe careers", "google jobs", "jobs at stripe" — when the whole query names no listed
- * company and no job title, strip the company-search word (D-765's helper) and search the remaining
+ * D-771/D-870: "stripe careers", "google jobs", "jobs at stripe", "stripe job openings", "jobs for
+ * stripe", "work at stripe" — when the whole query names no listed
+ * company and no job title, strip the company-search word (D-765/D-870's helper) and search the remaining
  * words when they name a listed company, so the company's own jobs lead (companyFirst), newest first.
  * The whole-query match always wins, and a word that is part of a company's own name is never stripped.
  */
@@ -539,6 +540,8 @@ async function correctedMixedCompanyName(snapshot: JobExplorerSnapshot, q: strin
 
 /** D-770/D-514 (BUG-2671): the place as the seeker typed it, falling back to the folded place. */
 function typedSplitPlace(rawQuery: string, folded: string): string {
+  // D-862: a bare whole-query place ("san francisco", "San Francisco") keeps the typed words.
+  if (foldLocation(rawQuery) === folded) return rawQuery.trim();
   const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
   for (let size = Math.min(5, tokens.length - 1); size >= 1; size -= 1) {
     const tail = tokens.slice(-size).join(" ");
@@ -552,6 +555,22 @@ function typedSplitPlace(rawQuery: string, folded: string): string {
   return folded;
 }
 
+/** D-868/D-896: the listed company names the D-868 capped LIKE read returns for the normalised text. */
+async function listedCompanyNamesMatching(snapshot: JobExplorerSnapshot, text: string): Promise<string[]> {
+  const normalized = normalizeCompanyName(text);
+  if (!normalized) return [];
+  return rows(z.strictObject({ name: z.string() }), await snapshot.execute(sql`
+    SELECT c.name AS name FROM companies c WHERE c.status = 'listed' AND LOWER(c.name) LIKE ${likeSearchPattern(normalized).slice(1)} LIMIT ${COMPANY_SEARCH_WORD_MATCH_LIMIT}`))
+    .map(company => company.name);
+}
+
+/** D-896: whether the text names a listed company exactly; no prefix or contains match (D-852). */
+async function listedCompanyNameEquals(snapshot: JobExplorerSnapshot, text: string): Promise<boolean> {
+  const normalized = normalizeCompanyName(text);
+  if (!normalized) return false;
+  return (await listedCompanyNamesMatching(snapshot, text)).some(name => normalizeCompanyName(name) === normalized);
+}
+
 /**
  * D-868: whether a place split that names a listed company should read as the company instead. The "at"
  * connector ("engineer at sofi") always prefers the company; a role word beside the company or the "in"
@@ -560,13 +579,10 @@ function typedSplitPlace(rawQuery: string, folded: string): string {
  */
 async function companyPlaceAliasWins(snapshot: JobExplorerSnapshot, rawQuery: string, split: { query: string; location: string }): Promise<boolean> {
   if (!queryHasJobTitleWords(rawQuery)) return false;
-  const location = normalizeCompanyName(split.location);
-  if (!location) return false;
+  if (!normalizeCompanyName(split.location)) return false;
   const atConnector = stripRoleAtConnector(rawQuery) !== rawQuery;
   if (!atConnector && !(await isPlaceAliasOnly(split.location))) return false;
-  const listed = rows(z.strictObject({ name: z.string() }), await snapshot.execute(sql`
-    SELECT c.name AS name FROM companies c WHERE c.status = 'listed' AND LOWER(c.name) LIKE ${likeSearchPattern(location).slice(1)} LIMIT ${COMPANY_SEARCH_WORD_MATCH_LIMIT}`));
-  return listed.some(company => normalizeCompanyName(company.name) === location);
+  return listedCompanyNameEquals(snapshot, split.location);
 }
 
 /** D-868: "engineer in sofi" -> "engineer sofi" when the place split names a listed company; other queries unchanged. */
@@ -588,7 +604,7 @@ async function readJobResults(
   now: Date,
   places: JobPlaceResolver,
   facetCache: Map<string, CachedFacets>,
-  split: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType } = {},
+  split: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType; splitLevel?: JobLevel } = {},
 ): Promise<JobsResultsResponse> {
   const cacheKey = facetCacheKey(query);
   const cached = facetCache.get(cacheKey);
@@ -726,6 +742,7 @@ async function readJobResults(
     ...(split.splitLocation === undefined ? {} : { splitLocation: split.splitLocation }),
     ...(split.splitPlaceOnly === true ? { splitPlaceOnly: true as const } : {}),
     ...(split.splitEmploymentType === undefined ? {} : { splitEmploymentType: split.splitEmploymentType }),
+    ...(split.splitLevel === undefined ? {} : { splitLevel: split.splitLevel }),
     facets: aggregates.facets, nextOffset,
   });
   if (!cachedFresh) {
@@ -748,16 +765,29 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       // D-772: a leading "remote" is the Remote work mode, not a required title word.
       const split = splitLeadingRemoteQuery(parsed);
       let query = split.query;
-      let splitValues: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType } = split;
+      let splitValues: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType; splitLevel?: JobLevel } = split;
       // D-798: "remote in india", "remote jobs in india" — the gazetteer confirms the place after a
       // leading remote phrase; "remote in sales" keeps today's D-772 title search.
       if (split.splitLocation) {
-        let known = false;
+        let confirmed: string | null = null;
         try {
           const candidate = await splitTrailingLocation(parsed.q);
-          known = Boolean(candidate && foldLocation(candidate.location) === foldLocation(split.splitLocation));
-        } catch { known = false; }
-        if (!known) {
+          if (candidate) {
+            const leadingPlace = foldLocation(split.splitLocation);
+            const trailingPlace = foldLocation(candidate.location);
+            // D-837: "in the <place>" uses one connector in both splitters. The trailing splitter also keeps
+            // a gazetteer name that starts with "The" ("the netherlands", "the hague"), which the shared
+            // leading phrase strips: accept that spelling and carry it through the answer.
+            if (trailingPlace === leadingPlace) confirmed = split.splitLocation;
+            else if (trailingPlace === `the ${leadingPlace}`) confirmed = candidate.location;
+          }
+        } catch { confirmed = null; }
+        if (confirmed) {
+          if (confirmed !== split.splitLocation) {
+            query = jobsResultsQuerySchema.parse({ ...query, location: confirmed });
+            splitValues = { ...splitValues, splitLocation: confirmed };
+          }
+        } else {
           if (split.splitWorkMode === "remote") {
             const leading = splitLeadingRemote(parsed.q);
             if (leading) {
@@ -809,14 +839,64 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           }
         }
       }
+      // D-915: "jobs in india remote", "engineer in india remote" — an "in <place>" phrase before a
+      // trailing remote phrase is the Remote work mode in that place, when no work mode or place was
+      // chosen (the connection default locDefault=1 does not count, D-514) and the place is confirmed
+      // with the gazetteer.
+      if (splitValues.splitWorkMode === undefined && query.workMode === undefined && query.exact !== "1" && query.q
+        && ((query.location === undefined && query.loc === undefined) || query.locDefault === "1")) {
+        const candidate = inPlaceRemoteQuery(query.q);
+        if (candidate) {
+          let known = false;
+          try { known = await isKnownPlaceName(candidate.place); } catch { known = false; }
+          if (known) {
+            const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+            if (candidate.query === "") {
+              query = jobsResultsQuerySchema.parse({ ...rest, q: "", location: candidate.place, workMode: "remote" });
+              splitValues = { splitWorkMode: "remote", splitLocation: candidate.place };
+            } else {
+              query = jobsResultsQuerySchema.parse({ ...rest, q: candidate.query, location: candidate.place, workMode: "remote" });
+              splitValues = { splitQuery: candidate.query, splitWorkMode: "remote", splitLocation: candidate.place };
+            }
+          }
+        }
+      }
+      // D-857: "bengaluru hybrid jobs", "bengaluru onsite jobs", "new york hybrid openings" — a place-first
+      // hybrid/onsite phrase leaves the place as the title words (D-811); when those words end in a known
+      // place, they are the Location filter and the answer is that work mode's jobs there with no title
+      // words, exactly as choosing both filters does. A non-place word ("gaming hybrid jobs") keeps today's
+      // title search, and a chosen work mode or place (the connection default locDefault=1 does not count,
+      // D-514) keeps it too.
+      if ((splitValues.splitWorkMode === "hybrid" || splitValues.splitWorkMode === "onsite") && splitValues.splitQuery && !splitValues.splitLocation
+        && parsed.exact !== "1" && parsed.workMode === undefined && parsed.q
+        && ((parsed.location === undefined && parsed.loc === undefined) || parsed.locDefault === "1")) {
+        const candidate = placeFirstWorkModeQuery(parsed.q);
+        let known = false;
+        if (candidate) {
+          try { known = await isKnownPlaceName(candidate.place); } catch { known = false; }
+        }
+        if (candidate && known) {
+          const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = parsed;
+          query = jobsResultsQuerySchema.parse({ ...rest, q: "", location: candidate.place, workMode: candidate.mode });
+          splitValues = { splitWorkMode: candidate.mode, splitLocation: candidate.place };
+        }
+      }
       // D-770/D-514 (BUG-2671): a trailing place in the words splits when no place was chosen; the
       // connection's country default (locDefault=1) is not a chosen place, so an inline place wins.
       // D-815: with no trailing place, a leading place plus role words splits the same way.
+      // D-862: a bare multi-word place ("san francisco", "new york", "bay area") is the Location filter
+      // with no title words, not a split that leaves "san" as the query.
       let placeCandidate: { query: string; location: string } | null = null;
+      let barePlace: string | null = null;
       if (query.q && !query.loc && (!query.location || query.locDefault === "1")) {
-        try { placeCandidate = await splitTrailingLocation(query.q); } catch { placeCandidate = null; }
-        if (!placeCandidate) {
-          try { placeCandidate = await splitLeadingLocation(query.q); } catch { placeCandidate = null; }
+        if (query.exact !== "1") {
+          try { barePlace = await barePlaceQuery(query.q); } catch { barePlace = null; }
+        }
+        if (!barePlace) {
+          try { placeCandidate = await splitTrailingLocation(query.q); } catch { placeCandidate = null; }
+          if (!placeCandidate) {
+            try { placeCandidate = await splitLeadingLocation(query.q); } catch { placeCandidate = null; }
+          }
         }
       }
       const now = (options.now ?? (() => new Date()))();
@@ -824,14 +904,41 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       if (!database) throw new JobExplorerUnavailableError();
       const places = await (options.places ?? loadJobPlaceResolver)();
       return database.readSnapshot(async snapshot => {
+        // D-896: "jobs in stripe" / "engineer in stripe" — a trailing "in <listed company>" is the company,
+        // not a place, when the head is a company-search or role phrase and the tail is not a real place (or
+        // is only a place alias). The existing "at" readers answer the rewritten form. The place splitter
+        // already ran on the raw words, so a split it found for this tail is dropped: the company wins.
+        if (query.q && query.exact !== "1") {
+          let inCompanyTailPlace: { query: string; location: string } | null = null;
+          const placeForTail = (tail: string): { query: string; location: string } | null => {
+            if (!placeCandidate) return null;
+            const tailFolded = foldLocation(tail);
+            const locationFolded = foldLocation(placeCandidate.location);
+            if (tailFolded !== locationFolded && tailFolded !== `the ${locationFolded}`) return null;
+            inCompanyTailPlace = placeCandidate;
+            return placeCandidate;
+          };
+          const inCompany = await inCompanyAtQuery(query.q, {
+            isListedCompany: tail => listedCompanyNameEquals(snapshot, tail),
+            isKnownPlace: async tail => placeForTail(tail) !== null || await isKnownPlaceName(tail),
+            isPlaceAliasOnly: async tail => isPlaceAliasOnly((placeForTail(tail) ?? { location: foldLocation(tail) }).location),
+          });
+          if (inCompany) {
+            query = jobsResultsQuerySchema.parse({ ...query, q: inCompany });
+            if (inCompanyTailPlace) placeCandidate = null;
+            barePlace = null;
+          }
+        }
         const applyPlaceOnly = (only: { place: string; remote: boolean }): void => {
           const { location: _location, loc: _loc, locDefault: _locDefault, ...rest } = query;
+          // D-897: a place-only split has no title words to search, so drop any splitQuery the phrase read.
+          const { splitQuery: _splitQuery, ...placeSplit } = splitValues;
           if (only.remote) {
             query = jobsResultsQuerySchema.parse({ ...rest, q: "", workMode: "remote" });
-            splitValues = { ...splitValues, splitPlaceOnly: true, splitWorkMode: "remote" };
+            splitValues = { ...placeSplit, splitPlaceOnly: true, splitWorkMode: "remote" };
           } else {
             query = jobsResultsQuerySchema.parse({ ...rest, q: "", location: only.place });
-            splitValues = { ...splitValues, splitPlaceOnly: true, splitLocation: only.place };
+            splitValues = { ...placeSplit, splitPlaceOnly: true, splitLocation: only.place };
           }
         };
         const wholeCompany = async (): Promise<boolean> => rows(z.strictObject({ id: z.number() }), await snapshot.execute(sql
@@ -843,16 +950,20 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           query = jobsResultsQuerySchema.parse({ ...query, q: companyPlaceQuery(query.q, placeCandidate) });
           placeCandidate = null;
         }
-        // D-843: "jobs at sofi", "careers at snyk" — a company name that is also a place alias is the
-        // company, not a place, when the query is a company-search word plus "at" plus a listed company.
+        // D-843/D-870: "jobs at sofi", "careers at snyk", "jobs for google", "work at google" — a company
+        // name that is also a place alias is the company, not a place, when the query starts with a
+        // company-search phrase and the rest names a listed company.
         let companySearchWordWins = false;
         if (placeCandidate && query.q && query.exact !== "1") {
-          const tokens = query.q.trim().split(/\s+/);
-          if (tokens.length >= 3 && COMPANY_SEARCH_WORDS.has(tokens[0]!.toLowerCase()) && tokens[1]!.toLowerCase() === "at") {
+          if (hasLeadingCompanySearchPhrase(query.q)) {
             companySearchWordWins = (await resolveCompanySearchWordQuery(snapshot, query)).q !== query.q;
           }
         }
-        if (placeCandidate && !companySearchWordWins) {
+        if (barePlace) {
+          // D-862: the whole query is a place; a listed company whose own name is the whole query stays whole.
+          const place = typedSplitPlace(query.q, barePlace);
+          if (!(await wholeCompany())) applyPlaceOnly({ place, remote: false });
+        } else if (placeCandidate && !companySearchWordWins) {
           // A company whose own name is the whole query ("Acme London") stays whole, never split (D-770).
           const place = typedSplitPlace(query.q, placeCandidate.location);
           const only = placeOnlyJobQuery(query.q, place);
@@ -926,6 +1037,21 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
             query = jobsResultsQuerySchema.parse({ ...query, q: "", employmentType: employment.employmentType });
             const { splitQuery: _splitQuery, ...restSplit } = splitValues;
             splitValues = { ...restSplit, splitEmploymentType: employment.employmentType };
+          }
+        }
+        // D-892: "fresher engineer", "entry level jobs", "junior engineer", "mid level engineer" — a
+        // career-stage phrase is the job-level filter with the remaining words as the title search; an
+        // explicit level or exact=1 wins, and the phrase keeps any place split applied above.
+        if (query.q && query.exact !== "1" && query.level === undefined) {
+          const stage = splitCareerStageQuery(query.q);
+          if (stage) {
+            query = jobsResultsQuerySchema.parse({ ...query, q: stage.query, level: stage.level });
+            const { splitQuery: _splitQuery, ...restSplit } = splitValues;
+            splitValues = {
+              ...restSplit,
+              ...(stage.query ? { splitQuery: stage.query } : {}),
+              splitLevel: stage.level,
+            };
           }
         }
         const response = await readJobResults(snapshot, query, now, places, facetCache, splitValues);

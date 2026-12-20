@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { discoveredCompanySchema, publicCompanySchema } from "./companies";
 import { companyTypoFields } from "./companyTypos";
+import { jobLevelSchema } from "./jobCatalog";
 import { preferredLocationSchema } from "./jobLocation";
 
 /** The route's length cap: longer input is refused, never truncated. */
@@ -127,6 +128,8 @@ export const searchResponseSchema = z
     splitLocation: z.string().trim().min(1).max(160).optional(),
     /** D-812: the employment-type filter a bare employment-type phrase ("full-time", "contract jobs") set; absent when no split. */
     splitEmploymentType: jobsResultsEmploymentTypeSchema.optional(),
+    /** D-892: the job-level filter a career-stage phrase ("fresher engineer", "mid level engineer", "entry level jobs") set; absent when no split. */
+    splitLevel: jobLevelSchema.optional(),
     /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */
     ...companyTypoFields,
     /** SEARCH-api-paging: the full count of matching open jobs; present only when `offset` was sent. */

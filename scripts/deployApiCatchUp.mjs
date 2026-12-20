@@ -17,6 +17,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { matchesAnyPath } from "./deployWebCatchUp.mjs";
+import { deployQueueBlocked } from "./deployDispatchGuard.mjs";
 
 /**
  * The API paths whose change means the live API is owed a deploy.
@@ -100,7 +101,7 @@ export function decideApiCatchUp(c) {
   if (!api.length) return skip(`no API-path change between live ${c.liveSha} and ${c.ciHead}`);
   if (c.rollback === "under-way") return skip(`a rollback is queued or running; its outcome decides`, true);
   if (c.rollback === "in-force") return skip(`a rollback is in force on live ${c.liveSha}; dispatch Deploy API on main by hand to end it`, true);
-  if (c.activeDeploy) return skip(`a Deploy API run is already queued or running; its outcome decides and the next green main CI checks again`);
+  if (c.activeDeploy) return skip(`a Deploy API run is already queued or running (${c.activeDeployReason}); its outcome decides and the next green main CI checks again`);
   if (c.newestFinished === "failed-after-gate") return skip(`the newest Deploy API run failed after its release gate passed; a person looks before any retry`, true);
   // DEPLOY-throttle removed on 20 Dec 2026 (founder: speed, not gates). A merge deploys; the catch-up no
   // longer waits between deploys. `lastDeployCompletedAt` is still read and reported, never used to skip.
@@ -123,7 +124,8 @@ const jobsOf = async (get, runId) => (await get(`/actions/runs/${runId}/jobs?fil
 /** Steps 8-10 of the decision: the GitHub reads, made only once steps 1-7 owe a deploy. */
 async function readRunState(get, liveSha) {
   const deploys = (await get(`/actions/workflows/deploy-api.yml/runs?per_page=20`)).workflow_runs ?? [];
-  const activeDeploy = deploys.some(r => r.status !== "completed");
+  const queue = deployQueueBlocked(deploys, Date.now());
+  const activeDeploy = queue.blocked;
   const finished = deploys.find(r => r.status === "completed");
   const finishedJobs = finished ? await jobsOf(get, finished.id) : [];
   const newestFinished = classifyNewestFinished(finished ? { conclusion: finished.conclusion, jobs: finishedJobs } : null);
@@ -142,7 +144,7 @@ async function readRunState(get, liveSha) {
     const recoverApi = relevant && r.status === "completed" ? (await jobsOf(get, r.id)).find(j => j.name === "recover-api")?.conclusion ?? null : null;
     rollbackRuns.push({ status: r.status, createdAt: r.created_at, recoverApi });
   }
-  return { activeDeploy, newestFinished, lastDeployCompletedAt, rollback: rollbackState({ rollbackRuns, liveDeployedAt }) };
+  return { activeDeploy, activeDeployReason: queue.reason, newestFinished, lastDeployCompletedAt, rollback: rollbackState({ rollbackRuns, liveDeployedAt }) };
 }
 
 async function readLiveSha() {
