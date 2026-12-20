@@ -177,4 +177,4 @@ signed-out links still use `referrerSignInHref()`; only the signed-in states cha
 
 ## Status
 
-- REFER-company-verify-link: registered — CEO review D-940 — 2026-12-21 — branch agent/queue/refer-company-verify-link.
+- REFER-company-verify-link: in progress — new-provider-18/deepseekv4.1-flash-1214 · 1e12 — 2026-12-21 — branch agent/queue/refer-company-verify-link.
