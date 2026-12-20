@@ -70,4 +70,5 @@ Shares `server/search.ts`, `server/jobExplorerStore.ts`, `server/jobExplorerRout
 
 ## Status
 
+- SEARCH-jobs-at-company-place-alias: in progress — DeepSeek V4.1 Flash 1214 · 219a — 2026-12-20 — branch agent/queue/search-jobs-at-company-place-alias
 - SEARCH-jobs-at-company-place-alias: todo — registered by CEO review (D-843), 2026-12-20.
