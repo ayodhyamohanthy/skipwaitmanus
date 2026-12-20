@@ -47,6 +47,9 @@ export const RELEASE_BRANCH = "main";
 export const CI_WORKFLOW = ".github/workflows/ci.yml";
 export const REQUIRED_JOBS = Object.freeze(["typecheck", "unit + component + route tests", "production build"]);
 const RELEASE_EVENTS = new Set(["push", "workflow_dispatch"]);
+// The triggers a deploy may start from. workflow_run is separate from RELEASE_EVENTS on purpose: the latter
+// decides which CI runs count as evidence about a commit, and a workflow_run is never one of those.
+const DEPLOY_EVENTS = new Set(["push", "workflow_dispatch", "workflow_run"]);
 const TARGETS = new Set(["api", "web"]);
 const FULL_SHA = /^[0-9a-f]{40}$/;
 const MAX_API_ERRORS = 5;
@@ -59,7 +62,11 @@ export function contextProblem({ sha, ref, event, target, recovery = false }) {
   if (!TARGETS.has(target)) return `unknown target "${target}" (use --target api or --target web)`;
   if (!FULL_SHA.test(sha ?? "")) return `no full commit SHA to release (got "${sha ?? ""}")`;
   if (recovery && event !== "workflow_dispatch") return `a recovery runs only from a manual dispatch of ${RELEASE_BRANCH}, never from a ${event} run`;
-  if (!RELEASE_EVENTS.has(event)) return `a ${event} run never releases; only a push to ${RELEASE_BRANCH} or a manual dispatch of ${RELEASE_BRANCH} does`;
+  // DEPLOY-on-ci-completion (20 Dec 2026): a run started by CI completing on main is the strongest form of
+  // this gate's own condition - the trigger only fires once that commit's CI has concluded success, and
+  // resolve-target refuses a CI run that did not. It used to be refused outright, which is why every deploy
+  // run from the new trigger failed while the old push trigger was already gone.
+  if (!DEPLOY_EVENTS.has(event)) return `a ${event} run never releases; only a push to ${RELEASE_BRANCH}, a manual dispatch of ${RELEASE_BRANCH} or CI completing on ${RELEASE_BRANCH} does`;
   if (ref !== `refs/heads/${RELEASE_BRANCH}`) return `releases run from ${RELEASE_BRANCH} only; this run is on ${ref}`;
   return null;
 }
