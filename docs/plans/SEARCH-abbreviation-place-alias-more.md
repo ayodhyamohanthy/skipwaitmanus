@@ -158,5 +158,5 @@ money, login, identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- SEARCH-abbreviation-place-alias-more: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · d033 — 2026-12-21 — branch agent/queue/search-abbreviation-place-alias-more.
+- SEARCH-abbreviation-place-alias-more: done — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · d033 — 2026-12-21 — branch agent/queue/search-abbreviation-place-alias-more. Added `sr` and `ba` to `SHORT_JOB_ABBREVIATION_ALIASES` in `server/locationSearch.ts` beside D-876's seven, so `splitLeadingLocation` and `splitTrailingLocation` keep sr/ba job-title queries as title searches (real `suriname`/`bosnia and herzegovina` place splits unchanged); red-first tests added in `server/locationSearch.test.ts`, `server/jobExplorerStore.test.ts`, `server/jobExplorerRoutes.test.ts` and `server/search.test.ts` (34 failures before the guard); focused 4 files 1,648/1,648; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` green; full local vitest with Node 22: 28,374 passed / 70 skipped with 5 unrelated failures (3 scripts temp-dir/hook tests + 2 server tests that pass alone); required CI and live readback remain.
 
