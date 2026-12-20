@@ -231,6 +231,15 @@ describe("useUniversalSearch", () => {
     expect(result.current.rankedLocation).toBe("bengaluru");
     expect(result.current.jobs.map(item => item.title)).toEqual(["Backend Engineer"]);
   });
+
+  it.each(["work from home", "wfh", "work from anywhere", "work from home jobs", "wfh jobs", "remote work from home"])("D-796: flags %j as the remote work-mode list", async query => {
+    stub(200, answer({ query, jobs: [job({ id: 12, locationMatch: true })], locationResult: { location: "remote", state: "matched" } }));
+    const { result } = renderHook(() => useUniversalSearch(query, true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.remoteJobs).toBe(true);
+    expect(result.current.rankedLocation).toBe("remote");
+    expect(result.current.rankedQuery).toBeUndefined();
+  });
 });
 
 describe("UniversalSearchResults", () => {

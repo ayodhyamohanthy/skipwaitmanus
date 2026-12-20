@@ -148,6 +148,13 @@ describe("worldwide location lookup", () => {
   ] as const)("D-758: never splits a common job-search word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
   });
+  it.each(["work from home", "Work From Home", "wfh", "WFH", "work from anywhere", "work from home jobs", "wfh jobs", "remote work from home"])("D-796: suggests Remote for %j", async query => {
+    expect((await findLocationSuggestions(query, index)).suggestions[0]).toEqual({ id: "remote", kind: "remote", label: "Remote" });
+  });
+  it("D-796: leaves a query with no remote-work phrase unchanged", async () => {
+    expect((await findLocationSuggestions("work from home engineer", index)).suggestions).toEqual([]);
+    expect((await findLocationSuggestions("data analyst", index)).suggestions).toEqual([]);
+  });
   it.each([
     ["part time", null],
     ["full time", null],
