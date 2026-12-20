@@ -65,6 +65,18 @@ export const PLAN_FAMILY: readonly PlanFamilyEntry[] = [
 ] as const;
 
 /**
+ * D-950 (GROUP-qa gap 7): open referral requests a banded-plan wallet may hold at once.
+ * The banded plans replaced the legacy catalog plans, so each band takes the paid cap of
+ * the catalog tier it replaced: Start 8, Momentum 15, Land Focus 30. This is an anti-spam
+ * entitlement, not a price or an included-referral count (D-219 unchanged).
+ */
+export const BANDED_OPEN_REQUESTS: Readonly<Record<PlanFamilyId, number>> = {
+  early_to_mid: 8,
+  mid_to_senior: 15,
+  senior_to_executive: 30,
+};
+
+/**
  * FREE ALLOWANCE (controlling rule, D-219 (3)): 3 referrals per month at ANY
  * level including Executive, no carry-forward. D-079's card check is built
  * behind FREE_CREDITS_REQUIRE_CARD_VALIDATION, which is off in production

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOG_PLAN_IDS } from "../shared/planCatalog";
+import { BANDED_OPEN_REQUESTS, PLAN_FAMILY_IDS } from "../shared/planFamily";
 import * as planEntitlements from "../shared/planEntitlements";
 import { ENTITLED_PLAN_IDS, isPaidPlanActive, isTrialActive, planEntitlementsFor, planEntitlementsSchema, resolvePlanEntitlements, type EntitlementWallet } from "../shared/planEntitlements";
 
@@ -64,9 +65,26 @@ describe("plan entitlement resolver (Oct 14 2026 pricing decision, 19_plans comp
   });
 
   it("no longer lists or grandfathers the retired plans", () => {
-    expect(ENTITLED_PLAN_IDS).toEqual(["free", ...CATALOG_PLAN_IDS]);
+    expect(ENTITLED_PLAN_IDS).toEqual(["free", ...CATALOG_PLAN_IDS, ...PLAN_FAMILY_IDS]);
     expect(planEntitlements).not.toHaveProperty("LEGACY_SHOWCASE_PIECES");
     for (const plan of ENTITLED_PLAN_IDS) expect(planEntitlementsFor(plan).legacy).toBe(false);
+  });
+
+  // D-950 (GROUP-qa gap 7): a banded plan wallet resolves to its own banded entitlements, not Free.
+  it("a banded plan wallet resolves to its banded label and paid open-request cap, not Free", () => {
+    expect(resolve(paid("early_to_mid"))).toMatchObject({
+      plan: "early_to_mid", planLabel: "Early to Mid", openRequests: BANDED_OPEN_REQUESTS.early_to_mid,
+      creditsPerMonth: 0, carryover: 0, assistants: false, paidThrough: new Date(NOW.getTime() + 20 * DAY).toISOString(),
+    });
+    expect(resolve(paid("mid_to_senior"))).toMatchObject({ plan: "mid_to_senior", planLabel: "Mid to Senior", openRequests: 15 });
+    expect(resolve(paid("senior_to_executive"))).toMatchObject({ plan: "senior_to_executive", planLabel: "Senior to Executive", openRequests: 30 });
+    expect(BANDED_OPEN_REQUESTS).toEqual({ early_to_mid: 8, mid_to_senior: 15, senior_to_executive: 30 });
+    for (const plan of PLAN_FAMILY_IDS) {
+      expect(isPaidPlanActive(paid(plan), NOW)).toBe(true);
+      expect(planEntitlementsFor(plan)).toMatchObject({ plan, openRequests: BANDED_OPEN_REQUESTS[plan], paidThrough: null });
+      // A lapsed banded term reads as Free again.
+      expect(resolve(paid(plan, { subscriptionCurrentTermEnd: NOW }))).toMatchObject({ plan: "free", openRequests: 3, paidThrough: null });
+    }
   });
 
   it("a paid plan counts only while billing inside its term (JS clock)", () => {

@@ -67,6 +67,16 @@ describe("open-ask slots contract", () => {
     expect(slotsOnSale(trial, 4)).toMatchObject({ plan: "free", planLabel: "Momentum trial", cap: 15, full: false, nextPlan: { id: "land_focus", openRequests: 30 } });
   });
 
+  it("a banded plan wallet holds its banded cap, not Free's three (D-950, GROUP-qa gap 7)", () => {
+    expect(slotsOnSale(ent("early_to_mid"), 7)).toMatchObject({ plan: "early_to_mid", planLabel: "Early to Mid", cap: 8, full: false });
+    expect(slotsOnSale(ent("early_to_mid"), 8).full).toBe(true);
+    expect(slotsOnSale(ent("mid_to_senior"), 14)).toMatchObject({ cap: 15, full: false });
+    expect(slotsOnSale(ent("senior_to_executive"), 29)).toMatchObject({ cap: 30, full: false });
+    for (const plan of ["early_to_mid", "mid_to_senior", "senior_to_executive"]) {
+      expect(openAskSlotsSchema.safeParse(openAskSlots(ent(plan), 1)).success).toBe(true);
+    }
+  });
+
   it("the 409 body is a strict, typed contract", () => {
     const slots = openAskSlots(ent("free"), 3);
     const error = new OpenAskSlotCapError(slots);
