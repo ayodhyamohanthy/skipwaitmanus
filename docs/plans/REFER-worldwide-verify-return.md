@@ -5,7 +5,7 @@
 | Task / tier | `REFER-worldwide-verify-return` / Tier 2 |
 | Lane / branch | `refer-worldwide-verify-return` / `agent/queue/refer-worldwide-verify-return` |
 | Depends on | none (follow-up to `REFER-company-verify-return`, D-702) |
-| Checked | main `3611d1020` (live read 2026-12-20), D-842 |
+| Checked | main `3611d1020` (live read 2026-12-20), D-843 |
 | Goal / loop | L1 demand-to-supply: turn demand at the companies seekers ask for most into verified referrers (D-064, D-429) |
 
 ## Why
@@ -116,4 +116,4 @@ and the work-email-only sign-in rule (D-030) stay the only referrer sign-in link
 
 ## Status
 
-- REFER-worldwide-verify-return: todo — registered by CEO review (D-842), 2026-12-20.
+- REFER-worldwide-verify-return: todo — registered by CEO review (D-843), 2026-12-20.
