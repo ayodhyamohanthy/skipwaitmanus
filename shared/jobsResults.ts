@@ -2,7 +2,7 @@
 // This is a catalog projection, never a crawler, request creator or billing path.
 import { z } from "zod";
 import { companySlugSchema } from "./companies";
-import { catalogJobSchema, JOB_CATALOG_MAX_LOCATIONS, JOB_CATALOG_PAGE_SIZE, jobLevelSchema, workModeSchema } from "./jobCatalog";
+import { catalogJobSchema, JOB_CATALOG_MAX_LOCATIONS, JOB_CATALOG_PAGE_SIZE, jobLevelSchema, workModeSchema, type JobLevel } from "./jobCatalog";
 import { jobFunctionSchema } from "./jobFunctions";
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES,
@@ -324,6 +324,61 @@ export function placeFirstRemoteQuery(query: string): { place: string; query: st
 }
 
 /**
+ * D-915 (SEARCH-in-place-remote-query): an "in <place> remote" phrase ("jobs in india remote",
+ * "engineer in india remote", "engineer in india remote jobs") — the words before "in" are the role
+ * search, the words between "in" and the trailing remote phrase are the place, and the trailing remote
+ * phrase is the Remote work mode. Returns { place, query } (query "" for a bare job-search phrase like
+ * "jobs in india remote"); null when there is no "in <place>" before the trailing remote phrase or the
+ * words are not a remote phrase. The caller confirms the place with the gazetteer.
+ */
+export function inPlaceRemoteQuery(query: string): { place: string; query: string } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 3) return null;
+  // The trailing remote phrase: "remote", "remote <job-search word>" or "remote work".
+  let remoteAt = tokens.length - 1;
+  const last = tokens[remoteAt]!.toLowerCase();
+  if (last !== "remote") {
+    const prev = tokens[remoteAt - 1]?.toLowerCase() ?? "";
+    if (prev !== "remote") return null;
+    if (!JOB_SEARCH_QUERY_WORDS.has(last) && last !== "work") return null;
+    remoteAt -= 1;
+  }
+  const before = tokens.slice(0, remoteAt);
+  // The last "in" before the remote phrase starts the place; "in the <place>" is one connector.
+  let inAt = -1;
+  for (let at = before.length - 1; at >= 0; at -= 1) {
+    if (before[at]!.toLowerCase() === "in") { inAt = at; break; }
+  }
+  if (inAt < 0) return null;
+  let placeTokens = before.slice(inAt + 1);
+  if (placeTokens[0]?.toLowerCase() === "the") placeTokens = placeTokens.slice(1);
+  const place = placeTokens.join(" ");
+  if (!place) return null;
+  const role = before.slice(0, inAt).filter(token => !JOB_SEARCH_QUERY_WORDS.has(token.toLowerCase()));
+  return { place, query: role.join(" ") };
+}
+
+/**
+ * D-857: a place-first hybrid or onsite phrase — the place words before the phrase, when the phrase
+ * leaves no role words ("bengaluru hybrid jobs", "new york onsite roles", "bengaluru hybrid openings",
+ * "bengaluru in office jobs"). Null when the phrase carries role words ("bengaluru hybrid engineer",
+ * which already answers as that work mode with the role words), when "hybrid"/"onsite" stand alone, when
+ * a job-search or "in" word is part of the place, or when no hybrid/onsite phrase ends the words. The
+ * caller confirms the place with the gazetteer.
+ */
+export function placeFirstWorkModeQuery(query: string): { place: string; mode: "hybrid" | "onsite" } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  for (let at = 1; at <= 4 && at < tokens.length; at += 1) {
+    const mode = isBareWorkModePhrase(tokens.slice(at).join(" "));
+    if (mode !== "hybrid" && mode !== "onsite") continue;
+    const place = tokens.slice(0, at).join(" ");
+    if (!place || place.split(" ").some(word => word.toLowerCase() === "in" || JOB_SEARCH_QUERY_WORDS.has(word.toLowerCase()))) return null;
+    return { place, mode };
+  }
+  return null;
+}
+
+/**
  * D-783: the query with its job-search word(s) removed. Drops a leading "jobs at"/"careers at"/"jobs for"
  * pair and every whole word from JOB_SEARCH_QUERY_WORDS, and returns the kept words beside the removed ones.
  * Returns null when no word was removed or no word remains ("jobs" and "careers" alone stay as today).
@@ -382,6 +437,10 @@ export function placeOnlyJobQuery(query: string, place: string | null | undefine
     const word = tokens[index]!;
     if (JOB_SEARCH_QUERY_WORDS.has(word)) { jobWords += 1; index += 1; continue; }
     if (word === "in") { index += 1; continue; }
+    if (word === "the" && !placeMatched && placeTokens.every((placeWord, offset) => tokens[index + 1 + offset] === placeWord)) {
+      index += 1;
+      continue;
+    }
     kept.push(word);
     index += 1;
   }
@@ -414,8 +473,12 @@ export function isBareRemotePhrase(query: string): boolean {
 function leadingRemotePlace(remaining: string): string | null {
   const tokens = remaining.trim().split(/\s+/).filter(Boolean);
   if (tokens.length < 2 || tokens[0]?.toLowerCase() !== "in") return null;
-  const place = tokens.slice(1).join(" ");
-  return place.length > 0 ? place : null;
+  // D-837: "in the uk" and "in the united states" use the same "in the" connector as the trailing splitter.
+  // The store still confirms the place against the trailing split, so a name that starts with "The"
+  // ("the netherlands", "the hague") is kept as the gazetteer spells it.
+  const place = tokens[1]?.toLowerCase() === "the" ? tokens.slice(2) : tokens.slice(1);
+  const text = place.join(" ");
+  return text.length > 0 ? text : null;
 }
 
 /**
@@ -428,6 +491,8 @@ function leadingRemotePlace(remaining: string): string | null {
  * D-798: a leading remote phrase followed only by "in <place>" ("remote in india", "remote jobs in
  * india") is the Remote work mode in that place, with no title words: `location` and `splitLocation`
  * carry the typed place and no `splitQuery` is returned. The store confirms the place with the gazetteer.
+ * D-837: "in the uk" and "in the united states" use the trailing splitter's one "in the" connector; the
+ * store still restores a gazetteer name that begins with "The" ("the netherlands", "the hague").
  */
 export function splitLeadingRemoteQuery(query: JobsResultsQuery): {
   query: JobsResultsQuery;
@@ -531,6 +596,71 @@ export function splitEmploymentTypeQuery(query: string): { employmentType: JobsR
   return null;
 }
 
+// SEARCH-career-stage-level-query (D-892): common career-stage phrases are the job-level filter
+// (Level 2 "Entry / junior", Level 4 "Mid-level") with the remaining words as the title search.
+const CAREER_STAGE_QUERY_PHRASES: readonly (readonly [readonly string[], JobLevel])[] = [
+  [["entry", "level"], 2],
+  [["fresher"], 2],
+  [["freshers"], 2],
+  [["junior"], 2],
+  [["mid", "level"], 4],
+];
+
+/** D-892: lowercase words with hyphens folded to spaces and the concatenated spellings split ("entrylevel" -> "entry level"). */
+function careerStageTokenWords(token: string): readonly string[] {
+  const folded = token.toLowerCase().replace(/-/g, " ");
+  if (folded === "entrylevel") return ["entry", "level"];
+  if (folded === "midlevel") return ["mid", "level"];
+  return folded.split(" ").filter(Boolean);
+}
+
+/**
+ * D-892 (SEARCH-career-stage-level-query): a query that names a career stage ("fresher engineer",
+ * "entry level jobs", "junior engineer", "mid level engineer") is that job-level filter with the
+ * remaining words, in their typed spelling, as the title search. Bare "entry" (Data Entry), "grad",
+ * "graduate", "mid" alone, "senior", "intern", "internship" and "jr" stay as typed. When every
+ * remaining word is a job-search filler ("fresher jobs", "entry level"), the query is empty. Returns
+ * null when the query has no career-stage phrase; callers keep an explicit level filter and `exact=1`
+ * ahead of this helper.
+ */
+export function splitCareerStageQuery(query: string): { query: string; level: JobLevel } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return null;
+  const kept: string[] = [];
+  let level: JobLevel | undefined;
+  for (let index = 0; index < tokens.length;) {
+    const token = tokens[index]!;
+    const folded = token.toLowerCase();
+    const next = tokens[index + 1]?.toLowerCase();
+    const words = careerStageTokenWords(token);
+    if (folded === "fresher" || folded === "freshers" || folded === "junior") {
+      level ??= 2;
+      index += 1;
+      continue;
+    }
+    if (words.length === 2 && ((words[0] === "entry" && words[1] === "level") || (words[0] === "mid" && words[1] === "level"))) {
+      level ??= words[0] === "entry" ? 2 : 4;
+      index += 1;
+      continue;
+    }
+    if (folded === "entry" && next === "level") {
+      level ??= 2;
+      index += 2;
+      continue;
+    }
+    if (folded === "mid" && next === "level") {
+      level ??= 4;
+      index += 2;
+      continue;
+    }
+    kept.push(token);
+    index += 1;
+  }
+  if (level === undefined) return null;
+  const remaining = kept.every(word => EMPLOYMENT_TYPE_QUERY_FILLERS.has(word.toLowerCase())) ? [] : kept;
+  return { query: remaining.join(" "), level };
+}
+
 const applyUrlSchema = z.string().max(2_048).url().refine(value => {
   try {
     const url = new URL(value);
@@ -617,6 +747,8 @@ export const jobsResultsResponseSchema = z.strictObject({
   splitLocation: z.string().trim().min(1).max(200).optional(),
   /** D-812: the employment-type filter a bare employment-type phrase ("full-time", "contract jobs") set; absent when no split. */
   splitEmploymentType: jobsResultsEmploymentTypeSchema.optional(),
+  /** D-892: the job-level filter a career-stage phrase ("fresher engineer", "mid level engineer", "entry level jobs") set; absent when no split. */
+  splitLevel: jobLevelSchema.optional(),
   /** D-795: true when the whole query was job-search words plus a place ("jobs in Bengaluru"), answered as that place's jobs with no title words; absent when none. */
   splitPlaceOnly: z.literal(true).optional(),
   /** D-773: the company name the results are for when a clear company-name typo was forgiven; absent when none. */

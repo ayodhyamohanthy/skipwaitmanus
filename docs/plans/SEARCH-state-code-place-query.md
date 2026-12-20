@@ -1,10 +1,10 @@
-# SEARCH-state-code-place-query: bare USPS state codes in the location typeahead and the inline search splitter resolve to foreign cities/countries or nothing (D-881)
+# SEARCH-state-code-place-query: bare USPS state codes in the location typeahead and the inline search splitter resolve to foreign cities/countries or nothing (D-963)
 
 | Field | Value |
 |---|---|
 | Task / tier | `SEARCH-state-code-place-query` / Tier 2 |
 | Lane / branch | `search-state-code-place-query` / `agent/queue/search-state-code-place-query` |
-| Checked | main `5deb95e5b`, D-881 |
+| Checked | main `5deb95e5b`, D-963 |
 
 ## Why
 
@@ -118,4 +118,4 @@ whoever lands second merges current main and keeps both changes.
 
 ## Status
 
-- Registered by CEO review D-881 (20 Dec 2026): Tier 2, todo, no dependency.
+- Registered by CEO review D-963 (20 Dec 2026): Tier 2, todo, no dependency.

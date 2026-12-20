@@ -5,6 +5,7 @@ import { PolicyCheck } from "@/components/refer/PolicyCheck";
 import { ReferDoorBand } from "@/components/refer/ReferDoorBand";
 import { RequestArt } from "@/components/refer/RequestArt";
 import { applySeo } from "@/lib/seo";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { publicRoute } from "@shared/publicRoutes";
 import { REFER_DOOR, REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 
@@ -33,7 +34,7 @@ export function ReferDoor() {
   }, []);
 
   return (
-    <GoalStaticFrame>
+    <GoalStaticFrame signInHref={referrerSignInHref()}>
       <div data-skipwait-screen={REFER_DOOR_ROUTE} data-testid="refer-door">
         <GoalBreadcrumbs path={REFER_DOOR_ROUTE} />
         {/* D-553 desk lead is longer than the old goal line; heading size on phones keeps the

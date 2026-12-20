@@ -35,7 +35,7 @@ describe("extension entry on the real Goal start page", () => {
     await settle();
     expect(screen.getByRole("status").textContent).toContain("Company identified: Wipro");
     expect(screen.getByRole("status").textContent).toContain("Product designer");
-    expect(fetchMock).toHaveBeenCalledWith("/api/job-link/preview", expect.objectContaining({ body: JSON.stringify({ url: LINK }) }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/job-link/preview", expect.objectContaining({ body: JSON.stringify({ url: LINK, source: "direct", step: "landing_link_valid" }) }));
     expect(readReferralDraft()?.targetUrl).toBe(LINK);
   });
 
