@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-saved-roles` / `agent/queue/agent-act-saved-roles` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `c51c326aa` (live reads 2026-12-20), D-832 |
+| Checked | main `c51c326aa` (live reads 2026-12-20), D-836 |
 
 ## Why
 
@@ -184,4 +184,4 @@ and store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-saved-roles: todo — registered by D-832 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
+- AGENT-ACT-saved-roles: todo — registered by D-836 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
