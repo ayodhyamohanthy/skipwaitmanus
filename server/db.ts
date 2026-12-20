@@ -127,7 +127,7 @@ import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL, isSandboxAccount, isSandb
 import { sandboxAllowsReferrerAction } from "./sandboxAccess";
 import { COVERAGE_ATTEMPTS_PER_SLOT, COVERAGE_TARGET_SCAN_LIMIT, COVERAGE_WITHDRAWN_NOTICE, askDeliveryKey, coverageDeliveredEventKey, coverageDeliveredNotice, coverageHeldEventKey, coverageHeldNotice, coverageReferrerEventKey, coverageReferrerNotice, coverageWaitExpiredNotice, isAwaitingCoverageActionAllowed, referrerEmploymentAllowsDomains, type CoverageDeliveryOutcome, type CoverageHandoffSummary, type ReferrerEmploymentEligibility } from "./coverageDelivery";
 import { askInviteActiveRequestKey } from "../shared/askInvites";
-import { computeCoverageGaps } from "../shared/flowBaseline";
+import { COVERAGE_GAP_LIMIT, listCoverageGaps } from "../shared/flowBaseline";
 import { operatorDomains } from "./flowBaseline";
 // Re-exported for every existing caller (tests and companyDirectory.ts import
 // these from ./db); the definitions live in server/referrerAvailability.ts.
@@ -4541,7 +4541,7 @@ export async function getDomainIntegrity(limit = 100) {
 
 export async function getReferralFlowHealth() {
   const db = await getDb();
-  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
+  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, signInCodes: emptySignInCodeFunnel(), activationFunnel: emptyActivationFunnel() };
   // D-393 (a): a sandbox request is invisible to the admin funnel's real totals.
   const sandboxSeekerId = await sandboxSeekerUserId();
   const notSandbox = sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)];
@@ -4578,11 +4578,16 @@ export async function getReferralFlowHealth() {
   ]);
   const sandboxFunnelFilter = buildSandboxFunnelFilter(sandboxUsers, process.env.JWT_SECRET);
   // D-610: one verified-referrer rule and the same operator/sandbox domain exclusions as the D-018 baseline.
+  // D-820: the full uncovered list is computed before the top-12 slice so the panel can report the total.
   // D-828: listed family rows make the gaps match the baseline's one-company-per-domain-family rule.
-  const coverageGaps = computeCoverageGaps(referrerProfiles.map(row => ({ ...row, reverifyCurrent: referrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt) })), requests, operatorDomains(), 12, companyDomainRows);
+  const coverageReferrers = referrerProfiles.map(row => ({ ...row, reverifyCurrent: referrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt) }));
+  const allCoverageGaps = listCoverageGaps(coverageReferrers, requests, operatorDomains(), companyDomainRows);
+  const coverageGaps = allCoverageGaps.slice(0, COVERAGE_GAP_LIMIT);
+  const coverageGapsSummary = { totalCompanies: allCoverageGaps.length, shownCompanies: coverageGaps.length };
   return {
     funnel: buildFlowHealthFunnel(requests, funnelTransitions, operatorDomains()),
     coverageGaps,
+    coverageGapsSummary,
     instrumentation: {
       uploadedDocuments: activities.filter(activity => activity.action === "document.uploaded" && activity.outcome === "success").length,
       recordedFailures: activities.filter(activity => activity.outcome === "failure" || activity.outcome === "denied").length,
