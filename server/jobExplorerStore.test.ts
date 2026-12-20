@@ -3042,3 +3042,75 @@ describe("SEARCH-short-country-jobs-query (D-888): a leading two-letter country 
     expect(result.splitQuery).toBeUndefined();
   });
 });
+
+describe("SEARCH-place-alias-group-split (D-897): a shared place alias group reads as its place", () => {
+  const modeFacets = (mode: "hybrid" | "onsite" | "remote") => {
+    const facets = DEFAULT_FACETS();
+    facets[2] = [{ value: mode, count: 10 }];
+    return facets;
+  };
+
+  it.each([
+    ["engineer in bay area", "engineer", "bay area", 1790],
+    ["engineer bay area", "engineer", "bay area", 1790],
+    ["engineer in the bay area", "engineer", "bay area", 1790],
+    ["bay area engineer", "engineer", "bay area", 1790],
+  ] as const)("q=%j splits to query %j and location %j", async (q, splitQuery, place, total) => {
+    const test = fixture({ total, vocabulary: [{ locations: '["San Francisco"]', workMode: "hybrid" }] });
+    // The D-815 leading-place split reads the listed companies once before the placed search.
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.total).toBe(total);
+    expect(result.splitQuery).toBe(splitQuery);
+    expect(result.splitLocation).toBe(place);
+    expect(result.splitPlaceOnly).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.some(statement => statement.sql.includes("j.locations in") && statement.params.includes('["San Francisco"]'))).toBe(true);
+  });
+
+  it.each([
+    ["jobs in bay area", "bay area", 4662],
+    ["bay area jobs", "bay area", 4662],
+  ] as const)("q=%j answers the place's jobs with splitPlaceOnly and splitLocation %j", async (q, place, total) => {
+    const test = fixture({ total, vocabulary: [{ locations: '["San Francisco"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.total).toBe(total);
+    expect(result.splitPlaceOnly).toBe(true);
+    expect(result.splitLocation).toBe(place);
+    expect(result.splitQuery).toBeUndefined();
+  });
+
+  it.each([
+    ["bay area hybrid jobs", "hybrid", 247],
+    ["bay area onsite jobs", "onsite", 4139],
+  ] as const)("q=%j reads the %j work mode in bay area with no 503", async (q, mode, total) => {
+    const test = fixture({ total, vocabulary: [{ locations: '["San Francisco"]', workMode: mode }], filtered: ["workModes"], facets: modeFacets(mode) });
+    const result = await test.store.results(query({ q }));
+    expect(result.total).toBe(total);
+    expect(result.splitWorkMode).toBe(mode);
+    expect(result.splitLocation).toBe("bay area");
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitPlaceOnly).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.some(statement => statement.sql.includes("j.workMode = ?") && statement.params.includes(mode))).toBe(true);
+  });
+
+  it("q=bay area remote jobs reads the Remote work mode in bay area", async () => {
+    const test = fixture({ total: 276, vocabulary: [{ locations: '["San Francisco"]', workMode: "remote" }], filtered: ["workModes"], facets: modeFacets("remote") });
+    const result = await test.store.results(query({ q: "bay area remote jobs" }));
+    expect(result.total).toBe(276);
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBe("bay area");
+    expect(result.splitQuery).toBeUndefined();
+  });
+
+  it("q=bay area remote engineer reads engineer in bay area with the Remote work mode", async () => {
+    const test = fixture({ total: 109, vocabulary: [{ locations: '["San Francisco"]', workMode: "remote" }], filtered: ["workModes"], facets: modeFacets("remote") });
+    const result = await test.store.results(query({ q: "bay area remote engineer" }));
+    expect(result.total).toBe(109);
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBe("bay area");
+    expect(result.splitQuery).toBe("engineer");
+  });
+});

@@ -1041,6 +1041,8 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       splitPlaceOnly = true;
       searchText = "";
       inline = null;
+      // D-897: a place-only split has no title words to search, so drop any splitQuery the phrase read.
+      splitQuery = undefined;
       if (only.remote) {
         remoteJobsLocation = only.place;
         effectiveLocation = undefined;
