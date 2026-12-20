@@ -103,4 +103,4 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- ASK-presence-no-referrer: todo — registered by CEO review (D-832), 2026-12-20.
+- ASK-presence-no-referrer: in progress — new-provider-18/deepseekv4.1-flash-1214 · 4896 — 2026-12-20 — branch agent/queue/ask-presence-no-referrer
