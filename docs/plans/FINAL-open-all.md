@@ -242,10 +242,11 @@ value is `"true"`; this switch is a project-token string that is off when blank:
   `VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }}` to the Pages build env with a config-contract pin, asks the
   owner (D-434 (3)) for the public project token as the repository variable, and proves the four events arrive only
   after "Accept all"; rollback removes the line or clears the variable. Packet: `docs/plans/ANALYTICS-mixpanel-release.md`.
-  State 20 Dec 2026: the Pages build env line and the config-contract pin are built on branch
-  `agent/queue/analytics-mixpanel-release` (proof in `docs/qa/mixpanel-release.md`); landing is held by the live
-  release's open incident light (D-212), and the sink stays dark until the owner adds the public project token as
-  the repository variable `VITE_MIXPANEL_TOKEN`; live arrival proof is unverified until then.
+  State 20 Dec 2026: the Pages build env line and the config-contract pin landed (`9fd32b473`, PR #3905 `31497ed1d`;
+  proof in `docs/qa/mixpanel-release.md`) and the row is done, but the sink is still dark live: the repository has
+  no `VITE_MIXPANEL_TOKEN` Actions variable, and live web `cb156940c` (which already contains the merge) serves
+  `assets/index-Dqhz9G6U.js` with the empty token reader. The remaining owner step and live arrival proof are row
+  `ANALYTICS-mixpanel-live` at `owner` (D-877), with rollback clearing the variable.
 
 
 ### 5.6 December 20 recount: every off switch now has a finishing row (D-865)
@@ -266,6 +267,8 @@ has a finishing row or a recorded deliberate-off decision (D-619, D-641, D-724, 
 - Production env switches: `GROUP_PLAN_ENABLED` / `VITE_GROUP_PLAN` → `GROUP-release` (owner, D-826);
   `GROUP_DELEGATED_SEND_ENABLED` → `GROUP-release`; `DEMO_TEST_BILLING_ENABLED` → `QA-demo-test-billing-release` (owner,
   D-641).
-- Config value: `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823).
+- Config value: `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823), whose wiring landed and whose row is
+  done while the sink stays dark without the repository variable; the remaining owner variable and live arrival
+  proof are row `ANALYTICS-mixpanel-live` at `owner` (D-877).
 - Released since D-766: `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` and `VITE_ONE_TAP_PAY_SIGNIN` →
   `AUTH-one-tap-pay-release` (both done), and the inventory now shows agent access and referrer passkeys as released.
