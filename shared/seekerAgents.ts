@@ -545,4 +545,6 @@ export const AGENT_ERROR = {
   companySuggestionScope: "This agent cannot suggest companies",
   /** D-443 (2), AGENT-ACT-landed-journey (D-885): sending the person's own landed thank-you needs the `send` scope. */
   landedJourneyScope: "This agent cannot send your thank-you",
+  /** D-443 (2), D-889 (AGENT-ACT-referral-proof): creating, consenting to or revoking a referral proof link needs the `send` scope. */
+  referralProofScope: "This agent cannot manage your referral proof links",
 } as const;

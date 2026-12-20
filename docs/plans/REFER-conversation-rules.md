@@ -68,6 +68,12 @@ RULES rows are done (board and open PRs checked 20 Dec 2026).
   component and copy as the queue); in the phone `GoalSheet` and desktop `GoalPassReasons` pass
   flows render `PostRulesDeclineChoices` with `request.rules` and call a new `onDeclineRule(index)`
   prop; keep the general pass reasons below it.
+- **`client/src/components/goal/GoalPassReasons.tsx`** (added by inspection: the desktop pass
+  popover had no slot for the rule-named choices): an optional `children` prop rendered above the
+  general reasons, backward compatible for every existing caller.
+- **`client/src/test/goalPagesBoundary.test.ts`** (added by inspection: the moved-page import
+  boundary requires every non-goal module reached by a moved page to be on the audited list):
+  one `goal-styled` entry for `components/opportunities/PostRulesReview.tsx` with its reason.
 - **`client/src/pages/ReferralConversation.tsx`**: pass `onDeclineRule` that calls
   `decideReview(request.id, "declined", "role_not_a_fit", fetchToken, undefined, undefined, index)`
   — the same `declineReason` the queue sends — and sets `passed` on success.
@@ -118,4 +124,5 @@ identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- REFER-conversation-rules: todo — registered by CEO review (D-886), 2026-12-20.
+- REFER-conversation-rules: in progress — new-provider-19/deepseekv4.1-flash-1214 · a289 — 2026-12-20 — branch agent/queue/refer-conversation-rules.
+- 20 Dec 2026: registered by CEO review (D-886), 2026-12-20.
