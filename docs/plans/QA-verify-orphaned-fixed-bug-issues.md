@@ -97,4 +97,4 @@ privacy or legal-text change. Docs-only; focused script tests and required CI.
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-831 (D-515 stand-in, open bug/incident issues focus); docs-only carrier.
+- QA-verify-orphaned-fixed-bug-issues: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · b466 — 2026-12-20 — branch agent/queue/qa-verify-orphaned-fixed-bug-issues. Live checks for #3576, #3585, #3586 and #3587 not yet run; nothing closed.
