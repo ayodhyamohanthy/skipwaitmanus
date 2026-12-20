@@ -226,4 +226,4 @@ as today (a person typing a place still gets El Cerrito, Spring, Séguéla and t
 
 ## Status
 
-- SEARCH-tech-word-place-alias: in progress — DeepSeek V4.1 Flash 1214 · 9d55 — 2026-12-21 — branch agent/queue/search-tech-word-place-alias. Guard and red-first tests implemented; focused 1565 tests pass; full gate pending.
+- SEARCH-tech-word-place-alias: in progress — DeepSeek V4.1 Flash 1214 · 9d55 — 2026-12-21 — branch agent/queue/search-tech-word-place-alias. Guard and red-first tests implemented; focused 1565 tests pass; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` green; full vitest 28,120 passed with the 3 known macOS temp-path script failures and 2 flaky tests that pass in isolation; PR opened.
