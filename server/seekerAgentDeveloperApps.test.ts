@@ -266,11 +266,11 @@ describe("GET /api/agent/v1/developer-apps/:appId (D-443 (2), D-929)", () => {
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_read", outcome: "denied", detail: "app 12" }));
   });
 
-  it.each(["abc", "0", "-1", "1.5", "99999999999"])("answers 400 Invalid app for the bad id %j without calling the store", async (id) => {
+  it.each(["abc", "0", "-1", "1.5", "99999999999"])("answers 404 This app is not in your console for the bad id %j without calling the store", async (id) => {
     const app = makeApp();
     const res = await readRequest(app.app, id);
-    expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Invalid app" });
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: "This app is not in your console" });
     expect(app.get).not.toHaveBeenCalled();
     expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_read", outcome: "denied", detail: "invalid app id" }));
   });
@@ -318,11 +318,11 @@ describe("PUT /api/agent/v1/developer-apps/:appId/webhook (D-443 (2), D-929)", (
     expect(foreign.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_webhook", outcome: "denied", detail: "app 12" }));
   });
 
-  it("answers 400 Invalid app for a bad id and 503 when the store is unavailable", async () => {
+  it("answers 404 for a bad id and 503 when the store is unavailable", async () => {
     const badId = makeApp({ grant: grantFor({ canSend: true }) });
     const invalid = await webhookRequest(badId.app, "abc");
-    expect(invalid.status).toBe(400);
-    expect(invalid.body).toEqual({ error: "Invalid app" });
+    expect(invalid.status).toBe(404);
+    expect(invalid.body).toEqual({ error: "This app is not in your console" });
     expect(badId.updateWebhook).not.toHaveBeenCalled();
 
     const down = makeApp({ grant: grantFor({ canSend: true }), webhookError: new Error("Database unavailable") });
@@ -367,11 +367,11 @@ describe("POST /api/agent/v1/developer-apps/:appId/submit (D-443 (2), D-929)", (
     expect(foreign.events).toContainEqual(expect.objectContaining({ action: "agent.developer_app_submit", outcome: "denied", detail: "app 12" }));
   });
 
-  it("answers 400 Invalid app for a bad id and 503 when the store is unavailable", async () => {
+  it("answers 404 for a bad id and 503 when the store is unavailable", async () => {
     const badId = makeApp({ grant: grantFor({ canSend: true }) });
     const invalid = await submitRequest(badId.app, "abc");
-    expect(invalid.status).toBe(400);
-    expect(invalid.body).toEqual({ error: "Invalid app" });
+    expect(invalid.status).toBe(404);
+    expect(invalid.body).toEqual({ error: "This app is not in your console" });
     expect(badId.submit).not.toHaveBeenCalled();
 
     const down = makeApp({ grant: grantFor({ canSend: true }), submitError: new Error("Database unavailable") });

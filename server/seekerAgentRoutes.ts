@@ -4037,7 +4037,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const appId = developerAppIdOf(req.params.appId);
     if (appId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid app id" });
-      return noStore(res).status(400).json({ error: "Invalid app" });
+      return noStore(res).status(404).json({ error: "This app is not in your console" });
     }
     const detail = `app ${appId}`;
     if (!deps.developerApps) {
@@ -4071,7 +4071,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const appId = developerAppIdOf(req.params.appId);
     if (appId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid app id" });
-      return noStore(res).status(400).json({ error: "Invalid app" });
+      return noStore(res).status(404).json({ error: "This app is not in your console" });
     }
     const detail = `app ${appId}`;
     if (!deps.developerApps) {
@@ -4101,7 +4101,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const appId = developerAppIdOf(req.params.appId);
     if (appId === null) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid app id" });
-      return noStore(res).status(400).json({ error: "Invalid app" });
+      return noStore(res).status(404).json({ error: "This app is not in your console" });
     }
     const detail = `app ${appId}`;
     if (!deps.developerApps) {
