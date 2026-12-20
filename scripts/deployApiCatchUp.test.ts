@@ -219,9 +219,16 @@ describe("the catch-up workflow", () => {
   // a commit already live, shipped nothing, and no later event re-ran it. Deploy API now starts when CI
   // completes on main, and this pins that trigger rather than forbidding it. The catch-up keeps its own
   // job - a deploy the gate refused, and the case where main moved on before a green CI could ship.
-  it("starts on CI completing on main, not only on the push that preceded it", () => {
-    expect(API).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
-    expect(API).toMatch(/if: github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.conclusion == 'success'/);
+  it("is only dispatched by a path that decides first, never by CI completing on its own", () => {
+    // DEPLOY-one-dispatch-guard: the CI-completion trigger queued a deploy unconditionally, so it could not ask
+    // the shared guard whether one was already pending, and GitHub replaces a pending run in a group rather than
+    // queueing behind it. The catch-up and the reconciliation both decide first and both ask that guard.
+    expect(API).not.toMatch(/^ {2}workflow_run:/m);
+    expect(API).toMatch(/^ {2}workflow_dispatch:/m);
+    const catchUp = workflowText("deploy-api-catch-up.yml");
+    expect(catchUp).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
+    const reconcile = workflowText("deploy-reconcile.yml");
+    expect(reconcile).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
   });
 });
 
