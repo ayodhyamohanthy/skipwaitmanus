@@ -62,8 +62,7 @@ jobs:
           echo "::${kind}::Release verify catch-up ${verb}: ${REASON}"
 
       - name: Dispatch Release verify on main
-        if: steps.once.outputs.skip != 'true'
-        if: steps.owed.outputs.verify == 'true'
+        if: steps.once.outputs.skip != 'true' && steps.owed.outputs.verify == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

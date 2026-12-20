@@ -6,7 +6,7 @@
 | Lane / branch | `p0-shared-file-drift-base` / `agent/queue/p0-shared-file-drift-base` |
 | Depends on | none |
 | Tracked issue | none open (CEO review finding, filed with this packet) |
-| Checked | main `c507cf05b` (evidence 2026-12-20), D-910 |
+| Checked | main `c507cf05b` (evidence 2026-12-20), D-912 |
 
 ## Why
 
