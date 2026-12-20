@@ -20,11 +20,11 @@ gazetteer holds both abbreviations as exact country aliases:
 - `sr` → Suriname (country, alias `SR`);
 - `ba` → Bosnia and Herzegovina (country, alias `BA`).
 
-D-876 (`SEARCH-abbreviation-place-alias`, row done) added the guard set
+D-876 (`SEARCH-abbreviation-place-alias`) added the guard set
 `SHORT_JOB_ABBREVIATION_ALIASES = new Set(["qa", "ai", "hr", "bi", "pr", "pm", "sde"])`
 (`server/locationSearch.ts:305`, used by `splitTrailingLocation` at `:362` and
-`splitLeadingLocation` at `:390`; it reached main through the merged search rows, while PR
-#3996 is still open as the row's original carrier). `sr` and `ba` were not in that list, so a
+`splitLeadingLocation` at `:390`; the set is on main through the merged search rows, while
+the row is still `todo` and PR #3996 is still open as its original carrier). `sr` and `ba` were not in that list, so a
 leading `sr` or `ba` still splits as a country whenever the rest holds a job-title word.
 
 Live on 20 Dec 2026 (main `c507cf05b`, API `29163acb2`, web `194643ed1`; D-876's fix is live —
