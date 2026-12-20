@@ -119,4 +119,4 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- COMPANY-presence-empty-source: todo — registered by CEO review (D-818), 2026-12-20.
+- COMPANY-presence-empty-source: in progress — new-provider-18/deepseekv4.1-flash-1214 · 32dc — 2026-12-20 — branch agent/queue/company-presence-empty-source
