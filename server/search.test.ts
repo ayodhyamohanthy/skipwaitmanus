@@ -3150,3 +3150,108 @@ describe("SEARCH-remote-work-query (D-830): remote work phrases answer the Remot
     expect(jobs).toHaveProperty("locationResult", { location: "remote", state: "matched" });
   });
 });
+
+describe("SEARCH-remote-place-order (D-833): place-first remote queries and the one-box remote-in-place", () => {
+  const remoteBengaluruEngineer = job({ id: 921, title: "Backend Engineer", locations: ["Bengaluru"], workMode: "remote", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const remoteBengaluruDesigner = job({ id: 922, title: "Product Designer", locations: ["Bengaluru"], workMode: "remote", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const remoteIndia = job({ id: 923, title: "Backend Engineer", locations: ["India"], workMode: "remote", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const onsiteBengaluru = job({ id: 924, title: "Backend Engineer", locations: ["Bengaluru"], workMode: "onsite", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const catalog = [remoteBengaluruEngineer, remoteBengaluruDesigner, remoteIndia, onsiteBengaluru];
+  const remoteInPlace = (query: string, location?: string) => catalog.filter(row =>
+    row.workMode === "remote"
+    && (!location || row.locations.some(place => place.toLowerCase() === location.toLowerCase()))
+    && (!query || query.toLowerCase().split(/\s+/).every(word => row.title.toLowerCase().includes(word))));
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({
+    loadDirectory: async () => snapshot([]),
+    searchJobs: async (query: string, _limit: number, location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
+      workMode === "remote" ? remoteInPlace(query, location) : catalog,
+    ...over,
+  });
+
+  it.each([
+    ["remote jobs in bengaluru", "bengaluru"],
+    ["bengaluru remote jobs", "bengaluru"],
+    ["remote roles in bengaluru", "bengaluru"],
+    ["bengaluru remote openings", "bengaluru"],
+    ["remote jobs in india", "india"],
+    ["india remote jobs", "india"],
+  ] as const)("%j reads the Remote work mode in %j with no title words", async (queryText, place) => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
+      workMode === "remote" ? remoteInPlace(q, location) : catalog);
+    const result = await runUniversalSearch(queryText, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(result.companies).toEqual([]);
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBe(place);
+    expect(result.splitQuery).toBeUndefined();
+    expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, place, [], "remote");
+    expect(result.jobs.map(hit => hit.id)).toEqual(place === "india" ? [923] : [921, 922]);
+    expect(result.locationResult).toEqual({ location: place, state: "matched" });
+    expect(result.locationResult).not.toHaveProperty("query");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("keeps the typed place casing for a place-first remote query", async () => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
+      workMode === "remote" ? remoteInPlace(q, location) : catalog);
+    const result = await runUniversalSearch("Bengaluru remote openings", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBe("Bengaluru");
+    expect(result.locationResult).toEqual({ location: "Bengaluru", state: "matched" });
+    expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, "Bengaluru", [], "remote");
+  });
+
+  it.each([
+    ["bengaluru remote engineer", "engineer", "bengaluru", [921]],
+    ["remote engineer in bengaluru", "engineer", "bengaluru", [921]],
+    ["bengaluru remote backend engineer", "backend engineer", "bengaluru", [921]],
+  ] as const)("%j keeps %j as the title words in the Remote work mode in %j", async (queryText, words, place, ids) => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
+      workMode === "remote" ? remoteInPlace(q, location) : catalog);
+    const result = await runUniversalSearch(queryText, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBe(place);
+    expect(result.splitQuery).toBe(words);
+    expect(reads).toHaveBeenCalledWith(words, SEARCH_JOB_LIMIT * 5, place, [], "remote");
+    expect(result.jobs.map(hit => hit.id)).toEqual([...ids]);
+    expect(result.locationResult).toEqual({ location: place, state: "matched", query: words });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("lets the typed place win over the connection's country default (D-514)", async () => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
+      workMode === "remote" ? remoteInPlace(q, location) : catalog);
+    const result = await runUniversalSearch("bengaluru remote jobs", searchDeps({ searchJobs: reads }), undefined, "India", true, false, true);
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBe("bengaluru");
+    expect(result.locationResult).toEqual({ location: "bengaluru", state: "matched" });
+    expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, "bengaluru", [], "remote");
+  });
+
+  it("keeps an explicit location the seeker chose (D-463)", async () => {
+    const reads = vi.fn(async () => catalog);
+    const result = await runUniversalSearch("bengaluru remote engineer", searchDeps({ searchJobs: reads }), undefined, "India", true);
+    expect(reads).toHaveBeenCalledWith("bengaluru remote engineer", SEARCH_JOB_LIMIT * 5, "India");
+    expect(result.splitWorkMode).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+  });
+
+  it("keeps remote jobs, jobs in bengaluru, engineer in bengaluru and stripe careers unchanged", async () => {
+    const jobsReads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
+      workMode === "remote" ? remoteInPlace(q, location) : catalog);
+    const jobs = await runUniversalSearch("remote jobs", searchDeps({ searchJobs: jobsReads }), undefined, undefined, true);
+    expect(jobsReads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, undefined, [], "remote");
+    expect(jobs).toHaveProperty("locationResult", { location: "remote", state: "matched" });
+    const placeReads = vi.fn(async () => catalog);
+    const jobsIn = await runUniversalSearch("jobs in bengaluru", searchDeps({ searchJobs: placeReads }), undefined, undefined, true);
+    expect(jobsIn.splitPlaceOnly).toBe(true);
+    expect(jobsIn.splitWorkMode).toBeUndefined();
+    const role = await runUniversalSearch("engineer in bengaluru", searchDeps({ searchJobs: placeReads }), undefined, undefined, true);
+    expect(role.splitWorkMode).toBeUndefined();
+    expect(role.locationResult).toMatchObject({ location: "bengaluru", query: "engineer" });
+    const stripe = await runUniversalSearch("stripe careers", searchDeps());
+    expect(stripe.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(stripe.splitWorkMode).toBeUndefined();
+  });
+});
