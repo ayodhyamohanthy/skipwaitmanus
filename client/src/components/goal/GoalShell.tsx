@@ -4,8 +4,8 @@
 import { ArrowLeft, Bell } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { applyShellTitle, seoTitleVersion } from "@/lib/seo";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { BetaBadge } from "@/components/BetaNotice";
 import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav";
 import { GoalMoreMenu } from "./GoalMoreMenu";
@@ -164,7 +164,7 @@ export function GoalShell({
   languagePicker,
   alertsHref,
   showAlerts = true,
-  giveReferralHref = referrerSignInHref(),
+  giveReferralHref = REFER_DOOR_ROUTE,
   hideBottomBar = false,
   drawer,
   currentPath,
