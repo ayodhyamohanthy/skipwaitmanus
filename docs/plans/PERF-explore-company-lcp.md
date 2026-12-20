@@ -24,3 +24,7 @@ The page is the company SEO door (`/explore/:slug`, `client/src/pages/ExploreCom
 - Local paired slow-4G A/B at 390 on a production build: LCP at or below 4000 ms and commit usable at or below 5000 ms on the company page, with no regression at 1280 and 390 and identical public facts and JSON-LD; method and numbers in `docs/qa/perf-explore-company-lcp.md`.
 - Red-first preload/edge/page tests pass; `pnpm check`, design token audit, migration lint and deploy triggers pass; required CI green on the pull request head, merged with the latest main.
 - After deploy, a signed-in live QA `network-public` run at 390 on a web release containing the merge shows `/explore/wipro` inside both budgets; the QA filer closes #3632 on that pass (D-409). Only that closure counts as live proof.
+
+## Status
+
+- PERF-explore-company-lcp: in progress — DeepSeek V4.1 Flash · 2ae2 — 2026-12-21 — branch agent/queue/perf-explore-company-lcp
