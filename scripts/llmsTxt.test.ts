@@ -386,4 +386,25 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("need the `send` scope");
     expect(line).toContain("same 500-member cap, owner-only rotation, owner-cannot-leave, idempotent replay and no-member-identity rules as the person's own `/circles` routes");
     expect(line).toContain("an invite link is returned only to the owner and never logged");  });
+
+  it("documents the agent verified-employers routes and the truthful acting sentence (D-443, D-858)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("listing, verifying and removing that person's own verified past employers through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/verified-employers/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/verified-employers`");
+    expect(line).toContain("`/verified-employers/code`");
+    expect(line).toContain("`/verified-employers/verify`");
+    expect(line).toContain("`/verified-employers/<id>`");
+    expect(line).toContain("`GET /api/agent/v1/verified-employers` returns the grant owner's own verified past employers");
+    expect(line).toContain("`POST /api/agent/v1/verified-employers/code` needs the `send` scope");
+    expect(line).toContain("`POST /api/agent/v1/verified-employers/verify` needs the `send` scope");
+    expect(line).toContain("`DELETE /api/agent/v1/verified-employers/<id>` needs the `send` scope");
+    expect(line).toContain("follows the person's own deliverable-domain check, three rate limits (10/hour/user, 1/30s/email, 3/day/email) and code email");
+    expect(line).toContain("follows the person's own 10-minute, one-use, 5-attempt code rules");
+    expect(line).toContain("never the raw work email");
+    expect(line).toContain("never a job title, dates or current employment");
+  });
 });
