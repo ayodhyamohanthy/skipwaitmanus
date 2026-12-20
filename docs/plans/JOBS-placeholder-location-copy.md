@@ -115,4 +115,4 @@ legal or ranking-order change.
 
 ## Status
 
-- JOBS-placeholder-location-copy: todo — registered by CEO review (D-842), 2026-12-20.
+- JOBS-placeholder-location-copy: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214 · 054c — 2026-12-20 — branch agent/queue/jobs-placeholder-location-copy
