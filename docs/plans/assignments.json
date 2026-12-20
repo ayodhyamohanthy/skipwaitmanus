@@ -31099,8 +31099,6 @@
       "owns": [
         "server/locationSearch.ts",
         "server/locationSearch.test.ts",
-        "server/jobPlaces.ts",
-        "server/jobPlaces.test.ts",
         "server/jobExplorerStore.test.ts",
         "server/search.test.ts",
         "docs/plans/SEARCH-place-space-qualifier.md",
