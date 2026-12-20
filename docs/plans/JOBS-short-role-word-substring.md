@@ -60,4 +60,4 @@ Shares `server/jobExplorerStore.ts`, `server/jobTitleFulltext.ts` and `shared/jo
 
 ## Status
 
-- JOBS-short-role-word-substring: todo — registered by CEO review (D-880), 2026-12-20.
+- JOBS-short-role-word-substring: todo — registered by CEO review (D-961), 2026-12-20.

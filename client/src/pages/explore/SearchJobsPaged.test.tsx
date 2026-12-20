@@ -197,3 +197,18 @@ describe("SearchJobsPaged location split and truthful count (D-441, D-728)", () 
     expect(screen.queryByTestId("universal-search-no-location-jobs")).toBeNull();
   });
 });
+
+describe("SEARCH-career-stage-level-query (D-892): the paged read keeps the level", () => {
+  it("passes level to the /api/jobs/results read and keeps it on page 2", async () => {
+    const fetchMock = stubJobs();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+        <SearchJobsPaged query="engineer" location="" level={2} onOpenJobLink={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    const nav = await screen.findByRole("navigation", { name: "Job results pages" });
+    expect(callsTo(fetchMock)).toContain("/api/jobs/results?q=engineer&level=2&sort=relevant&offset=0");
+    fireEvent.click(within(nav).getByRole("button", { name: "Page 2" }));
+    await waitFor(() => expect(callsTo(fetchMock)).toContain("/api/jobs/results?q=engineer&level=2&sort=relevant&offset=50"));
+  });
+});
