@@ -5,11 +5,11 @@ import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/sch
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
+  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
   type JobsResultsEmploymentType, type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
-import { JOB_CATALOG_MAX_LOCATIONS } from "../shared/jobCatalog";
+import { JOB_CATALOG_MAX_LOCATIONS, type JobLevel } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
 import { buildTitleFulltext } from "./jobTitleFulltext";
@@ -591,7 +591,7 @@ async function readJobResults(
   now: Date,
   places: JobPlaceResolver,
   facetCache: Map<string, CachedFacets>,
-  split: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType } = {},
+  split: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType; splitLevel?: JobLevel } = {},
 ): Promise<JobsResultsResponse> {
   const cacheKey = facetCacheKey(query);
   const cached = facetCache.get(cacheKey);
@@ -729,6 +729,7 @@ async function readJobResults(
     ...(split.splitLocation === undefined ? {} : { splitLocation: split.splitLocation }),
     ...(split.splitPlaceOnly === true ? { splitPlaceOnly: true as const } : {}),
     ...(split.splitEmploymentType === undefined ? {} : { splitEmploymentType: split.splitEmploymentType }),
+    ...(split.splitLevel === undefined ? {} : { splitLevel: split.splitLevel }),
     facets: aggregates.facets, nextOffset,
   });
   if (!cachedFresh) {
@@ -751,7 +752,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       // D-772: a leading "remote" is the Remote work mode, not a required title word.
       const split = splitLeadingRemoteQuery(parsed);
       let query = split.query;
-      let splitValues: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType } = split;
+      let splitValues: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true; splitEmploymentType?: JobsResultsEmploymentType; splitLevel?: JobLevel } = split;
       // D-798: "remote in india", "remote jobs in india" — the gazetteer confirms the place after a
       // leading remote phrase; "remote in sales" keeps today's D-772 title search.
       if (split.splitLocation) {
@@ -870,12 +871,14 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       return database.readSnapshot(async snapshot => {
         const applyPlaceOnly = (only: { place: string; remote: boolean }): void => {
           const { location: _location, loc: _loc, locDefault: _locDefault, ...rest } = query;
+          // D-897: a place-only split has no title words to search, so drop any splitQuery the phrase read.
+          const { splitQuery: _splitQuery, ...placeSplit } = splitValues;
           if (only.remote) {
             query = jobsResultsQuerySchema.parse({ ...rest, q: "", workMode: "remote" });
-            splitValues = { ...splitValues, splitPlaceOnly: true, splitWorkMode: "remote" };
+            splitValues = { ...placeSplit, splitPlaceOnly: true, splitWorkMode: "remote" };
           } else {
             query = jobsResultsQuerySchema.parse({ ...rest, q: "", location: only.place });
-            splitValues = { ...splitValues, splitPlaceOnly: true, splitLocation: only.place };
+            splitValues = { ...placeSplit, splitPlaceOnly: true, splitLocation: only.place };
           }
         };
         const wholeCompany = async (): Promise<boolean> => rows(z.strictObject({ id: z.number() }), await snapshot.execute(sql
@@ -974,6 +977,21 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
             query = jobsResultsQuerySchema.parse({ ...query, q: "", employmentType: employment.employmentType });
             const { splitQuery: _splitQuery, ...restSplit } = splitValues;
             splitValues = { ...restSplit, splitEmploymentType: employment.employmentType };
+          }
+        }
+        // D-892: "fresher engineer", "entry level jobs", "junior engineer", "mid level engineer" — a
+        // career-stage phrase is the job-level filter with the remaining words as the title search; an
+        // explicit level or exact=1 wins, and the phrase keeps any place split applied above.
+        if (query.q && query.exact !== "1" && query.level === undefined) {
+          const stage = splitCareerStageQuery(query.q);
+          if (stage) {
+            query = jobsResultsQuerySchema.parse({ ...query, q: stage.query, level: stage.level });
+            const { splitQuery: _splitQuery, ...restSplit } = splitValues;
+            splitValues = {
+              ...restSplit,
+              ...(stage.query ? { splitQuery: stage.query } : {}),
+              splitLevel: stage.level,
+            };
           }
         }
         const response = await readJobResults(snapshot, query, now, places, facetCache, splitValues);

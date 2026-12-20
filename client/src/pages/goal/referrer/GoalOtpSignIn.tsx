@@ -90,7 +90,7 @@ export function GoalOtpSignIn({ onSignedIn, passwordEveryoneEnabled = PASSWORD_E
   };
 
   if (passwordEveryoneEnabled && mode === "password") {
-    return <ReferrerPasswordForm initialEmail={email} onSignedIn={() => { if (onSignedIn) onSignedIn(); else window.location.assign("/referrer-home"); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} />;
+    return <ReferrerPasswordForm initialEmail={email} onSignedIn={() => { if (onSignedIn) onSignedIn(); else window.location.reload(); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} />;
   }
   if (passwordEveryoneEnabled && mode === "save") {
     return <SavePasswordSheet email={email.trim().toLowerCase()} plane="referrer" onDone={() => { if (onSignedIn) onSignedIn(); else window.location.reload(); }} />;

@@ -5,9 +5,10 @@ import { randomInt } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, createCompanySuggestion, listMyCompanySuggestions, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow } from "./db";
+import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow } from "./db";
 import { loadReferrerDmGate } from "./dmReferrerGate";
 import { countRecentDmRefusals } from "./dmRefusalLimit";
+import { getAccountLanguage, saveAccountLanguage } from "./accountLanguage";
 import { preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK } from "./documentValidation";
 import { sanitizeDocumentName } from "./documentUpload";
 import { r2Configured, storagePut as r2StoragePut } from "./storageCloudflare";
@@ -26,6 +27,8 @@ import { bandedAskQuoteSchema } from "../shared/acceptedAskCost";
 import { createOpenReferralInterestStore, OpenReferralInterestError, type OpenReferralInterestDatabase } from "./openToReferralsInterest";
 import { createReferralCircleStore, type ReferralCircleStore } from "./referralCirclesStore";
 import { REFERRAL_CIRCLES_ENABLED } from "../shared/referralCircles";
+import { createAtsEmployerSubmitService, type AtsActor, type AtsEmployerSubmitService } from "./atsEmployerSubmit";
+import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
 import { createVouchEvidenceStore } from "./vouchEvidenceStore";
 import { vouchEmployerCodeEmail } from "./vouchEvidenceRoutes";
 import { getAlertChannelsStore } from "./alertChannelsStore";
@@ -237,7 +240,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "referralProof"> {  const requireRequestShareStore = async () => {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "landedJourney" | "referralProof" | "preferences"> {  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -263,6 +266,12 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
     }
     return circleStore;
   };
+  let atsService: AtsEmployerSubmitService | undefined;
+  const requireAtsService = (): AtsEmployerSubmitService => {
+    if (!atsService) atsService = createAtsEmployerSubmitService();
+    return atsService;
+  };
+  const atsActor = (userId: number): AtsActor => ({ userId, role: "user" });
   const requireVouchStore = async () => createVouchEvidenceStore(await requireDb());
   return {
     listCompanies: async (): Promise<PublicCompany[]> => (await listCompanyDirectory()).companies,
@@ -447,6 +456,19 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       leave: async (userId, input) => (await requireCircleStore()).leave({ userId, input, now: new Date() }),
     },
     /**
+     * D-443 (2), D-863 (AGENT-ACT-ats-consent): the person's own ATS submission
+     * consent through the same ATS employer submit service the person's
+     * /api/company-referrals/:requestId/ats-consent routes call, always on the
+     * grant owner's user id; owner scope, field availability, digest idempotency
+     * and the consent state machine stay single-sourced in the service.
+     */
+    atsConsent: {
+      enabled: () => ATS_EMPLOYER_SUBMIT_ENABLED,
+      get: async (userId, requestId) => requireAtsService().getSeekerConsent(atsActor(userId), requestId),
+      approve: async (userId, requestId, input) => requireAtsService().approveSeekerConsent(atsActor(userId), requestId, input),
+      withdraw: async (userId, requestId) => requireAtsService().withdrawSeekerConsent(atsActor(userId), requestId),
+    },
+    /**
      * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past
      * employers store (`createVouchEvidenceStore`), always on the grant owner's user
      * id; the code TTL, attempt lock, 5-employer cap, domain-only storage and owner
@@ -528,7 +550,7 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       disconnect: async userId => (await getAlertChannelsStore()).disconnect(userId),
     },
     /**
-     * D-443 (2), D-874 (AGENT-ACT-company-suggestions): the person's own company-suggestions
+     * D-443 (2), AGENT-ACT-company-suggestions (D-874): the person's own company-suggestions
      * store (`listMyCompanySuggestions`, `createCompanySuggestion`), always on the grant owner's
      * user id; name, website, role and function validation, repeat replay and the three-a-day
      * cap stay single-sourced.
@@ -536,6 +558,14 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
     companySuggestions: {
       list: (userId: number) => listMyCompanySuggestions(userId),
       create: (userId, input) => createCompanySuggestion(userId, input),
+    },
+    /**
+     * D-443 (2), AGENT-ACT-landed-journey (D-885): the person's own landed
+     * thank-you store, always on the grant owner's user id; ownership,
+     * hired-only, 600-character, wall and deliver-once rules stay single-sourced.
+     */
+    landedJourney: {
+      record: (userId, input) => recordLandedJourney(userId, input),
     },
     /**
      * D-443 (2), D-889 (AGENT-ACT-referral-proof): the person's own referral proof
@@ -548,6 +578,19 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       create: async input => (await createReferralProofStore(await requireDb())).create(input),
       consent: async input => (await createReferralProofStore(await requireDb())).consent(input),
       revoke: async input => (await createReferralProofStore(await requireDb())).revoke(input),
+    },
+    /**
+     * D-443 (2), D-911 (AGENT-ACT-account-preferences): the person's own account
+     * preferences (`getAccountPreferences`, `saveAccountPreferences`,
+     * `getAccountLanguage`, `saveAccountLanguage`), always on the grant owner's
+     * user id; the `parsePreferencesPatch` validation, clear and language rules
+     * stay single-sourced.
+     */
+    preferences: {
+      get: (userId: number) => getAccountPreferences(userId),
+      save: (userId: number, patch) => saveAccountPreferences(userId, patch),
+      getLanguage: (userId: number) => getAccountLanguage(userId),
+      saveLanguage: (userId: number, code) => saveAccountLanguage(userId, code),
     },
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a

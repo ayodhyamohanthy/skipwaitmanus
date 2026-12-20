@@ -77,6 +77,7 @@ import {
   agentResumeUploadResponseSchema,
   type AgentResume,
   type AgentResumeUploadResponse,
+  agentAtsConsentViewSchema,
   agentVerifiedEmployerSchema,
   agentVerifiedEmployersResponseSchema,
   agentVerifiedEmployerCodeResponseSchema,
@@ -101,6 +102,14 @@ import {
 } from "../shared/seekerAgents";
 import { DM_FOLLOW_REQUIRED, dmSendBlockFor, type DmFollowRequired, type DmSendBlock, type ReferrerDmGate } from "../shared/directMessages";
 import { DM_REFUSAL_LIMIT_ERROR, DM_REFUSAL_LIMITED_REASON, DM_REFUSAL_WINDOW_MS, isDmRefusalLimited } from "./dmRefusalLimit";
+import {
+  landedJourneyRequestSchema,
+  landedJourneyStateSchema,
+  type LandedJourneyRequest,
+  type LandedJourneyState,
+} from "../shared/landedJourney";
+import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
+import { AtsSubmitError, atsConsentInputSchema, type AtsSeekerConsentView } from "./atsEmployerSubmit";
 import { parseJobFunction } from "../shared/jobFunctions";
 import { VOUCH_EVIDENCE_ENABLED, vouchEmployerNameSchema, vouchWorkEmailSchema } from "../shared/vouchEvidence";
 import { VouchEvidenceStoreError, type VouchStoreErrorCode } from "./vouchEvidenceStore";
@@ -130,6 +139,9 @@ import {
   type ReferralProofRevokeResponse,
 } from "../shared/referralProof";
 import { ReferralProofStoreError } from "./referralProofStore";
+import { parsePreferencesPatch } from "./accountPreferences";
+import type { AccountPreferences } from "../shared/accountPreferences";
+import type { LanguageCode } from "../shared/languages";
 import { AskInviteCapReachedError, AskInviteLinkActiveError, AskInviteNotFoundError, AskInviteNotWaitingError, byorLinkEnabled } from "./askInvites";
 import { DocumentValidationError } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
@@ -472,6 +484,20 @@ export type SeekerAgentRouteDeps = {
     leave: (userId: number, input: unknown) => Promise<ReferralCircleLeaveResult>;
   };
   /**
+   * D-443 (2), D-863 (AGENT-ACT-ats-consent): the person's own ATS submission
+   * consent through the same ATS employer submit service the person's
+   * /api/company-referrals/:requestId/ats-consent routes call, always on the grant
+   * owner's user id; owner scope, field availability, digest idempotency and the
+   * consent state machine stay single-sourced. Optional so an older caller answers
+   * 503 until wired; `enabled` defaults to ATS_EMPLOYER_SUBMIT_ENABLED.
+   */
+  atsConsent?: {
+    enabled?: () => boolean;
+    get: (userId: number, requestId: number) => Promise<AtsSeekerConsentView>;
+    approve: (userId: number, requestId: number, input: { approvedFields: string[] }) => Promise<AtsSeekerConsentView>;
+    withdraw: (userId: number, requestId: number) => Promise<AtsSeekerConsentView>;
+  };
+  /**
    * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past
    * employers store (`createVouchEvidenceStore`), always on the grant owner's user
    * id; the code TTL, attempt lock, 5-employer cap, domain-only storage and owner
@@ -518,6 +544,15 @@ export type SeekerAgentRouteDeps = {
     disconnect: (userId: number) => Promise<AlertChannelStatusResponse>;
   };
   /**
+   * D-443 (2), AGENT-ACT-landed-journey (D-885): the person's own landed
+   * thank-you store (`recordLandedJourney`), always on the grant owner's user
+   * id; ownership, hired-only, 600-character, wall and deliver-once rules stay
+   * single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  landedJourney?: {
+    record: (userId: number, input: LandedJourneyRequest) => Promise<LandedJourneyState>;
+  };
+  /**
    * D-443 (2), D-874 (AGENT-ACT-company-suggestions): the person's own company-suggestions store
    * (`listMyCompanySuggestions`, `createCompanySuggestion`), always on the grant owner's user id;
    * name, website, role and function validation, repeat replay and the three-a-day cap stay
@@ -555,6 +590,19 @@ export type SeekerAgentRouteDeps = {
     create: (input: { userId: number; requestId: number; operationId: string }) => Promise<ReferralProofCreateResponse>;
     consent: (input: { userId: number; linkId: number }) => Promise<ReferralProofConsentResponse>;
     revoke: (input: { userId: number; linkId: number }) => Promise<ReferralProofRevokeResponse>;
+  };
+  /**
+   * D-443 (2), D-911 (AGENT-ACT-account-preferences): the person's own account
+   * preferences (`getAccountPreferences`, `saveAccountPreferences`,
+   * `getAccountLanguage`, `saveAccountLanguage`), always on the grant owner's user
+   * id; the `parsePreferencesPatch` validation, clear and language rules stay
+   * single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  preferences?: {
+    get: (userId: number) => Promise<AccountPreferences>;
+    save: (userId: number, patch: Partial<AccountPreferences>) => Promise<AccountPreferences>;
+    getLanguage: (userId: number) => Promise<LanguageCode | null>;
+    saveLanguage: (userId: number, code: LanguageCode | null) => Promise<void>;
   };
   now?: () => number;
 };
@@ -949,6 +997,79 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (/only available after the referral is accepted/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
         return noStore(res).status(409).json({ error: message });
+      }
+      return unavailable();
+    }
+  });
+
+  /**
+   * D-443 (2), AGENT-ACT-landed-journey (D-885): the grant owner's own landed
+   * thank-you, wall choice and pay-it-forward answer, through the same
+   * `recordLandedJourney` store the person's `/api/landed/journey` route uses.
+   * Needs the existing `send` scope; ownership, hired-only, 600-character, wall
+   * and deliver-once rules stay single-sourced. Audit details name only the
+   * request id, never the note or any referrer/person data.
+   */
+  const landedJourneyLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const LANDED_JOURNEY_UNAVAILABLE = "We could not send your thank-you right now. Try again.";
+  const landedRequestId = (value: string | undefined): number | null => {
+    if (!value || !/^\d+$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  };
+  app.post("/api/agent/v1/requests/:requestId/landed-journey", landedJourneyLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.landed_journey");
+    if (!grant) return;
+    const requestId = landedRequestId(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(404).json({ error: "Invalid referral reference" });
+    }
+    const detail = `request ${requestId}`;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.landedJourneyScope });
+    }
+    const rawBody = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {};
+    const suppliedId = rawBody.referralRequestId;
+    if (suppliedId !== undefined && suppliedId !== requestId) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const parsed = landedJourneyRequestSchema.safeParse(suppliedId === requestId ? rawBody : { ...rawBody, referralRequestId: requestId });
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid referral reference" });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: LANDED_JOURNEY_UNAVAILABLE });
+    };
+    if (!deps.landedJourney || !deps.getBlockedReferralRequestIds) return unavailable();
+    let blocked: boolean;
+    try {
+      blocked = (await deps.getBlockedReferralRequestIds(grant.userId, [requestId])).has(requestId);
+    } catch {
+      return unavailable();
+    }
+    if (blocked) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
+      return noStore(res).status(404).json({ error: "This private request is not available" });
+    }
+    try {
+      const state = landedJourneyStateSchema.parse(await deps.landedJourney.record(grant.userId, parsed.data));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "success", detail });
+      return noStore(res).status(200).json(state);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/not available to you/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: "This thank-you is not available to you" });
+      }
+      if (/marks the ask as hired/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
+        return noStore(res).status(409).json({ error: "A thank-you opens once your referrer marks the ask as hired" });
       }
       return unavailable();
     }
@@ -2855,6 +2976,109 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- D-443 (2), D-863 (AGENT-ACT-ats-consent): the seeker's own ATS submission consent ----
+  // The same ATS employer submit service the person's /api/company-referrals/:requestId/ats-consent
+  // routes call, always on the grant owner's user id. Any live grant may read the consent view;
+  // allowing the exact fields or withdrawing needs the existing `send` scope. Off (either switch)
+  // answers 404 before identity or service work. Audit detail is the request id only.
+  const atsConsentOn = () => (deps.atsConsent?.enabled ? deps.atsConsent.enabled() : ATS_EMPLOYER_SUBMIT_ENABLED);
+  const atsConsentLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const atsConsentRequestId = (req: Request): number | null => {
+    const raw = req.params.requestId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+  const atsConsentFail = (res: Response, status: number, error: string, code?: string) =>
+    noStore(res).status(status).json(code ? { error, code } : { error });
+  const atsConsentError = (res: Response, error: unknown): Response => {
+    if (error instanceof AtsSubmitError) return atsConsentFail(res, error.status, error.message, error.code);
+    return atsConsentFail(res, 503, "This is unavailable right now. Try again shortly.");
+  };
+  const atsConsentView = (view: AtsSeekerConsentView) => agentAtsConsentViewSchema.parse(view);
+
+  app.get("/api/agent/v1/requests/:requestId/ats-consent", atsConsentLimit, async (req, res) => {
+    if (!deps.enabled() || !atsConsentOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.ats_consent_read");
+    if (!grant) return;
+    const requestId = atsConsentRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_read", outcome: "denied", detail: "invalid request id" });
+      return atsConsentFail(res, 404, "This referral request is not available.", "not_found");
+    }
+    if (!deps.atsConsent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_read", outcome: "failure", detail: `request ${requestId}` });
+      return atsConsentFail(res, 503, "This is unavailable right now. Try again shortly.");
+    }
+    try {
+      const view = atsConsentView(await deps.atsConsent.get(grant.userId, requestId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_read", outcome: "success", detail: `request ${requestId}` });
+      return noStore(res).status(200).json({ consent: view });
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_read", outcome: error instanceof AtsSubmitError && error.code !== "temporarily_unavailable" ? "denied" : "failure", detail: `request ${requestId}` });
+      return atsConsentError(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/ats-consent", atsConsentLimit, async (req, res) => {
+    if (!deps.enabled() || !atsConsentOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.ats_consent_approve");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_approve", outcome: "denied", detail: AGENT_ERROR.atsConsentScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.atsConsentScope });
+    }
+    const requestId = atsConsentRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_approve", outcome: "denied", detail: "invalid request id" });
+      return atsConsentFail(res, 404, "This referral request is not available.", "not_found");
+    }
+    const body = atsConsentInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (!body.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_approve", outcome: "denied", detail: "invalid body" });
+      return atsConsentFail(res, 400, "Check the request and try again.", "invalid_input");
+    }
+    if (!deps.atsConsent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_approve", outcome: "failure", detail: `request ${requestId}` });
+      return atsConsentFail(res, 503, "This is unavailable right now. Try again shortly.");
+    }
+    try {
+      const view = atsConsentView(await deps.atsConsent.approve(grant.userId, requestId, body.data));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_approve", outcome: "success", detail: `request ${requestId}` });
+      return noStore(res).status(200).json({ consent: view });
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_approve", outcome: error instanceof AtsSubmitError && error.code !== "temporarily_unavailable" ? "denied" : "failure", detail: `request ${requestId}` });
+      return atsConsentError(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/ats-consent/withdraw", atsConsentLimit, async (req, res) => {
+    if (!deps.enabled() || !atsConsentOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.ats_consent_withdraw");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_withdraw", outcome: "denied", detail: AGENT_ERROR.atsConsentScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.atsConsentScope });
+    }
+    const requestId = atsConsentRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_withdraw", outcome: "denied", detail: "invalid request id" });
+      return atsConsentFail(res, 404, "This referral request is not available.", "not_found");
+    }
+    if (!deps.atsConsent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_withdraw", outcome: "failure", detail: `request ${requestId}` });
+      return atsConsentFail(res, 503, "This is unavailable right now. Try again shortly.");
+    }
+    try {
+      const view = atsConsentView(await deps.atsConsent.withdraw(grant.userId, requestId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_withdraw", outcome: "success", detail: `request ${requestId}` });
+      return noStore(res).status(200).json({ consent: view });
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_withdraw", outcome: error instanceof AtsSubmitError && error.code !== "temporarily_unavailable" ? "denied" : "failure", detail: `request ${requestId}` });
+      return atsConsentError(res, error);
+    }
+  });
+
   // ---- AGENT-ACT-vouch-evidence (D-443 (2), D-858): the grant owner's own verified past employers ----
   // Same store, code TTL, attempt lock, 5-employer cap, domain-only storage and owner scope as the
   // person's own Settings -> Verified employers routes. Any live grant may list; starting a code,
@@ -3525,6 +3749,74 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   };
   app.post("/api/agent/v1/referral-proof/:id/consent", referralProofLimit, referralProofAction("consent"));
   app.post("/api/agent/v1/referral-proof/:id/revoke", referralProofLimit, referralProofAction("revoke"));
+
+  // ---- AGENT-ACT-account-preferences (D-443 (2), D-911): the grant owner's own account preferences ----
+  // Same parsePreferencesPatch validation, clear and language rules and the same preferences store
+  // as the person's own Settings -> Region routes. Any live grant reads the grant owner's own
+  // language, time zone and date format; changing them needs the `send` scope. The write-once
+  // signupLanguage is never returned or written; the audit detail names only the changed setting
+  // keys, never the values.
+  const preferencesLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const preferencesView = (preferences: AccountPreferences, language: LanguageCode | null) => ({
+    preferences: { timeZone: preferences.timeZone, dateFormat: preferences.dateFormat, language },
+  });
+
+  app.get("/api/agent/v1/preferences", preferencesLimit, async (req, res) => {
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.preferences_read");
+    if (!grant) return;
+    if (!deps.preferences) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your settings are unavailable right now. Try again in a moment." });
+    }
+    try {
+      const [preferences, language] = await Promise.all([deps.preferences.get(grant.userId), deps.preferences.getLanguage(grant.userId)]);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_read", outcome: "success" });
+      return noStore(res).json(preferencesView(preferences, language));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your settings are unavailable right now. Try again in a moment." });
+    }
+  });
+
+  app.put("/api/agent/v1/preferences", preferencesLimit, async (req, res) => {
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.preferences_update");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "denied", detail: AGENT_ERROR.preferencesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.preferencesScope });
+    }
+    const parsed = parsePreferencesPatch(req.body === undefined ? {} : req.body);
+    if ("error" in parsed) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: parsed.error });
+    }
+    const hasLanguage = "language" in parsed;
+    const changed = [...Object.keys(parsed.patch), ...(hasLanguage ? ["language"] : [])];
+    if (!deps.preferences) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "failure", detail: changed.join(",") });
+      return noStore(res).status(503).json({ error: "We could not save your settings right now. Try again in a moment." });
+    }
+    try {
+      // Never send an empty preferences patch to savePreferences.
+      const preferences = Object.keys(parsed.patch).length
+        ? await deps.preferences.save(grant.userId, parsed.patch)
+        : await deps.preferences.get(grant.userId);
+      let language: LanguageCode | null;
+      if (hasLanguage) {
+        language = parsed.language;
+        await deps.preferences.saveLanguage(grant.userId, language);
+      } else {
+        language = await deps.preferences.getLanguage(grant.userId);
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "success", detail: changed.join(",") });
+      return noStore(res).json(preferencesView(preferences, language));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "failure", detail: changed.join(",") });
+      return noStore(res).status(503).json({ error: "We could not save your settings right now. Try again in a moment." });
+    }
+  });
 
   app.get("/api/seeker/agents/access", async (req, res) => {
     const identity = await deps.resolveIdentity(req);

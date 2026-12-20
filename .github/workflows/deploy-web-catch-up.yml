@@ -64,8 +64,7 @@ jobs:
           echo "::${kind}::Deploy Web catch-up ${verb}: ${REASON}"
 
       - name: Dispatch Deploy Web on main
-        if: steps.once.outputs.skip != 'true'
-        if: steps.owed.outputs.deploy == 'true'
+        if: steps.once.outputs.skip != 'true' && steps.owed.outputs.deploy == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
