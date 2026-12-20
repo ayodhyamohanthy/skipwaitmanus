@@ -43,10 +43,10 @@ describe("AppShell on GoalShell (W0)", () => {
     for (const [name, href] of [["Find", "/explore"], ["Ask", "/ask"], ["My referrals", "/requests"], ["Inbox", "/inbox"]]) {
       expect(within(rail).getByRole("link", { name }).getAttribute("href")).toBe(href);
     }
-    expect(within(rail).getByRole("link", { name: "Refer" }).getAttribute("href")).toContain("intent=referrer");
+    expect(within(rail).getByRole("link", { name: "Refer" }).getAttribute("href")).toBe("/refer");
     expect(within(rail).queryByRole("link", { name: /Queue/ })).toBeNull();
-    // A non-referrer gets the quiet Refer / Give a referral door (D-070, D-477).
-    expect(screen.getAllByTestId("goal-give-referral")[0].getAttribute("href")).toContain("intent=referrer");
+    // A non-referrer gets the quiet Refer / Give a referral door (D-070, D-477, D-948).
+    expect(screen.getAllByTestId("goal-give-referral")[0].getAttribute("href")).toBe("/refer");
     // D-477: the 240px desktop sidebar hosts wordmark + Beta badge at the top-left (no clipping).
     expect(within(rail).getAllByTestId("beta-badge").length).toBe(1);
     expect(within(screen.getByRole("banner")).queryByTestId("beta-badge")).toBeNull();
