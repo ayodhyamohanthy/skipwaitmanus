@@ -9,7 +9,7 @@ import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, Goal
 import { ReferrerBonusSetup } from "@/components/bonus/referrerBonus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
-import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
+import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { WallCareersPicksPanel } from "@/components/wall-picks/WallCareersPicksPanel";
 import { companyIdentity, fetchCompanyAccess, fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, saveReferrerPreferences, type CompanyAccess, type ReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { JOB_LEVELS, REFERRER_AREAS } from "@shared/jobFunctions";
@@ -171,6 +171,7 @@ function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSa
 export default function GoalReferrerSetup() {
   useGoalPageTitle("referrerSetup");
   const { isSignedIn, userId, getToken } = useAuth();
+  const passkeyLeads = useReferrerPasskeyLead(!isSignedIn);
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const online = useOnlineStatus();
@@ -184,7 +185,7 @@ export default function GoalReferrerSetup() {
         <GoalIntro />
         <div className="mt-6 max-w-[760px]">
           <GoalNextStep reason="Sign in with your work email to set referral preferences for your company.">
-            <div className="flex flex-wrap items-center gap-3"><GoalButton variant="primary" touch="large" asChild><Link href={referrerSignInHref("/referrer-setup")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-setup" /></div>
+            <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referrerSignInHref("/referrer-setup")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-setup" /></div>
           </GoalNextStep>
         </div>
       </main>
