@@ -150,3 +150,7 @@ ranking-order change.
   `server/search.ts:149,195,684,696,1289`; `server/locationSearch.ts:140,156`;
   `client/src/pages/jobs/JobsResultsPage.tsx:84-109`; `client/src/pages/explore/universalSearch.ts:164`; D-503,
   D-501, D-772, D-777, D-783, D-789, D-796, D-811, D-153, D-437, D-434, D-200, D-085.
+
+## Status
+
+- SEARCH-employment-type-jobs-query: done — bf4c5585f — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8aed — 2026-12-20 — branch agent/queue/search-employment-type-jobs-query. Bare employment-type phrases ("full time", "full-time", "fulltime", "part time", "part-time", "parttime", "contract [jobs|roles]", "temporary", "temp", "internship[s]" [jobs]) set the employmentType filter with no title words through `splitEmploymentTypeQuery` and the additive `splitEmploymentType` field on `/api/jobs/results`, `/api/search`, `/jobs` and `/explore`; explicit filters, role-word queries and exact=1 stay unchanged. Red first: 81 D-812 assertions failing before the fix; focused 9 files 1082 passed. Gate: `pnpm check`, token audit, migration lint, deploy-trigger check OK; full vitest 26,378 passed (3 pre-existing env `scripts/sync*`/`branchHygiene` failures also on clean main, 4 isolation-passing flakes); `pnpm build` OK. Live check pending deploy.

@@ -2,7 +2,7 @@ import { locationSearchResponseSchema, LOCATION_SEARCH_LIMIT, type LocationSearc
 import { foldLocation } from "../shared/jobLocation";
 import { isRemoteJobsQuery } from "../shared/jobsResults";
 import { loadGazetteer, type GazetteerCountry, type GazetteerIndex, type GazetteerMatch, type GazetteerPlace } from "./gazetteer";
-import { extraNames } from "./jobPlaces";
+import { extraNames, regionPostalCode } from "./jobPlaces";
 
 const remote: LocationSuggestion = { id: "remote", kind: "remote", label: "Remote" };
 const suggestion = ({ place, label }: GazetteerMatch): LocationSuggestion => ({ id: `${place.kind}:${place.id}`, kind: place.kind, label });
@@ -57,6 +57,50 @@ function withCountryQualifiers(places: GazetteerIndex, query: string): string {
   return [parts[0], ...parts.slice(1).map(part => aliases.get(foldLocation(part)) ?? part)].join(",");
 }
 
+type RegionCodeNames = ReadonlyMap<string, readonly string[]>;
+const regionCodeCache = new WeakMap<GazetteerIndex, RegionCodeNames>();
+/** D-816: the state and province postal codes the job place resolver knows, mapped to their region's gazetteer name. */
+function regionNamesByCode(places: GazetteerIndex): RegionCodeNames {
+  let rows = regionCodeCache.get(places);
+  if (!rows) {
+    const map = new Map<string, string[]>();
+    for (const place of places.places) {
+      if (place.kind !== "region") continue;
+      const code = regionPostalCode(place);
+      if (!code) continue;
+      const key = foldLocation(code);
+      const names = map.get(key) ?? [];
+      if (!names.includes(place.name)) names.push(place.name);
+      map.set(key, names);
+    }
+    rows = map;
+    regionCodeCache.set(places, rows);
+  }
+  return rows;
+}
+
+/** D-816: a state or province postal code after a comma ("New York, NY", "San Francisco, CA", "Sydney, NSW")
+ * reads as the region's gazetteer name, so the gazetteer's qualifier check finds the city. The original
+ * part stays a candidate too, so "Toronto, CA" (Canada's country code) and "ON, CA" keep their meaning. */
+function withRegionQualifiers(places: GazetteerIndex, query: string): readonly string[] {
+  const parts = query.split(",");
+  if (parts.length < 2) return [];
+  const names = regionNamesByCode(places);
+  const head = parts.slice(0, -2);
+  const tail = parts.slice(-2);
+  let changed = false;
+  const options = tail.map(part => {
+    const found = names.get(foldLocation(part));
+    if (!found) return [part];
+    changed = true;
+    return Array.from(new Set([...found, part]));
+  });
+  if (!changed) return [];
+  let queries: string[][] = [[]];
+  for (const option of options) queries = queries.flatMap(prefix => option.map(value => [...prefix, value]));
+  return queries.slice(0, 16).map(tail => [...head, ...tail].join(",")).filter(candidate => candidate !== query);
+}
+
 /** D-793: the gazetteer's own matches plus the everyday country names, ranked together (exact, then prefix by population). */
 function mergedMatches(places: GazetteerIndex, query: string, options: { kinds?: readonly GazetteerPlace["kind"][]; limit: number }): readonly GazetteerMatch[] {
   const found = places.search(query, options);
@@ -85,7 +129,20 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
   if (scoped) return locationSearchResponseSchema.parse({
     suggestions: mergedMatches(places, scoped, { kinds: ["country"], limit: LOCATION_SEARCH_LIMIT }).map(remoteCountry),
   });
-  const matches = mergedMatches(places, withCountryQualifiers(places, query), { limit: LOCATION_SEARCH_LIMIT });
+  const base = withCountryQualifiers(places, query);
+  let matches = mergedMatches(places, base, { limit: LOCATION_SEARCH_LIMIT });
+  if (!matches.length) {
+    const seen = new Set<number>();
+    const merged: GazetteerMatch[] = [];
+    for (const rewritten of withRegionQualifiers(places, base)) {
+      for (const match of mergedMatches(places, rewritten, { limit: LOCATION_SEARCH_LIMIT })) {
+        if (seen.has(match.place.id)) continue;
+        seen.add(match.place.id);
+        merged.push(match);
+      }
+    }
+    matches = merged.slice(0, LOCATION_SEARCH_LIMIT);
+  }
   const folded = foldLocation(query);
   const items: LocationSuggestion[] = [];
   const termsMatch = (match: GazetteerMatch) => [...foldedTerms(match.place), ...(match.place.kind === "country" ? extraNames(match.place).map(foldLocation) : [])]

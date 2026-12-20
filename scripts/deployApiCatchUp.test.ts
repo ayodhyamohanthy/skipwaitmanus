@@ -194,10 +194,20 @@ describe("the catch-up workflow", () => {
     expect(CATCH_UP).not.toMatch(/wrangler|CLOUDFLARE_|require-green-release/);
     for (const m of CATCH_UP.matchAll(/secrets\.([A-Z_]+)/g)) expect(m[1]).toBe("GITHUB_TOKEN");
   });
-  it("leaves Deploy API's own triggers and gate untouched", () => {
+  it("keeps Deploy API's push trigger, manual dispatch and green gate", () => {
     expect(API).toMatch(/^ {2}push:\n {4}branches: \[main\]\n {4}paths:$/m);
     expect(API).toMatch(/^ {2}workflow_dispatch:/m);
-    expect(API).not.toMatch(/workflow_run/);
     expect(API).toMatch(/run: node scripts\/require-green-release\.mjs --target api\s*$/m);
+  });
+
+  // DEPLOY-on-ci-completion (20 Dec 2026): this assertion used to forbid any workflow_run trigger in
+  // deploy-api.yml, because the catch-up was the only thing that could react to CI finishing. That left
+  // every deploy running before its own commit's CI had finished: the run resolved its target backwards to
+  // a commit already live, shipped nothing, and no later event re-ran it. Deploy API now starts when CI
+  // completes on main, and this pins that trigger rather than forbidding it. The catch-up keeps its own
+  // job - a deploy the gate refused, and the case where main moved on before a green CI could ship.
+  it("starts on CI completing on main, not only on the push that preceded it", () => {
+    expect(API).toMatch(/^ {2}workflow_run:\n {4}workflows: \["CI"\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m);
+    expect(API).toMatch(/if: github\.event_name != 'workflow_run' \|\| github\.event\.workflow_run\.conclusion == 'success'/);
   });
 });
