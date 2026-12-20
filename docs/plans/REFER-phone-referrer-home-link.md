@@ -108,4 +108,5 @@ dependency, price, money, login, identity, privacy, legal or ranking-order chang
 
 ## Status
 
-- REFER-phone-referrer-home-link: todo — registered by CEO review (D-894) — 2026-12-20.
+- REFER-phone-referrer-home-link: in progress — new-provider-19/deepseekv4.1-flash-1214 · a289 — 2026-12-20 — branch agent/queue/refer-phone-referrer-home-link.
+- 20 Dec 2026: registered by CEO review (D-894) — 2026-12-20.
