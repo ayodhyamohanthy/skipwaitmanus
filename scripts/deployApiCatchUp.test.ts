@@ -194,8 +194,12 @@ describe("the catch-up workflow", () => {
     expect(CATCH_UP).not.toMatch(/wrangler|CLOUDFLARE_|require-green-release/);
     for (const m of CATCH_UP.matchAll(/secrets\.([A-Z_]+)/g)) expect(m[1]).toBe("GITHUB_TOKEN");
   });
-  it("keeps Deploy API's push trigger, manual dispatch and green gate", () => {
-    expect(API).toMatch(/^ {2}push:\n {4}branches: \[main\]\n {4}paths:$/m);
+  it("keeps Deploy API's manual dispatch and green gate, and no push trigger", () => {
+    // DEPLOY-on-ci-completion (20 Dec 2026): the push trigger is gone. A push deploy ran before its own
+    // commit was green and shipped nothing, and it competed with the CI-completion run for the same
+    // runner pool. The API-path selection the push filter used to do now lives in
+    // scripts/classify-api-changes.sh inside the workflow, against the last deployed commit.
+    expect(API).not.toMatch(/^ {2}push:/m);
     expect(API).toMatch(/^ {2}workflow_dispatch:/m);
     expect(API).toMatch(/run: node scripts\/require-green-release\.mjs --target api\s*$/m);
   });
