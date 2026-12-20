@@ -1,0 +1,22 @@
+{
+  "id": "BOARD-landed-report-status",
+  "title": "163 landed reports still have non-done assignment rows (including BOARD-landed-rows-resync and FREE-credits-card-release-resync), and ANALYTICS-funnel-visit is done with only a review report: make landing truth durable in the register and report stream so a latest-landed task is never handed as open",
+  "row": "ROADMAP",
+  "packet": "docs/plans/BOARD-landed-report-status.md",
+  "tier": 2,
+  "lane": "board-landed-report-status",
+  "branch": "agent/queue/board-landed-report-status",
+  "status": "todo",
+  "syncedTo": "D-942",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "scripts/next-task.mjs",
+    "scripts/nextTaskCore.mjs",
+    "scripts/nextTask.test.ts",
+    "docs/plans/BOARD-landed-report-status.md",
+    "docs/plans/tasks/1294-BOARD-landed-report-status.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-942 CEO review (D-515 stand-in, board truth focus; D-934, D-938, D-939, D-937, D-235, D-085): at main 46bd87961 (reports log b458f5221, 21 Dec 2026) 163 tasks whose latest agent/reports/log report is landed still have a non-done assignments row, including BOARD-landed-rows-resync (landed 9770c1218) and FREE-credits-card-release-resync (landed b6007b4bc), REFER-wall-link-gate, REFER-find-candidates-gate and older rows; the D-934 board resync fixed four out-of-sync rows and its own row is still todo; the visible --status board shows these done only through GitHub landed evidence; ANALYTICS-funnel-visit (D-937) merged in PR #4112 and its row is done but its latest report is still review; the picker at 02:04 IST on 46bd87961 returns P0 7 · P1 16 · P2 1 · P3 1 and NEXT: CEO REVIEW (D-085), with the P1s REFER-company-verify-link and PERF-phone-budget-2500 in progress by other sessions. Fix per packet docs/plans/BOARD-landed-report-status.md: reconcile the 163 latest-landed rows to done, make the latest report and row status consistent in both directions (repair ANALYTICS-funnel-visit's landed report and flag a done row without one), add the report-vs-row guard with red-first tests in scripts/nextTask.test.ts, and set this task's own row done and emit landed in its landing PR. No live product code, switch, environment key, schema, migration, price, money, login, identity, privacy, legal or ranking-order change; live release hold D-520(5) remains. Packet docs/plans/BOARD-landed-report-status.md."
+}

@@ -64,7 +64,7 @@ import { buildJobsTickRequest, isInternalApiPath, JOBS_SWEEPS_CRON, withoutJobsT
 import { withEdgeClientIp } from "../shared/clientIp";
 import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
 import { serveEdgeCachedJobs } from "../shared/edgeJobsCache";
-import { d1SnapshotStore, servePageSnapshot, snapshotCountriesOf, warmPageSnapshots } from "./pageSnapshots";
+import { d1SnapshotStore, servePageSnapshot, snapshotCountriesOf, storePageSnapshot, warmPageSnapshots } from "./pageSnapshots";
 
 /**
  * Hosts this Worker answers on. skipwait.tech is the product's public site, so
@@ -137,14 +137,24 @@ export default {
       store: env.PAGE_SNAPSHOTS ? d1SnapshotStore(env.PAGE_SNAPSHOTS) : null,
       buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
       now: () => Date.now(),
+      waitUntil: promise => ctx.waitUntil(promise),
     }).catch(() => null);
     if (snapshot) return snapshot;
     // PERF-jobs-cold (D-751): the default first /api/jobs/results page is served from the edge cache;
     // every other API request goes straight to the container.
-    return serveEdgeCachedJobs(request, {
+    const served = await serveEdgeCachedJobs(request, {
       buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
       waitUntil: promise => ctx.waitUntil(promise),
     }, upstream);
+    // PERF-jobs-cold-snapshot: the first visitor in a country after a deploy pays the render; store what they
+    // got, so the second one reads bytes instead of waiting for the hourly cron. The build key is unchanged, so
+    // a copy from a previous build is never served.
+    if (env.PAGE_SNAPSHOTS) {
+      const store = d1SnapshotStore(env.PAGE_SNAPSHOTS);
+      const buildId = typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy";
+      ctx.waitUntil(storePageSnapshot(request, served.clone(), { store, buildId, now: () => Date.now() }));
+    }
+    return served;
   },
 
   // Cron triggers (wrangler.jsonc triggers.crons): POST the scheduled-jobs tick

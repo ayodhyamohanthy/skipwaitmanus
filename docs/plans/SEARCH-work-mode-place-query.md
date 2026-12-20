@@ -153,4 +153,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-work-mode-place-query: todo — registered by CEO review (D-857), 2026-12-20.
+- SEARCH-work-mode-place-query: in progress — Kimi k3.1 pro · 8972 — 2026-12-20 — branch agent/queue/search-work-mode-place-query — `placeFirstWorkModeQuery` in `shared/jobsResults.ts` plus the /jobs and /api/search place readers, red-first across the five named suites; unverified: post-deploy live read.

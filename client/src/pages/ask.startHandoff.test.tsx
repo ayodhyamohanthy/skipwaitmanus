@@ -131,7 +131,7 @@ describe("extension links into the real ask composer", () => {
     const page = renderPage();
     await waitFor(() => expect(linkInput().value).toBe(LINK));
     expect(await screen.findByText(/From the posting: Product designer at Wipro/)).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledWith("/api/job-link/preview", expect.objectContaining({ body: JSON.stringify({ url: LINK }) }));
+    expect(fetchMock).toHaveBeenCalledWith("/api/job-link/preview", expect.objectContaining({ body: JSON.stringify({ url: LINK, source: "direct", step: "ask_link_valid" }) }));
     fireEvent.change(linkInput(), { target: { value: "https://careers.wipro.com/jobs/edited" } });
     page.rerender(<QueryClientProvider client={new QueryClient()}><Ask /></QueryClientProvider>);
     expect(linkInput().value).toBe("https://careers.wipro.com/jobs/edited");
