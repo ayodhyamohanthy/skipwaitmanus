@@ -143,5 +143,5 @@ login-rule, identity, privacy or legal-text change; the session gate and every s
 
 ## Status
 
-- REFER-inbox-home-stepup: registered — ZCode · bcf6 — 2026-12-20 — branch agent/queue/refer-inbox-home-stepup.
+- REFER-inbox-home-stepup: in progress — ZCode · bcf6 — 2026-12-20 — branch agent/queue/refer-inbox-home-stepup.
 - 20 Dec 2026: registered by CEO review (D-901).
