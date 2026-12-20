@@ -148,4 +148,19 @@ describe("worldwide location lookup", () => {
   ] as const)("D-758: never splits a common job-search word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
   });
+  it.each([
+    ["part time", null],
+    ["full time", null],
+    ["engineer part", null],
+    ["engineer day", null],
+    ["software engineer full time", null],
+    ["engineer part time", null],
+    ["part time in india", { query: "part time", location: "india" }],
+    ["part time remote", { query: "part time", location: "remote" }],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["Remote roles", null],
+  ] as const)("D-789: never splits an employment-type word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
 });
