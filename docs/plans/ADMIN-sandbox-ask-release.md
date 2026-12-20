@@ -5,7 +5,7 @@
 | Task / tier | `ADMIN-sandbox-ask-release` / Tier 2 |
 | Lane / branch | `admin-sandbox-ask-release` / `agent/queue/admin-sandbox-ask-release` |
 | Packet | `docs/plans/ADMIN-sandbox-ask-release.md` |
-| Checked | main `64c3933e0`, D-800 |
+| Checked | main `64c3933e0`, D-801 |
 | Depends on | none (`QA-sandbox-requests` is done) |
 
 ## Why
@@ -103,4 +103,4 @@ admin handoff that opens `/ask` for the demo seeker.
 
 ## Status
 
-- ADMIN-sandbox-ask-release: todo — registered by CEO review (D-800), 2026-12-20.
+- ADMIN-sandbox-ask-release: todo — registered by CEO review (D-801), 2026-12-20.
