@@ -22,6 +22,7 @@ vi.mock("@/components/goal", async importOriginal => ({
   GoalAppShell: ({ children, drawer }: { children: React.ReactNode; drawer?: React.ReactNode }) => <main>{children}{drawer}</main>,
 }));
 vi.mock("@/components/demand/CompanyDemandLine", () => ({ CompanyDemandLine: () => null }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "signed-out" }) }));
 vi.mock("@/lib/companyResponseSignal", () => ({ useCompanyResponseSignal: () => ({ data: undefined }) }));
 vi.mock("@/lib/companyOpportunities", async importOriginal => ({
   ...await importOriginal<typeof import("@/lib/companyOpportunities")>(),
