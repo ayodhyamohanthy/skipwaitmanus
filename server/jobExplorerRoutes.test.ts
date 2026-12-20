@@ -168,6 +168,24 @@ describe("GET /api/jobs/results", () => {
     expect(test.results).toHaveBeenCalledExactlyOnceWith({ q: "jobs at sofi", offset: 0 });
   });
 
+  it.each([
+    "jobs for stripe",
+    "work at stripe",
+    "working at stripe",
+    "stripe job",
+    "stripe job openings",
+    "google job",
+    "google job openings",
+    "jobs for google",
+    "work at google",
+  ])("SEARCH-company-work-phrases (D-870): passes %j through unchanged and keeps the strict response", async q => {
+    const test = resultsApp();
+    const response = await request(test.app).get(`/api/jobs/results?q=${encodeURIComponent(q)}`);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(resultsBody);
+    expect(test.results).toHaveBeenCalledExactlyOnceWith({ q, offset: 0 });
+  });
+
   it("wires and reads the production store with the released source switch", async () => {
     const results = vi.fn(async () => resultsBody);
     const factory = vi.spyOn(storeModule, "createJobExplorerStore").mockReturnValue({ results });

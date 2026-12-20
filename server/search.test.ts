@@ -666,6 +666,22 @@ describe("SEARCH-company-careers-query (D-765): a company name plus careers or j
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
+  it.each([
+    ["stripe job", "stripe", 301],
+    ["stripe job openings", "stripe", 301],
+    ["google job", "google", 302],
+    ["google job openings", "google", 302],
+    ["jobs for stripe", "stripe", 301],
+    ["work at stripe", "stripe", 301],
+    ["working at stripe", "stripe", 301],
+  ] as const)("D-870: %j finds the company and its own jobs first", async (query, slug, ownJobId) => {
+    const result = await runUniversalSearch(query, searchDeps());
+    expect(result.kind).toBe("company-name");
+    expect(result.companies.map(hit => hit.slug)).toEqual([slug]);
+    expect(result.jobs[0]?.id).toBe(ownJobId);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
   it("stripe careers india strips the word and lets the trailing-location split handle the place", async () => {
     const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location
       ? [job({ id: 311, title: "Payments Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe", locations: ["Bengaluru, India"] })]
@@ -768,6 +784,22 @@ describe("SEARCH-jobs-at-company-place-alias (D-843): jobs at <company> when the
     ["jobs at zeta", "zeta", 404],
     ["jobs at google", "google", 405],
   ] as const)("%j answers the listed company and its own jobs first, not the place alias", async (query, slug, ownJobId) => {
+    const result = await runUniversalSearch(query, searchDeps());
+    expect(result.kind).toBe("company-name");
+    expect(result.companies.map(hit => hit.slug)).toEqual([slug]);
+    expect(result.jobs[0]?.id).toBe(ownJobId);
+    expect(result).not.toHaveProperty("locationResult");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it.each([
+    ["jobs for sofi", "sofi", 401],
+    ["work at sofi", "sofi", 401],
+    ["working at sofi", "sofi", 401],
+    ["jobs for google", "google", 405],
+    ["work at google", "google", 405],
+    ["working at google", "google", 405],
+  ] as const)("D-870: %j answers the listed company and its own jobs first, not the place alias", async (query, slug, ownJobId) => {
     const result = await runUniversalSearch(query, searchDeps());
     expect(result.kind).toBe("company-name");
     expect(result.companies.map(hit => hit.slug)).toEqual([slug]);
@@ -1278,6 +1310,7 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs or roles finds the ro
   it.each([
     ["engineer jobs", "engineer"],
     ["software engineer jobs", "software engineer"],
+    ["jobs for software engineer", "software engineer"],
     ["data analyst jobs", "data analyst"],
     ["nurse jobs", "nurse"],
     ["engineer roles", "engineer"],

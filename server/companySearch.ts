@@ -41,29 +41,52 @@ export function searchCompanies<C extends NamedCompany>(companies: readonly C[],
     .map(hit => hit.company);
 }
 
-/** D-765: the words a seeker adds to a company name when looking for its jobs ("stripe careers", "google jobs"). */
-export const COMPANY_SEARCH_WORDS: ReadonlySet<string> = new Set(["careers", "jobs", "openings", "hiring", "vacancies", "positions"]);
+/** D-765/D-870: the words a seeker adds to a company name when looking for its jobs ("stripe careers", "stripe job"). */
+export const COMPANY_SEARCH_WORDS: ReadonlySet<string> = new Set(["careers", "job", "jobs", "openings", "hiring", "vacancies", "positions"]);
 
 /**
- * D-765: the query with its company-search word removed — a leading "jobs at"/"careers at" or any
- * whole word from COMPANY_SEARCH_WORDS ("stripe careers", "stripe careers india", "stripe jobs in
- * bengaluru"). Returns null when the query carries no such word or nothing meaningful would remain.
+ * D-870: the leading company-search phrases that leave the company name behind — "<word> at" for a
+ * COMPANY_SEARCH_WORDS word, plus "jobs for", "work at" and "working at". Null when nothing follows.
+ */
+function leadingCompanySearchPhrase(query: string): { words: readonly string[]; rest: string[] } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 3) return null;
+  const first = tokens[0]!.toLowerCase();
+  const second = tokens[1]!.toLowerCase();
+  const pair = (COMPANY_SEARCH_WORDS.has(first) && second === "at")
+    || (first === "jobs" && second === "for")
+    || (first === "work" && second === "at")
+    || (first === "working" && second === "at");
+  if (!pair) return null;
+  return { words: [first], rest: tokens.slice(2) };
+}
+
+/** D-870: whether the query starts with a company-search phrase ("jobs at sofi", "jobs for google", "work at stripe"). */
+export function hasLeadingCompanySearchPhrase(query: string): boolean {
+  return leadingCompanySearchPhrase(query) !== null;
+}
+
+/**
+ * D-765/D-870: the query with its company-search phrase removed — a leading "jobs at"/"careers at"/
+ * "jobs for"/"work at"/"working at" or any whole word from COMPANY_SEARCH_WORDS ("stripe careers",
+ * "stripe job openings", "stripe careers india", "stripe jobs in bengaluru"). Returns null when the
+ * query carries no such phrase or nothing meaningful would remain.
  */
 export function stripCompanySearchWord(query: string): { query: string; words: readonly string[] } | null {
   let tokens = query.trim().split(/\s+/).filter(Boolean);
   if (tokens.length < 2) return null;
   const words: string[] = [];
-  const first = tokens[0]?.toLowerCase() ?? "";
-  if (tokens.length >= 3 && COMPANY_SEARCH_WORDS.has(first) && tokens[1]?.toLowerCase() === "at") {
-    words.push(first);
-    tokens = tokens.slice(2);
+  const leading = leadingCompanySearchPhrase(query);
+  if (leading) {
+    words.push(...leading.words);
+    tokens = leading.rest;
   }
   const kept = tokens.filter(token => {
     if (COMPANY_SEARCH_WORDS.has(token.toLowerCase())) { words.push(token.toLowerCase()); return false; }
     return true;
   });
   if (words.length === 0 || kept.length === 0) return null;
-  if (kept.every(token => token.toLowerCase() === "at" || token.toLowerCase() === "in")) return null;
+  if (kept.every(token => token.toLowerCase() === "at" || token.toLowerCase() === "in" || token.toLowerCase() === "for")) return null;
   return { query: kept.join(" "), words };
 }
 

@@ -13,7 +13,7 @@ import { JOB_CATALOG_MAX_LOCATIONS } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { COMPANY_SEARCH_WORDS, correctedMixedCompanyQuery, mixedQueryWords, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, mixedQueryWords, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
@@ -429,8 +429,9 @@ const jobColumns = sql`j.id AS id, j.companyId AS companyId, c.slug AS companySl
 const COMPANY_SEARCH_WORD_MATCH_LIMIT = 20;
 
 /**
- * D-771: "stripe careers", "google jobs", "jobs at stripe" — when the whole query names no listed
- * company and no job title, strip the company-search word (D-765's helper) and search the remaining
+ * D-771/D-870: "stripe careers", "google jobs", "jobs at stripe", "stripe job openings", "jobs for
+ * stripe", "work at stripe" — when the whole query names no listed
+ * company and no job title, strip the company-search word (D-765/D-870's helper) and search the remaining
  * words when they name a listed company, so the company's own jobs lead (companyFirst), newest first.
  * The whole-query match always wins, and a word that is part of a company's own name is never stripped.
  */
@@ -807,12 +808,12 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         };
         const wholeCompany = async (): Promise<boolean> => rows(z.strictObject({ id: z.number() }), await snapshot.execute(sql
           `SELECT c.id AS id FROM companies c WHERE c.status = 'listed' AND LOWER(TRIM(c.name)) = ${query.q.trim().toLowerCase().replace(/\s+/g, " ")} LIMIT 1`)).length > 0;
-        // D-843: "jobs at sofi", "careers at snyk" — a company name that is also a place alias is the
-        // company, not a place, when the query is a company-search word plus "at" plus a listed company.
+        // D-843/D-870: "jobs at sofi", "careers at snyk", "jobs for google", "work at google" — a company
+        // name that is also a place alias is the company, not a place, when the query starts with a
+        // company-search phrase and the rest names a listed company.
         let companySearchWordWins = false;
         if (placeCandidate && query.q && query.exact !== "1") {
-          const tokens = query.q.trim().split(/\s+/);
-          if (tokens.length >= 3 && COMPANY_SEARCH_WORDS.has(tokens[0]!.toLowerCase()) && tokens[1]!.toLowerCase() === "at") {
+          if (hasLeadingCompanySearchPhrase(query.q)) {
             companySearchWordWins = (await resolveCompanySearchWordQuery(snapshot, query)).q !== query.q;
           }
         }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCompany } from "../shared/companies";
-import { correctedMixedCompanyQuery, mixedQueryWords, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, mixedQueryWords, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
 
 const make = (slug: string, name: string, extra: Partial<PublicCompany> = {}): PublicCompany => ({ slug, name, initials: name.slice(0, 2), industry: "Technology", location: "Global", functions: ["Data"], blurb: "x", domains: [`${slug}.com`], openToReferrals: true, ...extra });
 const tcs = make("tcs", "TCS");
@@ -107,6 +107,46 @@ describe("stripCompanySearchWord (SEARCH-company-careers-query, D-765)", () => {
 
   it.each(["openings at", "hiring at", "vacancies at", "positions at"])("D-843: leaves %j unchanged", query => {
     expect(stripCompanySearchWord(query)).toBeNull();
+  });
+});
+
+describe("SEARCH-company-work-phrases (D-870): jobs for, work at and working at a company", () => {
+  it.each([
+    ["jobs for stripe", "stripe", ["jobs"]],
+    ["Jobs for Stripe", "Stripe", ["jobs"]],
+    ["work at stripe", "stripe", ["work"]],
+    ["work at google", "google", ["work"]],
+    ["working at stripe", "stripe", ["working"]],
+    ["stripe job", "stripe", ["job"]],
+    ["stripe job openings", "stripe", ["job", "openings"]],
+    ["google job openings", "google", ["job", "openings"]],
+    ["jobs for stripe in bengaluru", "stripe in bengaluru", ["jobs"]],
+    ["work at stripe india", "stripe india", ["work"]],
+  ] as const)("strips the phrase from %j", (query, expected, words) => {
+    expect(stripCompanySearchWord(query)).toEqual({ query: expected, words });
+  });
+
+  it.each(["jobs for", "work at", "working at", "work", "working", "job at"])("leaves %j unchanged", query => {
+    expect(stripCompanySearchWord(query)).toBeNull();
+  });
+
+  it.each([
+    ["jobs for google", true],
+    ["work at google", true],
+    ["working at stripe", true],
+    ["jobs at sofi", true],
+    ["careers at stripe", true],
+    ["jobs for", false],
+    ["work at", false],
+    ["working at", false],
+    ["jobs", false],
+    ["careers", false],
+    ["work", false],
+    ["working", false],
+    ["stripe job", false],
+    ["jobs in phoenix", false],
+  ] as const)("hasLeadingCompanySearchPhrase(%j) is %s", (query, expected) => {
+    expect(hasLeadingCompanySearchPhrase(query)).toBe(expected);
   });
 });
 
