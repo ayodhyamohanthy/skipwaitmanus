@@ -747,3 +747,24 @@ describe("require-green-release: every read is bounded", () => {
     expect(seen).toHaveLength(1);
   });
 });
+
+describe("require-green-release: a renamed job is a refusal, not a wait", () => {
+  // A completed run never gains a job. If the gate's required names and the workflow's job names drift apart,
+  // waiting cannot fix it - on 20 Dec 2026 the CI workflow was re-sharded and renamed repeatedly in one night.
+  const run = { id: 1, name: "CI", path: ".github/workflows/ci.yml", event: "push", head_branch: "main", head_sha: T, status: "completed", conclusion: "success", run_attempt: 1 };
+  const job = (name: string): Job => ({ name, status: "completed", conclusion: "success", head_sha: T });
+
+  it("refuses at once and prints the names it wanted against the names it found", () => {
+    const jobs = [job("typecheck"), job("production build"), job("unit tests (shard 1/4)"), job("e2e journeys (shard 1/4)")];
+    const verdict = ciVerdict({ sha: T, runs: [run], jobsByRun: new Map([[1, jobs]]) });
+    expect(verdict.state).toBe("red");
+    expect(verdict.reason).toContain('no "unit + component + route tests" job');
+    expect(verdict.reason).toContain("required: typecheck, unit + component + route tests, production build");
+    expect(verdict.reason).toContain("found: e2e journeys (shard 1/4), production build, typecheck, unit tests (shard 1/4)");
+  });
+
+  it("still waits for a job that exists and is running", () => {
+    const jobs = [job("typecheck"), job("production build"), { name: "unit + component + route tests", status: "in_progress", conclusion: null, head_sha: T }];
+    expect(ciVerdict({ sha: T, runs: [run], jobsByRun: new Map([[1, jobs]]) }).state).toBe("pending");
+  });
+});

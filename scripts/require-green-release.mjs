@@ -95,7 +95,14 @@ export function ciVerdict({ sha, runs, jobsByRun }) {
     if (!jobs) return { state: "pending", reason: `the jobs of ${runName(r)} are not read yet` };
     for (const name of REQUIRED_JOBS) {
       const named = jobs.filter(j => j.name === name);
-      if (!named.length) return { state: "red", reason: `${runName(r)} has no "${name}" job` };
+      // A name that is absent is a mismatch between what this gate requires and what the workflow produces,
+      // not a wait: the job will never appear on a run that has already completed. Refuse at once and print
+      // both lists, because the fix is a rename on one side or the other and nobody should have to guess
+      // which. (On 20 Dec 2026 the workflow's jobs were renamed and re-sharded repeatedly in one night.)
+      if (!named.length) {
+        const found = [...new Set(jobs.map(j => j.name))].sort().join(", ");
+        return { state: "red", reason: `${runName(r)} has no "${name}" job, and a completed run never gains one; required: ${REQUIRED_JOBS.join(", ")}; found: ${found}` };
+      }
       const open = named.find(j => j.status !== "completed");
       if (open) return { state: "pending", reason: `"${name}" in ${runName(r)} is ${open.status}` };
       const bad = named.find(j => j.conclusion !== "success" || j.head_sha !== sha);
