@@ -31786,7 +31786,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-baseline-expiries-scope.md",
       "syncedTo": "D-907",
-      "status": "done",
+      "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
