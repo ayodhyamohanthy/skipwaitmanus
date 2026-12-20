@@ -30740,6 +30740,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-844 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-702, D-030, D-057, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 3611d1020, API 4834fab27, web 6c6d5c739): D-702 fixed only the listed company door (ExploreCompany.tsx:249 now calls referrerSignInHref()); the worldwide door https://skipwait.me/companies/intel.com still serves the SSR invitation with returnTo=%2Freferrer-setup (shared/companySeoHtml.ts:45-46, pinned by shared/companySeoHtml.test.ts:90), and after hydration its employee link Verify your work email to give referrals points to /sign-in?intent=referrer&returnTo=%2Fcompanies%2Fintel.com (client/src/pages/ExploreDiscoveredCompany.tsx:97, no referrer-aware state), while the same hydrated read of /explore/openai gives returnTo=%2Freferrer-setup; client/src/pages/explore/CompanySeoLoading.tsx:77 (Suspense fallback for every route, client/src/App.tsx:187, both company doors) passes referrerSignInHref(company.canonicalPath) (/explore/<slug> or /companies/<domain>); GoalSignIn.tsx:128,143,173 assigns that safe returnTo after the work-email code while the default is /referrer-setup, so the verified employee lands back on the public seeker page with no queue or setup next step; client/src/pages/companySeoWorld.test.tsx:92 pins the wrong href referrerSignInHref(\"/companies/acme.com\"). Fix: in ExploreDiscoveredCompany.tsx:97 call referrerSignInHref() (default /referrer-setup); in CompanySeoLoading.tsx:77 call referrerSignInHref() instead of referrerSignInHref(company.canonicalPath); red-first companySeoWorld.test.tsx update to referrerSignInHref() and new companySeoLoading.test.tsx for a directory canonical path /explore/example-works and worldwide path /companies/acme.com both asserting /sign-in?intent=referrer&returnTo=%2Freferrer-setup; keep the SSR invitation, work-email-only rule (D-030) and every other link unchanged. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; lazy-route loading geometry untouched. Packet docs/plans/REFER-worldwide-verify-return.md."
+    },
+    {
+      "id": "PICKER-lock-self-heal",
+      "title": "A killed session's malformed run lock must not lock its clone until a person deletes the file: age it from its own mtime past the takeover bound",
+      "row": "D-212",
+      "packet": "docs/plans/PICKER-lock-self-heal.md",
+      "tier": 2,
+      "syncedTo": "D-845",
+      "lane": "picker-single-flight",
+      "branch": "agent/queue/picker-lock-self-heal",
+      "status": "done",
+      "dependsOn": [],
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskRunQueue.test.ts",
+        "scripts/nextTaskCommonDirLock.test.ts",
+        "docs/plans/PICKER-lock-self-heal.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-845: a malformed or unreadable run-lock record stays a live holder only while it is fresh; past RUN_LOCK_TAKEOVER_MS from the file's own mtime it is a killed session's partial write and is taken over. A live pid with a missing, unparseable or future-dated startedAt is aged from the file's mtime, so clock skew cannot pin a clone either. Reverses PICKER-common-dir-lock step 4 (#1764), which refused at any age, under the no-waits rule (D-470 (3)(c), D-515)."
     }
   ]
 }

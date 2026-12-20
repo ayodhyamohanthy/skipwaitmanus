@@ -151,8 +151,10 @@ function commonDirOf() {
 /**
  * Cutover: an older picker in a linked worktree holds `<common>/worktrees/<name>/next-task-run.lock`. Read from
  * Git's own worktree metadata, never from working folders. A live owner is waited on (or taken over if hung > 15m);
- * a dead integer pid is ignored; a malformed or unreadable record is no evidence of a dead owner, so it always refuses
- * immediately (fail closed, packet step 6) and the WAIT names the file for a person to check. Never changed or removed here.
+ * a dead integer pid is ignored; a fresh malformed or unreadable record is no evidence of a dead owner, so it refuses
+ * immediately (fail closed, packet step 6) and the WAIT names the file for a person to check. A malformed record older
+ * than RUN_LOCK_TAKEOVER_MS is a killed session's partial write (PICKER-lock-self-heal) and is ignored, so no clone
+ * stays locked until a person deletes a file. Never changed or removed here.
  */
 export function legacyRunLockHolder(commonDir, nowMs = Date.now()) {
   let names;
@@ -172,11 +174,18 @@ export function legacyRunLockHolder(commonDir, nowMs = Date.now()) {
     const pid = Number(body?.pid);
     if (Number.isInteger(pid) && pid > 0) {
       if (!pidAlive(pid)) continue;
-      const startedMs = Date.parse(String(body?.startedAt ?? ""));
-      if (Number.isFinite(startedMs) && nowMs - startedMs > RUN_LOCK_HUNG_MS) continue;
-      return { file, pid, startedAt: typeof body?.startedAt === "string" ? body.startedAt : null };
+      // PICKER-lock-self-heal: a live pid with no usable stamp is aged from the file's mtime.
+      const startedMs = lockStartedMs(file, body?.startedAt, nowMs);
+      if (nowMs - startedMs > RUN_LOCK_HUNG_MS) continue;
+      return { file, pid, startedAt: new Date(startedMs).toISOString() };
     }
-    return { file, pid: null, startedAt: null, unreadable: true };
+    // PICKER-lock-self-heal: a malformed record is evidence of a live owner only while it is fresh. Past
+    // RUN_LOCK_TAKEOVER_MS from its own mtime it is a killed session's partial write, so it is taken over instead
+    // of locking every session in the clone until a person deletes the file.
+    let mtimeMs = null;
+    try { mtimeMs = statSync(file).mtimeMs; } catch { continue; }
+    if (nowMs - mtimeMs > RUN_LOCK_TAKEOVER_MS) continue;
+    return { file, pid: null, startedAt: new Date(mtimeMs).toISOString(), unreadable: true };
   }
   return null;
 }
@@ -187,6 +196,17 @@ const queueDirOf = commonDir => path.join(commonDir, RUN_QUEUE_DIR_NAME);
 const pidAlive = pid => {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try { process.kill(pid, 0); return true; } catch (error) { return error?.code === "EPERM"; }
+};
+
+/**
+ * PICKER-lock-self-heal: when a lock began. Its recorded startedAt when that is a usable timestamp that is not in
+ * the future, and the lock file's own mtime otherwise, so a missing, unparseable or clock-skewed stamp can never
+ * hold a clone past the hung threshold.
+ */
+const lockStartedMs = (file, startedAt, nowMs) => {
+  const recorded = typeof startedAt === "number" ? startedAt : Date.parse(String(startedAt ?? ""));
+  if (Number.isFinite(recorded) && recorded <= nowMs) return recorded;
+  try { return statSync(file).mtimeMs; } catch { return nowMs; }
 };
 
 /**
@@ -210,8 +230,10 @@ export function acquireRunLock(file, nowMs = Date.now(), ownerPid = process.pid)
       return nowMs - mtimeMs > RUN_LOCK_TAKEOVER_MS ? null : { pid: null, startedAt: new Date(mtimeMs).toISOString() };
     }
     if (pidAlive(held.pid)) {
-      if (Number.isFinite(held.startedAt) && nowMs - held.startedAt > RUN_LOCK_HUNG_MS) return null;
-      return { pid: held.pid, startedAt: Number.isFinite(held.startedAt) ? new Date(held.startedAt).toISOString() : null };
+      // PICKER-lock-self-heal: a live pid with no usable stamp is aged from the file's mtime, never trusted forever.
+      const startedMs = lockStartedMs(file, held.startedAt, nowMs);
+      if (nowMs - startedMs > RUN_LOCK_HUNG_MS) return null;
+      return { pid: held.pid, startedAt: new Date(startedMs).toISOString() };
     }
     return null;
   };
@@ -1632,7 +1654,7 @@ async function main() {
     const turn = waitForRunTurn(commonDir);
     if (!turn.acquired) {
       if (turn.unreadableLegacy) {
-        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${turn.unreadableLegacy.file} is unreadable or malformed, so it is treated as live); if no picker is running in that worktree, a person removes that file and reruns. Nothing was picked.\n`);
+        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${turn.unreadableLegacy.file} is unreadable or malformed, so it is treated as live while it is fresh); it clears itself once it is ${RUN_LOCK_TAKEOVER_MS / 60_000} minutes old, or a person removes that file and reruns. Nothing was picked.\n`);
       } else {
         console.log(turn.message);
       }
