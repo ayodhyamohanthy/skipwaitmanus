@@ -159,6 +159,21 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("saving, pausing/resuming or removing one needs the `draft` scope");
   });
 
+  it("documents the agent company-alert routes on the grant REST surface and the truthful acting sentence (D-443, D-734)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("adding, pausing and removing that person's own watched-company alerts through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/company-alerts/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/company-alerts`");
+    expect(line).toContain("`/company-alerts/<id>`");
+    expect(line).toContain("The company-alert routes cover the person's own watched-company alerts");
+    expect(line).toContain("any live grant may list the grant owner's own watched-company alerts (`GET /api/agent/v1/company-alerts`)");
+    expect(line).toContain("needs the `draft` scope");
+    expect(line).toContain("same domain validation, plan cap, duplicate and ownership rules as the person's own `/api/seeker-alerts` routes");
+    expect(line).toContain("notifies each unpaused watcher once");
+  });
+
   it("documents the agent saved-roles routes on the grant REST surface and the truthful acting sentence (D-443, D-836)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
