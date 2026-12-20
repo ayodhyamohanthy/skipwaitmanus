@@ -5,7 +5,7 @@
 | Task / tier | `REFER-email-review-rules` / Tier 2 |
 | Lane / branch | `refer-email-review-rules` / `agent/queue/refer-email-review-rules` |
 | Packet | `docs/plans/REFER-email-review-rules.md` |
-| Checked | main `2dc4e3301`, D-892 |
+| Checked | main `2dc4e3301`, D-893 |
 | Depends on | none |
 
 ## Why
@@ -133,4 +133,4 @@ identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review (D-892), 2026-12-20.
+- 20 Dec 2026: registered by CEO review (D-893), 2026-12-20.
