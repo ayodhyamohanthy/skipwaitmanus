@@ -30404,6 +30404,25 @@
       "note": "D-831 CEO review (D-515 stand-in, open bug/incident issues focus; D-633, D-642, D-703, D-751, D-753, D-409, D-591, D-434, D-085): four open bug issues are already fixed on the live canonical release but no queue row covers their verification or closure. Live 20 Dec 2026 (main 3611d1020, API 4834fab27, web 6c6d5c739): #3576, #3585, #3586, #3587 all OPEN, 0 comments; fixing PRs #3577 ab0476d60, #3608 2fe073f9d, #3620 2cdd8b182, #3659 62cb2d068 (D-753 preferLocation), #3668 b44544221 merged and all ancestors of both live SHAs. #3585/#3586/#3587 have only the bug label so the picker bug-issue flow never queues them (scripts/nextTaskCore.mjs:160-167 requires bug plus automated/ai-tester or ux-gap); #3576 merged fix makes BUG-3576 count done while the issue stays open; docs/qa/perf-jobs-cold.md records the first live readback (e6587d164) still made two /api/companies/stripe/jobs requests and says #3585 cannot close on this pass, then the D-753 fix with live readback pending and none recorded after. QA-verify-fixed-bug-issues (in-review) lists 14 other issues; QA-verify-newer-fixed-bug-issues (done) 12 others; open PR #3489 (D-642) 4 others. Task: for each of the four run the exact live check on skipwait.me / its API and the shipped tests on the live release SHA (docs/qa/fixed-bug-issues-verification-2.md method), record URL/command, measured result, live release SHA, date and fixing PR/commit in docs/qa/fixed-bug-issues-verification-3.md; close each verified-fixed issue with one evidence comment; leave any that still reproduces open with its failing check and report blocked so a fix row can be registered. No code, schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; docs-only; focused script tests and required CI."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-verify-unmarked-fixed-bug-issues.md",
+      "syncedTo": "D-884",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "QA-verify-unmarked-fixed-bug-issues",
+      "title": "Verify and close the three open bug issues already fixed on live with no closure path: #2823, #3449, #3404 (reopen a fix row for any that still reproduces)",
+      "lane": "qa-verify-unmarked-fixed-bug-issues",
+      "branch": "agent/queue/qa-verify-unmarked-fixed-bug-issues",
+      "owns": [
+        "docs/qa/fixed-bug-issues-verification-4.md",
+        "docs/plans/QA-verify-unmarked-fixed-bug-issues.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-884 CEO review (D-515 stand-in, open bug/incident issues focus; D-633, D-831, D-607, D-409, D-591, D-434, D-085): three open issues have fixes in the live canonical release (or latest green main CI) but no queue row can close them. Live 20 Dec 2026 (main 5989e243c, web cb156940c, API 1bdd8b3e): #3449 is OPEN (labels bug,automated; no live-qa-key; one owner comment; PR #3451 fa92e9c46; fresh 1280 check /jobs?page=2 settles at /jobs?location=India&page=2 with Page 2 aria-current; scheduled QA does not check page=2, so scripts/qa-file-bugs.mjs never closes it), #2823 is OPEN (labels bug,automated; no live-qa-key; 0 comments; PR #2859 45e94e29e; main CI 50606162301 on cb156940c success including e2e journeys 1/4-4/4; FIX-red-main-install-bar-outcomes row is todo but the picker counts it done via the merged PR and no row covers closing the issue) and #3404 is OPEN (no labels; 0 comments; follow-up of closed #2912; PR #3424 2822fce0f; the twelve reported company pages and the 1password control all answer 200). D-633 counted all three as covered by rows or fix PRs that have since landed; QA-verify-fixed-bug-issues (in-review) lists 14 other issues and QA-verify-orphaned-fixed-bug-issues (D-831) covered four others. Task: for each run the exact live/main-CI check on the live release SHA, record URL/command, measured result, SHA, date and fixing PR/commit in docs/qa/fixed-bug-issues-verification-4.md, close each verified-fixed issue with one evidence comment, leave any that still reproduces open with its failing check and report blocked; no issue closed on code reading alone. No code, schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; docs-only; focused script tests and required CI."
+    },
+    {
       "id": "ASK-presence-no-referrer",
       "title": "The ask drawer and /ask at a company with no verified referrers say only \"Only verified <Company> employees can see it\" and never \"goes to <Company> employees as they join\"",
       "row": "ROADMAP",
@@ -31347,6 +31366,55 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-879 CEO review (D-515 stand-in, referrer journey focus; D-089, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 583ae51dd): client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:107 renders Ref-<GoalNum>{1000 + item.id}</GoalNum> (Ref-1031 for request 31) while server/privateReferralRoutes.ts:1630 loadInbox adds publicRef: publicAskRef(id) to every inbox row and server/askRef.ts:5,17 publicAskRef returns the HMAC R-XXXXX ref instead of the sequential database id, which leaks volume and ordering; the queue detail pane shows it (client/src/pages/MyCompanyInbox.tsx:58,485 refId={preview?.publicRef ?? item.publicRef}); the approved comp uses R-8F3K2 (design/goal-ui/pick/referral-queue.html); docs/KIT_V4_AUDIT.md:224 flagged the Ref-#### suffix. Cause: client/src/components/referrer-home/referrerData.ts:29-48 inboxRowSchema has no publicRef field, so Zod strips the server ref, and client/src/pages/referrerHomeGoal.test.tsx:172,399,405,407-408,422,426-427 pins Ref-1031 for id 31. Fix: add optional publicRef to inboxRowSchema; render item.publicRef in the goal-referrer-row-ref span and omit the ref when absent (never 1000 + item.id); keep the ref first and visible at 390; red-first tests in client/src/pages/referrerHomeGoal.test.tsx. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "EXPLORE-company-jobs-more",
+      "title": "A company page lists 50 of its 725 jobs with no link to the rest, while /jobs?company=<slug> has all 725; /api/companies/<slug>/jobs pages 50 at a time with a nextCursor and no total that llms.txt never names",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-company-jobs-more.md",
+      "tier": 2,
+      "lane": "explore-company-jobs-more",
+      "branch": "agent/queue/explore-company-jobs-more",
+      "status": "todo",
+      "syncedTo": "D-872",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/companySeoHtml.ts",
+        "shared/companySeoHtml.test.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/jobCatalogRoutes.test.ts",
+        "shared/jobCatalog.ts",
+        "shared/jobCatalog.test.ts",
+        "client/public/llms.txt",
+        "docs/plans/EXPLORE-company-jobs-more.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-872 CEO review (agent read and company-page completeness; D-443, D-503, D-360 (4)/D-363, D-612, D-174, D-753, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 80fbe5d9b, web cb156940c, API 1bdd8b3e7): GET https://skipwait.me/explore/stripe states \"Showing 50 of 725 jobs from these checked sources.\" and the only skipwait.me links on the page are /, /explore, /explore/stripe and /explore/stripe?open=1 - no /jobs link, no <link rel=\"next\"> - while the complete list already exists at /jobs?company=stripe (\"725 jobs match this search.\" with /jobs?company=stripe&page=2, &page=3, &page=15); /explore/openai shows \"Showing 50 of 904 jobs\" with the same four links; the truncation sentence \"This list is partial. More jobs may be listed on the careers sources below.\" sends the reader off-site. The JSON read GET /api/companies/stripe/jobs answers 50 jobs with nextCursor \"50\" and keys jobs,nextCursor,facets,source,syncedAt,completeness (no total), needing 15 pages for 725 (openai 19 pages/904, coinbase 5 pages/221). client/public/llms.txt:51-52 documents that endpoint only as accepting location=<place> and never names cursor, the 50-job page size, nextCursor or a total - the word \"cursor\" appears 0 times in the file - while the neighbouring /api/search and /api/jobs/results sentences do describe their paging. Code on main 80fbe5d9b: shared/companySeoHtml.ts:57-77 (jobsMarkup; count line :66; truncation sentence :75); server/companySeoSources.ts:24,169-176 (COMPANY_SEO_JOB_LIMIT = 50, jobs.slice(0, COMPANY_SEO_JOB_LIMIT) with total and truncated); shared/companySeo.ts:151-154 (document carries jobs max 50, total, truncated); server/jobCatalogRoutes.ts:104-190 (cursor read :132, page :164, nextCursor :165, no total in the body); shared/jobCatalog.ts:13,97-107 (JOB_CATALOG_PAGE_SIZE = 50, strict response with no total); client/src/pages/explore/CompanyJobs.tsx:196 (the client's Load more jobs). Fix: in shared/companySeoHtml.ts render one link beside the count line for a ready, truncated document - \"See all <total> jobs at <Name>\" to /jobs?company=<slug> for a directory identity, and none for a worldwide identity (no catalog company) - keeping the 50 rows, the source anchors, the \"This list is partial.\" sentence and every untruncated page unchanged; in client/public/llms.txt state the company-jobs contract (50 jobs a page, nextCursor null on the last page, and total when cursor is sent, total being the matching jobs for those filters) beside the /jobs?company=<slug> complete-list sentence; in server/jobCatalogRoutes.ts and shared/jobCatalog.ts add that opt-in total only when cursor is sent, so a plain call keeps today's six keys and older strict clients keep parsing (the D-748/D-788 opt-in rule), with JOB_CATALOG_PAGE_SIZE still 50; red-first tests in shared/companySeoHtml.test.ts, server/jobCatalogRoutes.test.ts and shared/jobCatalog.test.ts; live readback (/explore/stripe shows \"See all 725 jobs at Stripe\" linking /jobs?company=stripe, GET /api/companies/stripe/jobs?cursor=0 answers total 725) before done. Shares shared/companySeoHtml.ts, shared/companySeoHtml.test.ts, server/jobCatalogRoutes.ts, server/jobCatalogRoutes.test.ts, shared/jobCatalog.ts, shared/jobCatalog.test.ts and client/public/llms.txt with the open company-page, jobs and agent rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, ranking-order or page-size change. Packet docs/plans/EXPLORE-company-jobs-more.md."
+    },
+    {
+      "id": "AGENT-ACT-landed-journey",
+      "title": "An agent acting for a seeker cannot send the landed thank-you, share it on the referrer's private wall or answer pay-it-forward: the landed-journey route is session-only and the agent API has no landed-journey route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-landed-journey.md",
+      "tier": 2,
+      "lane": "agent-act-landed-journey",
+      "branch": "agent/queue/agent-act-landed-journey",
+      "status": "todo",
+      "syncedTo": "D-885",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentLandedJourney.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-landed-journey.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-885 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API 47fb0d200, web cb156940c): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; POST /api/landed/journey with {} answers 401 Sign in to send your thank-you; POST /api/agent/v1/landed/journey answers 404 Not found; GET /landed answers 200. On main 8a883cd0e: shared/landedJourney.ts:7 PAY_FORWARD_CHOICES = [yes, later], :11 THANK_YOU_MAX_LENGTH = 600, :18-27 landedJourneyRequestSchema (strict { referralRequestId, message?, shareOnWall?, payForward? } with at least one of message/shareOnWall/payForward), :31-38 landedJourneyStateSchema ({ referralRequestId, thankYouMessage, shareOnWall, payForward, delivered }); server/privateReferralRoutes.ts:1962 POST /api/landed/journey (session-only deps.resolveIdentity, :1972 503 when the dep is absent, :1973 calls deps.recordLandedJourney); server/db.ts:5622 recordLandedJourney (owner-only ask.jobSeekerId === userId, hired-only ask.status === closed with a referrer, create-if-absent row, message trimmed to 600, one delivery claim in a transaction that also writes the conversation message, delivered false when the note is saved but not delivered); client/src/pages/goal/seeker-small/GoalLanded.tsx:33,40,48 (the /landed page send-thanks and pay-forward mutations), client/src/components/landed/landedModel.ts:40-44 (sendLandedJourney posts /api/landed/journey), client/src/App.tsx:247 the /landed route; server/seekerAgentRoutes.ts has /requests/:requestId/outcomes (:936, :969) and /requests/:requestId/conversation (:711, :769) but no landed-journey route; server/seekerAgentDeps.ts:236 createSeekerAgentSourceDeps does not carry recordLandedJourney; shared/seekerAgents.ts:437-508 AGENT_ERROR has no landed-journey scope message; client/public/llms.txt:51,66 lists the grant surface and never names the landed thank-you. Fix per packet docs/plans/AGENT-ACT-landed-journey.md: add POST /api/agent/v1/requests/:requestId/landed-journey on the same recordLandedJourney store, needing the existing send scope, taking the same strict landedJourneyRequestSchema body, following the same ownership (the grant owner's own request), hired-only (closed with a referrer), 600-character message, shareOnWall, payForward and deliver-once rules, returning landedJourneyStateSchema; wire recordLandedJourney through createSeekerAgentSourceDeps; document the route in client/public/llms.txt beside the outcomes and conversation sentences; red-first route tests (401 unknown key, 403 without send, 400 invalid body, 404 another user's request, 409 not hired, 200 state, replay delivers once, no second conversation message). No schema, migration, new scope, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person's /landed route and the referrer's private wall stay as they are. Shares server/seekerAgentRoutes.ts, server/seekerAgentDeps.ts, shared/seekerAgents.ts, client/public/llms.txt and scripts/llmsTxt.test.ts with the open agent rows; whoever lands second merges current main and keeps both changes. Packet docs/plans/AGENT-ACT-landed-journey.md."
     }
   ]
 }
