@@ -14,6 +14,10 @@ import { preferredLocationSchema } from "./jobLocation";
 
 /** The route's length cap: longer input is refused, never truncated. */
 export const SEARCH_QUERY_MAX = 200;
+/** Employment type (JOBS-filters-more, D-501): only the type the posting itself states; unstated or unknown never matches. */
+export const JOBS_RESULTS_EMPLOYMENT_TYPES = ["full_time", "part_time", "contract", "temporary", "internship"] as const;
+export const jobsResultsEmploymentTypeSchema = z.enum(JOBS_RESULTS_EMPLOYMENT_TYPES);
+export type JobsResultsEmploymentType = z.infer<typeof jobsResultsEmploymentTypeSchema>;
 /** At most this many companies in one answer (the typeahead's own limit). */
 export const SEARCH_COMPANY_LIMIT = 10;
 /** At most this many catalog jobs in one answer. */
@@ -115,6 +119,8 @@ export const searchResponseSchema = z
     locationResult: searchLocationResultSchema.optional(),
     /** D-783: the words actually searched when a job-search word ("jobs", "roles") was stripped from a role query; absent when no split. */
     splitQuery: z.string().trim().min(1).max(SEARCH_QUERY_MAX).optional(),
+    /** D-812: the employment-type filter a bare employment-type phrase ("full-time", "contract jobs") set; absent when no split. */
+    splitEmploymentType: jobsResultsEmploymentTypeSchema.optional(),
     /** D-795: true when the query was job-search words plus a place ("jobs in Bengaluru") and answered that place's jobs with no title words; absent when none. */
     splitPlaceOnly: z.literal(true).optional(),
     /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */

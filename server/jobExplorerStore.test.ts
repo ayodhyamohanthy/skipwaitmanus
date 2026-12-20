@@ -1688,7 +1688,7 @@ describe("SEARCH-jobs-in-place-query (D-795): a place-only job query reads that 
 });
 
 describe("SEARCH-employment-type-query (D-789): employment-type words are never a trailing place", () => {
-  it.each(["part time", "full time", "engineer part", "engineer day", "software engineer full time", "engineer part time"])(
+  it.each(["engineer part", "engineer day", "software engineer full time", "engineer part time"])(
     "D-789: q=%j searches the typed words with no split and no company lookup", async q => {
       const test = fixture({ total: 209 });
       const result = await test.store.results(query({ q }));
@@ -1701,28 +1701,32 @@ describe("SEARCH-employment-type-query (D-789): employment-type words are never 
     });
 
   it("D-789: part time answers the same total as its hyphenated form", async () => {
-    const spaced = fixture({ total: 209 });
-    const hyphen = fixture({ total: 209 });
+    const spaced = fixture({ total: 232, filtered: ["employmentTypes"] });
+    const hyphen = fixture({ total: 232, filtered: ["employmentTypes"] });
     const spacedResult = await spaced.store.results(query({ q: "part time" }));
     const hyphenResult = await hyphen.store.results(query({ q: "part-time" }));
     expect(spacedResult.total).toBe(hyphenResult.total);
+    expect(spacedResult.splitEmploymentType).toBe("part_time");
+    expect(hyphenResult.splitEmploymentType).toBe("part_time");
     expect(spacedResult.splitQuery).toBeUndefined();
     expect(spacedResult.splitLocation).toBeUndefined();
   });
 
   it("D-789: part time in india still splits the place India", async () => {
-    const test = fixture({ total: 10, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    const test = fixture({ total: 10, filtered: ["employmentTypes"], vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
     test.execute.mockResolvedValueOnce([[], []]);
     const result = await test.store.results(query({ q: "part time in india" }));
-    expect(result.splitQuery).toBe("part time");
+    expect(result.splitEmploymentType).toBe("part_time");
+    expect(result.splitQuery).toBeUndefined();
     expect(result.splitLocation).toBe("india");
   });
 
   it("D-789: part time remote still splits Remote", async () => {
-    const test = fixture({ total: 10, vocabulary: [{ locations: '["Remote"]', workMode: "remote" }] });
+    const test = fixture({ total: 10, filtered: ["employmentTypes"], vocabulary: [{ locations: '["Remote"]', workMode: "remote" }] });
     test.execute.mockResolvedValueOnce([[], []]);
     const result = await test.store.results(query({ q: "part time remote" }));
-    expect(result.splitQuery).toBe("part time");
+    expect(result.splitEmploymentType).toBe("part_time");
+    expect(result.splitQuery).toBeUndefined();
     expect(result.splitLocation).toBe("remote");
   });
 });
@@ -1740,7 +1744,7 @@ describe("SEARCH-employment-type-jobs-query (D-812): bare employment-type phrase
     ["internship", "internship", 235],
     ["internships", "internship", 235],
   ] as const)("D-812: q=%j sets employmentType=%s with no title words and splitEmploymentType", async (q, type, total) => {
-    const test = fixture({ total });
+    const test = fixture({ total, filtered: ["employmentTypes"] });
     const result = await test.store.results(query({ q }));
     expect(result.total).toBe(total);
     expect(result.splitEmploymentType).toBe(type);
@@ -1752,13 +1756,19 @@ describe("SEARCH-employment-type-jobs-query (D-812): bare employment-type phrase
     expect(page.sql).not.toContain("j.title LIKE");
   });
 
+  it("D-812: contract alone sets employmentType=contract with no splitQuery", async () => {
+    const test = fixture({ total: 583, filtered: ["employmentTypes"] });
+    const result = await test.store.results(query({ q: "contract" }));
+    expect(result.splitEmploymentType).toBe("contract");
+    expect(result.splitQuery).toBeUndefined();
+  });
+
   it.each([
-    ["contract", "contract", 583],
     ["contract jobs", "contract", 583],
     ["contract roles", "contract", 583],
     ["internship jobs", "internship", 235],
   ] as const)("D-812: q=%j strips the job word and sets employmentType=%s", async (q, type, total) => {
-    const test = fixture({ total });
+    const test = fixture({ total, filtered: ["employmentTypes"] });
     test.execute.mockResolvedValueOnce([[], []]);
     const result = await test.store.results(query({ q }));
     expect(result.splitEmploymentType).toBe(type);
@@ -1770,14 +1780,14 @@ describe("SEARCH-employment-type-jobs-query (D-812): bare employment-type phrase
   });
 
   it("D-812: temporary work sets temporary with no splitQuery", async () => {
-    const test = fixture({ total: 40 });
+    const test = fixture({ total: 40, filtered: ["employmentTypes"] });
     const result = await test.store.results(query({ q: "temporary work" }));
     expect(result.splitEmploymentType).toBe("temporary");
     expect(result.splitQuery).toBeUndefined();
   });
 
   it("D-812: full time jobs in india sets employmentType full_time and location india with no title words", async () => {
-    const test = fixture({ total: 209, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    const test = fixture({ total: 209, filtered: ["employmentTypes"], vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
     test.execute.mockResolvedValueOnce([[], []]);
     test.execute.mockResolvedValueOnce([[], []]);
     const result = await test.store.results(query({ q: "full time jobs in india" }));

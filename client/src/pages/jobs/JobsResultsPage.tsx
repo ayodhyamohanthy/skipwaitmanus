@@ -86,12 +86,14 @@ export default function JobsResultsPage() {
   const splitWorkMode = first?.splitWorkMode;
   const splitLocation = first?.splitLocation;
   const splitPlaceOnly = first?.splitPlaceOnly === true;
+  const splitEmploymentType = first?.splitEmploymentType;
   // D-772/D-770: a leading "remote" is the Work mode filter; an inline place is the Location filter;
   // the box shows the split words and the address carries ?q=data+analyst&workMode=remote or ?q=Engineer&location=Bengaluru.
   // D-777: a bare remote-job phrase comes back with splitWorkMode only; clear the words and apply Remote.
   // D-798: "remote in india" comes back with splitWorkMode and splitLocation but no splitQuery; clear the words.
   const nextQuery = splitQuery ?? (splitWorkMode === "remote" ? "" : undefined);
   useEffect(() => {
+    if (splitEmploymentType) return;
     if (nextQuery === undefined || (!splitLocation && splitWorkMode !== "remote")) return;
     const nextWorkMode = splitLocation ? (splitWorkMode === "remote" ? "remote" as const : nav.filters.workMode) : "remote" as const;
     const nextLocation = splitLocation ?? undefined;
@@ -99,7 +101,7 @@ export default function JobsResultsPage() {
     if (splitLocation) locationTouched.current = true;
     try { nav.filter({ ...nav.filters, q: nextQuery, workMode: nextWorkMode, location: nextLocation }, true, 1); }
     catch { /* the split answer still shows the jobs */ }
-  }, [nextQuery, splitWorkMode, splitLocation, nav]);
+  }, [nextQuery, splitWorkMode, splitLocation, splitEmploymentType, nav]);
   // D-783: the server stripped a job-search word ("engineer jobs", "data analyst roles") and answered the
   // kept words. Mirror them into the box and URL once, keeping the page and every other filter, so the
   // alert, paging and filters use the words actually searched.
@@ -119,6 +121,18 @@ export default function JobsResultsPage() {
     try { nav.filter({ ...nav.filters, q: "", location: splitLocation }, true, 1); }
     catch { /* the split answer still shows the jobs */ }
   }, [splitPlaceOnly, splitWorkMode, splitLocation, nav]);
+  // D-812: a bare employment-type phrase ("full-time", "contract jobs") is the Employment type filter;
+  // clear the words and apply the filter once, keeping a split place or work mode the server returned.
+  useEffect(() => {
+    if (!splitEmploymentType) return;
+    const nextWorkMode = splitWorkMode === "remote" ? "remote" as const : nav.filters.workMode;
+    const nextLocation = splitLocation ?? nav.filters.location;
+    if (nav.filters.q === "" && nav.filters.employmentType === splitEmploymentType
+      && nav.filters.workMode === nextWorkMode && nav.filters.location === nextLocation) return;
+    if (splitLocation) locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, q: "", employmentType: splitEmploymentType, workMode: nextWorkMode, location: nextLocation }, true, 1); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [splitEmploymentType, splitWorkMode, splitLocation, nav]);
   // D-755/D-452 (8): the list's newest catalog source fetch time; nothing when the API gives no time.
   const updatedLabel = first?.updatedAt ? searchListUpdatedLabel(first.updatedAt) : null;
   const pagination = first ? jobsResultsPagination(nav.page, first.total) : null;

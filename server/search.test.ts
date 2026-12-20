@@ -2523,23 +2523,28 @@ describe("SEARCH-employment-type-query (D-789): part time and full time are not 
   const fullTimeJob = job({ id: 602, title: "Full Time Nurse Practitioner", locations: ["Remote"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
 
   it.each([
-    ["part time", "part time", partTimeJob],
-    ["full time", "full time", fullTimeJob],
-  ] as const)("D-789: q=%j searches the typed words with no location split or locationResult.query", async (typed, words, hit) => {
-    const reads = vi.fn(async () => [hit]);
+    ["part time", "part_time", partTimeJob],
+    ["full time", "full_time", fullTimeJob],
+  ] as const)("D-789/D-812: q=%j sets the %s filter with no location split or locationResult.query", async (typed, employmentType, hit) => {
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], _workMode?: string, filter?: string) => filter ? [hit] : []);
     const result = await runUniversalSearch(typed, deps({ searchJobs: reads }), undefined, undefined, true);
-    expect(reads).toHaveBeenCalledWith(words, SEARCH_JOB_LIMIT * 5);
+    expect(reads.mock.calls[0]?.[0]).toBe("");
+    expect(reads.mock.calls[0]?.[5]).toBe(employmentType);
+    expect(result.splitEmploymentType).toBe(employmentType);
     expect(result.jobs.map(row => row.id)).toEqual([hit.id]);
     expect(result).not.toHaveProperty("locationResult");
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 
-  it("D-789: part time in India still splits the place India", async () => {
+  it("D-789/D-812: part time in India splits the place India and sets the part_time filter", async () => {
     const indiaJob = job({ id: 603, title: "Part Time - Advanced Practice Provider", locations: ["India"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
-    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? [indiaJob] : []);
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], _workMode?: string, employmentType?: string) => employmentType ? [indiaJob] : []);
     const result = await runUniversalSearch("part time in India", deps({ searchJobs: reads }), undefined, undefined, true);
-    expect(reads).toHaveBeenCalledWith("part time", SEARCH_JOB_LIMIT * 5, "India");
-    expect(result).toHaveProperty("locationResult", { location: "India", state: "matched", query: "part time" });
+    expect(reads.mock.calls[0]?.[0]).toBe("");
+    expect(reads.mock.calls[0]?.[2]).toBe("India");
+    expect(reads.mock.calls[0]?.[5]).toBe("part_time");
+    expect(result.splitEmploymentType).toBe("part_time");
+    expect(result).toHaveProperty("locationResult", { location: "India", state: "matched" });
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 });
