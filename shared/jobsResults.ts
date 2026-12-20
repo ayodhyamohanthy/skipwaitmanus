@@ -382,6 +382,10 @@ export function placeOnlyJobQuery(query: string, place: string | null | undefine
     const word = tokens[index]!;
     if (JOB_SEARCH_QUERY_WORDS.has(word)) { jobWords += 1; index += 1; continue; }
     if (word === "in") { index += 1; continue; }
+    if (word === "the" && !placeMatched && placeTokens.every((placeWord, offset) => tokens[index + 1 + offset] === placeWord)) {
+      index += 1;
+      continue;
+    }
     kept.push(word);
     index += 1;
   }
