@@ -1,0 +1,125 @@
+{
+  "kind": "synthetic-refer-door-entries-fixture",
+  "generatedAt": "2026-12-20T21:36:40.748Z",
+  "captures": [
+    {
+      "scenario": "company-invitation",
+      "width": 1280,
+      "path": "/explore/google",
+      "linkHref": "/refer",
+      "before": {
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280
+      },
+      "after": {
+        "path": "/refer",
+        "policyQuestion": true,
+        "commitHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/auth/device-auto-prompt/availability",
+        "GET /api/companies/google/outcomes",
+        "GET /api/companies/google/reply-signal",
+        "GET /api/careers-site"
+      ],
+      "pageErrors": [],
+      "screenshots": [
+        "company-invitation-1280-before.png",
+        "company-invitation-1280-after.png"
+      ]
+    },
+    {
+      "scenario": "shell-give-referral",
+      "width": 1280,
+      "path": "/explore",
+      "linkHref": "/refer",
+      "before": {
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280
+      },
+      "after": {
+        "path": "/refer",
+        "policyQuestion": true,
+        "commitHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/auth/device-auto-prompt/availability"
+      ],
+      "pageErrors": [],
+      "screenshots": [
+        "shell-give-referral-1280-before.png",
+        "shell-give-referral-1280-after.png"
+      ]
+    },
+    {
+      "scenario": "company-invitation",
+      "width": 390,
+      "path": "/explore/google",
+      "linkHref": "/refer",
+      "before": {
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390
+      },
+      "after": {
+        "path": "/refer",
+        "policyQuestion": true,
+        "commitHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/auth/device-auto-prompt/availability",
+        "GET /api/companies/google/outcomes",
+        "GET /api/companies/google/reply-signal",
+        "GET /api/careers-site"
+      ],
+      "pageErrors": [],
+      "screenshots": [
+        "company-invitation-390-before.png",
+        "company-invitation-390-after.png"
+      ]
+    },
+    {
+      "scenario": "shell-give-referral",
+      "width": 390,
+      "path": "/explore",
+      "linkHref": "/refer",
+      "before": {
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390
+      },
+      "after": {
+        "path": "/refer",
+        "policyQuestion": true,
+        "commitHref": "/sign-in?intent=referrer&returnTo=%2Freferrer-setup",
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390
+      },
+      "unmocked": [],
+      "optionalNotFound": [
+        "GET /api/auth/device-auto-prompt/availability",
+        "GET /api/auth/device-auto-prompt/availability"
+      ],
+      "pageErrors": [],
+      "screenshots": [
+        "shell-give-referral-390-before.png",
+        "shell-give-referral-390-after.png"
+      ]
+    }
+  ]
+}

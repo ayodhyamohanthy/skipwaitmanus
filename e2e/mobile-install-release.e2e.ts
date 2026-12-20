@@ -27,8 +27,8 @@ test.use({ serviceWorkers: "block", trace: "off" });
 
 test.beforeAll(async ({ request }) => {
   // The released source itself: the switch reads true on disk, exactly once.
-  const source = readFileSync(join(root, "client/src/components/install/InstallPrompt.tsx"), "utf8");
-  expect(source.split(RELEASED).length - 1, `Released switch in InstallPrompt.tsx: ${RELEASED}`).toBe(1);
+  const source = readFileSync(join(root, "client/src/components/install/installFlags.ts"), "utf8");
+  expect(source.split(RELEASED).length - 1, `Released switch in installFlags.ts: ${RELEASED}`).toBe(1);
   const seed = z.object({ accounts: z.record(z.string(), z.string()) }).parse(JSON.parse(readFileSync(join(root, "e2e/.auth/seed.json"), "utf8")));
   const cookie = seed.accounts["qa.admin@example.com"];
   if (!cookie) throw new Error("Seeded administrator session is required");
