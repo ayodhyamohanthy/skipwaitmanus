@@ -8,33 +8,17 @@ on:
   # stayed on 4834fab2 through three merges. This trigger starts the run at the moment its commit
   # is actually green, so the run resolves to its own commit and ships it.
   #
-  # The push trigger stays for one cycle while the new path is proven; the concurrency group
-  # collapses a duplicate. Remove it once a deploy has moved production on the workflow_run path.
+  # The push trigger was removed on 20 Dec 2026, once the workflow_run path was seen firing. A push
+  # deploy always started before its own commit's CI had finished, resolved backwards to a commit
+  # already live and shipped nothing; each extra run also queued behind a saturated runner pool, so a
+  # waiting deploy was cancelled by the next run entering the group. What the push path filters did
+  # (deploy only for a runtime change) is still enforced inside the workflow by
+  # scripts/classify-api-changes.sh against the last deployed commit, so a docs-only merge still
+  # resolves to classification=skip and touches nothing.
   workflow_run:
     workflows: ["CI"]
     types: [completed]
     branches: [main]
-  push:
-    branches: [main]
-    paths:
-      - "server/**"
-      - "shared/**"
-      - "drizzle/**"
-      - "scripts/apply-deploy-migrations.sh"
-      - "scripts/lint-deploy-migrations.sh"
-      - "src/worker.ts"
-      - "Dockerfile"
-      - ".dockerignore"
-      - "wrangler.jsonc"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "patches/**"
-      - "tsconfig.json"
-      - "vite.config.ts"
-      - ".github/workflows/deploy-api.yml"
-      - "scripts/classify-api-changes.sh"
-      - "scripts/verify-cloudflare-container-release.sh"
-      - "scripts/assert-api-workflow-selection.sh"
   workflow_dispatch:
     inputs:
       reset_reviewer_passwords:
