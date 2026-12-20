@@ -104,7 +104,7 @@ function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
                   <span className="min-w-0 flex-1">
                     <RequestTitle item={item} />
                     <span data-testid="goal-referrer-row-meta" className="block text-pretty text-g-meta text-g-ink-3">
-                      <span data-testid="goal-referrer-row-ref">Ref-<GoalNum>{1000 + item.id}</GoalNum></span>{" · "}
+                      {item.publicRef ? <><span data-testid="goal-referrer-row-ref">{item.publicRef}</span>{" · "}</> : null}
                       {displayJobFunction(item.jobFunction) ?? companyName}
                       {requestComplete ? <>{" "}<span className="whitespace-nowrap">· Request complete</span></> : null}
                       {item.differentField === true ? <>{" "}<span className="whitespace-nowrap">· Different field</span></> : null}
