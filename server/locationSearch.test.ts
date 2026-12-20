@@ -283,6 +283,25 @@ describe("worldwide location lookup", () => {
   });
 });
 
+describe("SEARCH-place-postal-qualifier (D-850): a comma-qualified place splits through the shared qualifier rewriting", () => {
+  it.each([
+    ["engineer in San Francisco, CA", { query: "engineer", location: "san francisco ca" }],
+    ["engineer in London, UK", { query: "engineer", location: "london uk" }],
+    ["engineer in New York, NY", { query: "engineer", location: "new york ny" }],
+    ["engineer in Austin, TX", { query: "engineer", location: "austin tx" }],
+    ["engineer in Toronto, ON", { query: "engineer", location: "toronto on" }],
+    ["engineer in Sydney, NSW", { query: "engineer", location: "sydney nsw" }],
+    ["engineer in Bengaluru, Karnataka", { query: "engineer", location: "bengaluru karnataka" }],
+  ] as const)("splits %j into the place the typeahead resolves", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it("keeps a comma-qualified tail that resolves to no place unsplit", async () => {
+    expect(await splitTrailingLocation("engineer in San Francisco, ZZ", index)).toBeNull();
+    expect(await splitTrailingLocation("engineer in Nowhere, CA", index)).toBeNull();
+  });
+});
+
 describe("SEARCH-leading-place-query (D-815): a leading place plus role words splits into the Location filter", () => {
   it.each([
     ["london engineer", { query: "engineer", location: "london" }],
