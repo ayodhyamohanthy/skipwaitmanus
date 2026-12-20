@@ -861,6 +861,31 @@ describe("Explore resolved-company reach actions", () => {
   });
 });
 
+// SEARCH-company-role-typos (D-835): a misspelled company name beside role words answers the company's
+// jobs with the honest correction line, and "Search instead" re-asks the typed words exactly.
+describe("SEARCH-company-role-typos (D-835): a corrected mixed query on /explore", () => {
+  const exploreFetch = (searchAnswer: SearchResponse) => {
+    const fetchMock = vi.fn(async (input: string) => {
+      const path = String(input);
+      if (path.startsWith("/api/search?")) return json(200, searchAnswer);
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+
+  it("shows the correction line for the company and role words and the corrected jobs", async () => {
+    const stripeJob = job({ title: "Payments Engineer", companyName: "Stripe", companySlug: "stripe" });
+    exploreFetch(answer({ query: "stirpe engineer", correctedQuery: "Stripe engineer", jobs: [stripeJob] }));
+    render(<QueryClientProvider client={client()}><Explore /></QueryClientProvider>);
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "stirpe engineer" } });
+    const line = await screen.findByTestId("company-search-corrected");
+    expect(line.textContent).toContain("Showing results for Stripe engineer.");
+    expect(line.textContent).toContain("Search instead for “stirpe engineer”");
+    expect((await screen.findByTestId("universal-search-results")).textContent).toContain("Payments Engineer");
+  });
+});
+
 // SEARCH-board-job-link (D-763): a pasted job link that matched no open catalog job must not tell the
 // seeker to paste the link they just pasted; it carries the link to /ask?jobUrl=... instead.
 describe("SEARCH-board-job-link (D-763): the job-link no-match line", () => {

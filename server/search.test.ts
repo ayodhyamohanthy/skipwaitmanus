@@ -738,6 +738,79 @@ describe("SEARCH-company-careers-query (D-765): a company name plus careers or j
   });
 });
 
+describe("SEARCH-jobs-at-company-place-alias (D-843): jobs at <company> when the name is also a place alias", () => {
+  const sofi = company({ id: 21, slug: "sofi", name: "SoFi", domains: ["sofi.com"] });
+  const snyk = company({ id: 22, slug: "snyk", name: "Snyk", domains: ["snyk.io"] });
+  const vanta = company({ id: 23, slug: "vanta", name: "Vanta", domains: ["vanta.com"] });
+  const zeta = company({ id: 24, slug: "zeta", name: "Zeta", domains: ["zeta.tech"] });
+  const phoenix = company({ id: 25, slug: "phoenix", name: "Phoenix", domains: ["phoenix.example"] });
+  const companies = [acme, stripe, google, sofi, snyk, vanta, zeta, phoenix];
+  const catalog = [
+    job({ id: 401, title: "Member Services Specialist", companyId: sofi.id, companySlug: "sofi", companyName: "SoFi" }),
+    job({ id: 402, title: "Security Engineer", companyId: snyk.id, companySlug: "snyk", companyName: "Snyk" }),
+    job({ id: 403, title: "Compliance Lead", companyId: vanta.id, companySlug: "vanta", companyName: "Vanta" }),
+    job({ id: 404, title: "Platform Engineer", companyId: zeta.id, companySlug: "zeta", companyName: "Zeta" }),
+    job({ id: 405, title: "Software Engineer", companyId: google.id, companySlug: "google", companyName: "Google" }),
+    job({ id: 406, title: "Product Designer", companyId: phoenix.id, companySlug: "phoenix", companyName: "Phoenix" }),
+    job({ id: 407, title: "Payments Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" }),
+  ];
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({
+    loadDirectory: async () => ({ companies, presentIds: new Set<number>() }),
+    searchJobs: async () => catalog,
+    ...over,
+  });
+
+  it.each([
+    ["jobs at sofi", "sofi", 401],
+    ["careers at sofi", "sofi", 401],
+    ["jobs at snyk", "snyk", 402],
+    ["jobs at vanta", "vanta", 403],
+    ["jobs at zeta", "zeta", 404],
+    ["jobs at google", "google", 405],
+  ] as const)("%j answers the listed company and its own jobs first, not the place alias", async (query, slug, ownJobId) => {
+    const result = await runUniversalSearch(query, searchDeps());
+    expect(result.kind).toBe("company-name");
+    expect(result.companies.map(hit => hit.slug)).toEqual([slug]);
+    expect(result.jobs[0]?.id).toBe(ownJobId);
+    expect(result).not.toHaveProperty("locationResult");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("searches the company's name with its own company id, matching <company> jobs", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, own?: readonly number[]) => catalog.filter(row => own?.includes(row.companyId)));
+    const result = await runUniversalSearch("jobs at sofi", searchDeps({ searchJobs: reads }));
+    expect(reads).toHaveBeenCalledWith("sofi", SEARCH_JOB_LIMIT * 5, undefined, [sofi.id]);
+    expect(result.jobs.map(hit => hit.id)).toEqual([401]);
+  });
+
+  it("keeps jobs in phoenix as the Phoenix place, not the Phoenix company", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? [job({ id: 406, title: "Product Designer", companyId: phoenix.id, companySlug: "phoenix", companyName: "Phoenix", locations: ["Phoenix"] })] : catalog);
+    const result = await runUniversalSearch("jobs in phoenix", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(result.companies).toEqual([]);
+    expect(result.splitPlaceOnly).toBe(true);
+    expect(result).toHaveProperty("locationResult", { location: "phoenix", state: "matched" });
+  });
+
+  it("keeps jobs at stripe, stripe careers, sofi jobs, remote jobs and engineer in bengaluru unchanged", async () => {
+    const jobsAtStripe = await runUniversalSearch("jobs at stripe", searchDeps());
+    expect(jobsAtStripe.kind).toBe("company-name");
+    expect(jobsAtStripe.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(jobsAtStripe.jobs[0]?.id).toBe(407);
+    const stripeCareers = await runUniversalSearch("stripe careers", searchDeps());
+    expect(stripeCareers.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    const sofiJobs = await runUniversalSearch("sofi jobs", searchDeps());
+    expect(sofiJobs.kind).toBe("company-name");
+    expect(sofiJobs.companies.map(hit => hit.slug)).toEqual(["sofi"]);
+    const remote = await runUniversalSearch("remote jobs", searchDeps());
+    expect(remote.kind).toBe("job-title");
+    expect(remote).toHaveProperty("locationResult", { location: "remote", state: "matched" });
+    const engineer = await runUniversalSearch("engineer in bengaluru", searchDeps(), undefined, undefined, true);
+    expect(engineer.kind).toBe("job-title");
+    expect(engineer.locationResult).toMatchObject({ location: "bengaluru", query: "engineer" });
+  });
+});
+
 describe("SEARCH-role-at-company (D-790): engineer at stripe searches engineer + stripe", () => {
   const companies = [acme, stripe, google, neutrinos];
   const catalog = [
@@ -2258,13 +2331,31 @@ describe("company-name typos in the universal search (SEARCH-company-typos, D-49
     expect(result.companies).toEqual([]);
   });
 
-  it("never corrects a search whose words find jobs, or that holds a job-title word", async () => {
+  it("never corrects a search whose words find jobs", async () => {
     const titled = job({ id: 7, title: "Stirpe Analyst" });
     const withJobs = await runUniversalSearch("stirpe", deps({ searchJobs: async () => [titled] }), undefined, undefined, false, true);
     expect(withJobs.correctedQuery).toBeUndefined();
     expect(withJobs.jobs.map(hit => hit.id)).toEqual([7]);
-    const engineer = await runUniversalSearch("stirpe engineer", deps(), undefined, undefined, false, true);
-    expect(engineer.correctedQuery).toBeUndefined();
+  });
+
+  it("D-835: forgives a company typo beside role words and searches the corrected words", async () => {
+    const stripeJob = job({ id: 51, title: "Software Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+    const searchJobs = vi.fn(async (q: string) => q === "Stripe software engineer" ? [stripeJob] : []);
+    const result = await runUniversalSearch("stirpe software engineer", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(result.correctedQuery).toBe("Stripe software engineer");
+    // The typed query is still what the seeker sees and can undo.
+    expect(result.query).toBe("stirpe software engineer");
+    expect(result.kind).toBe("job-title");
+    expect(result.companies).toEqual([]);
+    expect(result.jobs.map(hit => hit.id)).toEqual([51]);
+    expect(searchJobs.mock.calls.at(-1)?.[0]).toBe("Stripe software engineer");
+    // exact=1 ("Search instead") searches the typed words and never corrects.
+    const exact = await runUniversalSearch("stirpe software engineer", deps({ searchJobs }), undefined, undefined, false, true, false, 0, true);
+    expect(exact.correctedQuery).toBeUndefined();
+    expect(exact.jobs).toEqual([]);
+    // A search that names a listed company keeps its own literal answer (D-773).
+    const named = await runUniversalSearch("stripe accountant", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(named.correctedQuery).toBeUndefined();
   });
 
   it("never replaces a real company match", async () => {
