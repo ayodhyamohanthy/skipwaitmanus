@@ -1,4 +1,4 @@
-# ANALYTICS-mixpanel-release: the built Mixpanel sink is never loaded because the Pages build env sets no `VITE_MIXPANEL_TOKEN` (D-821)
+# ANALYTICS-mixpanel-release: the built Mixpanel sink is never loaded because the Pages build env sets no `VITE_MIXPANEL_TOKEN` (D-823)
 
 | Field | Value |
 |---|---|
@@ -6,11 +6,11 @@
 | Lane / branch | `analytics-mixpanel-release` / `agent/queue/analytics-mixpanel-release` |
 | Depends on | none (`ANALYTICS-mixpanel-consent` is done; the owner step is the Mixpanel project token) |
 | Tracked issue | #3462 (owner's 19 Dec 2026 "Use" direction, D-715) |
-| Checked | main `d0c0e4a95`, D-821 |
+| Checked | main `d0c0e4a95`, D-823 |
 
 ## Why
 
-D-481 asks for every unbuilt or switched-off feature to be opened; D-821 is the CEO review
+D-481 asks for every unbuilt or switched-off feature to be opened; D-823 is the CEO review
 (D-481 focus: a switched-off feature with no finishing row). The consent-gated Mixpanel journey
 sink was built and merged by `ANALYTICS-mixpanel-consent` (D-715, `done`, PR #3542, commit
 `ab64abbc6`), but it is dead in production because nothing sets its only control,
@@ -59,7 +59,7 @@ No row or open pull request carries it:
 - **`.github/workflows/deploy-pages.yml`**: in the `Build web app` env, beside the other `VITE_*`
   switches, add the line and comment:
   ```yaml
-  # ANALYTICS-mixpanel-release (D-715/D-481/D-821); the public project token comes from the owner's
+  # ANALYTICS-mixpanel-release (D-715/D-481/D-823); the public project token comes from the owner's
   # repository variable; an unset variable expands empty and the sink never loads. Rollback: remove
   # the line or clear the variable.
   VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }}
@@ -147,4 +147,4 @@ our side and there is no server or schema change to undo.
 
 ## Status
 
-- ANALYTICS-mixpanel-release: todo — registered by CEO review (D-821) for the built but unconfigured Mixpanel sink, 2026-12-20.
+- ANALYTICS-mixpanel-release: todo — registered by CEO review (D-823) for the built but unconfigured Mixpanel sink, 2026-12-20.

@@ -227,14 +227,14 @@ registered (D-619), `ASK_LEVEL_COST`/`VITE_ASK_LEVEL_COST` stay off with the D-1
 off (D-540), `GROUP_PLAN_ENABLED`/`VITE_GROUP_PLAN` → `GROUP-release`, `PROMO_GRANTS_ENABLED` off until the #35 rebuild
 (D-079), `ENABLE_ADMIN_BOOTSTRAP` off by design, and `REVIEWER_LOGIN_ENABLED` is the QA-only demo sign-in.
 
-### 5.5 December 20 recount: a built Mixpanel sink switched off with no finishing row (D-821)
+### 5.5 December 20 recount: a built Mixpanel sink switched off with no finishing row (D-823)
 
 A recount of the Pages build env (`.github/workflows/deploy-pages.yml`) against every `VITE_*` value the client reads
 found the consent-gated Mixpanel journey sink built and merged (`ANALYTICS-mixpanel-consent` done, D-715, PR #3542,
 `ab64abbc6`) but never loaded, with no row that turns it on. The D-766 recount checked only `VITE_*` flags whose on
 value is `"true"`; this switch is a project-token string that is off when blank:
 
-- `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-821, Tier 2) — `mixpanelConfig.ts:9-16` returns null when the
+- `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823, Tier 2) — `mixpanelConfig.ts:9-16` returns null when the
   build carries no token, `mixpanel.ts:100-115` then never appends `cdn.mxpnl.com/libs/mixpanel-2-latest.min.js`, and
   `.github/workflows/deploy-pages.yml:88-112` sets every other live `VITE_*` switch and no `VITE_MIXPANEL_TOKEN` line
   (`.env.example:275-277` keeps it blank). Live `https://skipwait.me/` bundle `assets/index-CR8QIiom.js` carries the
