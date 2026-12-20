@@ -28,6 +28,18 @@ function repo() {
   return { dir, git, write, commit };
 }
 
+/** The environment of a local run: no GitHub pull-request ref, so the check compares with origin/main. */
+function localEnv() {
+  const env = { ...process.env };
+  delete env.GITHUB_REF;
+  return env;
+}
+
+/** The environment of a GitHub pull_request job, where actions/checkout checks out refs/pull/<n>/merge. */
+function pullMergeEnv() {
+  return { ...process.env, GITHUB_REF: "refs/pull/7/merge" };
+}
+
 afterEach(() => {
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
 });
@@ -55,7 +67,7 @@ describe("the shared-file drift check", () => {
     write("docs/DECISIONS.md", "row-1\nrow-mine\n");
     commit("append");
     spawnSync("git", ["update-ref", "refs/remotes/origin/main", "main"], { cwd: dir });
-    const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8" });
+    const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8", env: localEnv() });
     expect(result.status, result.stderr).toBe(0);
   });
 
@@ -71,7 +83,7 @@ describe("the shared-file drift check", () => {
     spawnSync("git", ["checkout", "-q", "-b", "work", "main~1"], { cwd: dir });
     write("docs/DECISIONS.md", "row-1\nrow-mine\n");
     commit("mine, on a stale copy");
-    const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8" });
+    const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8", env: localEnv() });
     expect(result.status, result.stderr).toBe(1);
     expect(result.stderr).toContain("docs/DECISIONS.md would lose 1 line(s) main carries");
     expect(result.stderr).toContain("row-theirs");
@@ -88,7 +100,73 @@ describe("the shared-file drift check", () => {
     spawnSync("git", ["checkout", "-q", "-b", "work", "main~1"], { cwd: dir });
     write("README.md", "unrelated\n");
     commit("unrelated");
-    const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8" });
+    const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8", env: localEnv() });
     expect(result.status, result.stderr).toBe(0);
+  });
+});
+
+describe("the shared-file drift check on a pull-request merge ref", () => {
+  /**
+   * main@T ("row-1\nrow-keep\n"), a PR branch from T that appends "row-mine\n", the GitHub pull-request
+   * merge ref created by merging the head into T (`merge(T, head)`), then main advances to T′ with
+   * "row-theirs2\n" and origin/main is T′ while the job still has the merge ref checked out.
+   */
+  function mergeRefRace() {
+    const { dir, git, write, commit } = repo();
+    write("docs/DECISIONS.md", "row-1\n");
+    commit("base");
+    write("docs/DECISIONS.md", "row-1\nrow-keep\n");
+    commit("T");
+    const T = git("rev-parse", "HEAD").stdout.trim();
+    git("checkout", "-q", "-b", "work");
+    write("docs/DECISIONS.md", "row-1\nrow-keep\nrow-mine\n");
+    commit("mine");
+    const H = git("rev-parse", "HEAD").stdout.trim();
+    // GitHub builds refs/pull/<n>/merge away from main: first parent is T, second parent is the head.
+    git("checkout", "-q", "-b", "merge-ref", T);
+    git("merge", "-q", "--no-ff", "work", "-m", `Merge ${H} into ${T}`);
+    const M = git("rev-parse", "HEAD").stdout.trim();
+    git("checkout", "-q", "main");
+    write("docs/DECISIONS.md", "row-1\nrow-keep\nrow-theirs2\n");
+    commit("T2");
+    git("update-ref", "refs/remotes/origin/main", "main");
+    git("checkout", "-q", M);
+    return { dir, git, write, commit, T, H, M };
+  }
+
+  it("passes the GitHub merge ref after main advances (the CI race)", () => {
+    const { dir, T } = mergeRefRace();
+    const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8", env: pullMergeEnv() });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).not.toContain("row-theirs2");
+    expect(T).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it("still fails a merge ref whose merged result drops a line main carries", () => {
+    const { dir, git, write, commit } = repo();
+    write("docs/DECISIONS.md", "row-1\n");
+    commit("base");
+    write("docs/DECISIONS.md", "row-1\nrow-keep\n");
+    commit("T");
+    const T = git("rev-parse", "HEAD").stdout.trim();
+    git("checkout", "-q", "-b", "work");
+    write("docs/DECISIONS.md", "row-1\nrow-mine\n");
+    commit("mine");
+    git("checkout", "-q", "main");
+    git("merge", "-q", "--no-ff", "work", "-m", "Merge merge ref");
+    const M = git("rev-parse", "HEAD").stdout.trim();
+    git("update-ref", "refs/remotes/origin/main", T);
+    git("checkout", "-q", M);
+    const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8", env: pullMergeEnv() });
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stderr).toContain("docs/DECISIONS.md would lose 1 line(s) main carries");
+    expect(result.stderr).toContain("row-keep");
+  });
+
+  it("keeps comparing with origin/main when the ref is not a pull-request merge ref", () => {
+    const { dir } = mergeRefRace();
+    const result = spawnSync(process.execPath, [script], { cwd: dir, encoding: "utf8", env: { ...process.env, GITHUB_REF: "refs/heads/feature" } });
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stderr).toContain("row-theirs2");
   });
 });
