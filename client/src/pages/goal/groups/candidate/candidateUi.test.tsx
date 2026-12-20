@@ -87,7 +87,7 @@ afterEach(() => {
 
 describe("GoalGroupClaim", () => {
   it("shows the sign-in gate for a valid invitation and keeps the token out of the return path", async () => {
-    routes[`GET /api/group/claim/${TOKEN}`] = () => ok({ allocationId: 7, returnPath: "/groups/claim", signInRequired: true });
+    routes[`GET /api/group/claim/${TOKEN}`] = () => ok({ allocationId: ALLOCATION_ID, returnPath: "/groups/claim", signInRequired: true });
     routeState.path = `/groups/claim/${TOKEN}`;
     mount(<GoalGroupClaim />);
     expect(await screen.findByRole("button", { name: "Sign in to claim this seat" })).toBeTruthy();
@@ -99,8 +99,8 @@ describe("GoalGroupClaim", () => {
 
   it("claims the seat for the signed-in candidate and links to the permissions page", async () => {
     signedIn();
-    routes[`GET /api/group/claim/${TOKEN}`] = () => ok({ allocationId: 7, returnPath: "/groups/claim", signInRequired: true });
-    routes[`POST /api/group/claim/${TOKEN}`] = () => ok({ ok: true, allocationId: 7, alreadyClaimed: false });
+    routes[`GET /api/group/claim/${TOKEN}`] = () => ok({ allocationId: ALLOCATION_ID, returnPath: "/groups/claim", signInRequired: true });
+    routes[`POST /api/group/claim/${TOKEN}`] = () => ok({ ok: true, allocationId: ALLOCATION_ID, alreadyClaimed: false });
     routeState.path = `/groups/claim/${TOKEN}`;
     mount(<GoalGroupClaim />);
     fireEvent.click(await screen.findByRole("button", { name: "Claim this seat" }));
@@ -113,7 +113,7 @@ describe("GoalGroupClaim", () => {
 
   it("shows the plain refusal when the signed-in account does not match the seat", async () => {
     signedIn();
-    routes[`GET /api/group/claim/${TOKEN}`] = () => ok({ allocationId: 7, returnPath: "/groups/claim", signInRequired: true });
+    routes[`GET /api/group/claim/${TOKEN}`] = () => ok({ allocationId: ALLOCATION_ID, returnPath: "/groups/claim", signInRequired: true });
     routes[`POST /api/group/claim/${TOKEN}`] = () => ok({ error: "Sign in with the address this seat was bought for", code: "email_mismatch" }, 409);
     routeState.path = `/groups/claim/${TOKEN}`;
     mount(<GoalGroupClaim />);

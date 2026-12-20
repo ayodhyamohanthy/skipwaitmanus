@@ -10,8 +10,8 @@ export const CLAIM_RETURN_PATH = "/groups/claim";
 export const PERMISSIONS_PATH = "/groups/permissions";
 export const GROUP_CONSENT_VERSION = "group-consent-v1";
 
-export type ClaimResolve = { allocationId: number; returnPath: string; signInRequired: boolean };
-export type ClaimConfirm = { ok: true; allocationId: number; alreadyClaimed: boolean };
+export type ClaimResolve = { allocationId: string; returnPath: string; signInRequired: boolean };
+export type ClaimConfirm = { ok: true; allocationId: string; alreadyClaimed: boolean };
 export type CandidateProposalQuote = {
   acceptedCost: AcceptedAskCost;
   coverageStatus: "covered" | "waiting_for_company_coverage";

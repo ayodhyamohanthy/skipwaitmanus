@@ -279,6 +279,7 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     const resolved = await request(qa.app).get(`/api/group/claim/${tokenA}`);
     expect(resolved.status, JSON.stringify(resolved.body)).toBe(200);
     expect(resolved.body).toMatchObject({ returnPath: "/claim", signInRequired: true });
+    expect(resolved.body.allocationId).toBe(allocationA.id);
     const wrongCandidate = await request(qa.app).post(`/api/group/claim/${tokenA}`).set(qaHeaders("candidateB")).send({});
     expect(wrongCandidate.status).toBe(409);
     expect(wrongCandidate.body.code).toBe("email_mismatch");
@@ -288,10 +289,12 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     const claimedA = await request(qa.app).post(`/api/group/claim/${tokenA}`).set(qaHeaders("candidateA")).send({});
     expect(claimedA.status, JSON.stringify(claimedA.body)).toBe(200);
     expect(claimedA.body).toMatchObject({ ok: true, alreadyClaimed: false });
+    expect(claimedA.body.allocationId).toBe(allocationA.id);
     const replayClaim = await request(qa.app).post(`/api/group/claim/${tokenA}`).set(qaHeaders("candidateA")).send({});
     expect(replayClaim.status).toBe(404);
     const claimedB = await request(qa.app).post(`/api/group/claim/${tokenB}`).set(qaHeaders("candidateB")).send({});
     expect(claimedB.status, JSON.stringify(claimedB.body)).toBe(200);
+    expect(claimedB.body.allocationId).toBe(allocationB.id);
     const claimedRows = await allocationsOf(world, initial.orderId);
     expect(claimedRows.every(allocation => allocation.state === "claimed" && allocation.candidateCanonicalPersonId !== null && allocation.verifiedAliasId !== null)).toBe(true);
 

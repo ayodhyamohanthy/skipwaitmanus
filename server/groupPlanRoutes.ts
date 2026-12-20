@@ -243,6 +243,7 @@ export function createGroupClaimDbStore(db: GroupPlanDb): GroupClaimStore {
   };
   const factsOf = (outboxId: number, allocation: typeof groupPlanAllocations.$inferSelect, buyerUserId: number): GroupAllocationFacts => ({
     id: outboxId,
+    allocationUuid: allocation.id,
     groupPurchaseId: 0,
     buyerUserId,
     recipientEmail: allocation.normalizedEmail,
@@ -288,10 +289,10 @@ export function createGroupClaimDbStore(db: GroupPlanDb): GroupClaimStore {
       return { suspended: Boolean(account?.suspended || person?.suspended), deleted: !account || !person };
     },
     async readToken(tokenHash) {
-      const [row] = await db.select({ id: groupPlanEmailOutbox.id, expiresAt: groupPlanEmailOutbox.tokenExpiresAt, tokenHash: groupPlanEmailOutbox.tokenHash })
+      const [row] = await db.select({ id: groupPlanEmailOutbox.id, allocationId: groupPlanEmailOutbox.allocationId, expiresAt: groupPlanEmailOutbox.tokenExpiresAt, tokenHash: groupPlanEmailOutbox.tokenHash })
         .from(groupPlanEmailOutbox).where(eq(groupPlanEmailOutbox.tokenHash, tokenHash)).limit(1);
       if (!row || !row.expiresAt) return undefined;
-      return { allocationId: Number(row.id), expiresAt: row.expiresAt, consumedAt: null };
+      return { allocationId: Number(row.id), allocationUuid: row.allocationId, expiresAt: row.expiresAt, consumedAt: null };
     },
     async consumeToken(tokenHash, now) {
       const changed = await db.update(groupPlanEmailOutbox).set({ tokenHash: null, tokenExpiresAt: now, updatedAt: now })
