@@ -6,6 +6,9 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rememberSignInEmail } from "@/lib/rememberedSignInEmail";
+import { markFirstSignInDone } from "./passwordOfferPolicy";
+import { recordSuccessfulSignIn, writePasskeyDevicePolicy } from "./passkeyOfferPolicy";
 
 const startAuthentication = vi.fn();
 const startRegistration = vi.fn();
@@ -145,5 +148,123 @@ describe("D-408 GoalReferrerCodeForm wiring", () => {
     expect(onSignedIn).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     await waitFor(() => expect(onSignedIn).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("D-792 referrer passkey-first presentation", () => {
+  function stubRoutes(routes: Record<string, unknown>) {
+    postJSON.mockImplementation(async (url: string) => routes[url] ?? { ok: true, status: 200, data: {} });
+  }
+  function seedReferrerDevice({ passkeyHint = false, passwordSignedIn = false }: { passkeyHint?: boolean; passwordSignedIn?: boolean } = {}) {
+    writePasskeyDevicePolicy({ version: 1, declines: { count: 0, firstDeclinedAt: null }, lastRemovedAt: null, credentialIds: [], lastSignIn: null });
+    if (passkeyHint) recordSuccessfulSignIn({ plane: "referrer", method: "passkey" });
+    rememberSignInEmail("referrer", "ref@acme.com");
+    if (passwordSignedIn) markFirstSignInDone("ref@acme.com", "referrer");
+  }
+
+  it("a returning referrer sees one primary Use a passkey above the work-email field on the password form", async () => {
+    stubRoutes({ "/api/auth/passkey/referrer/availability": AVAIL_ON });
+    seedReferrerDevice({ passkeyHint: true, passwordSignedIn: true });
+    const { container } = render(<GoalReferrerCodeForm referrerPasskeysEnabled />);
+
+    const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+    const email = screen.getByLabelText("Work email");
+    expect(passkey.getAttribute("data-g-primary")).toBe("true");
+    expect(passkey.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-g-primary")).toBeNull();
+    expect(screen.getByRole("button", { name: "Email me a code instead" })).toBeTruthy();
+    expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+  });
+
+  it.each([false, true])("the returning referrer's code form puts the primary Use a passkey above the email field (compact=%s)", async compact => {
+    stubRoutes({ "/api/auth/passkey/referrer/availability": AVAIL_ON });
+    seedReferrerDevice({ passkeyHint: true, passwordSignedIn: true });
+    const { container } = render(<GoalReferrerCodeForm compact={compact} referrerPasskeysEnabled />);
+    await screen.findByRole("button", { name: "Use a passkey" });
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code instead" }));
+
+    const email = await screen.findByLabelText(compact ? "Work email" : "Company email");
+    const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+    expect(passkey.getAttribute("data-g-primary")).toBe("true");
+    expect(passkey.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: compact ? "Send my code" : "Send sign-in code" }).getAttribute("data-g-primary")).toBeNull();
+    expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+  });
+
+  it("a device without the referrer passkey hint sees the outline button on the password form and keeps Sign in primary", async () => {
+    stubRoutes({ "/api/auth/passkey/referrer/availability": AVAIL_ON });
+    seedReferrerDevice({ passwordSignedIn: true });
+    const { container } = render(<GoalReferrerCodeForm referrerPasskeysEnabled />);
+
+    const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+    const email = screen.getByLabelText("Work email");
+    expect(passkey.getAttribute("data-g-primary")).toBeNull();
+    expect(passkey.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-g-primary")).toBe("true");
+    expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+  });
+
+  it("a device without the referrer passkey hint keeps the outline button below the email field on the code form", async () => {
+    stubRoutes({ "/api/auth/passkey/referrer/availability": AVAIL_ON });
+    seedReferrerDevice();
+    const { container } = render(<GoalReferrerCodeForm referrerPasskeysEnabled />);
+
+    const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+    const email = screen.getByLabelText("Company email");
+    expect(passkey.getAttribute("data-g-primary")).toBeNull();
+    expect(email.compareDocumentPosition(passkey) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send sign-in code" }).getAttribute("data-g-primary")).toBe("true");
+    expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+  });
+
+  it("availability off hides the button on the password form and keeps Sign in primary", async () => {
+    stubRoutes({ "/api/auth/passkey/referrer/availability": AVAIL_OFF });
+    seedReferrerDevice({ passkeyHint: true, passwordSignedIn: true });
+    render(<GoalReferrerCodeForm referrerPasskeysEnabled />);
+    await waitFor(() => expect(postJSON).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
+    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-g-primary")).toBe("true");
+  });
+
+  it("availability off hides the button on the code form and keeps Send primary", async () => {
+    stubRoutes({ "/api/auth/passkey/referrer/availability": AVAIL_OFF });
+    seedReferrerDevice({ passkeyHint: true });
+    render(<GoalReferrerCodeForm referrerPasskeysEnabled />);
+    await waitFor(() => expect(postJSON).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
+    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send sign-in code" }).getAttribute("data-g-primary")).toBe("true");
+  });
+
+  it("an unsupported browser hides the button and keeps the password sign-in primary", async () => {
+    webauthnSupported = false;
+    stubRoutes({ "/api/auth/passkey/referrer/availability": AVAIL_ON });
+    seedReferrerDevice({ passkeyHint: true, passwordSignedIn: true });
+    render(<GoalReferrerCodeForm referrerPasskeysEnabled />);
+    await screen.findByLabelText("Work email");
+    await waitFor(() => expect(postJSON).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
+    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-g-primary")).toBe("true");
+  });
+
+  it("the password form's passkey button calls only the referrer routes and never a seeker route", async () => {
+    stubRoutes({
+      "/api/auth/passkey/referrer/availability": AVAIL_ON,
+      "/api/auth/passkey/referrer/login/options": { ok: true, status: 200, data: { challenge: "c", ceremonyId: 7 } },
+      "/api/auth/passkey/referrer/login/verify": { ok: true, status: 200, data: { signedIn: true } },
+    });
+    startAuthentication.mockResolvedValueOnce({ id: "assertion" });
+    seedReferrerDevice({ passkeyHint: true, passwordSignedIn: true });
+    const onSignedIn = vi.fn();
+    render(<GoalReferrerCodeForm referrerPasskeysEnabled onSignedIn={onSignedIn} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Use a passkey" }));
+    await waitFor(() => expect(onSignedIn).toHaveBeenCalledTimes(1));
+    const urls = postJSON.mock.calls.map(call => String(call[0]));
+    expect(urls).toEqual(expect.arrayContaining([
+      "/api/auth/passkey/referrer/availability",
+      "/api/auth/passkey/referrer/login/options",
+      "/api/auth/passkey/referrer/login/verify",
+    ]));
+    expect(urls.filter(url => url.includes("/api/auth/passkey/")).every(url => url.startsWith("/api/auth/passkey/referrer/"))).toBe(true);
   });
 });
