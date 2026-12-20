@@ -75,6 +75,18 @@ describe("My asks empty state", () => {
     expect(screen.queryByRole("link", { name: "Get referred by people you already know in your circles" })).toBeNull();
   });
 
+  it("shows the Circles link in the open-referrals empty state and routes to /circles", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const target = String(url);
+      if (target.includes("/api/credits/summary")) return { ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) };
+      if (target.includes("/api/open-referrals/seeker/interests")) return { ok: true, status: 200, json: async () => ({ interests: [], resumes: [] }) };
+      return { ok: true, status: 200, json: async () => ({ requests: [], slots: null }) };
+    }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MyRequestsView openToReferralsEnabled={true} /></QueryClientProvider>);
+    await waitFor(() => expect(screen.getByRole("link", { name: "Get referred by people you already know in your circles" }).getAttribute("href")).toBe("/circles"));
+  });
+
   it("shows the approved ask as a single link row with unread messages, never the referrer id", async () => {
     stubRequests([{ id: 12, title: "Designer", targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com", companyName: null, companyInitials: null, status: "approved", referrerId: 77, referrerMessage: "I can introduce you to the hiring team.", unreadMessageCount: 2, queueStatus: null, createdAt: "2026-08-10T08:00:00.000Z", updatedAt: "2026-08-11T09:00:00.000Z", attachmentCount: 1 }]);
     renderPage();

@@ -400,6 +400,11 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
             <section className="px-3 pt-5" aria-labelledby={`requests-empty-${tabSlug(openTab)}`}>
               <h2 id={`requests-empty-${tabSlug(openTab)}`} className="text-g-label text-g-ink">{emptyTabCopy(openTab).title}</h2>
               <p className="mt-1 text-g-meta text-g-ink-2">{emptyTabCopy(openTab).body}</p>
+              {REFERRAL_CIRCLES_ENABLED ? (
+                <p className="mt-2">
+                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                </p>
+              ) : null}
             </section>
           )}
         </div>
