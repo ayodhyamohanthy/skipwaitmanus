@@ -9,7 +9,7 @@
 // status hues are audited away outside the goal primitive tree (R3).
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
-import { ArrowLeftRight, BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, LogOut, MessageSquare, MessageSquarePlus, Settings, Share2, Sparkles, UserRound, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BadgeCheck, BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, LogOut, Megaphone, MessageSquare, MessageSquarePlus, Settings, Share2, ShieldCheck, Sparkles, UserRound, Users, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -88,6 +88,7 @@ function ReferrerMenuItems() {
   return <>
     <MenuItem icon={BriefcaseBusiness} label="My Company Inbox" onSelect={() => setLocation("/inbox")} />
     <MenuItem icon={BarChart3} label="My impact" onSelect={() => setLocation("/referrer/impact")} />
+    <MenuItem icon={Megaphone} label="Share a referral drive" onSelect={() => setLocation("/drives/new")} />
   </>;
 }
 
@@ -205,6 +206,8 @@ export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedb
                 <MenuItem icon={Bell} label="Notifications" onSelect={() => setLocation("/notifications")} />
                 <MenuItem icon={MessageSquare} label="Direct messages" onSelect={() => setLocation("/messages")} />
                 <MenuItem icon={FileText} label="My requests" onSelect={() => setLocation("/requests")} />
+                <MenuItem icon={ShieldCheck} label="Referral proofs" onSelect={() => setLocation("/referral-proof")} />
+                <MenuItem icon={BadgeCheck} label="Verified work history" onSelect={() => setLocation("/verified-history")} />
                 <GroupsMenuItem />
                 <SkippyMenuItem />
                 <InternalOpeningsMenuItem />

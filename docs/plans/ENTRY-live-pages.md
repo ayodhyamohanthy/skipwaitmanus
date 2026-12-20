@@ -139,3 +139,7 @@ unchanged.
   https://skipwait.me/referral-proof` 200; `GET https://skipwait.me/verified-history` 200; `GET
   https://skipwait.me/drives/new` 200; `GET https://skipwait.me/api/health` commitSha
   `47fb0d2009d57b06c929d75656ef3399380457b7`.
+
+## Status
+
+- ENTRY-live-pages: in progress — DeepSeek v4.1 Flash · 1642 — 2026-12-20 — branch agent/queue/entry-live-pages
