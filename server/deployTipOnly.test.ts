@@ -87,4 +87,34 @@ describe("DEPLOY-newest-tested: a job that reads the resolved target needs the j
       expect(needs, `${key} reads the resolved target without needing resolve-target`).toContain("resolve-target");
     }
   });
+
+  it("no job reads its own outputs, which are always empty", () => {
+    for (const block of jobs) {
+      const key = /^  ([a-zA-Z0-9_-]+):/.exec(block)?.[1];
+      expect(block.includes(`needs.${key}.outputs.`), `${key} reads needs.${key} inside its own job`).toBe(false);
+    }
+  });
+
+  it("every needs.<job> reference is a declared need, and every step output names a real step", () => {
+    const outputs = new Map(jobs.map(block => [
+      /^  ([a-zA-Z0-9_-]+):/.exec(block)?.[1],
+      [...block.matchAll(/\n      ([a-zA-Z0-9_-]+): \$\{\{ steps\.[a-zA-Z0-9_-]+\.outputs\.[a-zA-Z0-9_-]+ \}\}/g)].map(match => match[1]),
+    ]));
+    for (const block of jobs) {
+      const key = /^  ([a-zA-Z0-9_-]+):/.exec(block)?.[1] as string;
+      const needs = (/\n    needs: (.+)/.exec(block)?.[1] ?? "").replace(/^\[|\]$/g, "").split(",").map(value => value.trim()).filter(Boolean);
+      for (const match of block.matchAll(/needs\.([a-zA-Z0-9_-]+)\.(?:outputs\.([a-zA-Z0-9_-]+)|result)/g)) {
+        const [, target, output] = match;
+        expect(needs, `${key} reads needs.${target} without declaring it`).toContain(target);
+        if (output) expect(outputs.get(target) ?? [], `${key} reads needs.${target}.outputs.${output}`).toContain(output);
+      }
+      const stepIds = new Set([
+        ...[...block.matchAll(/^\s*- id: ([a-zA-Z0-9_-]+)$/gm)].map(match => match[1]),
+        ...[...block.matchAll(/^\s+id: ([a-zA-Z0-9_-]+)$/gm)].map(match => match[1]),
+      ]);
+      for (const match of block.matchAll(/steps\.([a-zA-Z0-9_-]+)\.outputs\./g)) {
+        expect(stepIds.has(match[1]), `${key} reads steps.${match[1]}.outputs but no step has that id`).toBe(true);
+      }
+    }
+  });
 });
