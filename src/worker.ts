@@ -137,6 +137,7 @@ export default {
       store: env.PAGE_SNAPSHOTS ? d1SnapshotStore(env.PAGE_SNAPSHOTS) : null,
       buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
       now: () => Date.now(),
+      waitUntil: promise => ctx.waitUntil(promise),
     }).catch(() => null);
     if (snapshot) return snapshot;
     // PERF-jobs-cold (D-751): the default first /api/jobs/results page is served from the edge cache;

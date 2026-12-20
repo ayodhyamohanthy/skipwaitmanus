@@ -15,7 +15,7 @@ import {
   snapshotKey,
   snapshotUsable,
 } from "../shared/pageSnapshots";
-import { cacheableJobsLocation, isPersonalisedRequest } from "../shared/edgeJobsCache";
+import { CACHE_HEADER, cacheableJobsLocation, edgeCacheKey, isPersonalisedRequest } from "../shared/edgeJobsCache";
 
 /** The D1 row for one country's copy. `body` is the page's bytes exactly as the container returned them. */
 export type SnapshotRow = { body: ArrayBuffer; storedAt: number; contentType: string | null };
@@ -53,6 +53,8 @@ export type SnapshotContext = {
   readonly store: SnapshotStore | null;
   readonly buildId: string;
   readonly now: () => number;
+  /** Lets a copy served from D1 also land in the edge cache, so the next visitor does not pay the read again. */
+  readonly waitUntil?: (promise: Promise<unknown>) => void;
 };
 
 /**
@@ -66,9 +68,32 @@ export async function servePageSnapshot(request: Request, context: SnapshotConte
   const view = cacheableJobsLocation(url);
   if (!view.cacheable) return null;
   const now = context.now();
+  // The edge cache answers the second visitor in a country for a few tens of milliseconds; a D1 read on every
+  // request answered them in 3-5 s on 20 Dec 2026, which made a country with a copy slower than one without.
+  // Same key as the jobs edge cache, so the build is still in it and two builds never share an entry.
+  const edgeCaches = typeof caches !== "undefined" ? (caches as CacheStorage & { default?: Cache }) : undefined;
+  const cache = edgeCaches?.default;
+  const key = edgeCacheKey(context.buildId, view.location);
+  if (cache) {
+    const hit = await cache.match(key).catch(() => undefined);
+    if (hit) {
+      const storedAt = Number(hit.headers.get(SNAPSHOT_STORED_AT_HEADER) || 0);
+      if (Number.isFinite(storedAt) && storedAt > 0 && snapshotUsable(storedAt, now)) {
+        const served = new Response(hit.body, { status: 200, headers: snapshotHeaders(storedAt, now, hit.headers.get("content-type")) });
+        served.headers.set(CACHE_HEADER, "snapshot-edge");
+        return served;
+      }
+    }
+  }
   const row = await context.store.read(snapshotKey(context.buildId, view.location));
   if (!row || !snapshotUsable(row.storedAt, now)) return null;
-  return new Response(row.body, { status: 200, headers: snapshotHeaders(row.storedAt, now, row.contentType) });
+  const response = new Response(row.body, { status: 200, headers: snapshotHeaders(row.storedAt, now, row.contentType) });
+  if (cache && context.waitUntil) {
+    const stored = new Headers(response.headers);
+    stored.set(SNAPSHOT_STORED_AT_HEADER, String(row.storedAt));
+    context.waitUntil(cache.put(key, new Response(row.body, { status: 200, headers: stored })).catch(() => undefined));
+  }
+  return response;
 }
 
 /**
