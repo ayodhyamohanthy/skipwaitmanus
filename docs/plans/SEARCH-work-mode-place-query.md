@@ -5,7 +5,7 @@
 | Task / tier | `SEARCH-work-mode-place-query` / Tier 2 |
 | Lane / branch | `search-work-mode-place-query` / `agent/queue/search-work-mode-place-query` |
 | Packet | `docs/plans/SEARCH-work-mode-place-query.md` |
-| Checked | main `2d97d49d4`, live API `f3d46a346`, D-856 |
+| Checked | main `2d97d49d4`, live API `f3d46a346`, D-857 |
 | Depends on | none (shares search files with the open `SEARCH-*` rows; whoever lands second merges current main and keeps both changes) |
 
 ## Why
@@ -153,4 +153,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-work-mode-place-query: todo — registered by CEO review (D-856), 2026-12-20.
+- SEARCH-work-mode-place-query: todo — registered by CEO review (D-857), 2026-12-20.
