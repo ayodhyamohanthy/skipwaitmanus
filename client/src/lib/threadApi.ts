@@ -5,6 +5,7 @@ import { jobFunctionFieldSchema, type JobFunction } from "@shared/jobFunctions";
 import { isPostApprovalReferralStatus, referralStatuses, type ReferralStatus } from "@shared/referral";
 import { isOpenAskAttachment, referralContactSchema, referrerAskAttachmentSchema, type ReferralContact, type ReferrerAskAttachment } from "@shared/referrerAskView";
 import { vouchBasisSchema, type VouchBasis } from "@shared/referralVouch";
+import { opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, type OpportunityAskRuleAnswers, type OpportunityAskRules } from "@shared/opportunityAskRules";
 import { readApiJson } from "@/lib/apiResponse";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "./referrerStepUpApi";
 import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance, type ConfirmedAcceptance } from "./vouchAcceptance";
@@ -61,6 +62,10 @@ const previewSchema = z.object({
     jobFunction: jobFunctionFieldSchema,
     candidateMessage: z.string().nullish(),
     attachments: z.array(attachmentSchema).nullish(),
+    // RULES-referrer-posts (D-517): the poster's rules and the seeker's answers, when the request carries them.
+    rules: opportunityAskRulesSchema.nullish(),
+    ruleAnswers: opportunityAskRuleAnswersSchema.nullish(),
+    rulesStillMatch: z.boolean().nullish(),
   }),
 });
 
@@ -134,6 +139,11 @@ export type ThreadRequest = {
   vouchBasis?: VouchBasis | null;
   /** Accepting referrer only, packet switch on: seeker-shared contact details. */
   candidateContact?: ReferralContact | null;
+  /** Referrer side only, before acceptance: the poster's rules and the seeker's answers (D-517). */
+  rules?: OpportunityAskRules | null;
+  ruleAnswers?: OpportunityAskRuleAnswers | null;
+  /** False when the post's rules were edited after the request was sent (D-517). */
+  rulesStillMatch?: boolean;
 };
 export type ThreadMessage = { id: number; body: string; isMine: boolean; createdAt?: string | number | null; moneyRequest?: true };
 export type ThreadRole = "seeker" | "referrer-pending" | "referrer-claimed";
@@ -194,6 +204,7 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
         id: request.id, title: request.title ?? null, pitch: request.candidateMessage ?? null, candidateName: null, targetRoleUrl: request.targetRoleUrl ?? null,
         companyDomain: request.companyDomain, companyName: request.companyName ?? null, companyInitials: request.companyInitials ?? null, jobFunction: request.jobFunction ?? null, status: "pending", referrerId: null, referrerMessage: null, createdAt: null,
         attachments: [], attachmentCount: request.attachments?.length ?? 0,
+        rules: request.rules ?? null, ruleAnswers: request.ruleAnswers ?? null, rulesStillMatch: request.rulesStillMatch !== false,
       },
     };
   }
@@ -209,6 +220,7 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
       referrerMessage: null, createdAt: null, attachments: accepted ? attachments : [], attachmentCount: request.attachments?.length ?? 0, decisionDueAt: request.decisionDueAt ?? null, referredDueAt: request.referredDueAt ?? null, extensionUsed: request.extensionUsed ?? false,
       vouchBasis: accepted ? request.vouchBasis ?? null : null,
       candidateContact: accepted ? request.candidateContact ?? null : null,
+      rules: null, ruleAnswers: null,
     },
   };
 }
@@ -223,11 +235,13 @@ export async function sendConversationMessage(requestId: number, body: string, g
   await authedFetch(`/api/company-referrals/${requestId}/conversation`, getToken, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body }) });
 }
 
-export async function decideReview(requestId: number, decision: "approved" | "declined", declineReason: string | undefined, getToken: TokenGetter, passReason?: string, vouchBasis?: VouchBasis) {
+export async function decideReview(requestId: number, decision: "approved" | "declined", declineReason: string | undefined, getToken: TokenGetter, passReason?: string, vouchBasis?: VouchBasis, declineRuleIndex?: number | null) {
   const result = await authedFetch(`/api/company-referrals/${requestId}/one-click-review`, getToken, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(declineReason ? { decision, declineReason, ...(passReason ? { passReason } : {}) } : decision === "approved" ? { decision, ethicsConfirmed: true, ...(vouchBasis ? { vouchBasis } : {}) } : { decision }),
+    body: JSON.stringify(declineReason
+      ? { decision, declineReason, ...(passReason ? { passReason } : {}), ...(declineRuleIndex !== undefined ? { declineRuleIndex } : {}) }
+      : decision === "approved" ? { decision, ethicsConfirmed: true, ...(vouchBasis ? { vouchBasis } : {}) } : { decision }),
   });
   if (decision === "approved") notifyInstallSuccess();
   return result;
