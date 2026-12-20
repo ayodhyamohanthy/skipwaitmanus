@@ -652,6 +652,22 @@ describe("SEARCH-jobs-in-place-query (D-795): place-only split fields", () => {
   });
 });
 
+describe("SEARCH-short-country-jobs-query (D-888): uk jobs and remote jobs uk reach the real store", () => {
+  it.each([
+    ["uk jobs", { splitPlaceOnly: true as const, splitLocation: "uk", total: 1396 }],
+    ["us jobs", { splitPlaceOnly: true as const, splitLocation: "us", total: 15762 }],
+    ["remote jobs uk", { splitWorkMode: "remote" as const, splitLocation: "uk", total: 178 }],
+  ] as const)("%j passes through unchanged with the strict response", async (q, split) => {
+    const results = vi.fn(async () => ({ ...resultsBody, ...split }));
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q, offset: 0 });
+    expect(response.body).toMatchObject(split);
+    expect(response.body).not.toHaveProperty("splitQuery");
+  });
+});
+
 describe("SEARCH-employment-type-query (D-789): part time and full time reach the real store with no split", () => {
   const jobRow = {
     id: 91, companyId: 42, companySlug: "acme", companyName: "Acme", title: "Part Time - Advanced Practice Provider", locations: '["Remote"]',
