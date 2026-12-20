@@ -143,6 +143,10 @@ const JOB_SEARCH_WORDS = new Set(["roles", "jobs", "openings", "careers", "hirin
 // (time -> Time, NO; part -> Perth; day -> Dayton) are never a trailing place, so "part time",
 // "full time", "engineer part" and "engineer day" are searched as typed instead of split.
 const EMPLOYMENT_TYPE_WORDS = new Set(["time", "part", "day"]);
+// SEARCH-new-grad-query (D-810): common career-stage words that are exact gazetteer aliases
+// (grad -> region Grad, SI; mid -> Mérida alias MID) are never a trailing place, so "new grad",
+// "software engineer grad", "engineer mid" and "mid grad" are searched as typed instead of split.
+const CAREER_STAGE_WORDS = new Set(["grad", "mid"]);
 
 /** Exact aliases only; preserve scoped Remote and never strip the complete query. */
 export async function splitTrailingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
@@ -161,7 +165,8 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     if (afterIn) rest = rest.slice(0, -1);
     const location = foldLocation(tail);
     if (!rest.length || !foldLocation(rest.join(" ")) || (location.length <= 2 && !afterIn)) continue;
-    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word))) continue;
+    if (location.split(" ").some(word =>
+      JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word))) continue;
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
     const found = location === "remote" || isCountryAlias(places, countryName) || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
