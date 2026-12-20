@@ -145,4 +145,4 @@ ranking-order change.
 
 ## Status
 
-- SEARCH-company-place-jobs-query: todo — registered by CEO review (D-966), 2026-12-20.
+- SEARCH-company-place-jobs-query: in progress — DeepSeek V4.1 Flash · 690d — 2026-12-21 — branch agent/queue/search-company-place-jobs-query
