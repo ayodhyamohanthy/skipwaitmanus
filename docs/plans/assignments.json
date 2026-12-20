@@ -31765,7 +31765,7 @@
       "tier": 2,
       "lane": "search-in-company-query",
       "branch": "agent/queue/search-in-company-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-896",
       "dependsOn": [],
       "epic": "ROADMAP",

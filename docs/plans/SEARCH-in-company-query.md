@@ -217,4 +217,4 @@ ranking-order change.
 
 ## Status
 
-- SEARCH-in-company-query: in-progress — claimed by DeepSeek V4.1 Flash · 6bea, 2026-12-20.
+- 20 Dec 2026: done — 276892c7f — DeepSeek V4.1 Flash · 6bea — branch agent/queue/search-in-company-query. `server/companySearch.ts` adds shared `inCompanyAtQuery`; `server/search.ts` rewrites before the bare-place and place-split reads; `server/jobExplorerStore.ts` runs it when the snapshot opens and drops a matching pre-snapshot split. New tests in `server/companySearch.test.ts`, `server/search.test.ts`, `server/jobExplorerStore.test.ts` and `server/jobExplorerRoutes.test.ts`; the four suites pass 1125/1125. `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass. Full local vitest on the implementation reported 27,704 passed / 70 skipped / 4 failed: the three known macOS-host git/path tests (`scripts/branchHygiene.test.ts`, `scripts/syncClone.test.ts`, `scripts/syncTidy.test.ts`) and `server/_core/workosAuth.test.ts`, which passes 64/64 alone. Required PR CI is the suite of record; live readback follows deploy.
