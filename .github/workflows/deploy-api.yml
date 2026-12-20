@@ -77,7 +77,7 @@ jobs:
           fetch-depth: 0
       - id: tip
         env:
-          HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
+          HEAD_SHA: ${{ github.sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_API_URL: ${{ github.api_url }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -200,7 +200,7 @@ jobs:
 
   # Source retirement: read-only, after unchanged exact-head CI gate.
   source-retirement:
-    needs: release-gate
+    needs: [release-gate, resolve-target]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -259,7 +259,7 @@ jobs:
         run: bash scripts/apply-deploy-migrations.sh
 
   deploy:
-    needs: migrate-db
+    needs: [migrate-db, resolve-target]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
