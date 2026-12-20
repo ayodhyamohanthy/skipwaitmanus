@@ -202,4 +202,5 @@ dependency, price, money, refund, login, identity, privacy or legal-text change.
 
 ## Status
 
-- AGENT-ACT-talent-hides: todo — registered by CEO review (D-930), 2026-12-20.
+- AGENT-ACT-talent-hides: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · b1c8 — 2026-12-21 — branch agent/queue/agent-act-talent-hides.
+- 20 Dec 2026: registered by CEO review (D-930).
