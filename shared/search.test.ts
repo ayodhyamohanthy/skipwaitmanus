@@ -26,8 +26,11 @@ describe("searchResponseSchema splitWorkMode and splitLocation (D-813)", () => {
     expect(parsed).not.toHaveProperty("splitLocation");
   });
 
-  it("refuses any work mode other than remote", () => {
-    for (const splitWorkMode of ["hybrid", "onsite", "REMOTE", ""]) {
+  it("accepts the remote, hybrid and onsite work modes and refuses any other", () => {
+    for (const splitWorkMode of ["remote", "hybrid", "onsite"]) {
+      expect(searchResponseSchema.safeParse({ ...base, splitWorkMode }).success, splitWorkMode).toBe(true);
+    }
+    for (const splitWorkMode of ["place", "REMOTE", ""]) {
       expect(searchResponseSchema.safeParse({ ...base, splitWorkMode, splitLocation: "india" }).success, splitWorkMode).toBe(false);
     }
   });

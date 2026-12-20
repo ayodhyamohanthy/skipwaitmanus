@@ -59,6 +59,22 @@ const SWITCH_ONLY_SUFFIX = " (switch only)";
  * prefix ending in "/", a glob using "*" or "**", and may carry " (switch only)" to say
  * the task may only flip a switch there (the scope check bounds how many lines it edits).
  */
+/**
+ * QUEUE-row-on-branch (D-166 stays, the round trip goes): a row may travel on the same branch as
+ * its code, so an agent does not spend a whole CI cycle landing paperwork before its code can be
+ * judged. Only rows whose id does not already exist on main are read from the branch, so a branch
+ * can never rewrite another row's branch or owns to claim that row's work.
+ */
+export function tasksWithHeadRows(mainTasks, headTasks) {
+  if (!Array.isArray(mainTasks)) return mainTasks;
+  if (!Array.isArray(headTasks)) return mainTasks;
+  const known = new Set(mainTasks.map(task => task?.id).filter(id => typeof id === "string"));
+  const fresh = headTasks.filter(task => task && typeof task.id === "string" && typeof task.branch === "string" && task.branch.length > 0 && !known.has(task.id));
+  if (!fresh.length) return mainTasks;
+  const byBranch = new Set(mainTasks.map(task => task?.branch));
+  return [...mainTasks, ...fresh.filter(task => !byBranch.has(task.branch))];
+}
+
 export function ownsEntry(raw) {
   const text = String(raw ?? "").trim();
   const switchOnly = text.endsWith(SWITCH_ONLY_SUFFIX);
