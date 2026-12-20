@@ -1,0 +1,14 @@
+# Two lanes appending to the decision register must not conflict.
+#
+# Every lane that records a decision appends one row to docs/DECISIONS.md, so any merge to main
+# invalidated every open branch that had also appended, and Git conflicted on adjacent lines even when
+# the two rows were unrelated. On 20 Dec 2026 one pull request took three collisions in twenty-five
+# minutes, each costing a CI cycle - a wait generator of exactly the kind the owner told us to remove.
+#
+# A union merge keeps both sides' appended lines instead of refusing the merge, so two unrelated rows
+# land together. It does not allocate decision numbers: two lanes can still pick the same one, which is
+# a duplicate a validator catches, not a merge conflict a person has to resolve.
+#
+# Verified on 20 Dec 2026: two branches appending different rows to docs/DECISIONS.md merged with zero
+# conflicts and both rows present.
+docs/DECISIONS.md merge=union
