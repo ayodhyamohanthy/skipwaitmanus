@@ -29622,8 +29622,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-baseline-active-reverify.md",
-      "syncedTo": "D-794",
-      "status": "todo",
+      "syncedTo": "D-796",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -29643,7 +29643,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-jobs-in-place-query.md",
       "syncedTo": "D-795",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -29882,14 +29882,90 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/QA-seeker-journey-smooth-scroll.md",
+      "syncedTo": "D-808",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "QA-seeker-journey-smooth-scroll",
+      "title": "Live QA seeker-journey fails at 320px on /ask#quote (issue #3729): the browser context leaves the app global smooth scroll on, so the keyboard walk focus snapshot reads the focused Send button still outside the viewport — add reducedMotion: reduce to the seeker-journey contexts and re-run the proof",
+      "lane": "qa-seeker-journey-smooth-scroll",
+      "branch": "agent/queue/qa-seeker-journey-smooth-scroll",
+      "owns": [
+        "scripts/live-qa-seeker-journey.mjs",
+        "scripts/liveQaSeekerJourney.test.ts",
+        "docs/plans/QA-seeker-journey-smooth-scroll.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-808 CEO review (D-515 stand-in, open bug issues focus; D-409, D-462, D-437, D-434, D-200, D-085): issue #3729 (open, bug, automated) from manual live QA run 50534609201 (2026-12-19T20:15Z, mode seeker-journey, stable release API 8accee1ff, web c4fc4ce799) reports Could not prove: The visible one-referral price matches the free-only allocation at 320x640 with status null and failureCode journey_step_failed, so the 390 and 1280 viewports never ran. summary.json route /ask#quote width 320 fails; quote-320.yml shows the page fully rendered with the cost line Uses 1 from your balance when a verified employee can see it and the Send referral request button present, so the quote arrived and the price line matched; the step last check is keyboardStep(page, { selector: main button[data-g-primary=true] }) (Send was not reachable with visible keyboard focus). client/src/index.css:34 sets html { scroll-behavior: smooth; } and scripts/live-qa-seeker-journey.mjs:119 creates the browser context as browser.newContext({ viewport: VIEWPORTS[0], serviceWorkers: block }) without reducedMotion: reduce, so scripts/liveQaA11y.mjs:203-206 presses Tab and immediately evaluates focusSnapshot, whose inViewport requires the focused element rect to intersect the viewport; with smooth scrolling the focus scroll is animated, so right after Tab the focused element can still be outside the viewport and focusProblem returns focus is not visible in the viewport; at 320px the /ask page is 3,744 px tall (quote-320.png), so the scroll from the reasons to the Send button is long. The same class of failure was already fixed for the agent live QA on branch agent/bug/live-agent-oauth-code-dot (af4a5dfc8, reducedMotion: reduce on the context), which is not on main. No queue row or open PR covers #3729 (QA-seeker-journey-live is the older D-462 runner-build row). Fix: create the seeker and referrer browser contexts in scripts/live-qa-seeker-journey.mjs with reducedMotion: reduce beside viewport and serviceWorkers: block, so the app @media (prefers-reduced-motion: reduce) rule turns the global smooth scroll off and the keyboard walk focus snapshot sees the focused element in the viewport immediately; keep every step, selector, timeout and assertion unchanged; red-first test in scripts/liveQaSeekerJourney.test.ts that runSeekerJourney creates its contexts with reducedMotion: reduce (and the existing viewport/serviceWorkers options) and that the quote step keyboard walk still runs; keep every existing fixture unchanged. After the fix lands, a manual Live QA (signed in) seeker-journey dispatch on the exact head completes the quote step at 320, 390 and 1280 and closes #3729 (D-409). No product, copy, price, money, login, identity, privacy, legal, schema, migration, switch, environment key, dependency or ranking change; the product smooth scroll stays as it is for users. Packet docs/plans/QA-seeker-journey-smooth-scroll.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-supply-counts.md",
+      "syncedTo": "D-805",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-supply-counts",
+      "title": "The D-064 weekly reading asks for companies with 1+ and 2+ available referrers but the admin baseline reports only the 3+ count and hides the rest below the top-12 slice: add and show the 1+ and 2+ counts (D-064, D-729)",
+      "lane": "admin-supply-counts",
+      "branch": "agent/queue/admin-supply-counts",
+      "owns": [
+        "shared/flowBaseline.ts",
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "docs/plans/ADMIN-supply-counts.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-805 CEO review (D-515 stand-in, D-064 supply focus): docs/SUPPLY_SPRINT.md:190 records Companies with 1+ / 2+ / 3+ available weekly; shared/flowBaseline.ts:57-62 has coverageSummary with only atOrAboveThreeAvailable; server/flowBaseline.ts:185-193 sorts coverageRows by waiting asks, slices to MAX_COMPANY_ROWS 12 and counts only >=3; GoalFlowBaselinePanel.tsx:22-23,59-62 prints only the 3+ line; live /api/companies (749 companies) carries no openToReferrals/referrerPresence. Fixture on main dc92a6ca5 (18 external companies: 12x1 available with waiting asks + 3x1 + 2x2 + 1x3) gives coverageSummary {totalCompanies:18,shownCompanies:12,atOrAboveThreeAvailable:1} and 12 shown rows all at 1 available; true 1+=18, 2+=3. Fix: optional atOrAboveOneAvailable and atOrAboveTwoAvailable in shared/flowBaseline.ts coverageSummary (zeros in emptyFlowBaseline; optional for older API answers); compute both from full coverageRows before the slice in server/flowBaseline.ts; render both beside the unchanged 3+ sentence in GoalFlowBaselinePanel.tsx when present, today's output when absent; red-first tests in server/flowBaseline.test.ts and client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx. No schema, migration, API break, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-work-mode-phrases.md",
+      "syncedTo": "D-811",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-work-mode-phrases",
+      "title": "\"hybrid jobs\" and \"onsite jobs\" answer 0 jobs while 2,321 hybrid and 31,398 onsite jobs exist: treat hybrid, onsite/on-site, work from office and in-office phrases as the Work mode filter on /jobs and the one search box",
+      "lane": "search-work-mode-phrases",
+      "branch": "agent/queue/search-work-mode-phrases",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "shared/search.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore/SearchJobsPaged.tsx",
+        "client/src/pages/explore/SearchJobsPaged.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "docs/plans/SEARCH-work-mode-phrases.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-811 CEO review (seeker journey, search; D-503, D-772, D-777, D-796, D-783, D-770, D-514, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main 1359265ad): GET /api/jobs/results?q=hybrid%20jobs&offset=0 answers total 0, ?q=hybrid%20roles 0, ?q=hybrid%20jobs&location=India&locDefault=1 0, ?q=hybrid 106 and ?q=hybrid%20engineer 11, and ?q=onsite%20jobs, ?q=on-site%20jobs, ?q=on%20site%20jobs, ?q=onsite%20roles, ?q=work%20from%20office%20jobs, ?q=in%20office%20jobs and ?q=in-office%20jobs 0 (?q=onsite 11, ?q=work%20from%20office 4, ?q=onsite%20engineer 1), while ?workMode=hybrid answers total 2321 (&location=India 203, &q=engineer 671), ?workMode=onsite 31398 (&location=India 2575, &q=engineer 9775) and ?q=remote%20jobs/?q=work%20from%20home answer the Remote work mode (D-777/D-796); GET /api/search?q=hybrid%20jobs&offset=0&locationDetails=1 answers kind job-title, total 0, no locationResult (?q=onsite%20jobs, ?q=on-site%20jobs and ?q=work%20from%20office 0; ?q=hybrid%20engineer 11) while ?q=remote%20jobs answers 4709 jobs with locationResult location remote state matched; /jobs?q=hybrid%20jobs renders No jobs match this search.; GET /api/locations?q=hybrid and ?q=onsite return no suggestions. Cause: readRemoteWorkPhrase (shared/jobsResults.ts:156-173), isRemoteJobsQuery (:177-185) and splitLeadingRemote (:195-205) recognise only remote phrases or a leading remote; splitLeadingRemoteQuery (:270-303) and splitWorkMode (:385, z.literal(remote)) know only remote; /api/search work-mode read is typed workMode?: remote with catalogJobQueryParts equating only catalogJobs.workMode = remote (server/search.ts:146-150,184-197,681-698,783,798,1257-1263) and shared/search.ts:101-133 has no work-mode field; the /jobs page (client/src/pages/jobs/JobsResultsPage.tsx:84-110) and /explore client (client/src/pages/explore/universalSearch.ts:162, UniversalSearchResults.tsx:90-111, SearchJobsPaged.tsx:38-66) apply only the remote split. Fix: recognise hybrid and onsite/on-site/on site/work from office/in office/in-office with an optional job-search word or work as the Hybrid and Onsite work modes on /api/jobs/results, /api/search and /jobs (bare phrase: work mode with no title words; phrase + role words: work mode with those title words; explicit workMode or place wins, locDefault=1 does not, D-514; single-word hybrid/onsite and remote roles, remote data analyst, work from home stay unchanged; the D-798 place reading follows the work mode); widen splitWorkMode to the three modes in shared/jobsResults.ts and add it additively to shared/search.ts with no locationResult place for hybrid/onsite; widen the /api/search work-mode read to the three modes; apply splitWorkMode in JobsResultsPage.tsx and in universalSearch.ts/UniversalSearchResults.tsx/SearchJobsPaged.tsx (See all jobs to /jobs?workMode=<mode>, page 2 keeps the work mode); keep the location typeahead unchanged (no place suggestion for a work mode). Red-first shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx, client/src/pages/explore/universalSearch.test.tsx, client/src/pages/explore/SearchJobsPaged.test.tsx and client/src/pages/explore.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, shared/search.ts, server/search.ts, server/jobExplorerStore.ts, client/src/pages/jobs/JobsResultsPage.tsx, client/src/pages/explore/universalSearch.ts, client/src/pages/explore/UniversalSearchResults.tsx and client/src/pages/explore/SearchJobsPaged.tsx with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-employment-type-jobs-query.md",
-      "syncedTo": "D-806",
+      "syncedTo": "D-812",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
       "id": "SEARCH-employment-type-jobs-query",
-      "title": "Full-time, part-time, hybrid, onsite, contract and internship phrases answer title matches instead of the matching filters: treat a bare employment-type or work-mode phrase as the employmentType/workMode filter on /api/jobs/results, /api/search, /jobs and /explore",
+      "title": "Full-time, part-time, contract, temporary and internship phrases answer title matches instead of the matching employment-type filters: treat a bare employment-type phrase as the employmentType filter on /api/jobs/results, /api/search, /jobs and /explore",
       "lane": "search-employment-type-jobs-query",
       "branch": "agent/queue/search-employment-type-jobs-query",
       "owns": [
@@ -29905,10 +29981,11 @@
         "client/src/pages/explore/universalSearch.ts",
         "client/src/pages/explore/universalSearch.test.tsx",
         "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore/SearchJobsPaged.tsx",
         "docs/plans/SEARCH-employment-type-jobs-query.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-806 CEO review (D-503, D-501, D-772, D-777, D-783, D-789, D-796, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main ef1f1e068) GET /api/jobs/results?q=full-time answers total 173 while ?employmentType=full_time answers 13,268; ?q=part-time 209 vs part_time 232; ?q=hybrid 106 vs workMode=hybrid 2,321; ?q=onsite 11 and ?q=on-site 172 vs workMode=onsite 31,398; ?q=contract 276 vs employmentType=contract 583; ?q=internship 136 and ?q=internships 12 vs internship 235; ?q=temporary 46 vs temporary 40; ?q=hybrid%20jobs, ?q=onsite%20jobs, ?q=contract%20jobs and ?q=internship%20jobs answer 0 on live (on main D-783 strips jobs and answers 106/11/276/136); ?q=full%20time and ?q=part%20time still split to time on live (on main D-789 guards the split and answers 173/209); /jobs?q=full%20time renders No jobs match this search. Code: shared/jobsResults.ts:149-170 (isRemoteJobsQuery, splitLeadingRemote) recognises only a leading remote, :186 stripJobSearchWord, :234-265 splitLeadingRemoteQuery, :347-351 response schema splitQuery/splitWorkMode: remote/splitLocation; server/jobExplorerStore.ts:667,724; server/search.ts:148,194,683,695,1257 (catalogJobQueryParts supports only workMode remote); server/locationSearch.ts:138,154 (EMPLOYMENT_TYPE_WORDS, D-789, guards the splitter only); client/src/pages/jobs/JobsResultsPage.tsx:84-109; client/src/pages/explore/universalSearch.ts:162. Fix: add a pure shared helper in shared/jobsResults.ts recognising a bare employment-type or work-mode phrase (case-insensitive, optionally plus one job-search word): full time/full-time/fulltime -> full_time, part time/part-time/parttime -> part_time, contract (and contract jobs/roles) -> contract, temporary/temp -> temporary, internship/internships -> internship, hybrid -> hybrid, onsite/on-site/on site/in office/in-office/work from office -> onsite; a phrase followed by role words (hybrid cloud engineer, contract manager, temporary assistant) stays a title search; an explicit filter the seeker chose wins; a connection default locDefault=1 does not count (D-514); remote phrases stay with D-772/D-777/D-796; extend the /api/jobs/results response schema with splitEmploymentType and allow splitWorkMode remote/hybrid/onsite; apply in server/jobExplorerStore.ts after the trailing-place split and the job-search-word strip (full time jobs in india -> employmentType=full_time, location=India, no title words); use the same helper in server/search.ts and extend the catalog job read (catalogJobQueryParts, searchCatalogJobRows, searchCatalogJobPage, rankedSearchJobs, rankedSearchPage) to accept workMode hybrid/onsite and employmentType beside the remote branch, returning the split fields in shared/search.ts; apply the split on /jobs (JobsResultsPage.tsx) and /explore (universalSearch.ts, UniversalSearchResults.tsx) like the remote split. Red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, server/jobExplorerStore.ts, server/search.ts and shared/search.ts with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-employment-type-jobs-query.md."
+      "note": "D-812 CEO review (D-503, D-501, D-772, D-777, D-783, D-789, D-796, D-811, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main 178396a41) GET /api/jobs/results?q=full-time answers total 173 while ?employmentType=full_time answers 13,268; ?q=part-time 209 vs part_time 232; ?q=contract 276 (first Commercial Contracts Specialist, full_time) vs employmentType=contract 583; ?q=internship 136 and ?q=internships 12 vs internship 235; ?q=temporary 46 vs temporary 40; ?q=full%20time and ?q=part%20time still split to time on live (on main D-789 guards the split and answers 173/209); ?q=contract%20jobs and ?q=internship%20jobs answer 0 on live (on main D-783 strips jobs and answers 276/136); /jobs?q=full%20time renders No jobs match this search. Code: shared/jobsResults.ts:177-205 (isRemoteJobsQuery, splitLeadingRemote) recognises only remote phrases and a leading remote, :221 stripJobSearchWord, :311 splitLeadingRemoteQuery, :424-428 response schema splitQuery/splitWorkMode: remote/splitLocation; server/jobExplorerStore.ts:668,742; server/search.ts:149,195,684,696,1289 (catalogJobQueryParts supports only workMode remote and no employment-type filter); server/locationSearch.ts:140,156 (EMPLOYMENT_TYPE_WORDS, D-789, guards the splitter only); client/src/pages/jobs/JobsResultsPage.tsx:84-109; client/src/pages/explore/universalSearch.ts:164. Fix: add a pure shared helper in shared/jobsResults.ts recognising a bare employment-type phrase (case-insensitive, optionally plus one job-search word): full time/full-time/fulltime -> full_time, part time/part-time/parttime -> part_time, contract (and contract jobs/roles) -> contract, temporary/temp -> temporary, internship/internships -> internship; a phrase followed by role words (contract manager, temporary assistant) stays a title search; an explicit employmentType the seeker chose wins; a connection default locDefault=1 does not count (D-514); work-mode phrases stay with D-811 SEARCH-work-mode-phrases and remote phrases with D-772/D-777/D-796; extend the /api/jobs/results response schema with splitEmploymentType; apply in server/jobExplorerStore.ts after the trailing-place split and the job-search-word strip (full time jobs in india -> employmentType=full_time, location=India, no title words); use the same helper in server/search.ts and extend the catalog job read (catalogJobQueryParts, searchCatalogJobRows, searchCatalogJobPage, rankedSearchJobs, rankedSearchPage) to accept the employmentType filter, returning splitEmploymentType in shared/search.ts; apply the split on /jobs (JobsResultsPage.tsx) and /explore (universalSearch.ts, UniversalSearchResults.tsx, SearchJobsPaged.tsx) like the work-mode split. Red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, shared/search.ts, server/jobExplorerStore.ts, server/search.ts, client/src/pages/jobs/JobsResultsPage.tsx and the /explore client files with the open SEARCH-work-mode-phrases (D-811) and SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-employment-type-jobs-query.md."
     }
   ]
 }
