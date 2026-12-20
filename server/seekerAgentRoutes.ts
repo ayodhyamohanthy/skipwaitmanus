@@ -98,6 +98,16 @@ import { DM_FOLLOW_REQUIRED, dmSendBlockFor, type DmFollowRequired, type DmSendB
 import { DM_REFUSAL_LIMIT_ERROR, DM_REFUSAL_LIMITED_REASON, DM_REFUSAL_WINDOW_MS, isDmRefusalLimited } from "./dmRefusalLimit";
 import { VOUCH_EVIDENCE_ENABLED, vouchEmployerNameSchema, vouchWorkEmailSchema } from "../shared/vouchEvidence";
 import { VouchEvidenceStoreError, type VouchStoreErrorCode } from "./vouchEvidenceStore";
+import {
+  ALERTS_CHANNELS_ENABLED,
+  alertChannelMutationResponseSchema,
+  alertChannelStatusResponseSchema,
+  slackChannelPutInputSchema,
+  teamsChannelPutInputSchema,
+  type AlertChannelDestination,
+  type AlertChannelStatusResponse,
+} from "../shared/alertChannels";
+import { AlertChannelsStoreError, type AlertChannelMutation } from "./alertChannelsStore";
 import { DocumentValidationError } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
@@ -444,6 +454,7 @@ export type SeekerAgentRouteDeps = {
     remove: (userId: number, employerId: number) => Promise<void>;
   };
   /**
+<<<<<<< HEAD
    * D-443 (2), D-867 (AGENT-ACT-dms): the person's own direct-message store and
    * gates (`server/dmRoutes.ts` / `server/db.ts`), always on the grant owner's
    * user id; the referrer gate, mutual-follow gate, refusal limit, 30-per-hour
@@ -459,6 +470,19 @@ export type SeekerAgentRouteDeps = {
     mutualFollow: (userA: number, userB: number) => Promise<boolean>;
     referrerGate: (senderUserId: number, recipientUserId: number) => Promise<ReferrerDmGate>;
     recentRefusals: (senderUserId: number) => Promise<number>;
+=======
+   * D-443 (2), D-869 (AGENT-ACT-alert-channels): the person's own alert-channel
+   * store (`getAlertChannelsStore()`), always on the grant owner's user id; the
+   * webhook validation, encryption, one-destination-per-person, destination-taken
+   * and masked-hint rules stay single-sourced. Optional so an older caller answers
+   * 503 until wired; `enabled` defaults to ALERTS_CHANNELS_ENABLED.
+   */
+  alertChannels?: {
+    enabled?: () => boolean;
+    status: (userId: number) => Promise<AlertChannelStatusResponse>;
+    connect: (userId: number, channel: "slack" | "teams", input: unknown) => Promise<AlertChannelMutation>;
+    disconnect: (userId: number) => Promise<AlertChannelStatusResponse>;
+>>>>>>> origin/main
   };
   now?: () => number;
 };
@@ -2823,6 +2847,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+<<<<<<< HEAD
   // ---- AGENT-ACT-dms (D-443 (2), D-867): the grant owner's own direct messages ----
   // Same DM store and gates as the person's own /api/dms routes: the referrer gate, the
   // mutual-follow gate, the hourly refusal limit, the 30-per-hour sender limit, the
@@ -3004,6 +3029,108 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
         return noStore(res).status(404).json({ error: "This member is not available" });
       }
       return unavailable();
+=======
+  // ---- AGENT-ACT-alert-channels (D-443 (2), D-869): the grant owner's own Slack/Teams alert channel ----
+  // Same alert-channels store, webhook validators, one-destination-per-person, destination-taken
+  // and masked-hint rules as the person's own Settings -> Notifications routes. Any live grant may
+  // read the masked status; connecting or disconnecting needs the `send` scope. The stored webhook
+  // URL is never returned or audited; the audit detail names only the channel.
+  const alertChannelLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const alertChannelsOn = () => (deps.alertChannels?.enabled ? deps.alertChannels.enabled() : ALERTS_CHANNELS_ENABLED);
+  const alertChannelDestinationView = (destination: AlertChannelDestination | null): AlertChannelDestination | null => destination
+    ? { channel: destination.channel, status: destination.status, hint: destination.hint }
+    : null;
+  const alertChannelFieldMessage = (error: z.ZodError, fallback: string): string => {
+    const message = error.issues[0]?.message ?? "";
+    if (!message || /^(Invalid input|Too small|Too big|Invalid string|Unrecognized key)/i.test(message)) return fallback;
+    return message;
+  };
+  const alertChannelError = (res: Response, error: unknown, fallback: string) => {
+    if (error instanceof AlertChannelsStoreError) return noStore(res).status(error.status).json({ error: error.message });
+    return noStore(res).status(503).json({ error: fallback });
+  };
+
+  app.get("/api/agent/v1/alert-channels", alertChannelLimit, async (req, res) => {
+    if (!deps.enabled() || !alertChannelsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.alert_channel_status");
+    if (!grant) return;
+    if (!deps.alertChannels) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_status", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your alert channel is unavailable right now. Try again in a moment." });
+    }
+    try {
+      const status = await deps.alertChannels.status(grant.userId);
+      const view = alertChannelStatusResponseSchema.parse({ destination: alertChannelDestinationView(status.destination) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_status", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_status", outcome: "failure" });
+      return alertChannelError(res, error, "Your alert channel is unavailable right now. Try again in a moment.");
+    }
+  });
+
+  const connectAlertChannel = (channel: "slack" | "teams") => async (req: Request, res: Response) => {
+    if (!deps.enabled() || !alertChannelsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.alert_channel_connect");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_connect", outcome: "denied", detail: channel });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.alertChannelScope });
+    }
+    const parsed = (channel === "slack" ? slackChannelPutInputSchema : teamsChannelPutInputSchema).safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_connect", outcome: "denied", detail: channel });
+      return noStore(res).status(400).json({
+        error: alertChannelFieldMessage(parsed.error, channel === "slack"
+          ? "Paste a Slack incoming webhook URL that starts with https://hooks.slack.com/."
+          : "Paste a Microsoft Teams webhook URL from webhook.office.com or logic.azure.com."),
+      });
+    }
+    const unavailableMessage = channel === "slack"
+      ? "We could not connect Slack alerts right now. Try again."
+      : "We could not connect Microsoft Teams alerts right now. Try again.";
+    if (!deps.alertChannels) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_connect", outcome: "failure", detail: channel });
+      return noStore(res).status(503).json({ error: unavailableMessage });
+    }
+    try {
+      const saved = await deps.alertChannels.connect(grant.userId, channel, parsed.data);
+      const destination = alertChannelDestinationView(saved.destination);
+      if (!destination) throw new Error("Alert channel destination missing");
+      const view = alertChannelMutationResponseSchema.parse({ destination });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_connect", outcome: "success", detail: channel });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof AlertChannelsStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_connect", outcome: denied ? "denied" : "failure", detail: channel });
+      return alertChannelError(res, error, unavailableMessage);
+    }
+  };
+  app.put("/api/agent/v1/alert-channels/slack", alertChannelLimit, connectAlertChannel("slack"));
+  app.put("/api/agent/v1/alert-channels/teams", alertChannelLimit, connectAlertChannel("teams"));
+
+  app.delete("/api/agent/v1/alert-channels", alertChannelLimit, async (req, res) => {
+    if (!deps.enabled() || !alertChannelsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.alert_channel_disconnect");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_disconnect", outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.alertChannelScope });
+    }
+    if (!deps.alertChannels) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_disconnect", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not disconnect your alert channel right now. Try again." });
+    }
+    try {
+      const status = await deps.alertChannels.disconnect(grant.userId);
+      const view = alertChannelStatusResponseSchema.parse({ destination: alertChannelDestinationView(status.destination) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_disconnect", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof AlertChannelsStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_disconnect", outcome: denied ? "denied" : "failure" });
+      return alertChannelError(res, error, "We could not disconnect your alert channel right now. Try again.");
+>>>>>>> origin/main
     }
   });
 
