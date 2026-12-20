@@ -111,7 +111,7 @@ export default function GoalReferrerImpact() {
           <Kicker>PRIVATE BY DEFAULT</Kicker>
           <h2 className="mt-3 text-[22px] font-semibold leading-[1.15] tracking-[-0.02em]">Verify your work email.</h2>
           <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Confirm a company email with a one-time code to unlock your private referral impact.</p>
-          <div className="mt-5"><GoalButton variant="primary" asChild><Link href={referrerSignInHref("/referrer/impact")}>Add work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
+          <div className="mt-5"><GoalButton variant="primary" asChild><Link href="/verify">Add work email<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
         </div>
       </Frame>
     );

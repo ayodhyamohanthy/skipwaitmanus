@@ -4,7 +4,8 @@
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import type { PublicCompany } from "../shared/companies";
 import { buildCompanyTypoIndex, type CompanyTypoIndex, type CompanyTypoResult, type CompanyTypoSuggestion } from "../shared/companyTypos";
-import { JOB_TITLE_VOCABULARY, stripRoleAtConnector, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
+import { JOB_TITLE_VOCABULARY, queryHasJobTitleWords, stripRoleAtConnector, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
+import { foldLocation } from "../shared/jobLocation";
 import { captureServerError } from "./sentry";
 
 /** The directory fields a name match or a typo correction reads (D-773/D-835). */
@@ -41,30 +42,99 @@ export function searchCompanies<C extends NamedCompany>(companies: readonly C[],
     .map(hit => hit.company);
 }
 
-/** D-765: the words a seeker adds to a company name when looking for its jobs ("stripe careers", "google jobs"). */
-export const COMPANY_SEARCH_WORDS: ReadonlySet<string> = new Set(["careers", "jobs", "openings", "hiring", "vacancies", "positions"]);
+/** D-765/D-870: the words a seeker adds to a company name when looking for its jobs ("stripe careers", "stripe job"). */
+export const COMPANY_SEARCH_WORDS: ReadonlySet<string> = new Set(["careers", "job", "jobs", "openings", "hiring", "vacancies", "positions"]);
 
 /**
- * D-765: the query with its company-search word removed — a leading "jobs at"/"careers at" or any
- * whole word from COMPANY_SEARCH_WORDS ("stripe careers", "stripe careers india", "stripe jobs in
- * bengaluru"). Returns null when the query carries no such word or nothing meaningful would remain.
+ * D-870: the leading company-search phrases that leave the company name behind — "<word> at" for a
+ * COMPANY_SEARCH_WORDS word, plus "jobs for", "work at" and "working at". Null when nothing follows.
+ */
+function leadingCompanySearchPhrase(query: string): { words: readonly string[]; rest: string[] } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 3) return null;
+  const first = tokens[0]!.toLowerCase();
+  const second = tokens[1]!.toLowerCase();
+  const pair = (COMPANY_SEARCH_WORDS.has(first) && second === "at")
+    || (first === "jobs" && second === "for")
+    || (first === "work" && second === "at")
+    || (first === "working" && second === "at");
+  if (!pair) return null;
+  return { words: [first], rest: tokens.slice(2) };
+}
+
+/** D-870: whether the query starts with a company-search phrase ("jobs at sofi", "jobs for google", "work at stripe"). */
+export function hasLeadingCompanySearchPhrase(query: string): boolean {
+  return leadingCompanySearchPhrase(query) !== null;
+}
+
+/**
+ * D-765/D-870: the query with its company-search phrase removed — a leading "jobs at"/"careers at"/
+ * "jobs for"/"work at"/"working at" or any whole word from COMPANY_SEARCH_WORDS ("stripe careers",
+ * "stripe job openings", "stripe careers india", "stripe jobs in bengaluru"). Returns null when the
+ * query carries no such phrase or nothing meaningful would remain.
  */
 export function stripCompanySearchWord(query: string): { query: string; words: readonly string[] } | null {
   let tokens = query.trim().split(/\s+/).filter(Boolean);
   if (tokens.length < 2) return null;
   const words: string[] = [];
-  const first = tokens[0]?.toLowerCase() ?? "";
-  if (tokens.length >= 3 && COMPANY_SEARCH_WORDS.has(first) && tokens[1]?.toLowerCase() === "at") {
-    words.push(first);
-    tokens = tokens.slice(2);
+  const leading = leadingCompanySearchPhrase(query);
+  if (leading) {
+    words.push(...leading.words);
+    tokens = leading.rest;
   }
   const kept = tokens.filter(token => {
     if (COMPANY_SEARCH_WORDS.has(token.toLowerCase())) { words.push(token.toLowerCase()); return false; }
     return true;
   });
   if (words.length === 0 || kept.length === 0) return null;
-  if (kept.every(token => token.toLowerCase() === "at" || token.toLowerCase() === "in")) return null;
+  if (kept.every(token => token.toLowerCase() === "at" || token.toLowerCase() === "in" || token.toLowerCase() === "for")) return null;
   return { query: kept.join(" "), words };
+}
+
+/**
+ * D-896: a trailing "in <listed company>" is a company lookup, not a place, when its head is a
+ * company-search phrase ("jobs in stripe") or a role phrase ("engineer in stripe"). The head must carry
+ * that kind of word, and the tail must be a listed company exactly (callers must not pass prefix or
+ * contains matching). A company-search head ("jobs") may only rewrite when the tail is not a real place,
+ * or is only a place alias ("jobs in sofi"); a role-only head ("engineer") may only rewrite when the tail
+ * is absent from the gazetteer at all, so "engineer in phoenix" stays the city (D-868). A tail that
+ * carries a company-search word ("engineer in india jobs") is a job-search phrase, not a company name,
+ * and stays with the D-845/D-783 word readers. `isPlaceAliasOnly` receives the folded tail, matching the
+ * gazetteer helper's contract. Returns the rewritten query for the existing "at" readers, or null to
+ * leave the query unchanged.
+ */
+export async function inCompanyAtQuery(
+  query: string,
+  checks: {
+    isListedCompany: (tail: string) => boolean | Promise<boolean>;
+    isKnownPlace: (tail: string) => boolean | Promise<boolean>;
+    isPlaceAliasOnly: (foldedTail: string) => boolean | Promise<boolean>;
+  },
+): Promise<string | null> {
+  const trimmed = query.trim();
+  const lower = trimmed.toLowerCase();
+  let marker = -1;
+  for (let at = lower.indexOf("in"); at !== -1; at = lower.indexOf("in", at + 1)) {
+    const before = at > 0 && /\s/.test(trimmed[at - 1]!);
+    const after = at + 2 < trimmed.length && /\s/.test(trimmed[at + 2]!);
+    if (before && after) marker = at;
+  }
+  if (marker === -1) return null;
+  const head = trimmed.slice(0, marker).trim();
+  const tail = trimmed.slice(marker + 2).trim();
+  if (!head || !tail || head.endsWith(" at")) return null;
+  if (tail.split(/\s+/).some(word => COMPANY_SEARCH_WORDS.has(word.toLowerCase()))) return null;
+  const companyWord = head.split(/\s+/).some(word => COMPANY_SEARCH_WORDS.has(word.toLowerCase()));
+  const roleWord = queryHasJobTitleWords(head);
+  if (!companyWord && !roleWord) return null;
+  const knownPlace = await checks.isKnownPlace(tail);
+  if (roleWord && !companyWord) {
+    if (knownPlace) return null;
+  } else if (knownPlace && !(await checks.isPlaceAliasOnly(foldLocation(tail)))) {
+    return null;
+  }
+  if (!(await checks.isListedCompany(tail))) return null;
+  return `${head} at ${tail}`;
 }
 
 /** SEARCH-company-typos (D-498): a search answer that may carry a correction or "Did you mean" names. */

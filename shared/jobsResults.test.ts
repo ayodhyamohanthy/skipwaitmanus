@@ -30,11 +30,14 @@ import {
   isBareRemotePhrase,
   isRemoteJobsQuery,
   leadingPlaceCandidate,
+  inPlaceRemoteQuery,
   placeFirstRemoteQuery,
+  placeFirstWorkModeQuery,
   placeOnlyJobQuery,
   splitLeadingRemote,
   splitLeadingRemoteQuery,
   splitEmploymentTypeQuery,
+  splitCareerStageQuery,
   stripJobSearchWord,
 } from "./jobsResults";
 
@@ -532,9 +535,29 @@ describe("placeOnlyJobQuery (SEARCH-jobs-in-place-query, D-795)", () => {
   });
 
   it.each([
+    ["jobs in the uk", "uk", { place: "uk", remote: false }],
+    ["jobs in the united states", "united states", { place: "united states", remote: false }],
+    ["careers in the uk", "uk", { place: "uk", remote: false }],
+    ["openings in the uk", "uk", { place: "uk", remote: false }],
+    ["vacancies in the uk", "uk", { place: "uk", remote: false }],
+    ["roles in the uk", "uk", { place: "uk", remote: false }],
+    ["hiring in the uk", "uk", { place: "uk", remote: false }],
+    ["jobs in the netherlands", "the netherlands", { place: "the netherlands", remote: false }],
+    ["jobs in uk", "uk", { place: "uk", remote: false }],
+    ["jobs in united states", "united states", { place: "united states", remote: false }],
+  ] as const)("D-837: reads %j with place %j as a place-only job query", (query, place, expected) => {
+    expect(placeOnlyJobQuery(query, place)).toEqual(expected);
+  });
+
+  it.each([
     ["jobs", null],
     ["jobs", ""],
     ["engineer in bengaluru", "bengaluru"],
+    ["engineer in the uk", "uk"],
+    ["remote in uk", "uk"],
+    ["remote in united states", "united states"],
+    ["remote in india", "india"],
+    ["remote in sales", "sales"],
     ["stripe careers", null],
     ["jobs at stripe", "stripe"],
     ["", "bengaluru"],
@@ -642,6 +665,30 @@ describe("JOBS-remote-in-place (D-798): a leading remote phrase followed by a pl
     expect(split.splitQuery).toBeUndefined();
     expect(split.query).not.toHaveProperty("loc");
     expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it.each([
+    ["remote in the uk", "uk"],
+    ["remote jobs in the uk", "uk"],
+    ["remote in the united states", "united states"],
+    ["remote jobs in the united states", "united states"],
+  ] as const)("D-837: treats \"in the\" as one connector for %j, so the Remote work mode is in %j", (q, place) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+    expect(split.query).toMatchObject({ q: "", workMode: "remote", location: place });
+    expect(split.splitWorkMode).toBe("remote");
+    expect(split.splitLocation).toBe(place);
+    expect(split.splitQuery).toBeUndefined();
+    expect(split.query).not.toHaveProperty("loc");
+    expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it.each([
+    ["remote in uk", "uk"],
+    ["remote in united states", "united states"],
+  ] as const)("D-837: keeps %j unchanged", (q, place) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+    expect(split.splitLocation).toBe(place);
+    expect(split.splitQuery).toBeUndefined();
   });
 
   it("keeps remote engineer in india as today's D-772 split so the store's trailing-place split still applies", () => {
@@ -952,5 +999,122 @@ describe("SEARCH-remote-place-order (D-833): place-first remote phrase candidate
     "remote",
   ])("leaves %j unchanged", query => {
     expect(placeFirstRemoteQuery(query)).toBeNull();
+  });
+});
+
+describe("SEARCH-in-place-remote-query (D-915): in-place remote phrase candidate", () => {
+  it.each([
+    ["jobs in india remote", "india", ""],
+    ["engineer in india remote", "india", "engineer"],
+    ["engineer in india remote jobs", "india", "engineer"],
+    ["engineer in india remote work", "india", "engineer"],
+    ["jobs in bengaluru remote", "bengaluru", ""],
+    ["engineer in bengaluru remote", "bengaluru", "engineer"],
+    ["software engineer in india remote", "india", "software engineer"],
+    ["engineer in the united states remote", "united states", "engineer"],
+    ["jobs in new york remote", "new york", ""],
+    ["in india remote", "india", ""],
+    ["  engineer   in   india   remote  ", "india", "engineer"],
+  ] as const)("reads %j as place %j with remote words %j", (query, place, role) => {
+    expect(inPlaceRemoteQuery(query)).toEqual({ place, query: role });
+  });
+
+  it.each([
+    "remote jobs",
+    "remote in india",
+    "bengaluru remote jobs",
+    "engineer remote jobs in india",
+    "jobs in india",
+    "engineer in india",
+    "remote",
+    "engineer in remote",
+    "engineer in india hybrid jobs",
+    "engineer in india remote hybrid",
+  ])("leaves %j unchanged", query => {
+    expect(inPlaceRemoteQuery(query)).toBeNull();
+  });
+});
+
+describe("SEARCH-work-mode-place-query (D-857): place-first hybrid and onsite phrase candidate", () => {
+  it.each([
+    ["bengaluru hybrid jobs", "bengaluru", "hybrid"],
+    ["Bengaluru hybrid roles", "Bengaluru", "hybrid"],
+    ["bengaluru hybrid openings", "bengaluru", "hybrid"],
+    ["new york onsite roles", "new york", "onsite"],
+    ["bengaluru on-site jobs", "bengaluru", "onsite"],
+    ["bengaluru in office jobs", "bengaluru", "onsite"],
+    ["  bengaluru   hybrid   jobs  ", "bengaluru", "hybrid"],
+  ] as const)("reads %j as place %j in work mode %j", (query, place, mode) => {
+    expect(placeFirstWorkModeQuery(query)).toEqual({ place, mode });
+  });
+
+  it.each([
+    "hybrid jobs",
+    "onsite jobs",
+    "hybrid",
+    "onsite",
+    "hybrid engineer",
+    "bengaluru hybrid engineer",
+    "bengaluru onsite engineer",
+    "hybrid jobs in bengaluru",
+    "hybrid jobs bengaluru",
+    "bengaluru hybrid",
+    "in bengaluru hybrid jobs",
+    "bengaluru remote jobs",
+    "remote jobs in bengaluru",
+    "jobs in bengaluru",
+    "bengaluru jobs",
+  ])("leaves %j unchanged", query => {
+    expect(placeFirstWorkModeQuery(query)).toBeNull();
+  });
+});
+
+describe("splitCareerStageQuery (SEARCH-career-stage-level-query, D-892)", () => {
+  it.each([
+    ["fresher", 2],
+    ["freshers", 2],
+    ["entry level", 2],
+    ["entry-level", 2],
+    ["entrylevel", 2],
+    ["junior", 2],
+    ["mid level", 4],
+    ["mid-level", 4],
+    ["midlevel", 4],
+  ] as const)("reads %j as level %i with no title words", (query, level) => {
+    expect(splitCareerStageQuery(query)).toEqual({ query: "", level });
+  });
+
+  it.each([
+    ["fresher engineer", "engineer", 2],
+    ["Fresher Software Engineer", "Software Engineer", 2],
+    ["software engineer fresher", "software engineer", 2],
+    ["entry level software engineer", "software engineer", 2],
+    ["entry-level engineer", "engineer", 2],
+    ["junior engineer", "engineer", 2],
+    ["mid level engineer", "engineer", 4],
+    ["mid-level engineer", "engineer", 4],
+    ["fresher jobs", "", 2],
+    ["entry level jobs", "", 2],
+    ["mid level roles", "", 4],
+    ["fresher engineer jobs", "engineer jobs", 2],
+    ["fresher social work engineer", "social work engineer", 2],
+  ] as const)("reads %j as query %j with level %i", (query, kept, level) => {
+    expect(splitCareerStageQuery(query)).toEqual({ query: kept, level });
+  });
+
+  it.each([
+    "entry", "entry clerk", "data entry", "grad", "new grad engineer", "graduate engineer",
+    "mid", "mid engineer", "senior engineer", "intern", "internship", "jr engineer",
+    "engineer", "remote jobs", "work from home", "hybrid", "jobs", "", "  ",
+  ])("leaves %j as typed", query => {
+    expect(splitCareerStageQuery(query)).toBeNull();
+  });
+
+  it("accepts the optional splitLevel on the strict response and refuses an unknown level", () => {
+    const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };
+    expect(jobsResultsResponseSchema.parse({ ...base, splitLevel: 2 })).toMatchObject({ splitLevel: 2 });
+    expect(jobsResultsResponseSchema.parse(base).splitLevel).toBeUndefined();
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitLevel: 11 }).success).toBe(false);
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitLevel: 0 }).success).toBe(false);
   });
 });
