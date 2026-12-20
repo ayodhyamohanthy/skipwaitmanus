@@ -30576,7 +30576,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ANALYTICS-signup-complete-methods.md",
       "syncedTo": "D-839",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30604,7 +30604,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/COMPANY-presence-freshness.md",
       "syncedTo": "D-840",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30880,6 +30880,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-852 CEO review (seeker journey, search; D-783, D-765, D-795, D-770, D-815, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 22e0c47bd, API f3d46a346, web aa70aba2f): GET /api/jobs/results?q=data%20jobs&offset=0 answers total 0 with no splitQuery while ?q=data answers 1252; ?q=ai%20jobs 0 vs ?q=ai 22089; ?q=cloud%20jobs 0 vs 227; ?q=finance%20jobs 0 vs 549; ?q=legal%20jobs 0 vs 261; ?q=talent%20jobs 0 vs 275; ?q=ux%20jobs 0 vs 1602; ?q=ui%20jobs 0 vs 19367; ?q=intern%20jobs 0 vs 837; ?q=sales%20jobs 0 vs 2453; ?q=hr%20jobs 0 vs 6488; ?q=doctor%20jobs 0 vs 11; GET /api/search?q=data%20jobs&locationDetails=1&typos=1&offset=0 answers kind job-title, total 0 while ?q=data answers 1252; ?q=ai%20jobs 0 vs 22089; ?q=cloud%20jobs 0 vs 227; ?q=finance%20jobs 0 vs 549; ?q=legal%20jobs 0 vs 261; ?q=talent%20jobs 0 vs 309; ?q=ux%20jobs 0 vs 328; ?q=ui%20jobs 0 vs 328; ?q=intern%20jobs 0 vs 837; ?q=sales%20jobs 0 vs 2453; ?q=hr%20jobs 0 vs 319; ?q=doctor%20jobs answers kind company-name, total 13, companies [Time Doctor]; /jobs?q=data%20jobs renders No jobs match this search. while /jobs?q=data shows 1252. Code on main 22e0c47bd: server/jobExplorerStore.ts:797 guards the D-783 strip with namesListedCompany(listed, kept) (:463-471: name.startsWith(normalized) || name.includes(normalized) and alias includes), so data matches Databricks/Datadog/Datafold/Dataiku, ai matches AIOS/AiPrise/Airbnb/Airbyte, cloud matches Cloudflare, finance matches SoFi (alias), legal matches Legalist, talent matches Jobandtalent/United Talent Agency, ux matches InfluxData, ui matches UiPath/Buildkite/CircuitHub, intern matches ASM International/PWR PACK INTERNATIONAL B.V., sales matches Salesloft/SalesPatriot, hr matches Anthrogen/Anthropic/OneChronos, doctor matches Time Doctor; server/search.ts:978 guards the D-783 strip with matchedFor(kept).length === 0 (:741-748 -> searchCompanies, server/companySearch.ts:21-28 rank: name prefix, alias includes, name contains), so the same loose match blocks the strip; server/search.ts:925-960 (D-765) answers doctor jobs as Time Doctor (13 jobs, company card) because doctor is not in JOB_TITLE_VOCABULARY. Fix: in server/jobExplorerStore.ts D-783 block replace the namesListedCompany(listed, kept) guard with an exact-name check (normalized company name or alias equals the kept words), keeping the whole-query check and every control; in server/search.ts D-783 block replace matchedFor(kept).length === 0 with an exact-name check (isExactCompanyName), and in the D-765 block require the stripped words to name a listed company exactly so doctor jobs falls through to the D-783 strip; red-first tests in server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; keep every control unchanged (engineer jobs 11878, nurse jobs 132, data analyst jobs 901, stripe careers 725, google jobs 4, jobs at stripe 725, sofi jobs 67, jobs at sofi 67, jobs alone, a company's own name, explicit workMode/location and exact=1). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-role-jobs-company-substring.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/LOC-typeahead-country-short-names.md",
+      "syncedTo": "D-854",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "LOC-typeahead-country-short-names",
+      "title": "\"USA\" suggests Concord (0 jobs), \"America\" suggests Americana and \"Britain\" suggests nothing in the location box: read the everyday short country names (USA, America, Britain, U.S., U.S.A., U.K.) in the typeahead and the filter",
+      "lane": "loc-typeahead-country-short-names",
+      "branch": "agent/queue/loc-typeahead-country-short-names",
+      "owns": [
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "shared/jobLocation.ts",
+        "shared/jobLocation.test.ts",
+        "docs/plans/LOC-typeahead-country-short-names.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-854 CEO review (D-793, D-756, D-464, D-441, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API f3d46a346, web 6aa70aba2): GET /api/locations?q=USA answers Concord [city], United States [country], Remote in United States [remote], Concord, North Carolina, United States [city] while ?q=US answers United States first; ?q=America answers Americana, São Paulo, Brazil [city], American Samoa [country], Remote in American Samoa [remote]; ?q=Britain answers no suggestions; ?q=U.S. answers Wuxi, Jiangsu, China [city], Fushun, Liaoning, China [city], U.S. Virgin Islands [country]; ?q=U.S.A. and ?q=U.K. answer no suggestions; GET /api/jobs/results?q=engineer&location=usa answers total 5548 (same as location=United%20States 5548) while location=Concord answers 0; location=america answers 27 (raw text matches on North America) and location=britain answers 1 (raw text match on Great Britain) while location=Great%20Britain answers 467 and location=UK 470. Cause: server/data/gazetteer.json holds USA as an exact alias of United States and of Concord, Usa River and Yokkaichi and holds no America, Britain, U.S., U.S.A. or U.K.; server/locationSearch.ts:192-196 (D-756) adds a bare Concord suggestion first because the exact city match is only an alias of the query and several cities are named Concord; server/jobPlaces.ts:81-84 COUNTRY_NAMES has US: [United States of America] and GB: [UK, Great Britain] only; shared/jobLocation.ts:20-32 ALIAS_GROUPS has [united states, usa, us] and [united kingdom, uk] only; foldLocation turns U.S. into u s. Fix per packet docs/plans/LOC-typeahead-country-short-names.md: add USA, America, U.S., U.S.A. to the US names and Britain, U.K. to the GB names in COUNTRY_NAMES and ALIAS_GROUPS, and in findLocationSuggestions skip the bare ambiguous-city suggestion when the exact city match is only an alias of the query and an exact country match exists; keep US, UK, Great Britain, United States of America, SF, San Francisco, New York, Ontario, India and Remote unchanged. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
