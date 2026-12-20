@@ -29813,6 +29813,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-801 CEO review (D-481 final-version list, D-393, D-153, D-086, D-087, D-437, D-434, D-200, D-085): live web 20 Dec 2026 (main 64c3933e0) assets/GoalAdminSupport-mhkCBAzY.js carries 'Sandbox requests arrive with QA-sandbox-requests; until then a demo send would reach a real company.' and 'Try this in the sandbox'; shared/adminSupport.ts:21-26 keeps SANDBOX_ASKS_AVAILABLE = false and :215-216 sandboxAskTarget answers available false; server/adminSupport.ts:210 passes it to the support view; client/src/pages/goal/admin/GoalAdminSupport.tsx:121-135 renders the disabled control; server/adminSupport.test.ts:206-211 and client/src/pages/goal/admin/adminSupport.goal.test.tsx:114-120 pin the off state and stale reason; QA-sandbox-requests is done and server/db.ts:3018-3100 routes every sandbox request to the demo referrer alone and out of every real count. Fix: set SANDBOX_ASKS_AVAILABLE = true and update the comment; replace the stale disabled reason with a truthful no-job-link reason; keep the enabled handoff (saveAskPrefill then /ask), helper line and rest of the page unchanged; red-first tests in server/adminSupport.test.ts and client/src/pages/goal/admin/adminSupport.goal.test.tsx; 1280/390 captures in design/goal-ui/captures/admin-sandbox-ask-release/; live readback after deploy (chunk has no stale reason; admin session GET /api/admin/support answers sandbox.available true for a request with a job link). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-supply-counts.md",
+      "syncedTo": "D-805",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-supply-counts",
+      "title": "The D-064 weekly reading asks for companies with 1+ and 2+ available referrers but the admin baseline reports only the 3+ count and hides the rest below the top-12 slice: add and show the 1+ and 2+ counts (D-064, D-729)",
+      "lane": "admin-supply-counts",
+      "branch": "agent/queue/admin-supply-counts",
+      "owns": [
+        "shared/flowBaseline.ts",
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "docs/plans/ADMIN-supply-counts.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-805 CEO review (D-515 stand-in, D-064 supply focus): docs/SUPPLY_SPRINT.md:190 records Companies with 1+ / 2+ / 3+ available weekly; shared/flowBaseline.ts:57-62 has coverageSummary with only atOrAboveThreeAvailable; server/flowBaseline.ts:185-193 sorts coverageRows by waiting asks, slices to MAX_COMPANY_ROWS 12 and counts only >=3; GoalFlowBaselinePanel.tsx:22-23,59-62 prints only the 3+ line; live /api/companies (749 companies) carries no openToReferrals/referrerPresence. Fixture on main dc92a6ca5 (18 external companies: 12x1 available with waiting asks + 3x1 + 2x2 + 1x3) gives coverageSummary {totalCompanies:18,shownCompanies:12,atOrAboveThreeAvailable:1} and 12 shown rows all at 1 available; true 1+=18, 2+=3. Fix: optional atOrAboveOneAvailable and atOrAboveTwoAvailable in shared/flowBaseline.ts coverageSummary (zeros in emptyFlowBaseline; optional for older API answers); compute both from full coverageRows before the slice in server/flowBaseline.ts; render both beside the unchanged 3+ sentence in GoalFlowBaselinePanel.tsx when present, today's output when absent; red-first tests in server/flowBaseline.test.ts and client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx. No schema, migration, API break, switch, env key, dependency, price, money, login, identity, privacy or legal change."
     }
   ]
 }
