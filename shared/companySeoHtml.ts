@@ -6,7 +6,7 @@ import {
 import { demandHelpLine } from "./companyDemand";
 import { LANDING_REFERRAL_COST, REFERRER_MONEY_SENTENCE } from "./moneyCopy";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "./referrerPresenceCopy";
-import { referrerSignInHref } from "../client/src/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "./referDoorContent";
 
 export interface CompanySeoHtml {
   readonly metadata: ReturnType<typeof companySeoMetadata>;
@@ -44,7 +44,7 @@ function nextStep(href: string, label: string, showCost: boolean): string {
 function employeeInvitation(name?: string): string {
   const label = name ? demandHelpLine(name) : "Verify your work email to help with referral requests.";
   return `<aside aria-label="For employees" class="mt-6 border-t border-g-hairline pt-4 text-g-meta">`
-    + `<a data-company-seo-invitation href="${html(referrerSignInHref())}" class="${TEXT_LINK}">${html(label)}</a>`
+    + `<a data-company-seo-invitation href="${html(REFER_DOOR_ROUTE)}" class="${TEXT_LINK}">${html(label)}</a>`
     + `<p>${html(REFERRER_MONEY_SENTENCE)} You decide whether to refer, following your employer’s process.</p></aside>`;
 }
 

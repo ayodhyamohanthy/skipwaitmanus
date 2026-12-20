@@ -1233,6 +1233,17 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     const bugFacts = isBugIssueTask(task) ? prFacts?.get?.(task.branch) ?? null : null;
     const bugFixLanded = bugFacts?.fix?.state === "merged" && /^[0-9a-f]{40}$/.test(String(bugFacts.fix.mergeSha ?? ""));
     const landed = landedBefore || continuity || bugFixLanded;
+    // D-942: the report stream is evidence as well as the pull request. The newest report decides the row's
+    // landing state for hand-off, and a row whose report and status disagree keeps that disagreement visible
+    // instead of being silently counted open or done. Missing reports are not mismatches (most older done rows
+    // predate the log); only an actual latest report counts.
+    const newestReport = (byTask.get(id) ?? [])[0] ?? null;
+    const reportedLanded = newestReport?.status === "landed";
+    const reportGap = reportedLanded && task.status !== "done"
+      ? "landed-report-not-done"
+      : task.status === "done" && newestReport && !reportedLanded
+      ? "done-row-without-landed-report"
+      : null;
     const owner = holderOf(info, id);
     const unblockers = unblockersOf(arch, id, landedUnblocks);
     let said = standingReport(byTask.get(id) ?? [], owner, unblockers);
@@ -1259,14 +1270,15 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
       gateOnlyRed: ci.state === "red" && ci.gateOnly === true && typeof ci.sha === "string" && Boolean(info?.tipSha) && ci.sha === info.tipSha,
       // D-314: red only at the pre-D-292 scope-check step on this exact head: a run from before the workflow change.
       legacyScopeRed: ci.state === "red" && ci.legacyScope === true && typeof ci.sha === "string" && Boolean(info?.tipSha) && ci.sha === info.tipSha,
-      done: task.status === "done" || ((task.status === "todo" || packet) && landed),
-      open: task.status === "todo" && Boolean(info) && !landed,
+      done: task.status === "done" || reportedLanded || ((task.status === "todo" || packet) && landed),
+      reportGap,
+      open: task.status === "todo" && Boolean(info) && !landed && !reportedLanded,
       // D-412 (3): the open pull request's tip changes only documentation while the row owns code: it is unbuilt.
-      statusOnly: task.status === "todo" && Boolean(info) && !landed && factsOnTip && statusOnlyPull({ task, paths: facts.paths }),
+      statusOnly: task.status === "todo" && Boolean(info) && !landed && !reportedLanded && factsOnTip && statusOnlyPull({ task, paths: facts.paths }),
       // PICKER-empty-landing, issue #3164: the open pull request's own commits beyond main change no file (the
       // loader's `noFileCommits`), so there is nothing to land. PR #1666 was handed out as LAND and auto-land queued
       // it while GitHub read changed_files: 0.
-      emptyPull: task.status === "todo" && Boolean(info) && !landed && info.noFileCommits === true,
+      emptyPull: task.status === "todo" && Boolean(info) && !landed && !reportedLanded && info.noFileCommits === true,
       packet, writers: packet ? everyone(archMarkers, ["Claim", "Takeover"]) : [],
       packetLander: packet ? (archMarkers.at(-1)?.verb === "Land claim" ? archMarkers.at(-1).who : null) : null,
       // The pull request's changed paths (null when unknown) and whether the CI review gate already clears its tip.
@@ -2020,7 +2032,10 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
     // D-202: an out-of-sync task shows the decision that holds it, not its old state.
     const stale = outOfSyncOf(v, register);
     let state;
-    if (v.done) state = "done";
+    // D-942: landed evidence is kept, but a row whose status is behind its latest landed report is handed no
+    // work and stays visibly stale until its row is re-synced. A done row whose latest report is not landed
+    // keeps its done state and carries reportGap for the audit board.
+    if (v.done) state = v.reportGap === "landed-report-not-done" ? "stale (landed report)" : "done";
     else if (stale) state = `re-sync (${stale})`;
     else if (task.status === "owner") state = "owner";
     else if (task.status === "in-review") state = "in-review";
@@ -2046,9 +2061,9 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
       : ["todo", "waiting", "architect"].includes(state) ? "open" : "progress";
     const behind = prBehind.get(v.work);
     const holder = archHeld ? holderOf(v.arch, task.id) : v.open ? v.owner : null;
-    const level = state === "done" ? null : levels.get(task.id) ?? null;
+    const level = state === "done" || v.done ? null : levels.get(task.id) ?? null;
     return {
-      id: task.id, title: task.title, tier: task.tier, lane: task.lane, role: roleOf(task), state, health,
+      id: task.id, title: task.title, tier: task.tier, lane: task.lane, role: roleOf(task), state, health, reportGap: v.reportGap,
       ...(level ? { priority: level.level, priorityRule: level.rule } : {}),
       ...(v.said?.status === "blocked" ? { blockAgeHours: Math.max(0, Math.floor((now - v.said.at) / HOUR)), blockWaitingForEvidence: v.blockWaitingForEvidence } : {}),
       ...(task.epic ? { epic: task.epic } : {}),

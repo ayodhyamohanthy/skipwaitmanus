@@ -128,7 +128,7 @@ describe("Referrer work-email OTP verification", () => {
     expect(select.value).toBe("Design");
     fireEvent.change(select, { target: { value: "Data" } });
     fireEvent.click(screen.getByRole("button", { name: /Finish/ }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/referrer-preferences", expect.objectContaining({ method: "PUT", body: JSON.stringify({ preferAreas: ["Data", "Design"] }) })));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/referrer-preferences", expect.objectContaining({ method: "PUT", body: JSON.stringify({ preferAreas: ["Data", "Design"], referralCapacity: 3 }) })));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
