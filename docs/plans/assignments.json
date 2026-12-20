@@ -32305,6 +32305,108 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-935 CEO review (D-515 stand-in, referrer journey focus; D-568, D-057, D-245, D-901, D-919, D-928, D-933, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main e901356f6): client/src/pages/goal/wall-link/GoalWallLink.tsx:28-44 reads useReferrerAccess and sets verified = access.status === verified; :80-90 collapses checking, error, unverified and code_required into one !verified branch that renders Verify your work email with a link to /verify. A personal-login referrer (D-057) is verified but needs the in-session GoalWorkEmailStepUp that /queue, /referrer-home, /referrer/impact, /post-opportunity, /inbox, /conversation/:id and /referrer/find-candidates show; a checking verdict shows the verify card instead of loading; a failed verdict check shows the verify card instead of a retryable error. Fix per packet docs/plans/REFER-wall-link-gate.md: gate the signed-in page on access.status — checking shows a loading status with no verify card or manage fetch, error shows a retryable GoalErrorState with access.retry, code_required shows GoalWorkEmailStepUp, unverified keeps the Verify your work email card linking to /verify, verified renders the existing manage page; keep the signed-out gate on referrerSignInHref(/referrer/wall-link) and the GoalAppShell frame; red-first tests in a new client/src/pages/goal/wall-link/GoalWallLink.test.tsx (mock useReferrerAccess and @/_core/auth; code_required step-up with no verify link or manage fetch, checking loading, error retry, unverified /verify link, signed-out sign-in href, verified manage page). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-wall-link-gate.md."
+    },
+    {
+      "id": "DRIVE-referrer-gate",
+      "title": "The referral-drive pages have no referrer access gate, /drives/new shows raw error codes, and the co-host CTA never enrolls a colleague: gate both pages on useReferrerAccess, map the drive error codes to plain copy, and wire the co-host button to POST /api/drives/co-host (D-177, D-476, D-057, D-245)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DRIVE-referrer-gate.md",
+      "tier": 2,
+      "lane": "drive-referrer-gate",
+      "branch": "agent/queue/drive-referrer-gate",
+      "status": "todo",
+      "syncedTo": "D-936",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/drives/GoalCreateDrive.tsx",
+        "client/src/pages/goal/drives/GoalReferralDrive.tsx",
+        "client/src/pages/goal/drives/referralDrives.test.tsx",
+        "docs/plans/DRIVE-referrer-gate.md",
+        "docs/plans/tasks/1291-DRIVE-referrer-gate.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-936 CEO review (referrer journey focus; D-177, D-476, D-568, D-057, D-245, D-494, D-408, D-919, D-935, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 79e7e98f6): REFERRAL_DRIVES_ENABLED = true (shared/referralDrives.ts:7). client/src/pages/goal/drives/GoalCreateDrive.tsx:57 reads only useAuth and :159-176 gates only on !isLoaded and !isSignedIn, so every signed-in account sees the composer; on publish (:116-135) an unverified account gets 403 { error: verify_work_email } (server/referralDrivesRoutes.ts:155) and serverError (:46-50) returns body.error verbatim, so :129 renders the raw machine code verify_work_email in the alert (:240); a code_required session gets 403 workEmailCodeRequiredBody() (server/referralDrivesRoutes.ts:172; shared/referrerStepUp.ts:25-26) whose sentence is shown in the alert with no code field; rate_limited, invalid_input and operation_conflict are raw codes too (server/referralDrivesRoutes.ts:29-36). client/src/pages/goal/drives/GoalReferralDrive.tsx:219-221 renders the co-host CTA as referrerSignInHref(/drive/:slug) for every visitor: a signed-out colleague signs in and returns to the same link, a signed-in verified referrer is sent to /sign-in, a signed-in unverified account goes to the standalone work-email sign-in instead of /verify (D-919 class), a code_required session goes to sign-in instead of the step-up, and nothing in client/src calls POST /api/drives/co-host (server/referralDrivesRoutes.ts:266-287; server/referralDrivesStore.ts:326-361), so co-host enrollment has no UI path. referralDrives.test.tsx:103-104 pins the co-host link to referrerSignInHref and :208-212 mocks the publish refusal with a plain sentence, so neither gap is covered. Fix per packet docs/plans/DRIVE-referrer-gate.md: gate GoalCreateDrive on useReferrerAccess (checking skeleton, error retry, code_required GoalWorkEmailStepUp, unverified Verify your work email -> /verify, verified composer) and map the drive error codes to plain copy; gate GoalReferralDrive's co-host section on useReferrerAccess (signed-out referrerSignInHref, checking status, error retry, code_required GoalWorkEmailStepUp, unverified /verify link, verified Co-host this drive button that POSTs { slug } to /api/drives/co-host and shows the success line or plain errors); red-first tests in client/src/pages/goal/drives/referralDrives.test.tsx. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DRIVE-referrer-gate.md."
+    },
+    {
+      "id": "REFER-setup-gate",
+      "title": "/referrer-setup has no referrer access gate: a code_required session sees the setup wizard and its save fails with the step-up message and no code field; gate the page on useReferrerAccess with GoalWorkEmailStepUp and the /verify card (D-057, D-245, D-901)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-setup-gate.md",
+      "tier": 2,
+      "lane": "refer-setup-gate",
+      "branch": "agent/queue/refer-setup-gate",
+      "status": "todo",
+      "syncedTo": "D-936",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+        "client/src/pages/goal/referrer-home/goalReferrerSetup.test.tsx",
+        "docs/plans/REFER-setup-gate.md",
+        "docs/plans/tasks/1291-REFER-setup-gate.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-936 CEO review (referrer journey focus; D-057, D-245, D-494, D-408, D-901, D-919, D-923, D-933, D-935, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 79e7e98f6): client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx:173 reads only useAuth and imports neither useReferrerAccess nor GoalWorkEmailStepUp (:1-20); fetchSetup (:31-42) calls fetchCompanyAccess, which returns verified: true with codeRequired: true for a code_required session (server/privateReferralRoutes.ts:1354; shared/referrerAccess.ts:69; client/src/components/referrer-home/referrerData.ts:159), and fetchReferrerPreferences, whose GET /api/referrer-preferences is not gated (server/profileRoutes.ts:112-120; only the PUT is in server/referrerSessionGate.ts:123), so data.access.verified is true and the wizard renders (:217-230); saving calls saveReferrerPreferences (:92) -> PUT /api/referrer-preferences, which the session gate refuses with 403 workEmailCodeRequiredBody() (server/referrerSessionGate.ts:123,270-291; shared/referrerStepUp.ts:25-26), and the page shows that sentence in the alert (:145) with no code field and no step-up; when preferences are unset, :217 shows Verify work email -> /verify (:219-222), the enrollment page, instead of the in-session step-up. No test covers GoalReferrerSetup's access states. Fix per packet docs/plans/REFER-setup-gate.md: read useReferrerAccess in GoalReferrerSetup and gate the signed-in page - checking shows the intro and skeleton, error shows a retryable access error, code_required shows GoalWorkEmailStepUp, unverified shows Verify your work email linking to /verify, only verified runs the setup query and renders the wizard, bonus panel and wall picks; keep the signed-out gate on referrerSignInHref(/referrer-setup) and the wizard unchanged; red-first tests in a new client/src/pages/goal/referrer-home/goalReferrerSetup.test.tsx (mock useReferrerAccess and @/_core/auth; code_required step-up with no setup fetch, unverified /verify link with no setup fetch, checking/error states, existing verified and signed-out tests green). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-setup-gate.md."
+    },
+    {
+      "id": "ANALYTICS-funnel-visit",
+      "title": "D-054 registration funnel has no measured visit step; build the server-side valid-link visit counter by source and device from the 19 Dec owner brief (D-054, D-715)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ANALYTICS-funnel-visit.md",
+      "tier": 2,
+      "lane": "analytics-funnel-visit",
+      "branch": "agent/queue/analytics-funnel-visit",
+      "status": "todo",
+      "syncedTo": "D-937",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "drizzle/deploy/0176_funnel_daily.sql",
+        "shared/activationFunnel.ts",
+        "shared/activationFunnel.test.ts",
+        "server/db.ts",
+        "server/funnelCounter.ts",
+        "server/funnelCounter.test.ts",
+        "server/jobLinkPreviewRoutes.ts",
+        "server/jobLinkPreview.test.ts",
+        "server/flowHealth.test.ts",
+        "server/privateReferralRoutes.ts",
+        "client/src/pages/explore/jobLinkPrefill.ts",
+        "client/src/pages/explore/jobLinkPrefill.test.tsx",
+        "client/src/pages/goal/start/GoalStart.tsx",
+        "client/src/pages/startGoal.test.tsx",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "client/src/components/admin/adminApi.ts",
+        "docs/plans/ANALYTICS-funnel-visit.md",
+        "docs/plans/D-054-activation-funnel.md",
+        "docs/plans/tasks/1291-ANALYTICS-funnel-visit.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-937 CEO review (D-515 stand-in, the money and funnel numbers focus; D-054, D-715, D-204 (3), D-018, D-087, D-393 (a), D-086, D-153, D-509, D-200, D-085): the D-054 activation funnel is built but its own row still marks visit and ask drafted not measured server-side, and the owner's 19 Dec addition in docs/plans/D-054-activation-funnel.md (the registration funnel by source and device) is unbuilt on reviewed main bfe9cafa9 and still unbuilt on current main bee08b7d4: drizzle/deploy/0176_funnel_daily.sql, shared/funnelSteps.ts and server/funnelCounter.ts are absent and no production code references funnelDaily, funnelCounter or landing_link_valid (0175 is taken by 0175_ask_reconfirm_email_outbox.sql). The D-715 Mixpanel path is in the live bundle /assets/index-Dsap5EvE.js with landing_view, signup_start, signup_complete and first_qualified_action, but its token functions e2 and s2 return the empty string and repository variable VITE_MIXPANEL_TOKEN is absent (21 Dec 2026), so no client journey event reaches the owner project; docs/plans/ANALYTICS-mixpanel-release.md still records the owner token and live arrival proof as unverified. The addition needs three corrections: the preview route is server/jobLinkPreviewRoutes.ts:94 (not server/jobCatalogRoutes.ts); use the next free migration (0176 at review, not 0175); and the source cannot be classified from the preview request's Referer (the skipwait page or empty, not the acquisition referrer), so the client sends the closed source label from shared/journeyDimensions.ts and a closed landing_link_valid/ask_link_valid step label, the server validates and derives device from the user agent, and missing or invalid labels are not counted; the visit is a valid job-link preview, not a page view, and ask_link_valid must not mark ask_drafted measured. Fix per packet docs/plans/ANALYTICS-funnel-visit.md: add the migration, server/funnelCounter.ts, the label validation and best-effort increment in server/jobLinkPreviewRoutes.ts:94, the two client preview callers GoalStart.tsx and jobLinkPrefill.ts, the admin-gated visit breakdown by source/device, the panel's visit row and honest limits, and red-first tests. No new client SDK, env key, dependency, provider, price, money, login, identity, privacy, legal or ranking-order change, and no change to the consent-gated Mixpanel path or owner token. The money rows remain owner-held, D-065's live ₹99 UPI buy-and-refund remains unverified, and no new agent-buildable money leak was found. Packet docs/plans/ANALYTICS-funnel-visit.md."
+    },
+    {
+      "id": "FREE-credits-card-release-resync",
+      "title": "The D-219 (3) verified-card finishing row is stuck in conflicting, red PR #3958, so on main the switched-off rule still has no finishing row and FINAL-open-all still calls it deliberate off",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FREE-credits-card-release-resync.md",
+      "tier": 2,
+      "lane": "free-credits-card-release-resync",
+      "branch": "agent/queue/free-credits-card-release-resync",
+      "status": "todo",
+      "syncedTo": "D-938",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/DECISIONS.md",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/FREE-credits-card-release.md",
+        "docs/plans/assignments.json",
+        "docs/plans/tasks/1292-FREE-credits-card-release-resync.json"
+      ],
+      "note": "D-938 CEO review (D-515 stand-in, D-481 final-version list focus; D-219 (3), D-079, D-873, D-865, D-481, D-153, D-437, D-434, D-200, D-085): live 21 Dec 2026 (main 82c518bc6, API bfe9cafa9, web e901356f): shared/planFamily.ts:76 FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = false; .env.example FREE_CREDITS_REQUIRE_CARD_VALIDATION=false; wrangler.jsonc vars carry no FREE_CREDITS_REQUIRE_CARD_VALIDATION key; docs/plans/FINAL-open-all.md:263 lists FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD as deliberate off (D-079/D-219); git show origin/main:docs/plans/assignments.json has no FREE-credits-card-release row; PR #3958 (docs/ceo-review-free-credits-card-20261220, head a0cdc23e0) is OPEN, mergeable CONFLICTING, mergeStateStatus DIRTY, files docs/DECISIONS.md, docs/plans/FINAL-open-all.md, docs/plans/FREE-credits-card-release.md, docs/plans/assignments.json, failing scripts/registerShape.test.ts (expected D-873 after D-887 to be null) and unit tests. Fix per packet docs/plans/FREE-credits-card-release-resync.md: take over PR #3958's branch, merge origin/main, renumber D-873 to the next free decision ID on main at build time (updating its Affects tasks trailer and any references), resolve the docs/DECISIONS.md and docs/plans/assignments.json conflicts by keeping main's lines and re-adding only the FREE-credits-card-release row and the D-873 row, fix the register order so scripts/registerShape.test.ts passes, keep the FINAL-open-all section 5.6 correction and docs/plans/FREE-credits-card-release.md, and land the pull request. No code, switch, price, money, login, identity, privacy, legal or ranking-order change; FREE_CREDITS_REQUIRE_CARD_VALIDATION and FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD stay false until the owner's yes and the release row's conditions. Packet docs/plans/FREE-credits-card-release-resync.md."
     }
   ]
 }
