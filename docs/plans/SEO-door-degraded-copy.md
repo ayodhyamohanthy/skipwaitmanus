@@ -6,7 +6,7 @@
 | Lane / branch | `seo-door-degraded-copy` / `agent/queue/seo-door-degraded-copy` |
 | Depends on | none (shares `shared/companySeoHtml.ts`, `shared/companySeoHtml.test.ts` and `server/companySeoEdge.test.ts` with the stale todo `SEO-company-edge` row, whose edge work landed via PR #2710; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-153, D-437, D-443, D-500, D-363) |
-| Checked | main `ff9a492fd` (live API `4834fab27`, web `6c6d5c739`, 20 Dec 2026), D-833 |
+| Checked | main `ff9a492fd` (live API `4834fab27`, web `6c6d5c739`, 20 Dec 2026), D-834 |
 
 ## Why
 

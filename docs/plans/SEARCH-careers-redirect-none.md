@@ -6,7 +6,7 @@
 | Lane / branch | `search-careers-redirect-none` / `agent/queue/search-careers-redirect-none` |
 | Depends on | none |
 | Tracked issue | none (measured live on 20 Dec 2026; D-500, D-452 (8), D-430) |
-| Checked | main `ff9a492fd` (live API `4834fab27`, web `6c6d5c739`, 20 Dec 2026), D-833 |
+| Checked | main `ff9a492fd` (live API `4834fab27`, web `6c6d5c739`, 20 Dec 2026), D-834 |
 
 ## Why
 

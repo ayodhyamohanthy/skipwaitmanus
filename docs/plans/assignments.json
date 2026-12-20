@@ -30434,7 +30434,7 @@
       "lane": "seo-door-degraded-copy",
       "branch": "agent/queue/seo-door-degraded-copy",
       "status": "todo",
-      "syncedTo": "D-833",
+      "syncedTo": "D-834",
       "dependsOn": [],
       "owns": [
         "shared/companySeoHtml.ts",
@@ -30444,7 +30444,7 @@
         "docs/plans/SEO-door-degraded-copy.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-833 CEO review (seeker journey, worldwide company doors; D-153, D-437, D-443, D-500, D-363, D-452 (8), D-430, D-434, D-200, D-085): live 20 Dec 2026 (main ff9a492fd, API 4834fab27, web 6c6d5c739): GET /api/company-seo/worldwide/zomato.com, zepto.com and uber.com answer 503 state unavailable (checkedAt null, sources []) while /api/discovered-companies/jobs answers state degraded (Zomato 12.9 s, Zepto 3.9 s, Uber 7.9 s); /companies/zomato.com server HTML says We couldn't load jobs from the careers sources. Check your connection and try again, or search for this company. with Try again to /companies/zomato.com and primary Search for Zomato to /explore?q=zomato.com, while the hydrated page says We couldn't check Zomato's careers sources just now, so we can't say which jobs are open. and offers Request a referral (D-500/D-363); /companies/shopify.com (200 empty, sources []) says No jobs were returned by this successful careers check. though no careers source was checked. Code: shared/companySeoHtml.ts:59-63 (unavailable copy :59-61, empty copy :62-63); client/src/pages/explore/DiscoveredCompanyJobs.tsx:157 (degraded wording), :165-166 (none wording); client/src/pages/ExploreDiscoveredCompany.tsx:88-91; shared/companySeoHtml.test.ts:119,129-139; server/companySeoEdge.test.ts:358-385. Fix: in shared/companySeoHtml.ts jobsMarkup, the unavailable branch (:59-61) uses the D-500 wording We couldn't reach <Company>'s careers board just now, so we can't say yet which jobs it lists. (never Check your connection), keeping the role=alert, Try again link, primary Search for <Company> and official website link; the empty branch with no sources (:62-63) uses We can't read <Company>'s job list yet. Its jobs may be on its own careers site. (never successful careers check); red-first tests in shared/companySeoHtml.test.ts and server/companySeoEdge.test.ts; 1280/390 captures in design/goal-ui/captures/seo-door-degraded-copy/. Shares shared/companySeoHtml.ts, shared/companySeoHtml.test.ts and server/companySeoEdge.test.ts with the stale todo SEO-company-edge row (its edge work landed via PR #2710); whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+      "note": "D-834 CEO review (seeker journey, worldwide company doors; D-153, D-437, D-443, D-500, D-363, D-452 (8), D-430, D-434, D-200, D-085): live 20 Dec 2026 (main ff9a492fd, API 4834fab27, web 6c6d5c739): GET /api/company-seo/worldwide/zomato.com, zepto.com and uber.com answer 503 state unavailable (checkedAt null, sources []) while /api/discovered-companies/jobs answers state degraded (Zomato 12.9 s, Zepto 3.9 s, Uber 7.9 s); /companies/zomato.com server HTML says We couldn't load jobs from the careers sources. Check your connection and try again, or search for this company. with Try again to /companies/zomato.com and primary Search for Zomato to /explore?q=zomato.com, while the hydrated page says We couldn't check Zomato's careers sources just now, so we can't say which jobs are open. and offers Request a referral (D-500/D-363); /companies/shopify.com (200 empty, sources []) says No jobs were returned by this successful careers check. though no careers source was checked. Code: shared/companySeoHtml.ts:59-63 (unavailable copy :59-61, empty copy :62-63); client/src/pages/explore/DiscoveredCompanyJobs.tsx:157 (degraded wording), :165-166 (none wording); client/src/pages/ExploreDiscoveredCompany.tsx:88-91; shared/companySeoHtml.test.ts:119,129-139; server/companySeoEdge.test.ts:358-385. Fix: in shared/companySeoHtml.ts jobsMarkup, the unavailable branch (:59-61) uses the D-500 wording We couldn't reach <Company>'s careers board just now, so we can't say yet which jobs it lists. (never Check your connection), keeping the role=alert, Try again link, primary Search for <Company> and official website link; the empty branch with no sources (:62-63) uses We can't read <Company>'s job list yet. Its jobs may be on its own careers site. (never successful careers check); red-first tests in shared/companySeoHtml.test.ts and server/companySeoEdge.test.ts; 1280/390 captures in design/goal-ui/captures/seo-door-degraded-copy/. Shares shared/companySeoHtml.ts, shared/companySeoHtml.test.ts and server/companySeoEdge.test.ts with the stale todo SEO-company-edge row (its edge work landed via PR #2710); whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
       "id": "SEARCH-careers-redirect-none",
@@ -30455,7 +30455,7 @@
       "lane": "search-careers-redirect-none",
       "branch": "agent/queue/search-careers-redirect-none",
       "status": "todo",
-      "syncedTo": "D-833",
+      "syncedTo": "D-834",
       "dependsOn": [],
       "owns": [
         "server/careersSite.ts",
@@ -30463,7 +30463,41 @@
         "docs/plans/SEARCH-careers-redirect-none.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-833 CEO review (seeker journey, worldwide company doors; D-500, D-452 (8), D-430, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main ff9a492fd, API 4834fab27, web 6c6d5c739): curl -I https://www.zomato.com/careers answers 301 to https://www.eternal.com/careers (different registrable domain); curl -I https://www.zomato.com/careers/jobs answers 301 to http://www.zomato.com/careers; GET /api/careers-site?name=Zomato&domain=zomato.com answers careersUrl null, checkedAt null (degraded, not settled); GET /api/discovered-companies/jobs?name=Zomato&domain=zomato.com answers state degraded (12.9 s); GET /api/company-seo/worldwide/zomato.com answers 503 state unavailable; /companies/zomato.com answers 503. Code: server/careersSite.ts:115-117 transientRead includes redirect_refused; :263 state = found ? (harvestUnsure ? degraded : found) : transient ? degraded : none; server/jobSources/officialCareers.ts:15-18 nothingToReadHere already treats redirect_refused as nothing-to-read (D-500); server/discoveredCompanyJobs.ts:251-252 unsure includes checked?.state === degraded; server/companySeoSources.ts:275 held.state === none leads to noBoard (200 empty door). Fix: in server/careersSite.ts transientRead (:115-117), stop treating redirect_refused as transient (it is nothing-to-read, matching nothingToReadHere and D-500), keeping network_error, over_cap, 5xx, 429 and 403 transient and the same-site redirect following unchanged; red-first tests in server/careersSite.test.ts (a careers page that redirects to another domain answers none, not degraded, and no cross-domain page is read; a network_error homepage still answers degraded; a same-site redirect is still followed; a network_error job page still answers degraded); live readback /api/careers-site?name=Zomato&domain=zomato.com checkedAt non-null, /api/discovered-companies/jobs state none, /api/company-seo/worldwide/zomato.com 200 empty and /companies/zomato.com 200 before the row is done. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the redirect target is never fetched."
+      "note": "D-834 CEO review (seeker journey, worldwide company doors; D-500, D-452 (8), D-430, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main ff9a492fd, API 4834fab27, web 6c6d5c739): curl -I https://www.zomato.com/careers answers 301 to https://www.eternal.com/careers (different registrable domain); curl -I https://www.zomato.com/careers/jobs answers 301 to http://www.zomato.com/careers; GET /api/careers-site?name=Zomato&domain=zomato.com answers careersUrl null, checkedAt null (degraded, not settled); GET /api/discovered-companies/jobs?name=Zomato&domain=zomato.com answers state degraded (12.9 s); GET /api/company-seo/worldwide/zomato.com answers 503 state unavailable; /companies/zomato.com answers 503. Code: server/careersSite.ts:115-117 transientRead includes redirect_refused; :263 state = found ? (harvestUnsure ? degraded : found) : transient ? degraded : none; server/jobSources/officialCareers.ts:15-18 nothingToReadHere already treats redirect_refused as nothing-to-read (D-500); server/discoveredCompanyJobs.ts:251-252 unsure includes checked?.state === degraded; server/companySeoSources.ts:275 held.state === none leads to noBoard (200 empty door). Fix: in server/careersSite.ts transientRead (:115-117), stop treating redirect_refused as transient (it is nothing-to-read, matching nothingToReadHere and D-500), keeping network_error, over_cap, 5xx, 429 and 403 transient and the same-site redirect following unchanged; red-first tests in server/careersSite.test.ts (a careers page that redirects to another domain answers none, not degraded, and no cross-domain page is read; a network_error homepage still answers degraded; a same-site redirect is still followed; a network_error job page still answers degraded); live readback /api/careers-site?name=Zomato&domain=zomato.com checkedAt non-null, /api/discovered-companies/jobs state none, /api/company-seo/worldwide/zomato.com 200 empty and /companies/zomato.com 200 before the row is done. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the redirect target is never fetched."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-remote-place-order.md",
+      "syncedTo": "D-833",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-remote-place-order",
+      "title": "Place-first remote queries (\"Bengaluru remote jobs\") and the one-box remote-in-place (\"remote jobs in Bengaluru\") answer 0 or the wrong place: read them as the Remote work-mode list in that place on /jobs and the one search box",
+      "lane": "search-remote-place-order",
+      "branch": "agent/queue/search-remote-place-order",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "shared/search.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "docs/plans/SEARCH-remote-place-order.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-833 CEO review (D-798, D-793, D-795, D-777, D-772, D-783, D-770, D-441, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 4834fab27, web 4260c8921): GET /api/jobs/results?q=bengaluru%20remote%20jobs&location=India&locDefault=1&offset=0 answers total 0 splitQuery bengaluru remote, while ?q=remote%20jobs%20in%20bengaluru&... answers 11 splitLocation bengaluru splitWorkMode remote and ?location=Bengaluru&workMode=remote answers 11; ?q=bengaluru%20remote%20engineer&... 0 vs ?q=remote%20engineer%20in%20bengaluru&... 3; GET /api/search?q=bengaluru%20remote%20jobs&... answers total 911 locationResult {location: remote, state: matched, query: bengaluru} and ?q=remote%20jobs%20in%20bengaluru&... answers 0 locationResult {location: bengaluru, state: none, query: remote jobs} while /jobs answers 11. Fix per packet docs/plans/SEARCH-remote-place-order.md: normalize place-first remote phrases on /jobs and both orders on /api/search as the Remote work-mode list in that place. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
