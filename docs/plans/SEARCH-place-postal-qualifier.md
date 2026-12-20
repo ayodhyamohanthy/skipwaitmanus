@@ -132,4 +132,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-place-postal-qualifier: todo — registered by CEO review (D-850), 2026-12-20.
+- SEARCH-place-postal-qualifier: in progress — new-provider-18/deepseekv4.1-flash-1214 · a081 — 2026-12-20 — branch agent/queue/search-place-postal-qualifier
