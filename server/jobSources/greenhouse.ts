@@ -228,6 +228,8 @@ const LOCATION_PLACEHOLDERS: Record<string, true> = {
   "n/a": true,
   none: true,
   tbd: true,
+  // JOBS-1930-location-street-numeric (D-883): a Coupang test/template label is not a place.
+  "z-test & templates only": true,
 };
 
 const MODE_FRIENDLY_PHRASE = /\b(?:remote|hybrid)\s*-\s*friendly\b(?:\s*\([^)]*\))?/gi;
@@ -276,7 +278,29 @@ const LOCATION_EXACT_LABELS: Readonly<Record<string, string>> = {
   "nyc-privy": "New York",
   "new york privy": "New York",
   "il & new york": "New York",
+  // JOBS-1930-location-street-numeric (D-883): a Coupang test/template label is not a place.
+  "z-test & templates only": "",
 };
+
+// JOBS-1930-location-street-numeric (D-883): bare numbers, street addresses and region phrases
+// are not places. Keep real places that merely contain "Central" or "West Coast" (Central, Singapore;
+// West Coast, New Zealand; Belgrade, Central Serbia; Central Visayas, Philippines).
+const BARE_NUMBER_LABEL = /^\d+$/;
+const STREET_ADDRESS_LABEL = /^(?:\d+[A-Za-z]?\s+.*\b(?:st|street|drive|dr|road|rd|ave|avenue|blvd|boulevard|lane|ln|way|court|ct|place|pl)\b\.?|\d+[A-Za-z]?\s+(?:[NSEW]|north|south|east|west)\s+\d+\s*(?:[NSEW]|north|south|east|west)?|.*\b(?:st|street|drive|dr|road|rd|ave|avenue|blvd|boulevard|lane|ln|way|court|ct|place|pl)\b\.?)$/i;
+const REGION_PHRASE_LABEL = /^(?:(?:US|USA)\s+(?:Central|West Coast|East Coast|West|East|North|South)|USCA|(?:West Coast|East Coast|Central|Northeast|Southeast|Midwest|Southwest|Northwest|Mountain)\s*[-–—]\s*United States|Central\s*&\s*Texas\s+Region)$/i;
+
+/** Drop a trailing numeric suffix from a city label ("Tel Aviv 1" -> "Tel Aviv"). */
+function stripTrailingNumericSuffix(value: string): string {
+  return value.replace(/\s+\d+$/, "").trim();
+}
+
+/** True when a parsed label names no place: a bare number, a street address, a placeholder or a region phrase. */
+function isNonPlaceLocationLabel(value: string): boolean {
+  const text = value.trim();
+  if (!text) return true;
+  if (LOCATION_PLACEHOLDERS[text.toLowerCase()] === true) return true;
+  return BARE_NUMBER_LABEL.test(text) || STREET_ADDRESS_LABEL.test(text) || REGION_PHRASE_LABEL.test(text);
+}
 
 /** The exact-label map for a whole segment, comma part or grouped part; null when it is not one. */
 function exactLocationLabel(text: string): string | null {
@@ -520,7 +544,11 @@ function normalizeLocationSegment(raw: string): string {
   const afterDash = exactLocationLabel(text);
   if (afterDash !== null) return afterDash;
   // JOBS-1930-location-leftovers (D-769): Ashby office, building, site and code segments around a city.
-  return normalizeAshbyDashLabel(text);
+  const normalized = normalizeAshbyDashLabel(text);
+  // JOBS-1930-location-street-numeric (D-883): "Tel Aviv 1" is Tel Aviv; a bare number, street
+  // address, placeholder or region phrase names no place.
+  const withoutSuffix = stripTrailingNumericSuffix(normalized);
+  return isNonPlaceLocationLabel(withoutSuffix) ? "" : withoutSuffix;
 }
 
 // JOBS-1930-location-multi-city (D-747): country names that contain "and" are one place, not a list.
@@ -711,7 +739,8 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
       .map(part => exactLocationLabel(part) ?? part)
       .map(part => normalizeAshbyDashLabel(part))
       .map(mapCountryAbbreviation)
-      .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part));
+      .map(stripTrailingNumericSuffix)
+      .filter(part => Boolean(part) && !isNonPlaceLocationLabel(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part));
     // JOBS-1930-location-country-region (D-743): normalize each comma part to the whole places it names.
     commaParts.splice(0, commaParts.length, ...expandCountryParts(commaParts));
     if (commaParts.length === 0) continue;
@@ -768,7 +797,8 @@ export function parseGreenhouseLocation(raw: string | null | undefined): {
     .map(part => exactLocationLabel(part) ?? part)
     .map(part => normalizeAshbyDashLabel(part))
     .map(mapCountryAbbreviation)
-    .filter(part => Boolean(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part))
+    .map(stripTrailingNumericSuffix)
+    .filter(part => Boolean(part) && !isNonPlaceLocationLabel(part) && !WORK_MODE_ONLY_LABEL.test(part) && !NO_PLACE_OFFICE_LABEL.test(part) && !REGION_CODE_LABEL.test(part))
     .map(canonicalOfficeLocation);
   return { locations: Array.from(new Set(parts)), workMode };
 }
