@@ -6,7 +6,7 @@
 | Lane / branch | `refer-coverage-invite-claim` / `agent/queue/refer-coverage-invite-claim` |
 | Depends on | none (shares `client/src/components/referrer/CoverageInviteBanner.tsx` with no other open row; `client/src/pages/referrer.otp.test.tsx` with the todo `AUTH-referrer-passkey-surfaces` row if still open; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-064, D-086, D-153, D-430) |
-| Checked | main `d5dde8712` (live API `4834fab27`, web `e2f7ca72c`, 20 Dec 2026), D-841 |
+| Checked | main `d5dde8712` (live API `4834fab27`, web `e2f7ca72c`, 20 Dec 2026), D-843 |
 
 ## Why
 
@@ -105,4 +105,4 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- REFER-coverage-invite-claim: todo — registered by CEO review (D-841), 2026-12-20.
+- REFER-coverage-invite-claim: todo — registered by CEO review (D-843), 2026-12-20.

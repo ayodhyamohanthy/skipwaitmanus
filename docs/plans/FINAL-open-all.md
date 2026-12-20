@@ -242,3 +242,7 @@ value is `"true"`; this switch is a project-token string that is off when blank:
   `VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }}` to the Pages build env with a config-contract pin, asks the
   owner (D-434 (3)) for the public project token as the repository variable, and proves the four events arrive only
   after "Accept all"; rollback removes the line or clears the variable. Packet: `docs/plans/ANALYTICS-mixpanel-release.md`.
+  State 20 Dec 2026: the Pages build env line and the config-contract pin are built on branch
+  `agent/queue/analytics-mixpanel-release` (proof in `docs/qa/mixpanel-release.md`); landing is held by the live
+  release's open incident light (D-212), and the sink stays dark until the owner adds the public project token as
+  the repository variable `VITE_MIXPANEL_TOKEN`; live arrival proof is unverified until then.
