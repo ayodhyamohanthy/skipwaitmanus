@@ -30333,6 +30333,40 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-827 CEO review (D-212, D-240, D-520, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 4260c8921): gh issue list --label incident --state open answers #3846 (created 03:03:57Z) and #3847 (03:03:58Z), both titled Deploy failed: Deploy Web (Cloudflare Pages) and both for commit f4927d3953279cc07c29029804f3cc8a19241564, run 50567990942; #3846 carries the API did not converge ... the web was NOT deployed (REL-rollback-skew) line from the Record that the web was not deployed because the API did not converge step (deploy-pages.yml:127-149), #3847 the marker line from the Notify sync status step (deploy-pages.yml:180-215); both steps ran on the same failed run and each created an incident because neither saw the other issue yet. On the next successful Deploy Web the notify step closes only the first matching open incident (const existing = open.find(ours); ... state: closed, deploy-pages.yml:194-201, same in deploy-api.yml:485-492) and the release verify Release verified step closes only Release not verified: incidents (release-verify.yml:100-108), so one duplicate stays open, light 7 stays red (scripts/nextTaskReleaseCore.mjs:22-40) and the picker prints Live release e2f7ca72 has red lights 7: landings only are held (D-212). gh run list --workflow Deploy Web (Cloudflare Pages): last success e2f7ca72c (00:46:49Z), f4927d395 failed 02:01:06Z, d4e25aed0 failed 03:00:20Z, newer runs cancelled or in progress. Fix: in deploy-pages.yml and deploy-api.yml, on success close every open incident matching ours (open.filter(ours) loop) instead of only the first; in the deploy-pages did-not-converge step, reuse an existing matching incident (title or body marker) or leave creation to the notify step so one failed run yields one incident; red-first scripts/releaseSmoke.test.ts pinning the close-all loop in both workflows and the did-not-converge reuse; after the next successful Deploy Web, gh issue list --label incident --state open answers no Deploy failed: Deploy Web (Cloudflare Pages) incident and the picker live release lights show light 7 green. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-incident-close-all.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-remote-place-order.md",
+      "syncedTo": "D-829",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-remote-place-order",
+      "title": "Place-first remote queries (\"Bengaluru remote jobs\") and the one-box remote-in-place (\"remote jobs in Bengaluru\") answer 0 or the wrong place: read them as the Remote work-mode list in that place on /jobs and the one search box",
+      "lane": "search-remote-place-order",
+      "branch": "agent/queue/search-remote-place-order",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "shared/search.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "docs/plans/SEARCH-remote-place-order.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-829 CEO review (D-798, D-793, D-795, D-777, D-772, D-783, D-770, D-441, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 4834fab27, web 4260c8921): GET /api/jobs/results?q=bengaluru%20remote%20jobs&location=India&locDefault=1&offset=0 answers total 0 splitQuery bengaluru remote, while ?q=remote%20jobs%20in%20bengaluru&... answers 11 splitLocation bengaluru splitWorkMode remote and ?location=Bengaluru&workMode=remote answers 11; ?q=bengaluru%20remote%20engineer&... 0 vs ?q=remote%20engineer%20in%20bengaluru&... 3; GET /api/search?q=bengaluru%20remote%20jobs&... answers total 911 locationResult {location: remote, state: matched, query: bengaluru} and ?q=remote%20jobs%20in%20bengaluru&... answers 0 locationResult {location: bengaluru, state: none, query: remote jobs} while /jobs answers 11. Fix per packet docs/plans/SEARCH-remote-place-order.md: normalize place-first remote phrases on /jobs and both orders on /api/search as the Remote work-mode list in that place. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
