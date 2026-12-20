@@ -75,7 +75,7 @@ describe("/referrer-setup referrer access gate", () => {
     const fetchMock = stubSetupFetch();
     state.access = { status: "unverified", access: UNVERIFIED_ACCESS };
     mount();
-    const link = await screen.findByRole("link", { name: "Verify your work email" });
+    const link = await screen.findByRole("link", { name: "Verify work email" });
     expect(link.getAttribute("href")).toBe("/verify");
     expect(screen.queryByRole("heading", { name: "Which roles can you judge?" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Sign in with work email" })).toBeNull();

@@ -201,7 +201,10 @@ export default function GoalReferrerSetup() {
       <main data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
         <GoalIntro />
         <div className="mt-6 max-w-[760px]">
-          <GoalSkeletonRows density="company" count={3} className="px-0" />
+          <GoalNextStep reason="We are checking your verified work email and saved referral preferences.">
+            <GoalButton variant="primary" touch="large" asChild><Link href="/referrer-home">Open referrer home</Link></GoalButton>
+          </GoalNextStep>
+          <GoalSkeletonRows density="company" count={3} className="mt-5 px-0" />
         </div>
       </main>
     );
@@ -235,7 +238,7 @@ export default function GoalReferrerSetup() {
         <GoalIntro />
         <div className="mt-6 max-w-[760px]">
           <GoalNextStep reason="Verify your work email before choosing referral preferences.">
-            <GoalButton variant="primary" touch="large" asChild><Link href="/verify">Verify your work email<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
+            <GoalButton variant="primary" touch="large" asChild><Link href="/verify">Verify work email<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
           </GoalNextStep>
           <GoalEmptyState className="mt-3" title="Verify first." body="Setup opens after a one-time code confirms your work email." />
         </div>
@@ -268,7 +271,7 @@ export default function GoalReferrerSetup() {
         ) : !data?.access.verified || !data.preferences ? (
           <>
             <GoalNextStep reason="Verify your work email before choosing referral preferences.">
-              <GoalButton variant="primary" touch="large" asChild><Link href="/verify">Verify your work email<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
+              <GoalButton variant="primary" touch="large" asChild><Link href="/verify">Verify work email<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
             </GoalNextStep>
             <GoalEmptyState className="mt-3" title="Verify first." body="Setup opens after a one-time code confirms your work email." />
           </>
