@@ -95,4 +95,4 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- REFER-home-public-ref: todo — registered by CEO review (D-879), 2026-12-20.
+- REFER-home-public-ref: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · be52 — 2026-12-20 — branch agent/queue/refer-home-public-ref
