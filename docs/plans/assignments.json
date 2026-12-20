@@ -30206,7 +30206,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ANALYTICS-mixpanel-release.md",
       "syncedTo": "D-823",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30666,7 +30666,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-circles.md",
-      "syncedTo": "D-842",
+      "syncedTo": "D-843",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -30685,7 +30685,7 @@
         "docs/plans/AGENT-ACT-circles.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-842 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API 4834fab27, main d5dde8712): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; GET /api/circles, POST /api/circles, POST /api/circles/join, POST /api/circles/1/invite/revoke and POST /api/circles/1/leave answer 401 Sign in to use circles. with code sign_in_required; GET/POST /api/agent/v1/circles answer 404 Not found. On main d5dde8712: shared/referralCircles.ts:6 REFERRAL_CIRCLES_ENABLED = true; strict shared contracts :42,85,92,98,105,114,121,126,133,179; server/referralCirclesRoutes.ts:154,175,199,223,248 are the session-only routes behind isTrustedAuthPost and signedInUserId (:126-142), a 60/min limiter and the feature gate (:85-98), wired at server/_core/index.ts:283,406; server/referralCirclesStore.ts:403,410,482,548,589,621; live UI client/src/pages/goal/circles/GoalCircles.tsx (paths :35-37); server/seekerAgentRoutes.ts (42 agent routes) has no circles route; server/seekerAgentDeps.ts:219,360 has no circles dep; shared/seekerAgents.ts:28,363; client/public/llms.txt:67 lists the grant REST surface with no circles path; server/mcpServer.ts:35-59 has no circles tool. Task: add GET /api/agent/v1/circles (any live grant, own aggregate-only summaries, no member identity or invite path), POST /api/agent/v1/circles, POST /api/agent/v1/circles/join, POST /api/agent/v1/circles/:circleId/invite/revoke and POST /api/agent/v1/circles/:circleId/leave (existing send scope, strict shared schemas, UUID idempotency keys, exact path/body id match, 201/200 replay, owner-only 403, owner-cannot-leave 409, circle_full 409, same 500-member cap and k=3 exclusion) behind the agent switch, circles feature switch, agentGuard and a 60/min limiter on the same referralCirclesStore with grant.userId; AGENT_ERROR.circlesScope; circles dep in seekerAgentDeps; invitePath returns only to the grant owner and never to audit events, logs or errors; llms.txt and scripts/llmsTxt.test.ts; red-first server/seekerAgentCircles.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+      "note": "D-843 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API 4834fab27, main d5dde8712): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; GET /api/circles, POST /api/circles, POST /api/circles/join, POST /api/circles/1/invite/revoke and POST /api/circles/1/leave answer 401 Sign in to use circles. with code sign_in_required; GET/POST /api/agent/v1/circles answer 404 Not found. On main d5dde8712: shared/referralCircles.ts:6 REFERRAL_CIRCLES_ENABLED = true; strict shared contracts :42,85,92,98,105,114,121,126,133,179; server/referralCirclesRoutes.ts:154,175,199,223,248 are the session-only routes behind isTrustedAuthPost and signedInUserId (:126-142), a 60/min limiter and the feature gate (:85-98), wired at server/_core/index.ts:283,406; server/referralCirclesStore.ts:403,410,482,548,589,621; live UI client/src/pages/goal/circles/GoalCircles.tsx (paths :35-37); server/seekerAgentRoutes.ts (42 agent routes) has no circles route; server/seekerAgentDeps.ts:219,360 has no circles dep; shared/seekerAgents.ts:28,363; client/public/llms.txt:67 lists the grant REST surface with no circles path; server/mcpServer.ts:35-59 has no circles tool. Task: add GET /api/agent/v1/circles (any live grant, own aggregate-only summaries, no member identity or invite path), POST /api/agent/v1/circles, POST /api/agent/v1/circles/join, POST /api/agent/v1/circles/:circleId/invite/revoke and POST /api/agent/v1/circles/:circleId/leave (existing send scope, strict shared schemas, UUID idempotency keys, exact path/body id match, 201/200 replay, owner-only 403, owner-cannot-leave 409, circle_full 409, same 500-member cap and k=3 exclusion) behind the agent switch, circles feature switch, agentGuard and a 60/min limiter on the same referralCirclesStore with grant.userId; AGENT_ERROR.circlesScope; circles dep in seekerAgentDeps; invitePath returns only to the grant owner and never to audit events, logs or errors; llms.txt and scripts/llmsTxt.test.ts; red-first server/seekerAgentCircles.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
     }
   ]
 }
