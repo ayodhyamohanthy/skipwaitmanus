@@ -56,7 +56,7 @@ Code facts on `8a883cd0e`:
 - `server/seekerAgentRoutes.ts` has `/requests/:requestId/outcomes` (`:936`, `:969`) and
   `/requests/:requestId/conversation` (`:711`, `:769`) but no landed-journey route;
   `server/seekerAgentDeps.ts:236` `createSeekerAgentSourceDeps` does not carry
-  `recordLandedJourney`; `shared/seekerAgents.ts:437-508` `AGENT_ERROR` has no landed-journey
+  `recordLandedJourney`; `shared/seekerAgents.ts:437-503` `AGENT_ERROR` has no landed-journey
   scope message; `client/public/llms.txt:51,66` lists the grant surface and never names the
   landed thank-you.
 
@@ -169,7 +169,7 @@ money, refund, login, identity, privacy or legal-text change. The person's own `
   `server/db.ts:5622`; `client/src/pages/goal/seeker-small/GoalLanded.tsx:33,40,48`;
   `client/src/components/landed/landedModel.ts:40-44`; `client/src/App.tsx:247`;
   `server/seekerAgentRoutes.ts:711,769,936,969`; `server/seekerAgentDeps.ts:236`;
-  `shared/seekerAgents.ts:437-508`; `client/public/llms.txt:51,66`.
+  `shared/seekerAgents.ts:437-503`; `client/public/llms.txt:51,66`.
 - D-443 (2), D-444, D-178, D-141, D-437, D-547, D-620, D-627, D-629, D-630, D-634, D-635, D-640,
   D-701, D-722, D-725, D-764, D-774, D-836, D-846, D-847, D-858, D-863, D-867, D-869, D-874,
   D-085.
