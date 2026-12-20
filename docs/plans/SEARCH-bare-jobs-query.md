@@ -6,7 +6,7 @@
 | Lane / branch | `search-bare-jobs-query` / `agent/queue/search-bare-jobs-query` |
 | Depends on | none (shares `shared/jobsResults.ts`, `server/jobExplorerStore.ts`, `server/search.ts` and `client/src/pages/jobs/JobsResultsPage.tsx` with the open `SEARCH-*` rows; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-503, D-783, D-795, D-772, D-777, D-796, D-811, D-812) |
-| Checked | main `a063d1696` (live API `5535f48ba` read 2026-12-20), D-872 |
+| Checked | main `a063d1696` (live API `5535f48ba` read 2026-12-20), D-882 |
 
 ## Why
 
