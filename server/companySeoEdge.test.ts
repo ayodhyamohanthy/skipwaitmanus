@@ -379,7 +379,9 @@ describe("directory company door with the feature on", () => {
     expect(unavailableResponse.headers.get("retry-after")).toBe("60");
     const unavailableDom = parse(await unavailableResponse.text());
     expect(unavailableDom.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
-    expect(unavailableDom.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load jobs");
+    // PERF-company-cold-read: the 503 means our read had not finished, not that the visitor's connection is bad.
+    expect(unavailableDom.querySelector('[role="alert"]')?.textContent).toContain("still gathering jobs");
+    expect(unavailableDom.querySelector('[role="alert"]')?.textContent).not.toContain("Check your connection");
     expect(unavailableDom.querySelector('[role="alert"] a')?.getAttribute("href")).toBe("/explore/cedarworks");
     expect(unavailableDom.querySelector("h1")?.textContent).toBe("How to get a referral at Cedarworks");
   });

@@ -57,7 +57,11 @@ function jobsMarkup(document: IdentifiedDocument): string {
   const heading = `<h2 id="company-seo-jobs" class="text-g-heading">Jobs at ${html(document.name)}</h2>`;
   let body: string;
   if (document.state === "unavailable") {
-    body = `<div role="alert" class="mt-3"><p>We couldn’t load jobs from the careers sources. Check your connection and try again, or search for this company.</p>`
+    // PERF-company-cold-read: the 503 is answered when this company's first-ever read has not finished inside the
+    // 6 s answer wait, or when the careers sources did not answer. Both are ours or theirs, never the visitor's, so
+    // the copy must not tell someone with a working connection to check it. It says what is true of both cases:
+    // the jobs have not arrived yet and a retry shortly will usually have them.
+    body = `<div role="alert" class="mt-3"><p>We’re still gathering jobs from this company’s careers sources. That usually takes a moment — try again in a minute, or search for this company.</p>`
       + `<a href="${html(document.canonicalPath)}" class="${TEXT_LINK}">Try again</a></div>`;
   } else if (document.state === "empty") {
     body = `<p class="mt-3">${document.sources.length ? "No jobs were returned by these checked careers sources." : "No jobs were returned by this successful careers check."}</p>`;
