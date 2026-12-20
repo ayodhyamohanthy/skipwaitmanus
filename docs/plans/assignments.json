@@ -30424,6 +30424,46 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-832 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-439, D-153, D-430, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main c51c326aa, API 4834fab27, web e2f7ca72c): the Ask for a referral drawer on /explore/google at 1280 and 390 shows Only verified Google employees can see it, Referrers see your job link and reasons... and Uses 1 from your balance when a verified employee can see it, with no Request now · goes to Google employees as they join and no explainer, while GET /api/company-seo/directory/google answers presence none; /explore/tcs shows Only verified TCS employees can see it with presence present; GET /api/companies lists 749 companies with 0 carrying referrerPresence (the list omits it, D-174 public-payload) and GET /api/companies/google answers referrerPresence none. Code: client/src/pages/explore/AskDrawer.tsx:237 renders only the Only verified ${company.name} employees can see it mark (company: PublicCompany | null at :76 carries referrerPresence from the company page); client/src/pages/Ask.tsx:145 renders the same mark from useCompanyDirectory() (:71-72), whose list omits presence, while useCompany(slug) (client/src/lib/companyDirectory.ts:64) reads /api/companies/:slug with presence; shared/referrerPresenceCopy.ts has referrerPresenceLabel(none, name) and noReferrerYetExplainer(name); client/src/pages/explore/CompanyJobs.tsx:175-176 is the presence line and explainer pattern. Fix: in client/src/pages/explore/AskDrawer.tsx, when company?.referrerPresence === none, render under the Only verified <Company> employees can see it mark the honest line referrerPresenceLabel(none, company.name) and the explainer noReferrerYetExplainer(company.name) (data-testid ask-waiting-explainer), keeping the mark only for present or undefined; in client/src/pages/Ask.tsx, resolve the company detail with useCompany(company?.slug ?? \"\") and pass its referrerPresence to the same line and explainer, keeping the mark only while loading or absent; red-first tests in client/src/pages/exploreDrawer.test.tsx and client/src/pages/ask.test.tsx; 1280/390 captures in design/goal-ui/captures/ask-presence-no-referrer/. Shares client/src/pages/explore/AskDrawer.tsx and client/src/pages/Ask.tsx with the todo ASK-evidence-signed-out, PITCH-ui and ASK-drawer-refund-phone rows; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "SEO-door-degraded-copy",
+      "title": "The server-rendered company door blames the visitor's connection when the careers read failed and claims a \"successful careers check\" when no board was read",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-door-degraded-copy.md",
+      "tier": 2,
+      "lane": "seo-door-degraded-copy",
+      "branch": "agent/queue/seo-door-degraded-copy",
+      "status": "todo",
+      "syncedTo": "D-833",
+      "dependsOn": [],
+      "owns": [
+        "shared/companySeoHtml.ts",
+        "shared/companySeoHtml.test.ts",
+        "server/companySeoEdge.test.ts",
+        "design/goal-ui/captures/seo-door-degraded-copy/",
+        "docs/plans/SEO-door-degraded-copy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-833 CEO review (seeker journey, worldwide company doors; D-153, D-437, D-443, D-500, D-363, D-452 (8), D-430, D-434, D-200, D-085): live 20 Dec 2026 (main ff9a492fd, API 4834fab27, web 6c6d5c739): GET /api/company-seo/worldwide/zomato.com, zepto.com and uber.com answer 503 state unavailable (checkedAt null, sources []) while /api/discovered-companies/jobs answers state degraded (Zomato 12.9 s, Zepto 3.9 s, Uber 7.9 s); /companies/zomato.com server HTML says We couldn't load jobs from the careers sources. Check your connection and try again, or search for this company. with Try again to /companies/zomato.com and primary Search for Zomato to /explore?q=zomato.com, while the hydrated page says We couldn't check Zomato's careers sources just now, so we can't say which jobs are open. and offers Request a referral (D-500/D-363); /companies/shopify.com (200 empty, sources []) says No jobs were returned by this successful careers check. though no careers source was checked. Code: shared/companySeoHtml.ts:59-63 (unavailable copy :59-61, empty copy :62-63); client/src/pages/explore/DiscoveredCompanyJobs.tsx:157 (degraded wording), :165-166 (none wording); client/src/pages/ExploreDiscoveredCompany.tsx:88-91; shared/companySeoHtml.test.ts:119,129-139; server/companySeoEdge.test.ts:358-385. Fix: in shared/companySeoHtml.ts jobsMarkup, the unavailable branch (:59-61) uses the D-500 wording We couldn't reach <Company>'s careers board just now, so we can't say yet which jobs it lists. (never Check your connection), keeping the role=alert, Try again link, primary Search for <Company> and official website link; the empty branch with no sources (:62-63) uses We can't read <Company>'s job list yet. Its jobs may be on its own careers site. (never successful careers check); red-first tests in shared/companySeoHtml.test.ts and server/companySeoEdge.test.ts; 1280/390 captures in design/goal-ui/captures/seo-door-degraded-copy/. Shares shared/companySeoHtml.ts, shared/companySeoHtml.test.ts and server/companySeoEdge.test.ts with the stale todo SEO-company-edge row (its edge work landed via PR #2710); whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "SEARCH-careers-redirect-none",
+      "title": "A careers page that redirects to another domain (Zomato to eternal.com) keeps the company's board lookup degraded forever, so its public door answers 503 on every visit",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-careers-redirect-none.md",
+      "tier": 2,
+      "lane": "search-careers-redirect-none",
+      "branch": "agent/queue/search-careers-redirect-none",
+      "status": "todo",
+      "syncedTo": "D-833",
+      "dependsOn": [],
+      "owns": [
+        "server/careersSite.ts",
+        "server/careersSite.test.ts",
+        "docs/plans/SEARCH-careers-redirect-none.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-833 CEO review (seeker journey, worldwide company doors; D-500, D-452 (8), D-430, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main ff9a492fd, API 4834fab27, web 6c6d5c739): curl -I https://www.zomato.com/careers answers 301 to https://www.eternal.com/careers (different registrable domain); curl -I https://www.zomato.com/careers/jobs answers 301 to http://www.zomato.com/careers; GET /api/careers-site?name=Zomato&domain=zomato.com answers careersUrl null, checkedAt null (degraded, not settled); GET /api/discovered-companies/jobs?name=Zomato&domain=zomato.com answers state degraded (12.9 s); GET /api/company-seo/worldwide/zomato.com answers 503 state unavailable; /companies/zomato.com answers 503. Code: server/careersSite.ts:115-117 transientRead includes redirect_refused; :263 state = found ? (harvestUnsure ? degraded : found) : transient ? degraded : none; server/jobSources/officialCareers.ts:15-18 nothingToReadHere already treats redirect_refused as nothing-to-read (D-500); server/discoveredCompanyJobs.ts:251-252 unsure includes checked?.state === degraded; server/companySeoSources.ts:275 held.state === none leads to noBoard (200 empty door). Fix: in server/careersSite.ts transientRead (:115-117), stop treating redirect_refused as transient (it is nothing-to-read, matching nothingToReadHere and D-500), keeping network_error, over_cap, 5xx, 429 and 403 transient and the same-site redirect following unchanged; red-first tests in server/careersSite.test.ts (a careers page that redirects to another domain answers none, not degraded, and no cross-domain page is read; a network_error homepage still answers degraded; a same-site redirect is still followed; a network_error job page still answers degraded); live readback /api/careers-site?name=Zomato&domain=zomato.com checkedAt non-null, /api/discovered-companies/jobs state none, /api/company-seo/worldwide/zomato.com 200 empty and /companies/zomato.com 200 before the row is done. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the redirect target is never fetched."
     }
   ]
 }
