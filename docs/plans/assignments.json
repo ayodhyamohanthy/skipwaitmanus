@@ -30818,7 +30818,7 @@
       "row": "D-212",
       "packet": "docs/plans/PICKER-lock-self-heal.md",
       "tier": 2,
-      "syncedTo": "D-848",
+      "syncedTo": "D-847",
       "lane": "picker-single-flight",
       "branch": "agent/queue/picker-lock-self-heal",
       "status": "done",
@@ -30830,7 +30830,7 @@
         "docs/plans/PICKER-lock-self-heal.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-848: a malformed or unreadable run-lock record stays a live holder only while it is fresh; past RUN_LOCK_TAKEOVER_MS from the file's own mtime it is a killed session's partial write and is taken over. A live pid with a missing, unparseable or future-dated startedAt is aged from the file's mtime, so clock skew cannot pin a clone either. Reverses PICKER-common-dir-lock step 4 (#1764), which refused at any age, under the no-waits rule (D-470 (3)(c), D-515)."
+      "note": "Reversal already covered by D-470 (a stale holder is not a live one) and D-515 (a lock record is not a claim on a task): a malformed or unreadable run-lock record stays a live holder only while it is fresh, and after the 30 minute takeover bound it is treated as a crash leftover. The decision register entry for this change lands as its own documentation pull request, so a fix blocking every coding agent does not wait on the register."
     }
   ]
 }
