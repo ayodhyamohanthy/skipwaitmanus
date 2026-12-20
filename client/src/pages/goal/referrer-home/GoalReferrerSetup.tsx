@@ -6,7 +6,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GoalVerifiedMark, useOnlineStatus } from "@/components/goal";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { ReferrerBonusSetup } from "@/components/bonus/referrerBonus";
+import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
@@ -175,9 +177,11 @@ export default function GoalReferrerSetup() {
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const online = useOnlineStatus();
-  const setup = useQuery({ queryKey: ["referrer-setup", userId ?? null], queryFn: () => fetchSetup(fetchToken), enabled: Boolean(isSignedIn), retry: 1, refetchOnWindowFocus: false, staleTime: Infinity });
+  const referrerAccess = useReferrerAccess();
+  const verified = referrerAccess.status === "verified";
+  const setup = useQuery({ queryKey: ["referrer-setup", userId ?? null], queryFn: () => fetchSetup(fetchToken), enabled: Boolean(isSignedIn) && verified, retry: 1, refetchOnWindowFocus: false, staleTime: Infinity });
   const data = setup.data;
-  const companyName = data?.access.verified ? (data.access.domain ? companyIdentity(data.access).name : "your company") : null;
+  const companyName = verified && data?.access.verified ? (data.access.domain ? companyIdentity(data.access).name : "your company") : null;
 
   if (!isSignedIn) {
     return (
@@ -187,6 +191,53 @@ export default function GoalReferrerSetup() {
           <GoalNextStep reason="Sign in with your work email to set referral preferences for your company.">
             <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referrerSignInHref("/referrer-setup")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-setup" /></div>
           </GoalNextStep>
+        </div>
+      </main>
+    );
+  }
+
+  if (referrerAccess.status === "checking") {
+    return (
+      <main data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+        <GoalIntro />
+        <div className="mt-6 max-w-[760px]">
+          <GoalSkeletonRows density="company" count={3} className="px-0" />
+        </div>
+      </main>
+    );
+  }
+
+  if (referrerAccess.status === "error") {
+    return (
+      <main data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+        <GoalIntro />
+        <div className="mt-6 max-w-[760px]">
+          <GoalErrorState className="mt-3 px-0" title="We could not check your work-email verification." body={referrerAccess.error.message || "Check your connection and try again."} retry={{ label: referrerAccess.retrying ? "Trying again…" : "Try again", onClick: referrerAccess.retry }} />
+        </div>
+      </main>
+    );
+  }
+
+  if (referrerAccess.status === "code_required") {
+    return (
+      <main data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+        <GoalIntro />
+        <div className="mt-6 max-w-[760px]">
+          <GoalWorkEmailStepUp access={referrerAccess.access} />
+        </div>
+      </main>
+    );
+  }
+
+  if (!verified) {
+    return (
+      <main data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+        <GoalIntro />
+        <div className="mt-6 max-w-[760px]">
+          <GoalNextStep reason="Verify your work email before choosing referral preferences.">
+            <GoalButton variant="primary" touch="large" asChild><Link href="/verify">Verify your work email<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
+          </GoalNextStep>
+          <GoalEmptyState className="mt-3" title="Verify first." body="Setup opens after a one-time code confirms your work email." />
         </div>
       </main>
     );
@@ -217,7 +268,7 @@ export default function GoalReferrerSetup() {
         ) : !data?.access.verified || !data.preferences ? (
           <>
             <GoalNextStep reason="Verify your work email before choosing referral preferences.">
-              <GoalButton variant="primary" touch="large" asChild><Link href="/verify">Verify work email<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
+              <GoalButton variant="primary" touch="large" asChild><Link href="/verify">Verify your work email<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
             </GoalNextStep>
             <GoalEmptyState className="mt-3" title="Verify first." body="Setup opens after a one-time code confirms your work email." />
           </>

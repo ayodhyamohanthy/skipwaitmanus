@@ -98,10 +98,11 @@ describe("/referrer-setup referrer access gate", () => {
   it("shows a retryable access error and makes no setup request", () => {
     const fetchMock = stubSetupFetch();
     const retry = vi.fn();
-    state.access = { status: "error", error: new Error("We could not check your work-email verification."), retrying: false, retry };
+    state.access = { status: "error", error: new Error("The access check failed."), retrying: false, retry };
     mount();
-    expect(screen.getByTestId("goal-error-state")).toBeTruthy();
-    expect(screen.getByText("We could not check your work-email verification.")).toBeTruthy();
+    const alert = screen.getByTestId("goal-error-state");
+    expect(alert.textContent).toContain("We could not check your work-email verification.");
+    expect(alert.textContent).toContain("The access check failed.");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledTimes(1);
     expect(setupCalls(fetchMock)).toHaveLength(0);
