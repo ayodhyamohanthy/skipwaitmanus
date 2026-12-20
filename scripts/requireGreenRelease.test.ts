@@ -550,8 +550,10 @@ describe("deploy-api.yml migrations", () => {
     const wf = workflow("deploy-api.yml");
     expect(wf.needs("migrate-db")).toEqual(["release-gate", "source-retirement", "reviewer-reset-preflight"]);
     expect(wf.needs("reviewer-reset-preflight")).toEqual(["release-gate"]);
-    expect(wf.needs("source-retirement")).toEqual(["release-gate"]);
-    expect(wf.needs("deploy")).toEqual(["migrate-db"]);
+    // DEPLOY-newest-tested: source-retirement and deploy read needs.resolve-target.outputs.target, and
+    // GitHub Actions exposes a job's outputs only to jobs that list it in needs.
+    expect(wf.needs("source-retirement")).toEqual(["release-gate", "resolve-target"]);
+    expect(wf.needs("deploy")).toEqual(["migrate-db", "resolve-target"]);
   });
   it("keeps the cleanup preflight read-only and permits no skipped-gate production fallback", () => {
     const wf = workflow("deploy-api.yml");
