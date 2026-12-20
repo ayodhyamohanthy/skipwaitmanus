@@ -30411,7 +30411,7 @@
       "tier": 2,
       "lane": "ask-presence-no-referrer",
       "branch": "agent/queue/ask-presence-no-referrer",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-832",
       "dependsOn": [],
       "owns": [
@@ -30458,6 +30458,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-833 CEO review (D-798, D-793, D-795, D-777, D-772, D-783, D-770, D-441, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 4834fab27, web 4260c8921): GET /api/jobs/results?q=bengaluru%20remote%20jobs&location=India&locDefault=1&offset=0 answers total 0 splitQuery bengaluru remote, while ?q=remote%20jobs%20in%20bengaluru&... answers 11 splitLocation bengaluru splitWorkMode remote and ?location=Bengaluru&workMode=remote answers 11; ?q=bengaluru%20remote%20engineer&... 0 vs ?q=remote%20engineer%20in%20bengaluru&... 3; GET /api/search?q=bengaluru%20remote%20jobs&... answers total 911 locationResult {location: remote, state: matched, query: bengaluru} and ?q=remote%20jobs%20in%20bengaluru&... answers 0 locationResult {location: bengaluru, state: none, query: remote jobs} while /jobs answers 11. Fix per packet docs/plans/SEARCH-remote-place-order.md: normalize place-first remote phrases on /jobs and both orders on /api/search as the Remote work-mode list in that place. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-saved-roles.md",
+      "syncedTo": "D-836",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-saved-roles",
+      "title": "An agent acting for a seeker cannot list, save or unsave roles: the saved-roles routes are session-only and the agent API has no saved-roles route (D-443)",
+      "lane": "agent-act-saved-roles",
+      "branch": "agent/queue/agent-act-saved-roles",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentSavedRoles.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-saved-roles.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-836 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API 4834fab27, web 6c6d5c739): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; GET /api/saved-roles answers 401 Sign in to see your saved roles; PUT and DELETE /api/saved-roles/1 answer 401 Sign in to save a role; GET/POST/PUT/DELETE /api/agent/v1/saved-roles answer 404 Not found. On main c51c326aa: server/privateReferralRoutes.ts:514-525 are the session-only saved-roles routes (GET :514, setSavedRoleHandler :523, PUT :524, DELETE :525; deps :290-291), wired at server/_core/index.ts:419 to db.listSavedRoles and db.setSavedRole; server/db.ts:2549-2553 listSavedRoles(userId) returns { savedId, createdAt, jobId, title, company, location, seniority, workMode } newest first, filtering private referral jobs and dropping description/isPrivateReferral; :2555-2565 setSavedRole(userId, jobId, saved) locks the job row, refuses a missing/unpublished/private-referral job with This role is unavailable, upserts or deletes the unique (jobSeekerId, jobId) row (drizzle/schema.ts:1296-1303) and returns { saved: boolean }; the handler answers 400 Invalid job reference for a non-positive/non-integer id, 404 This role is unavailable for the store unavailable error, and records saved_role.saved/saved_role.removed; client/src/pages/goal/discovery/GoalJobs.tsx:80,108 is the live Save toggle; server/seekerAgentRoutes.ts (42 /api/agent/v1/* routes) has no saved-roles route; shared/seekerAgents.ts:28 has the three scopes lookup/draft/send and :363 AGENT_ERROR; client/public/llms.txt:51,67 lists the grant REST surface with no saved-roles path. Add GET /api/agent/v1/saved-roles (any live grant, own saved roles, same fields, no description/isPrivateReferral), PUT /api/agent/v1/saved-roles/:jobId and DELETE /api/agent/v1/saved-roles/:jobId (existing draft scope, strict positive 32-bit id, same setSavedRole store: { saved: boolean }, 404 This role is unavailable, idempotent repeat) behind the existing switch, agentGuard and a 60/min route limiter; add AGENT_ERROR.savedRolesScope and strict shared schemas; wire savedRoles in server/seekerAgentDeps.ts to db.listSavedRoles/db.setSavedRole; audit agent.saved_roles_list/agent.saved_role_save/agent.saved_role_remove with only the job id and saved flag; llms.txt and pinned test updated; red-first server/seekerAgentSavedRoles.test.ts. Account preferences, notifications, company alerts, safety reports and account deletion out of scope. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
     },
     {
       "id": "SEARCH-company-role-typos",
