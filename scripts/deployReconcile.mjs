@@ -16,6 +16,8 @@
  * A missed tick costs a delay, never a deploy: the next tick reconciles from scratch, and it does nothing when a
  * deploy for the target is already queued or running.
  */
+import { deployQueueBlocked } from "./deployDispatchGuard.mjs";
+
 const api = (process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/$/, "");
 const token = process.env.GITHUB_TOKEN;
 const repo = process.env.GITHUB_REPOSITORY;
@@ -68,12 +70,17 @@ async function newestGreen() {
  */
 async function deployAlreadyHandled(sha, now) {
   const runs = await gh(`/repos/${repo}/actions/workflows/${workflow}/runs?head_sha=${sha}&per_page=20`);
-  return (runs.workflow_runs ?? []).some(run => {
-    if (run.status === "queued" || run.status === "in_progress" || run.status === "waiting" || run.status === "pending") return true;
+  const all = runs.workflow_runs ?? [];
+  // The queue question belongs to the shared guard, so this path and the catch-up cannot drift apart.
+  const queue = deployQueueBlocked(all, now);
+  if (queue.blocked) return queue.reason;
+  const failedRecently = all.some(run => {
     if (run.conclusion !== "failure") return false;
     const finished = Date.parse(run.updated_at ?? run.created_at ?? "");
     return Number.isFinite(finished) && now - finished < 30 * 60_000;
   });
+  if (failedRecently) return `a deploy for ${sha.slice(0, 9)} failed in the last half hour; leaving it alone`;
+  return null;
 }
 
 async function main() {
@@ -95,8 +102,9 @@ async function main() {
     say(`live is ${live.slice(0, 9)}, the newest green main commit; nothing owed`);
     return;
   }
-  if (await deployAlreadyHandled(target, Date.now())) {
-    say(`a deploy for ${target.slice(0, 9)} is already queued, running or recently failed; leaving it alone`);
+  const handled = await deployAlreadyHandled(target, Date.now());
+  if (handled) {
+    say(handled);
     return;
   }
   say(`live is ${live.slice(0, 9)} but ${target.slice(0, 9)} is green on main; ${dryRun ? "would dispatch" : "dispatching"} ${workflow}`);
