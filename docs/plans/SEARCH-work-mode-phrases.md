@@ -68,8 +68,9 @@ Source on main `1359265ad`:
   `isRemoteJobsQuery(query) && data.locationResult`; `client/src/pages/explore/UniversalSearchResults.tsx:90-111`
   uses it to hide the alert offer and point "See all jobs" at `/jobs?workMode=remote`;
   `client/src/pages/explore/SearchJobsPaged.tsx:38-66` pages with `q`/`loc` only.
-- `server/locationSearch.ts:99` — the typeahead suggests only `Remote`; there is no Hybrid or Onsite place
-  suggestion and none is added (a work mode is not a place).
+- `server/locationSearch.ts:101` — the typeahead suggests `Remote` for a prefix of "remote" or a remote-work
+  phrase (`isRemoteJobsQuery`); there is no Hybrid or Onsite place suggestion and none is added (a work mode is
+  not a place).
 
 No open row or pull request covers it: `SEARCH-work-from-home-query` (D-796, landed `1359265ad`) covers the
 remote phrases only; `SEARCH-remote-prefix-query` (D-772), `SEARCH-remote-jobs-query` (D-777),
@@ -180,7 +181,7 @@ ranking-order change. The location typeahead is unchanged (there is no Hybrid or
 - `shared/jobsResults.ts:156-205,270-303,385`; `server/jobExplorerStore.ts:667,689`; `server/search.ts:146-150,184-197,681-698,783,798,1257-1263`;
   `shared/search.ts:101-133`; `client/src/pages/jobs/JobsResultsPage.tsx:84-110`;
   `client/src/pages/explore/universalSearch.ts:162`; `client/src/pages/explore/UniversalSearchResults.tsx:90-111`;
-  `client/src/pages/explore/SearchJobsPaged.tsx:38-66`; `server/locationSearch.ts:99`.
+  `client/src/pages/explore/SearchJobsPaged.tsx:38-66`; `server/locationSearch.ts:101`.
 - D-503, D-772, D-777, D-796, D-783, D-770, D-514, D-153, D-437, D-434, D-200, D-085.
 
 ## Status
