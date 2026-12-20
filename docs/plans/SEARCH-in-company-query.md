@@ -215,4 +215,4 @@ ranking-order change.
 
 ## Status
 
-- SEARCH-in-company-query: todo — registered by CEO review (D-896), 2026-12-20.
+- SEARCH-in-company-query: in-progress — claimed by DeepSeek V4.1 Flash · 6bea, 2026-12-20.
