@@ -34,9 +34,10 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 | Claim your company (D-107) | built and live | `COMPANY_CLAIM_ENABLED` / `VITE_COMPANY_CLAIM` true (released) | `COMPANY-claim-release` |
 | Suggesting a company (`/api/company-suggestions`) | built and live | on | `QA-final-safety` |
 | Reporting / blocking a user (`/api/safety-reports`, `/report`) | built and live | on | `QA-final-safety` |
-| Data export (`data-export-sweep`) | built and live (payload still ten sections; later personal data omitted) | on | `QA-final-privacy` verified the existing sections; `PRIVACY-export-completeness` (§5.7) finishes the missing sections |
+| Data export (`data-export-sweep`) | built and live; the payload now carries the person-owned sections (job alerts, saved roles, preferences, notifications, blocks, reports, verified employers, consents, outcomes, circles/drives, agent grants, referrer-side history) with live credentials and another person's private text omitted | on | `QA-final-privacy` verified the existing sections; `PRIVACY-export-completeness` (§5.7) is done (PR #4073, D-917) |
 | Account deletion | request path live; completion built | `ERASURE_COMPLETION_ENABLED` false | `PRIVACY-erasure-release` (owner; the recovery chain `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` is done) |
 | Passkeys | seeker and referrer released (`DEVICE-SIGNIN-seeker-release`, `DEVICE-SIGNIN-referrer-passkeys`, `-release`) | `REFERRER_PASSKEY_SIGNIN_ENABLED = true` (`shared/referrerPasskeys.ts:4`) | done |
+| Free allowance verified card (D-079, D-219 (3)) | built server-side (hosted card page, webhook, free cycle gate); client entry point removed in D-127's goal-UI migration and restored on branch `agent/queue/free-credits-card-release` (PR #4111, draft) | `FREE_CREDITS_REQUIRE_CARD_VALIDATION` false, `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` false | `FREE-credits-card-release` (D-939, owner) |
 
 ## 1. Priority order (D-019 basics first)
 
@@ -176,7 +177,7 @@ Turn on the daily Chargebee payment comparison built by `D-100.provider-recon` (
 ### 5.2 December 19 recount: built features with no release row (D-619)
 
 A recount on main `5c3641178` found four built features whose switch is off with no release row and no open pull request. Each now has a finishing row, with acceptance and rollback in `docs/plans/FINAL-dark-releases.md`:
-- `FIRSTVISIT_EMAIL_STEPS_ENABLED` → `FIRSTVISIT-email-steps-release` (after the D-516 real-inbox proof of the Referred email, daily DM digest and review summary)
+- `FIRSTVISIT_EMAIL_STEPS_ENABLED` → `FIRSTVISIT-email-steps-release` — released: `"FIRSTVISIT_EMAIL_STEPS_ENABLED": "true"` in `wrangler.jsonc` vars (`.env.example` stays false; false is the rollback), proof in `docs/plans/FINAL-dark-releases.md` Status; the live Testmail inbox dispatch stays unverified until the dispatched run
 - `REFERRER_PREFERENCE_ROUTING_ENABLED` → `FIRSTVISIT-preference-routing-release` — released by D-622: `wrangler.jsonc` vars `"true"` (`.env.example` stays false; false is the rollback), flag-on proof in `server/db.preferenceRouting.test.ts` and `docs/qa/firstvisit-preference-routing.md` (match order, everyone fallback, blocked pairs and the D-220 24 h first look unchanged); live verification and 24 h watch follow the deploy
 - `UNMATCHED_DOMAINS_ENABLED` → `ADMIN-unmatched-domains-release` (D-101 admin report, attach once, 401/403/404) — released: `UNMATCHED_DOMAINS_ENABLED: "true"` in `wrangler.jsonc` vars, rollback false or removed; proof `docs/qa/unmatched-domains.md`
 - `SKIPPIE_ADMIN_ENABLED` → `ADMIN-skippy-release` (D-136/D-143 read-only admin Skippy and low-risk cards, audit, injection and cap proof) — released: `SKIPPIE_ADMIN_ENABLED=true` in `wrangler.jsonc` vars; proof in [docs/qa/admin-skippy.md](../qa/admin-skippy.md); rollback false or removed; `SKIPPIE_PURCHASE_ENABLED` stays off
@@ -211,9 +212,8 @@ only in the Pages build env were missed — the same blind spot D-724 found for 
 
 - `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` (D-766, Tier 1) — the seeker win card (D-105) is built and mounted on
   the accepted-ask conversation (`ShareWinCard.tsx:7` returns null while off); the Pages build env never sets it
-  (`.env.example:385` is empty). Release after the D-393 sandbox proof of the card's copy, privacy and copy buttons at
-  1280/390: `VITE_SHARE_WIN_CARD: "true"` in `.github/workflows/deploy-pages.yml` (remove the line or "false" is the
-  rollback). Proof and captures in `docs/plans/FINAL-dark-releases-client.md` §1.
+  (`.env.example:385` is empty). Released: `VITE_SHARE_WIN_CARD: "true"` in `.github/workflows/deploy-pages.yml`
+  (remove the line or "false" is the rollback). Proof and captures in `docs/plans/FINAL-dark-releases-client.md` §1.
 - `VITE_ONE_TAP_PAY_SIGNIN` → `AUTH-one-tap-pay-release` (D-766, Tier 1) — the one-tap pay sign-in return (D-095 item 1)
   is built (`seekerReturnTo.ts:15-21` honours `/premium` only with the flag on; `GoalPremium.tsx:71-72` sends a signed-out
   buyer on a pending payment to `/sign-in` with `returnTo: /premium…`) — released: `VITE_ONE_TAP_PAY_SIGNIN: "true"` in
@@ -242,10 +242,9 @@ value is `"true"`; this switch is a project-token string that is off when blank:
   `VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }}` to the Pages build env with a config-contract pin, asks the
   owner (D-434 (3)) for the public project token as the repository variable, and proves the four events arrive only
   after "Accept all"; rollback removes the line or clears the variable. Packet: `docs/plans/ANALYTICS-mixpanel-release.md`.
-  State 20 Dec 2026: the Pages build env line and the config-contract pin are built on branch
-  `agent/queue/analytics-mixpanel-release` (proof in `docs/qa/mixpanel-release.md`); landing is held by the live
-  release's open incident light (D-212), and the sink stays dark until the owner adds the public project token as
-  the repository variable `VITE_MIXPANEL_TOKEN`; live arrival proof is unverified until then.
+  State 21 Dec 2026: the Pages build env line and the config-contract pin are on main (PR #3905, D-823; proof in
+  `docs/qa/mixpanel-release.md`), and the sink stays dark until the owner adds the public project token as the
+  repository variable `VITE_MIXPANEL_TOKEN`; live arrival proof is unverified until then.
 
 
 ### 5.6 December 20 recount: every off switch now has a finishing row (D-865)
@@ -260,9 +259,10 @@ has a finishing row or a recorded deliberate-off decision (D-619, D-641, D-724, 
   `WHATSAPP_ALERTS_ENABLED` → `ALERTS-whatsapp-release`; `PAY_FORWARD_INSIDER_ENABLED` → `PAYFORWARD-ui-release`;
   `REASONS_COACH_ENABLED` → `REASONS-coach-release`; `REACH_TELEMETRY_ENABLED` → `REACH-dashboard`.
 - Deliberate off by decision: `REFERRER_PURCHASES_ENABLED` (D-219 (7), unsold), `PASS_SALES_ENABLED`, `CREDIT_PACKS_ON_SALE`
-  (D-219), `REVERSE_TRIAL_ON_OFFER` (D-051), `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` (D-079/D-219),
-  `REFERRER_ACCEPT_REWARDS_ENABLED` (D-055), `HSTS_PRELOAD`, `SKIPPIE_PURCHASE_ENABLED` (D-540), `PROMO_GRANTS_ENABLED`
-  (D-079), `ASK_LEVEL_COST` / `VITE_ASK_LEVEL_COST` (D-132-audit), `REVIEWER_LOGIN_ENABLED` (QA-only sign-in).
+  (D-219), `REVERSE_TRIAL_ON_OFFER` (D-051), `REFERRER_ACCEPT_REWARDS_ENABLED` (D-055), `HSTS_PRELOAD`,
+  `SKIPPIE_PURCHASE_ENABLED` (D-540), `PROMO_GRANTS_ENABLED` (D-079), `ASK_LEVEL_COST` / `VITE_ASK_LEVEL_COST`
+  (D-132-audit), `REVIEWER_LOGIN_ENABLED` (QA-only sign-in). `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` is not deliberate
+  off: D-939 corrected this list and registered its finishing row `FREE-credits-card-release` (owner, §5.9).
 - Production env switches: `GROUP_PLAN_ENABLED` / `VITE_GROUP_PLAN` → `GROUP-release` (owner, D-826);
   `GROUP_DELEGATED_SEND_ENABLED` → `GROUP-release`; `DEMO_TEST_BILLING_ENABLED` → `QA-demo-test-billing-release` (owner,
   D-641).
@@ -292,3 +292,26 @@ absent; most of those tables are already deleted by `server/privacyErasureSteps.
 ### 5.8 December 20 status-line fix (D-918)
 
 The §0 inventory and the Status lines above still said "in progress" or "in review" for rows the picker counts done via their merged pull requests: `QA-final-employer` (PR #2735), `QA-final-privacy` (PR #2721), `PROVIDER-recon-release`, `QA-test-inbox-signin` (PR #2592) and `QA-device-cloud`. Their status prefixes now read "done"; the evidence text is unchanged. The inventory's employer-tools line no longer says "(never tested end to end)" and the account-deletion line names `PRIVACY-erasure-release` (owner) as the remaining row, with the recovery chain done. No switch, row, code, price, money, login, identity, privacy or legal-text change.
+### 5.9 December 20 recount: the D-219 (3) verified-card rule built server-side with no finishing row (D-939)
+
+A recount of the off switches the earlier scans missed (D-619, D-641, D-724, D-766, D-823) found the D-219 (3)
+verified-card rule for the free allowance built server-side and switched off with no queue row or open pull request
+flipping it. The earlier scans looked for `*_ENABLED = false` constants, Worker/`.env.example` strings and `VITE_*`
+flags; this switch is `FREE_CREDITS_REQUIRE_CARD_VALIDATION` (an env string in `.env.example:320`, unset in
+`wrangler.jsonc`) with a mirror constant `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = false` (`shared/planFamily.ts:76`):
+
+- `FREE_CREDITS_REQUIRE_CARD_VALIDATION` / `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` → `FREE-credits-card-release`
+  (D-939, Tier 1, parked at `owner`) — D-219 (3) (owner freeze, Oct 25 2026) sets the free allowance as "3 referrals
+  a month for everyone at any level, Executive included, with a verified card (anti-spam), no carry-forward, on top
+  of paid bundles", and D-079 built the provider-owned card validation (`server/cardValidation.ts`, the
+  `POST /api/chargebee/card-validation` page, the card-validation webhook, the `server/creditCycles.ts:137,214` free
+  cycle gate, `server/db.ts:6321-6364`), but the switch is off, the live product grants free referrals with no card
+  and `/plans` says "no card needed" (`client/src/pages/PlansV2.tsx:62`), and the client entry point was removed in
+  D-127's goal-UI migration (`93003de21`). The row waits at `owner` for the owner's yes to the D-219 (3) rule (D-079:
+  production enablement only on the owner's yes after QA on the Chargebee test site); then restore the client
+  entry point, prove the Chargebee TEST-site flow (hosted page, webhook, free cycle grant, provider-truth reconcile,
+  a declined card grants nothing, nothing settles, no real card, D-065), flip the env true in `wrangler.jsonc` vars
+  and the constant true, update the copy lines (`shared/moneyCopy.ts:28,30`, `shared/earlyBirdOffer.ts:13`,
+  `client/src/pages/PlansV2.tsx:62`) and the pins (`shared/planFamily.test.ts:163-171`,
+  `server/configContract.test.ts`), verify live. Rollback: env false + constant false. Corrects D-865: the other recount listed `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` as deliberate-off by D-079; D-079 says production enablement only on the owner's yes after QA on the Chargebee test site and D-219 (3) freezes the verified card for the free allowance, so it is a built feature awaiting the owner's yes with no finishing row. Packet:
+  `docs/plans/FREE-credits-card-release.md`.

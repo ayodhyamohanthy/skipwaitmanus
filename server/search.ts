@@ -17,7 +17,7 @@ import { JOB_CATALOG_ENABLED, type JobLevel } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
+import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, inPlaceRemoteQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitCareerStageQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
 import { barePlaceQuery, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
@@ -934,20 +934,36 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   if (whole.length === 0 && (!location || locationDefault) && !exact) {
     let place: string | undefined;
     let words = "";
+    const knownPlace = async (candidatePlace: string): Promise<boolean> => {
+      try { return await isKnownPlaceName(candidatePlace); } catch { return false; }
+    };
     if (split) {
       const remotePlace = remoteInPlaceQuery(split.query);
       if (remotePlace) {
         place = typedPlace(query, split.location);
         words = remotePlace.query;
+      } else if (split.location === "remote") {
+        // D-915: "jobs in india remote", "engineer in india remote" — the trailing remote was read as
+        // the location; an "in <place>" phrase before it is the place and the trailing remote the work mode.
+        const inPlace = inPlaceRemoteQuery(query);
+        if (inPlace && await knownPlace(inPlace.place)) {
+          place = inPlace.place;
+          words = inPlace.query;
+        }
       }
     } else {
       const candidate = placeFirstRemoteQuery(query);
       if (candidate) {
-        let known = false;
-        try { known = await isKnownPlaceName(candidate.place); } catch { known = false; }
-        if (known) {
+        if (await knownPlace(candidate.place)) {
           place = candidate.place;
           words = candidate.query;
+        }
+      } else {
+        // D-915: "jobs in india remote jobs" — no trailing-place split, so read the in-place remote phrase.
+        const inPlace = inPlaceRemoteQuery(query);
+        if (inPlace && await knownPlace(inPlace.place)) {
+          place = inPlace.place;
+          words = inPlace.query;
         }
       }
     }

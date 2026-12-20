@@ -6,7 +6,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { GoalAppShell, GoalButton, GoalNextStep, GoalSkeletonRows } from "@/components/goal";
+import { GoalAppShell, GoalButton, GoalErrorState, GoalNextStep, GoalSkeletonRows } from "@/components/goal";
+import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { useAuth } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
@@ -82,7 +83,13 @@ export default function GoalWallLink() {
     body = <p role="status" className="text-g-body text-g-ink-2">Checking sign-in — one moment.</p>;
   } else if (!isSignedIn) {
     body = <GoalNextStep reason="Sign in with your work email to create your public referrals link."><Link href={referrerSignInHref("/referrer/wall-link")} className="inline-flex min-h-11 items-center text-g-body text-g-ink underline underline-offset-[3px]">Sign in with your work email</Link></GoalNextStep>;
-  } else if (!verified) {
+  } else if (access.status === "checking") {
+    body = <div role="status" aria-label="Checking your work-email verification"><GoalSkeletonRows density="queue" count={3} /></div>;
+  } else if (access.status === "error") {
+    body = <GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} />;
+  } else if (access.status === "code_required") {
+    body = <GoalWorkEmailStepUp access={access.access} />;
+  } else if (access.status === "unverified") {
     body = <GoalNextStep reason="Verify your work email to manage your public referrals link."><Link href="/verify" className="inline-flex min-h-11 items-center text-g-body text-g-ink underline underline-offset-[3px]">Verify your work email</Link></GoalNextStep>;
   } else if (query.isPending) {
     body = <div role="status" aria-label="Loading your public link"><GoalSkeletonRows density="queue" count={3} /></div>;

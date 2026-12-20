@@ -16,14 +16,28 @@ import { z } from "zod";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
 import {
   OPEN_TO_REFERRALS_ENABLED,
+  openReferralConsentInputSchema,
   openReferralDecisionInputSchema,
   openReferralDecisionResultSchema,
   openReferralSeekerInboxSchema,
+  type OpenReferralConsentInput,
   type OpenReferralDecisionInput,
   type OpenReferralDecisionResult,
   type OpenReferralSeekerInbox,
 } from "../shared/openToReferrals";
+import {
+  openReferralOptionsQuerySchema,
+  openReferralOptionsSchema,
+  openReferralPreviewInputSchema,
+  openReferralPreviewSchema,
+  openReferralSeekerStateSchema,
+  type OpenReferralOptions,
+  type OpenReferralPreview,
+  type OpenReferralPreviewInput,
+  type OpenReferralSeekerState,
+} from "../shared/openReferralSeeker";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
+import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
 import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
@@ -151,10 +165,10 @@ import { DocumentValidationError } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
 import { SeekerSetupResumeError } from "./seekerSetup";
-import { PlanLimitError } from "./planGates";
-import type { createWorkItem, deleteWorkItem, getMyProfile, listMyWorkItems, updateMyProfile, updateWorkItem } from "./db";
+import { AssistantPlanRequiredError, PlanLimitError } from "./planGates";
+import type { createDeveloperApp, createWorkItem, deleteWorkItem, getDeveloperApp, getMyProfile, listDeveloperApps, listMyWorkItems, submitDeveloperAppForReview, updateDeveloperAppWebhook, updateMyProfile, updateWorkItem } from "./db";
 import type { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
-import { getApprovalExpiresAtMs } from "../shared/assistant";
+import { getApprovalExpiresAtMs, type DeveloperApp } from "../shared/assistant";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
 import type { PlanCatalogResponse } from "../shared/billingCatalog";
 import type { PublicCompany } from "../shared/companies";
@@ -618,6 +632,36 @@ export type SeekerAgentRouteDeps = {
     save: (userId: number, patch: Partial<AccountPreferences>) => Promise<AccountPreferences>;
     getLanguage: (userId: number) => Promise<LanguageCode | null>;
     saveLanguage: (userId: number, code: LanguageCode | null) => Promise<void>;
+  };
+  /**
+   * D-443 (2), D-905 (AGENT-ACT-open-referrals): the person's own Open to
+   * referrals consent store (`createOpenReferralStore`), always on the grant
+   * owner's user id; the canonical-person scope, idempotent replay, selection
+   * validation and immediate revocation stay single-sourced. Optional so an
+   * older caller answers 503 until wired; `enabled` defaults to
+   * OPEN_TO_REFERRALS_ENABLED.
+   */
+  openReferrals?: {
+    enabled?: () => boolean;
+    state: (userId: number) => Promise<OpenReferralSeekerState>;
+    options: (input: { userId: number; query: OpenReferralOptionsQuery }) => Promise<OpenReferralOptions>;
+    preview: (userId: number, input: OpenReferralPreviewInput) => Promise<OpenReferralPreview>;
+    consent: (userId: number, input: OpenReferralConsentInput) => Promise<OpenReferralSeekerState>;
+  };
+  /**
+   * D-443 (2), D-929 (AGENT-ACT-developer-apps): the person's own developer-app
+   * store (`listDeveloperApps`, `createDeveloperApp`, `getDeveloperApp`,
+   * `updateDeveloperAppWebhook`, `submitDeveloperAppForReview` in server/db.ts),
+   * always on the grant owner's user id; the same validation, ownership, plan
+   * gate and status rules the person's /developer-console routes apply stay
+   * single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  developerApps?: {
+    list: (userId: number) => Promise<DeveloperApp[]>;
+    create: typeof createDeveloperApp;
+    get: (userId: number, appId: number) => Promise<DeveloperApp | null>;
+    updateWebhook: typeof updateDeveloperAppWebhook;
+    submit: typeof submitDeveloperAppForReview;
   };
   now?: () => number;
 };
@@ -1638,6 +1682,135 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof OpenReferralInterestError && error.code !== "storage_unavailable";
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: denied ? "denied" : "failure", detail: `interest ${ref}` });
       return interestError(res, error);
+    }
+  });
+
+  // ---- D-443 (2), D-905 (AGENT-ACT-open-referrals): the grant owner's own Open to referrals consent ----
+  // Same store the person's /api/open-referrals/seeker/* routes call: canonical-person scope,
+  // idempotent replay on idempotencyKey, own-employer and selection validation, and immediate
+  // revocation stay single-sourced. Any live grant reads state, options and the exact ceiling
+  // preview; granting or revoking needs the `send` scope and the `settings` source only (an
+  // agent-requested change is the person's settings decision, never the post-request prompt).
+  // Off (either switch) answers 404 before identity, body or store work. The audit detail names
+  // only the consent boolean, company and role-pair counts or the error code.
+  const openReferralsConsentOn = () => deps.openReferrals?.enabled?.() ?? OPEN_TO_REFERRALS_ENABLED;
+  const openReferralsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const OPEN_REFERRALS_INVALID = { code: "invalid_request", error: "Check your choices and try again." } as const;
+  const openReferralsRolePairs = (targets: readonly { roleIds: readonly number[] }[]) =>
+    targets.reduce((total, target) => total + target.roleIds.length, 0);
+  const openReferralsError = (res: Response, error: unknown): Response => {
+    if (error instanceof OpenReferralsError) {
+      if (error.code === "storage_unavailable") return noStore(res).status(503).json({ code: error.code, error: AGENT_ERROR.interestUnavailable });
+      if (error.code === "identity_unavailable") return noStore(res).status(403).json({ code: error.code, error: error.message });
+      if (error.code === "consent_conflict" || error.code === "selection_unavailable" || error.code === "own_employer") {
+        return noStore(res).status(409).json({ code: error.code, error: error.message });
+      }
+      if (error.code === "company_unavailable") return noStore(res).status(404).json({ code: error.code, error: error.message });
+    }
+    return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+  };
+  const openReferralsFailureDetail = (error: unknown) => (error instanceof OpenReferralsError ? error.code : "storage_unavailable");
+
+  app.get("/api/agent/v1/open-referrals", openReferralsLimit, async (req, res) => {
+    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.open_referrals_state");
+    if (!grant) return;
+    if (!deps.openReferrals) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_state", outcome: "failure", detail: "storage_unavailable" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    }
+    try {
+      const state = openReferralSeekerStateSchema.parse(await deps.openReferrals.state(grant.userId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_state", outcome: "success", detail: `consent ${state.consent}` });
+      return noStore(res).json(state);
+    } catch (error) {
+      const denied = error instanceof OpenReferralsError && error.code !== "storage_unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_state", outcome: denied ? "denied" : "failure", detail: openReferralsFailureDetail(error) });
+      return openReferralsError(res, error);
+    }
+  });
+
+  app.get("/api/agent/v1/open-referrals/options", openReferralsLimit, async (req, res) => {
+    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.open_referrals_options");
+    if (!grant) return;
+    const parsed = openReferralOptionsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_options", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json(OPEN_REFERRALS_INVALID);
+    }
+    if (!deps.openReferrals) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_options", outcome: "failure", detail: "storage_unavailable" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    }
+    try {
+      const options = openReferralOptionsSchema.parse(await deps.openReferrals.options({ userId: grant.userId, query: parsed.data }));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_options", outcome: "success", detail: `companies ${options.companies.length} roles ${options.roles.length}` });
+      return noStore(res).json(options);
+    } catch (error) {
+      const denied = error instanceof OpenReferralsError && error.code !== "storage_unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_options", outcome: denied ? "denied" : "failure", detail: openReferralsFailureDetail(error) });
+      return openReferralsError(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/open-referrals/preview", openReferralsLimit, async (req, res) => {
+    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.open_referrals_preview");
+    if (!grant) return;
+    const parsed = openReferralPreviewInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_preview", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json(OPEN_REFERRALS_INVALID);
+    }
+    if (!deps.openReferrals) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_preview", outcome: "failure", detail: "storage_unavailable" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    }
+    try {
+      const preview = openReferralPreviewSchema.parse(await deps.openReferrals.preview(grant.userId, parsed.data));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_preview", outcome: "success", detail: `companies ${parsed.data.targets.length} roles ${openReferralsRolePairs(parsed.data.targets)}` });
+      return noStore(res).json(preview);
+    } catch (error) {
+      const denied = error instanceof OpenReferralsError && error.code !== "storage_unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_preview", outcome: denied ? "denied" : "failure", detail: openReferralsFailureDetail(error) });
+      return openReferralsError(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/open-referrals/consent", openReferralsLimit, async (req, res) => {
+    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.open_referrals_consent");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: "denied", detail: AGENT_ERROR.openReferralsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.openReferralsScope });
+    }
+    const parsed = openReferralConsentInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json(OPEN_REFERRALS_INVALID);
+    }
+    const input = parsed.data;
+    if (input.source !== "settings") {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: "denied", detail: "after_request source" });
+      return noStore(res).status(400).json({ code: "invalid_request", error: "An agent can change Open to referrals only from your settings." });
+    }
+    const counts = input.consent
+      ? `companies ${input.targets.length} roles ${openReferralsRolePairs(input.targets)}`
+      : "companies 0 roles 0";
+    if (!deps.openReferrals) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: "failure", detail: "storage_unavailable" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    }
+    try {
+      const state = openReferralSeekerStateSchema.parse(await deps.openReferrals.consent(grant.userId, input));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: "success", detail: `consent ${input.consent} ${counts}` });
+      return noStore(res).json(state);
+    } catch (error) {
+      const denied = error instanceof OpenReferralsError && error.code !== "storage_unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: denied ? "denied" : "failure", detail: openReferralsFailureDetail(error) });
+      return openReferralsError(res, error);
     }
   });
 
@@ -3929,6 +4102,178 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "failure", detail: changed.join(",") });
       return noStore(res).status(503).json({ error: "We could not save your settings right now. Try again in a moment." });
+    }
+  });
+
+  // ---- AGENT-ACT-developer-apps (D-443 (2), D-929): the grant owner's own developer apps ----
+  // Same developer-app store, validation, ownership, plan gate and status rules the person's
+  // /developer-console routes apply. Any live grant lists and reads the grant owner's own apps;
+  // registering, changing the webhook and submitting need the `send` scope. The client secret is
+  // never issued or returned, and every audit detail names only the app id, never the name,
+  // description, website, redirect URLs, webhook URL or client id.
+  const developerAppsLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const DEVELOPER_APP_MESSAGES = {
+    list: "We could not load your apps",
+    create: "We could not register this app",
+    read: "We could not load this app",
+    webhook: "We could not save that webhook",
+    submit: "We could not submit this app",
+  };
+  const developerAppIdOf = (value: string | undefined): number | null => {
+    if (!value || !/^[1-9]\d{0,9}$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : null;
+  };
+  /** Same 4xx status and plain message the person's /developer-console route returns; unexpected failures answer 503. */
+  const developerAppError = (error: unknown, fallback: string): { status: number; message: string; denied: boolean } => {
+    const message = error instanceof Error ? error.message : "We could not complete that";
+    if (error instanceof AssistantPlanRequiredError) return { status: 402, message, denied: true };
+    if (/not available yet/i.test(message)) return { status: 503, message, denied: false };
+    if (/not in your account|not connected|already handled|not in your console|expired/i.test(message)) return { status: 404, message, denied: true };
+    if (/Enter|Choose|Agree|Describe|valid|name|permissions|URL|urls|note|kind|spend|cover|submit/i.test(message)) return { status: 400, message, denied: true };
+    if (/plan|Upgrade|Max/i.test(message)) return { status: 402, message, denied: true };
+    return { status: 503, message: fallback, denied: false };
+  };
+
+  app.get("/api/agent/v1/developer-apps", developerAppsLimit, async (req, res) => {
+    const action = "agent.developer_app_list";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!deps.developerApps) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.list });
+    }
+    try {
+      const apps = await deps.developerApps.list(grant.userId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success" });
+      return noStore(res).json({ apps });
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.list });
+    }
+  });
+
+  app.post("/api/agent/v1/developer-apps", developerAppsLimit, async (req, res) => {
+    const action = "agent.developer_app_create";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.developerAppsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.developerAppsScope });
+    }
+    if (!deps.developerApps) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.create });
+    }
+    try {
+      const app = await deps.developerApps.create(grant.userId, {
+        name: req.body?.name, kind: req.body?.kind, description: req.body?.description,
+        website: req.body?.website, redirectUrls: req.body?.redirectUrls, scopes: req.body?.scopes,
+        agreeToTerms: req.body?.agreeToTerms === true,
+      });
+      if (!app) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+        return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.create });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `app ${app.id}` });
+      return noStore(res).status(201).json({ app });
+    } catch (error) {
+      const mapped = developerAppError(error, DEVELOPER_APP_MESSAGES.create);
+      const detail = mapped.status === 400 ? "invalid input" : mapped.status === 402 ? "plan required" : undefined;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: mapped.denied ? "denied" : "failure", detail });
+      return noStore(res).status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  app.get("/api/agent/v1/developer-apps/:appId", developerAppsLimit, async (req, res) => {
+    const action = "agent.developer_app_read";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    const appId = developerAppIdOf(req.params.appId);
+    if (appId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid app id" });
+      return noStore(res).status(404).json({ error: "This app is not in your console" });
+    }
+    const detail = `app ${appId}`;
+    if (!deps.developerApps) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.read });
+    }
+    try {
+      const app = await deps.developerApps.get(grant.userId, appId);
+      if (!app) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: "This app is not in your console" });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      return noStore(res).json({ app });
+    } catch (error) {
+      const mapped = developerAppError(error, DEVELOPER_APP_MESSAGES.read);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: mapped.denied ? "denied" : "failure", detail });
+      return noStore(res).status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  app.put("/api/agent/v1/developer-apps/:appId/webhook", developerAppsLimit, async (req, res) => {
+    const action = "agent.developer_app_webhook";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.developerAppsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.developerAppsScope });
+    }
+    const appId = developerAppIdOf(req.params.appId);
+    if (appId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid app id" });
+      return noStore(res).status(404).json({ error: "This app is not in your console" });
+    }
+    const detail = `app ${appId}`;
+    if (!deps.developerApps) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.webhook });
+    }
+    try {
+      const app = await deps.developerApps.updateWebhook(grant.userId, appId, { webhookUrl: req.body?.webhookUrl });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      return noStore(res).json({ app });
+    } catch (error) {
+      const mapped = developerAppError(error, DEVELOPER_APP_MESSAGES.webhook);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: mapped.denied ? "denied" : "failure", detail });
+      return noStore(res).status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  app.post("/api/agent/v1/developer-apps/:appId/submit", developerAppsLimit, async (req, res) => {
+    const action = "agent.developer_app_submit";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.developerAppsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.developerAppsScope });
+    }
+    const appId = developerAppIdOf(req.params.appId);
+    if (appId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid app id" });
+      return noStore(res).status(404).json({ error: "This app is not in your console" });
+    }
+    const detail = `app ${appId}`;
+    if (!deps.developerApps) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: DEVELOPER_APP_MESSAGES.submit });
+    }
+    try {
+      const app = await deps.developerApps.submit(grant.userId, appId);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail });
+      return noStore(res).json({ app });
+    } catch (error) {
+      const mapped = developerAppError(error, DEVELOPER_APP_MESSAGES.submit);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: mapped.denied ? "denied" : "failure", detail });
+      return noStore(res).status(mapped.status).json({ error: mapped.message });
     }
   });
 
