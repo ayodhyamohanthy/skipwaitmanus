@@ -13,6 +13,16 @@ name: Deploy reconcile
 # deploy: the next tick reconciles from scratch. It never decides what to ship - deploy-api.yml's own release
 # gate still resolves the target and refuses a commit whose checks are not green.
 on:
+  # The schedule is a backstop, not the primary path: GitHub throttles scheduled workflows on this repo to a
+  # few hours apart. Measured 20 Dec 2026 from the repo's own crons: api-health-watch.yml is `*/5` and its last
+  # runs were 16:07Z, 11:10Z, 05:41Z, 00:43Z and 22:01Z, and drift-watch.yml `*/15` shows the same gaps. So a
+  # `*/10` cron here fires a handful of times a day, which is fine for catching a missed deploy and useless as
+  # the thing that makes a deploy happen. CI completions are events and do fire promptly, which is why the
+  # deploy and the catch-ups have been firing all night, so the reconciliation listens to those too.
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
