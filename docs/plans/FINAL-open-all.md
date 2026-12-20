@@ -28,7 +28,7 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 | Feature | Code state | Switch | Row that finishes it |
 |---|---|---|---|
 | Skippy (seeker assistant) | built and live | `SKIPPIE_SEEKER_ENABLED=true`, `SKIPPIE_SEEKER_USER_IDS=all` (released, D-540); `AI_MODEL=gpt-5.4-mini` | `SKIPPY-surface` |
-| Agent access (seeker agents, MCP) | built (D-178 portal, D-048-p3-agents, AGENT-PUBLIC-mcp done) | `SKIPPIE_AGENT_ENABLED` unset | `AGENT-release`, then `AGENT-PAY-contracts` … `AGENT-PAY-release` |
+| Agent access (seeker agents, MCP) | built and live | `SKIPPIE_AGENT_ENABLED=true`, `SKIPPIE_AGENT_USER_IDS=all`, `SKIPPIE_AGENT_AUTOSEND_ENABLED=true` (released; `wrangler.jsonc:111-113`, commit `8c1cfedc2`) | `AGENT-release` (merged, PR #2836), then `AGENT-PAY-contracts` … `AGENT-PAY-release` |
 | Employer tools (talent, intro, billing view, sponsorship) | built and live | on | `QA-final-employer` (never tested end to end) |
 | Publishing an opening (`/post-opportunity`) | built and live (D-048-p3-post, R4) | on | `QA-final-employer` |
 | Claim your company (D-107) | built and live | `COMPANY_CLAIM_ENABLED` / `VITE_COMPANY_CLAIM` true (released) | `COMPANY-claim-release` |
@@ -36,7 +36,7 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 | Reporting / blocking a user (`/api/safety-reports`, `/report`) | built and live | on | `QA-final-safety` |
 | Data export (`data-export-sweep`) | built and live | on | `QA-final-privacy` |
 | Account deletion | request path live; completion built | `ERASURE_COMPLETION_ENABLED` false | `QA-final-privacy`, `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` → `PRIVACY-erasure-release` |
-| Passkeys | seeker released (DEVICE-SIGNIN-seeker-release); referrer helper only | `REFERRER_PASSKEY_SIGNIN_ENABLED` false | `DEVICE-SIGNIN-referrer-passkeys` → `-release` (proof includes the existing `live-qa.yml` `passkey` mode for both sides) |
+| Passkeys | seeker and referrer released (`DEVICE-SIGNIN-seeker-release`, `DEVICE-SIGNIN-referrer-passkeys`, `-release`) | `REFERRER_PASSKEY_SIGNIN_ENABLED = true` (`shared/referrerPasskeys.ts:4`) | done |
 | Free allowance verified card (D-079, D-219 (3)) | built server-side (hosted card page, webhook, free cycle gate); client entry point removed in D-127's goal-UI migration | `FREE_CREDITS_REQUIRE_CARD_VALIDATION` false, `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` false | `FREE-credits-card-release` (D-865, owner) |
 
 ## 1. Priority order (D-019 basics first)
@@ -248,7 +248,30 @@ value is `"true"`; this switch is a project-token string that is off when blank:
   release's open incident light (D-212), and the sink stays dark until the owner adds the public project token as
   the repository variable `VITE_MIXPANEL_TOKEN`; live arrival proof is unverified until then.
 
-### 5.6 December 20 recount: the D-219 (3) verified-card rule built server-side with no finishing row (D-865)
+
+### 5.6 December 20 recount: every off switch now has a finishing row (D-865)
+
+A full recount on main `5989e243c` against every `= false` code constant, every production env switch (`wrangler.jsonc`
+vars, `.github/workflows/deploy-pages.yml`, `.env.example`) and every config value finds each switched-off built feature now
+has a finishing row or a recorded deliberate-off decision (D-619, D-641, D-724, D-766, D-823, D-824):
+
+- Code constants: `ERASURE_COMPLETION_ENABLED` → `PRIVACY-erasure-release`; `AGENT_PAYMENT_GRANTS_ENABLED` →
+  `AGENT-PAY-release`; `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` →
+  `D-057-referrer-continuity.release` and `.employment-release`; `WEB_PUSH_ENABLED` → `PUSH-notifications`;
+  `WHATSAPP_ALERTS_ENABLED` → `ALERTS-whatsapp-release`; `PAY_FORWARD_INSIDER_ENABLED` → `PAYFORWARD-ui-release`;
+  `REASONS_COACH_ENABLED` → `REASONS-coach-release`; `REACH_TELEMETRY_ENABLED` → `REACH-dashboard`.
+- Deliberate off by decision: `REFERRER_PURCHASES_ENABLED` (D-219 (7), unsold), `PASS_SALES_ENABLED`, `CREDIT_PACKS_ON_SALE`
+  (D-219), `REVERSE_TRIAL_ON_OFFER` (D-051), `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` (D-079/D-219),
+  `REFERRER_ACCEPT_REWARDS_ENABLED` (D-055), `HSTS_PRELOAD`, `SKIPPIE_PURCHASE_ENABLED` (D-540), `PROMO_GRANTS_ENABLED`
+  (D-079), `ASK_LEVEL_COST` / `VITE_ASK_LEVEL_COST` (D-132-audit), `REVIEWER_LOGIN_ENABLED` (QA-only sign-in).
+- Production env switches: `GROUP_PLAN_ENABLED` / `VITE_GROUP_PLAN` → `GROUP-release` (owner, D-826);
+  `GROUP_DELEGATED_SEND_ENABLED` → `GROUP-release`; `DEMO_TEST_BILLING_ENABLED` → `QA-demo-test-billing-release` (owner,
+  D-641).
+- Config value: `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823).
+- Released since D-766: `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` and `VITE_ONE_TAP_PAY_SIGNIN` →
+  `AUTH-one-tap-pay-release` (both done), and the inventory now shows agent access and referrer passkeys as released.
+
+### 5.7 December 20 recount: the D-219 (3) verified-card rule built server-side with no finishing row (D-873)
 
 A recount of the off switches the earlier scans missed (D-619, D-641, D-724, D-766, D-823) found the D-219 (3)
 verified-card rule for the free allowance built server-side and switched off with no queue row or open pull request
@@ -257,7 +280,7 @@ flags; this switch is `FREE_CREDITS_REQUIRE_CARD_VALIDATION` (an env string in `
 `wrangler.jsonc`) with a mirror constant `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = false` (`shared/planFamily.ts:76`):
 
 - `FREE_CREDITS_REQUIRE_CARD_VALIDATION` / `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` → `FREE-credits-card-release`
-  (D-865, Tier 1, parked at `owner`) — D-219 (3) (owner freeze, Oct 25 2026) sets the free allowance as "3 referrals
+  (D-873, Tier 1, parked at `owner`) — D-219 (3) (owner freeze, Oct 25 2026) sets the free allowance as "3 referrals
   a month for everyone at any level, Executive included, with a verified card (anti-spam), no carry-forward, on top
   of paid bundles", and D-079 built the provider-owned card validation (`server/cardValidation.ts`, the
   `POST /api/chargebee/card-validation` page, the card-validation webhook, the `server/creditCycles.ts:137,214` free
@@ -269,5 +292,5 @@ flags; this switch is `FREE_CREDITS_REQUIRE_CARD_VALIDATION` (an env string in `
   a declined card grants nothing, nothing settles, no real card, D-065), flip the env true in `wrangler.jsonc` vars
   and the constant true, update the copy lines (`shared/moneyCopy.ts:28,30`, `shared/earlyBirdOffer.ts:13`,
   `client/src/pages/PlansV2.tsx:62`) and the pins (`shared/planFamily.test.ts:163-171`,
-  `server/configContract.test.ts`), verify live. Rollback: env false + constant false. Packet:
+  `server/configContract.test.ts`), verify live. Rollback: env false + constant false. Corrects D-865: the other recount listed `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` as deliberate-off by D-079; D-079 says production enablement only on the owner's yes after QA on the Chargebee test site and D-219 (3) freezes the verified card for the free allowance, so it is a built feature awaiting the owner's yes with no finishing row. Packet:
   `docs/plans/FREE-credits-card-release.md`.

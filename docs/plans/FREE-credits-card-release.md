@@ -1,12 +1,12 @@
-# FREE-credits-card-release: the D-219 (3) verified-card rule for the free allowance is built server-side behind an off switch with no finishing row (D-865)
+# FREE-credits-card-release: the D-219 (3) verified-card rule for the free allowance is built server-side behind an off switch with no finishing row (D-873)
 
 | Field | Value |
 |---|---|
 | Task / tier | `FREE-credits-card-release` / Tier 1 |
 | Lane / branch | `free-credits-card-release` / `agent/queue/free-credits-card-release` |
 | Depends on | none |
-| Tracked issue | none (D-219 (3), D-079; CEO review D-865) |
-| Checked | main `5989e243c`, D-865 |
+| Tracked issue | none (D-219 (3), D-079; CEO review D-873) |
+| Checked | main `5989e243c`, D-873 |
 
 ## Why
 
@@ -125,6 +125,6 @@ ranking-order change. The free allowance stays 3 a month at any level with no ca
 
 ## Status
 
-- FREE-credits-card-release: owner — registered by CEO review (D-865), 2026-12-20. Waits for the
+- FREE-credits-card-release: owner — registered by CEO review (D-873), 2026-12-20. Waits for the
   owner's yes to the D-219 (3) verified-card rule; then the client entry point, Chargebee TEST-site
   QA and the flip.
