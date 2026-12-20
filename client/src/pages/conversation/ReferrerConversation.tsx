@@ -30,6 +30,7 @@ import { InsiderPrepNoteCard } from "@/components/referrer/InsiderPrepNoteCard";
 import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
 import { VOUCH_QUESTION, vouchLabel, type VouchBasis } from "@shared/referralVouch";
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
+import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
 import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
 import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
 import { AtsSubmitCard } from "@/components/referrer-review/AtsSubmitCard";
@@ -113,6 +114,8 @@ export type ReferrerConversationProps = {
   /** REFER-honest-vouch: the referrer's explicit answer to "How do you know this person?" (D-511). */
   onAccept: (vouchBasis: VouchBasis) => Promise<void>;
   onPass: (reason: string, passReason: string) => Promise<void>;
+  /** D-517 (4): decline naming the rule the seeker did not follow; null is "Not a fit for this role". */
+  onDeclineRule?: (index: number | null) => Promise<void>;
   onMarkReferred: (referenceId?: string) => Promise<void>;
   onExtendReferredDeadline: () => Promise<void>;
   onStepBack: () => Promise<void>;
@@ -237,6 +240,9 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               <GoalButton variant="primary" size="sm" className="mt-3" asChild><Link href={returnPath}>All requests</Link></GoalButton>
             ) : null}
             {deciding ? (
+              <PostRulesReview rules={request.rules ?? null} answers={request.ruleAnswers ?? null} rulesStillMatch={request.rulesStillMatch !== false} />
+            ) : null}
+            {deciding ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <GoalButton variant="primary" size="sm" disabledReason={offline} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>
                 <GoalButton variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
@@ -303,6 +309,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
           </GoalNextStep>
           {deciding && phone ? (
             <GoalSheet open={confirm === "pass"} onOpenChange={next => { if (!next) close(); }} title="Pass privately" description="The seeker sees a kind note with your reason. Never your name.">
+              <PostRulesDeclineChoices rules={request.rules ?? null} working={busy} onDecline={index => { void run(() => props.onDeclineRule?.(index) ?? Promise.resolve(), "We could not record your decision"); }} />
               <div role="radiogroup" aria-label="Pass reason" className="mt-3">
                 {PASS_REASON_OPTIONS.map(option => (
                   <button
@@ -347,7 +354,9 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                 const picked = PASS_REASONS.find(option => option.code === code);
                 if (picked) void run(() => props.onPass(picked.value, picked.code), "We could not record your decision");
               }}
-            />
+            >
+              <PostRulesDeclineChoices rules={request.rules ?? null} working={busy} onDecline={index => { void run(() => props.onDeclineRule?.(index) ?? Promise.resolve(), "We could not record your decision"); }} />
+            </GoalPassReasons>
           ) : null}
         </div>
 
