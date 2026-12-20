@@ -3,6 +3,7 @@
 // the run lock and queue are shared across the Git common directory, so root checkout, linked worktrees
 // and symlinked access share one FIFO line, while independent clones remain concurrent.
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { RUN_LOCK_TAKEOVER_MS } from "./next-task.mjs";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { alivePid, cleanupFixtures, deadPid, fixture, lockDuringRun, running } from "./nextTaskSingleFlight.testkit";
@@ -114,18 +115,20 @@ describe("legacy worktree-local locks during cutover", () => {
     expect(existsSync(f.lock)).toBe(false);
   }, 120_000);
 
-  it("refuses immediately on malformed legacy evidence at any age, naming the file and leaving it unchanged", () => {
+  it("refuses on fresh malformed legacy evidence, and takes over the same file once it is past the takeover bound", () => {
     const f = fixture();
     const wt = f.worktree("wt-old");
     writeFileSync(wt.legacyLock, "{");
-    expectRefused(f.picker(["--as", "Fixture · probe"]));
+    const fresh = f.picker(["--as", "Fixture · probe"]);
+    expectRefused(fresh);
+    expect(outOf(fresh)).toContain(wt.legacyLock);
     expect(readFileSync(wt.legacyLock, "utf8")).toBe("{");
-    const old = new Date(Date.now() - 3 * 60 * 60 * 1000);
+    // PICKER-lock-self-heal: a killed session's partial write must not lock the clone until a person deletes it.
+    const old = new Date(Date.now() - RUN_LOCK_TAKEOVER_MS - 60_000);
     utimesSync(wt.legacyLock, old, old);
     const res = f.picker(["--as", "Fixture · probe"]);
-    expectRefused(res);
-    expect(outOf(res)).toContain(wt.legacyLock);
-    expect(readFileSync(wt.legacyLock, "utf8")).toBe("{");
+    expect(outOf(res)).not.toContain(WAIT);
+    expect(outOf(res)).toContain("NEXT:");
     expect(existsSync(f.lock)).toBe(false);
   }, 120_000);
 

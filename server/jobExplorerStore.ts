@@ -477,6 +477,35 @@ function namesListedCompany(companies: readonly { slug: string; name: string }[]
 }
 
 /**
+ * D-852: whether the words name a listed company exactly — its normalized name or one of its listed
+ * other names — so a role word that is only a prefix or substring of a company name ("data" in
+ * Databricks, "sales" in Salesloft, "hr" in Anthropic) never keeps the job-search word in the query.
+ */
+function namesListedCompanyExactly(companies: readonly { slug: string; name: string }[], text: string): boolean {
+  const normalized = normalizeCompanyName(text);
+  if (!normalized) return false;
+  return companies.some(company => normalizeCompanyName(company.name) === normalized
+    || (COMPANY_NAME_ALIASES[company.slug] ?? []).some(alias => normalizeCompanyName(alias) === normalized));
+}
+
+/**
+ * D-783/D-852: a listed company whose own name contains the stripped job-search word and that the kept
+ * words match ("jobs at stripe" with a company named "Stripe Jobs"): the word is part of the company's
+ * own name, so it is never stripped.
+ */
+function jobWordInListedCompanyName(companies: readonly { slug: string; name: string }[], kept: string, words: readonly string[]): boolean {
+  const normalized = normalizeCompanyName(kept);
+  if (!normalized) return false;
+  return companies.some(company => {
+    const nameWords = normalizeCompanyName(company.name).split(" ");
+    if (!words.some(word => nameWords.includes(word))) return false;
+    const name = normalizeCompanyName(company.name);
+    return name.startsWith(normalized) || name.includes(normalized)
+      || (COMPANY_NAME_ALIASES[company.slug] ?? []).some(alias => normalizeCompanyName(alias).includes(normalized));
+  });
+}
+
+/**
  * D-773: the listed company a misspelled query clearly meant, using the same D-498 typo index as
  * /api/search; null when the query already names a company or no single company is clearly meant.
  */
@@ -811,7 +840,8 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           if (stripped && kept.toLowerCase() !== "remote") {
             const listed = rows(listedCompanyNameRow, await snapshot.execute(sql`
               SELECT c.slug AS slug, c.name AS name FROM companies c WHERE c.status = 'listed' ORDER BY c.sortOrder ASC, c.id ASC`));
-            if (!namesListedCompany(listed, query.q) && !namesListedCompany(listed, kept)) {
+            if (!namesListedCompany(listed, query.q) && !namesListedCompanyExactly(listed, kept)
+              && !jobWordInListedCompanyName(listed, kept, stripped.words)) {
               const leading = leadingPlaceCandidate(query.q);
               let leadingPlace: string | null = null;
               if (leading && leading.toLowerCase() === kept.toLowerCase() && !placeCandidate) {
@@ -823,8 +853,30 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
               const only = leadingPlace ? placeOnlyJobQuery(query.q, leadingPlace) : null;
               if (only && !(only.remote && query.workMode !== undefined)) applyPlaceOnly(only);
               else {
-                query = jobsResultsQuerySchema.parse({ ...query, q: stripped.query });
-                splitValues = { ...splitValues, splitQuery: stripped.query };
+                // D-845: after the job-search word is stripped, re-read the kept words for a leading remote
+                // phrase or a trailing place (an explicit work mode or chosen place still wins, D-514).
+                const keptQuery = jobsResultsQuerySchema.parse({ ...query, q: kept });
+                const remoteKept = splitLeadingRemoteQuery(keptQuery);
+                let keptPlace: { query: string; location: string } | null = null;
+                if (remoteKept.splitWorkMode !== "remote" && query.workMode === undefined && !query.loc && (!query.location || query.locDefault === "1")) {
+                  try { keptPlace = await splitTrailingLocation(kept); } catch { keptPlace = null; }
+                }
+                if (remoteKept.splitWorkMode === "remote") {
+                  query = remoteKept.query;
+                  splitValues = {
+                    ...splitValues,
+                    ...(remoteKept.splitQuery === undefined ? {} : { splitQuery: remoteKept.splitQuery }),
+                    splitWorkMode: remoteKept.splitWorkMode,
+                    ...(remoteKept.splitLocation === undefined ? {} : { splitLocation: remoteKept.splitLocation }),
+                  };
+                } else if (keptPlace && listed.length > 0 && !namesListedCompany(listed, keptPlace.query)) {
+                  const place = typedSplitPlace(kept, keptPlace.location);
+                  query = jobsResultsQuerySchema.parse({ ...query, q: keptPlace.query, location: place });
+                  splitValues = { ...splitValues, splitQuery: keptPlace.query, splitLocation: place };
+                } else {
+                  query = jobsResultsQuerySchema.parse({ ...query, q: stripped.query });
+                  splitValues = { ...splitValues, splitQuery: stripped.query };
+                }
               }
             }
           }

@@ -2378,7 +2378,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       return noStore(res).status(400).json({ error: "Use a PDF, Word document, PNG, or JPEG resume" });
     }
     if (!deps.uploadResume) {
-      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: `${mimeType} ${req.body.length} bytes` });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: "resume upload unavailable" });
       return noStore(res).status(503).json({ error: "Resume upload is unavailable right now" });
     }
     try {
@@ -2390,10 +2390,10 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       return noStore(res).status(201).json(view);
     } catch (error) {
       if (error instanceof DocumentValidationError) {
-        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: `${mimeType} ${req.body.length} bytes` });
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: "resume upload rejected" });
         return noStore(res).status(error.status).json({ error: error.message });
       }
-      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: `${mimeType} ${req.body.length} bytes` });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: "resume upload failed" });
       return noStore(res).status(503).json({ error: "We could not upload that document. Please try again." });
     }
   });
