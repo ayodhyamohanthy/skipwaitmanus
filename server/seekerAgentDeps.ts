@@ -25,6 +25,7 @@ import { createRequestShareStore, RequestShareStoreError } from "./requestShareS
 import { REQUEST_SHARING_ENABLED } from "../shared/requestSharing";
 import { bandedAskQuoteSchema } from "../shared/acceptedAskCost";
 import { createOpenReferralInterestStore, OpenReferralInterestError, type OpenReferralInterestDatabase } from "./openToReferralsInterest";
+import { createOpenReferralStore, OpenReferralsError, type OpenReferralDatabase } from "./openToReferralsStore";
 import { createReferralCircleStore, type ReferralCircleStore } from "./referralCirclesStore";
 import { REFERRAL_CIRCLES_ENABLED } from "../shared/referralCircles";
 import { createAtsEmployerSubmitService, type AtsActor, type AtsEmployerSubmitService } from "./atsEmployerSubmit";
@@ -240,7 +241,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps"> {  const requireRequestShareStore = async () => {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps"> {  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -254,6 +255,11 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
     const store = await interestStore();
     if (!store) throw new OpenReferralInterestError("storage_unavailable", "Open to referrals is unavailable right now. Try again.");
     return store;
+  };
+  const requireOpenReferralStore = async () => {
+    const database = await getDb();
+    if (!database) throw new OpenReferralsError("storage_unavailable", "Open to referrals is unavailable right now. Try again.");
+    return createOpenReferralStore(database as unknown as OpenReferralDatabase);
   };
   let circleStore: Promise<ReferralCircleStore> | undefined;
   const requireCircleStore = (): Promise<ReferralCircleStore> => {
@@ -341,6 +347,19 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       inbox: async (userId: number) => (await requireInterestStore()).inbox(userId),
       quote: async (userId: number, catalogJobId: number) => bandedAskQuoteSchema.parse(await previewBandedAskCost(userId, { catalogJobId })),
       decide: async (userId: number, interestRef: string, input) => (await requireInterestStore()).decide(userId, interestRef, input),
+    },
+    /**
+     * D-443 (2), D-905 (AGENT-ACT-open-referrals): the person's own Open to
+     * referrals consent store (`createOpenReferralStore`), scoped by the grant
+     * owner's user id. The agent routes call the same store `state`, `options`,
+     * `preview` and `consent` the person's own routes use; the pilot allowlist
+     * defaults to the retired empty list and the clock to `Date`.
+     */
+    openReferrals: {
+      state: async (userId: number) => (await requireOpenReferralStore()).state(userId),
+      options: async (input) => (await requireOpenReferralStore()).options(input),
+      preview: async (userId: number, input) => (await requireOpenReferralStore()).preview(userId, input),
+      consent: async (userId: number, input) => (await requireOpenReferralStore()).consent(userId, input),
     },
     /**
      * D-443 (2), D-640 (AGENT-ACT-job-alerts): the person's own saved job-search
