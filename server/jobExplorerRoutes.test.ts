@@ -678,3 +678,71 @@ describe("SEARCH-new-grad-query (D-810): new grad reaches the real store with no
     expect(response.body.splitLocation).toBe("india");
   });
 });
+
+describe("SEARCH-common-word-place-split (D-829): common job-search words reach the real store with no split", () => {
+  const socialRow = {
+    id: 92, companyId: 42, companySlug: "acme", companyName: "Acme", title: "Social Media Manager", locations: '["Remote"]',
+    workMode: "remote", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+    applyUrl: "https://acme.example/careers/social-media", snippet: "Stored public snippet", publishedAt: null,
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+  };
+  function commonWordStore(total: number, options: { wholeCompany?: boolean; vocabulary?: object[] } = {}) {
+    const summary = {
+      total: String(total), location_total: null, updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = [
+      ...(options.wholeCompany ? [[[], []]] : []),
+      ...(options.vocabulary ? [[options.vocabulary, []]] : []),
+      [[summary], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[socialRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (): Promise<object> => replies[index++] ?? [[], []]);
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-20T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return app;
+  }
+
+  it.each([
+    ["social media", 38],
+    ["data center", 99],
+    ["dev ops", 81],
+  ] as const)("q=%j answers total %i with no splitQuery or splitLocation", async (q, total) => {
+    const response = await request(commonWordStore(total)).get("/api/jobs/results").query({ q });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(total);
+    expect(response.body.jobs.map((job: { id: number }) => job.id)).toEqual([92]);
+    expect(response.body).not.toHaveProperty("splitQuery");
+    expect(response.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("q=social media answers the same catalog jobs as the same query with an explicit location", async () => {
+    const plain = await request(commonWordStore(38)).get("/api/jobs/results").query({ q: "social media" });
+    const located = await request(commonWordStore(38, { vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "social media", location: "India" });
+    expect(plain.status).toBe(200);
+    expect(located.status).toBe(200);
+    expect(plain.body.jobs.map((job: { id: number }) => job.id)).toEqual(located.body.jobs.map((job: { id: number }) => job.id));
+    expect(plain.body).not.toHaveProperty("splitQuery");
+    expect(plain.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("q=social media in india still splits the place India", async () => {
+    const response = await request(commonWordStore(10, { wholeCompany: true, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "social media in india" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitQuery).toBe("social media");
+    expect(response.body.splitLocation).toBe("india");
+  });
+});
