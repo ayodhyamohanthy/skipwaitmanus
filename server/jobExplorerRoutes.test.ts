@@ -1034,6 +1034,76 @@ describe("SEARCH-place-alias-group-split (D-897): bay area queries reach the rea
   });
 });
 
+describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbreviations reach the real store with no split", () => {
+  const qaRow = {
+    id: 93, companyId: 42, companySlug: "acme", companyName: "Acme", title: "QA Engineer", locations: '["Remote"]',
+    workMode: "remote", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+    applyUrl: "https://acme.example/careers/qa-engineer", snippet: "Stored public snippet", publishedAt: null,
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+  };
+  function abbreviationStore(total: number, options: { wholeCompany?: boolean; vocabulary?: object[] } = {}) {
+    const summary = {
+      total: String(total), location_total: null, updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = [
+      ...(options.wholeCompany ? [[[], []]] : []),
+      ...(options.vocabulary ? [[options.vocabulary, []]] : []),
+      [[summary], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[qaRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (): Promise<object> => replies[index++] ?? [[], []]);
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-20T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return app;
+  }
+
+  it.each([
+    ["qa engineer", 261],
+    ["ai engineer", 1172],
+    ["hr manager", 58],
+    ["bi analyst", 2],
+    ["pr manager", 7],
+  ] as const)("q=%j answers total %i with no splitQuery or splitLocation", async (q, total) => {
+    const response = await request(abbreviationStore(total)).get("/api/jobs/results").query({ q });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(total);
+    expect(response.body.jobs.map((job: { id: number }) => job.id)).toEqual([93]);
+    expect(response.body).not.toHaveProperty("splitQuery");
+    expect(response.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("q=qa engineer answers the same catalog jobs as the same query with an explicit location", async () => {
+    const plain = await request(abbreviationStore(261)).get("/api/jobs/results").query({ q: "qa engineer" });
+    const located = await request(abbreviationStore(261, { vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "qa engineer", location: "India" });
+    expect(plain.status).toBe(200);
+    expect(located.status).toBe(200);
+    expect(plain.body.jobs.map((job: { id: number }) => job.id)).toEqual(located.body.jobs.map((job: { id: number }) => job.id));
+    expect(plain.body).not.toHaveProperty("splitQuery");
+    expect(plain.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("q=qa engineer in london still splits the place London", async () => {
+    const response = await request(abbreviationStore(10, { wholeCompany: true, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] })).get("/api/jobs/results").query({ q: "qa engineer in london" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitQuery).toBe("qa engineer");
+    expect(response.body.splitLocation).toBe("london");
+  });
+});
+
 describe("SEARCH-career-stage-level-query (D-892): splitLevel reaches the strict response", () => {
   it.each([
     ["fresher engineer", { splitQuery: "engineer", splitLevel: 2, total: 4973 }],
