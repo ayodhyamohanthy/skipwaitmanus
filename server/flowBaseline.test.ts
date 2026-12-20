@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BASELINE_WINDOW_DAYS, baselineWeekStarts, decisionLatencyHours, daysSince, emptyFlowBaseline, isExternalReferrerDomain, utcWeekStartMs, weekKeyFor } from "../shared/flowBaseline";
 import { buildFlowBaseline, operatorDomains } from "./flowBaseline";
 import type { FlowBaselineSource } from "./flowBaselineSource";
@@ -22,11 +22,12 @@ const fixture = (overrides: Partial<FlowBaselineSource> = {}): FlowBaselineSourc
 });
 
 const request = (id: number, companyDomain: string, status: string, createdAt: number, referrerId: number | null = null) => ({ id, companyDomain, status, referrerId, createdAt: new Date(createdAt) });
-const referrer = (userId: number, domain: string | null, overrides: Partial<{ paused: boolean; referralCapacity: number | null; verified: boolean; userSuspended: boolean; personSuspended: boolean | null }> = {}) => ({
+const referrer = (userId: number, domain: string | null, overrides: Partial<{ paused: boolean; referralCapacity: number | null; verified: boolean; userSuspended: boolean; personSuspended: boolean | null; workEmailVerifiedAt: Date | null; workEmailBouncedAt: Date | null }> = {}) => ({
   userId,
   accountType: "referrer",
   workEmailDomain: domain,
-  workEmailVerifiedAt: overrides.verified === false ? null : new Date(NOW - 30 * DAY),
+  workEmailVerifiedAt: overrides.workEmailVerifiedAt !== undefined ? overrides.workEmailVerifiedAt : overrides.verified === false ? null : new Date(NOW - 30 * DAY),
+  workEmailBouncedAt: overrides.workEmailBouncedAt ?? null,
   paused: overrides.paused ?? false,
   referralCapacity: overrides.referralCapacity ?? 3,
   userSuspended: overrides.userSuspended ?? false,
@@ -467,6 +468,41 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.coverage.map(row => row.companyDomain)).toEqual(["acme.com"]);
     expect(baseline.externalReferrers.activeLast7Days).toBe(1);
     expect(baseline.externalReferrers.activeInWindow).toBe(1);
+  });
+
+  describe("D-494 freshness on active external supply (D-794)", () => {
+    // After the 2026-10-16 grandfather epoch plus 30 days, so the 30-day rule is live.
+    const LATE = Date.UTC(2026, 11, 20, 12, 0, 0);
+    const stale = () => referrer(11, "acme.com", { workEmailVerifiedAt: new Date(LATE - 40 * DAY) });
+    const bounced = () => referrer(12, "beta.com", { workEmailVerifiedAt: new Date(LATE - 2 * DAY), workEmailBouncedAt: new Date(LATE - DAY) });
+    const fresh = () => referrer(13, "gamma.com", { workEmailVerifiedAt: new Date(LATE - 2 * DAY) });
+    const transitions = async () => [
+      { requestId: 1, actorUserId: 11, action: "claim", createdAt: new Date(LATE - HOUR) },
+      { requestId: 2, actorUserId: 12, action: "approve", createdAt: new Date(LATE - HOUR) },
+      { requestId: 3, actorUserId: 13, action: "claim", createdAt: new Date(LATE - HOUR) },
+    ];
+    afterEach(() => { vi.unstubAllEnvs(); });
+
+    it("excludes stale and bounced referrers from active external supply under REVERIFY_ENFORCE=true", async () => {
+      vi.stubEnv("REVERIFY_ENFORCE", "true");
+      const baseline = await buildFlowBaseline(fixture({
+        loadTransitionsSince: transitions,
+        loadReferrerProfiles: async () => [stale(), bounced(), fresh()],
+      }), { nowMs: LATE, operatorDomains: [] });
+
+      expect(baseline.coverage.map(row => row.companyDomain)).toEqual(["gamma.com"]);
+      expect(baseline.externalReferrers).toEqual({ activeLast7Days: 1, activeInWindow: 1, excludedOperatorDomains: [] });
+    });
+
+    it("keeps counting every verified external referrer when REVERIFY_ENFORCE is off", async () => {
+      vi.stubEnv("REVERIFY_ENFORCE", "");
+      const baseline = await buildFlowBaseline(fixture({
+        loadTransitionsSince: transitions,
+        loadReferrerProfiles: async () => [stale(), bounced(), fresh()],
+      }), { nowMs: LATE, operatorDomains: [] });
+
+      expect(baseline.externalReferrers).toEqual({ activeLast7Days: 3, activeInWindow: 3, excludedOperatorDomains: [] });
+    });
   });
 
   describe("referred within 7 days share (D-038-B north star)", () => {
