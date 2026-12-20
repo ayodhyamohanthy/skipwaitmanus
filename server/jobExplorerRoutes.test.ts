@@ -244,6 +244,26 @@ describe("GET /api/jobs/results", () => {
     expect(results).toHaveBeenCalledExactlyOnceWith({ q: "remote in india", offset: 0 });
   });
 
+  it("D-833: passes a place-first remote split through the strict response with splitWorkMode, splitLocation and splitQuery", async () => {
+    const split: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote", splitLocation: "bengaluru", splitQuery: "engineer" };
+    const results = vi.fn(async () => split);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "bengaluru remote engineer" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitWorkMode).toBe("remote");
+    expect(response.body.splitLocation).toBe("bengaluru");
+    expect(response.body.splitQuery).toBe("engineer");
+    const bare: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote", splitLocation: "bengaluru" };
+    const bareResults = vi.fn(async () => bare);
+    const bareApp = resultsApp({ store: fullStore({ results: bareResults }) });
+    const bareResponse = await request(bareApp.app).get("/api/jobs/results").query({ q: "bengaluru remote jobs" });
+    expect(bareResponse.status).toBe(200);
+    expect(bareResponse.body.splitWorkMode).toBe("remote");
+    expect(bareResponse.body.splitLocation).toBe("bengaluru");
+    expect(bareResponse.body).not.toHaveProperty("splitQuery");
+    expect(bareResults).toHaveBeenCalledExactlyOnceWith({ q: "bengaluru remote jobs", offset: 0 });
+  });
+
   it("D-755/D-452 (8): passes the list-level updatedAt through the strict response and refuses a malformed one", async () => {
     const timed: JobsResultsResponse = { ...resultsBody, updatedAt: "2026-12-19T14:40:00.000Z" };
     const test = resultsApp({ store: fullStore({ results: async () => timed }) });
