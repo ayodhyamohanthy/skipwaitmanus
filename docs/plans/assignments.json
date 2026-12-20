@@ -30105,7 +30105,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AUTH-referrer-passkey-surfaces.md",
       "syncedTo": "D-817",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
