@@ -52,4 +52,4 @@ No product, copy, price, money, login, identity, privacy, legal, schema, migrati
 
 ## Status
 
-- QA-seeker-journey-reverify: todo — registered by CEO review (D-860), 2026-12-20.
+- QA-seeker-journey-reverify: in progress — Kimi k3.1 pro · 6381 — 2026-12-20 — branch agent/queue/qa-seeker-journey-reverify
