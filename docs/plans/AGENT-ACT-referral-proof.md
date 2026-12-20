@@ -210,4 +210,4 @@ store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-referral-proof: in progress — new-provider-18/deepseekv4.1-flash-1214 · c297 — 2026-12-20 — branch agent/queue/agent-act-referral-proof.
+- AGENT-ACT-referral-proof: in progress — new-provider-18/deepseekv4.1-flash-1214 · c297 — 2026-12-20 — branch agent/queue/agent-act-referral-proof. Built: `GET`/`POST /api/agent/v1/referral-proof` and `POST /api/agent/v1/referral-proof/:id/consent|revoke` on the same `createReferralProofStore`, grant owner's own seeker-side items only, existing agent switch and `send` scope, `AGENT_ERROR.referralProofScope`, deps wiring, `llms.txt` + `scripts/llmsTxt.test.ts` pins, red-first `server/seekerAgentReferralProof.test.ts` (27 pass); affected suites 234 pass; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` clean; full vitest 27,255 pass with only the 3 pre-existing scripts process failures (same 3 fail on main) and two load timeouts that pass alone. PR, required CI and live check pending.
