@@ -34,7 +34,8 @@ const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json }
 const renderWithQuery = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{ui}</QueryClientProvider>);
 const DAY = 86400000;
 const iso = (ms: number) => new Date(ms).toISOString();
-const ask = (id: number, createdMs: number, extra: Record<string, unknown> = {}) => ({ id, companyDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", status: "pending", savedAt: null, createdAt: iso(createdMs), updatedAt: iso(createdMs), isClaimedByYou: false, unreadMessageCount: 0, attachmentCount: 1, ...extra });
+const publicRefFor = (id: number) => (id === 31 ? "R-8F3K2" : `R-${String(id).padStart(5, "0")}`);
+const ask = (id: number, createdMs: number, extra: Record<string, unknown> = {}) => ({ id, publicRef: publicRefFor(id), companyDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", status: "pending", savedAt: null, createdAt: iso(createdMs), updatedAt: iso(createdMs), isClaimedByYou: false, unreadMessageCount: 0, attachmentCount: 1, ...extra });
 const unavailable = async () => ({ ok: false, status: 503, json: async () => ({ error: "Service unavailable" }) });
 const originalOnlineDescriptor = Object.getOwnPropertyDescriptor(window.navigator, "onLine");
 
@@ -169,7 +170,7 @@ describe("Goal /referrer-home", () => {
     expect(screen.getByText(HOME_GOAL.goalLine)).toBeTruthy();
     expect(screen.getByText("Referral requests waiting for your review")).toBeTruthy();
     expect(screen.getByText("Expiring soon")).toBeTruthy();
-    expect((await screen.findByRole("link", { name: /^Private referral request\s*Ref-1031/ })).getAttribute("href")).toBe("/queue?request=31");
+    expect((await screen.findByRole("link", { name: /^Private referral request\s*R-8F3K2/ })).getAttribute("href")).toBe("/queue?request=31");
     expect(screen.getByText("Your private record")).toBeTruthy();
     expect(screen.getByText("Never ranked. Never public.")).toBeTruthy();
     expect(screen.getByTestId("goal-verified-mark")).toBeTruthy();
@@ -265,6 +266,14 @@ describe("Goal /referrer-home", () => {
     expect(await screen.findByText("Verify a work email to begin.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Verify work email" }).getAttribute("href")).toBe("/verify");
     expect(screen.queryByTestId("goal-referrer-sample-rows")).toBeNull();
+  });
+
+  it("offers Verified work history and Share a referral drive to a verified referrer", async () => {
+    stubHome({ fresh: [] });
+    renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByText("Verified at Wipro")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Verified work history" }).getAttribute("href")).toBe("/verified-history");
+    expect(screen.getByRole("link", { name: "Share a referral drive" }).getAttribute("href")).toBe("/drives/new");
   });
 
   it("shows the Become a referrer link only before verification", async () => {
@@ -396,16 +405,16 @@ describe("Goal /referrer-home", () => {
     const now = Date.now();
     stubHome({ fresh: [ask(31, now - 2 * DAY, { jobTitle: "Senior Product Designer", jobFunction: "design" })] });
     renderWithQuery(<ReferrerHome />);
-    const link = await screen.findByRole("link", { name: /^Senior Product Designer\s*Ref-1031/ });
+    const link = await screen.findByRole("link", { name: /^Senior Product Designer\s*R-8F3K2/ });
     expect(link.textContent).toContain("Senior Product Designer");
     // WCAG 2.5.3 label in name (#2065): the row is named by the text a person sees, never a different aria-label.
     expect(link.hasAttribute("aria-label")).toBe(false);
     const meta = link.querySelector('[data-testid="goal-referrer-row-meta"]') as HTMLElement | null;
     expect(meta).toBeTruthy();
-    expect((meta?.textContent ?? "").startsWith("Ref-1031")).toBe(true);
+    expect((meta?.textContent ?? "").startsWith("R-8F3K2")).toBe(true);
     // No responsive class may hide the Ref ID below the desktop breakpoint (390px).
     const ref = meta?.querySelector('[data-testid="goal-referrer-row-ref"]') as HTMLElement | null;
-    expect(ref?.textContent).toBe("Ref-1031");
+    expect(ref?.textContent).toBe("R-8F3K2");
     for (let node: HTMLElement | null = ref; node && node !== link; node = node.parentElement) {
       expect(node.className).not.toMatch(/(^|\s)(hidden|sr-only)(\s|$)/);
     }
@@ -419,12 +428,24 @@ describe("Goal /referrer-home", () => {
     const now = Date.now();
     stubHome({ fresh: [ask(31, now - 2 * DAY)] });
     renderWithQuery(<ReferrerHome />);
-    const link = await screen.findByRole("link", { name: /^Private referral request\s*Ref-1031/ });
+    const link = await screen.findByRole("link", { name: /^Private referral request\s*R-8F3K2/ });
     expect(link.querySelector("strong")?.textContent).toBe("Private referral request");
     expect(link.hasAttribute("aria-label")).toBe(false);
     const meta = link.querySelector('[data-testid="goal-referrer-row-meta"]') as HTMLElement | null;
-    expect((meta?.textContent ?? "").startsWith("Ref-1031")).toBe(true);
-    expect((link.textContent ?? "").match(/Ref-1031/g)?.length).toBe(1);
+    expect((meta?.textContent ?? "").startsWith("R-8F3K2")).toBe(true);
+    expect((link.textContent ?? "").match(/R-8F3K2/g)?.length).toBe(1);
+  });
+
+  it("R2: omits the ref when an older server omits publicRef instead of inventing a sequential id", async () => {
+    const now = Date.now();
+    stubHome({ fresh: [ask(31, now - 2 * DAY, { publicRef: undefined })] });
+    renderWithQuery(<ReferrerHome />);
+    const link = await screen.findByRole("link", { name: /^Private referral request/ });
+    const meta = link.querySelector('[data-testid="goal-referrer-row-meta"]') as HTMLElement | null;
+    expect(meta).toBeTruthy();
+    expect(meta?.querySelector('[data-testid="goal-referrer-row-ref"]')).toBeNull();
+    expect(meta?.textContent ?? "").not.toMatch(/Ref-\d+|1031|R-[0-9A-HJKMNP-TV-Z]{5}/);
+    expect(meta?.textContent).toBe("Wipro · 1 attached file");
   });
 
   it("announces an offline connection after the page has loaded", async () => {

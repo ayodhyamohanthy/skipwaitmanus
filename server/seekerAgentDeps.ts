@@ -5,7 +5,7 @@ import { randomInt } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment } from "./db";
+import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, createCompanySuggestion, listMyCompanySuggestions } from "./db";
 import { preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK } from "./documentValidation";
 import { sanitizeDocumentName } from "./documentUpload";
 import { r2Configured, storagePut as r2StoragePut } from "./storageCloudflare";
@@ -26,6 +26,10 @@ import { createReferralCircleStore, type ReferralCircleStore } from "./referralC
 import { REFERRAL_CIRCLES_ENABLED } from "../shared/referralCircles";
 import { createVouchEvidenceStore } from "./vouchEvidenceStore";
 import { vouchEmployerCodeEmail } from "./vouchEvidenceRoutes";
+import { getAlertChannelsStore } from "./alertChannelsStore";
+import { ALERTS_CHANNELS_ENABLED } from "../shared/alertChannels";
+import { createReferralProofStore } from "./referralProofStore";
+import { byorLinkEnabled, createAskInvite, revokeAskInvite } from "./askInvites";
 import { consumeLimits, hasDeliverableMailDomain, limiterKey, refundLimits } from "./workEmailOtp";
 import {
   VOUCH_EVIDENCE_ENABLED, VOUCH_VERIFICATION_MAX_RESENDS_PER_DAY, VOUCH_VERIFICATION_RESEND_COOLDOWN_SECONDS,
@@ -231,7 +235,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "vouchEvidence"> {  const requireRequestShareStore = async () => {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "vouchEvidence" | "alertChannels" | "companySuggestions" | "referralProof"> {  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -360,6 +364,17 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       revoke: async input => (await requireRequestShareStore()).revoke(input),
     },
     /**
+     * D-443 (2), D-895 (AGENT-ACT-invite-link): the person's own one-time invite-link
+     * store (`createAskInvite`, `revokeAskInvite`), always on the grant owner's user id;
+     * owner-only, waiting-only, one live link, weekly cap, expiry and idempotent revoke
+     * stay single-sourced in server/askInvites.ts.
+     */
+    inviteLinks: {
+      enabled: () => byorLinkEnabled(),
+      create: (userId, requestId) => createAskInvite(userId, requestId),
+      revoke: (userId, requestId) => revokeAskInvite(userId, requestId),
+    },
+    /**
      * D-443 (2), D-722 (AGENT-ACT-blocks): the person's own block list, block transaction,
      * ownership delete and conversation counterpart check, always on the grant owner's user id.
      */
@@ -481,6 +496,40 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
         const store = await requireVouchStore();
         await store.removeVerifiedEmployer({ userId, employerId });
       },
+    },
+    /**
+     * D-443 (2), D-869 (AGENT-ACT-alert-channels): the person's own alert-channel
+     * store (`getAlertChannelsStore()`), always on the grant owner's user id; the
+     * webhook validation, encryption, one-destination-per-person, destination-taken
+     * and masked-hint rules stay single-sourced.
+     */
+    alertChannels: {
+      enabled: () => ALERTS_CHANNELS_ENABLED,
+      status: async userId => (await getAlertChannelsStore()).getStatus(userId),
+      connect: async (userId, channel, input) => (await getAlertChannelsStore()).connectWebhook(userId, channel, input),
+      disconnect: async userId => (await getAlertChannelsStore()).disconnect(userId),
+    },
+    /**
+     * D-443 (2), D-874 (AGENT-ACT-company-suggestions): the person's own company-suggestions
+     * store (`listMyCompanySuggestions`, `createCompanySuggestion`), always on the grant owner's
+     * user id; name, website, role and function validation, repeat replay and the three-a-day
+     * cap stay single-sourced.
+     */
+    companySuggestions: {
+      list: (userId: number) => listMyCompanySuggestions(userId),
+      create: (userId, input) => createCompanySuggestion(userId, input),
+    },
+    /**
+     * D-443 (2), D-889 (AGENT-ACT-referral-proof): the person's own referral proof
+     * store (`createReferralProofStore`), always on the grant owner's user id; the
+     * two-sided consent, 90-day expiry, one-live-link, idempotent replay and
+     * immediate-revoke rules stay single-sourced.
+     */
+    referralProof: {
+      list: async input => (await createReferralProofStore(await requireDb())).list(input),
+      create: async input => (await createReferralProofStore(await requireDb())).create(input),
+      consent: async input => (await createReferralProofStore(await requireDb())).consent(input),
+      revoke: async input => (await createReferralProofStore(await requireDb())).revoke(input),
     },
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a

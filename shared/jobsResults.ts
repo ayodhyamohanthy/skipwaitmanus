@@ -324,6 +324,26 @@ export function placeFirstRemoteQuery(query: string): { place: string; query: st
 }
 
 /**
+ * D-857: a place-first hybrid or onsite phrase — the place words before the phrase, when the phrase
+ * leaves no role words ("bengaluru hybrid jobs", "new york onsite roles", "bengaluru hybrid openings",
+ * "bengaluru in office jobs"). Null when the phrase carries role words ("bengaluru hybrid engineer",
+ * which already answers as that work mode with the role words), when "hybrid"/"onsite" stand alone, when
+ * a job-search or "in" word is part of the place, or when no hybrid/onsite phrase ends the words. The
+ * caller confirms the place with the gazetteer.
+ */
+export function placeFirstWorkModeQuery(query: string): { place: string; mode: "hybrid" | "onsite" } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  for (let at = 1; at <= 4 && at < tokens.length; at += 1) {
+    const mode = isBareWorkModePhrase(tokens.slice(at).join(" "));
+    if (mode !== "hybrid" && mode !== "onsite") continue;
+    const place = tokens.slice(0, at).join(" ");
+    if (!place || place.split(" ").some(word => word.toLowerCase() === "in" || JOB_SEARCH_QUERY_WORDS.has(word.toLowerCase()))) return null;
+    return { place, mode };
+  }
+  return null;
+}
+
+/**
  * D-783: the query with its job-search word(s) removed. Drops a leading "jobs at"/"careers at"/"jobs for"
  * pair and every whole word from JOB_SEARCH_QUERY_WORDS, and returns the kept words beside the removed ones.
  * Returns null when no word was removed or no word remains ("jobs" and "careers" alone stay as today).
@@ -382,6 +402,10 @@ export function placeOnlyJobQuery(query: string, place: string | null | undefine
     const word = tokens[index]!;
     if (JOB_SEARCH_QUERY_WORDS.has(word)) { jobWords += 1; index += 1; continue; }
     if (word === "in") { index += 1; continue; }
+    if (word === "the" && !placeMatched && placeTokens.every((placeWord, offset) => tokens[index + 1 + offset] === placeWord)) {
+      index += 1;
+      continue;
+    }
     kept.push(word);
     index += 1;
   }
@@ -414,8 +438,12 @@ export function isBareRemotePhrase(query: string): boolean {
 function leadingRemotePlace(remaining: string): string | null {
   const tokens = remaining.trim().split(/\s+/).filter(Boolean);
   if (tokens.length < 2 || tokens[0]?.toLowerCase() !== "in") return null;
-  const place = tokens.slice(1).join(" ");
-  return place.length > 0 ? place : null;
+  // D-837: "in the uk" and "in the united states" use the same "in the" connector as the trailing splitter.
+  // The store still confirms the place against the trailing split, so a name that starts with "The"
+  // ("the netherlands", "the hague") is kept as the gazetteer spells it.
+  const place = tokens[1]?.toLowerCase() === "the" ? tokens.slice(2) : tokens.slice(1);
+  const text = place.join(" ");
+  return text.length > 0 ? text : null;
 }
 
 /**
@@ -428,6 +456,8 @@ function leadingRemotePlace(remaining: string): string | null {
  * D-798: a leading remote phrase followed only by "in <place>" ("remote in india", "remote jobs in
  * india") is the Remote work mode in that place, with no title words: `location` and `splitLocation`
  * carry the typed place and no `splitQuery` is returned. The store confirms the place with the gazetteer.
+ * D-837: "in the uk" and "in the united states" use the trailing splitter's one "in the" connector; the
+ * store still restores a gazetteer name that begins with "The" ("the netherlands", "the hague").
  */
 export function splitLeadingRemoteQuery(query: JobsResultsQuery): {
   query: JobsResultsQuery;
