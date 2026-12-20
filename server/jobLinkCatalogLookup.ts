@@ -123,6 +123,75 @@ export type JobLinkCatalogJobRow = {
 
 export type JobLinkCatalogJobLookup = (input: JobLinkCatalogLookupInput) => Promise<JobLinkCatalogJobRow | null>;
 
+/** SEARCH-own-job-page-link (D-866): a SkipWait job page URL names a catalog job by its catalog id. */
+export type JobLinkCatalogJobByIdLookup = (jobId: number) => Promise<JobLinkCatalogJobRow | null>;
+export type JobLinkCatalogPreviewByIdLookup = (jobId: number) => Promise<JobLinkCatalogMatch | null>;
+
+type CatalogJobByIdRow = JobLinkCatalogJobRow & { domain: string };
+
+/**
+ * SEARCH-own-job-page-link (D-866): the catalog row a SkipWait job page URL names, read by its
+ * primary key through the same verified-source and listed-company predicates as the board lookup.
+ * Closed rows are returned with `closedAt` set so the caller can answer honestly; an unknown,
+ * unverified or hidden-company job is null.
+ */
+async function catalogJobById(jobId: number): Promise<CatalogJobByIdRow | null> {
+  if (!Number.isSafeInteger(jobId) || jobId <= 0) return null;
+  const db = await getDb();
+  if (!db) return null;
+  const row = (await db.select({
+    id: catalogJobs.id,
+    companyId: catalogJobs.companyId,
+    companySlug: companies.slug,
+    companyName: companies.name,
+    title: catalogJobs.title,
+    locations: catalogJobs.locations,
+    applyUrl: catalogJobs.applyUrl,
+    publishedAt: catalogJobs.publishedAt,
+    level: catalogJobs.level,
+    closedAt: catalogJobs.closedAt,
+    workMode: catalogJobs.workMode,
+    updatedAt: companyJobSources.lastFetchedAt,
+    domain: companyDomains.domain,
+  })
+    .from(catalogJobs)
+    .innerJoin(companies, eq(companies.id, catalogJobs.companyId))
+    .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
+    .innerJoin(companyDomains, eq(companyDomains.companyId, companies.id))
+    .where(and(
+      eq(catalogJobs.id, jobId),
+      eq(companyJobSources.status, "verified"),
+      eq(companies.status, "listed"),
+    ))
+    .orderBy(desc(companyDomains.isPrimary), asc(companyDomains.id))
+    .limit(1))[0];
+  return row ?? null;
+}
+
+/** SEARCH-own-job-page-link (D-866): the search answer's catalog row for a SkipWait job page URL. */
+export function createJobLinkCatalogJobByIdLookup(): JobLinkCatalogJobByIdLookup {
+  return async jobId => {
+    const row = await catalogJobById(jobId);
+    if (!row) return null;
+    const { domain: _domain, ...job } = row;
+    return job;
+  };
+}
+
+/** SEARCH-own-job-page-link (D-866): the preview answer's employer match for a SkipWait job page URL. */
+export function createJobLinkCatalogPreviewByIdLookup(): JobLinkCatalogPreviewByIdLookup {
+  return async jobId => {
+    const row = await catalogJobById(jobId);
+    if (!row) return null;
+    return {
+      companyDomain: row.domain.toLowerCase(),
+      companyName: row.companyName,
+      roleTitle: row.title,
+      closed: row.closedAt !== null,
+    };
+  };
+}
+
 /**
  * SEARCH-board-job-link (D-763): GET /api/search answers a permitted board job URL from the open
  * catalog row by (provider, boardToken, externalId) through the same verified-source and
