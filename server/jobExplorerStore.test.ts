@@ -140,6 +140,7 @@ function fixture(options: {
   locations?: object[];
   companies?: object[];
   industries?: object[];
+  places?: JobPlaceResolver;
 } = {}) {
   const facets = options.facets ?? DEFAULT_FACETS();
   const filtered = new Set(options.filtered ?? []);
@@ -166,7 +167,7 @@ function fixture(options: {
   const snapshot: JobExplorerSnapshot = { execute, presentCompanyIds, presentCompanyIdsAll };
   const readSnapshot = vi.fn(async <T>(read: (source: JobExplorerSnapshot) => Promise<T>): Promise<T> => read(snapshot));
   const database: JobExplorerDatabase = { readSnapshot };
-  return { store: createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver }), execute, presentCompanyIds, presentCompanyIdsAll, readSnapshot };
+  return { store: createJobExplorerStore({ database: async () => database, now: () => now, places: async () => options.places ?? placeResolver }), execute, presentCompanyIds, presentCompanyIdsAll, readSnapshot };
 }
 
 describe("job explorer SQL plan", () => {
@@ -916,17 +917,24 @@ describe("job explorer store", () => {
 /** D-771: replies for a company-search-word query — the company-match checks, then the six catalog reads. */
 function companySearchFixture(options: {
   checks?: string[][];
+  listed?: Array<{ slug: string; name: string }>;
+  listedAfter?: number;
   vocabulary?: object[];
   filtered?: string[];
   total?: number;
   rows?: object[];
   facets?: object[][];
   pages?: number;
+  places?: JobPlaceResolver;
 } = {}) {
   const facets = options.facets ?? DEFAULT_FACETS();
   const filtered = new Set(options.filtered ?? []);
+  const checks = (options.checks ?? []).map(names => [names.map(name => ({ name })), []]);
+  const listedAt = options.listedAfter ?? checks.length;
   const replies: object[] = [
-    ...(options.checks ?? []).map(names => [names.map(name => ({ name })), []]),
+    ...checks.slice(0, listedAt),
+    ...(options.listed ? [[options.listed, []]] : []),
+    ...checks.slice(listedAt),
     ...(options.vocabulary ? [[options.vocabulary, []]] : []),
     ...aggregateReplies(options.total ?? 1, facets, filtered),
     ...Array.from({ length: options.pages ?? 1 }, () => [options.rows ?? [row()], []]),
@@ -943,7 +951,7 @@ function companySearchFixture(options: {
     presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
   };
   const database: JobExplorerDatabase = { readSnapshot: read => read(snapshot) };
-  const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver });
+  const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => options.places ?? placeResolver });
   return { store, execute };
 }
 
@@ -1122,6 +1130,86 @@ describe("SEARCH-role-at-company (D-790): engineer at stripe searches engineer +
     const result = await jobsAt.store.results(query({ q: "jobs at stripe" }));
     expect(result.splitQuery).toBeUndefined();
     expect(jobsAt.execute).toHaveBeenCalledTimes(9);
+  });
+});
+
+describe("SEARCH-jobs-at-company-place-alias (D-843): jobs at <company> when the name is also a place alias", () => {
+  const companyPlaceResolver: JobPlaceResolver = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+    version: 1, attribution: "Place data: GeoNames", license: "https://creativecommons.org/licenses/by/4.0/",
+    modified: "Filtered, normalized and coordinates rounded to two decimals.",
+    sources: [
+      { file: "cities15000.zip", url: "https://download.geonames.org/export/dump/cities15000.zip", sha256: "b".repeat(64) },
+      { file: "admin1CodesASCII.txt", url: "https://download.geonames.org/export/dump/admin1CodesASCII.txt", sha256: "b".repeat(64) },
+      { file: "countryInfo.txt", url: "https://download.geonames.org/export/dump/countryInfo.txt", sha256: "b".repeat(64) },
+    ],
+    places: [
+      { kind: "country", id: 1, name: "Bulgaria", asciiName: "Bulgaria", aliases: ["Bulgaria", "BG"], countryCode: "BG", population: 6_500_000 },
+      { kind: "country", id: 2, name: "United States", asciiName: "United States", aliases: ["United States", "US"], countryCode: "US", population: 330_000_000 },
+      { kind: "region", id: 10, name: "Sofia City", asciiName: "Sofia City", aliases: [], countryCode: "BG", regionCode: "BG.22", population: 0 },
+      { kind: "region", id: 11, name: "Arizona", asciiName: "Arizona", aliases: [], countryCode: "US", regionCode: "US.AZ", population: 0 },
+      { kind: "city", id: 200, name: "Sofia", asciiName: "Sofia", aliases: ["sofi"], countryCode: "BG", regionCode: "BG.22", population: 1_200_000, latitude: 42.7, longitude: 23.3, featureCode: "PPL" },
+      { kind: "city", id: 201, name: "Phoenix", asciiName: "Phoenix", aliases: [], countryCode: "US", regionCode: "US.AZ", population: 1_600_000, latitude: 33.45, longitude: -112.07, featureCode: "PPL" },
+    ],
+  })));
+
+  it.each([
+    ["jobs at sofi", "SoFi", "sofi"],
+    ["careers at sofi", "SoFi", "sofi"],
+    ["jobs at snyk", "Snyk", "snyk"],
+    ["jobs at vanta", "Vanta", "vanta"],
+    ["jobs at zeta", "Zeta", "zeta"],
+    ["jobs at google", "Google", "google"],
+  ] as const)("%j searches %j so the company's own jobs lead, not the place alias", async (typed, companyName, company) => {
+    const test = companySearchFixture({
+      checks: [[], [companyName], [], [companyName]],
+      listed: [{ slug: company, name: companyName }],
+      listedAfter: 2,
+      total: 67,
+      places: companyPlaceResolver,
+    });
+    const result = await test.store.results(query({ q: typed }));
+    expect(result.total).toBe(67);
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    // The summary read (after the two pre-check reads, the D-783 listed read and the two resolve reads) searches the company name.
+    const summary = render(test.execute.mock.calls[5]![0] as SQL);
+    expect(summary.params).toContain(`${company}%`);
+    expect(summary.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
+    const page = render(test.execute.mock.calls[10]![0] as SQL);
+    expect(page.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
+    expect(page.params).toContain(`${company}%`);
+  });
+
+  it("keeps jobs in phoenix as the Phoenix place, not the Phoenix company", async () => {
+    const test = fixture({ total: 256, vocabulary: [{ locations: '["Phoenix"]', workMode: "hybrid" }], places: companyPlaceResolver });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "jobs in phoenix" }));
+    expect(result.splitPlaceOnly).toBe(true);
+    expect(result.splitLocation).toBe("phoenix");
+    expect(result.splitQuery).toBeUndefined();
+  });
+
+  it("keeps jobs at stripe, stripe careers, sofi jobs, remote jobs and jobs in bengaluru unchanged", async () => {
+    const jobsAtStripe = companySearchFixture({ checks: [[], ["Stripe"]] });
+    jobsAtStripe.execute.mockResolvedValueOnce([[{ slug: "stripe", name: "Stripe" }], []]);
+    const stripe = await jobsAtStripe.store.results(query({ q: "jobs at stripe" }));
+    expect(stripe.splitQuery).toBeUndefined();
+    expect(stripe.splitLocation).toBeUndefined();
+    const sofiJobs = companySearchFixture({ checks: [[], ["SoFi"]] });
+    sofiJobs.execute.mockResolvedValueOnce([[{ slug: "sofi", name: "SoFi" }], []]);
+    const sofi = await sofiJobs.store.results(query({ q: "sofi jobs" }));
+    expect(sofi.splitQuery).toBeUndefined();
+    expect(sofi.splitLocation).toBeUndefined();
+    const remoteFacets = DEFAULT_FACETS();
+    remoteFacets[2] = [{ value: "remote", count: 10 }];
+    const remote = fixture({ total: 10, filtered: ["workModes"], facets: remoteFacets });
+    const remoteResult = await remote.store.results(query({ q: "remote jobs" }));
+    expect(remoteResult.splitWorkMode).toBe("remote");
+    const placeOnly = fixture({ total: 908, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
+    placeOnly.execute.mockResolvedValueOnce([[], []]);
+    const jobsIn = await placeOnly.store.results(query({ q: "jobs in bengaluru" }));
+    expect(jobsIn.splitPlaceOnly).toBe(true);
+    expect(jobsIn.splitLocation).toBe("bengaluru");
   });
 });
 

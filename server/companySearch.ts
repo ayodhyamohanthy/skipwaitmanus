@@ -50,7 +50,7 @@ export function stripCompanySearchWord(query: string): { query: string; words: r
   if (tokens.length < 2) return null;
   const words: string[] = [];
   const first = tokens[0]?.toLowerCase() ?? "";
-  if (tokens.length >= 3 && (first === "jobs" || first === "careers") && tokens[1]?.toLowerCase() === "at") {
+  if (tokens.length >= 3 && COMPANY_SEARCH_WORDS.has(first) && tokens[1]?.toLowerCase() === "at") {
     words.push(first);
     tokens = tokens.slice(2);
   }
