@@ -99,7 +99,7 @@ jobs:
               -H "Authorization: Bearer $GITHUB_TOKEN" \
               -H "Accept: application/vnd.github+json" \
               "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$candidate/check-runs?per_page=100" \
-              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const want='"'$required'"';let runs=[];try{runs=(JSON.parse(s).check_runs||[])}catch{process.stdout.write("pending");return}const byName=n=>runs.filter(r=>r.name===n);const ok=want.every(n=>{const r=byName(n);return r.length>0&&r.every(x=>x.conclusion==="success"||x.conclusion==="skipped"||x.conclusion==="neutral")});const failed=want.some(n=>byName(n).some(x=>["failure","timed_out","cancelled","action_required"].includes(x.conclusion)));process.stdout.write(ok?"green":failed?"red":"pending")})')
+              | REQUIRED_CHECKS="$required" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const want=JSON.parse(process.env.REQUIRED_CHECKS||"[]");if(!Array.isArray(want)||!want.length){process.stdout.write("pending");return}let runs=[];try{runs=(JSON.parse(s).check_runs||[])}catch{process.stdout.write("pending");return}const byName=n=>runs.filter(r=>r.name===n);const ok=want.every(n=>{const r=byName(n);return r.length>0&&r.every(x=>x.conclusion==="success"||x.conclusion==="skipped"||x.conclusion==="neutral")});const failed=want.some(n=>byName(n).some(x=>["failure","timed_out","cancelled","action_required"].includes(x.conclusion)));process.stdout.write(ok?"green":failed?"red":"pending")})')
             echo "candidate $candidate: $verdict"
             if [ "$verdict" = "green" ]; then target=$candidate; break; fi
           done

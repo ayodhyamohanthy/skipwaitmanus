@@ -5,6 +5,7 @@ import { SCHEDULED_JOBS } from "./scheduledJobRegistry";
 import type { JobCapture, ScheduledJobDefinition } from "./scheduledJobRunner";
 import { isJobOverdue, JOBS_PROCESS_START_MS } from "./scheduledJobsRoutes";
 import { captureServerError } from "./sentry";
+import { containerStartingRetries } from "../src/containerRecovery";
 export type HealthDeps={commitSha:()=>Promise<string>;isReady:()=>boolean;lastError:()=>string|null|undefined;dbPing?:()=>Promise<number|void>;now?:()=>number;processStartMs?:number;jobs?:readonly ScheduledJobDefinition[];jobStore?:Pick<JobRunStore,"latest"|"latestSucceededByName">;capture?:JobCapture};
 export const JOBS_HEALTH_READ_TIMEOUT_MS = 3_000;
 export function registerHealthRoutes(app:Express,deps:HealthDeps){
@@ -66,5 +67,5 @@ export function registerHealthRoutes(app:Express,deps:HealthDeps){
   latencyCache={at:Date.now(),body};
   res.status(200).json(body);
  });
- app.get("/api/health",async(_req,res)=>{const ready=deps.isReady();res.set("Cache-Control","no-store").status(200).json({ok:true,...await common(),schemaReconciled:ready,schemaReconcileState:ready?"ready":deps.lastError()?"failed":"validating"})});
+ app.get("/api/health",async(_req,res)=>{const ready=deps.isReady();res.set("Cache-Control","no-store").status(200).json({ok:true,...await common(),schemaReconciled:ready,schemaReconcileState:ready?"ready":deps.lastError()?"failed":"validating",containerStartingRetries:containerStartingRetries()})});
 }
