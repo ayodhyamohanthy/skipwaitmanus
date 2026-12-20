@@ -25,7 +25,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
 const MAX_COMPANY_ROWS = 12;
 const DECISION_ACTIONS: ReadonlySet<string> = new Set(REFERRAL_DECISION_ACTIONS);
-const ACTIVITY_ACTIONS = new Set(["claim", "approve", "pass", "review"]);
+// D-757/D-859: a rules-post decline is a decision, so claim plus every shared decision
+// action (including decline) makes a referrer active instead of only the older four.
+const ACTIVITY_ACTIONS: ReadonlySet<string> = new Set(["claim", ...REFERRAL_DECISION_ACTIONS]);
 
 /** skipwait.me's own domains: the launch seed's own page, the sandbox demo domain (D-393) and the admin mailbox domain. */
 export function operatorDomains(adminEmail: string | null | undefined = process.env.SKIPWAIT_ADMIN_EMAIL): string[] {
