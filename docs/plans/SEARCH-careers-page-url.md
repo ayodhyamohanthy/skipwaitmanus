@@ -127,4 +127,4 @@ ranking-order change.
 
 ## Status
 
-- SEARCH-careers-page-url: todo — registered by CEO review (D-819), 2026-12-20.
+- SEARCH-careers-page-url: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-20 — branch agent/queue/search-careers-page-url
