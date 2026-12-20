@@ -98,6 +98,7 @@ const MENU_ITEMS: ReadonlyArray<readonly [string, string]> = [
   ["My requests", "/requests"],
   ["Referral proofs", "/referral-proof"],
   ["Verified work history", "/verified-history"],
+  ["Circles", "/circles"],
   ["Internal openings", "/wall"],
   ["Employer dashboard", "/employer"],
   ["Share skipwait.me", "/share"],
