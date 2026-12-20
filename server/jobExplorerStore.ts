@@ -13,7 +13,7 @@ import { JOB_CATALOG_MAX_LOCATIONS } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { COMPANY_SEARCH_WORDS, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
+import { COMPANY_SEARCH_WORDS, correctedMixedCompanyQuery, mixedQueryWords, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
@@ -459,6 +459,12 @@ async function resolveCompanySearchWordQuery(snapshot: JobExplorerSnapshot, quer
 
 const listedCompanyNameRow = z.strictObject({ slug: z.string(), name: z.string() });
 
+/** D-773/D-835: the listed companies a typo correction may name, the directory's own names only. */
+async function listedCompanyNames(snapshot: JobExplorerSnapshot): Promise<{ slug: string; name: string }[]> {
+  return rows(listedCompanyNameRow, await snapshot.execute(sql`
+    SELECT c.slug AS slug, c.name AS name FROM companies c WHERE c.status = 'listed' ORDER BY c.sortOrder ASC, c.id ASC`));
+}
+
 /** D-783: whether the words name a listed company, read the way correctedCompanyName reads it. */
 function namesListedCompany(companies: readonly { slug: string; name: string }[], text: string): boolean {
   const normalized = normalizeCompanyName(text);
@@ -475,8 +481,7 @@ function namesListedCompany(companies: readonly { slug: string; name: string }[]
  * /api/search; null when the query already names a company or no single company is clearly meant.
  */
 async function correctedCompanyName(snapshot: JobExplorerSnapshot, q: string): Promise<string | null> {
-  const companies = rows(listedCompanyNameRow, await snapshot.execute(sql`
-    SELECT c.slug AS slug, c.name AS name FROM companies c WHERE c.status = 'listed' ORDER BY c.sortOrder ASC, c.id ASC`));
+  const companies = await listedCompanyNames(snapshot);
   if (companies.length === 0) return null;
   const normalized = normalizeCompanyName(q);
   if (!normalized) return null;
@@ -489,6 +494,18 @@ async function correctedCompanyName(snapshot: JobExplorerSnapshot, q: string): P
   })));
   const { corrected } = index.lookup(normalized);
   return corrected ? corrected.name : null;
+}
+
+/**
+ * D-835: the words to search instead when a mixed company-and-role query's company words clearly misspell a
+ * listed company ("stirpe software engineer" -> "Stripe software engineer"); null when the query has no company
+ * words of its own, already names a listed company, or no one company is clearly meant.
+ */
+async function correctedMixedCompanyName(snapshot: JobExplorerSnapshot, q: string): Promise<string | null> {
+  if (mixedQueryWords(q) === null) return null;
+  const companies = await listedCompanyNames(snapshot);
+  if (companies.length === 0) return null;
+  return correctedMixedCompanyQuery(companies, q)?.correctedQuery ?? null;
 }
 
 /** D-770/D-514 (BUG-2671): the place as the seeker typed it, falling back to the folded place. */
@@ -824,10 +841,13 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           }
         }
         const response = await readJobResults(snapshot, query, now, places, facetCache, splitValues);
-        // D-773: only a query that names no company and no job title, finds no jobs and did not ask for
-        // the typed words exactly is a typo candidate; a clear correction re-runs the search as that company.
-        if (response.total > 0 || query.exact === "1" || !query.q.trim() || queryHasJobTitleWords(query.q)) return response;
-        const corrected = await correctedCompanyName(snapshot, query.q);
+        // D-773: only a query that names no company, finds no jobs and did not ask for the typed words
+        // exactly is a typo candidate; a clear correction re-runs the search as that company.
+        // D-835: a mixed company-and-role query forgives only its company words, keeping the role words.
+        if (response.total > 0 || query.exact === "1" || !query.q.trim()) return response;
+        const corrected = queryHasJobTitleWords(query.q)
+          ? await correctedMixedCompanyName(snapshot, query.q)
+          : await correctedCompanyName(snapshot, query.q);
         if (!corrected) return response;
         const correctedQuery = jobsResultsQuerySchema.parse({ ...query, q: corrected, exact: undefined });
         const correctedResponse = await readJobResults(snapshot, correctedQuery, now, places, facetCache);
