@@ -1,0 +1,51 @@
+# CODEQL-pr-only (20 Dec 2026): the same CodeQL scanning, moved from default setup to advanced setup so it
+# runs where a finding can still stop a merge and stops re-scanning commits it has already scanned.
+#
+# Why: default setup ran a full analysis on every push to main ("Push on main") as well as on every pull
+# request. The push analysis re-scans exactly the commits the pull-request analysis already covered, because
+# a commit only reaches main by passing through a scanned PR. On 20 Dec 2026 three of those runs were queued
+# beside three CI runs, competing for the same runners and starving the deploy runs that were waiting.
+#
+# Coverage is deliberately unchanged:
+# - the same three languages default setup analysed (javascript-typescript, actions, python);
+# - the same default query suite, so the same rules and the same findings;
+# - the same weekly scheduled scan of main, so a newly published query still reaches the code;
+# - the same permissions and the same "security-events: write" result upload.
+# The only difference is the trigger: pull requests and the weekly schedule, not every push to main.
+name: CodeQL
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions, python]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"
