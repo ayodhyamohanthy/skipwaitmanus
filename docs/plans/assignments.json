@@ -31652,7 +31652,7 @@
       "lane": "search-in-company-query",
       "branch": "agent/queue/search-in-company-query",
       "status": "todo",
-      "syncedTo": "D-895",
+      "syncedTo": "D-896",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -31666,7 +31666,7 @@
         "docs/plans/SEARCH-in-company-query.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-895 CEO review (seeker journey, search; D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main d6cb39af9, API 47fb0d200, web cb156940c): GET /api/jobs/results?q=jobs%20in%20stripe&offset=0 answers total 5 with splitQuery in stripe, splitLocation null while jobs at stripe 725; jobs in microsoft 6 vs jobs at microsoft 7; jobs in amazon 1 vs 5; jobs in openai 26 vs 906; jobs in google 1 (split google) vs 4; jobs in sofi 1 (split sofi) vs 67; engineer in stripe 4 vs engineer at stripe 157; /api/search?q=jobs%20in%20stripe answers kind job-title 0 while jobs at stripe is kind company-name 725. Cause: stripCompanySearchWord accepts only a leading <COMPANY_SEARCH_WORDS> at pair; D-843 needs a place split; D-765 is limited to queries with no job-title word; D-868 needs a role word beside a place alias; /jobs resolveCompanySearchWordQuery finds no company in in stripe. Fix: add shared inCompanyAtQuery that rewrites a trailing <COMPANY_SEARCH_WORDS> in <listed company> to at when the company is not a real place (jobs in google and jobs in sofi included) and a role word in <listed company> only when the company is not known to the gazetteer, in search.ts and jobExplorerStore.ts before the place split; keep jobs in phoenix 252, jobs in bengaluru 908, jobs in london 1588, engineer in phoenix 112, engineer in sofi and all at forms; red-first tests; live readback. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+      "note": "D-896 CEO review (seeker journey, search; D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main d6cb39af9, API 47fb0d200, web cb156940c): GET /api/jobs/results?q=jobs%20in%20stripe&offset=0 answers total 5 with splitQuery in stripe, splitLocation null while jobs at stripe 725; jobs in microsoft 6 vs jobs at microsoft 7; jobs in amazon 1 vs 5; jobs in openai 26 vs 906; jobs in google 1 (split google) vs 4; jobs in sofi 1 (split sofi) vs 67; engineer in stripe 4 vs engineer at stripe 157; /api/search?q=jobs%20in%20stripe answers kind job-title 0 while jobs at stripe is kind company-name 725. Cause: stripCompanySearchWord accepts only a leading <COMPANY_SEARCH_WORDS> at pair; D-843 needs a place split; D-765 is limited to queries with no job-title word; D-868 needs a role word beside a place alias; /jobs resolveCompanySearchWordQuery finds no company in in stripe. Fix: add shared inCompanyAtQuery that rewrites a trailing <COMPANY_SEARCH_WORDS> in <listed company> to at when the company is not a real place (jobs in google and jobs in sofi included) and a role word in <listed company> only when the company is not known to the gazetteer, in search.ts and jobExplorerStore.ts before the place split; keep jobs in phoenix 252, jobs in bengaluru 908, jobs in london 1588, engineer in phoenix 112, engineer in sofi and all at forms; red-first tests; live readback. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }

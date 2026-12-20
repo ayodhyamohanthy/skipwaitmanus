@@ -5,7 +5,7 @@
 | Task / tier | `SEARCH-in-company-query` / Tier 2 |
 | Lane / branch | `search-in-company-query` / `agent/queue/search-in-company-query` |
 | Packet | `docs/plans/SEARCH-in-company-query.md` |
-| Checked | main `6a385ce7c` at merge (evidence read at `d6cb39af9`; live API `47fb0d200`, web `cb156940c`, read 2026-12-20 16:55 IST), D-895 |
+| Checked | main `6a385ce7c` at merge (evidence read at `d6cb39af9`; live API `47fb0d200`, web `cb156940c`, read 2026-12-20 16:55 IST), D-896 |
 | Depends on | none (shares the search files with the open `SEARCH-company-work-phrases`, D-870, the open `SEARCH-abbreviation-place-alias`, D-876, and the merged `SEARCH-role-company-place-alias`, D-868) |
 
 ## Why
@@ -211,8 +211,8 @@ ranking-order change.
 - `server/companySearch.ts:45,52-64`; `server/search.ts:531,855-878,1017`;
   `server/jobExplorerStore.ts:437-461,561,605,851`; D-870, D-868, D-843, D-765, D-771, D-783,
   D-795, D-815, D-829, D-790, D-770, D-876, D-862, D-877, D-503, D-153, D-437, D-434, D-200,
-  D-085, D-895.
+  D-085, D-896.
 
 ## Status
 
-- SEARCH-in-company-query: todo — registered by CEO review (D-895), 2026-12-20.
+- SEARCH-in-company-query: todo — registered by CEO review (D-896), 2026-12-20.
