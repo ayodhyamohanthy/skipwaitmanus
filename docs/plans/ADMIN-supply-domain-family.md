@@ -6,7 +6,7 @@
 | Lane / branch | `admin-supply-domain-family` / `agent/queue/admin-supply-domain-family` |
 | Depends on | none |
 | Tracked issue | none open |
-| Checked | main `d665dfc2f`, D-826 |
+| Checked | main `d665dfc2f`, D-827 |
 
 ## Why
 
@@ -175,4 +175,4 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-826 (D-515 stand-in, D-064 supply focus); docs-only carrier.
+- 20 Dec 2026: registered by CEO review D-827 (D-515 stand-in, D-064 supply focus); docs-only carrier.

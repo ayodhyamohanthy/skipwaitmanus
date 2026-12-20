@@ -30006,7 +30006,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-employment-type-jobs-query.md",
       "syncedTo": "D-812",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30227,7 +30227,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-supply-domain-family.md",
-      "syncedTo": "D-826",
+      "syncedTo": "D-827",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -30249,7 +30249,7 @@
         "docs/plans/ADMIN-supply-domain-family.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-826 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-018, D-610, D-363, D-704, D-710, D-729, D-794, D-799, D-800, D-805, D-820, D-174, D-153, D-437, D-434, D-515, D-085): server/flowBaseline.ts:86-123,195-216 builds coverageByDomain from profiles.workEmailDomain and waitingByDomain from jobs.company and marks uncovered by exact-domain coverage; server/flowBaselineSource.ts:58 loadCompanyDomains has no isPrimary and no listed filter; shared/flowBaseline.ts:191-201 computeCoverageGaps compares exact domains; server/db.ts:4578 calls it. Delivery resolves the listed domain family (resolveListedCompanyDomainFamily, D-363), public demand counts across all of a company's domains (shared/companyDemand.ts:103-116), and directory presence joins every domain (server/companyDirectory.ts:26-49). Live 20 Dec 2026: /api/companies?limit=1000 has 749 companies, one multi-domain: go-neutrinos (neutrinos.com primary + goneutrinos.com alias); /api/companies/go-neutrinos answers referrerPresence present; SUPPLY_SPRINT.md:47 lists goneutrinos.com. Fixture on main 308b93785 (one listed company with both domains, one fresh available referrer at neutrinos.com, 2 asks at goneutrinos.com + 1 at neutrinos.com): demand goes from two rows to one, coverage waitingAsks 1 not 3, latest week uncovered 2, coverageGaps false gap goneutrinos.com verifiedCoverage 0. Fix: pure company-domain-family helper in shared/flowBaseline.ts (listed family maps to primary domain; unlisted/hidden stay exact singletons); optional company-domain input in computeCoverageGaps keeping the 3-argument call unchanged; loadCompanyDomains returns {companyId,domain,isPrimary} for listed companies; group waiting/coverage/demand/uncovered/coverageSummary in server/flowBaseline.ts; pass family rows in server/db.ts getReferralFlowHealth; one note line in GoalFlowBaselinePanel.tsx; red-first tests in server/flowBaseline.test.ts, server/flowHealth.test.ts, shared/flowBaseline.test.ts and flowHealth.goal.test.tsx. Shares shared/flowBaseline.ts, server/db.ts and tests with open ADMIN-coverage-gaps-summary (D-820) and ADMIN-supply-counts (D-805). No schema, migration, API shape break, switch, env key, dependency, provider, price, money, login, identity, privacy or legal change."
+      "note": "D-827 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-018, D-610, D-363, D-704, D-710, D-729, D-794, D-799, D-800, D-805, D-820, D-174, D-153, D-437, D-434, D-515, D-085): server/flowBaseline.ts:86-123,195-216 builds coverageByDomain from profiles.workEmailDomain and waitingByDomain from jobs.company and marks uncovered by exact-domain coverage; server/flowBaselineSource.ts:58 loadCompanyDomains has no isPrimary and no listed filter; shared/flowBaseline.ts:191-201 computeCoverageGaps compares exact domains; server/db.ts:4578 calls it. Delivery resolves the listed domain family (resolveListedCompanyDomainFamily, D-363), public demand counts across all of a company's domains (shared/companyDemand.ts:103-116), and directory presence joins every domain (server/companyDirectory.ts:26-49). Live 20 Dec 2026: /api/companies?limit=1000 has 749 companies, one multi-domain: go-neutrinos (neutrinos.com primary + goneutrinos.com alias); /api/companies/go-neutrinos answers referrerPresence present; SUPPLY_SPRINT.md:47 lists goneutrinos.com. Fixture on main 308b93785 (one listed company with both domains, one fresh available referrer at neutrinos.com, 2 asks at goneutrinos.com + 1 at neutrinos.com): demand goes from two rows to one, coverage waitingAsks 1 not 3, latest week uncovered 2, coverageGaps false gap goneutrinos.com verifiedCoverage 0. Fix: pure company-domain-family helper in shared/flowBaseline.ts (listed family maps to primary domain; unlisted/hidden stay exact singletons); optional company-domain input in computeCoverageGaps keeping the 3-argument call unchanged; loadCompanyDomains returns {companyId,domain,isPrimary} for listed companies; group waiting/coverage/demand/uncovered/coverageSummary in server/flowBaseline.ts; pass family rows in server/db.ts getReferralFlowHealth; one note line in GoalFlowBaselinePanel.tsx; red-first tests in server/flowBaseline.test.ts, server/flowHealth.test.ts, shared/flowBaseline.test.ts and flowHealth.goal.test.tsx. Shares shared/flowBaseline.ts, server/db.ts and tests with open ADMIN-coverage-gaps-summary (D-820) and ADMIN-supply-counts (D-805). No schema, migration, API shape break, switch, env key, dependency, provider, price, money, login, identity, privacy or legal change."
     },
     {
       "id": "REFER-queue-email-promise",
@@ -30269,6 +30269,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-824 CEO review (D-153, D-060, D-481, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 31782c69a, live web e2f7ca72c): live assets/MyCompanyInbox-kVgEsjLp.js carries Enjoy the quiet and New requests show up here with no email promise; live assets/GoalSettings-bLSB7Mb9.js carries Email when a new referral request arrives (2x) and Off means no review emails while you stay verified; live GET /api/health/jobs answers review-delivery-retry ok. Code: client/src/pages/MyCompanyInbox.tsx:83-85 const EMAIL_DELIVERY_LIVE = false with the stale comment Prod has no Resend key yet, so ask emails are not reliably sent. Do not promise email in copy until the key is live; then the promise also respects notifyNewAsk; :344 body EMAIL_DELIVERY_LIVE && notifyNewAsk ? Enjoy the quiet. We'll email you when a private request for your company arrives. : Enjoy the quiet. New requests show up here.; client/src/pages/myCompanyInbox.pendingStates.test.tsx:171-176 pins the stale No email promise until the Resend key is live in prod assertion; client/src/pages/goal/settings/NotificationsSection.tsx:30-31 offers the live Email when a new referral request arrives switch; server/referralReviewDispatch.ts:35-40 sends the review email on request creation via server/referrerReviewEmail.ts createTransactionalEmailSender (ZeptoMail, not Resend); server/db.ts:3335-3365 prepareReferrerReviewEmailNotifications respects notifyNewAsk !== false. Fix: remove the stale EMAIL_DELIVERY_LIVE gate in MyCompanyInbox.tsx (or set it true with the comment corrected to the live ZeptoMail review email and notifyNewAsk), so the active-routing empty state says Enjoy the quiet. We'll email you when a private request for your company arrives. when notifyNewAsk is on and Enjoy the quiet. New requests show up here. when the referrer turned the email off; keep the paused and at-capacity states, the open-capacity button and every other queue state unchanged; red-first client/src/pages/myCompanyInbox.pendingStates.test.tsx for the promise with notifyNewAsk on, the plain line with notifyNewAsk false, and the stale Resend assertion replaced; live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-queue-email-promise.md."
+    },
+    {
+      "id": "COMPANY-claim-referrer-path",
+      "title": "The company page's \"Claim this company if you work here\" link leads to the company-claim page, which says it does not enroll you as a referrer and offers no link to the referrer sign-up",
+      "row": "ROADMAP",
+      "packet": "docs/plans/COMPANY-claim-referrer-path.md",
+      "tier": 2,
+      "lane": "company-claim-referrer-path",
+      "branch": "agent/queue/company-claim-referrer-path",
+      "status": "todo",
+      "syncedTo": "D-825",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/CompanyClaim.tsx",
+        "client/src/pages/CompanyClaim.test.tsx",
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/pages/explore.test.tsx",
+        "design/goal-ui/captures/company-claim-referrer-path/",
+        "docs/plans/COMPANY-claim-referrer-path.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-825 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-107, D-030, D-153, D-430, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main d665dfc2f, API 4834fab27, web e2f7ca72c): /explore/google at 1280 and 390 shows Claim this company -> /company/claim near the top and Work at Google? Verify your work email -> /sign-in?intent=referrer&returnTo=%2Freferrer-setup at the bottom after the jobs section; /company/claim at 1280 and 390 says Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in. and its only links are skip, skipwait.me -> / and For companies -> /for-companies — no link to /refer, /sign-in?intent=referrer or /referrer-setup. Code: client/src/pages/ExploreCompany.tsx:219 renders the claim link near the top and :249 the referrer link at the bottom; client/src/pages/CompanyClaim.tsx:79 renders <p>{copy.signin}</p><SeekerSignIn ... /> with no referrer link; design/goal-ui/content.json:1140 holds the claimCompany.signin sentence; client/src/lib/referrerSignIn.ts referrerSignInHref() (default /referrer-setup) is the only referrer sign-in link (D-030). Fix: in client/src/pages/CompanyClaim.tsx, under the sign-in prompt (copy.signin unchanged), add Want to give referrals instead? with a Verify your work email link -> referrerSignInHref() (work-email sign-in only, D-030) on the signed-out claim page at 1280 and 390; in client/src/pages/ExploreCompany.tsx, make the two employee paths explicit beside the claim link near the top (keep Claim this company -> /company/claim for the company dashboard and add Work at <Company>? Verify your work email -> referrerSignInHref() beside it; keep the bottom link); red-first tests in client/src/pages/CompanyClaim.test.tsx and client/src/pages/explore.test.tsx; 1280/390 captures in design/goal-ui/captures/company-claim-referrer-path/. Shares client/src/pages/ExploreCompany.tsx with the todo REFER-company-verify-return row and client/src/pages/CompanyClaim.tsx with the todo D-048-K-kit-company-claim-signin row; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }

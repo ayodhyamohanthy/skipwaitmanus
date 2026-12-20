@@ -553,8 +553,8 @@ describe("SEARCH-employment-type-query (D-789): part time and full time reach th
       total: String(total), location_total: null, updated_at: null, posted_salary: "0", referrer_count: "0",
       posted_day: "0", posted_week: "0", posted_month: "0",
       work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
-      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
-      employment_temporary: "0", employment_internship: "0",
+      employment_full_time: null, employment_part_time: null, employment_contract: null,
+      employment_temporary: null, employment_internship: null,
     };
     const replies: object[] = [
       [[summary], []],
@@ -576,18 +576,20 @@ describe("SEARCH-employment-type-query (D-789): part time and full time reach th
     return app;
   }
 
-  it("q=part time answers total 209 with no split fields", async () => {
+  it("q=part time answers total 209 with the part_time split and no query or place split", async () => {
     const response = await request(liveStore(209)).get("/api/jobs/results").query({ q: "part time" });
     expect(response.status).toBe(200);
     expect(response.body.total).toBe(209);
+    expect(response.body.splitEmploymentType).toBe("part_time");
     expect(response.body).not.toHaveProperty("splitQuery");
     expect(response.body).not.toHaveProperty("splitLocation");
   });
 
-  it("q=full time answers total 173 with no split fields", async () => {
+  it("q=full time answers total 173 with the full_time split and no query or place split", async () => {
     const response = await request(liveStore(173)).get("/api/jobs/results").query({ q: "full time" });
     expect(response.status).toBe(200);
     expect(response.body.total).toBe(173);
+    expect(response.body.splitEmploymentType).toBe("full_time");
     expect(response.body).not.toHaveProperty("splitQuery");
     expect(response.body).not.toHaveProperty("splitLocation");
   });

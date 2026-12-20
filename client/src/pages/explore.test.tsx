@@ -1049,6 +1049,23 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(await screen.findByRole("heading", { name: "Jobs at Wipro" })).toBeTruthy();
   });
 
+  it("SEARCH-careers-page-url (D-819): a pasted careers page URL shows the resolved company row, its jobs and a See all jobs link by company name", async () => {
+    const careers = "https://wipro.com/careers";
+    searchState.value = `?q=${encodeURIComponent(careers)}`;
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "company-website", query: careers, companies: [{ slug: "wipro", name: "Wipro", initials: "W", industry: "Technology services", location: "Global", functions: ["Engineering", "Data", "Operations"], blurb: "Explore roles across technology, consulting, and business operations.", domains: ["wipro.com"], referrerPresence: "none" }],
+      discovered: [], jobLink: null, catalogState: "ok",
+      jobs: Array.from({ length: 20 }, (_, index) => ({ id: index + 1, companySlug: "wipro", companyName: "Wipro", title: `Wipro Role ${index + 1}`, locations: ["Bengaluru"], applyUrl: `https://wipro.com/careers/${index + 1}`, publishedAt: null, level: 5, referrerPresence: "none" })),
+    } });
+    renderWithQuery(<Explore />);
+    await waitFor(() => expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/));
+    expect(screen.getByTestId("goal-company-wipro")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Jobs at Wipro" })).toBeTruthy();
+    const seeAll = screen.getByRole("link", { name: "See all jobs for “Wipro”" });
+    expect(seeAll.getAttribute("href")).toBe("/jobs?q=Wipro");
+    expect(seeAll.getAttribute("href")).not.toContain("wipro.com");
+  });
+
   // SEARCH-board-job-link (D-763): a pasted Greenhouse job link answers with its catalog job, and a link
   // with no open catalog job carries itself to /ask?jobUrl= instead of asking the seeker to paste it again.
   it("answers a pasted Greenhouse job link with its catalog job card and no paste-a-link line", async () => {
