@@ -78,6 +78,7 @@ export const GROUP_PLAN_ORDERS_PATH = "/api/group-plans/orders";
 export const GROUP_PLAN_ORDER_ITEM_PATH = "/api/group-plans/orders/:orderId";
 export const GROUP_PLAN_ORDER_QUOTE_PATH = "/api/group-plans/orders/:orderId/quote";
 export const GROUP_PLAN_ORDER_CONFIRM_PATH = "/api/group-plans/orders/:orderId/confirm";
+export const GROUP_PLAN_ORDER_CANCEL_PATH = "/api/group-plans/orders/:orderId/cancel";
 export const GROUP_PLAN_ORDER_ALLOCATION_PATH = "/api/group-plans/orders/:orderId/allocations/:allocationId";
 export const GROUP_PLAN_ORDER_BODY_LIMIT = "256kb";
 
@@ -394,6 +395,9 @@ const orderUpdateBodySchema = z.strictObject({
   expectedDraftFingerprint: groupPlanFingerprintSchema,
   request: groupPlanQuoteRequestSchema,
 });
+const orderCancelBodySchema = z.strictObject({
+  groupId: groupPlanIdSchema,
+});
 const orderQuoteBodySchema = z.strictObject({
   groupId: groupPlanIdSchema,
   request: groupPlanQuoteRequestSchema,
@@ -579,6 +583,22 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
     try {
       const order = await orders.updateDraft({ userId: caller.userId, ...scopeOf() }, body.data.groupId, orderId, body.data.expectedDraftFingerprint, body.data.request);
       record({ actorUserId: caller.userId, action: "group.order.draft_updated", outcome: "success", resourceType: "group_order", resourceId: orderId });
+      noStore(res).json({ order });
+    } catch (error) { orderFailure(res, error); }
+  });
+
+  // GROUP-draft-cancel: a draft holds no quote, allocation or money, so a buyer may clear one. Anything past
+  // draft refuses with invalid_transition; the money check and the buyer's list then stop carrying it.
+  app.post(GROUP_PLAN_ORDER_CANCEL_PATH, orderGate, orderWriteRateLimit, parseJson, async (req, res) => {
+    const caller = await orderCaller(req, res);
+    if (!caller) return;
+    const orderId = orderIdOf(req);
+    if (!orderId) { noStore(res).status(404).json({ code: "not_found", error: "We could not find that order." }); return; }
+    const body = orderCancelBodySchema.safeParse(req.body);
+    if (!body.success) { noStore(res).status(400).json({ code: "invalid_input", error: "Check the Group Plan order and try again." }); return; }
+    try {
+      const order = await orders.cancelDraft({ userId: caller.userId, ...scopeOf() }, body.data.groupId, orderId);
+      record({ actorUserId: caller.userId, action: "group.order.draft_cancelled", outcome: "success", resourceType: "group_order", resourceId: orderId });
       noStore(res).json({ order });
     } catch (error) { orderFailure(res, error); }
   });
