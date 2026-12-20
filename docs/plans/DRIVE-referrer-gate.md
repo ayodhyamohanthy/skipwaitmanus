@@ -10,7 +10,7 @@
 
 ## Why
 
-Referral drives are live (`REFERRAL_DRIVES_ENABLED = true`, `shared/referralDrives.ts:7`). The
+Referral drives are live (`REFERRAL_DRIVES_ENABLED = true`, `shared/referralDrives.ts:6`). The
 backend gates every write on a verified work email and a passing work-email-code session
 (`server/referralDrivesRoutes.ts:145-177,199-225,266-287`), and the two client pages do not read
 that verdict:
@@ -150,7 +150,7 @@ stay unchanged.
   `client/src/pages/goal/drives/GoalReferralDrive.tsx:219-222`;
   `client/src/pages/goal/drives/referralDrives.test.tsx:103-104,208-212`;
   `server/referralDrivesRoutes.ts:29-36,145-177,199-225,266-287`;
-  `server/referralDrivesStore.ts:326-361`; `shared/referralDrives.ts:7,68-76`;
+  `server/referralDrivesStore.ts:326-361`; `shared/referralDrives.ts:6,67-68`;
   `shared/referrerStepUp.ts:25-26`.
 - D-177, D-476, D-568, D-057, D-245, D-494, D-408, D-919, D-935, D-153, D-437, D-434, D-200, D-085.
 
