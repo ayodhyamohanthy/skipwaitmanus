@@ -2749,7 +2749,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       return noStore(res).status(400).json({ error: "Enter the 6-digit code we emailed you." });
     }
     if (!deps.vouchEvidence) {
-      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "failure", detail: `verification ${parsed.data.verificationId}` });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "failure", detail: "verification unavailable" });
       return noStore(res).status(503).json({ error: "We could not verify that code right now. Try again." });
     }
     try {
@@ -2759,7 +2759,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       return noStore(res).json(view);
     } catch (error) {
       const denied = error instanceof VouchEvidenceStoreError && error.status < 500;
-      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : `verification ${parsed.data.verificationId}` });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : "verification failed" });
       return vouchError(res, error, "We could not verify that code right now. Try again.");
     }
   });
