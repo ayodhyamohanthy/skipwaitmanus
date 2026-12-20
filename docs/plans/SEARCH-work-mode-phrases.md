@@ -6,7 +6,7 @@
 | Lane / branch | `search-work-mode-phrases` / `agent/queue/search-work-mode-phrases` |
 | Depends on | none (shares `shared/jobsResults.ts`, `shared/search.ts`, `server/search.ts`, `server/jobExplorerStore.ts`, `client/src/pages/jobs/JobsResultsPage.tsx`, `client/src/pages/explore/universalSearch.ts` and `client/src/pages/explore/UniversalSearchResults.tsx` with open `SEARCH-*` rows; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-503, D-772, D-777, D-796, D-783, D-770) |
-| Checked | main `1359265ad` (live API read 2026-12-20, API `68af2fde3`), D-808 |
+| Checked | main `1359265ad` (live API read 2026-12-20, API `68af2fde3`), D-809 |
 
 ## Why
 
@@ -185,4 +185,4 @@ ranking-order change. The location typeahead is unchanged (there is no Hybrid or
 
 ## Status
 
-- SEARCH-work-mode-phrases: todo — registered by CEO review (D-808), 2026-12-20.
+- SEARCH-work-mode-phrases: todo — registered by CEO review (D-809), 2026-12-20.
