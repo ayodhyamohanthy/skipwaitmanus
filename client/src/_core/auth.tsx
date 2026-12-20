@@ -6,7 +6,6 @@ import { identifyClarity } from "@/lib/clarity";
 import { smokeState } from "@/contexts/smokeRuntime";
 import { safeAuthReturnTo, signInPagePath } from "@shared/authReturnTo";
 import { resetSignedInWelcome } from "@/lib/signedInWelcome";
-import { DeferredMount } from "@/components/DeferredMount";
 // PERF-phone-budget-2500 (issue 2239): the device prompt and push bookkeeping are not needed for the
 // first paint; loading them on demand keeps them out of the entry bundle.
 const DeviceAutoPrompt = lazy(() => import("@/components/auth/DeviceAutoPrompt").then(module => ({ default: module.DeviceAutoPrompt })));
@@ -154,7 +153,7 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
     [isLoaded, signedIn, getToken, signOut, user, openSignIn],
   );
 
-  return <CompatContext.Provider value={value}>{children}<DeferredMount><Suspense fallback={null}><DeviceAutoPrompt authLoaded={isLoaded} signedIn={signedIn} /></Suspense></DeferredMount></CompatContext.Provider>;
+  return <CompatContext.Provider value={value}>{children}<Suspense fallback={null}><DeviceAutoPrompt authLoaded={isLoaded} signedIn={signedIn} /></Suspense></CompatContext.Provider>;
 }
 
 function ServerSessionCompatProvider({ children }: { children: React.ReactNode }) {

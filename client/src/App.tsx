@@ -13,7 +13,6 @@ import { askRedirectTarget } from "./lib/fastTrackHandoff";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import { WARM_PATH_FINDER_ENABLED, REFERRAL_CIRCLES_ENABLED, REFERRAL_DRIVES_ENABLED, REFERRER_SEARCH_ENABLED } from "@shared/clientRouteFlags";
 import { OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
-import { DeferredMount } from "./components/DeferredMount";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
 // PERF-phone-budget-2500 (issue 2239): the signed-in shell, the toaster, the company SEO fallback and
@@ -404,4 +403,4 @@ function Router() {
 }
 function PwaSessionContinuity(){const {isLoaded,isSignedIn}=useAuth();useEffect(()=>{if(isLoaded&&isSignedIn)markSecureSessionVerified()},[isLoaded,isSignedIn]);return null}const personalInviteStorageKey="skipwait:personal-invite-code";
 function PersonalInviteAttribution(){const {isLoaded,isSignedIn}=useAuth();useEffect(()=>{if(typeof window==="undefined")return;const inviteCode=new URLSearchParams(window.location.search).get("invite")?.trim()??"";if(/^r\d+-[a-f0-9]{8}$/i.test(inviteCode))sessionStorage.setItem(personalInviteStorageKey,inviteCode)},[]);useEffect(()=>{if(!isLoaded||!isSignedIn)return;const inviteCode=sessionStorage.getItem(personalInviteStorageKey);if(!inviteCode)return;void fetch("/api/personal-invites/claim",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({inviteCode})}).finally(()=>sessionStorage.removeItem(personalInviteStorageKey))},[isLoaded,isSignedIn]);return null}
-export default function App(){useLanguageSync();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><DeferredMount><Suspense fallback={null}><AppToaster/></Suspense></DeferredMount></SmokeProvider></ThemeProvider></ErrorBoundary>}
+export default function App(){useLanguageSync();return <ErrorBoundary><ThemeProvider defaultTheme="light" switchable><SmokeProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><Suspense fallback={null}><AppToaster/></Suspense></SmokeProvider></ThemeProvider></ErrorBoundary>}

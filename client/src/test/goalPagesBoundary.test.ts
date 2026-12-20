@@ -161,7 +161,6 @@ const AUDITED: AuditEntry[] = [
   { file: "components/wall-front/WallDrivesSection.tsx", kind: "goal-styled", reason: "WALL-front (D-568/D-569) live referral drive cards linking to /drive/:driveSlug; GoalButton, GoalVerifiedMark and goal tokens only, no kit/ui imports; mounted only by the moved goal /wall" },
   // PERF-phone-budget-2500 (issue 2239): deferred mount and the install switch, reached through the
   // audited auth provider and install prompt; no presentation of their own.
-  { file: "components/DeferredMount.tsx", kind: "behavior-only", reason: "PERF-phone-budget-2500 deferred mount wrapper (renders children after load+idle), no className or style; reached through _core/auth.tsx" },
   { file: "components/install/installFlags.ts", kind: "behavior-only", reason: "PERF-phone-budget-2500 MOBILE_INSTALL_PROMPT constant, no JSX or className; reached through the install prompt" },
 ];
 

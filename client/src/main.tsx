@@ -10,7 +10,6 @@ import { AuthProvider } from "./_core/auth";
 import { DisplayPrefsSync } from "./components/DisplayPrefsSync";
 import { SignedInHintSync } from "./components/SignedInHintSync";
 import { MOBILE_INSTALL_PROMPT } from "./components/install/installFlags";
-import { DeferredMount } from "./components/DeferredMount";
 import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
@@ -161,14 +160,12 @@ const mount=()=>createRoot(document.getElementById("root")!).render(
         <DisplayPrefsSync />
         <SignedInHintSync />
         <App />
-        <DeferredMount>
-          <Suspense fallback={null}>
-            <InstallPrompt />
-            <InstallBar />
-            <WebPushOffer />
-            {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}
-          </Suspense>
-        </DeferredMount>
+        <Suspense fallback={null}>
+          <InstallPrompt />
+          <InstallBar />
+          <WebPushOffer />
+          {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}
+        </Suspense>
       </AuthProvider>
     </trpc.Provider>
   </QueryClientProvider>
