@@ -489,7 +489,9 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
     renderWithQuery(<MyCompanyInbox />);
     const passkey = await screen.findByRole("button", { name: "Use a passkey" });
     expect(passkey.getAttribute("data-g-primary")).toBeNull();
-    expect(screen.getByRole("link", { name: "Use company email" }).getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    const action = screen.getByRole("link", { name: "Use company email" });
+    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(action.getAttribute("data-g-primary")).toBe("true");
   });
 
   it("the /queue gate hides the passkey when availability is off", async () => {
@@ -498,7 +500,9 @@ describe("D-838 referrer passkey on the remaining sign-in gates", () => {
     renderWithQuery(<MyCompanyInbox />);
     await waitFor(() => expect(postJSON).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
     expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
-    expect(screen.getByRole("link", { name: "Use company email" }).getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    const action = screen.getByRole("link", { name: "Use company email" });
+    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(action.getAttribute("data-g-primary")).toBe("true");
   });
 
   it("the /inbox gate shows the passkey outline beside the work-email line and keeps the seeker Sign in primary", async () => {

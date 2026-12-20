@@ -42,7 +42,7 @@ import { splitWhyMe } from "@shared/whyMe";
 import { formatDay } from "@/lib/displayPrefs";
 import { readApiJson } from "@/lib/apiResponse";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
-import { ReferrerPasskeySignInLink } from "./goal/sign-in/ReferrerPasskeySignIn";
+import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "./goal/sign-in/ReferrerPasskeySignIn";
 import { notifyInstallSuccess } from "@/lib/appBadge";
 import { hapticTick } from "@/lib/deviceNative";
 import { acceptedNotice, countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance, type ConfirmedAcceptance } from "@/lib/vouchAcceptance";
@@ -111,6 +111,8 @@ export default function MyCompanyInbox() {
   const [, go] = useLocation();
   const requestedId = Number(new URLSearchParams(useSearch()).get("request"));
   const { isSignedIn, getToken } = useAuth();
+  // D-838: a device whose last confirmed sign-in was a referrer passkey leads with the passkey here.
+  const passkeyLeads = useReferrerPasskeyLead(!isSignedIn);
   const access = useReferrerAccess();
   const verified = access.status === "verified";
   const [requests, setRequests] = useState<QueueItem[]>([]);
@@ -293,9 +295,14 @@ export default function MyCompanyInbox() {
 
   if (!isSignedIn) return shell(
     <>
-      <GoalEmptyState title="Give referrals with control." body="Use a company email to see only matching private requests. Your identity stays hidden." action={{ label: "Use company email", href: referrerSignInHref("/queue") }} />
-      {/* D-838: a device that last signed in with a referrer passkey leads with the passkey; the action stays the outline fallback. */}
-      <div className="px-5 pb-6 max-gdesk:px-4"><ReferrerPasskeySignInLink returnTo="/queue" /></div>
+      <GoalEmptyState title="Give referrals with control." body="Use a company email to see only matching private requests. Your identity stays hidden." />
+      {/* D-838: a referrer passkey device leads with the passkey; the work-email action is its outline fallback. */}
+      <div className="flex flex-wrap items-center gap-3 px-5 pb-6 max-gdesk:px-4">
+        <GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild>
+          <a href={referrerSignInHref("/queue")}>Use company email</a>
+        </GoalButton>
+        <ReferrerPasskeySignInLink returnTo="/queue" primary={passkeyLeads} />
+      </div>
     </>
   );
   if (access.status === "checking") return shell(
