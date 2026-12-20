@@ -324,6 +324,41 @@ export function placeFirstRemoteQuery(query: string): { place: string; query: st
 }
 
 /**
+ * D-915 (SEARCH-in-place-remote-query): an "in <place> remote" phrase ("jobs in india remote",
+ * "engineer in india remote", "engineer in india remote jobs") — the words before "in" are the role
+ * search, the words between "in" and the trailing remote phrase are the place, and the trailing remote
+ * phrase is the Remote work mode. Returns { place, query } (query "" for a bare job-search phrase like
+ * "jobs in india remote"); null when there is no "in <place>" before the trailing remote phrase or the
+ * words are not a remote phrase. The caller confirms the place with the gazetteer.
+ */
+export function inPlaceRemoteQuery(query: string): { place: string; query: string } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 3) return null;
+  // The trailing remote phrase: "remote", "remote <job-search word>" or "remote work".
+  let remoteAt = tokens.length - 1;
+  const last = tokens[remoteAt]!.toLowerCase();
+  if (last !== "remote") {
+    const prev = tokens[remoteAt - 1]?.toLowerCase() ?? "";
+    if (prev !== "remote") return null;
+    if (!JOB_SEARCH_QUERY_WORDS.has(last) && last !== "work") return null;
+    remoteAt -= 1;
+  }
+  const before = tokens.slice(0, remoteAt);
+  // The last "in" before the remote phrase starts the place; "in the <place>" is one connector.
+  let inAt = -1;
+  for (let at = before.length - 1; at >= 0; at -= 1) {
+    if (before[at]!.toLowerCase() === "in") { inAt = at; break; }
+  }
+  if (inAt < 0) return null;
+  let placeTokens = before.slice(inAt + 1);
+  if (placeTokens[0]?.toLowerCase() === "the") placeTokens = placeTokens.slice(1);
+  const place = placeTokens.join(" ");
+  if (!place) return null;
+  const role = before.slice(0, inAt).filter(token => !JOB_SEARCH_QUERY_WORDS.has(token.toLowerCase()));
+  return { place, query: role.join(" ") };
+}
+
+/**
  * D-857: a place-first hybrid or onsite phrase — the place words before the phrase, when the phrase
  * leaves no role words ("bengaluru hybrid jobs", "new york onsite roles", "bengaluru hybrid openings",
  * "bengaluru in office jobs"). Null when the phrase carries role words ("bengaluru hybrid engineer",
