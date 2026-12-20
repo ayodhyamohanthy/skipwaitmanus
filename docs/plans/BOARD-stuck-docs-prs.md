@@ -93,7 +93,7 @@ CEO review PR adds to the pile.
 
 ## Status
 
-- BOARD-stuck-docs-prs: in progress — new-provider-19/deepseekv4.1-flash-1214 · 4b8b — 2026-12-21 — branch agent/queue/board-stuck-docs-prs.
+- BOARD-stuck-docs-prs: done — 56d193ecd — new-provider-19/deepseekv4.1-flash-1214 · 4b8b — 2026-12-21 — branch agent/queue/board-stuck-docs-prs.
 
 ## Disposition — 2026-12-21
 
