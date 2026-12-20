@@ -69,3 +69,22 @@ describe("DEPLOY-newest-tested: the candidate verdict reader", () => {
     expect(verdict(REQUIRED.map((name) => ({ name, conclusion: "success" })), [])).toBe("pending");
   });
 });
+
+/**
+ * DEPLOY-newest-tested (live run 50557130771): source-retirement read `needs.resolve-target.outputs.target`
+ * without declaring the edge, so HEAD_SHA was empty and the preflight refused with "unverified or mixed
+ * delta", skipping the deploy. Every job that reads the resolved target must need the job that produces it.
+ */
+describe("DEPLOY-newest-tested: a job that reads the resolved target needs the job that resolves it", () => {
+  const jobs = workflow.slice(workflow.indexOf("\njobs:") + 6).split(/\n(?=  [a-zA-Z0-9_-]+:\n)/);
+
+  it("declares the resolve-target edge on every job that reads its output", () => {
+    const readers = jobs.filter(block => block.includes("needs.resolve-target.outputs.target"));
+    expect(readers.length).toBeGreaterThan(0);
+    for (const block of readers) {
+      const key = /^  ([a-zA-Z0-9_-]+):/.exec(block)?.[1];
+      const needs = /\n    needs: (.+)/.exec(block)?.[1] ?? "";
+      expect(needs, `${key} reads the resolved target without needing resolve-target`).toContain("resolve-target");
+    }
+  });
+});
