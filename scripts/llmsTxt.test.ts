@@ -572,4 +572,25 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("optional `limit` from 1 to 100 (default 50)");
     expect(line).toContain("`role=referrer`, payment receipts and every purchase, checkout, refund or plan change stay person-only");
   });
+
+  it("documents the agent developer-apps routes and the truthful acting sentence (D-443, D-929)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("managing that person's own developer apps (listing, registering, reading, updating the webhook of and submitting them) through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/developer-apps/<id>/submit"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/developer-apps`");
+    expect(line).toContain("`/developer-apps/<id>`");
+    expect(line).toContain("`/developer-apps/<id>/webhook`");
+    expect(line).toContain("`/developer-apps/<id>/submit`");
+    expect(line).toContain("`GET /api/agent/v1/developer-apps` returns the grant owner's own apps");
+    expect(line).toContain("`POST /api/agent/v1/developer-apps` needs the `send` scope");
+    expect(line).toContain("`GET /api/agent/v1/developer-apps/<id>` returns one of the grant owner's own apps");
+    expect(line).toContain("`PUT /api/agent/v1/developer-apps/<id>/webhook` needs the `send` scope");
+    expect(line).toContain("`POST /api/agent/v1/developer-apps/<id>/submit` needs the `send` scope");
+    expect(line).toContain("same validation, plan gate and terms rules as the person's own `/developer-console` route");
+    expect(line).toContain("the audit log records only the app id, never the app's name, description, website, redirect URLs, webhook URL or client id");
+    expect(line).toContain("never a client secret");
+  });
 });
