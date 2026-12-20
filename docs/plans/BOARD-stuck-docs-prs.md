@@ -94,3 +94,47 @@ CEO review PR adds to the pile.
 ## Status
 
 - BOARD-stuck-docs-prs: in progress — new-provider-19/deepseekv4.1-flash-1214 · 4b8b — 2026-12-21 — branch agent/queue/board-stuck-docs-prs.
+
+## Disposition — 2026-12-21
+
+Every PR in the table was fixed on its own branch (merge current `origin/main`, take main's copy of
+`docs/DECISIONS.md` and `docs/plans/assignments.json` and re-add only the PR's own lines, move the
+decision row into ascending ID order, renumber a colliding ID, update `syncedTo`/packet/task file,
+validate with `parseDecisionRegister`/`validateAssignments`/`queueJsonCanonical --check`, push;
+never force-push). Auto-merge lands each on green CI.
+
+| PR | Decision | Disposition |
+|---|---|---|
+| #4127 | D-947 | merged in `bc9625c8a` (its own session) |
+| #4124 | D-950 | fixed by its own session (head `c0504584d`), awaiting CI |
+| #4082 | D-925 → D-968 | fixed, pushed `72880dd6d` |
+| #4079 | D-926 | fixed, pushed `08e9aa5de`; the empty packet was filled from the PR finding and ruling |
+| #4075 | D-925 | fixed, pushed `66de1094e` |
+| #4068 | D-928 | fixed, pushed `5acaa9bea` |
+| #4060 | D-922 → D-967 | fixed, pushed `b7ae4a88c` |
+| #4057 | D-930 → D-966 | fixed, pushed `a65d40c4b` |
+| #4055 | D-849, D-878 → D-965, D-890 | fixed, pushed `6f1e39743` |
+| #4047 | D-906 | fixed, pushed `353504f6c` |
+| #4000 | D-884 → D-964 | fixed, pushed `d3eab882a` |
+| #3999 | D-881 → D-963 | fixed, pushed `dc8aae206` |
+| #3997 | D-883 | fixed, pushed `d2354be71` |
+| #3995 | D-877 → D-962 | fixed, pushed `1460f019d`; `FINAL-open-all.md` conflict resolved by keeping main's 21 Dec Mixpanel text and applying the PR's row reference with D-962 |
+| #3993 | D-880 → D-961 | fixed, pushed `a71f3c371` |
+| #3992 | D-878 → D-960 | fixed, pushed `9f721ad20` |
+| #3988 | D-877 → D-959 | fixed, pushed `9dc0a3783` |
+| #3983 | D-875 | fixed, pushed `cd0bda92b` |
+| #3976 | D-877 → D-958 | fixed, pushed `1d525e90c` |
+| #3974 | D-871 → D-957 | fixed, pushed `b6eb773b6` |
+| #3973 | D-871 | fixed, pushed `a05e74cf6` |
+| #3968 | D-878 → D-956 | fixed, pushed `0219de0f9` |
+| #3963 | D-880 | fixed, pushed `85cfc064c` |
+| #3949 | D-882 → D-955 | fixed, pushed `67c737257` |
+| #3884 | D-881 | fixed, pushed `3d7bc39d8`; `FINAL-open-all.md` conflict resolved by keeping the Clarity section as 5.10 after main's 5.7–5.9 |
+| #3801 | D-802 | fixed, pushed `dd996fd86` |
+| #3785 | D-798 → D-954 | fixed, pushed `35e0d8801` |
+| #3700 | D-878 | fixed, pushed `65558640b` |
+| #3562 | D-734 | fixed, pushed `c460d5120` |
+| #3489 | D-642 → D-953 | fixed, pushed `3b63f694d` |
+| #3474 | D-638 → D-952 | fixed, pushed `63dc46466` |
+| #3057 | D-567, D-568 → D-951 | fixed, pushed `59ae39f7d`; `FIX-red-main-install-bar-escape.md` conflict resolved by keeping main's newer status line and dropping the PR's edit to that already-done row |
+| #3919 | - | closed as superseded: `.gitattributes` `docs/DECISIONS.md merge=union` is already on main (`2f58a8dc2`) |
