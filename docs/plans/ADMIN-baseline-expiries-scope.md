@@ -113,4 +113,4 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 
 ## Status
 
-- ADMIN-baseline-expiries-scope: todo — registered by CEO review (D-907), 2026-12-20.
+- ADMIN-baseline-expiries-scope: in progress — ZCode · 3dab — 2026-12-20 — branch agent/queue/admin-baseline-expiries-scope
