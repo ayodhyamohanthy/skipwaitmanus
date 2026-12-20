@@ -246,6 +246,31 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.queryByText(/companies with waiting demand/)).toBeNull();
   });
 
+  it("discloses the top-12 slice of uncovered companies (D-820)", async () => {
+    const truncated = {
+      ...HEALTH,
+      coverageGapsSummary: { totalCompanies: 15, shownCompanies: 12 },
+      coverageGaps: Array.from({ length: 12 }, (_, index) => ({ companyDomain: `gap${String(index + 1).padStart(2, "0")}.example`, waitingRequests: 1, verifiedCoverage: 0 })),
+    };
+    stub({ health: reply({ health: truncated, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Showing the top 12 of 15 uncovered companies by waiting requests\./)).toBeTruthy();
+  });
+
+  it("shows no coverage-gaps slice note when every uncovered company fits", async () => {
+    stub({ health: reply({ health: { ...HEALTH, coverageGapsSummary: { totalCompanies: 2, shownCompanies: 2 } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText("Requests created")).toBeTruthy();
+    expect(screen.queryByText(/uncovered companies by waiting requests/)).toBeNull();
+  });
+
+  it("shows no coverage-gaps slice note when an older answer has no coverageGapsSummary", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText("Requests created")).toBeTruthy();
+    expect(screen.queryByText(/uncovered companies by waiting requests/)).toBeNull();
+  });
+
   it("shows the live banded plan and extra-referral revenue beside legacy credit-pack payments", async () => {
     stub();
     renderPage(<GoalAdminFlowHealth />);

@@ -6,7 +6,7 @@
 | Lane / branch | `ask-presence-no-referrer` / `agent/queue/ask-presence-no-referrer` |
 | Depends on | none (shares `client/src/pages/explore/AskDrawer.tsx` and `client/src/pages/Ask.tsx` with the todo `ASK-evidence-signed-out`, `PITCH-ui`, `ASK-drawer-refund-phone` rows; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-064, D-439, D-153, D-430) |
-| Checked | main `c51c326aa` (live API `4834fab27`, web `e2f7ca72c`, 20 Dec 2026), D-831 |
+| Checked | main `c51c326aa` (live API `4834fab27`, web `e2f7ca72c`, 20 Dec 2026), D-832 |
 
 ## Why
 
@@ -103,4 +103,4 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- ASK-presence-no-referrer: todo — registered by CEO review (D-831), 2026-12-20.
+- ASK-presence-no-referrer: todo — registered by CEO review (D-832), 2026-12-20.
