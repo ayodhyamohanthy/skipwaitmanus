@@ -467,7 +467,9 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   const routeTemplates = new Map<string, string>();
   if (manifest) {
     for (const [routePath, pageModule] of Object.entries(ROUTE_PAGE_MODULES)) {
-      routeTemplates.set(routePath, withPagePreloads(template, pagePreloadFiles(manifest, pageModule, templateAssets)));
+      // PERF-phone-budget-2500 (#2239): /explore renders the goal UI (Instrument Sans), never the landing's
+      // SW Instrument Sans headline, so the landing font preloads only compete with the page graph.
+      routeTemplates.set(routePath, withPagePreloads(companyTemplate, pagePreloadFiles(manifest, pageModule, templateAssets)));
     }
     for (const [routePath, modules] of Object.entries(ROUTE_PAGE_LEVELS)) {
       // Refs #2880: the /jobs snapshot never renders the landing's SW Instrument Sans headline, so its
