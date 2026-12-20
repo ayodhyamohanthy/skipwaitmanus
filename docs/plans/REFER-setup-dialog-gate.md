@@ -41,7 +41,7 @@ code in the dialog. The page behind the modal shows the step-up, but the open di
 
 No open row or pull request covers it: `REFER-setup-gate` (D-936, landed PR #4125) gates
 `/referrer-setup`; `REFER-setup-dialog-capacity` (D-945, landed) is the dialog's capacity control;
-`REFER-settings-gate` (D-950, open PR #4124) is Settings Notifications; `REFER-wall-link-gate`
+`REFER-settings-gate` (D-950, landed PR #4124) is Settings Notifications; `REFER-wall-link-gate`
 (D-935), `REFER-find-candidates-gate` (D-933), `DRIVE-referrer-gate` (D-936) are other surfaces.
 
 ## What to build (`owns`)
