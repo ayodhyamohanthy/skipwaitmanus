@@ -156,4 +156,4 @@ stay unchanged.
 
 ## Status
 
-- DRIVE-referrer-gate: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · b1cb — 2026-12-21 — branch agent/queue/drive-referrer-gate.
+- DRIVE-referrer-gate: done — a6d997042 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · b1cb — 2026-12-21 — branch agent/queue/drive-referrer-gate. Evidence — DRIVE-referrer-gate — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · b1cb — 2026-12-21. Branch agent/queue/drive-referrer-gate @ a6d997042, merged with origin/main 2e4e7ed60. Red first: 12 failing in client/src/pages/goal/drives/referralDrives.test.tsx before the fix. Gate: check 0 · token audit OK · migration lint OK · deploy triggers OK · vitest 28,197 passed / 70 skipped / 7 failures (3 known macOS script flakes + 4 parallel flakes that pass 55/55 alone) · build 0. Left out / follow-ups: none. Live signed-in journeys pending deploy.
