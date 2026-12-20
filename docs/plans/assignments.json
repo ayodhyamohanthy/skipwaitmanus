@@ -31279,6 +31279,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-876 CEO review (seeker journey, search; D-829, D-815, D-758, D-789, D-810, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 5cbe16f7a, API 1bdd8b3e7, web 1bdd8b3e7): GET /api/jobs/results?q=qa%20engineer&offset=0 answers total 0 with splitQuery engineer, splitLocation qa while q=qa%20engineer%20remote answers 7 and /api/search?q=qa%20engineer%20remote answers 261; q=ai%20engineer 0 (engineer/ai) vs 1172; q=hr%20manager 1 (manager/hr) vs 58; q=bi%20analyst 0 (analyst/bi) vs 2; q=pr%20manager 0 (manager/pr) vs 7; q=qa%20analyst 1 vs 12; q=qa%20lead 1 vs 16; q=qa%20manager 1 vs 22; q=qa%20intern 0 vs 13; q=qa%20automation%20engineer 0 vs 26; q=hr%20executive 0 vs 1; q=hr%20recruiter 0 vs 1; q=bi%20developer 0 vs 7; q=ai%20researcher 0 vs 14; q=pm%20analyst 0 vs 0; q=sde%20engineer 0 vs 3249; GET /api/search?q=qa%20engineer&locationDetails=1&offset=0 answers kind job-title, total 11878, locationResult {location qa, state none, query engineer}; q=ai%20engineer 11878 (ai/none/engineer); q=hr%20manager 7331 (hr/matched/manager, locationTotal 1); q=bi%20analyst 901 (bi/none/analyst); q=pr%20manager 7331 (pr/none/manager); /jobs?q=qa%20engineer, /jobs?q=ai%20engineer, /jobs?q=bi%20analyst and /jobs?q=pr%20manager render 0 jobs match this search and /jobs?q=hr%20manager 1 job matches this search. Cause: server/locationSearch.ts:229 COMMON_WORD_PLACE_ALIASES guards only media, center, centre, art, ops, law, mobile, ios, ml and it (D-829); splitLeadingLocation (:270-291, D-815) has no short-alias guard (unlike splitTrailingLocation's location.length <= 2 && !afterIn at :254); server/data/gazetteer.json holds QA (Qatar), AI (Anguilla), HR (Croatia), BI (Burundi), PR (Puerto Rico), PM (Saint Pierre and Miquelon) and SDE (Santiago del Estero) as exact aliases. Fix: add qa, hr, ai, bi, pr, pm and sde to COMMON_WORD_PLACE_ALIASES so a leading or trailing abbreviation is never read as a place; keep real place splits (uk engineer 470, us engineer 5526, uae engineer 18, engineer in qatar, qa engineer in london, qa engineer remote) and every D-758/D-789/D-810/D-829 guard unchanged; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "SEARCH-in-company-query",
+      "title": "\"jobs in stripe\" answers 5 jobs and \"engineer in stripe\" 4 while \"jobs at stripe\" answers 725 and \"engineer at stripe\" 157: the one search box answers 0 for the same query",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-in-company-query.md",
+      "tier": 2,
+      "lane": "search-in-company-query",
+      "branch": "agent/queue/search-in-company-query",
+      "status": "todo",
+      "syncedTo": "D-885",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/companySearch.ts",
+        "server/companySearch.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "docs/plans/SEARCH-in-company-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-885 CEO review (seeker journey, search; D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main d6cb39af9, API 47fb0d200, web cb156940c): GET /api/jobs/results?q=jobs%20in%20stripe&offset=0 answers total 5 with splitQuery in stripe, splitLocation null while jobs at stripe 725; jobs in microsoft 6 vs jobs at microsoft 7; jobs in amazon 1 vs 5; jobs in openai 26 vs 906; jobs in google 1 (split google) vs 4; jobs in sofi 1 (split sofi) vs 67; engineer in stripe 4 vs engineer at stripe 157; /api/search?q=jobs%20in%20stripe answers kind job-title 0 while jobs at stripe is kind company-name 725. Cause: stripCompanySearchWord accepts only a leading <COMPANY_SEARCH_WORDS> at pair; D-843 needs a place split; D-765 is limited to queries with no job-title word; D-868 needs a role word beside a place alias; /jobs resolveCompanySearchWordQuery finds no company in in stripe. Fix: add shared inCompanyAtQuery that rewrites a trailing <COMPANY_SEARCH_WORDS> in <listed company> to at when the company is not a real place (jobs in google and jobs in sofi included) and a role word in <listed company> only when the company is not known to the gazetteer, in search.ts and jobExplorerStore.ts before the place split; keep jobs in phoenix 252, jobs in bengaluru 908, jobs in london 1588, engineer in phoenix 112, engineer in sofi and all at forms; red-first tests; live readback. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
