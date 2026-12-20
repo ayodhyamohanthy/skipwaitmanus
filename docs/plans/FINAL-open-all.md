@@ -37,6 +37,7 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 | Data export (`data-export-sweep`) | built and live | on | `QA-final-privacy` |
 | Account deletion | request path live; completion built | `ERASURE_COMPLETION_ENABLED` false | `QA-final-privacy`, `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` → `PRIVACY-erasure-release` |
 | Passkeys | seeker released (DEVICE-SIGNIN-seeker-release); referrer helper only | `REFERRER_PASSKEY_SIGNIN_ENABLED` false | `DEVICE-SIGNIN-referrer-passkeys` → `-release` (proof includes the existing `live-qa.yml` `passkey` mode for both sides) |
+| Free allowance verified card (D-079, D-219 (3)) | built server-side (hosted card page, webhook, free cycle gate); client entry point removed in D-127's goal-UI migration | `FREE_CREDITS_REQUIRE_CARD_VALIDATION` false, `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` false | `FREE-credits-card-release` (D-865, owner) |
 
 ## 1. Priority order (D-019 basics first)
 
@@ -246,3 +247,27 @@ value is `"true"`; this switch is a project-token string that is off when blank:
   `agent/queue/analytics-mixpanel-release` (proof in `docs/qa/mixpanel-release.md`); landing is held by the live
   release's open incident light (D-212), and the sink stays dark until the owner adds the public project token as
   the repository variable `VITE_MIXPANEL_TOKEN`; live arrival proof is unverified until then.
+
+### 5.6 December 20 recount: the D-219 (3) verified-card rule built server-side with no finishing row (D-865)
+
+A recount of the off switches the earlier scans missed (D-619, D-641, D-724, D-766, D-823) found the D-219 (3)
+verified-card rule for the free allowance built server-side and switched off with no queue row or open pull request
+flipping it. The earlier scans looked for `*_ENABLED = false` constants, Worker/`.env.example` strings and `VITE_*`
+flags; this switch is `FREE_CREDITS_REQUIRE_CARD_VALIDATION` (an env string in `.env.example:320`, unset in
+`wrangler.jsonc`) with a mirror constant `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD = false` (`shared/planFamily.ts:76`):
+
+- `FREE_CREDITS_REQUIRE_CARD_VALIDATION` / `FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD` → `FREE-credits-card-release`
+  (D-865, Tier 1, parked at `owner`) — D-219 (3) (owner freeze, Oct 25 2026) sets the free allowance as "3 referrals
+  a month for everyone at any level, Executive included, with a verified card (anti-spam), no carry-forward, on top
+  of paid bundles", and D-079 built the provider-owned card validation (`server/cardValidation.ts`, the
+  `POST /api/chargebee/card-validation` page, the card-validation webhook, the `server/creditCycles.ts:137,214` free
+  cycle gate, `server/db.ts:6321-6364`), but the switch is off, the live product grants free referrals with no card
+  and `/plans` says "no card needed" (`client/src/pages/PlansV2.tsx:62`), and the client entry point was removed in
+  D-127's goal-UI migration (`93003de21`). The row waits at `owner` for the owner's yes to the D-219 (3) rule (D-079:
+  production enablement only on the owner's yes after QA on the Chargebee test site); then restore the client
+  entry point, prove the Chargebee TEST-site flow (hosted page, webhook, free cycle grant, provider-truth reconcile,
+  a declined card grants nothing, nothing settles, no real card, D-065), flip the env true in `wrangler.jsonc` vars
+  and the constant true, update the copy lines (`shared/moneyCopy.ts:28,30`, `shared/earlyBirdOffer.ts:13`,
+  `client/src/pages/PlansV2.tsx:62`) and the pins (`shared/planFamily.test.ts:163-171`,
+  `server/configContract.test.ts`), verify live. Rollback: env false + constant false. Packet:
+  `docs/plans/FREE-credits-card-release.md`.
