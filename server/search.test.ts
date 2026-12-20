@@ -2859,6 +2859,39 @@ describe("SEARCH-employment-type-query (D-789): part time and full time are not 
   });
 });
 
+describe("SEARCH-new-grad-query (D-810): new grad is a job title, not Grad or Mérida", () => {
+  const newGradJob = job({ id: 701, title: "New Grad Software Engineer", locations: ["United States"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+
+  it("D-810: q=new grad searches the typed words as a job title with no Grad split", async () => {
+    const reads = vi.fn(async () => [newGradJob]);
+    const result = await runUniversalSearch("new grad", deps({ searchJobs: reads }), undefined, undefined, true);
+    expect(reads).toHaveBeenCalledWith("new grad", SEARCH_JOB_LIMIT * 5);
+    expect(result.kind).toBe("job-title");
+    expect(result.jobs.map(row => row.id)).toEqual([newGradJob.id]);
+    expect(result).not.toHaveProperty("locationResult");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("D-810: q=new grad&loc=United States keeps the explicit location", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? [newGradJob] : []);
+    const result = await runUniversalSearch("new grad", deps({ searchJobs: reads }), undefined, "United States", true);
+    expect(reads).toHaveBeenCalledWith("new grad", SEARCH_JOB_LIMIT * 5, "United States");
+    expect(result.jobs.map(row => row.id)).toEqual([newGradJob.id]);
+    expect(result.locationResult).toMatchObject({ location: "United States", state: "matched" });
+    expect(result.locationResult).not.toHaveProperty("query");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("D-810: q=new grad in india still splits the place India", async () => {
+    const indiaJob = job({ id: 702, title: "New Grad Software Engineer", locations: ["India"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? [indiaJob] : []);
+    const result = await runUniversalSearch("new grad in india", deps({ searchJobs: reads }), undefined, undefined, true);
+    expect(reads).toHaveBeenCalledWith("new grad", SEARCH_JOB_LIMIT * 5, "india");
+    expect(result).toHaveProperty("locationResult", { location: "india", state: "matched", query: "new grad" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+});
+
 describe("SEARCH-leading-place-query (D-815): a leading place plus role words searches that place's jobs", () => {
   const londonEngineer = job({ id: 901, title: "Software Engineer", locations: ["London"], workMode: "onsite" });
   const bengaluruEngineer = job({ id: 902, title: "Software Engineer", locations: ["Bengaluru"], workMode: "onsite" });
