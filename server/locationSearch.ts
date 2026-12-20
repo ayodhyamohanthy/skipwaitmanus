@@ -35,14 +35,14 @@ function isCountryAlias(places: GazetteerIndex, folded: string): boolean {
   return countryAliases(places).some(({ terms }) => terms.includes(folded));
 }
 
-/** D-833: exact gazetteer name or everyday country name, confirmed as a place the filters resolve. */
+/** D-833: exact gazetteer name or everyday country name, confirmed as a place the filters resolve. D-897: a shared alias group ("bay area" -> San Francisco) is a known place too. */
 export async function isKnownPlaceName(phrase: string, index?: GazetteerIndex): Promise<boolean> {
   const trimmed = phrase.trim();
   if (!trimmed) return false;
   const places = index ?? await loadGazetteer();
   const folded = foldLocation(trimmed);
   if (!folded) return false;
-  return isCountryAlias(places, folded) || places.search(trimmed, { exact: true, limit: 1 }).length > 0;
+  return isCountryAlias(places, folded) || locationTerms(folded).length > 1 || places.search(trimmed, { exact: true, limit: 1 }).length > 0;
 }
 
 /**
@@ -361,7 +361,7 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     if (location.split(" ").some(word =>
       JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word) || SHORT_JOB_ABBREVIATION_ALIASES.has(word))) continue;
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
-    const found = location === "remote" || isCountryAlias(places, countryName) || places.search(scoped ?? tail, {
+    const found = location === "remote" || isCountryAlias(places, countryName) || locationTerms(location).length > 1 || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
     }).length > 0 || (!scoped && commaQualifiedPlace(places, tail));
     // D-856: a space-separated qualifier ("london uk", "austin tx", "bengaluru india") resolves through
@@ -394,7 +394,7 @@ export async function splitLeadingLocation(phrase: string, index?: GazetteerInde
     // Strip trailing commas without a regex on the typed query (CodeQL polynomial-regex guard).
     while (query.endsWith(",")) query = query.slice(0, -1);
     if (!query || !queryHasJobTitleWords(query)) continue;
-    const found = isCountryAlias(places, location) || places.search(head, { exact: true, limit: 1 }).length > 0;
+    const found = isCountryAlias(places, location) || locationTerms(location).length > 1 || places.search(head, { exact: true, limit: 1 }).length > 0;
     if (found) return { query, location };
   }
   return null;

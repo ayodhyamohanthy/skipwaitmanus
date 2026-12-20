@@ -12,7 +12,7 @@ import { dispatchReferralReviewDeliveries } from "./referralReviewDispatch";
 import type { jobs, User } from "../drizzle/schema";
 import { isPrivateReferralJob, omitPrivateReferralFields } from "./privateReferralJob";
 import { buildClaimedAskDetailView, claimResponseView } from "./referrerAskView";
-import { isOpenAskAttachment, referrerReviewAskSummarySchema, toLockedAskAttachment, type ReferrerReviewAskSummary } from "../shared/referrerAskView";
+import { isOpenAskAttachment, referrerReviewAskSummarySchema, referrerReviewRulesSchema, toLockedAskAttachment, type ReferrerReviewAskSummary, type ReferrerReviewRules } from "../shared/referrerAskView";
 import { emailStepsEnabled as defaultEmailStepsEnabled } from "./referrerAskView";
 import { captureServerError } from "./sentry";
 import { openReferralsViewerAvailable as defaultOpenReferralsViewerAvailable } from "./openToReferralsReferrerService";
@@ -203,7 +203,7 @@ export type PrivateReferralRouteDeps = {
   prepareReferrerReviewEmailNotifications?: (requestId: number) => Promise<Array<{ referrerId: number; email: string; linkToken: string; companyDomain: string; roleTitle?: string }>>;
   claimReferralReviewDelivery?: (requestId:number,referrerId:number,channel:"email"|"slack",leaseOwner:string)=>Promise<{id:number}|undefined>;
   completeReferralReviewDelivery?: (id:number,leaseOwner:string,result:{status:"sent"|"failed"|"unknown"|"suppressed";providerMessageId?:string;error?:string})=>Promise<{recorded:boolean}>;
-  resolveReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<{ requestId: number; ask?: ReferrerReviewAskSummary }>;
+  resolveReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<{ requestId: number; ask?: ReferrerReviewAskSummary; rules?: ReferrerReviewRules }>;
   /** FIRSTVISIT-seeker-email-steps (packet §2.4): default reads the one shared switch from the environment. */
   emailStepsEnabled?: () => boolean;
   consumeReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<void>;
@@ -1828,8 +1828,10 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (await isRequestBlocked(identity.account.id, link.requestId)) return blockedThreadDeny(identity.account.id, link.requestId, res);
       // FIRSTVISIT-seeker-email-steps (§2.4): expose only the parsed allow-listed summary and only while on.
       const ask = emailStepsOn() && link.ask ? referrerReviewAskSummarySchema.safeParse(link.ask) : null;
+      // REFER-email-review-rules (D-893, D-517 (4)): the poster's rules and the seeker's answers, strict-parsed.
+      const rules = link.rules ? referrerReviewRulesSchema.safeParse(link.rules) : null;
       res.set("Cache-Control", "private, no-store");
-      res.json({ review: { ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], ...(ask?.success ? { ask: ask.data } : {}) } });
+      res.json({ review: { ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], ...(ask?.success ? { ask: ask.data } : {}), ...(rules?.success ? { rules: rules.data } : {}) } });
     } catch (error) {
       if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res);
       const message = error instanceof Error ? error.message : "This private review link is unavailable";

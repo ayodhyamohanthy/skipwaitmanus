@@ -890,9 +890,9 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   let inline = whole.length === 0 && split ? split : null;
   let searchText = inline ? inline.query : query;
   let effectiveLocation = inline ? typedPlace(query, inline.location) : location;
-  // D-843: "jobs at sofi", "careers at snyk" — a company name that is also a place alias is the company,
-  // not a place, when the query is a company-search word plus "at" plus a listed company. "jobs in
-  // phoenix" keeps the place reading.
+  // D-843/D-870: "jobs at sofi", "careers at snyk", "jobs for google", "work at google" — a company
+  // name that is also a place alias is the company, not a place, when the query starts with a
+  // company-search phrase and the rest names a listed company. "jobs in phoenix" keeps the place reading.
   if (split && matched.length === 0 && !queryHasJobTitleWords(query)) {
     const stripped = stripCompanySearchWord(query);
     if (stripped) {
@@ -1063,6 +1063,8 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       splitPlaceOnly = true;
       searchText = "";
       inline = null;
+      // D-897: a place-only split has no title words to search, so drop any splitQuery the phrase read.
+      splitQuery = undefined;
       if (only.remote) {
         remoteJobsLocation = only.place;
         effectiveLocation = undefined;
@@ -1071,7 +1073,8 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       }
     }
   }
-  // D-765: "stripe careers", "google jobs", "jobs at stripe", "stripe careers india" — when the whole
+  // D-765/D-870: "stripe careers", "google jobs", "jobs at stripe", "stripe job openings", "jobs for
+  // stripe", "work at stripe", "stripe careers india" — when the whole
   // query names no company and no job title, strip the company-search word and answer as that company
   // (its own open jobs first via companiesNamedBy). The whole-query match always wins, and a word that
   // is part of a company's own name is never stripped.

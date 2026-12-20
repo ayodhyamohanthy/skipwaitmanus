@@ -31281,7 +31281,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-company-work-phrases.md",
       "syncedTo": "D-870",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -31377,8 +31377,8 @@
       "tier": 2,
       "lane": "explore-company-jobs-more",
       "branch": "agent/queue/explore-company-jobs-more",
-      "status": "todo",
-      "syncedTo": "D-872",
+      "status": "done",
+      "syncedTo": "D-889",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -31616,6 +31616,125 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-892 CEO review (seeker journey, search; D-503, D-810, D-812, D-758, D-783, D-795, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main b0049627d, API 47fb0d200, web cb156940c): GET /api/jobs/results?q=fresher%20engineer answers 200 total 0 (q=fresher 0, q=fresher%20jobs 0 with splitQuery fresher, q=software%20engineer%20fresher 0); q=entry%20level%20engineer total 1 (q=entry%20level 15, location=India 0, q=entry-level%20engineer 1); q=junior%20engineer total 22 (location=India 0); q=mid%20level%20engineer total 0 with splitQuery level engineer and splitLocation mid (q=mid%20engineer 1 with splitLocation mid, q=mid-level%20engineer 17, q=midlevel%20engineer 0); q=engineer total 11,877 with level facets 2:4973, 3:84, 4:109, 5:3385; q=engineer&level=2 total 4,973 (location=India 160); q=engineer&level=4 total 109; empty-query catalog facet level 2 = 13,843 of 38,443; GET /api/search?q=fresher and q=fresher%20engineer answer kind job-title with 0 jobs and 0 companies, q=entry%20level%20engineer 1 job, q=junior%20engineer 20 jobs; live q=full%20time answers 13,277 with splitEmploymentType full_time (D-812 live). On main b0049627d: shared/jobsResults.ts:115,122 jobsResultsQuerySchema has the level filter (1-10) the SQL read already applies, :300 JOB_SEARCH_QUERY_WORDS, :503,533 the D-812 filler set and splitEmploymentTypeQuery, :615,629 jobsResultsResponseSchema carries splitEmploymentType; server/locationSearch.ts:247 CAREER_STAGE_WORDS (grad, mid) is applied in barePlaceQuery :272 and splitTrailingLocation :315 but missing from the splitLeadingLocation guard :339, so a leading mid is read as Merida alias MID and q=mid level engineer answers jobs in Merida; server/jobExplorerStore.ts:749-755 parse and splitValues, :947-955 the D-812 splitEmploymentTypeQuery when exact !== 1 and employmentType undefined; server/search.ts:595 runUniversalSearch, :1113-1120 the D-812 split beside the place split, :1203 titleSearch, :147 rankedSearchJobs, :210 rankedSearchPage, :314 UniversalSearchDeps, :1566 searchCatalogJobRows, :1579 searchCatalogJobPage, :1669 catalogJobQueryParts with eligibilityBase :1671; shared/search.ts:105,123,129 searchResponseSchema carries splitWorkMode and splitEmploymentType; client/src/pages/jobs/JobsResultsPage.tsx:86-89,126-136 reads the split fields and applies D-812 splitEmploymentType to the filter and URL once while the /jobs Level filter already exists (JobsResultsFilters.tsx:190,239); client/src/pages/explore/universalSearch.ts:99,172; client/src/pages/explore/UniversalSearchResults.tsx:100,115,136,154; client/src/pages/explore/SearchJobsPaged.tsx:38. No open row or PR covers career-stage phrases as the level filter (D-810 guards the trailing-place split of grad/mid only; D-812 maps employment-type phrases only). Fix per packet docs/plans/SEARCH-career-stage-level-query.md: add splitCareerStageQuery(query) in shared/jobsResults.ts beside splitEmploymentTypeQuery — whole-word fresher, freshers, entry level (entry-level, entrylevel) and junior map to level 2 (Entry / junior), mid level (mid-level, midlevel) maps to level 4 (Mid-level), the stage words are removed wherever they sit and the remaining title words returned (job-search fillers consumed like D-812 so a bare phrase leaves no title words), and bare entry (Data Entry), grad, graduate, mid alone, senior, intern, internship and jr stay as typed; add splitLevel: jobLevelSchema.optional() to jobsResultsResponseSchema and searchResponseSchema; in server/locationSearch.ts add CAREER_STAGE_WORDS to the splitLeadingLocation guard; in server/jobExplorerStore.ts apply the split early in results() after splitLeadingRemoteQuery and before any place split when exact !== 1 and query.level === undefined, setting q, level, splitQuery (only when words remain) and splitLevel while keeping split work mode/location/place and D-812 behavior, with an explicit level or exact=1 keeping the typed words and no split; in server/search.ts handle the split beside D-812 in runUniversalSearch (on the text after the place split, clearing splitQuery/inline when no words remain, keeping the place, as a titleSearch so zero-job stage queries never run company discovery or typo correction) and thread level as a trailing optional argument through rankedSearchJobs, rankedSearchPage, UniversalSearchDeps.searchJobs/searchJobsPage, searchCatalogJobRows, searchCatalogJobPage, readCatalogJobRows, readCatalogJobPage and catalogJobQueryParts, composing eq(catalogJobs.level, level) into eligibilityBase so every read, place filter and count is bounded to the level; client JobsResultsPage.tsx applies splitLevel as the Level filter with q: splitQuery ?? \"\" once, universalSearch.ts parses splitLevel, UniversalSearchResults.tsx adds level to the See all jobs link and the paged list, and SearchJobsPaged.tsx sends level on every page. Red-first tests in shared/jobsResults.test.ts, server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts, server/search.test.ts, client/src/pages/explore/universalSearch.test.tsx, client/src/pages/explore.test.tsx, client/src/pages/explore/SearchJobsPaged.test.tsx and client/src/pages/jobs/JobsResultsPage.test.tsx. No schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking-order or level-classifier change. Shares shared/jobsResults.ts, shared/search.ts, server/locationSearch.ts, server/jobExplorerStore.ts, server/search.ts, client/src/pages/jobs/JobsResultsPage.tsx, client/src/pages/explore/universalSearch.ts, client/src/pages/explore/UniversalSearchResults.tsx and client/src/pages/explore/SearchJobsPaged.tsx with the open search rows (D-856, D-857, D-870, D-876, D-877, D-886, D-888); whoever lands second merges current main and keeps both changes. Packet docs/plans/SEARCH-career-stage-level-query.md."
+    },
+    {
+      "id": "REFER-email-review-rules",
+      "title": "A rules request opened from the review email shows no rules or answers and offers no rule-named decline: carry the rules facts on the review-link payload and render PostRulesReview and PostRulesDeclineChoices on /email-review/:linkToken (D-517, D-886)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-email-review-rules.md",
+      "tier": 2,
+      "lane": "refer-email-review-rules",
+      "branch": "agent/queue/refer-email-review-rules",
+      "status": "todo",
+      "syncedTo": "D-893",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/referrerAskView.ts",
+        "server/referrerAskView.ts",
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
+        "client/src/pages/goal/email-review/GoalEmailReviewAction.rules.test.tsx",
+        "server/referrerReviewRules.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/REFER-email-review-rules.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-893 CEO review (D-515 stand-in, referrer journey focus; D-517, D-886, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API d3212d019, web 0d2c9b40e): GET https://skipwait.me/email-review/not-a-real-token answers 200 (signed-out page Use your company email. with Sign in with work email and Use a passkey); GET https://skipwait.me/api/referrer-review-links/not-a-real-token answers 401 Sign in with your verified company email to use this private review link; POST https://skipwait.me/api/referrer-review-links/not-a-real-token/decision with {decision:declined,declineReason:role_not_a_fit} answers the same 401. Code read 20 Dec 2026 (main 2dc4e3301): D-517 (4) says decline may name the rule not followed and the seeker sees it; a rules request goes to the poster alone (posterKeepsRequest, server/db.ts:3154,3216,3223) and the poster review email links to /email-review/:linkToken (server/referralReviewDispatch.ts:39); the queue detail pane and, since D-886, the conversation page show the poster rules beside the seeker answers and offer the rule-named decline choices (client/src/pages/MyCompanyInbox.tsx:572,611; client/src/pages/conversation/ReferrerConversation.tsx:243,312,358), but client/src/pages/goal/email-review/GoalEmailReviewAction.tsx:33-39 ReviewReadySchema reads review { ready, decisions, ask } with ask: referrerReviewAskSummarySchema.optional(); :357-378 renders Role, Company, Note and Files only; :227-245 decide posts { decision, ethicsConfirmed?, vouchBasis?, declineReason? } with no declineRuleIndex; :407-415 the three decline buttons call decide(declined, role_not_a_fit | cannot_support | timing); shared/referrerAskView.ts:61-66 referrerReviewAskSummarySchema is a strict object of roleTitle, companyDomain, note, lockedFileCount; server/referrerAskView.ts:117-125 buildReferrerReviewAskSummary builds only that summary; server/db.ts:3396-3418 resolveReferrerReviewEmailLink returns { requestId, ask } from that summary; server/privateReferralRoutes.ts:1820-1837 GET /api/referrer-review-links/:linkToken answers { review: { ready: true, decisions: [...], ask } }; server/privateReferralRoutes.ts:1839-1856 POST .../decision already accepts declineRuleIndex (line 1851); server/db.ts:3450-3485 oneClickReviewReferralRequest for a rules request calls declineRulesRequestTx with declineRuleIndex (line 3480) and writes the rule-named decline line; server/db.ts:2456-2465 readPostRulesFacts already reads the poster rules and the seeker answers; server/db.ts:3223-3228 a rules request notifies the poster and writes the poster review grant (writeReviewGrantTx, :3246). No open row or pull request covers the email-review page: REFER-conversation-rules (D-886, merged #4018) is the conversation page; the RULES rows are done; no open PR names /email-review or GoalEmailReviewAction (board and open PRs checked 20 Dec 2026). Fix per packet docs/plans/REFER-email-review-rules.md: add a strict referrerReviewRulesSchema (rules, ruleAnswers, rulesStillMatch) beside the existing strict ask summary in shared/referrerAskView.ts; have server/referrerAskView.ts / server/db.ts resolveReferrerReviewEmailLink return the rules facts from readPostRulesFacts for a rules request; include them in the GET /api/referrer-review-links/:linkToken payload; in client/src/pages/goal/email-review/GoalEmailReviewAction.tsx parse them on ReviewReadySchema, render PostRulesReview and PostRulesDeclineChoices, and send declineRuleIndex in the decision body (the POST route already accepts it); red-first tests for the page and the payload. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-email-review-rules.md."
+    },
+    {
+      "id": "AGENT-ACT-invite-link",
+      "title": "An agent acting for a seeker cannot create or revoke the one-time invite link for a waiting referral request: the invite-link routes are session-only and the agent API has no invite-link route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-invite-link.md",
+      "tier": 2,
+      "lane": "agent-act-invite-link",
+      "branch": "agent/queue/agent-act-invite-link",
+      "status": "todo",
+      "syncedTo": "D-895",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentInviteLink.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-invite-link.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-895 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API d3212d019, web 0d2c9b40e): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; POST /api/company-referrals/1/invite-link with {} and Origin https://skipwait.me answers 401 Sign in to create an invite link; POST /api/company-referrals/1/invite-link/revoke answers 401 Sign in to revoke an invite link; GET/POST /api/agent/v1/requests/1/invite-link and POST /api/agent/v1/requests/1/invite-link/revoke answer 404 Not found; GET /api/ask-invites/not-a-real-token answers 404 This link is not available; GET /requests answers 200. On main 6a385ce7c: wrangler.jsonc:102 BYOR_LINK_ENABLED true (BYOR-release, D-090/D-426); shared/askInvites.ts:16,23,29,34,43,64,80 (ASK_INVITE_STATUSES, ASK_INVITE_TTL_MS 7 days, ASK_INVITE_WEEKLY_CAP 5, ASK_INVITE_TOKEN_PATTERN, askInviteMineSchema, askInviteLandingSchema, ASK_INVITE_CLAIM_OUTCOMES); server/askInvites.ts:34-35 BYOR_LINK_FLAG/byorLinkEnabled, :157 createAskInvite(userId, requestId) (owner-only, waiting-only, one active or live-claimed link per ask, five per rolling seven days, 32-byte token stored as SHA-256, seven-day expiry), :192 revokeAskInvite(userId, requestId) (owner-only, idempotent), :212 listAskInvitesForRequests, :258 getAskInviteLanding, :310 claimAskInvite; server/askInviteRoutes.ts:70 POST /api/company-referrals/:id/invite-link (session-only deps.resolveIdentity at :77, 404 when byorLinkEnabled() false at :73, 201 { token, url, expiresAt }, 404/409 ask_not_waiting/409 link_active/429 weekly_link_cap with nextSlotAt), :94 POST /api/company-referrals/:id/invite-link/revoke (session-only :101, 200 { revoked }), :114 GET /api/ask-invites/:token (public landing), :137 POST /api/ask-invites/:token/claim (referrer claim); :45-58 askInviteFeatureGateMiddleware; wired at server/_core/index.ts:272,381; client/src/components/requests/AskInviteSheet.tsx:26 the create/copy/revoke sheet; client/src/components/requests/askInviteApi.ts:61,77 posts the two routes; client/src/pages/MyRequests.tsx:139 and client/src/pages/explore/SentInviteOffer.tsx:22 render it; server/seekerAgentRoutes.ts (66 /api/agent/v1/* routes) has the waiting request public share-link routes (:1676,1700,1724,1757, D-725) but no BYOR invite-link route; server/seekerAgentDeps.ts:237 createSeekerAgentSourceDeps does not carry the ask-invite store; shared/seekerAgents.ts:478 AGENT_ERROR has no invite-link scope message; client/public/llms.txt:51,66 lists the grant surface and never names the BYOR invite link; server/mcpServer.ts has no invite-link tool. Task: add POST /api/agent/v1/requests/:requestId/invite-link and POST /api/agent/v1/requests/:requestId/invite-link/revoke behind the existing agent switch, the BYOR switch and agentGuard, needing the existing send scope, on the same createAskInvite/revokeAskInvite store with grant.userId (owner-only, waiting-only, one active link, five per rolling seven days, seven-day expiry, idempotent revoke), returning the same { token, url, expiresAt } (201) and { revoked } (200) and the same typed errors (404, 409 ask_not_waiting, 409 link_active, 429 weekly_link_cap with nextSlotAt and Retry-After); add AGENT_ERROR.inviteLinkScope; wire the ask-invite deps through createSeekerAgentSourceDeps; audit each call with only the request id and link id, never the token or URL; list the routes and truthful rules in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentInviteLink.test.ts. No MCP tool, schema, migration, new scope, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change; the person routes, the public /r/:token landing and the referrer claim stay as they are. Shares server/seekerAgentRoutes.ts, server/seekerAgentDeps.ts, shared/seekerAgents.ts, client/public/llms.txt and scripts/llmsTxt.test.ts with the open agent rows; whoever lands second merges current main and keeps both changes. Packet docs/plans/AGENT-ACT-invite-link.md."
+    },
+    {
+      "id": "SEARCH-place-alias-group-split",
+      "title": "\"engineer in bay area\" answers 0 and \"bay area hybrid jobs\" answers 503 while the Location filter has 1,790 and 247: read shared place alias groups (\"bay area\" → San Francisco) in the trailing/leading splitter and isKnownPlaceName",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-place-alias-group-split.md",
+      "tier": 2,
+      "lane": "search-place-alias-group-split",
+      "branch": "agent/queue/search-place-alias-group-split",
+      "status": "todo",
+      "syncedTo": "D-897",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-place-alias-group-split.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-897 CEO review (seeker journey, search; D-503, D-862, D-857, D-833, D-850, D-815, D-795, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 2dc4e3301, API d3212d019, web 0d2c9b40e): GET /api/jobs/results?q=engineer%20in%20bay%20area answers total 0 with splitQuery engineer in bay, splitLocation area while ?q=engineer&location=bay%20area answers 1790; ?q=jobs%20in%20bay%20area 1 vs ?location=bay%20area 4662; ?q=bay%20area%20jobs 1 vs 4662; ?q=bay%20area%20engineer 0 vs 1790; ?q=engineer%20bay%20area 0 vs 1790; ?q=engineer%20in%20the%20bay%20area 0 vs 1790; ?q=bay%20area%20hybrid%20jobs and ?q=bay%20area%20onsite%20jobs answer HTTP 503 while ?location=bay%20area&workMode=hybrid 247 and ?location=bay%20area&workMode=onsite 4139; ?q=bay%20area%20remote%20jobs 2 vs ?location=bay%20area&workMode=remote 276; ?q=bay%20area%20remote%20engineer 0 and ?q=engineer%20in%20bay%20area%20remote 1 vs ?q=engineer&location=bay%20area&workMode=remote 109; /api/search?q=engineer%20in%20bay%20area&locationDetails=1&offset=0 answers 0 with locationResult area/engineer in bay, ?q=bay%20area%20jobs company-name 125 (locationTotal 91, location area), ?q=bay%20area%20engineer 4 (location bay), ?q=bay%20area%20hybrid%20jobs 2312 with no locationResult; ?q=bay%20area alone answers 4662 with splitPlaceOnly true, splitLocation bay area (D-862). Code on main 2dc4e3301: server/locationSearch.ts:39-46 isKnownPlaceName checks only isCountryAlias and an exact gazetteer match (never locationTerms(folded).length > 1), so isKnownPlaceName(bay area) is false while isKnownPlaceName(san francisco) is true; :284-326 splitTrailingLocation found at :317-319 and :329-350 splitLeadingLocation found at :346 never read the shared alias groups (shared/jobLocation.ts:31-52, ALIAS_GROUPS at :31, [san francisco, sf, bay area] at :38), so bay area is not found and the loops fall to area (an alias of Mundelein) or bay; for bay area hybrid jobs the D-857 placeFirstWorkModeQuery (shared/jobsResults.ts:334-343) is rejected by the false isKnownPlaceName, the D-862 barePlaceQuery (server/locationSearch.ts:266-282) then sets splitPlaceOnly true in applyPlaceOnly (server/jobExplorerStore.ts:870-902) while splitValues still carries splitQuery bay area and splitWorkMode hybrid, and shared/jobsResults.ts:663-665 rejects splitPlaceOnly === true && splitQuery !== undefined, so jobsResultsResponseSchema.parse throws and server/jobExplorerRoutes.ts:66-72 answers 503. Fix per packet docs/plans/SEARCH-place-alias-group-split.md: in server/locationSearch.ts add locationTerms(folded).length > 1 to isKnownPlaceName, splitTrailingLocation found and splitLeadingLocation found; in server/jobExplorerStore.ts and server/search.ts drop splitQuery when the place-only path applies; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts; keep every existing split and fixture unchanged. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Shares server/locationSearch.ts, server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts with the open search rows; whoever lands second merges current main and keeps both changes. Packet docs/plans/SEARCH-place-alias-group-split.md."
+    },
+    {
+      "id": "ENTRY-circles",
+      "title": "Trusted Referral Circles is live but a signed-in seeker with no circles yet cannot reach /circles: the only link is inside CircleCoverage on a company page, which renders nothing without existing coverage, and the account menu, shell nav, settings, requests and emails have no entry (D-481, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ENTRY-circles.md",
+      "tier": 2,
+      "lane": "entry-circles",
+      "branch": "agent/queue/entry-circles",
+      "status": "todo",
+      "syncedTo": "D-898",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/AccountMenu.tsx",
+        "client/src/components/accountMenu.test.tsx",
+        "client/src/components/shellParts.goal.test.tsx",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.empty.test.tsx",
+        "design/goal-ui/captures/entry-circles/**",
+        "docs/plans/ENTRY-circles.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-898 CEO review (D-481 focus, D-153, D-476, D-565, D-553, D-891, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 192dc25eb, API 29163acb2, web 194643ed1): GET https://skipwait.me/circles answers 200 (title Circles · skipwait.me, h1 Get referred by people you already know in your circle.). Route client/src/App.tsx:301,304; page client/src/pages/goal/circles/GoalCircles.tsx; grep -rn /circles client/src returns only App.tsx, GoalCircles.tsx, CircleCoverage.tsx and tests; client/src/components/warm-first/CircleCoverage.tsx:65 returns null when coverage.length === 0 and :86 is the only Open Circles link, so it renders only for a signed-in person who already has a circle with coverage at that company; client/src/components/AccountMenu.tsx:206-218 lists Notifications, Direct messages, My requests, Referral proofs, Verified work history, Groups, Skippy, Internal openings, Employer dashboard, Share skipwait.me, Settings, Language, Referrer items, Give Feedback and Sign out — no Circles; client/src/components/goal/GoalShell.tsx:237-286 nav lists Find, Wall, Ask, Refer, Asks, Queue, Inbox, Radar, Warm paths and Agents — no Circles; client/src/pages/goal/settings/ sections have no Circles link; grep -rn /circles server shared --include=*.ts returns only the API routes and agent routes; AGENTS.md records no navigation entry links /circles yet. Fix per packet docs/plans/ENTRY-circles.md: add a Circles item -> /circles to client/src/components/AccountMenu.tsx for every signed-in person beside Referral proofs and Verified work history, gated on REFERRAL_CIRCLES_ENABLED; add a quiet Circles link to the MyRequests.tsx empty state; pin them red-first in accountMenu.test.tsx, shellParts.goal.test.tsx and myRequests.empty.test.tsx; capture 1280/390 in design/goal-ui/captures/entry-circles/. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change; the page, routes and stores stay unchanged. Packet docs/plans/ENTRY-circles.md."
+    },
+    {
+      "id": "REFER-phone-referrer-home-link",
+      "title": "On a phone a verified referrer has no navigation link to /referrer-home: add a Referrer home item to the account menu under the verified-referrer gate (D-477, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-phone-referrer-home-link.md",
+      "tier": 2,
+      "lane": "refer-phone-referrer-home-link",
+      "branch": "agent/queue/refer-phone-referrer-home-link",
+      "status": "todo",
+      "syncedTo": "D-894",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/AccountMenu.tsx",
+        "client/src/components/accountMenu.test.tsx",
+        "docs/plans/REFER-phone-referrer-home-link.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-894 CEO review (D-515 stand-in, referrer journey focus; D-477, D-435, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 194643ed1): /referrer-home is the verified referrer desk home (waiting list, thank-you notes, colleague invite, referral link, DM kit, impact card, pause/resume, open candidates, candidate search; client/src/pages/goal/referrer-home/GoalReferrerHome.tsx). On desktop the 240px sidebar renders a Refer item to /referrer-home (client/src/components/goal/nav.ts:23 GOAL_SIDEBAR_EXTRAS.refer.verifiedHref, GoalShell.tsx:249-256). On a phone there is no counterpart: goalNavFor(verifiedReferrer) returns only find, wall, asks, queue and inbox (nav.ts:29-33); the phone bottom bar maps those items plus GoalMoreMenu (GoalShell.tsx:343-359); GoalMoreMenu lists only Help & safety, Terms, Privacy and Support (GoalMoreMenu.tsx:15-20); AccountMenu ReferrerMenuItems lists only My Company Inbox (/inbox), My impact (/referrer/impact) and Share a referral drive (/drives/new) (AccountMenu.tsx:81-93); on referrer surfaces (/queue, /inbox, /referrer, /verify, /post-opportunity) the account menu role switch is Go to asking -> /explore (SignedInAs.tsx:96-101); SignedInWelcome is one-time per sign-in; the queue header (MyCompanyInbox.tsx:341-345) and impact GoalWorkspaceNav (GoalReferrerImpact.tsx:47) do not link /referrer-home. A phone referrer on /queue or /inbox reaches /referrer-home only by a two-step detour through /explore or typing the URL. Fix per packet docs/plans/REFER-phone-referrer-home-link.md: add a MenuItem labelled Referrer home -> /referrer-home inside ReferrerMenuItems in client/src/components/AccountMenu.tsx under the existing verified/code_required gate, beside My Company Inbox, My impact and Share a referral drive, using an already imported icon; keep the phone bottom bar five tabs plus More and every other menu item unchanged; red-first tests in client/src/components/accountMenu.test.tsx (verified referrer sees it and lands on /referrer-home; unverified and failed-check accounts do not). No server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-phone-referrer-home-link.md."
     }
   ]
 }

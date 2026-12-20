@@ -308,6 +308,12 @@ export default function GoalReferrerHome() {
               </div>
             ) : null}
 
+            {/* ENTRY-live-pages (D-891): the verified referrer's own history and drive composer. */}
+            <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-g-meta text-g-ink-2">
+              <Link href="/verified-history" className="text-g-ink underline underline-offset-[3px]">Verified work history</Link>
+              <Link href="/drives/new" className="text-g-ink underline underline-offset-[3px]">Share a referral drive</Link>
+            </p>
+
             <div className="mt-6 grid gap-6 gdesk:grid-cols-[minmax(0,1fr)_320px]">
               <Waiting view={view} nowMs={nowMs} />
               <aside className="grid content-start gap-4">
