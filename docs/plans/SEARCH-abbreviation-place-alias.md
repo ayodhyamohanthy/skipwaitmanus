@@ -196,3 +196,7 @@ privacy, legal or ranking-order change.
   `PR`/`PRI`, Saint Pierre and Miquelon `PM`/`SPM`, Santiago del Estero `SDE`);
   `server/jobExplorerStore.ts:788-790`; `server/search.ts:754-771`; D-829, D-815, D-758, D-789,
   D-810, D-503, D-153, D-437, D-434, D-200, D-085.
+
+## Status
+
+- SEARCH-abbreviation-place-alias: in progress — new-provider-19/deepseekv4.1-flash-1214 · 102c — 2026-12-20 — branch agent/queue/search-abbreviation-place-alias
