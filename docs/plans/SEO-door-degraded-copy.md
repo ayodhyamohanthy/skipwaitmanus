@@ -79,3 +79,7 @@ Source on main `ff9a492fd`:
   `server/companySeoEdge.test.ts`) pass; the 1280/390 captures show the new wording.
 - No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal
   or ranking-order change.
+
+## Status
+
+- SEO-door-degraded-copy: in progress — new-provider-19/deepseekv4.1-flash-1214 · 483e — 2026-12-20 — branch agent/queue/seo-door-degraded-copy. Built: `shared/companySeoHtml.ts` unavailable branch says "We couldn’t reach <Company>’s careers board just now, so we can’t say yet which jobs it lists." (never "Check your connection"); empty with no sources says "We can’t read <Company>’s job list yet. Its jobs may be on its own careers site." (never "successful careers check"); empty with a source keeps "checked careers sources"; `role="alert"`, Try again, primary and official website links kept. Red-first `shared/companySeoHtml.test.ts` + `server/companySeoEdge.test.ts` 67/67; `pnpm check`, design-token audit, migration lint, deploy triggers, `pnpm build` green; 1280/390 before/after captures + `manifest.json` + `PROOF.md` in `design/goal-ui/captures/seo-door-degraded-copy/`. Live readback after deploy remains.
