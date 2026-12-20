@@ -98,4 +98,4 @@ No other files are in this row. Shares `shared/jobsResults.ts`, `shared/search.t
 
 ## Status
 
-- SEARCH-jobs-in-place-query: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 099c — 2026-12-20 — branch agent/queue/search-jobs-in-place-query.
+- SEARCH-jobs-in-place-query: done — 9bd2853d0 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 099c — 2026-12-20 — branch agent/queue/search-jobs-in-place-query — place-only job queries ("jobs in Bengaluru", "Bengaluru jobs", "openings in Bengaluru", "jobs in remote") answer that place's jobs through `/api/jobs/results`, `/api/search` and the `/jobs` and search page UI with `splitPlaceOnly`; red-first pins in six test files pass (726 affected tests), typecheck/build/quick gates green; live readback pending after deploy.
