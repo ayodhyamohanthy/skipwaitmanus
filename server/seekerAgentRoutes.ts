@@ -65,6 +65,9 @@ import {
   agentBlockCreateResultSchema,
   agentBlockListSchema,
   agentBlockRemoveResultSchema,
+  agentTalentHideListSchema,
+  agentTalentHideAddResultSchema,
+  agentTalentHideRemoveResultSchema,
   agentProgressResultSchema,
   agentWithdrawResultSchema,
   agentConversationViewSchema,
@@ -443,6 +446,18 @@ export type SeekerAgentRouteDeps = {
     block: (blockerUserId: number, blockedUserId: number, reason: string | null) => Promise<BlockResult>;
     unblock: (blockerUserId: number, blockId: number) => Promise<{ unblocked: true }>;
     findCounterpart: (userId: number, referralRequestId: number) => Promise<{ counterpartUserId: number }>;
+  };
+  /**
+   * D-443 (2), D-930 (AGENT-ACT-talent-hides): the person's own hidden companies for anonymous
+   * employer talent discovery (`listSeekerTalentHides`, `addSeekerTalentHide`,
+   * `removeSeekerTalentHide` in server/db.ts), always on the grant owner's user id. Directory
+   * resolution, duplicate no-op, employer revocation and ownership stay single-sourced.
+   * Optional so an older caller answers 503 until wired.
+   */
+  talentHides?: {
+    list: (userId: number) => Promise<Array<{ id: number; companyId: number | null; companyName: string; companyDomain: string | null; createdAt: Date }>>;
+    add: (userId: number, input: { companyId?: number | null; companyName?: string | null; companyDomain?: string | null }) => Promise<{ id: number; companyId: number | null; companyName: string; companyDomain: string | null; created: boolean }>;
+    remove: (userId: number, hideId: number) => Promise<{ removed: boolean }>;
   };
   /** SKIPPY-6: one in-app notice, plus at most one email a day with a direct link (D-060). */
   notifySendRequest: (input: { userId: number; agentName: string; approvalId: number; companyName: string; cost: number; origin: string }) => Promise<void>;
@@ -2383,6 +2398,137 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.block_remove", outcome: refusal.status < 500 ? "denied" : "failure", detail: `block ${blockId}` });
       if (refusal.status === 503) return blockUnavailable(res);
       return noStore(res).status(refusal.status).json({ error: refusal.message });
+    }
+  });
+
+  // ---- AGENT-ACT-talent-hides (D-443 (2), D-930): the person's own hidden companies ----
+  // Same hide store the person's /api/talent/hides routes call: directory resolution, duplicate
+  // no-op, ownership delete and the immediate employer unlock/reference revocation stay
+  // single-sourced. The audit detail names only the hide id and the created/removed flag, never
+  // the hidden company's name or domain. Any live grant may list; adding or removing needs `send`.
+  const talentHidesLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const TALENT_HIDE_MESSAGES = {
+    list: "We could not load your hidden companies. Try again in a moment.",
+    add: "We could not add this company. Try again in a moment.",
+    remove: "We could not remove this company. Try again in a moment.",
+  };
+  const talentHideInputSchema = z.object({
+    companyId: z.number().int().positive().optional(),
+    companyName: z.string().trim().min(1).max(160).optional(),
+    companyDomain: z.string().trim().min(3).max(255).optional(),
+  }).strict();
+  const talentHideIdOf = (req: Request): number | undefined => {
+    const raw = req.params.hideId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+
+  /**
+   * D-443 (2), D-930: the grant owner's own hidden companies, newest first, through the person's
+   * own list. Any live grant may read it; the response carries only the hide's own fields.
+   */
+  app.get("/api/agent/v1/talent-hides", talentHidesLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.talent_hides_list");
+    if (!grant) return;
+    if (!deps.talentHides) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hides_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: TALENT_HIDE_MESSAGES.list });
+    }
+    try {
+      const rows = await deps.talentHides.list(grant.userId);
+      const view = agentTalentHideListSchema.parse({
+        hides: rows.map(row => ({
+          id: row.id,
+          companyId: row.companyId,
+          companyName: row.companyName,
+          companyDomain: row.companyDomain,
+          createdAt: isoOf(row.createdAt) ?? "",
+        })),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hides_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hides_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: TALENT_HIDE_MESSAGES.list });
+    }
+  });
+
+  /**
+   * D-443 (2), D-930: adds one hidden company through the person's own store, so directory
+   * resolution, duplicate no-op and employer unlock/reference revocation stay single-sourced.
+   * Needs the `send` scope; answers 201 with `created: true` for a new hide and 200 with
+   * `created: false` for a duplicate. Never returns `revokedEmployers`.
+   */
+  app.post("/api/agent/v1/talent-hides", talentHidesLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.talent_hide_added");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_added", outcome: "denied", detail: AGENT_ERROR.talentHidesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.talentHidesScope });
+    }
+    const parsed = talentHideInputSchema.safeParse(req.body ?? {});
+    if (!parsed.success || (parsed.data.companyId === undefined && !parsed.data.companyName && !parsed.data.companyDomain)) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_added", outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: "Choose a company to hide from" });
+    }
+    if (!deps.talentHides) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_added", outcome: "failure" });
+      return noStore(res).status(503).json({ error: TALENT_HIDE_MESSAGES.add });
+    }
+    try {
+      const result = await deps.talentHides.add(grant.userId, parsed.data);
+      const created = result.created === true;
+      const view = agentTalentHideAddResultSchema.parse({
+        hide: { id: result.id, companyId: result.companyId, companyName: result.companyName, companyDomain: result.companyDomain, created },
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_added", outcome: "success", detail: `hide ${view.hide.id} created ${created}` });
+      return noStore(res).status(created ? 201 : 200).json(view);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      const denied = message === "This company could not be found" || message === "Choose a company to hide from";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_added", outcome: denied ? "denied" : "failure" });
+      if (message === "This company could not be found") return noStore(res).status(404).json({ error: message });
+      if (message === "Choose a company to hide from") return noStore(res).status(400).json({ error: message });
+      return noStore(res).status(503).json({ error: TALENT_HIDE_MESSAGES.add });
+    }
+  });
+
+  /**
+   * D-443 (2), D-930: removes a hidden company owned by the grant owner through the person's own
+   * ownership delete. Needs the `send` scope; another person's or unknown hide answers 404.
+   */
+  app.delete("/api/agent/v1/talent-hides/:hideId", talentHidesLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.talent_hide_removed");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_removed", outcome: "denied", detail: AGENT_ERROR.talentHidesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.talentHidesScope });
+    }
+    const hideId = talentHideIdOf(req);
+    if (hideId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_removed", outcome: "denied", detail: "invalid hide id" });
+      return noStore(res).status(400).json({ error: "Invalid company reference" });
+    }
+    if (!deps.talentHides) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_removed", outcome: "failure", detail: `hide ${hideId}` });
+      return noStore(res).status(503).json({ error: TALENT_HIDE_MESSAGES.remove });
+    }
+    try {
+      const result = await deps.talentHides.remove(grant.userId, hideId);
+      if (!result.removed) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_removed", outcome: "denied", detail: `hide ${hideId}` });
+        return noStore(res).status(404).json({ error: "That hidden company could not be found" });
+      }
+      const view = agentTalentHideRemoveResultSchema.parse({ removed: true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_removed", outcome: "success", detail: `hide ${hideId} removed true` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.talent_hide_removed", outcome: "failure", detail: `hide ${hideId}` });
+      return noStore(res).status(503).json({ error: TALENT_HIDE_MESSAGES.remove });
     }
   });
 
