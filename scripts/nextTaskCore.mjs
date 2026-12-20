@@ -710,6 +710,17 @@ export function ciStateFromRuns(runs) {
 }
 
 /**
+ * PICKER-main-ci-backlog: a queued GitHub Actions backlog can push the last completed main run past
+ * the first page (measured 20 Dec 2026: 11 queued main CI runs, oldest 47 min), so the newest page
+ * alone holds no completed run and ciStateFromRuns reads main's CI as unknown, stopping every
+ * session. A run list is complete enough for ciStateFromRuns once it holds a completed run that is
+ * not cancelled or skipped.
+ */
+export function ciRunsHaveCompleted(runs) {
+  return Array.isArray(runs) && runs.some(r => r?.status === "completed" && r?.conclusion !== "cancelled" && r?.conclusion !== "skipped");
+}
+
+/**
  * PICKER-land-exact-head (D-293): LAND requires green CI on the exact tip.
  * Fails closed: green on an older sha, unknown with an open pull request, or a missing tipSha
  * becomes "no-tip-ci". Red, running, running-after-red and error are returned unchanged.
