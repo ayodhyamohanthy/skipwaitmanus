@@ -18,7 +18,7 @@ import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
 import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
-import { isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { canonicalJobApplyUrl, isForbiddenJobLinkHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
@@ -523,6 +523,33 @@ function typedPlace(query: string, folded: string): string {
 }
 
 /**
+ * D-868: whether a place split that names a listed company should read as the company instead. The "at"
+ * connector ("engineer at sofi") always prefers the company; a role word beside the company or the "in"
+ * form ("sofi engineer", "engineer in sofi") prefers it only when the split location is a gazetteer alias,
+ * not the place's own name, so "engineer in phoenix" stays the city.
+ */
+async function companyPlaceAliasWins(query: string, split: { query: string; location: string }, companies: readonly { name: string }[]): Promise<boolean> {
+  if (!queryHasJobTitleWords(query)) return false;
+  const location = normalizeCompanyName(split.location);
+  if (!location) return false;
+  const atConnector = stripRoleAtConnector(query) !== query;
+  if (!atConnector && !(await isPlaceAliasOnly(split.location))) return false;
+  return companies.some(company => normalizeCompanyName(company.name) === location);
+}
+
+/** D-868: "engineer in sofi" -> "engineer sofi" when the place split names a listed company; other queries unchanged. */
+function companyPlaceQuery(query: string, split: { query: string; location: string }): string {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  const locationTokens = split.location.split(" ");
+  if (tokens.length <= locationTokens.length) return query;
+  const tail = tokens.slice(tokens.length - locationTokens.length);
+  if (foldLocation(tail.join(" ")) !== split.location) return query;
+  const before = tokens.slice(0, tokens.length - locationTokens.length);
+  if (before.length < 2 || before[before.length - 1]?.toLowerCase() !== "in") return query;
+  return [...before.slice(0, -1), ...tail].join(" ");
+}
+
+/**
  * D-813: the words before a trailing place when the query is a leading "remote" phrase. "remote in india"
  * and "remote jobs in india" have no title words; "remote engineer in india" keeps "engineer" as the title
  * search. D-830: "remote work in india", "remote work jobs in india" and "work remote in india" are the
@@ -556,7 +583,8 @@ function remoteInPlaceQuery(splitQuery: string): { query: string } | null {
  * company-name typo correction and no job-search word strip (D-783).
  */
 export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string, location?: string, locationDetails = false, correctTypos = false, locationDefault = false, offset?: number, exact = false): Promise<SearchResponse> {
-  const query = rawQuery.trim();
+  const typedQuery = rawQuery.trim();
+  let query = typedQuery;
   const shape = classifySearchInput(query);
   const snapshot = await deps.loadDirectory();
   let catalogState: SearchResponse["catalogState"] = deps.catalogEnabled() ? "ok" : "unavailable";
@@ -813,6 +841,12 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         reportSearchFailure("location_split");
       }
     }
+  }
+  // D-868: "sofi engineer", "engineer at sofi", "engineer in sofi" — a company name that is also a place
+  // alias is the company, not a place, when a role word sits beside it. "engineer in phoenix" stays the city.
+  if (split && await companyPlaceAliasWins(query, split, snapshot.companies)) {
+    query = companyPlaceQuery(query, split);
+    split = null;
   }
   let matched = whole.length > 0 || !split ? whole : matchedFor(split.query);
   let inline = whole.length === 0 && split ? split : null;
@@ -1183,7 +1217,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const updatedAt = (offsetRequested ? pageUpdatedAt : undefined) ?? latestUpdatedAt(rankedJobs);
   return searchResponseSchema.parse({
     kind,
-    query,
+    query: typedQuery,
     companies,
     discovered,
     ...(COMPANY_DISCOVERY_ENABLED && !titleSearch && normalize(searchText).length >= COMPANY_DISCOVERY_MIN_QUERY ? { discoveryState: outcome.state } : {}),

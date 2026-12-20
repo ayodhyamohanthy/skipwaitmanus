@@ -26,6 +26,7 @@ import { countConfirmedVouch, readConfirmedAcceptance } from "@/lib/vouchAccepta
 import { VOUCH_QUESTION, vouchBasisSchema, vouchLabel, type VouchBasis } from "@shared/referralVouch";
 import { referrerReviewAskSummarySchema, type ReferrerReviewAskSummary } from "@shared/referrerAskView";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 
 export const GOAL_PAGE = { goalLine: "Decide on this referral." };
 
@@ -136,6 +137,9 @@ export default function GoalEmailReviewAction() {
   const [, params] = useRoute("/email-review/:linkToken");
   const [, go] = useLocation();
   const { isSignedIn, isLoaded, getToken } = useAuth();
+  // D-817/D-838: on a device whose last confirmed sign-in was a referrer passkey, the passkey leads and
+  // the work-email link stays as the outline fallback.
+  const passkeyLeads = useReferrerPasskeyLead(isLoaded === true && !isSignedIn);
   const getTokenRef = useRef(getToken);
   const [state, setState] = useState<State>("loading");
   const [error, setError] = useState("");
@@ -287,10 +291,11 @@ export default function GoalEmailReviewAction() {
         <p className="mt-5 font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">PRIVATE REVIEW</p>
         <h1 className="mt-3 text-g-display">Use your company email.</h1>
         <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Sign in with the verified work email that received this notification.</p>
-        <div className="mt-6">
-          <GoalButton variant="primary" asChild className="w-full">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild>
             <a href={referrerSignInHref(returnTo)}>Sign in with work email</a>
           </GoalButton>
+          <ReferrerPasskeySignInLink returnTo={returnTo} />
         </div>
       </GoalFrame>
     );
