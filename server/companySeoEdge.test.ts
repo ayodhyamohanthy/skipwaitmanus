@@ -370,6 +370,8 @@ describe("directory company door with the feature on", () => {
     expect(dom.querySelector("h1")?.textContent).toBe("How to get a referral at Cedarworks");
     expect(dom.querySelector('[data-company-seo-primary]')?.getAttribute("href")).toBe("/explore?q=cedarworks.com");
     expect(dom.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://skipwait.me/companies/cedarworks.com");
+    expect(dom.body.textContent).toContain("We can’t read Cedarworks’ job list yet. Its jobs may be on its own careers site.");
+    expect(dom.body.textContent).not.toContain("successful careers check");
     expect(empty.containerFetch.mock.calls[0][0].url).toBe("https://skipwait.me/api/company-seo/worldwide/cedarworks.com");
 
     const unavailableDeps = makeDeps({ containerFetch: vi.fn(async () => jsonResponse(unavailable(), 503)) });
@@ -379,7 +381,8 @@ describe("directory company door with the feature on", () => {
     expect(unavailableResponse.headers.get("retry-after")).toBe("60");
     const unavailableDom = parse(await unavailableResponse.text());
     expect(unavailableDom.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
-    expect(unavailableDom.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load jobs");
+    expect(unavailableDom.querySelector('[role="alert"]')?.textContent).toContain("We couldn’t reach Cedarworks’s careers board just now, so we can’t say yet which jobs it lists.");
+    expect(unavailableDom.body.textContent).not.toContain("Check your connection");
     expect(unavailableDom.querySelector('[role="alert"] a')?.getAttribute("href")).toBe("/explore/cedarworks");
     expect(unavailableDom.querySelector("h1")?.textContent).toBe("How to get a referral at Cedarworks");
   });
@@ -460,7 +463,8 @@ describe("directory company door with the feature on", () => {
     expect(response.headers.get("retry-after")).toBe("60");
     const dom = parse(await response.text());
     expect(dom.querySelector('[data-company-seo-state="unavailable"]')).not.toBeNull();
-    expect(dom.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load jobs");
+    expect(dom.querySelector('[role="alert"]')?.textContent).toContain("We couldn’t reach Cedarworks’s careers board just now, so we can’t say yet which jobs it lists.");
+    expect(dom.body.textContent).not.toContain("Check your connection");
   });
 
   it("passes a D-536 opening-only company page through to Pages instead of rendering a 404", async () => {

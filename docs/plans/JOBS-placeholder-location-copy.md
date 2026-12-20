@@ -5,7 +5,7 @@
 | Task / tier | `JOBS-placeholder-location-copy` / Tier 2 |
 | Lane / branch | `jobs-placeholder-location-copy` / `agent/queue/jobs-placeholder-location-copy` |
 | Packet | `docs/plans/JOBS-placeholder-location-copy.md` |
-| Checked | main `87ba4ed5e` (live API `4834fab27`, web `e2f7ca72c`, read 2026-12-20), D-838 |
+| Checked | main `87ba4ed5e` (live API `4834fab27`, web `e2f7ca72c`, read 2026-12-20), D-842 |
 | Depends on | none |
 
 ## Why
@@ -115,4 +115,4 @@ legal or ranking-order change.
 
 ## Status
 
-- JOBS-placeholder-location-copy: todo — registered by CEO review (D-838), 2026-12-20.
+- JOBS-placeholder-location-copy: todo — registered by CEO review (D-842), 2026-12-20.
