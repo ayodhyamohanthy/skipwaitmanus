@@ -23,6 +23,8 @@ import { bandedAskQuoteSchema } from "../shared/acceptedAskCost";
 import { createOpenReferralInterestStore, OpenReferralInterestError, type OpenReferralInterestDatabase } from "./openToReferralsInterest";
 import { createReferralCircleStore, type ReferralCircleStore } from "./referralCirclesStore";
 import { REFERRAL_CIRCLES_ENABLED } from "../shared/referralCircles";
+import { createAtsEmployerSubmitService, type AtsActor, type AtsEmployerSubmitService } from "./atsEmployerSubmit";
+import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
 import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
 import { planCatalogResponse, sellableItemPrices } from "../shared/billingCatalog";
 import { priceAvailability } from "./billingAvailability";
@@ -223,7 +225,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles"> {  const requireRequestShareStore = async () => {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent"> {  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -249,6 +251,12 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
     }
     return circleStore;
   };
+  let atsService: AtsEmployerSubmitService | undefined;
+  const requireAtsService = (): AtsEmployerSubmitService => {
+    if (!atsService) atsService = createAtsEmployerSubmitService();
+    return atsService;
+  };
+  const atsActor = (userId: number): AtsActor => ({ userId, role: "user" });
   return {
     listCompanies: async (): Promise<PublicCompany[]> => (await listCompanyDirectory()).companies,
     prices: async (req: Request, region: "IN" | "INTL"): Promise<PlanCatalogResponse> => {
@@ -419,6 +427,19 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       join: async (userId, input) => (await requireCircleStore()).join({ userId, input, now: new Date() }),
       revokeInvite: async (userId, input) => (await requireCircleStore()).revokeInvite({ userId, input, now: new Date() }),
       leave: async (userId, input) => (await requireCircleStore()).leave({ userId, input, now: new Date() }),
+    },
+    /**
+     * D-443 (2), D-863 (AGENT-ACT-ats-consent): the person's own ATS submission
+     * consent through the same ATS employer submit service the person's
+     * /api/company-referrals/:requestId/ats-consent routes call, always on the
+     * grant owner's user id; owner scope, field availability, digest idempotency
+     * and the consent state machine stay single-sourced in the service.
+     */
+    atsConsent: {
+      enabled: () => ATS_EMPLOYER_SUBMIT_ENABLED,
+      get: async (userId, requestId) => requireAtsService().getSeekerConsent(atsActor(userId), requestId),
+      approve: async (userId, requestId, input) => requireAtsService().approveSeekerConsent(atsActor(userId), requestId, input),
+      withdraw: async (userId, requestId) => requireAtsService().withdrawSeekerConsent(atsActor(userId), requestId),
     },
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a

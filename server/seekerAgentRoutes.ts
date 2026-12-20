@@ -77,7 +77,10 @@ import {
   agentResumeUploadResponseSchema,
   type AgentResume,
   type AgentResumeUploadResponse,
+  agentAtsConsentViewSchema,
 } from "../shared/seekerAgents";
+import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
+import { AtsSubmitError, atsConsentInputSchema, type AtsSeekerConsentView } from "./atsEmployerSubmit";
 import { DocumentValidationError } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
@@ -405,6 +408,20 @@ export type SeekerAgentRouteDeps = {
     join: (userId: number, input: unknown) => Promise<ReferralCircleJoinResult>;
     revokeInvite: (userId: number, input: unknown) => Promise<ReferralCircleRevokeResult>;
     leave: (userId: number, input: unknown) => Promise<ReferralCircleLeaveResult>;
+  };
+  /**
+   * D-443 (2), D-863 (AGENT-ACT-ats-consent): the person's own ATS submission
+   * consent through the same ATS employer submit service the person's
+   * /api/company-referrals/:requestId/ats-consent routes call, always on the grant
+   * owner's user id; owner scope, field availability, digest idempotency and the
+   * consent state machine stay single-sourced. Optional so an older caller answers
+   * 503 until wired; `enabled` defaults to ATS_EMPLOYER_SUBMIT_ENABLED.
+   */
+  atsConsent?: {
+    enabled?: () => boolean;
+    get: (userId: number, requestId: number) => Promise<AtsSeekerConsentView>;
+    approve: (userId: number, requestId: number, input: { approvedFields: string[] }) => Promise<AtsSeekerConsentView>;
+    withdraw: (userId: number, requestId: number) => Promise<AtsSeekerConsentView>;
   };
   now?: () => number;
 };
@@ -2598,6 +2615,109 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "failure", detail: `circle ${circleId}` });
       return circleUnavailable(res);
+    }
+  });
+
+  // ---- D-443 (2), D-863 (AGENT-ACT-ats-consent): the seeker's own ATS submission consent ----
+  // The same ATS employer submit service the person's /api/company-referrals/:requestId/ats-consent
+  // routes call, always on the grant owner's user id. Any live grant may read the consent view;
+  // allowing the exact fields or withdrawing needs the existing `send` scope. Off (either switch)
+  // answers 404 before identity or service work. Audit detail is the request id only.
+  const atsConsentOn = () => (deps.atsConsent?.enabled ? deps.atsConsent.enabled() : ATS_EMPLOYER_SUBMIT_ENABLED);
+  const atsConsentLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const atsConsentRequestId = (req: Request): number | null => {
+    const raw = req.params.requestId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return null;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;
+  };
+  const atsConsentFail = (res: Response, status: number, error: string, code?: string) =>
+    noStore(res).status(status).json(code ? { error, code } : { error });
+  const atsConsentError = (res: Response, error: unknown): Response => {
+    if (error instanceof AtsSubmitError) return atsConsentFail(res, error.status, error.message, error.code);
+    return atsConsentFail(res, 503, "This is unavailable right now. Try again shortly.");
+  };
+  const atsConsentView = (view: AtsSeekerConsentView) => agentAtsConsentViewSchema.parse(view);
+
+  app.get("/api/agent/v1/requests/:requestId/ats-consent", atsConsentLimit, async (req, res) => {
+    if (!deps.enabled() || !atsConsentOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.ats_consent_read");
+    if (!grant) return;
+    const requestId = atsConsentRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_read", outcome: "denied", detail: "invalid request id" });
+      return atsConsentFail(res, 404, "This referral request is not available.", "not_found");
+    }
+    if (!deps.atsConsent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_read", outcome: "failure", detail: `request ${requestId}` });
+      return atsConsentFail(res, 503, "This is unavailable right now. Try again shortly.");
+    }
+    try {
+      const view = atsConsentView(await deps.atsConsent.get(grant.userId, requestId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_read", outcome: "success", detail: `request ${requestId}` });
+      return noStore(res).status(200).json({ consent: view });
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_read", outcome: error instanceof AtsSubmitError && error.code !== "temporarily_unavailable" ? "denied" : "failure", detail: `request ${requestId}` });
+      return atsConsentError(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/ats-consent", atsConsentLimit, async (req, res) => {
+    if (!deps.enabled() || !atsConsentOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.ats_consent_approve");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_approve", outcome: "denied", detail: AGENT_ERROR.atsConsentScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.atsConsentScope });
+    }
+    const requestId = atsConsentRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_approve", outcome: "denied", detail: "invalid request id" });
+      return atsConsentFail(res, 404, "This referral request is not available.", "not_found");
+    }
+    const body = atsConsentInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (!body.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_approve", outcome: "denied", detail: "invalid body" });
+      return atsConsentFail(res, 400, "Check the request and try again.", "invalid_input");
+    }
+    if (!deps.atsConsent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_approve", outcome: "failure", detail: `request ${requestId}` });
+      return atsConsentFail(res, 503, "This is unavailable right now. Try again shortly.");
+    }
+    try {
+      const view = atsConsentView(await deps.atsConsent.approve(grant.userId, requestId, body.data));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_approve", outcome: "success", detail: `request ${requestId}` });
+      return noStore(res).status(200).json({ consent: view });
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_approve", outcome: error instanceof AtsSubmitError && error.code !== "temporarily_unavailable" ? "denied" : "failure", detail: `request ${requestId}` });
+      return atsConsentError(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/ats-consent/withdraw", atsConsentLimit, async (req, res) => {
+    if (!deps.enabled() || !atsConsentOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.ats_consent_withdraw");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_withdraw", outcome: "denied", detail: AGENT_ERROR.atsConsentScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.atsConsentScope });
+    }
+    const requestId = atsConsentRequestId(req);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_withdraw", outcome: "denied", detail: "invalid request id" });
+      return atsConsentFail(res, 404, "This referral request is not available.", "not_found");
+    }
+    if (!deps.atsConsent) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_withdraw", outcome: "failure", detail: `request ${requestId}` });
+      return atsConsentFail(res, 503, "This is unavailable right now. Try again shortly.");
+    }
+    try {
+      const view = atsConsentView(await deps.atsConsent.withdraw(grant.userId, requestId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_withdraw", outcome: "success", detail: `request ${requestId}` });
+      return noStore(res).status(200).json({ consent: view });
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.ats_consent_withdraw", outcome: error instanceof AtsSubmitError && error.code !== "temporarily_unavailable" ? "denied" : "failure", detail: `request ${requestId}` });
+      return atsConsentError(res, error);
     }
   });
 
