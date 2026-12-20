@@ -90,3 +90,7 @@ CEO review PR adds to the pile.
   and `scripts/decisionIdCheck.test.ts` pass on each landed PR.
 - No runtime, schema, migration, switch, environment key, dependency, price, money, login,
   identity, privacy, legal or ranking-order change.
+
+## Status
+
+- BOARD-stuck-docs-prs: in progress — new-provider-19/deepseekv4.1-flash-1214 · 4b8b — 2026-12-21 — branch agent/queue/board-stuck-docs-prs.
