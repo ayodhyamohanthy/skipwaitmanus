@@ -3434,3 +3434,32 @@ describe("SEARCH-remote-place-order (D-833): place-first remote queries and the 
     expect(stripe.splitWorkMode).toBeUndefined();
   });
 });
+
+describe("SEARCH-place-space-qualifier (D-856): a space-separated qualifier in the one search box", () => {
+  const placeJob = job({ id: 941, title: "Backend Engineer", locations: ["London, UK"], workMode: "onsite", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({ loadDirectory: async () => snapshot([]), ...over });
+
+  it.each([
+    ["engineer in london uk", "london uk"],
+    ["engineer in austin tx", "austin tx"],
+    ["engineer in new york ny", "new york ny"],
+    ["engineer in san francisco ca", "san francisco ca"],
+    ["engineer in toronto on", "toronto on"],
+    ["engineer in sydney nsw", "sydney nsw"],
+    ["engineer in bengaluru india", "bengaluru india"],
+  ] as const)("%j splits query engineer with the typed location %j", async (queryText, place) => {
+    const reads = vi.fn(async () => [placeJob]);
+    const result = await runUniversalSearch(queryText, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
+    expect(result.locationResult).toMatchObject({ location: place, query: "engineer" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("keeps engineer in london unchanged", async () => {
+    const reads = vi.fn(async () => [placeJob]);
+    const result = await runUniversalSearch("engineer in london", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "london");
+    expect(result.locationResult).toMatchObject({ location: "london", query: "engineer" });
+  });
+});

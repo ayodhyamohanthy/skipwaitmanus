@@ -112,6 +112,40 @@ function withRegionQualifiers(places: GazetteerIndex, query: string): readonly s
   return queries.slice(0, 16).map(tail => [...head, ...tail].join(",")).filter(candidate => candidate !== query);
 }
 
+/** D-856: a job-title, employment-type, career-stage, job-search or common-word place alias is never read
+ * as a space-separated qualifier ("part time", "new grad", "social media"). */
+function isNeverPlaceQualifier(folded: string): boolean {
+  return JOB_SEARCH_WORDS.has(folded) || EMPLOYMENT_TYPE_WORDS.has(folded) || CAREER_STAGE_WORDS.has(folded)
+    || COMMON_WORD_PLACE_ALIASES.has(folded) || TITLE_WORDS.has(folded);
+}
+
+/** D-856: a space-separated trailing qualifier ("london uk", "austin tx", "new york ny", "sydney nsw",
+ * "bengaluru india") rewritten with the same comma-qualifier country/region tables as the typeahead and
+ * the splitter ("london,United Kingdom", "austin,Texas"). Empty when the query has a comma, fewer than
+ * two words, or the last word is not an everyday country name or a region postal code. */
+function spaceQualifierQueries(places: GazetteerIndex, query: string): readonly string[] {
+  const trimmed = query.trim();
+  if (!trimmed || trimmed.includes(",")) return [];
+  const tokens = trimmed.split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return [];
+  const qualifier = tokens[tokens.length - 1]!;
+  const folded = foldLocation(qualifier);
+  if (!folded || isNeverPlaceQualifier(folded)) return [];
+  const headTokens = tokens.slice(0, -1);
+  const headFirst = foldLocation(headTokens[0] ?? "");
+  if (!headFirst || headFirst === "in" || headFirst === "the") return [];
+  const countryKnown = countryAliases(places).some(({ terms }) => terms.includes(folded))
+    || places.search(qualifier, { exact: true, limit: 1, kinds: ["country"] }).length > 0;
+  const regionKnown = regionNamesByCode(places).has(folded)
+    || places.search(qualifier, { exact: true, limit: 1, kinds: ["region"] }).length > 0;
+  if (!countryKnown && !regionKnown) return [];
+  const head = headTokens.join(" ");
+  const base = withCountryQualifiers(places, `${head},${qualifier}`);
+  const out = new Set<string>([base]);
+  for (const rewritten of withRegionQualifiers(places, base)) out.add(rewritten);
+  return Array.from(out);
+}
+
 /** D-793: the gazetteer's own matches plus the everyday country names, ranked together (exact, then prefix by population). */
 function mergedMatches(places: GazetteerIndex, query: string, options: { kinds?: readonly GazetteerPlace["kind"][]; limit: number }): readonly GazetteerMatch[] {
   const found = places.search(query, options);
@@ -146,6 +180,19 @@ export async function findLocationSuggestions(query: string, index?: GazetteerIn
     const seen = new Set<number>();
     const merged: GazetteerMatch[] = [];
     for (const rewritten of withRegionQualifiers(places, base)) {
+      for (const match of mergedMatches(places, rewritten, { limit: LOCATION_SEARCH_LIMIT })) {
+        if (seen.has(match.place.id)) continue;
+        seen.add(match.place.id);
+        merged.push(match);
+      }
+    }
+    matches = merged.slice(0, LOCATION_SEARCH_LIMIT);
+  }
+  if (!matches.length) {
+    // D-856: "london uk", "austin tx", "new york ny" without a comma use the same qualifier tables.
+    const seen = new Set<number>();
+    const merged: GazetteerMatch[] = [];
+    for (const rewritten of spaceQualifierQueries(places, query)) {
       for (const match of mergedMatches(places, rewritten, { limit: LOCATION_SEARCH_LIMIT })) {
         if (seen.has(match.place.id)) continue;
         seen.add(match.place.id);
@@ -251,7 +298,11 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     const found = location === "remote" || isCountryAlias(places, countryName) || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
     }).length > 0;
-    if (found) return { query: rest.join(" ").replace(/[,\s]+$/, ""), location };
+    // D-856: a space-separated qualifier ("london uk", "austin tx", "bengaluru india") resolves through
+    // the same country/region rewrite; the longest tail wins ("new york ny" before "york ny").
+    const qualified = !found && !tail.includes(",") && spaceQualifierQueries(places, tail)
+      .some(rewritten => places.search(rewritten, { exact: true, limit: 1 }).length > 0);
+    if (found || qualified) return { query: rest.join(" ").replace(/[,\s]+$/, ""), location };
   }
   return null;
 }

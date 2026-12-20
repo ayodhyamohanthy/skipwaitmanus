@@ -2536,3 +2536,28 @@ describe("SEARCH-remote-place-order (D-833): a place-first remote phrase reads t
     expect(stripe.splitLocation).toBeUndefined();
   });
 });
+
+describe("SEARCH-place-space-qualifier (D-856): a space-separated qualifier splits and filters the same place", () => {
+  it.each([
+    ["engineer in bengaluru india", "bengaluru india", '["Bengaluru"]'],
+    ["engineer in dublin ireland", "dublin ireland", '["Dublin"]'],
+  ] as const)("q=%j splits %j and searches the place's jobs", async (q, splitLocation, stored) => {
+    const test = fixture({ total: 334, vocabulary: [{ locations: stored, workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.total).toBe(334);
+    expect(result.splitQuery).toBe("engineer");
+    expect(result.splitLocation).toBe(splitLocation);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements.some(statement => statement.sql.includes("j.locations in") && statement.params.includes(stored))).toBe(true);
+    expect(statements.slice(1).every(statement => !statement.params.some(param => /bengaluru india|dublin ireland/i.test(String(param))))).toBe(true);
+  });
+
+  it("keeps engineer in bengaluru unchanged", async () => {
+    const test = fixture({ total: 333, vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "engineer in bengaluru" }));
+    expect(result.splitQuery).toBe("engineer");
+    expect(result.splitLocation).toBe("bengaluru");
+  });
+});

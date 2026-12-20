@@ -369,3 +369,55 @@ describe("isKnownPlaceName (D-833)", () => {
     expect(await isKnownPlaceName(phrase, index)).toBe(false);
   });
 });
+
+describe("SEARCH-place-space-qualifier (D-856): a space-separated qualifier in the typeahead and splitter", () => {
+  it.each([
+    ["london uk", "city:2643743", "London, England, United Kingdom"],
+    ["austin tx", "city:4671654", "Austin, Texas, United States"],
+    ["new york ny", "city:5128581", "New York City, New York, United States"],
+    ["san francisco ca", "city:5391959", "San Francisco, California, United States"],
+    ["toronto on", "city:6167865", "Toronto, Ontario, Canada"],
+    ["sydney nsw", "city:2147714", "Sydney, New South Wales, Australia"],
+    ["bengaluru india", "city:1277333", "Bengaluru, Karnataka, India"],
+  ] as const)("typeahead suggests the resolved place for %j", async (query, id, label) => {
+    expect((await findLocationSuggestions(query, index)).suggestions[0]).toEqual({ id, kind: "city", label });
+  });
+
+  it.each([
+    ["london, uk", "London, England, United Kingdom"],
+    ["austin, tx", "Austin, Texas, United States"],
+    ["new york, ny", "New York City, New York, United States"],
+    ["san francisco, ca", "San Francisco, California, United States"],
+    ["toronto, on", "Toronto, Ontario, Canada"],
+    ["sydney, nsw", "Sydney, New South Wales, Australia"],
+    ["bengaluru, india", "Bengaluru, Karnataka, India"],
+  ] as const)("comma-qualified %j keeps its resolved place", async (query, label) => {
+    expect((await findLocationSuggestions(query, index)).suggestions[0]?.label).toBe(label);
+  });
+
+  it.each([
+    ["engineer in london uk", "engineer", "london uk"],
+    ["engineer in austin tx", "engineer", "austin tx"],
+    ["engineer in new york ny", "engineer", "new york ny"],
+    ["engineer in san francisco ca", "engineer", "san francisco ca"],
+    ["engineer in toronto on", "engineer", "toronto on"],
+    ["engineer in sydney nsw", "engineer", "sydney nsw"],
+    ["engineer in bengaluru india", "engineer", "bengaluru india"],
+    ["engineer in london", "engineer", "london"],
+    ["engineer in bengaluru", "engineer", "bengaluru"],
+  ] as const)("splits %j into query %j and the typed location %j", async (phrase, query, location) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual({ query, location });
+  });
+
+  it.each([
+    "engineer in london zz",
+    "engineer in part time",
+    "engineer in social media",
+    "engineer in new grad",
+    "social media",
+    "data center",
+    "new grad",
+  ])("keeps %j unchanged", async phrase => {
+    expect(await splitTrailingLocation(phrase, index)).toBeNull();
+  });
+});
