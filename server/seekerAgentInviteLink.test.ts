@@ -4,7 +4,7 @@
 // ask, five links per rolling seven days, seven-day expiry and idempotent revoke.
 import express from "express";
 import request from "supertest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP } from "../shared/seekerAgents";
 import { AskInviteCapReachedError, AskInviteLinkActiveError, AskInviteNotFoundError, AskInviteNotWaitingError } from "./askInvites";
 import { registerSeekerAgentRoutes, resetAgentCallWindowsForTest, type GrantRow, type SeekerAgentRouteDeps } from "./seekerAgentRoutes";
@@ -69,7 +69,8 @@ function makeApp(options: {
   return { app, recordEvent, store, inviteLinks };
 }
 
-afterEach(() => resetAgentCallWindowsForTest());
+beforeEach(() => { vi.stubEnv("BYOR_LINK_ENABLED", "true"); });
+afterEach(() => { resetAgentCallWindowsForTest(); vi.unstubAllEnvs(); });
 
 describe("AGENT-ACT-invite-link: one-time invite link through the agent API", () => {
   const base = "/api/agent/v1/requests/31/invite-link";
@@ -79,7 +80,8 @@ describe("AGENT-ACT-invite-link: one-time invite link through the agent API", ()
     const { app, recordEvent, inviteLinks } = makeApp();
     const created = await post(app, base, {});
     expect(created.status).toBe(201);
-    expect(created.body).toEqual({ token: TOKEN, url: `https://skipwait.me/r/${TOKEN}`, expiresAt: EXPIRES.toISOString() });
+    expect(created.body).toEqual({ token: TOKEN, url: expect.stringMatching(new RegExp(`/r/${TOKEN}$`)), expiresAt: EXPIRES.toISOString() });
+    expect(new URL(created.body.url).pathname).toBe(`/r/${TOKEN}`);
     expect(inviteLinks!.create).toHaveBeenCalledTimes(1);
     expect(inviteLinks!.create).toHaveBeenCalledWith(7, 31);
     expect(recordEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "agent.invite_link_create", outcome: "success", detail: "request 31 link 41" }));

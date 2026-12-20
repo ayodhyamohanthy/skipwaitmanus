@@ -118,6 +118,7 @@ import {
   type ReferralProofRevokeResponse,
 } from "../shared/referralProof";
 import { ReferralProofStoreError } from "./referralProofStore";
+import { AskInviteCapReachedError, AskInviteLinkActiveError, AskInviteNotFoundError, AskInviteNotWaitingError, byorLinkEnabled } from "./askInvites";
 import { DocumentValidationError } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
@@ -344,6 +345,17 @@ export type SeekerAgentRouteDeps = {
     metadata: (input: { userId: number; requestId: number }) => Promise<RequestShareOwnerMetadata>;
     create: (input: { userId: number; requestId: number; operationId: string; publicationDigest: string }) => Promise<RequestShareCreateResponse>;
     revoke: (input: { userId: number; requestId: number }) => Promise<{ revoked: boolean }>;
+  };
+  /**
+   * D-443 (2), D-895 (AGENT-ACT-invite-link): the person's own one-time invite-link
+   * store (`createAskInvite`, `revokeAskInvite` in server/askInvites.ts), always on
+   * the grant owner's user id. Optional so an older caller answers 503 until wired;
+   * `enabled` defaults to byorLinkEnabled().
+   */
+  inviteLinks?: {
+    enabled?: () => boolean;
+    create: (userId: number, requestId: number) => Promise<{ id: number; token: string; createdAt: Date; expiresAt: Date }>;
+    revoke: (userId: number, requestId: number) => Promise<{ revoked: boolean; linkId: number | null }>;
   };
   /**
    * D-443 (2), D-635 (AGENT-ACT-progress): the person's own progress transaction
@@ -1784,6 +1796,95 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const failure = requestShareFailure(error);
       shareTrack(grant, "agent.share_link_revoke", failure.status < 500 ? "denied" : "failure", `request ${requestId}`);
       return shareFailure(res, error);
+    }
+  });
+
+  // ---- AGENT-ACT-invite-link (D-443 (2), D-895): the waiting request's one-time invite link ----
+  // Same askInvites store and rules as the person's own /api/company-referrals/:id/invite-link
+  // routes: owner-only, waiting-only, one live link per ask, five links per rolling seven days,
+  // seven-day expiry and idempotent revoke. Creating or revoking needs the `send` scope. Audit
+  // detail names only the request id and link id — never the token, URL, company name or role.
+  const inviteLinksOn = () => (deps.inviteLinks?.enabled ? deps.inviteLinks.enabled() : byorLinkEnabled());
+  const inviteLinkLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const inviteLinkBody = z.strictObject({});
+  const inviteTrack = (grant: GrantRow, action: string, outcome: "success" | "denied" | "failure", detail: string) =>
+    event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome, detail });
+  const inviteFailure = (res: Response, error: unknown): Response => {
+    if (error instanceof AskInviteNotFoundError) return noStore(res).status(404).json({ error: "This link is not available" });
+    if (error instanceof AskInviteNotWaitingError) return noStore(res).status(409).json({ error: "ask_not_waiting" });
+    if (error instanceof AskInviteLinkActiveError) return noStore(res).status(409).json({ error: "link_active" });
+    if (error instanceof AskInviteCapReachedError) {
+      const seconds = Math.ceil((error.nextSlotAt.getTime() - nowMs()) / 1_000);
+      if (Number.isFinite(seconds) && seconds > 0) res.set("Retry-After", String(seconds));
+      return noStore(res).status(429).json({ error: "weekly_link_cap", nextSlotAt: error.nextSlotAt.toISOString() });
+    }
+    return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+  };
+
+  app.post("/api/agent/v1/requests/:requestId/invite-link", inviteLinkLimit, async (req, res) => {
+    if (!deps.enabled() || !inviteLinksOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.invite_link_create");
+    if (!grant) return;
+    if (!grant.canSend) {
+      inviteTrack(grant, "agent.invite_link_create", "denied", AGENT_ERROR.inviteLinkScope);
+      return noStore(res).status(403).json({ error: AGENT_ERROR.inviteLinkScope });
+    }
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      inviteTrack(grant, "agent.invite_link_create", "denied", "invalid request id");
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const body = inviteLinkBody.safeParse(req.body === undefined ? {} : req.body);
+    if (!body.success) {
+      inviteTrack(grant, "agent.invite_link_create", "denied", `request ${requestId}`);
+      return noStore(res).status(400).json({ error: "invalid_input" });
+    }
+    if (!deps.inviteLinks) {
+      inviteTrack(grant, "agent.invite_link_create", "failure", `request ${requestId}`);
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const created = await deps.inviteLinks.create(grant.userId, requestId);
+      inviteTrack(grant, "agent.invite_link_create", "success", `request ${requestId} link ${created.id}`);
+      const url = new URL(`/r/${encodeURIComponent(created.token)}`, publicOutboundOrigin(req)).toString();
+      return noStore(res).status(201).json({ token: created.token, url, expiresAt: created.expiresAt.toISOString() });
+    } catch (error) {
+      const denied = error instanceof AskInviteNotFoundError || error instanceof AskInviteNotWaitingError || error instanceof AskInviteLinkActiveError || error instanceof AskInviteCapReachedError;
+      inviteTrack(grant, "agent.invite_link_create", denied ? "denied" : "failure", `request ${requestId}`);
+      return inviteFailure(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/requests/:requestId/invite-link/revoke", inviteLinkLimit, async (req, res) => {
+    if (!deps.enabled() || !inviteLinksOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.invite_link_revoke");
+    if (!grant) return;
+    if (!grant.canSend) {
+      inviteTrack(grant, "agent.invite_link_revoke", "denied", AGENT_ERROR.inviteLinkScope);
+      return noStore(res).status(403).json({ error: AGENT_ERROR.inviteLinkScope });
+    }
+    const requestId = shareRequestIdOf(req.params.requestId);
+    if (requestId === null) {
+      inviteTrack(grant, "agent.invite_link_revoke", "denied", "invalid request id");
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const body = inviteLinkBody.safeParse(req.body === undefined ? {} : req.body);
+    if (!body.success) {
+      inviteTrack(grant, "agent.invite_link_revoke", "denied", `request ${requestId}`);
+      return noStore(res).status(400).json({ error: "invalid_input" });
+    }
+    if (!deps.inviteLinks) {
+      inviteTrack(grant, "agent.invite_link_revoke", "failure", `request ${requestId}`);
+      return noStore(res).status(503).json({ error: "temporarily_unavailable" });
+    }
+    try {
+      const result = await deps.inviteLinks.revoke(grant.userId, requestId);
+      inviteTrack(grant, "agent.invite_link_revoke", "success", result.linkId === null ? `request ${requestId}` : `request ${requestId} link ${result.linkId}`);
+      return noStore(res).status(200).json({ revoked: result.revoked });
+    } catch (error) {
+      const denied = error instanceof AskInviteNotFoundError;
+      inviteTrack(grant, "agent.invite_link_revoke", denied ? "denied" : "failure", `request ${requestId}`);
+      return inviteFailure(res, error);
     }
   });
 
