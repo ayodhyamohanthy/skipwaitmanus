@@ -19209,6 +19209,28 @@
       "note": "CEO review 2026-11-25 (DeepSeek v4.1 Flash · ce4b): measured ~0.2s per branch ref x ~500 refs = ~97s of branch scanning per picker run, serialized behind one clone lock across 84 sessions; host load reached 974. Behaviour-preserving batching with an exact-equality test. No product, money, flag, workflow, settings or spending change."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-bug-fix-lookup.md",
+      "syncedTo": "D-926",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "PICKER-bug-fix-lookup",
+      "title": "Picker bug post-fix round lookup reads only the first 100 closed PRs and can take an unrelated mentioning PR as the fix, so BUG-2665 prints done while #2665 still fails live: fetch the issue's own branch PR and prefer exact-branch fix evidence before any mention (D-548)",
+      "lane": "picker-bug-fix-lookup",
+      "branch": "agent/queue/picker-bug-fix-lookup",
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskBugIssues.test.ts",
+        "scripts/nextTaskBugPostFix.test.ts",
+        "docs/plans/PICKER-bug-fix-lookup.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-926 CEO review (D-515 stand-in, open bug/incident issues focus; D-548, D-512, D-409, D-437, D-434, D-200, D-085): open bug issue #2665 (OPEN, labels bug,automated, created 2026-12-16T08:41:53Z) still fails live QA on a release containing both merged fixes — newest QA filer comment 2026-12-20T12:33Z, run 50625460050 (schedule, head 90126bb31, failure): /requests 390 LCP 7748 ms > 4000 ms, commit usable 6960 ms > 5000 ms, release API 47fb0d20 · web cb156940; #2891 6906d1615 (17 Dec) and #3271 346dd7056 (18 Dec) are ancestors of both release SHAs. Open PR #4075 re-carriers PERF-requests-usable to agent/queue/perf-requests-usable-live for the live /requests steps, covering the perf gap; the picker lookup defect below has no row or PR. Cause of the board printing BUG-2665 done: scripts/next-task.mjs:1506 reads one closed-PR page (/pulls?state=closed&sort=updated&direction=desc&per_page=100); on 20 Dec ~16:50Z its 100 entries ran 16:47:00Z→08:43:51Z, so #3271/#2891 are absent and #3987 (QA-scheduled-capture-starvation, merged 20 Dec 11:06Z, c62622195, scripts/docs only) is present; mergedPulls (:1046) misses the exact branch, bugIssueFixEvidence (scripts/nextTaskCore.mjs:296-305) falls back to the body mention of #3987, its changed paths are not client/shared/server/functions, so postFixFailureProven (:328-337) is false and no round is computed. Task: in scripts/next-task.mjs and scripts/nextTaskCore.mjs look up the issue's own branch PR directly by head when it is not in the loaded closed page (base and round branches; GET /pulls?state=closed&head={owner}:{branch}, cached), use it for fix evidence and closed/reopened/superseded state (closedPull :1091) before any body-mention fallback, prefer the exact branch over mention-only PRs and fail closed on unreadable lookups; red-first tests in scripts/nextTaskBugPostFix.test.ts and scripts/nextTaskBugIssues.test.ts (the mock-GitHub CLI fixture) reproduce #2665's scenario and assert BUG-2665 is re-offered on agent/bug/2665-r1-live-qa-network-seeker-requests-lcp-4096-ms-exceeds-4000-ms, while an unreadable lookup keeps today's done state. Packet docs/plans/PICKER-bug-fix-lookup.md. Other open bug issues verified covered: #3633 open PR #3644 and PR #4075; #3632 fix #3643 merged and waits for a live QA pass (its 20 Dec commit-usable failure on /explore/wipro covered by PR #4075 PERF-explore-company-lcp and PERF-explore-lcp todo); #3396 SEARCH-api-paging todo; #2239 GROWTH-perf-budget todo; #2935/#2914/#2890/#2850 covered by D-921 (landed PR #4044): QA-verify-fixed-bug-issues is owner with the remaining condition that the owner confirms them with the Google account picker on Android; 0 open incident issues. No runtime, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
       "id": "GROUP-recipients",
       "title": "Group Plan: a buyer pastes a list of candidate emails and sees which count, which are invalid and which are duplicates, before any price or payment (pure shared contract)",
       "row": "GROUP",
