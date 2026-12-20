@@ -113,4 +113,4 @@ keep the local default as `origin/main`.
 
 ## Status
 
-- P0-shared-file-drift-base: todo — registered by CEO review (ZCode · 6ac6), 2026-12-20.
+- P0-shared-file-drift-base: in progress — ZCode · 6ac6 — 2026-12-20 — branch agent/queue/p0-shared-file-drift-base.
