@@ -31,9 +31,11 @@ export type GoalStaticFrameProps = {
   children: ReactNode;
   /** Language of the header and footer text (English), set when the page body is in another language. */
   chromeLang?: string;
+  /** Where the header's Sign in link goes; defaults to the seeker sign-in (/sign-in). */
+  signInHref?: string;
 };
 
-export function GoalStaticFrame({ status, children, chromeLang }: GoalStaticFrameProps) {
+export function GoalStaticFrame({ status, children, chromeLang, signInHref = "/sign-in" }: GoalStaticFrameProps) {
   return (
     <div className="min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
       <header lang={chromeLang} className="border-b border-g-hairline bg-g-surface">
@@ -47,7 +49,7 @@ export function GoalStaticFrame({ status, children, chromeLang }: GoalStaticFram
                 {item.label}
               </a>
             ))}
-            <a href="/sign-in" className="font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">
+            <a href={signInHref} className="font-medium text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">
               Sign in
             </a>
           </nav>
