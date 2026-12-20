@@ -30148,6 +30148,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-818 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-439, D-153, D-430, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main af9a06dda, API 4834fab27, web e2f7ca72c): GET /api/company-seo/directory/google answers state empty, presence none, total 0 (also microsoft, amazon, wipro, infosys, accenture, cognizant, capgemini, servicenow, iqvia, citiustech, lenovo, kpmg, blackrock, bnp-paribas); tcs and go-neutrinos answer state empty, presence present, total 0; the raw /explore/google HTML contains Request now · goes to Google employees as they join and /explore/tcs contains Referrers here, but the hydrated page at 1280 shows no presence line and no Know someone at <Company>? Share this page so your request reaches them sooner. share block for google, microsoft, amazon, tcs, wipro and go-neutrinos, while /explore/openai (state ready, presence none, total 906) shows the presence line, the explainer and the share block. Code: client/src/pages/ExploreCompany.tsx:243 renders CompanySeoSourceState whenever seoDocument.state !== ready; client/src/pages/explore/CompanySeoDirectory.tsx:68-80 CompanySeoSourceState renders only the heading, state line, Retry and website link; client/src/pages/explore/CompanyJobs.tsx:175-176,201-205 holds the presence line (Verified referrers have joined / referrerPresenceLabel(none, name)), the no-referrer explainer (noReferrerYetExplainer) and the share block (Know someone at <Company>? Share this page... + GoalShareButton) only in the ready path; client/src/pages/explore/CompanySeoLoading.tsx:64 renders the presence label in the SEO shell, so the raw HTML has it and hydration removes it. Fix: add a shared client/src/pages/explore/CompanyPresence.tsx for the presence line, the no-referrer explainer and the share block; use it in CompanyJobs and in CompanySeoSourceState (from document.presence, document.name and document.canonicalPath, no presence line when presence is unknown); keep the ready-state page, jobs list, filters, ask drawer, retry and website links, unavailable state and SEO metadata unchanged; red-first tests in client/src/pages/companySeo.test.tsx; 1280/390 captures in design/goal-ui/captures/company-presence-empty-source/. Shares client/src/pages/explore/CompanyJobs.tsx and client/src/pages/ExploreCompany.tsx with the todo REFER-company-verify-return row; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-coverage-gaps-summary.md",
+      "syncedTo": "D-820",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-coverage-gaps-summary",
+      "title": "The admin flow-health Company coverage gaps list silently drops uncovered companies beyond the top 12 and shows an always-zero Verified coverage column: report the total uncovered companies and show the top-12 note (D-064, D-610, D-729)",
+      "lane": "admin-coverage-gaps-summary",
+      "branch": "agent/queue/admin-coverage-gaps-summary",
+      "owns": [
+        "shared/flowBaseline.ts",
+        "server/db.ts",
+        "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "shared/flowBaseline.test.ts",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "server/privateReferralRoutes.ts",
+        "docs/plans/ADMIN-coverage-gaps-summary.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-820 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-018, D-610, D-729, D-799, D-624, D-704, D-710, D-174, D-153, D-437, D-434, D-515, D-085): shared/flowBaseline.ts:179-201 computeCoverageGaps filters verifiedCoverage 0, sorts by waiting count and slices limit 12; server/db.ts:4577-4581 returns only the sliced array, no total; GoalAdminFlowHealth.tsx:199-204 renders the table with no top-12 note and a Verified coverage column that is always 0 by construction. Fixture on main 7830dd953 with 15 pending requests at 15 uncovered domains: computeCoverageGaps returns 12 rows gap01..gap12, verifiedCoverage all 0; gap13..gap15 absent and no count. Fix: shared/flowBaseline.ts extract full sorted list helper while computeCoverageGaps keeps top 12; server/db.ts add coverageGapsSummary {totalCompanies,shownCompanies} from the full list (zeros fallback); adminOpsApi.ts optional coverageGapsSummary in flowHealthSchema and zeros in EMPTY_FLOW_HEALTH; GoalAdminFlowHealth.tsx show Showing the top {shown} of {total} uncovered companies by waiting requests. when present and total > rows, today's output when missing; red-first tests in shared/flowBaseline.test.ts and flowHealth.goal.test.tsx. No schema, migration, API break, switch, env key, dependency, provider, price, money, login, identity, privacy or legal change."
     }
   ]
 }
