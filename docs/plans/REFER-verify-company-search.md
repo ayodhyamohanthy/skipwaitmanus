@@ -92,4 +92,4 @@ legal or ranking-order change.
 
 ## Status
 
-- REFER-verify-company-search: todo — registered by CEO review (D-887), 2026-12-20.
+- REFER-verify-company-search: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-20 — branch agent/queue/refer-verify-company-search.
