@@ -923,8 +923,8 @@ describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases answer the
 
   it("keeps an explicit location the seeker chose", async () => {
     const reads = vi.fn(async () => catalog);
-    const result = await runUniversalSearch("hybrid jobs", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
-    expect(reads).toHaveBeenCalledWith("hybrid jobs", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+    const result = await runUniversalSearch("hybrid engineer", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
+    expect(reads).toHaveBeenCalledWith("hybrid engineer", SEARCH_JOB_LIMIT * 5, "Bengaluru");
     expect(result.splitWorkMode).toBeUndefined();
     expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "none" });
   });
