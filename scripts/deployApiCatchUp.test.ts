@@ -180,8 +180,11 @@ describe("the catch-up workflow", () => {
   it("can dispatch and read runs, nothing more", () => {
     expect(CATCH_UP).toMatch(/^permissions:\n {2}contents: read\n {2}actions: write$/m);
   });
-  it("lets the newest CI completion decide", () => {
-    expect(CATCH_UP).toMatch(/^concurrency:\n {2}group: deploy-api-catch-up\n {2}cancel-in-progress: true$/m);
+  it("lets the newest CI completion decide, per head (D-865)", () => {
+    // The group is keyed by the head sha: the newest CI completion for a head supersedes an older pending
+    // decision for that same head, and a completion for a different head cannot cancel it. The catch-up
+    // itself also skips a head that an earlier run already decided (scripts/catchUpOncePerHead.mjs).
+    expect(CATCH_UP).toMatch(/^concurrency:\n {2}group: deploy-api-catch-up-\$\{\{ github\.event\.workflow_run\.head_sha \}\}\n {2}cancel-in-progress: true$/m);
   });
   it("decides with the module, then dispatches Deploy API on main only when owed, with no inputs", () => {
     expect(CATCH_UP).toMatch(/run: node scripts\/deployApiCatchUp\.mjs >> "\$GITHUB_OUTPUT"/);

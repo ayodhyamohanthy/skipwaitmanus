@@ -1497,6 +1497,38 @@ describe("JOBS-remote-in-place (D-798): a leading remote phrase followed by a pl
     expect(statements.every(statement => !statement.params.some(param => String(param).toLowerCase().includes("remote in") || String(param).toLowerCase().includes("remote jobs in")))).toBe(true);
   });
 
+  it.each([
+    ["remote in the uk", "remote in uk", "uk", '["UK"]'],
+    ["remote jobs in the uk", "remote jobs in uk", "uk", '["UK"]'],
+    ["remote in the united states", "remote in united states", "united states", '["United States"]'],
+    ["remote jobs in the united states", "remote jobs in united states", "united states", '["United States"]'],
+  ] as const)("D-837: %j answers the same Remote jobs as %j with splitLocation %j", async (q, explicitQ, place, stored) => {
+    const options = () => ({ total: 10, vocabulary: [{ locations: stored, workMode: "remote" }], filtered: ["workModes"], facets: remoteFacets() });
+    const splitTest = fixture(options());
+    const split = await splitTest.store.results(query({ q }));
+    const explicitTest = fixture(options());
+    const explicit = await explicitTest.store.results(query({ q: explicitQ }));
+    expect(split.splitWorkMode).toBe("remote");
+    expect(split.splitLocation).toBe(place);
+    expect(split.splitQuery).toBeUndefined();
+    expect(explicit.splitWorkMode).toBe("remote");
+    expect(explicit.splitLocation).toBe(place);
+    expect(explicit.splitQuery).toBeUndefined();
+    expect(split.total).toBe(explicit.total);
+    const splitStatements = splitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const explicitStatements = explicitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(splitStatements).toEqual(explicitStatements);
+  });
+
+  it("D-837: keeps the gazetteer's own \"the\" name for remote in the netherlands", async () => {
+    const test = fixture({ total: 38, vocabulary: [{ locations: '["The Netherlands"]', workMode: "remote" }], filtered: ["workModes"], facets: remoteFacets() });
+    const result = await test.store.results(query({ q: "remote in the netherlands" }));
+    expect(result.splitWorkMode).toBe("remote");
+    expect(result.splitLocation).toBe("the netherlands");
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.total).toBe(38);
+  });
+
   it("keeps remote engineer in india as today's D-772 + D-770 split (q engineer, Remote, location india)", async () => {
     const test = fixture({ total: 23, vocabulary: [{ locations: '["India"]', workMode: "remote" }], filtered: ["workModes"], facets: remoteFacets() });
     test.execute.mockResolvedValueOnce([[], []]);
@@ -1875,7 +1907,45 @@ describe("SEARCH-in-the-place-query (D-837): 'in the' is the connector before a 
     const splitStatements = splitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
     const explicitStatements = explicitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
     expect(splitStatements[0]?.sql).toContain("LOWER(TRIM(c.name)) =");
-    expect(splitStatements.slice(1)).toEqual(explicitStatements);  });
+    expect(splitStatements.slice(1)).toEqual(explicitStatements);
+  });
+
+  it.each([
+    ["jobs in the uk", "jobs in uk", "uk", '["UK"]'],
+    ["jobs in the united states", "jobs in united states", "united states", '["United States"]'],
+    ["careers in the uk", "careers in uk", "uk", '["UK"]'],
+  ] as const)("q=%j answers the same place-only jobs as q=%j with splitLocation %j", async (q, explicitQ, place, stored) => {
+    const options = () => ({ total: 10, vocabulary: [{ locations: stored, workMode: "hybrid" }] });
+    const splitTest = fixture(options());
+    splitTest.execute.mockResolvedValueOnce([[], []]);
+    const split = await splitTest.store.results(query({ q }));
+    const explicitTest = fixture(options());
+    explicitTest.execute.mockResolvedValueOnce([[], []]);
+    const explicit = await explicitTest.store.results(query({ q: explicitQ }));
+    expect(split.splitPlaceOnly).toBe(true);
+    expect(split.splitLocation).toBe(place);
+    expect(split.splitQuery).toBeUndefined();
+    expect(split.total).toBe(10);
+    expect(explicit.splitPlaceOnly).toBe(true);
+    expect(explicit.splitLocation).toBe(place);
+    expect(explicit.splitQuery).toBeUndefined();
+    expect(explicit.total).toBe(split.total);
+    const splitStatements = splitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const explicitStatements = explicitTest.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(splitStatements[0]?.sql).toContain("LOWER(TRIM(c.name)) =");
+    expect(explicitStatements[0]?.sql).toContain("LOWER(TRIM(c.name)) =");
+    expect(splitStatements.slice(1)).toEqual(explicitStatements.slice(1));
+  });
+
+  it("D-837: keeps the gazetteer's own 'the' name for a place-only jobs query", async () => {
+    const test = fixture({ total: 38, vocabulary: [{ locations: '["The Netherlands"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "jobs in the netherlands" }));
+    expect(result.splitPlaceOnly).toBe(true);
+    expect(result.splitLocation).toBe("the netherlands");
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.total).toBe(38);
+  });
 });
 
 describe("SEARCH-role-jobs-query (D-783): job-search words beside a role", () => {
@@ -2665,5 +2735,59 @@ describe("SEARCH-remote-place-order (D-833): a place-first remote phrase reads t
     company.execute.mockResolvedValueOnce([[], []]);
     const stripe = await company.store.results(query({ q: "stripe remote jobs" }));
     expect(stripe.splitLocation).toBeUndefined();
+  });
+});
+
+describe("SEARCH-bare-place-query (D-862): a bare multi-word place reads as that place with no title words", () => {
+  it.each([
+    ["san francisco", "san francisco", 4665],
+    ["new york", "new york", 3423],
+    ["los angeles", "los angeles", 144],
+    ["hong kong", "hong kong", 187],
+    ["new delhi", "new delhi", 15],
+    ["navi mumbai", "navi mumbai", 1],
+    ["bay area", "bay area", 4665],
+  ] as const)("%j answers the place's jobs with splitPlaceOnly, splitLocation %j and no splitQuery", async (q, place, total) => {
+    const test = fixture({ total, vocabulary: [{ locations: JSON.stringify([place]), workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.total).toBe(total);
+    expect(result.splitPlaceOnly).toBe(true);
+    expect(result.splitLocation).toBe(place);
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitWorkMode).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const summary = statements.find(statement => statement.sql.includes("COUNT(*) AS total"));
+    expect(summary?.params.some(param => String(param).toLowerCase().includes(place))).toBe(true);
+  });
+
+  it("keeps engineer in san francisco, single-word places and a listed company's whole name unchanged", async () => {
+    const role = fixture({ total: 1790, vocabulary: [{ locations: '["San Francisco"]', workMode: "hybrid" }] });
+    role.execute.mockResolvedValueOnce([[], []]);
+    const engineer = await role.store.results(query({ q: "engineer in san francisco" }));
+    expect(engineer.splitPlaceOnly).toBeUndefined();
+    expect(engineer.splitQuery).toBe("engineer");
+    expect(engineer.splitLocation).toBe("san francisco");
+
+    const bengaluru = fixture({ total: 13 });
+    const single = await bengaluru.store.results(query({ q: "bengaluru" }));
+    expect(single.splitPlaceOnly).toBeUndefined();
+    expect(single.splitLocation).toBeUndefined();
+    expect(single.splitQuery).toBeUndefined();
+
+    const london = fixture({ total: 108 });
+    const londonResult = await london.store.results(query({ q: "london" }));
+    expect(londonResult.splitPlaceOnly).toBeUndefined();
+    expect(londonResult.splitLocation).toBeUndefined();
+    expect(londonResult.splitQuery).toBeUndefined();
+
+    const company = fixture({ total: 1 });
+    company.execute.mockResolvedValueOnce([[{ id: 9 }], []]);
+    const whole = await company.store.results(query({ q: "san francisco" }));
+    expect(whole.splitPlaceOnly).toBeUndefined();
+    expect(whole.splitLocation).toBeUndefined();
+    expect(whole.splitQuery).toBeUndefined();
+    const statements = company.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    expect(statements[0]?.sql).toContain("LOWER(TRIM(c.name)) =");
   });
 });
