@@ -86,4 +86,4 @@ gets 0 bytes until the next hourly warm or the 90-minute max age.
 
 ## Status
 
-- P0-jobs-snapshot-empty-body: todo
+- P0-jobs-snapshot-empty-body: in progress — Kimi k3.1 pro · 6381 — 2026-12-21 — branch agent/queue/jobs-snapshot-empty-body
