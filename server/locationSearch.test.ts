@@ -170,4 +170,24 @@ describe("worldwide location lookup", () => {
   ] as const)("D-789: never splits an employment-type word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
   });
+  it.each([
+    ["engineer in uk", { query: "engineer", location: "uk" }],
+    ["engineer in uae", { query: "engineer", location: "uae" }],
+    ["engineer in korea", { query: "engineer", location: "korea" }],
+    ["engineer in great britain", { query: "engineer", location: "great britain" }],
+    ["engineer in czech republic", { query: "engineer", location: "czech republic" }],
+    ["engineer in united states of america", { query: "engineer", location: "united states of america" }],
+    ["engineer in türkiye", { query: "engineer", location: "turkiye" }],
+    ["engineer remote in uk", { query: "engineer", location: "remote in uk" }],
+    ["engineer in united kingdom", { query: "engineer", location: "united kingdom" }],
+    ["engineer in bengaluru", { query: "engineer", location: "bengaluru" }],
+    ["engineer in india", { query: "engineer", location: "india" }],
+    ["engineer in london", { query: "engineer", location: "london" }],
+    ["engineer in new york", { query: "engineer", location: "new york" }],
+    ["engineer in remote", { query: "engineer", location: "remote" }],
+    ["remote roles", null],
+    ["engineer in czech", null],
+  ] as const)("D-804: splits an everyday country name as a trailing place, and keeps today's splits: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
 });
