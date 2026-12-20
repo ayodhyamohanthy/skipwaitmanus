@@ -607,3 +607,37 @@ describe("ask drawer answer-time context (D-438, switch off)", () => {
     expect(reads()).toEqual([]);
   });
 });
+
+describe("ask drawer presence (D-832)", () => {
+  const openDoorDrawer = async (presence?: "present" | "none") => {
+    routeState.isDoor = true;
+    routeState.path = "/explore/wipro";
+    routeState.slug = "wipro";
+    window.history.replaceState({}, "", "/explore/wipro");
+    stub({ company: { ...company("wipro"), ...(presence ? { referrerPresence: presence } : {}) } });
+    renderCompanyDoor();
+    fireEvent.click(await screen.findByRole("button", { name: "Ask for a referral" }));
+    return screen.findByTestId("goal-drawer");
+  };
+
+  it("shows the as-they-join line and explainer when no verified referrer has joined", async () => {
+    const drawer = await openDoorDrawer("none");
+    expect(within(drawer).getByTestId("goal-verified-mark").textContent).toContain("Only verified Wipro employees can see it");
+    expect(within(drawer).getByText("Request now · goes to Wipro employees as they join")).toBeTruthy();
+    expect(within(drawer).getByTestId("ask-waiting-explainer").textContent).toBe("Send your request now. It goes to verified Wipro employees as they join SkipWait, and nothing is spent until one can see it.");
+  });
+
+  it("keeps the mark only when referrers are present", async () => {
+    const drawer = await openDoorDrawer("present");
+    expect(within(drawer).getByTestId("goal-verified-mark").textContent).toContain("Only verified Wipro employees can see it");
+    expect(within(drawer).queryByText(/goes to Wipro employees as they join/)).toBeNull();
+    expect(within(drawer).queryByTestId("ask-waiting-explainer")).toBeNull();
+  });
+
+  it("keeps the mark only when presence is unknown", async () => {
+    const drawer = await openDoorDrawer();
+    expect(within(drawer).getByTestId("goal-verified-mark").textContent).toContain("Only verified Wipro employees can see it");
+    expect(within(drawer).queryByText(/goes to Wipro employees as they join/)).toBeNull();
+    expect(within(drawer).queryByTestId("ask-waiting-explainer")).toBeNull();
+  });
+});

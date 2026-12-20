@@ -11,10 +11,10 @@ const region = (id: number, name: string, regionCode: string, countryCode: strin
   kind: "region" as const, id, name, asciiName: name, aliases: [], countryCode, regionCode, population: 0,
 });
 const city = (
-  id: number, name: string, asciiName: string, countryCode: string, regionCode: string | null, aliases: readonly string[] = [],
+  id: number, name: string, asciiName: string, countryCode: string, regionCode: string | null, aliases: readonly string[] = [], population = 100_000,
 ) => ({
   kind: "city" as const, id, name, asciiName, aliases: [...aliases], countryCode, regionCode,
-  population: 100_000, latitude: 1, longitude: 1, featureCode: "PPL",
+  population, latitude: 1, longitude: 1, featureCode: "PPL",
 });
 const fixture = () => ({
   version: 1,
@@ -43,13 +43,13 @@ const fixture = () => ({
     city(1277333, "Bengaluru", "Bengaluru", "IN", "IN.19", ["Bangalore", "ಬೆಂಗಳೂರು"]),
     city(4931972, "Cambridge", "Cambridge", "US", "US.MA"),
     city(2653941, "Cambridge", "Cambridge", "GB", "GB.CAM"),
-    city(5391959, "San Francisco", "San Francisco", "US", "US.CA", ["SF"]),
+    city(5391959, "San Francisco", "San Francisco", "US", "US.CA", ["SF"], 827_526),
     city(2988507, "Paris", "Paris", "FR", null),
     city(4717560, "Paris", "Paris", "US", "US.TX"),
-    city(4671654, "Austin", "Austin", "US", "US.TX"),
+    city(4671654, "Austin", "Austin", "US", "US.TX", [], 974_447),
     city(4180439, "Atlanta", "Atlanta", "US", "US.GA"),
     city(3448439, "São Paulo", "Sao Paulo", "BR", null),
-    city(1690019, "San Francisco", "San Francisco", "PH", null),
+    city(1690019, "San Francisco", "San Francisco", "PH", null, [], 79_718),
     city(790015, "Inđija", "Indjija", "US", "US.TX", ["India"]),
     city(149155, "Usa River", "Usa River", "PH", null, ["USA"]),
     country(2750405, "The Netherlands", "NL", 17_000_000),
@@ -62,10 +62,10 @@ const fixture = () => ({
     region(2007, "Washington", "US.WA", "US"),
     region(2008, "Leinster", "IE.L", "IE"),
     city(2759794, "Amsterdam", "Amsterdam", "NL", null),
-    city(6173331, "Vancouver", "Vancouver", "CA", "CA.02"),
-    city(5814616, "Vancouver", "Vancouver", "US", "US.WA"),
-    city(2964574, "Dublin", "Dublin", "IE", "IE.L"),
-    city(5344157, "Dublin", "Dublin", "US", "US.CA"),
+    city(6173331, "Vancouver", "Vancouver", "CA", "CA.02", [], 662_248),
+    city(5814616, "Vancouver", "Vancouver", "US", "US.WA", [], 196_442),
+    city(2964574, "Dublin", "Dublin", "IE", "IE.L", [], 1_024_027),
+    city(5344157, "Dublin", "Dublin", "US", "US.CA", [], 57_721),
     country(1835841, "South Korea", "KR", 51_000_000),
     region(1835847, "Seoul", "KR.11", "KR"),
     city(1835848, "Seoul", "Seoul", "KR", "KR.11"),
@@ -305,6 +305,50 @@ describe("job place resolution", () => {
     }
   });
 
+  it("D-816: a state or province code matches the city's bare-name jobs", () => {
+    const places = resolver();
+    expect(places.matcher("San Francisco, CA")(["San Francisco"])).toBe(true);
+    expect(places.matcher("San Francisco, California, United States")(["San Francisco"])).toBe(true);
+    expect(places.matcher("San Francisco, CA")(["San Francisco, CA"])).toBe(true);
+    expect(places.matcher("San Francisco, CA")(["SF"])).toBe(true);
+    expect(places.matcher("Austin, TX")(["Austin"])).toBe(true);
+    expect(places.matcher("Austin, TX")(["Austin, TX"])).toBe(true);
+    expect(places.matcher("Toronto, ON")(["Toronto"])).toBe(true);
+    expect(places.matcher("Vancouver, BC")(["Vancouver"])).toBe(true);
+    expect(places.matcher("Vancouver, WA")(["Vancouver"])).toBe(false);
+    expect(places.matcher("New York, NY")(["New York"])).toBe(true);
+    expect(places.matcher("New York, NY")(["New York, NY"])).toBe(true);
+    expect(places.matcher("New York, New York")(["New York"])).toBe(true);
+    expect(places.matcher("New York, NY")(["San Francisco"])).toBe(false);
+    expect(places.matcher("Austin, TX")(["San Francisco"])).toBe(false);
+    expect(places.resolve(["New York, NY"]).placeIds).toEqual(expect.arrayContaining([7010, 6252001]));
+    expect(places.compile("New York, NY").placeIds).toEqual([7010]);
+  });
+  it("D-816: country-qualified and non-dominant cities stay precise", () => {
+    const places = resolver();
+    expect(places.matcher("Dublin, IE")(["Dublin"])).toBe(false);
+    expect(places.matcher("Dublin, IE")(["Dublin, IE"])).toBe(true);
+    expect(places.matcher("Dublin, US")(["Dublin"])).toBe(false);
+    expect(places.matcher("Dublin, US")(["Dublin, CA"])).toBe(true);
+    expect(places.matcher("Dublin, California, United States")(["Dublin"])).toBe(false);
+    expect(places.matcher("Dublin, California, United States")(["Dublin, CA"])).toBe(true);
+    expect(places.matcher("Dublin, CA")(["Dublin"])).toBe(false);
+    expect(places.matcher("Dublin, CA")(["Dublin, CA"])).toBe(true);
+  });
+  it("D-816: an Australian province code matches Sydney's bare-name jobs", () => {
+    const base = fixture();
+    const places = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+      ...base,
+      places: [
+        ...base.places.filter(place => place.id !== 7028),
+        region(7034, "New South Wales", "AU.02", "AU"),
+        city(7028, "Sydney", "Sydney", "AU", "AU.02", [], 5_638_830),
+      ],
+    })));
+    expect(places.matcher("Sydney, NSW")(["Sydney"])).toBe(true);
+    expect(places.matcher("Sydney, NSW")(["Sydney, NSW"])).toBe(true);
+    expect(places.matcher("Sydney, NSW")(["Melbourne"])).toBe(false);
+  });
   it("keeps country ancestry when a city has no region and rejects empty inputs", () => {
     const places = resolver();
     const paris = places.resolve(["Paris, France"]);
@@ -493,5 +537,81 @@ describe("normalized Ashby and Greenhouse labels resolve to whole places (JOBS-1
         expect(places.option(label)?.kind, label).not.toBe("text");
       }
     }
+  });
+});
+
+// LOC-typeahead-country-short-names (D-854): the everyday short country names resolve to their country in
+// the filter, and the US alias "America" never matches the multi-region raw text "North America".
+describe("short country names (LOC-typeahead-country-short-names, D-854)", () => {
+  it("resolves USA, America, U.S. and U.S.A. to the United States and Britain, U.K. to the United Kingdom", () => {
+    const places = resolver();
+    for (const query of ["USA", "America", "U.S.", "U.S.A."]) {
+      expect(places.resolve([query]).placeIds, query).toContain(6252001);
+      expect(places.matcher(query)(["Austin, Texas, United States"]), query).toBe(true);
+      expect(places.matcher(query)(["London, UK"]), query).toBe(false);
+    }
+    for (const query of ["Britain", "U.K."]) {
+      expect(places.resolve([query]).placeIds, query).toContain(2635167);
+      expect(places.matcher(query)(["London, UK"]), query).toBe(true);
+      expect(places.matcher(query)(["London, Great Britain"]), query).toBe(true);
+      expect(places.matcher(query)(["Austin, Texas, United States"]), query).toBe(false);
+    }
+    expect(places.option("America")).toEqual({ label: "United States", kind: "place", name: "united states", city: false });
+    expect(places.option("Britain")).toEqual({ label: "United Kingdom", kind: "place", name: "united kingdom", city: false });
+  });
+
+  it("never matches the multi-region raw text North America for the US aliases", () => {
+    const places = resolver();
+    for (const query of ["USA", "America", "United States", "US", "U.S.", "U.S.A."]) {
+      expect(places.matcher(query)(["North America"]), query).toBe(false);
+      expect(places.matcher(query)(["Europe America"]), query).toBe(false);
+    }
+    expect(places.matcher("North America")(["North America"])).toBe(true);
+  });
+
+  it("keeps the existing country names and aliases unchanged", () => {
+    const places = resolver();
+    expect(places.matcher("USA")(["SF"])).toBe(true);
+    expect(places.matcher("United States")(["Austin, Texas, USA"])).toBe(true);
+    expect(places.matcher("US")(["Austin office"])).toBe(false);
+    expect(places.matcher("UK")(["London, UK"])).toBe(true);
+    expect(places.matcher("Great Britain")(["London, UK"])).toBe(true);
+    expect(places.matcher("United States of America")(["Austin, Texas, United States"])).toBe(true);
+    expect(places.matcher("India")(["Bengaluru, India"])).toBe(true);
+  });
+});
+
+describe("SEARCH-place-space-qualifier (D-856): a space-separated state or country qualifier resolves and matches the place alone", () => {
+  it("resolves space-qualified locations without a comma", () => {
+    const places = resolver();
+    expect(places.resolve(["Austin TX"]).placeIds).toEqual(expect.arrayContaining([4671654, 1002, 6252001]));
+    expect(places.resolve(["New York NY"]).placeIds).toEqual(expect.arrayContaining([7010, 6252001]));
+    expect(places.resolve(["Toronto ON"]).placeIds).toEqual(expect.arrayContaining([6167865, 6093943, 6251999]));
+    expect(places.resolve(["San Francisco CA"]).placeIds).toEqual(expect.arrayContaining([5391959, 1004, 6252001]));
+    expect(places.resolve(["London UK"]).placeIds).toEqual(expect.arrayContaining([2643743]));
+    expect(places.resolve(["Bengaluru India"]).placeIds).toEqual(expect.arrayContaining([1277333, 1267701, 1269750]));
+  });
+
+  it("matches space-qualified queries the same as the place alone", () => {
+    const places = resolver();
+    for (const [query, stored] of [
+      ["Austin TX", "Austin"],
+      ["New York NY", "New York"],
+      ["Toronto ON", "Toronto"],
+      ["San Francisco CA", "San Francisco"],
+      ["London UK", "London"],
+      ["Bengaluru India", "Bengaluru"],
+    ] as const) {
+      expect(places.matcher(query)([stored]), `${query} vs ${stored}`).toBe(true);
+    }
+    expect(places.matcher("Austin TX")(["London"])).toBe(false);
+  });
+
+  it("keeps comma-qualified and mixed-order places as they were", () => {
+    const places = resolver();
+    expect(places.matcher("Austin, TX")(["Austin"])).toBe(true);
+    expect(places.matcher("India - Bengaluru")(["Bengaluru, India"])).toBe(true);
+    expect(places.matcher("Paris Brazil")(["Paris, France"])).toBe(false);
+    expect(places.resolve(["Paris Brazil"]).placeIds).toEqual([]);
   });
 });

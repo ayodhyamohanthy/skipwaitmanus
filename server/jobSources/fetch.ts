@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { fetch as undiciFetch } from "undici";
 import { pinnedDispatcher } from "../jobLinkPreview";
+import { combineSignals, currentRefreshSignal } from "../companySeoAbort";
 
 export const JOB_SOURCE_TIMEOUT_MS = 20_000;
 /** Names SkipWait's crawler with a contact URL (D-452 (4)); robots.txt groups for "skipwait" or "skipwait.me" apply. */
@@ -29,7 +30,7 @@ export type GuardedFetchFailure =
 export type GuardedFetchResult = { ok: true; payload: unknown; bytes: number } | GuardedFetchFailure;
 
 export type GuardedTextResult = { ok: true; text: string; bytes: number } | GuardedFetchFailure;
-type GuardedFetchOptions = { allowedHost: string | readonly string[]; fetchImpl?: typeof undiciFetch };
+type GuardedFetchOptions = { allowedHost: string | readonly string[]; fetchImpl?: typeof undiciFetch; signal?: AbortSignal };
 
 // RFC 9110 §8.8.3: one entity-tag, not a wildcard/list. No trimming, decoding or
 // weak-prefix case folding: the stored VARCHAR(255) and outgoing bytes must match.
@@ -153,10 +154,13 @@ async function fetchGuardedBytes(
   const etag = parseJobSourceEtag(opts.etag);
   try {
     const doFetch = opts.fetchImpl ?? undiciFetch;
+    // The 20 s request timeout, plus the refresh's own signal when this read is one the refresh
+    // scheduler can walk away from: aborting it stops the request instead of leaking it.
+    const refreshSignal = opts.signal ?? currentRefreshSignal();
     response = await doFetch(url, {
       dispatcher,
       redirect: "manual",
-      signal: AbortSignal.timeout(JOB_SOURCE_TIMEOUT_MS),
+      signal: refreshSignal ? combineSignals(AbortSignal.timeout(JOB_SOURCE_TIMEOUT_MS), refreshSignal) : AbortSignal.timeout(JOB_SOURCE_TIMEOUT_MS),
       headers: { accept: opts.accept, "user-agent": JOB_SOURCE_USER_AGENT, ...(etag ? { "if-none-match": etag } : {}) },
     });
   } catch {

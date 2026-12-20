@@ -168,15 +168,23 @@ describe("release-verify-catch-up.yml", () => {
   });
 
   it("lets the newest completion decide", () => {
-    expect(wf).toMatch(/^concurrency:\n {2}group: release-verify-catch-up\n {2}cancel-in-progress: true$/m);
+    // Keyed by head (D-865): the newest CI completion for a head supersedes an older pending decision for that
+    // same head, and a completion for a different head cannot cancel it.
+    expect(wf).toMatch(/^concurrency:\n {2}group: release-verify-catch-up-\$\{\{ github\.event\.workflow_run\.head_sha \}\}\n {2}cancel-in-progress: true$/m);
   });
 
   it("decides with the module, then dispatches Release verify on main with the unverified SHA", () => {
     expect(wf).toMatch(/run: node scripts\/releaseVerifyCatchUp\.mjs >> "\$GITHUB_OUTPUT"/);
-    expect(wf).toMatch(/if: steps\.owed\.outputs\.verify == 'true'\n {8}env:[\s\S]*?run: gh workflow run release-verify\.yml --ref main -f sha="\$SHA"\s*$/);
+    expect(wf).toMatch(/if: steps\.once\.outputs\.skip != 'true' && steps\.owed\.outputs\.verify == 'true'\n {8}env:[\s\S]*?run: gh workflow run release-verify\.yml --ref main -f sha="\$SHA"\s*$/);
     const dispatch = wf.split("\n").filter(l => /gh workflow run/.test(l));
     expect(dispatch).toEqual(['        run: gh workflow run release-verify.yml --ref main -f sha="$SHA"']);
     expect(wf).not.toMatch(/reset_reviewer_passwords|--raw-field|statuses\/|gh api/);
+  });
+  it("keeps one if key on the dispatch step, combining the once-per-head skip and the owed check (D-900)", () => {
+    // Two `if:` keys in one step is invalid YAML: GitHub refused every catch-up run as a workflow file issue.
+    const step = wf.slice(wf.indexOf("- name: Dispatch Release verify on main"));
+    expect(step.match(/^ {8}if:/gm)).toHaveLength(1);
+    expect(step).toMatch(/^ {8}if: steps\.once\.outputs\.skip != 'true' && steps\.owed\.outputs\.verify == 'true'$/m);
   });
 
   it("never smokes, marks or closes itself: the dispatched release-verify run does", () => {

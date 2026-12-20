@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { GoalButton, GoalErrorState, GoalNum, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
-import { jobsResultsPageOffset, jobsResultsPageSchema, jobsResultsPagination } from "@shared/jobsResults";
+import type { JobLevel } from "@shared/jobCatalog";
+import { jobsResultsPageOffset, jobsResultsPageSchema, jobsResultsPagination, type JobsResultsEmploymentType } from "@shared/jobsResults";
 import { wallJobAskHref } from "@shared/wallJobMarker";
 import { useWallJobMarkers } from "@/lib/wallJobMarkers";
 import { JobsResultsPagination } from "@/pages/jobs/JobsResultsPagination";
@@ -35,9 +36,15 @@ function writeExplorePage(page: number, replace = false): void {
  * numbered pages and Next. The same `/api/jobs/results` read as /jobs, ranked by relevance with the chosen
  * place first (D-441), 50 roles a page. D-720: the page lives in the address as page=<n> like /jobs.
  */
-export function SearchJobsPaged({ query, location, onOpenJobLink, fallback }: {
+export function SearchJobsPaged({ query, location, workMode, employmentType, level, onOpenJobLink, fallback }: {
   query: string;
   location: string;
+  /** D-811/D-813: the work mode a phrase set; absent for a plain search. */
+  workMode?: "remote" | "hybrid" | "onsite";
+  /** D-812: the employment-type filter a bare employment-type phrase ("full-time") set; kept on every page. */
+  employmentType?: JobsResultsEmploymentType;
+  /** D-892: the job-level filter a career-stage phrase ("fresher engineer") set; kept on every page. */
+  level?: JobLevel;
   onOpenJobLink(slug: string, url: string): void;
   /** The search box's first matches, kept visible while the full list loads or if it fails. */
   fallback?: ReactNode;
@@ -45,25 +52,28 @@ export function SearchJobsPaged({ query, location, onOpenJobLink, fallback }: {
   const [, navigate] = useLocation();
   const online = useOnlineStatus();
   const [page, setPage] = useState(() => readExplorePage(typeof window !== "undefined" ? window.location.search : ""));
-  const previousSearch = useRef({ query, location });
+  const previousSearch = useRef({ query, location, workMode, employmentType, level });
   useEffect(() => {
     const onPopState = () => setPage(readExplorePage(window.location.search));
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
   useEffect(() => {
-    if (previousSearch.current.query === query && previousSearch.current.location === location) return;
-    previousSearch.current = { query, location };
+    if (previousSearch.current.query === query && previousSearch.current.location === location && previousSearch.current.workMode === workMode && previousSearch.current.employmentType === employmentType && previousSearch.current.level === level) return;
+    previousSearch.current = { query, location, workMode, employmentType, level };
     setPage(1);
     writeExplorePage(1, true);
-  }, [query, location]);
+  }, [query, location, workMode, employmentType, level]);
   const results = useQuery({
-    queryKey: ["explore-jobs-results", query, location, page],
+    queryKey: ["explore-jobs-results", query, location, workMode ?? "", employmentType ?? "", level ?? "", page],
     queryFn: ({ signal }) => fetchJobsResultsPage({
       q: query,
       location: undefined,
       industry: undefined,
       ...(location ? { loc: location } : {}),
+      ...(workMode ? { workMode } : {}),
+      ...(employmentType ? { employmentType } : {}),
+      ...(level ? { level } : {}),
       sort: "relevant",
       offset: jobsResultsPageOffset(page),
     }, signal),
@@ -113,7 +123,7 @@ export function SearchJobsPaged({ query, location, onOpenJobLink, fallback }: {
         : <JobList jobs={jobs} label="Matching jobs" heading markers={markers} onOpenJobLink={askFor} />}
       <JobsResultsPagination
         pagination={jobsResultsPagination(page, data.total)}
-        filters={{ q: query, location: location || undefined, industry: undefined }}
+        filters={{ q: query, location: location || undefined, industry: undefined, ...(workMode ? { workMode } : {}), ...(employmentType ? { employmentType } : {}) }}
         selectedId={null}
         disabled={!online}
         onGo={next => { setPage(next); writeExplorePage(next); }}

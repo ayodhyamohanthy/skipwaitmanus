@@ -37,3 +37,7 @@ an unreadable branch list leaves `main`'s list untouched.
 
 The e2e suite's duration, which is the larger wait and gets its own row. The release gate, the deploy gate,
 the ten-gate and the decision-id check are unchanged.
+
+## Status
+
+- QUEUE-row-on-branch: done — 3c62208ad — new-provider-19/deepseekv4.1-flash-1214 · a5ed — 2026-12-20 — branch agent/queue/queue-row-on-branch. `scripts/nextTaskCore.mjs` adds `tasksWithHeadRows(mainTasks, headTasks)`; `scripts/queue-gate.mjs` and `scripts/scope-check.mjs` read the branch's own `docs/plans/assignments.json` so a row can travel on the same branch as its code, accepting only rows whose id does not already exist on main and refusing a branch name main already assigns. Merged origin/main (`6de6f114c`); focused `scripts/tasksWithHeadRows.test.ts` + `scripts/queueGate.test.ts` + `scripts/nextTask.test.ts` 210 passed / 2 skipped; `pnpm check`, design-token audit, migration lint, deploy triggers, scope check and `pnpm build` pass; full vitest 26,204 passed / 70 skipped with 8 failures, 5 load flakes passing alone and 3 pre-existing macOS script tests failing on main too. Exact-head CI and live check pending.

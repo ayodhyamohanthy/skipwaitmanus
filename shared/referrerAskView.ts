@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { opportunityAskRuleAnswersSchema, opportunityAskRulesSchema } from "./opportunityAskRules";
 
 /*
  * How a referrer sees the files on an ask (D-019(e); Terms and /ask: "The
@@ -65,6 +66,19 @@ export const referrerReviewAskSummarySchema = z.strictObject({
   lockedFileCount: z.number().int().nonnegative(),
 });
 export type ReferrerReviewAskSummary = z.infer<typeof referrerReviewAskSummarySchema>;
+
+/**
+ * REFER-email-review-rules (D-893, D-517 (4)): the poster's rules and the seeker's answers on the
+ * review-link payload, so the review email page can show them and decline naming the rule the
+ * seeker did not follow. Strict: only the rules, the answers and whether the rules still match
+ * the version the seeker answered. Never seeker identity or file names.
+ */
+export const referrerReviewRulesSchema = z.strictObject({
+  rules: opportunityAskRulesSchema.nullable(),
+  ruleAnswers: opportunityAskRuleAnswersSchema.nullable(),
+  rulesStillMatch: z.boolean(),
+});
+export type ReferrerReviewRules = z.infer<typeof referrerReviewRulesSchema>;
 
 /**
  * FIRSTVISIT-packet-contact (packet §2.8, D-019(e)): the seeker chooses email,

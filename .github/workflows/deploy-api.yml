@@ -1,27 +1,26 @@
 name: Deploy API (Cloudflare Containers)
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "server/**"
-      - "shared/**"
-      - "drizzle/**"
-      - "scripts/apply-deploy-migrations.sh"
-      - "scripts/lint-deploy-migrations.sh"
-      - "src/worker.ts"
-      - "Dockerfile"
-      - ".dockerignore"
-      - "wrangler.jsonc"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "patches/**"
-      - "tsconfig.json"
-      - "vite.config.ts"
-      - ".github/workflows/deploy-api.yml"
-      - "scripts/classify-api-changes.sh"
-      - "scripts/verify-cloudflare-container-release.sh"
-      - "scripts/assert-api-workflow-selection.sh"
+  # DEPLOY-on-ci-completion: a push trigger runs the deploy the moment a commit lands, which is
+  # always before that commit's own CI has finished - so the release gate resolves the target
+  # backwards to a commit that is already live, ships nothing, and no later event re-runs it when
+  # CI finally goes green. On 20 Dec 2026 runs 1247, 1248 and 1249 all succeeded and production
+  # stayed on 4834fab2 through three merges. This trigger starts the run at the moment its commit
+  # is actually green, so the run resolves to its own commit and ships it.
+  #
+  # The push trigger was removed on 20 Dec 2026, once the workflow_run path was seen firing. A push
+  # deploy always started before its own commit's CI had finished, resolved backwards to a commit
+  # already live and shipped nothing; each extra run also queued behind a saturated runner pool, so a
+  # waiting deploy was cancelled by the next run entering the group. What the push path filters did
+  # (deploy only for a runtime change) is still enforced inside the workflow by
+  # scripts/classify-api-changes.sh against the last deployed commit, so a docs-only merge still
+  # resolves to classification=skip and touches nothing.
+  # DEPLOY-one-dispatch-guard (D-890): the CI-completion trigger was removed on 20 Dec 2026. It queued a deploy
+  # unconditionally, so it could not ask the shared guard whether one was already pending, and GitHub replaces a
+  # pending run in a concurrency group rather than queueing behind it: 34 runs on main that evening, 22 cancelled
+  # with zero jobs, production stuck for over two hours. Every automatic deploy now comes from a path that decides
+  # first - deploy-api-catch-up.yml and deploy-reconcile.yml, both on CI completion, both through
+  # scripts/deployDispatchGuard.mjs - and a person can still dispatch by hand.
   workflow_dispatch:
     inputs:
       reset_reviewer_passwords:
@@ -62,6 +61,8 @@ jobs:
   # and source-retirement must never be cancelled mid-flight. A manual dispatch
   # is never skipped.
   resolve-target:
+    # A CI run that concluded anything but success must never start a deploy.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -77,7 +78,10 @@ jobs:
           fetch-depth: 0
       - id: tip
         env:
-          HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
+          # On the workflow_run path this run is triggered by CI finishing, and github.sha is the
+          # default branch's tip at that moment, which may already be a newer commit. The commit to
+          # deploy is the one CI just passed on.
+          HEAD_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_API_URL: ${{ github.api_url }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -93,13 +97,17 @@ jobs:
           # the tip until a commit has every required check green keeps the guarantee exactly as it is — the
           # commit deployed has passed its own CI — and makes production converge on main instead of trailing.
           required='["typecheck","unit + component + route tests","production build","e2e journeys"]'
+          # The walk starts at the commit CI just passed on, so a workflow_run deploy resolves to its
+          # own commit; it still walks back as the safety net for a commit whose checks are missing.
+          start=$HEAD_SHA
+          if ! git merge-base --is-ancestor "$start" origin/main 2>/dev/null; then start=$(git rev-parse origin/main); fi
           target=""
-          for candidate in $(git rev-list --first-parent -n 25 origin/main); do
+          for candidate in $(git rev-list --first-parent -n 25 "$start"); do
             verdict=$(curl -sS --max-time 20 \
               -H "Authorization: Bearer $GITHUB_TOKEN" \
               -H "Accept: application/vnd.github+json" \
               "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$candidate/check-runs?per_page=100" \
-              | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const want='"'$required'"';let runs=[];try{runs=(JSON.parse(s).check_runs||[])}catch{process.stdout.write("pending");return}const byName=n=>runs.filter(r=>r.name===n);const ok=want.every(n=>{const r=byName(n);return r.length>0&&r.every(x=>x.conclusion==="success"||x.conclusion==="skipped"||x.conclusion==="neutral")});const failed=want.some(n=>byName(n).some(x=>["failure","timed_out","cancelled","action_required"].includes(x.conclusion)));process.stdout.write(ok?"green":failed?"red":"pending")})')
+              | REQUIRED_CHECKS="$required" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const want=JSON.parse(process.env.REQUIRED_CHECKS||"[]");if(!Array.isArray(want)||!want.length){process.stdout.write("pending");return}let runs=[];try{runs=(JSON.parse(s).check_runs||[])}catch{process.stdout.write("pending");return}const byName=n=>runs.filter(r=>r.name===n);const ok=want.every(n=>{const r=byName(n);return r.length>0&&r.every(x=>x.conclusion==="success"||x.conclusion==="skipped"||x.conclusion==="neutral")});const failed=want.some(n=>byName(n).some(x=>["failure","timed_out","cancelled","action_required"].includes(x.conclusion)));process.stdout.write(ok?"green":failed?"red":"pending")})')
             echo "candidate $candidate: $verdict"
             if [ "$verdict" = "green" ]; then target=$candidate; break; fi
           done
@@ -200,7 +208,7 @@ jobs:
 
   # Source retirement: read-only, after unchanged exact-head CI gate.
   source-retirement:
-    needs: release-gate
+    needs: [release-gate, resolve-target]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -210,10 +218,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # The classifier reads a main commit's delta. A workflow_run trigger carries no `before`, so this
+      # step names the same delta the push would have: the deployed target against its first parent,
+      # which is the previous commit on main. It runs before the classifier so that the classifier's
+      # own invocation stays the single line the release guards read.
+      - id: before
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
+        run: |
+          set -euo pipefail
+          if printf '%s' "$PUSH_BEFORE" | grep -Eq '^[a-f0-9]{40}$'; then
+            echo "BEFORE_SHA=$PUSH_BEFORE" >> "$GITHUB_ENV"
+          else
+            before=$(git rev-parse "$HEAD_SHA^")
+            echo "BEFORE_SHA=$before" >> "$GITHUB_ENV"
+            echo "no push before-sha on this event; classifying $before..$HEAD_SHA"
+          fi
       - id: retirement
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          BEFORE_SHA: ${{ github.event.before }}
+          EVENT_NAME: ${{ github.event_name == 'workflow_run' && 'push' || github.event_name }}
           HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
         run: node scripts/classify-source-retirement.mjs >> "$GITHUB_OUTPUT"
 
@@ -259,7 +283,7 @@ jobs:
         run: bash scripts/apply-deploy-migrations.sh
 
   deploy:
-    needs: migrate-db
+    needs: [migrate-db, resolve-target]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -445,12 +469,14 @@ jobs:
               const marker = `— workflow: ${{ github.workflow }}, commit: `;
               const ours = issue => !issue.pull_request && (issue.title === title
                 || (/^Deploy [a-z]+ — workflow: /.test(issue.body ?? '') && (issue.body ?? '').split('\n')[0].includes(marker)));
-              const existing = open.find(ours);
+              // DEPLOY-incident-close-all (D-827): a failed run can leave more than one matching incident
+              // open (#3846 and #3847); a success closes every one of them, not only the first.
+              const matching = open.filter(ours);
               if (status === 'success') {
-                if (existing) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
-                  await github.rest.issues.update({ owner, repo, issue_number: existing.number, state: 'closed' });
-                  console.log('Closed #' + existing.number);
+                for (const issue of matching) {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body: `Deploy succeeded at ${{ github.sha }}: ${run}` });
+                  await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+                  console.log('Closed #' + issue.number);
                 }
               } else {
                 try {
@@ -459,9 +485,9 @@ jobs:
                   if (err.status !== 422) throw err;
                 }
                 const body = `Deploy ${status} — workflow: ${{ github.workflow }}, commit: ${{ github.sha }}, run: ${run}`;
-                if (existing) {
-                  await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body });
-                  console.log('Updated #' + existing.number);
+                if (matching.length > 0) {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: matching[0].number, body });
+                  console.log('Updated #' + matching[0].number);
                 } else {
                   const created = await github.rest.issues.create({ owner, repo, title, body, labels: ['incident'] });
                   console.log('Opened #' + created.data.number);

@@ -24,6 +24,7 @@ import { isUnknownCompany } from "@shared/companies";
 import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../goal/sign-in/ReferrerPasskeySignIn";
 import type { ThreadMessage, ThreadRequest } from "@/lib/threadApi";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
@@ -135,6 +136,8 @@ export function SeekerConversation(props: Props) {
   const line = nextLine(request, company, unknown);
   const canWithdraw = request.status === "pending" && (request.referrerId === null || request.heldForReferrer === true || request.unclaimedAssignment === true);
   const closedFor = ["Declined", "Expired", "Withdrawn"].includes(stage);
+  // ENTRY-live-pages (D-891): an accepted or referred seeker can share proof of the referral.
+  const proofEligible = ["Accepted", "Referred", "Interviewing", "Offer", "Hired"].includes(stage);
   const confirmEmailPending = request.status === "approved" && REFERRED_DEADLINE_ENABLED && confirm !== "email";
   // The immediate next milestone is this screen's one black commit, so it moves
   // into the next-step block; the later milestones stay available as secondary
@@ -198,6 +201,7 @@ export function SeekerConversation(props: Props) {
           {/* D-439: a waiting request is never a dead end; sharing helps a verified employee at the company join and see it sooner. */}
           {canWithdraw && confirm !== "withdraw" ? <GoalButton variant="ghost" flush size="sm" asChild><Link href="/share">Invite a verified employee</Link></GoalButton> : null}
           {stage === "Hired" ? <Link href={`/landed?request=${request.id}`} className="text-g-meta text-g-ink-2 underline underline-offset-2">Thank {referrerGreeting(props.referrerName ?? request.referrerName)}</Link> : null}
+          {proofEligible ? <Link href="/referral-proof" className="text-g-meta text-g-ink-2 underline underline-offset-2">Share proof</Link> : null}
           {laterMilestones.map(m => (
             <GoalButton key={m.status} variant="outline" size="sm" busy={busy} onClick={() => { void run(() => props.onProgress(m.status), "We could not record this milestone"); }}>Mark {m.stage}</GoalButton>
           ))}
@@ -274,6 +278,9 @@ export function SeekerConversation(props: Props) {
 export function ConversationSignInGate({ returnPath }: { returnPath: string }) {
   const { openSignIn } = useAuth();
   const referrerPath = returnPath === "/inbox";
+  // D-838: the referrer-only gate (from=inbox) leads with the passkey when the device's last
+  // confirmed sign-in was a referrer passkey; the shared gate keeps the seeker Sign in primary.
+  const passkeyLeads = useReferrerPasskeyLead(referrerPath);
   // D-716: keep the exact conversation URL (with its ?from=inbox) so the work-email sign-in comes back to it.
   const conversationPath = typeof window !== "undefined" && window.location.pathname.startsWith("/conversation")
     ? `${window.location.pathname}${window.location.search}`
@@ -289,16 +296,23 @@ export function ConversationSignInGate({ returnPath }: { returnPath: string }) {
         <p className="mt-3 text-pretty text-g-meta text-g-ink-2">Conversations stay private to the two people in them.</p>
         <div className="mt-6 max-gdesk:grid">
           {referrerPath ? (
-            <GoalButton variant="primary" touch="large" className="max-gdesk:w-full" asChild>
-              <a href={workEmailHref}>Sign in with your work email</a>
-            </GoalButton>
+            <div className="flex flex-wrap items-center gap-3">
+              <GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" className="max-gdesk:w-full" asChild>
+                <a href={workEmailHref}>Sign in with your work email</a>
+              </GoalButton>
+              <ReferrerPasskeySignInLink returnTo={conversationPath} />
+            </div>
           ) : (
             <>
               <GoalButton variant="primary" touch="large" className="max-gdesk:w-full" onClick={() => { openSignIn(); }}>Sign in</GoalButton>
               {/* D-716: referrer reply emails link to /conversation/<id> without from=inbox, so offer the work-email sign-in beside the seeker one. */}
-              <p className="mt-4 text-g-meta leading-relaxed text-g-ink-3">
-                Give referrals? You can <a href={workEmailHref} className={INLINE_LINK}>sign in with your work email</a>.
-              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <p className="text-g-meta leading-relaxed text-g-ink-3">
+                  Give referrals? You can <a href={workEmailHref} className={INLINE_LINK}>sign in with your work email</a>.
+                </p>
+                {/* D-838: the passkey stays outline; the seeker Sign in above keeps this shared gate's one primary. */}
+                <ReferrerPasskeySignInLink returnTo={conversationPath} primary={false} />
+              </div>
             </>
           )}
         </div>

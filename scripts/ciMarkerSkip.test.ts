@@ -63,7 +63,7 @@ const CLASSIFYING_JOBS = ["typecheck", SHARD_JOB, "production build"] as const;
 const CAPTURE_PLAN_JOB = "release captures (plan)";
 const CAPTURE_JOB = "release captures (${{ matrix.id }})";
 /** GATE-e2e-shard: the matrix job that runs the journey suite in six measured shards (job key `e2e-shard`). */
-const E2E_SHARD_JOB = "e2e journeys (shard ${{ matrix.shard }}/6)";
+const E2E_SHARD_JOB = "e2e journeys (shard ${{ matrix.shard }}/4)";
 /** GATE-e2e-shard: the job that carries the `e2e journeys` check name; it runs no test, only reads its shards. */
 const E2E_JOB = "e2e journeys";
 const CI_JOBS = [...REQUIRED_JOBS, "queue gate (branch naming, D-166)", SHARD_JOB, E2E_SHARD_JOB, E2E_JOB, CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
@@ -167,7 +167,7 @@ describe("H1: every required job starts, and only its own classifier may skip st
     // one among the required checks: the aggregate, which carries
     // `if: ${{ always() }}` so it always starts. GATE-release-captures adds the
     // one other: the NON-required capture matrix waiting on its planner. GATE-e2e-shard adds a third of the
-    // same kind: the `e2e journeys` aggregate waits on the six shards and always starts, so a failed or
+    // same kind: the `e2e journeys` aggregate waits on the shards and always starts, so a failed or
     // skipped shard is reported red rather than hidden.
     const needsLines = ci.split("\n").filter((line) => /^\s+needs:/.test(line));
     expect(needsLines).toEqual(["    needs: test-shard", "    needs: e2e-shard", "    needs: capture-plan"]);
@@ -438,7 +438,8 @@ describe("GATE-release-captures: non-required release captures", () => {
     const block = jobBlock(CAPTURE_PLAN_JOB);
     expect(block).toMatch(/^capture-plan:\n/);
     const jobIfs = block.split("\n").filter((line) => /^\s{4}if:\s/.test(line));
-    expect(jobIfs).toEqual(["    if: ${{ github.event_name == 'pull_request' }}"]);
+    // CI-queue-slots: a draft pull request releases nothing, so the planner does not start for one.
+    expect(jobIfs).toEqual(["    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == false }}"]);
     expect(block).not.toContain("pnpm install");
     expect(block).not.toMatch(/^\s+needs:/m);
     expect(block).toContain("      capture: ${{ steps.plan.outputs.capture }}\n      matrix: ${{ steps.plan.outputs.matrix }}\n");
