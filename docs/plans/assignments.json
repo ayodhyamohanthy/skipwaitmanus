@@ -31921,6 +31921,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-913 CEO review (D-515 stand-in, referrer journey sign-in; D-494, D-495, D-817, D-792, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 4ab702cff): GoalSignInDialog sets skipwait:referrer-otp-landing on mount (client/src/pages/goal/referrer/GoalReferrer.tsx:112) and renders <GoalOtpSignIn /> with no onSignedIn (:134); the page effect consumes the marker and sends the referrer to safeReturnTo || /inbox (:383-386). Under D-494 a returning referrer is password-first (GoalOtpSignIn.tsx:27); code, passkey and password-save paths reload the page when onSignedIn is absent (:88,96,99), but the password path calls window.location.assign(/referrer-home) (:93), so the dialog landing (/inbox or returnTo=/post-opportunity) is skipped and markReferrerOtpLanding(false) (only on dialog close/Escape, GoalReferrer.tsx:117,123) never runs, leaving the marker 1 in sessionStorage so a later /referrer visit in the same tab redirects to /inbox. ReferrerPasswordForm.tsx:31-38 posts { email, password } with no returnTo; server/_core/referrerPassword.ts:197 returns safeSignInReturnTo(body.returnTo, origin) ?? /referrer-home and the wrapper ignores the argument. Fix per packet docs/plans/REFER-password-signin-landing.md: in client/src/pages/goal/referrer/GoalOtpSignIn.tsx:93 change the password path no-onSignedIn fallback to window.location.reload() like the other paths, keeping onSignedIn() when provided; red-first tests in client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx (password with no onSignedIn reloads and never assigns /referrer-home; with onSignedIn calls it and does not reload; code/passkey paths unchanged). Keep ReferrerPasswordForm, GoalReferrerCodeForm, the server password route and the marker module unchanged. No server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-password-signin-landing.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-company-filter-row-click.md",
+      "syncedTo": "D-914",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-company-filter-row-click",
+      "title": "Clicking a company row in the /jobs Company filter closes the dropdown without selecting it: the row is a label wrapping a checkbox and the dropdown's onBlur closes the panel before the label click toggles the checkbox, so only the small checkbox works (D-914)",
+      "lane": "jobs-company-filter-row-click",
+      "branch": "agent/queue/jobs-company-filter-row-click",
+      "owns": [
+        "client/src/pages/jobs/JobsResultsFilters.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/jobs/JobsResultsFilters.test.tsx",
+        "design/goal-ui/captures/jobs-company-filter-row-click/**",
+        "docs/plans/tasks/0002-JOBS-company-filter-row-click.json",
+        "docs/plans/JOBS-company-filter-row-click.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-914 CEO review (seeker journey, search; D-432, D-503, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 1e43dadc8, API 0b1be7b9c, web 1210a3618): /jobs?q=engineer&location=India shows 545 jobs; open the Company filter (Company: Any company) and click/tap the Okta row text: the Company options panel closes and the URL stays /jobs?q=engineer&location=India with 545 jobs; clicking the small checkbox beside Okta works: /jobs?q=engineer&company=okta&location=India 47 jobs; on a phone (390, touch) tapping the Okta row closes the dropdown without selecting while tapping the checkbox selects. Code: client/src/pages/jobs/JobsResultsFilters.tsx:56-184 CompanyMultiSelect; :99-100 onBlur closes the panel when relatedTarget is outside; :153-171 each option row is a label wrapping a checkbox; clicking the label text blurs with relatedTarget null so setOpen(false) removes the panel before the label click toggles the checkbox. Tests click the checkbox directly (JobsResultsPage.test.tsx:229,231), so the row-click path is untested. Fix per packet docs/plans/JOBS-company-filter-row-click.md: make the company row click/tap select the company without the blur closing the panel first, keeping the checkbox, label, filter input, Escape/outside close and Clear companies; red-first tests for row click, checkbox click, outside click, Escape and Clear; 1280/390 captures in design/goal-ui/captures/jobs-company-filter-row-click/. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/JOBS-company-filter-row-click.md."
     }
   ]
 }
