@@ -32139,7 +32139,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-company-filter-row-click.md",
       "syncedTo": "D-914",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
