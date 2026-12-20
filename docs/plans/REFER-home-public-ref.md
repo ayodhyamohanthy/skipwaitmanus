@@ -95,4 +95,4 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- REFER-home-public-ref: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · be52 — 2026-12-20 — branch agent/queue/refer-home-public-ref
+- REFER-home-public-ref: done — 0b30edfbd — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · be52 — 2026-12-20 — branch agent/queue/refer-home-public-ref. `inboxRowSchema` now parses optional `publicRef` and `GoalReferrerHome` renders it first in `goal-referrer-row-ref` (omitting the ref when absent, never `1000 + item.id`); red-first `referrerHomeGoal.test.tsx` plus the same-row pin `referrerHome.test.tsx` updated, 62/62 focused pass; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` green; full local vitest 27228 passed / 70 skipped / 7 failed (3 known macOS host git-hook/path script tests, red-main supplyReward clock test fixed by PR #4009, 2 load flakes that pass alone); exact-head CI and the signed-in live readback follow deploy.
