@@ -146,6 +146,15 @@ function spaceQualifierQueries(places: GazetteerIndex, query: string): readonly 
   return Array.from(out);
 }
 
+/** D-850: a comma-qualified tail ("San Francisco, CA", "London, UK") resolves through the same country and
+ * region qualifier rewriting the typeahead uses, so the splitter reads the place the filter resolves. */
+function commaQualifiedPlace(places: GazetteerIndex, tail: string): boolean {
+  if (!tail.includes(",")) return false;
+  const base = withCountryQualifiers(places, tail);
+  if (places.search(base, { exact: true, limit: 1 }).length > 0) return true;
+  return withRegionQualifiers(places, base).some(candidate => places.search(candidate, { exact: true, limit: 1 }).length > 0);
+}
+
 /** D-793: the gazetteer's own matches plus the everyday country names, ranked together (exact, then prefix by population). */
 function mergedMatches(places: GazetteerIndex, query: string, options: { kinds?: readonly GazetteerPlace["kind"][]; limit: number }): readonly GazetteerMatch[] {
   const found = places.search(query, options);
@@ -304,7 +313,7 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
     if (!afterIn && !scoped && location.split(" ").some(word => TITLE_WORDS.has(word))) continue;
     const found = location === "remote" || isCountryAlias(places, countryName) || places.search(scoped ?? tail, {
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
-    }).length > 0;
+    }).length > 0 || (!scoped && commaQualifiedPlace(places, tail));
     // D-856: a space-separated qualifier ("london uk", "austin tx", "bengaluru india") resolves through
     // the same country/region rewrite; the longest tail wins ("new york ny" before "york ny").
     const qualified = !found && !tail.includes(",") && spaceQualifierQueries(places, tail)
