@@ -539,3 +539,44 @@ describe("normalized Ashby and Greenhouse labels resolve to whole places (JOBS-1
     }
   });
 });
+
+// LOC-typeahead-country-short-names (D-854): the everyday short country names resolve to their country in
+// the filter, and the US alias "America" never matches the multi-region raw text "North America".
+describe("short country names (LOC-typeahead-country-short-names, D-854)", () => {
+  it("resolves USA, America, U.S. and U.S.A. to the United States and Britain, U.K. to the United Kingdom", () => {
+    const places = resolver();
+    for (const query of ["USA", "America", "U.S.", "U.S.A."]) {
+      expect(places.resolve([query]).placeIds, query).toContain(6252001);
+      expect(places.matcher(query)(["Austin, Texas, United States"]), query).toBe(true);
+      expect(places.matcher(query)(["London, UK"]), query).toBe(false);
+    }
+    for (const query of ["Britain", "U.K."]) {
+      expect(places.resolve([query]).placeIds, query).toContain(2635167);
+      expect(places.matcher(query)(["London, UK"]), query).toBe(true);
+      expect(places.matcher(query)(["London, Great Britain"]), query).toBe(true);
+      expect(places.matcher(query)(["Austin, Texas, United States"]), query).toBe(false);
+    }
+    expect(places.option("America")).toEqual({ label: "United States", kind: "place", name: "united states", city: false });
+    expect(places.option("Britain")).toEqual({ label: "United Kingdom", kind: "place", name: "united kingdom", city: false });
+  });
+
+  it("never matches the multi-region raw text North America for the US aliases", () => {
+    const places = resolver();
+    for (const query of ["USA", "America", "United States", "US", "U.S.", "U.S.A."]) {
+      expect(places.matcher(query)(["North America"]), query).toBe(false);
+      expect(places.matcher(query)(["Europe America"]), query).toBe(false);
+    }
+    expect(places.matcher("North America")(["North America"])).toBe(true);
+  });
+
+  it("keeps the existing country names and aliases unchanged", () => {
+    const places = resolver();
+    expect(places.matcher("USA")(["SF"])).toBe(true);
+    expect(places.matcher("United States")(["Austin, Texas, USA"])).toBe(true);
+    expect(places.matcher("US")(["Austin office"])).toBe(false);
+    expect(places.matcher("UK")(["London, UK"])).toBe(true);
+    expect(places.matcher("Great Britain")(["London, UK"])).toBe(true);
+    expect(places.matcher("United States of America")(["Austin, Texas, United States"])).toBe(true);
+    expect(places.matcher("India")(["Bengaluru, India"])).toBe(true);
+  });
+});

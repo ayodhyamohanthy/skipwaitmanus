@@ -196,6 +196,21 @@ describe("useUniversalSearch", () => {
     expect(result.current.noMatch).toBe(false);
   });
 
+  it("SEARCH-jobs-word-place-query (D-845): exposes the remote location result query for a leading jobs word", async () => {
+    stub(200, answer({
+      query: "jobs remote software engineer",
+      splitQuery: "software engineer",
+      jobs: [job({ id: 31, title: "Software Engineer", locationMatch: true })],
+      locationResult: { location: "remote", state: "matched", query: "software engineer" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("jobs remote software engineer", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.rankedLocation).toBe("remote");
+    expect(result.current.rankedQuery).toBe("software engineer");
+    expect(result.current.jobs.map(item => item.id)).toEqual([31]);
+    expect(result.current.noMatch).toBe(false);
+  });
+
   it("D-852: exposes a role word that is a company prefix (data jobs) as rankedQuery", async () => {
     stub(200, answer({ query: "data jobs", splitQuery: "data", jobs: [job({ title: "Data Engineer" })] }));
     const { result } = renderHook(() => useUniversalSearch("data jobs", true), { wrapper });
