@@ -654,6 +654,8 @@ export const AGENT_ERROR = {
   inviteLinkScope: "This agent cannot create or revoke invite links",
   /** D-443 (2), D-911 (AGENT-ACT-account-preferences): changing the person's language, time zone or date format needs the `send` scope. */
   preferencesScope: "This agent cannot change your settings",
+  /** D-443 (2), D-905 (AGENT-ACT-open-referrals): granting or revoking Open to referrals consent needs the `send` scope. */
+  openReferralsScope: "This agent cannot change your Open to referrals consent",
   /** D-443 (2), D-929 (AGENT-ACT-developer-apps): registering an app, changing its webhook or submitting it for review needs the `send` scope. */
   developerAppsScope: "This agent cannot manage your developer apps",
 } as const;
