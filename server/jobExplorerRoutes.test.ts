@@ -1292,3 +1292,89 @@ describe("SEARCH-career-stage-level-query (D-892): splitLevel reaches the strict
     expect(results).toHaveBeenCalledExactlyOnceWith({ q: "engineer", level: 2, offset: 0 });
   });
 });
+
+describe("SEARCH-company-place-jobs-query (D-966): a company and a place with a job-search word on /api/jobs/results", () => {
+  const stripeRow = {
+    id: 94, companyId: 43, companySlug: "stripe", companyName: "Stripe", title: "Payments Engineer", locations: '["London"]',
+    workMode: "hybrid", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+    applyUrl: "https://stripe.example/careers/payments-engineer", snippet: "Stored public snippet", publishedAt: null,
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+  };
+  const listed = [
+    { slug: "stripe", name: "Stripe" }, { slug: "google", name: "Google" }, { slug: "meta", name: "Meta" },
+  ];
+  function companyPlaceStore(total = 43) {
+    const summary = {
+      total: String(total), location_total: String(total), updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = [
+      [[summary], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[stripeRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (statement: SQL): Promise<object> => {
+      const sqlText = new MySqlDialect().sqlToQuery(statement).sql;
+      if (sqlText.includes("FROM companies c WHERE c.status = 'listed' ORDER BY c.sortOrder ASC, c.id ASC")) return [listed, []];
+      if (sqlText.includes("SELECT DISTINCT j.locations")) return [[{ locations: '["London"]', workMode: "hybrid" }], []];
+      if (sqlText.includes("LOWER(TRIM(c.name)) =")) return [[], []];
+      return replies[index++] ?? [[], []];
+    });
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-21T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return { app, execute };
+  }
+
+  it.each([
+    ["stripe london jobs", "stripe"],
+    ["stripe london careers", "stripe"],
+    ["london stripe jobs", "stripe"],
+    ["london stripe", "stripe"],
+    ["london google jobs", "google"],
+    ["london meta jobs", "meta"],
+  ] as const)("q=%j answers splitQuery %j and splitLocation london", async (q, company) => {
+    const response = await request(companyPlaceStore().app).get("/api/jobs/results").query({ q });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(43);
+    expect(response.body.splitQuery).toBe(company);
+    expect(response.body.splitLocation).toBe("london");
+    expect(response.body.jobs.map((job: { id: number }) => job.id)).toEqual([94]);
+  });
+
+  it("q=stripe london jobs answers the same catalog jobs as q=stripe&location=london", async () => {
+    const inline = companyPlaceStore();
+    const explicit = companyPlaceStore();
+    const inlineResponse = await request(inline.app).get("/api/jobs/results").query({ q: "stripe london jobs" });
+    const explicitResponse = await request(explicit.app).get("/api/jobs/results").query({ q: "stripe", location: "london" });
+    expect(inlineResponse.status).toBe(200);
+    expect(explicitResponse.status).toBe(200);
+    expect(inlineResponse.body.splitQuery).toBe("stripe");
+    expect(inlineResponse.body.splitLocation).toBe("london");
+    expect(inlineResponse.body.total).toBe(explicitResponse.body.total);
+    expect(inlineResponse.body.jobs).toEqual(explicitResponse.body.jobs);
+  });
+
+  it("q=london stripe answers the same catalog jobs as q=stripe&location=london", async () => {
+    const inline = companyPlaceStore();
+    const explicit = companyPlaceStore();
+    const inlineResponse = await request(inline.app).get("/api/jobs/results").query({ q: "london stripe" });
+    const explicitResponse = await request(explicit.app).get("/api/jobs/results").query({ q: "stripe", location: "london" });
+    expect(inlineResponse.status).toBe(200);
+    expect(inlineResponse.body.splitQuery).toBe("stripe");
+    expect(inlineResponse.body.splitLocation).toBe("london");
+    expect(inlineResponse.body.total).toBe(explicitResponse.body.total);
+    expect(inlineResponse.body.jobs).toEqual(explicitResponse.body.jobs);
+  });
+});
