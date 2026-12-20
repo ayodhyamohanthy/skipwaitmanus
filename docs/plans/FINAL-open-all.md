@@ -242,3 +242,25 @@ value is `"true"`; this switch is a project-token string that is off when blank:
   `VITE_MIXPANEL_TOKEN: ${{ vars.VITE_MIXPANEL_TOKEN }}` to the Pages build env with a config-contract pin, asks the
   owner (D-434 (3)) for the public project token as the repository variable, and proves the four events arrive only
   after "Accept all"; rollback removes the line or clears the variable. Packet: `docs/plans/ANALYTICS-mixpanel-release.md`.
+
+### 5.6 December 20 recount: a built Clarity replay switched off with no finishing row (D-834)
+
+A recount of the Pages build env (`.github/workflows/deploy-pages.yml`) against the repository secrets it reads found
+the consent-gated Microsoft Clarity session replay built and CSP-wired (`AUDIT-analytics-consent` done, D-490 A5,
+PR #2632, `d1342e53e`) but never loaded, with no row that turns it on. The D-619, D-724, D-766 and D-823 recounts
+scanned `*_ENABLED = false` constants, Worker/`.env.example` string switches, `"true"` `VITE_*` flags and the Mixpanel
+token; this switch is a `VITE_*` value read from a repository secret that was never added:
+
+- `VITE_CLARITY_PROJECT_ID` → `ANALYTICS-clarity-release` (D-834, Tier 2) — `clarityConfig.ts:10-21` returns null when
+  the build carries no project id, `clarity.ts:73-88` then returns false before `Clarity.init`, and
+  `CookieConsent.tsx:186` renders the essential-only notice ("Essential cookies only: they keep you signed in and the
+  site working.") with no "Accept all" choice. `.github/workflows/deploy-pages.yml:93` reads
+  `VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }}` (`.env.example:274` keeps it blank), the CSP
+  already allows `https://*.clarity.ms` and `https://c.bing.com` (`functions/_middleware.ts:209,226-227`), and the
+  Privacy Policy already describes Clarity (`TrustPrivacy.tsx:58,68`); `gh secret list` has no
+  `VITE_CLARITY_PROJECT_ID`, and live `https://skipwait.me/` bundle `assets/index-EscqVnfy.js` carries the Clarity SDK
+  loader (`clarity.ms/tag/`) with no project id. The row keeps the Pages env line with a comment and rollback, adds a
+  config-contract pin, records the QA evidence, asks the owner (D-434 (3)) for the public project id as the repository
+  secret `VITE_CLARITY_PROJECT_ID` (clarity.microsoft.com → Settings → Overview), and proves the consent-gated replay
+  loads only after "Accept all"; rollback removes the secret or the line. Packet:
+  `docs/plans/ANALYTICS-clarity-release.md`.
