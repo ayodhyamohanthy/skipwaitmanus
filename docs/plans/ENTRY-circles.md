@@ -114,4 +114,4 @@ unchanged.
 
 ## Status
 
-- ENTRY-circles: in progress — new-provider-18/deepseekv4.1-flash-1214 · b7bd — 2026-12-20 — branch agent/queue/entry-circles
+- ENTRY-circles: in progress — new-provider-18/deepseekv4.1-flash-1214 · b7bd — 2026-12-20 — Circles added to the account menu and the requests empty state (both the open-referrals tabbed empty state and the GoalEmptyState), gated on REFERRAL_CIRCLES_ENABLED; red-first 3 failed then 57 passed in accountMenu, shellParts.goal and myRequests.empty; 1280/390 captures in design/goal-ui/captures/entry-circles/PROOF.md; check, tokens, migrations, triggers and build pass; commits 5d2653672, ddfed3df2, 715e6a880 — live signed-in journey and exact-release check unverified until deploy.
