@@ -229,6 +229,18 @@ describe("GET /api/jobs/results", () => {
     expect(results).toHaveBeenCalledExactlyOnceWith({ q: "remote jobs", offset: 0 });
   });
 
+  it("D-798: passes a remote-in-place split through the strict response with splitWorkMode and splitLocation and no splitQuery", async () => {
+    const split: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote", splitLocation: "india" };
+    const results = vi.fn(async () => split);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "remote in india" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitWorkMode).toBe("remote");
+    expect(response.body.splitLocation).toBe("india");
+    expect(response.body).not.toHaveProperty("splitQuery");
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "remote in india", offset: 0 });
+  });
+
   it("D-755/D-452 (8): passes the list-level updatedAt through the strict response and refuses a malformed one", async () => {
     const timed: JobsResultsResponse = { ...resultsBody, updatedAt: "2026-12-19T14:40:00.000Z" };
     const test = resultsApp({ store: fullStore({ results: async () => timed }) });
@@ -494,5 +506,89 @@ describe("SEARCH-role-jobs-query (D-783): role-query split fields", () => {
     expect(response.status).toBe(200);
     expect(results).toHaveBeenCalledExactlyOnceWith({ q: "engineer jobs", exact: "1", offset: 0 });
     expect(response.body.splitQuery).toBeUndefined();
+  });
+});
+
+describe("SEARCH-jobs-in-place-query (D-795): place-only split fields", () => {
+  it("returns additive splitPlaceOnly with splitLocation and no splitQuery", async () => {
+    const splitBody = { ...resultsBody, splitPlaceOnly: true as const, splitLocation: "bengaluru", total: 908 };
+    const results = vi.fn(async () => splitBody);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "jobs in bengaluru", location: "India", locDefault: "1" });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "jobs in bengaluru", location: "India", locDefault: "1", offset: 0 });
+    expect(response.body.splitPlaceOnly).toBe(true);
+    expect(response.body.splitLocation).toBe("bengaluru");
+    expect(response.body).not.toHaveProperty("splitQuery");
+    expect(response.body.total).toBe(908);
+  });
+
+  it("returns splitPlaceOnly with splitWorkMode remote for a remote place", async () => {
+    const splitBody = { ...resultsBody, splitPlaceOnly: true as const, splitWorkMode: "remote" as const, total: 4713 };
+    const test = resultsApp({ store: fullStore({ results: async () => splitBody }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "jobs in remote" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitPlaceOnly).toBe(true);
+    expect(response.body.splitWorkMode).toBe("remote");
+    expect(response.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("refuses a place-only response that also carries splitQuery", async () => {
+    const bad = { ...resultsBody, splitPlaceOnly: true, splitLocation: "bengaluru", splitQuery: "jobs" };
+    const test = resultsApp({ store: fullStore({ results: async () => bad as JobsResultsResponse }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "jobs in bengaluru" });
+    expect(response.status).toBe(500);
+  });
+});
+
+describe("SEARCH-employment-type-query (D-789): part time and full time reach the real store with no split", () => {
+  const jobRow = {
+    id: 91, companyId: 42, companySlug: "acme", companyName: "Acme", title: "Part Time - Advanced Practice Provider", locations: '["Remote"]',
+    workMode: "remote", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+    applyUrl: "https://acme.example/careers/part-time", snippet: "Stored public snippet", publishedAt: null,
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+  };
+  function liveStore(total: number) {
+    const summary = {
+      total: String(total), location_total: null, updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = [
+      [[summary], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[jobRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (): Promise<object> => replies[index++] ?? [[], []]);
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-20T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return app;
+  }
+
+  it("q=part time answers total 209 with no split fields", async () => {
+    const response = await request(liveStore(209)).get("/api/jobs/results").query({ q: "part time" });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(209);
+    expect(response.body).not.toHaveProperty("splitQuery");
+    expect(response.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("q=full time answers total 173 with no split fields", async () => {
+    const response = await request(liveStore(173)).get("/api/jobs/results").query({ q: "full time" });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(173);
+    expect(response.body).not.toHaveProperty("splitQuery");
+    expect(response.body).not.toHaveProperty("splitLocation");
   });
 });

@@ -128,9 +128,9 @@ type Intent = "seeker" | "referrer";
 const INTENT_RETURN_TO: Readonly<Record<Intent, string>> = { seeker: "/explore", referrer: "/referrer-setup" };
 
 const INTENT_COPY: Readonly<Record<Intent, { goal: string; sub: string; kicker: string }>> = {
-  seeker: { kicker: "SIGN IN", goal: "Get referred.", sub: "Sign in to send your ask - or keep exploring first, no account needed." },
+  seeker: { kicker: "SIGN IN", goal: "Get referred.", sub: "Sign in to send your referral request - or keep exploring first, no account needed." },
   // FOUNDER-LOCKED (Oct 16 2026): referrers sign in with a work-email OTP only.
-  referrer: { kicker: "SIGN IN", goal: "Help the right person in.", sub: "Your work email verifies your company and stays private. You choose every ask." },
+  referrer: { kicker: "SIGN IN", goal: "Help the right person in.", sub: "Your work email verifies your company and stays private. You choose every referral request." },
 };
 
 /** Goal-UI sign-in (doctrine: opens with the goal, one commit per step, ink on

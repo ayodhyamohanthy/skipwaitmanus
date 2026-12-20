@@ -238,10 +238,10 @@ describe("D-018 baseline aggregation", () => {
 
     expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1 }]);
     expect(baseline.coverage.find(row => row.companyDomain === "acme.com")).toMatchObject({ waitingAsks: 1 });
-    // Weekly history still counts operator asks as asks and uncovered.
+    // D-800: weekly history counts only real asks; operator-domain asks are excluded.
     const current = baseline.weeks[baseline.weeks.length - 1];
-    expect(current.asks).toBe(3);
-    expect(current.uncovered).toBe(2);
+    expect(current.asks).toBe(1);
+    expect(current.uncovered).toBe(0);
   });
 
   it("excludes admin and suspended seekers' waiting asks from demand and coverage waitingAsks (D-710)", async () => {
@@ -258,10 +258,50 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 1 }]);
     expect(baseline.coverage.find(row => row.companyDomain === "admin.example")).toMatchObject({ waitingAsks: 0 });
     expect(baseline.coverage.find(row => row.companyDomain === "acme.com")).toMatchObject({ waitingAsks: 1 });
-    // Weekly history still counts every ask, including an admin or suspended seeker's.
+    // D-800: weekly history counts only real asks; admin and suspended seekers' asks are excluded.
     const current = baseline.weeks[baseline.weeks.length - 1];
-    expect(current.asks).toBe(4);
-    expect(current.uncovered).toBe(2);
+    expect(current.asks).toBe(1);
+    expect(current.uncovered).toBe(0);
+  });
+
+  it("counts only real asks in the weekly table and the north-star share (D-800)", async () => {
+    const DEC20 = Date.UTC(2026, 11, 20, 12, 0, 0);
+    const created = Date.UTC(2026, 11, 15, 9, 0, 0);
+    const operator = operatorDomains("ops@skipwait.me");
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        { ...request(1, "acme.com", "pending", created), role: "user", userSuspended: false, personSuspended: false },
+        { ...request(2, "skipwait.me", "pending", created), role: "user", userSuspended: false, personSuspended: false },
+        { ...request(3, "acme.com", "pending", created), role: "admin", userSuspended: false, personSuspended: false },
+        { ...request(4, "acme.com", "approved", created), role: "user", userSuspended: true, personSuspended: false },
+        { ...request(5, "acme.com", "pending", created), role: "user", userSuspended: false, personSuspended: true },
+      ],
+      loadReferrerProfiles: async () => [referrer(11, "acme.com")],
+    }), { nowMs: DEC20, operatorDomains: operator });
+
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.com", waitingAsks: 1, oldestWaitingDays: 5, verifiedReferrers: 1 }]);
+    const current = baseline.weeks[baseline.weeks.length - 1];
+    expect(current).toMatchObject({ weekStart: "2026-12-14", asks: 1, accepted: 0, waiting: 1, uncovered: 0 });
+  });
+
+  it("computes the referred-within-7-days share over real asks only (D-800)", async () => {
+    const DEC20 = Date.UTC(2026, 11, 20, 12, 0, 0);
+    const created = Date.UTC(2026, 11, 15, 9, 0, 0);
+    const operator = operatorDomains("ops@skipwait.me");
+    const mark = (requestId: number) => ({ requestId, actorUserId: 11, action: "progress", resultingStatus: "intro_made", createdAt: new Date(created + 2 * DAY) });
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [
+        { ...request(1, "acme.com", "approved", created, 11), role: "user", userSuspended: false, personSuspended: false }, // real, referred
+        { ...request(2, "acme.com", "pending", created), role: "user", userSuspended: false, personSuspended: false }, // real, not referred
+        { ...request(3, "skipwait.me", "approved", created, 11), role: "user", userSuspended: false, personSuspended: false }, // operator, referred
+        { ...request(4, "acme.com", "approved", created, 11), role: "admin", userSuspended: false, personSuspended: false }, // admin, referred
+      ],
+      loadTransitionsSince: async () => [mark(1), mark(3), mark(4)],
+      loadReferrerProfiles: async () => [referrer(11, "acme.com")],
+    }), { nowMs: DEC20, operatorDomains: operator });
+
+    expect(baseline.referredWithin7DaysPct).toBe(50); // 1 referred real ask / 2 real asks, not 3 / 4 = 75
+    expect(baseline.weeks[baseline.weeks.length - 1]).toMatchObject({ weekStart: "2026-12-14", asks: 2, referredWithin7Days: 1 });
   });
 
   it("counts a pending unassigned ask older than the 28-day window in demand and coverage", async () => {

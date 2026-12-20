@@ -187,9 +187,10 @@ describe("D-610 verified referrer rule", () => {
     expect(baseline.demand.find(row => row.companyDomain === "acme.com")?.verifiedReferrers).toBe(2);
     expect(baseline.demand.find(row => row.companyDomain === "beta.com")?.verifiedReferrers).toBe(1);
 
-    // The weekly uncovered count uses the same verified coverage: 7 of the 9 asks have no verified referrer.
+    // D-800: the weekly uncovered count uses the same real-ask scope and verified coverage:
+    // 6 real asks (the 3 operator-domain asks excluded), 4 with no verified referrer.
     const current = baseline.weeks[baseline.weeks.length - 1];
-    expect(current.asks).toBe(9);
-    expect(current.uncovered).toBe(7);
+    expect(current.asks).toBe(6);
+    expect(current.uncovered).toBe(4);
   });
 });

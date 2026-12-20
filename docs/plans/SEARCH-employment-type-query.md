@@ -83,4 +83,4 @@ No other files are in this row. Shares `server/locationSearch.ts` and `server/lo
 
 ## Status
 
-- SEARCH-employment-type-query: todo — registered by CEO review (D-789), 2026-12-20.
+- SEARCH-employment-type-query: done — 5bf6d1db0 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 9ddb — 2026-12-20 — branch agent/queue/search-employment-type-query. Fix: `EMPLOYMENT_TYPE_WORDS` (`time`, `part`, `day`) added to the trailing-place guard in `server/locationSearch.ts` (D-789); "part time", "full time", "engineer part", "engineer day", "software engineer full time" and "engineer part time" stay whole, while real places still split. Red first: 17 failing in the four test files; after fix focused 4 files 445 passed. Gate: `pnpm check` OK, token audit OK, migration lint OK, deploy triggers OK, full vitest 25,897 passed (the 6 failures are pre-existing environmental `scripts/sync*`/`branchHygiene` that fail identically on clean origin/main; the 3 flaky route tests pass in isolation), `pnpm build` OK. Live check pending deploy.

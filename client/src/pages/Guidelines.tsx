@@ -38,7 +38,7 @@ export default function Guidelines() {
 
     <PolicySection number="02" title="For seekers">
       <p>Link the official job posting. Write a short, specific note. Be truthful about experience and work authorization.</p>
-      <p>Don&apos;t send identical asks in bulk or follow up more than once if there&apos;s no reply.</p>
+      <p>Don&apos;t send identical referral requests in bulk or follow up more than once if there&apos;s no reply.</p>
     </PolicySection>
 
     <PolicySection number="03" title="For referrers">

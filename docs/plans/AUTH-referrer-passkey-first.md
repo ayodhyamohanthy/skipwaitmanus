@@ -125,4 +125,4 @@ legal or ranking-order change.
 
 ## Status
 
-- AUTH-referrer-passkey-first: todo — registered by CEO review (D-792), 2026-12-20.
+- AUTH-referrer-passkey-first: done — 20ef347ef — DeepSeek V4.1 Flash · 6bea — 2026-12-20 — branch agent/queue/referrer-passkey-first — a returning referrer whose last confirmed sign-in was a referrer passkey now gets one primary "Use a passkey" above the work-email field on the password form and on the code form at 1280 and 390; a device without the hint keeps the outline button (above on the password form, below on the code form) and Sign in/Send primary; availability, WebAuthn and the confirmed hint still gate it, and the password/code fallbacks and referrer-only routes are kept. Red first: 5 new presentation cases failed (5 failed / 13 passed); the file is 18/18 and all 16 sign-in files are 240/240. Gate: pnpm check 0, token audit OK, migration lint OK, deploy triggers OK, pnpm build 0; full local vitest 25,981 passed / 70 skipped with 4 host-load flakes in untouched script/server tests, all 4 files rerun 92/92. Required CI, landing and live readback at 1280/390 remain pending.
