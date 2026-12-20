@@ -4023,7 +4023,8 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       return noStore(res).status(201).json({ app });
     } catch (error) {
       const mapped = developerAppError(error, DEVELOPER_APP_MESSAGES.create);
-      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: mapped.denied ? "denied" : "failure", detail: mapped.denied ? "invalid input" : undefined });
+      const detail = mapped.status === 400 ? "invalid input" : mapped.status === 402 ? "plan required" : undefined;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: mapped.denied ? "denied" : "failure", detail });
       return noStore(res).status(mapped.status).json({ error: mapped.message });
     }
   });
