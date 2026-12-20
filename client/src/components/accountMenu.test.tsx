@@ -182,6 +182,25 @@ describe("AccountMenu", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/inbox"));
   });
 
+  it("shows Referrer home only for a server-verified referrer and opens /referrer-home (D-894)", async () => {
+    renderMenu();
+    await openMenuAndSettle();
+    expect(screen.queryByRole("menuitem", { name: "Referrer home" })).toBeNull();
+    cleanup();
+    accessReply = VERIFIED;
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Referrer home" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/referrer-home"));
+  });
+
+  it("keeps Referrer home hidden when the verification check fails (D-894)", async () => {
+    accessReply = { status: 500, body: { error: "We could not check your company-email access" } };
+    renderMenu();
+    await openMenuAndSettle();
+    expect(screen.queryByRole("menuitem", { name: "Referrer home" })).toBeNull();
+  });
+
   it("does not trust a company address on the sign-in account when the server says not verified", async () => {
     authUser.workEmailOnSession = true;
     renderMenu();

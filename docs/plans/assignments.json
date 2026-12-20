@@ -31178,7 +31178,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-ats-consent.md",
       "syncedTo": "D-863",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -31715,6 +31715,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-898 CEO review (D-481 focus, D-153, D-476, D-565, D-553, D-891, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 192dc25eb, API 29163acb2, web 194643ed1): GET https://skipwait.me/circles answers 200 (title Circles · skipwait.me, h1 Get referred by people you already know in your circle.). Route client/src/App.tsx:301,304; page client/src/pages/goal/circles/GoalCircles.tsx; grep -rn /circles client/src returns only App.tsx, GoalCircles.tsx, CircleCoverage.tsx and tests; client/src/components/warm-first/CircleCoverage.tsx:65 returns null when coverage.length === 0 and :86 is the only Open Circles link, so it renders only for a signed-in person who already has a circle with coverage at that company; client/src/components/AccountMenu.tsx:206-218 lists Notifications, Direct messages, My requests, Referral proofs, Verified work history, Groups, Skippy, Internal openings, Employer dashboard, Share skipwait.me, Settings, Language, Referrer items, Give Feedback and Sign out — no Circles; client/src/components/goal/GoalShell.tsx:237-286 nav lists Find, Wall, Ask, Refer, Asks, Queue, Inbox, Radar, Warm paths and Agents — no Circles; client/src/pages/goal/settings/ sections have no Circles link; grep -rn /circles server shared --include=*.ts returns only the API routes and agent routes; AGENTS.md records no navigation entry links /circles yet. Fix per packet docs/plans/ENTRY-circles.md: add a Circles item -> /circles to client/src/components/AccountMenu.tsx for every signed-in person beside Referral proofs and Verified work history, gated on REFERRAL_CIRCLES_ENABLED; add a quiet Circles link to the MyRequests.tsx empty state; pin them red-first in accountMenu.test.tsx, shellParts.goal.test.tsx and myRequests.empty.test.tsx; capture 1280/390 in design/goal-ui/captures/entry-circles/. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change; the page, routes and stores stay unchanged. Packet docs/plans/ENTRY-circles.md."
+    },
+    {
+      "id": "REFER-conversation-evidence",
+      "title": "A pending request opened on the conversation page shows no pinned work, verified past employers or AI evidence while the queue detail shows all three: mount the shared VouchEvidence section in the deciding block of ReferrerConversation (D-572, D-886)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-conversation-evidence.md",
+      "tier": 2,
+      "lane": "refer-conversation-evidence",
+      "branch": "agent/queue/refer-conversation-evidence",
+      "status": "todo",
+      "syncedTo": "D-899",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/conversation/ReferrerConversation.tsx",
+        "client/src/pages/conversation/ReferrerConversation.evidence.test.tsx",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/REFER-conversation-evidence.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-899 CEO review (D-515 stand-in, referrer journey focus; D-572, D-886, D-475, D-517, D-480, D-425, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 29163acb2, web 194643ed1): GET https://skipwait.me/conversation/1 answers 200; GET https://skipwait.me/api/company-referrals/1/evidence signed out answers 401 Sign in with your work email to review this request; GET https://skipwait.me/api/company-referrals/1 signed out answers 401 Sign in to view this request. Code read 20 Dec 2026 (main c507cf05b): D-572 (3) renders one shared VouchEvidence section (send-time pinned work snapshot, verified past employer domains and date, opted-in AI brief) while VOUCH_EVIDENCE_ENABLED = true, and client/src/pages/MyCompanyInbox.tsx:572-574 mounts it on the queue detail beside PostRulesReview; but every pending ask assigned to the referrer opens on /conversation/:id instead, since client/src/pages/MyCompanyInbox.tsx:381,387 sends each isClaimedByYou row to /conversation/:id?from=inbox (same at :182,275,370,416), and pending asks carry referrerId from a direct or personal-link ask (server/db.ts:3163), a delivered waiting ask or queue allocation (server/db.ts:4365), an open-referral interest acceptance (D-480) and a claim (server/db.ts:4760). On that page client/src/pages/conversation/ReferrerConversation.tsx:173 deciding is true for a pending request assigned to this viewer (or unassigned); :242-252 renders PostRulesReview, Accept & connect / Pass privately and PreAcceptQuestionPanel; :366-384 shows the Referral request section with the pitch only; the import list at :16-41 has no VouchEvidence and the only VOUCH_EVIDENCE_ENABLED use is the intro-call draft at :403. client/src/lib/threadApi.ts:179-226 loadThread returns role referrer-pending for a pending assigned ask, and :55-71 previewSchema parses no workItems. The evidence endpoint already authorizes this caller with no server change: server/vouchEvidenceService.ts:53-59 uses getClaimedCompanyReferralDetail (pending accepted with referrerId = userId at server/db.ts:5193-5202) or getUnclaimedCompanyReferralPreview (or(isNull(referrerId), eq(referrerId, userId)) at server/db.ts:3694). The old /referrer?request=:id ClaimedReview still mounts VouchEvidence (client/src/components/referrer/ClaimedReview.tsx:120), but the queue sends assigned pending asks to /conversation/:id instead. No open row or pull request covers it: VOUCH-evidence is done, REFER-conversation-rules (D-886, merged #4018) added only the rules block and rule-named decline, and no open row or PR names VouchEvidence on ReferrerConversation (board and open PRs checked 20 Dec 2026). Fix per packet docs/plans/REFER-conversation-evidence.md: in client/src/pages/conversation/ReferrerConversation.tsx import VouchEvidence from @/components/referrer-review/VouchEvidence and render {deciding ? <VouchEvidence requestId={request.id} /> : null} in the deciding block beside PostRulesReview (same placement as MyCompanyInbox.tsx:572-574); red-first client/src/pages/conversation/ReferrerConversation.evidence.test.tsx for a deciding request, for accepted/passed/colleague-held requests and while the switch is off; confirm the existing goal-styled boundary entry for components/referrer-review/VouchEvidence.tsx covers the mount. No server, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-conversation-evidence.md."
     },
     {
       "id": "REFER-phone-referrer-home-link",
