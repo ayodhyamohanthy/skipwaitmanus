@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PublicCompany } from "../shared/companies";
-import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, mixedQueryWords, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, hasLeadingCompanySearchPhrase, inCompanyAtQuery, mixedQueryWords, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
 
 const make = (slug: string, name: string, extra: Partial<PublicCompany> = {}): PublicCompany => ({ slug, name, initials: name.slice(0, 2), industry: "Technology", location: "Global", functions: ["Data"], blurb: "x", domains: [`${slug}.com`], openToReferrals: true, ...extra });
 const tcs = make("tcs", "TCS");
@@ -147,6 +147,65 @@ describe("SEARCH-company-work-phrases (D-870): jobs for, work at and working at 
     ["jobs in phoenix", false],
   ] as const)("hasLeadingCompanySearchPhrase(%j) is %s", (query, expected) => {
     expect(hasLeadingCompanySearchPhrase(query)).toBe(expected);
+  });
+});
+
+describe("SEARCH-in-company-query (D-896): a trailing 'in <listed company>' becomes the company reader", () => {
+  const listed = new Set(["stripe", "google", "sofi", "general motors"]);
+  const knownPlaces = new Set(["phoenix", "google", "sofi"]);
+  const aliasOnlyPlaces = new Set(["google", "sofi"]);
+  const checks = () => ({
+    isListedCompany: vi.fn(async (tail: string) => listed.has(tail.toLowerCase())),
+    isKnownPlace: vi.fn(async (tail: string) => knownPlaces.has(tail.toLowerCase())),
+    isPlaceAliasOnly: vi.fn(async (foldedTail: string) => aliasOnlyPlaces.has(foldedTail)),
+  });
+
+  it.each([
+    ["jobs in stripe", "jobs at stripe"],
+    ["jobs in general motors", "jobs at general motors"],
+    ["jobs in google", "jobs at google"],
+    ["jobs in Google", "jobs at Google"],
+    ["jobs in sofi", "jobs at sofi"],
+    ["engineer in stripe", "engineer at stripe"],
+  ] as const)("%j rewrites to %j for the at reader", async (query, expected) => {
+    const read = checks();
+    await expect(inCompanyAtQuery(query, read)).resolves.toBe(expected);
+    expect(read.isListedCompany).toHaveBeenCalled();
+    expect(read.isListedCompany.mock.calls[0]?.[0]).toBe(query.slice(query.lastIndexOf(" in ") + 4));
+  });
+
+  it("keeps a real place for a company-word head without reading companies", async () => {
+    const read = checks();
+    await expect(inCompanyAtQuery("jobs in phoenix", read)).resolves.toBeNull();
+    expect(read.isPlaceAliasOnly).toHaveBeenCalledWith("phoenix");
+    expect(read.isListedCompany).not.toHaveBeenCalled();
+  });
+
+  it("keeps a known place for a role-only head, even when the place is only an alias (D-868)", async () => {
+    const read = checks();
+    await expect(inCompanyAtQuery("engineer in sofi", read)).resolves.toBeNull();
+    expect(read.isKnownPlace).toHaveBeenCalledWith("sofi");
+    expect(read.isPlaceAliasOnly).not.toHaveBeenCalled();
+    expect(read.isListedCompany).not.toHaveBeenCalled();
+  });
+
+  it("leaves words with no company or job-title head alone", async () => {
+    const read = checks();
+    await expect(inCompanyAtQuery("stripe in india", read)).resolves.toBeNull();
+    expect(read.isKnownPlace).not.toHaveBeenCalled();
+  });
+
+  it("leaves a tail with no listed company unchanged", async () => {
+    const read = checks();
+    await expect(inCompanyAtQuery("jobs in unknown", read)).resolves.toBeNull();
+    expect(read.isListedCompany).toHaveBeenCalledWith("unknown");
+  });
+
+  it("leaves a job-search phrase for the D-845 word reader", async () => {
+    const read = checks();
+    await expect(inCompanyAtQuery("engineer in india jobs", read)).resolves.toBeNull();
+    expect(read.isKnownPlace).not.toHaveBeenCalled();
+    expect(read.isListedCompany).not.toHaveBeenCalled();
   });
 });
 
