@@ -29795,7 +29795,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-sandbox-ask-release.md",
       "syncedTo": "D-801",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
