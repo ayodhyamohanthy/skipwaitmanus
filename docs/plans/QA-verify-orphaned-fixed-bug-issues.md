@@ -97,4 +97,4 @@ privacy or legal-text change. Docs-only; focused script tests and required CI.
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-831 (D-515 stand-in, open bug/incident issues focus); docs-only carrier.
+- QA-verify-orphaned-fixed-bug-issues: done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · b466 — 2026-12-20 — branch agent/queue/qa-verify-orphaned-fixed-bug-issues. Verified all four issues on live skipwait.me (API `4834fab27`, web `6c6d5c739`): #3576/#3587 read a 1,438,043-byte Google Careers page into 36,779 chars (preview default still 512 KB); #3585 one `/api/companies/stripe/jobs?preferLocation=India` request at 390 and 1280; #3586 zero signed-out `/api/notifications` requests and 131 shipped tests pass on live-release files; closed all four with evidence comments; recorded in `docs/qa/fixed-bug-issues-verification-3.md`; docs-only.
