@@ -870,12 +870,14 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       return database.readSnapshot(async snapshot => {
         const applyPlaceOnly = (only: { place: string; remote: boolean }): void => {
           const { location: _location, loc: _loc, locDefault: _locDefault, ...rest } = query;
+          // D-897: a place-only split has no title words to search, so drop any splitQuery the phrase read.
+          const { splitQuery: _splitQuery, ...placeSplit } = splitValues;
           if (only.remote) {
             query = jobsResultsQuerySchema.parse({ ...rest, q: "", workMode: "remote" });
-            splitValues = { ...splitValues, splitPlaceOnly: true, splitWorkMode: "remote" };
+            splitValues = { ...placeSplit, splitPlaceOnly: true, splitWorkMode: "remote" };
           } else {
             query = jobsResultsQuerySchema.parse({ ...rest, q: "", location: only.place });
-            splitValues = { ...splitValues, splitPlaceOnly: true, splitLocation: only.place };
+            splitValues = { ...placeSplit, splitPlaceOnly: true, splitLocation: only.place };
           }
         };
         const wholeCompany = async (): Promise<boolean> => rows(z.strictObject({ id: z.number() }), await snapshot.execute(sql
