@@ -6,7 +6,7 @@
 | Lane / branch | `refer-coverage-invite-domain-family` / `agent/queue/refer-coverage-invite-domain-family` |
 | Depends on | none (shares `server/db.ts` and `server/supplyReward.ts` with the open rows that touch company domain families; whoever lands second merges current main and keeps both changes) |
 | Tracked issue | none (fixture on main `cb156940c`, 20 Dec 2026; D-363, D-828, D-043, D-473, D-064, D-055) |
-| Checked | main `cb156940c` (20 Dec 2026), D-865 |
+| Checked | main `cb156940c` (20 Dec 2026), D-873 |
 
 ## Why
 
