@@ -2360,3 +2360,29 @@ describe("SEARCH-tech-skill-queries (D-775): technical skills stay distinct on e
     expect(rankJobTitle("Senior Product Manager", [], "sr pm")).toBe(3);
   });
 });
+
+describe("SEARCH-employment-type-query (D-789): part time and full time are not a trailing place", () => {
+  const partTimeJob = job({ id: 601, title: "Part Time - Advanced Practice Provider", locations: ["Remote"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const fullTimeJob = job({ id: 602, title: "Full Time Nurse Practitioner", locations: ["Remote"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+
+  it.each([
+    ["part time", "part time", partTimeJob],
+    ["full time", "full time", fullTimeJob],
+  ] as const)("D-789: q=%j searches the typed words with no location split or locationResult.query", async (typed, words, hit) => {
+    const reads = vi.fn(async () => [hit]);
+    const result = await runUniversalSearch(typed, deps({ searchJobs: reads }), undefined, undefined, true);
+    expect(reads).toHaveBeenCalledWith(words, SEARCH_JOB_LIMIT * 5);
+    expect(result.jobs.map(row => row.id)).toEqual([hit.id]);
+    expect(result).not.toHaveProperty("locationResult");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("D-789: part time in India still splits the place India", async () => {
+    const indiaJob = job({ id: 603, title: "Part Time - Advanced Practice Provider", locations: ["India"], companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string) => location ? [indiaJob] : []);
+    const result = await runUniversalSearch("part time in India", deps({ searchJobs: reads }), undefined, undefined, true);
+    expect(reads).toHaveBeenCalledWith("part time", SEARCH_JOB_LIMIT * 5, "India");
+    expect(result).toHaveProperty("locationResult", { location: "India", state: "matched", query: "part time" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+});

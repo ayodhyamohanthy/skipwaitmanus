@@ -29507,7 +29507,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-employment-type-query.md",
       "syncedTo": "D-789",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
