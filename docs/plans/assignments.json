@@ -25006,6 +25006,28 @@
       "epic": "ROADMAP"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-job-posting-required-fields.md",
+      "syncedTo": "D-871",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEO-job-posting-required-fields",
+      "title": "Every job page JobPosting fails Google required fields: addressCountry is never written (38,443 pages), remote roles carry TELECOMMUTE with no applicantLocationRequirements and \"Remote\" as a locality, and description is a 400-character snippet cut mid-word",
+      "lane": "seo-job-posting-required-fields",
+      "branch": "agent/queue/seo-job-posting-required-fields",
+      "owns": [
+        "shared/jobPostingPlace.ts",
+        "shared/jobPostingPlace.test.ts",
+        "functions/jobs/[id].ts",
+        "scripts/jobPageFunction.test.ts",
+        "docs/plans/SEO-job-posting-required-fields.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-871 CEO review (seeker journey, search and agent-readiness; D-545, D-465 (6), D-443, D-793, D-854, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7, web 1bdd8b3e7) every /jobs/<id> JobPosting writes addressLocality from the board label and never addressCountry (/jobs/536383 San Francisco, /jobs/413749 India onsite, /jobs/504626 three countries remote) while Google requires addressCountry; /jobs/510213, /jobs/544460 and /jobs/517829 put the literal Remote or a US state in addressLocality with jobLocationType TELECOMMUTE and no applicantLocationRequirements, and /jobs/491129 (no location) claims TELECOMMUTE with nothing else; description is the stored 400-character snippet cut mid-word (/jobs/517829 ends evaluated, and mon) against Google incomplete-content policy; directApply absent although every apply finishes on the employer ATS. total 38443 with facet Remote 4712. D-545 built these pages so SkipWait can appear in Google job results, so the markup cannot currently qualify on any page."
+    },
+    {
       "id": "A11Y-post-opportunity-heading-buttons",
       "title": "Post an opportunity (/post-opportunity): fix axe serious label-content-name-mismatch on the two opportunity-kind buttons at 1280/390 and give the page its one h1",
       "row": "ROADMAP",
@@ -27167,6 +27189,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-628 CEO review (issue #1930, D-464, D-625, D-583, D-594, D-595, D-153): live GET /api/jobs/results (36,702 jobs, 2,193 labels) facets include Gabon 32, Azerbaijan 30, Pa, Boucle du Mouhoun, Burkina Faso 38, Wa, Upper West, Ghana 81 and Canada 1,643 beside Georgia, United States 247, Pennsylvania, United States 184 and California, United States 3,219. On main eeef2b3f0 loadJobPlaceResolver().option returns GA->Gabon, AZ->Azerbaijan, PA->Pa, Boucle du Mouhoun, Burkina Faso, WA->Wa, Upper West, Ghana, CA->Canada; 25 state codes (AL, AZ, AR, CA, CO, DE, GA, ID, IL, IN, KY, LA, ME, MD, MA, MS, MO, MT, NE, NC, PA, SC, SD, VA, WA) resolve to a foreign country or city. Live location=Gabon returns 32/32 jobs, 26 raw GA/Georgia and 15 Samsara jobs from [AZ,FL,GA,PA,TX]; location=Azerbaijan returns 30 jobs with 0 overlap with location=Arizona, United States (178); Burkina Faso label returns 38 with 0 overlap with location=Pennsylvania, United States (184); location=Canada first page includes [San Francisco Bay Area, CA] (6 of 50 US-looking). Root cause: server/jobPlaces.ts extraNames adds US region postal codes, but candidatesFor returns a same-named city before aliases (PA->city Pa, WA->city Wa) and then a unique country (countries.length === 1 ? countries : direct) discards the US region for the country ISO alias (GA, AZ, CA, IN, DE); sourceIdsOnce falls through to the trailing part on an unmatched venue. Fix: resolve a bare two-letter USPS state code (50 states + DC) to its US region ahead of a same-named city or country ISO alias, both standalone and as trailing part after an unmatched venue (San Francisco Bay Area, CA -> California); keep full names (Georgia alone stays ambiguous; Germany/India/Canada still countries; Lancaster, PA still city); option labels <State>, United States and facets follow the matcher; compile/matcher make Georgia/Pennsylvania/Arizona/California, United States match the state-code jobs and stop Gabon/Azerbaijan/Pa, Boucle du Mouhoun, Burkina Faso/Wa, Upper West, Ghana/Canada returning them while genuine country jobs still match; red-first tests in server/jobPlaces.test.ts and server/jobPlaceFacets.test.ts; live facet and query readback after deploy. No schema, migration, route, API shape, ranking, switch, env key, dependency, money, login, identity, privacy or legal change; server/jobSources/greenhouse.ts stays with JOBS-1930-location-places."
+    },
+    {
+      "id": "JOBS-1930-location-street-numeric",
+      "title": "The Location filter still shows street addresses, bare numbers, test labels and region phrases as places: 16 labels covering 102 jobs (02 60, West Coast - United States 11, z-Test & Templates Only 6, US Central 3, 815 W Pershing St 3, 75 3, 5041 W 2400 S 3, 31 2, 248 Tubeway Drive 2, 1021 W Adams St 2, Tel Aviv 1 2, USCA 1, US West Coast 1, Central & Texas Region 1, Alexandra Road 1, 01 1)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-street-numeric.md",
+      "tier": 2,
+      "lane": "jobs-1930-location-street-numeric",
+      "branch": "agent/queue/jobs-1930-location-street-numeric",
+      "status": "todo",
+      "syncedTo": "D-883",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/JOBS-1930-location-street-numeric.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-883 CEO review (seeker journey, location filter; D-726, D-632, D-793, D-829, D-769, D-747, D-743, D-625, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 47fb0d20, web 22e0c47b) GET /api/jobs/results?sort=newest&offset=0 (38,444 jobs, 2,104 location labels) shows 16 non-place labels covering 102 jobs: 02 (60, Lucid Motors), West Coast - United States (11, Databricks), z-Test & Templates Only (6, Coupang), US Central (3, LaunchDarkly), 815 W Pershing St (3, Tovala), 75 (3, Lucid Motors), 5041 W 2400 S (3, Tovala), 31 (2, Lucid Motors), 248 Tubeway Drive (2, Tovala), 1021 W Adams St (2, Tovala), Tel Aviv 1 (2, Okta), USCA (1, Databricks), US West Coast (1, Okta), Central & Texas Region (1, Odeko), Alexandra Road (1, Ninja Van), 01 (1, Lucid Motors); GET /api/companies/lucid-motors/jobs shows 02 beside King Abdullah Economic City on 60 jobs, /api/companies/tovala/jobs shows raw 248 Tubeway Drive, Carol Stream, IL parsed to [248 Tubeway Drive, Carol Stream, IL], /api/companies/coupang/jobs shows z-Test & Templates Only on 6 jobs. Fix: in parseGreenhouseLocation (server/jobSources/greenhouse.ts:706-716) drop a comma part that is a bare number, a street address (leading house number plus street word), a test/placeholder label or a region phrase when another place part remains, and drop a trailing numeric suffix from a city label (Tel Aviv 1 -> Tel Aviv); keep every existing fixture and every real place label unchanged; red-first tests in server/jobSources/greenhouse.test.ts with the live strings; live readback of /api/jobs/results facets after deploy and the affected boards next sync. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
     },
     {
       "row": "ROADMAP",
