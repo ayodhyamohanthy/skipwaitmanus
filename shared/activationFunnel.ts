@@ -3,6 +3,7 @@
 // contract. Visit and ask drafted have no server-side event today and are marked not measured
 // rather than invented (D-086, D-153); web analytics is the owner-provisioned step (D-054).
 import { z } from "zod";
+import { isDemandEligibleSeeker } from "./companyDemand";
 
 export const ACTIVATION_FUNNEL_STEPS = [
   "visit",
@@ -57,6 +58,11 @@ export type ActivationFunnelRequestRow = {
   status: string;
   coverageVisibleAt: Date | string | null;
   createdAt: Date | string;
+  /** D-807: the real-ask scope fields the flow-health query already reads. */
+  companyDomain?: string | null;
+  role?: string | null;
+  userSuspended?: boolean | null;
+  personSuspended?: boolean | null;
 };
 export type ActivationFunnelTransitionRow = {
   referralRequestId: number;
@@ -75,6 +81,8 @@ export type ActivationFunnelInput = {
   windowDays?: number;
   nowMs?: number;
   sandboxSeekerId?: number | null;
+  /** D-807: operator domains excluded from the request cohort (D-593/D-704). */
+  operatorDomains?: readonly string[];
   requests: readonly ActivationFunnelRequestRow[];
   transitions: readonly ActivationFunnelTransitionRow[];
   authEvents: readonly ActivationFunnelAuthEventRow[];
@@ -140,7 +148,12 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
     return Number.isFinite(at) && at >= since && at <= nowMs;
   };
 
-  const requests = input.requests.filter(row => row.jobSeekerId !== input.sandboxSeekerId && inWindow(row.createdAt));
+  // D-807: the request cohort is real asks only — operator domains (D-593/D-704) and admin or
+  // suspended seekers (D-086/D-710) are excluded, the same rule as the coverage-gap table and the
+  // D-018 baseline.
+  const operator = new Set((input.operatorDomains ?? []).map(domain => domain.trim().toLowerCase()).filter(Boolean));
+  const requests = input.requests.filter(row => row.jobSeekerId !== input.sandboxSeekerId && inWindow(row.createdAt)
+    && !operator.has((row.companyDomain ?? "").trim().toLowerCase()) && isDemandEligibleSeeker(row));
   const requestIds = new Set(requests.map(row => row.id));
 
   // Sign-in: distinct seeker-plane people from successful auth events in the window (D-644). An event
