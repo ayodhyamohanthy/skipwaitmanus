@@ -38,8 +38,8 @@ function writeExplorePage(page: number, replace = false): void {
 export function SearchJobsPaged({ query, location, workMode, employmentType, onOpenJobLink, fallback }: {
   query: string;
   location: string;
-  /** D-811: the Hybrid or On-site work mode a phrase set; absent for a plain search. */
-  workMode?: "hybrid" | "onsite";
+  /** D-811/D-813: the work mode a phrase set; absent for a plain search. */
+  workMode?: "remote" | "hybrid" | "onsite";
   /** D-812: the employment-type filter a bare employment-type phrase ("full-time") set; kept on every page. */
   employmentType?: JobsResultsEmploymentType;
   onOpenJobLink(slug: string, url: string): void;
