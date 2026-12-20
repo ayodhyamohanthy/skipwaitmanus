@@ -137,11 +137,20 @@ jobs:
           start=$(git rev-parse origin/main)
           target=""
           for candidate in $(git rev-list --first-parent -n 60 "$start"); do
+            # CI-docs-light-on-main: a skipped required check is a pass only on a commit whose every
+            # changed path is documentation. On any other commit skipped stays a fail, and a check that
+            # never ran at all (no run for that name) stays a fail everywhere. The read fails closed:
+            # an unreadable diff or an empty one counts as not-documentation.
+            docs_only=false
+            if changed=$(git diff --no-renames --name-only "$candidate^1" "$candidate" 2>/dev/null) && [ -n "$changed" ] \
+              && ! printf '%s\n' "$changed" | grep -Ev '^(docs/|agent/)|[.]md$' >/dev/null; then
+              docs_only=true
+            fi
             verdict=$(curl -sS --max-time 20 \
               -H "Authorization: Bearer $GITHUB_TOKEN" \
               -H "Accept: application/vnd.github+json" \
               "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$candidate/check-runs?per_page=100" \
-              | REQUIRED_CHECKS="$required" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const want=JSON.parse(process.env.REQUIRED_CHECKS||"[]");if(!Array.isArray(want)||!want.length){process.stdout.write("pending");return}let runs=[];try{runs=(JSON.parse(s).check_runs||[])}catch{process.stdout.write("pending");return}const byName=n=>runs.filter(r=>r.name===n);const ok=want.every(n=>{const r=byName(n);return r.length>0&&r.every(x=>x.conclusion==="success"||x.conclusion==="skipped"||x.conclusion==="neutral")});const failed=want.some(n=>byName(n).some(x=>["failure","timed_out","cancelled","action_required"].includes(x.conclusion)));process.stdout.write(ok?"green":failed?"red":"pending")})')
+              | REQUIRED_CHECKS="$required" DOCS_ONLY="$docs_only" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const want=JSON.parse(process.env.REQUIRED_CHECKS||"[]");if(!Array.isArray(want)||!want.length){process.stdout.write("pending");return}let runs=[];try{runs=(JSON.parse(s).check_runs||[])}catch{process.stdout.write("pending");return}const byName=n=>runs.filter(r=>r.name===n);const docsOnly=process.env.DOCS_ONLY==="true";const pass=x=>x.conclusion==="success"||x.conclusion==="neutral"||(x.conclusion==="skipped"&&docsOnly);const ok=want.every(n=>{const r=byName(n);return r.length>0&&r.every(pass)});const failed=want.some(n=>byName(n).some(x=>["failure","timed_out","cancelled","action_required"].includes(x.conclusion)));process.stdout.write(ok?"green":failed?"red":"pending")})')
             echo "candidate $candidate: $verdict"
             if [ "$verdict" = "green" ]; then target=$candidate; break; fi
           done
