@@ -754,12 +754,25 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       // D-798: "remote in india", "remote jobs in india" — the gazetteer confirms the place after a
       // leading remote phrase; "remote in sales" keeps today's D-772 title search.
       if (split.splitLocation) {
-        let known = false;
+        let confirmed: string | null = null;
         try {
           const candidate = await splitTrailingLocation(parsed.q);
-          known = Boolean(candidate && foldLocation(candidate.location) === foldLocation(split.splitLocation));
-        } catch { known = false; }
-        if (!known) {
+          if (candidate) {
+            const leadingPlace = foldLocation(split.splitLocation);
+            const trailingPlace = foldLocation(candidate.location);
+            // D-837: "in the <place>" uses one connector in both splitters. The trailing splitter also keeps
+            // a gazetteer name that starts with "The" ("the netherlands", "the hague"), which the shared
+            // leading phrase strips: accept that spelling and carry it through the answer.
+            if (trailingPlace === leadingPlace) confirmed = split.splitLocation;
+            else if (trailingPlace === `the ${leadingPlace}`) confirmed = candidate.location;
+          }
+        } catch { confirmed = null; }
+        if (confirmed) {
+          if (confirmed !== split.splitLocation) {
+            query = jobsResultsQuerySchema.parse({ ...query, location: confirmed });
+            splitValues = { ...splitValues, splitLocation: confirmed };
+          }
+        } else {
           if (split.splitWorkMode === "remote") {
             const leading = splitLeadingRemote(parsed.q);
             if (leading) {

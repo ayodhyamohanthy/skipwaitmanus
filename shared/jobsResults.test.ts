@@ -532,9 +532,29 @@ describe("placeOnlyJobQuery (SEARCH-jobs-in-place-query, D-795)", () => {
   });
 
   it.each([
+    ["jobs in the uk", "uk", { place: "uk", remote: false }],
+    ["jobs in the united states", "united states", { place: "united states", remote: false }],
+    ["careers in the uk", "uk", { place: "uk", remote: false }],
+    ["openings in the uk", "uk", { place: "uk", remote: false }],
+    ["vacancies in the uk", "uk", { place: "uk", remote: false }],
+    ["roles in the uk", "uk", { place: "uk", remote: false }],
+    ["hiring in the uk", "uk", { place: "uk", remote: false }],
+    ["jobs in the netherlands", "the netherlands", { place: "the netherlands", remote: false }],
+    ["jobs in uk", "uk", { place: "uk", remote: false }],
+    ["jobs in united states", "united states", { place: "united states", remote: false }],
+  ] as const)("D-837: reads %j with place %j as a place-only job query", (query, place, expected) => {
+    expect(placeOnlyJobQuery(query, place)).toEqual(expected);
+  });
+
+  it.each([
     ["jobs", null],
     ["jobs", ""],
     ["engineer in bengaluru", "bengaluru"],
+    ["engineer in the uk", "uk"],
+    ["remote in uk", "uk"],
+    ["remote in united states", "united states"],
+    ["remote in india", "india"],
+    ["remote in sales", "sales"],
     ["stripe careers", null],
     ["jobs at stripe", "stripe"],
     ["", "bengaluru"],
@@ -642,6 +662,30 @@ describe("JOBS-remote-in-place (D-798): a leading remote phrase followed by a pl
     expect(split.splitQuery).toBeUndefined();
     expect(split.query).not.toHaveProperty("loc");
     expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it.each([
+    ["remote in the uk", "uk"],
+    ["remote jobs in the uk", "uk"],
+    ["remote in the united states", "united states"],
+    ["remote jobs in the united states", "united states"],
+  ] as const)("D-837: treats \"in the\" as one connector for %j, so the Remote work mode is in %j", (q, place) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+    expect(split.query).toMatchObject({ q: "", workMode: "remote", location: place });
+    expect(split.splitWorkMode).toBe("remote");
+    expect(split.splitLocation).toBe(place);
+    expect(split.splitQuery).toBeUndefined();
+    expect(split.query).not.toHaveProperty("loc");
+    expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it.each([
+    ["remote in uk", "uk"],
+    ["remote in united states", "united states"],
+  ] as const)("D-837: keeps %j unchanged", (q, place) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+    expect(split.splitLocation).toBe(place);
+    expect(split.splitQuery).toBeUndefined();
   });
 
   it("keeps remote engineer in india as today's D-772 split so the store's trailing-place split still applies", () => {
