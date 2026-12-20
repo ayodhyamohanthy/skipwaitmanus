@@ -299,22 +299,16 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     expect(claimedRows.every(allocation => allocation.state === "claimed" && allocation.candidateCanonicalPersonId !== null && allocation.verifiedAliasId !== null)).toBe(true);
 
     // 7. Grant: the admin retry route grants each claimed allocation; included early 3 + included mid 1 +
-    // purchased mid 2 for candidateA, included only for candidateB; a replay is a duplicate.
+    // purchased mid 2 for candidateA, included early 3 + included mid 1 for candidateB; a replay is a duplicate.
     const grantStore = createGroupPlanGrantStore(world.fx);
     const grantA = await request(qa.app).post(`/api/admin/group-plans/review/${allocationA.id}`).set(qaHeaders("admin")).send({ decision: "retry" });
     expect(grantA.status, JSON.stringify(grantA.body)).toBe(200);
     expect(grantA.body.result.grant).toBe("grant");
-    // Known gap recorded in docs/qa/group-plan-acceptance.md: both seats share one plan component and
-    // one provider subscription id, while tokenBalances.subscriptionId is unique, so the second
-    // candidate's wallet cannot bind the same subscription. Pin the current failure so the fix flips it.
-    let secondGrantError: unknown;
-    try {
-      await grantGroupAllocation(grantStore, { allocationId: allocationB.id, now: clock.now });
-    } catch (error) {
-      secondGrantError = error;
-    }
-    const secondGrantCause = (secondGrantError as { cause?: { code?: string; message?: string } } | undefined)?.cause;
-    expect(secondGrantCause?.code === "ER_DUP_ENTRY" || /Duplicate entry/.test(String(secondGrantCause?.message ?? secondGrantError))).toBe(true);
+    // GROUP-qa gap 1 fixed: both seats share one plan component and one provider subscription id;
+    // the second candidate's wallet binds the seat term by plan and dates, never the shared subscription id.
+    const grantB = await request(qa.app).post(`/api/admin/group-plans/review/${allocationB.id}`).set(qaHeaders("admin")).send({ decision: "retry" });
+    expect(grantB.status, JSON.stringify(grantB.body)).toBe(200);
+    expect(grantB.body.result.grant).toBe("grant");
     const replayGrant = await grantGroupAllocation(grantStore, { allocationId: allocationA.id, now: clock.now });
     expect(replayGrant.status).toBe("duplicate");
     expect(mock.emails).toHaveLength(2); // the grant retry never sends a second activation email
@@ -325,9 +319,15 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     const receiptsA = await world.fx.select().from(groupPlanGrantReceipts).where(eq(groupPlanGrantReceipts.allocationId, allocationA.id));
     expect(receiptsA.map(receipt => `${receipt.grantKind}:${receipt.level}:${Number(receipt.grantedUnits)}`).sort())
       .toEqual(["included:early:3", "included:mid:1", "purchased:mid:2"]);
+    const balancesB = await world.fx.select().from(bandedReferralBalances).where(eq(bandedReferralBalances.userId, candidateB.userId));
+    expect(balancesB.find(row => row.level === "early")).toMatchObject({ includedRemaining: 3, purchasedRemaining: 0 });
+    expect(balancesB.find(row => row.level === "mid")).toMatchObject({ includedRemaining: 1, purchasedRemaining: 0 });
+    const receiptsB = await world.fx.select().from(groupPlanGrantReceipts).where(eq(groupPlanGrantReceipts.allocationId, allocationB.id));
+    expect(receiptsB.map(receipt => `${receipt.grantKind}:${receipt.level}:${Number(receipt.grantedUnits)}`).sort())
+      .toEqual(["included:early:3", "included:mid:1"]);
     const afterGrant = await allocationsOf(world, initial.orderId);
     expect(afterGrant.find(allocation => allocation.id === allocationA.id)?.state).toBe("active");
-    expect(afterGrant.find(allocation => allocation.id === allocationB.id)?.state).toBe("claimed"); // known gap above
+    expect(afterGrant.find(allocation => allocation.id === allocationB.id)?.state).toBe("active");
 
     // 8. Delegation: only the candidate can consent; the buyer cannot.
     const consentBody = {
@@ -547,7 +547,7 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     expect(await orderOf(world, initial.orderId)).toEqual(originalBefore);
     const finalInitial = await allocationsOf(world, initial.orderId);
     expect(finalInitial.find(allocation => allocation.id === allocationA.id)?.state).toBe("active");
-    expect(finalInitial.find(allocation => allocation.id === allocationB.id)?.state).toBe("claimed");
+    expect(finalInitial.find(allocation => allocation.id === allocationB.id)?.state).toBe("active");
     expect(await world.fx.select().from(groupPlanDelegations).where(eq(groupPlanDelegations.allocationId, allocationA.id))).toHaveLength(1);
     expect(await world.fx.select().from(groupPlanSendApprovals).where(eq(groupPlanSendApprovals.groupId, initial.groupId))).toHaveLength(11);
     expect(outsider.userId).not.toBe(buyer.userId);
