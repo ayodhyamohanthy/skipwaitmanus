@@ -29675,7 +29675,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-work-from-home-query.md",
       "syncedTo": "D-796",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -29787,7 +29787,8 @@
         "server/flowBaseline.ts",
         "server/flowBaseline.test.ts",
         "docs/plans/ADMIN-baseline-weekly-scope.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/flowHealth.test.ts"
       ],
       "note": "D-800 CEO review (money and funnel numbers; D-018, D-086, D-593, D-610, D-704, D-710, D-153, D-437, D-434, D-200, D-085): server/flowBaseline.ts:103 excludes operator domains and non-demand-eligible seekers (!operatorSet.has(domain) && isDemandEligibleSeeker(request), shared/companyDemand.ts:81-86, pinned shared/companyDemand.test.ts:124-127) from waiting demand, but the weekly bucket loop (:109-115) adds every request row in the window to bucket.asks, its outcome column and bucket.uncovered, and the referred-within-7-days loop (:156-169) counts every request in referredWithin7DaysTotal and the windowAsks denominator. Fixture on main fc79a3750 with clock 2026-12-20 12:00 UTC and operatorDomains skipwait.me, reviewer.skipwait.me, ops@skipwait.me: one real pending acme.com ask beside a skipwait.me operator ask, an admin-role ask, a suspended-user ask and a suspended-person ask (one fresh verified acme.com referrer) give demand acme.com waitingAsks 1 but latest week asks 5, accepted 1, waiting 4, uncovered 1; the real-ask week is asks 1, accepted 0, waiting 1, uncovered 0. Fix: apply !operatorSet.has(domain) && isDemandEligibleSeeker(request) before the weekly bucket accumulation (:109-115, feeding uncovered), before createdById feeds latency samples, and in the referred-within-7-days loop (:157-167) so referredWithin7Days, referredWithin7DaysTotal, windowAsks and referredWithin7DaysPct use the same real-ask cohort; keep waiting demand, expiries, external referrers, coverage, coverageSummary and every other field unchanged; red-first tests in server/flowBaseline.test.ts; shares server/flowBaseline.ts and server/flowBaseline.test.ts with the open ADMIN-baseline-active-reverify (PR #3786), whoever lands second keeps both. No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity, privacy or legal-text change."
     },
@@ -29795,7 +29796,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-sandbox-ask-release.md",
       "syncedTo": "D-801",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -29833,6 +29834,28 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-803 CEO review (money and funnel numbers; D-065, D-212, D-393 (4), D-019, D-153, D-437, D-434, D-200, D-085): main 307cb63f2. server/dailyMoneyCheck.ts:182-198 listUnmatchedRefunds selects id, resourceId, metadata, createdAt from operationalActivityLogs where action = billing.refund_needs_review, orderBy(asc(id)).limit(500), parses metadata.paymentId and pushes the row when paymentId is null or undefined; :1066-1067 turns each into unmatched refund: log #<id> (<resourceId>, <createdAt>). server/chargebeeRoutes.ts:666 writes resourceType chargebee_invoice, resourceId refund.invoiceId ?? refund.eventId, metadata { eventId, reason, paymentId: settled.paymentId ?? null }. server/db.ts:6979 park() in applyChargebeePaymentRefund writes resourceType payment_fulfillment, resourceId String(row.id), metadata { reason, eventId, invoiceId, refundAmount, refundCurrency, amount, currency, tokenCount } with no paymentId. server/paymentRefundEvents.ts:116-117 recordRefundTx writes resourceType payment_fulfillment, resourceId String(row.id), metadata { reason, eventId, refundAmount, refundCurrency, invoiceId, ...details, amount, currency, tokenCount } with no paymentId. So every matched refund parked for review is reported as an unmatched refund beside its own parked payment finding, and an unmatched refund written after the 500th row is never reported (the comment at :184-186 says it never reaches Admin > Payments requiring review, so it only exists as this log row). server/dailyMoneyCheck.test.ts:146-158 mocks listUnmatchedRefunds, so the query and classification are untested; server/dailyMoneyCheck.webhookAuth.test.ts shows the in-memory drizzle pattern. No open row or PR covers the unmatched-refund scan: MONEY-check-housekeeping (done) was the reviewer-demo-wallet and all-zero coverage lines; GROUP-recovery is Group Plan reconciliation. Fix: in server/dailyMoneyCheck.ts select resourceType in listUnmatchedRefunds and treat a row as unmatched only when resourceType !== payment_fulfillment and its metadata has no positive paymentId; page through all billing.refund_needs_review rows by id (the same bounded loop listCreditedPayments uses at :1046-1059) instead of the oldest 500, collecting unmatched rows up to limit; keep the finding text and every other check unchanged; export listUnmatchedRefunds (or keep it reachable through defaultMoneyCheckDeps) so the real query is testable. Red-first server/dailyMoneyCheck.test.ts with createInMemoryDrizzle: a matched refund row (resourceType payment_fulfillment, metadata without paymentId) is not reported as unmatched; an invoice-level unmatched row (resourceType chargebee_invoice, metadata { paymentId: null }) is reported; an invoice-level matched row (paymentId: 7) is not reported; an unmatched row after 500 matched rows is still reported; keep every existing fixture and expectation unchanged. Shares server/dailyMoneyCheck.ts and server/dailyMoneyCheck.test.ts with the open MONEY-check-housekeeping and GROUP-recovery rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "LOC-inline-country-alias",
+      "title": "Inline country names in the search box fail to split: \"engineer in uk\" answers 25 jobs (not 470), \"engineer in uae\" 3 (not 18), \"engineer in korea\" 19 (not 148), \"engineer in great britain\" 0 (not 467), \"engineer in czech republic\" splits off \"republic\" and \"engineer in united states of america\" 0 (not 5560): make splitTrailingLocation know the everyday country names",
+      "row": "ROADMAP",
+      "packet": "docs/plans/LOC-inline-country-alias.md",
+      "tier": 2,
+      "syncedTo": "D-804",
+      "lane": "loc-inline-country-alias",
+      "branch": "agent/queue/loc-inline-country-alias",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/search.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "docs/plans/LOC-inline-country-alias.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-804 CEO review (D-441, D-464, D-770, D-772, D-777, D-793, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main 346e8d469): GET /api/jobs/results?q=engineer%20in%20uk answers total 25 with no split while q=engineer&location=UK answers 470 (same as United Kingdom 470); q=engineer%20in%20uae 3 vs location=UAE 18; q=engineer%20in%20korea 19 vs location=Korea 148; q=engineer%20in%20great%20britain 0 vs location=Great%20Britain 467; q=engineer%20in%20czech%20republic 0 with splitQuery 'engineer in czech' and splitLocation 'republic' vs location=Czech%20Republic 10; q=engineer%20in%20united%20states%20of%20america 0 vs location=United%20States%20of%20America 5560; q=engineer%20in%20united%20kingdom 470 splits correctly; GET /api/search?q=engineer%20in%20uk (and uae, korea, great britain, czech republic, united states of america) answers kind job-title, jobs [], total 0, no locationResult, while q=engineer%20in%20united%20kingdom answers 20 jobs. Cause: splitTrailingLocation (server/locationSearch.ts:76-100) asks the gazetteer index for an exact match and the bundled gazetteer holds only the GeoNames ISO aliases for countries (GB GB/GBR, KR KOR/KR, AE AE/ARE, CZ CZ/CZE, US US/USA), while the everyday names live only in COUNTRY_NAMES/extraNames (server/jobPlaces.ts:79-90) used by the job place resolver; server/search.ts:637-645 and server/jobExplorerStore.ts both call splitTrailingLocation. No open row covers this: LOC-typeahead-country-names (D-793) is the /api/locations typeahead (findLocationSuggestions), not the inline splitter. Fix: in splitTrailingLocation, also accept the everyday country names the job place resolver already knows (COUNTRY_NAMES in server/jobPlaces.ts, shared from one table, never copied), so a trailing uk, uae, korea, great britain, czech republic, united states of america (and the other COUNTRY_NAMES aliases) splits as the country and the words before it search the role (engineer in uk -> query engineer, location uk, 470; engineer in czech republic -> query engineer, location czech republic, 10, never republic); keep the exact/prefix gazetteer matches, the D-770 inline-place split, the D-772/D-777 remote phrases, the D-758 job-search-word guard and the location.length <= 2 && !afterIn guard unchanged; red-first tests in server/locationSearch.test.ts, server/search.test.ts and server/jobExplorerStore.test.ts; live readback after deploy. Shares server/locationSearch.ts and server/locationSearch.test.ts with the open LOC-typeahead-country-names row; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
       "row": "ROADMAP",
