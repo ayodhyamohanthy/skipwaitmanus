@@ -1477,6 +1477,29 @@ describe("D-770 inline place split", () => {
     const statements = test.execute.mock.calls.map(([statement]) => render(statement));
     expect(statements[0]?.sql).not.toContain("LOWER(TRIM(c.name)) =");
   });
+
+  it.each([
+    ["engineer in uk", "engineer", "uk"],
+    ["engineer in uae", "engineer", "uae"],
+    ["engineer in korea", "engineer", "korea"],
+    ["engineer in great britain", "engineer", "great britain"],
+    ["engineer in czech republic", "engineer", "czech republic"],
+    ["engineer in united states of america", "engineer", "united states of america"],
+    ["engineer in united kingdom", "engineer", "united kingdom"],
+  ] as const)("D-804: q=%j splits the everyday country name as the inline place", async (q, splitQuery, splitLocation) => {
+    const test = fixture({ total: 10, vocabulary: [{ locations: `["${splitLocation}"]`, workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.splitQuery).toBe(splitQuery);
+    expect(result.splitLocation).toBe(splitLocation);
+  });
+
+  it("D-804: leaves a country prefix with no full alias unsplit", async () => {
+    const test = fixture({ total: 2 });
+    const result = await test.store.results(query({ q: "engineer in czech" }));
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+  });
 });
 
 describe("SEARCH-role-jobs-query (D-783): job-search words beside a role", () => {
