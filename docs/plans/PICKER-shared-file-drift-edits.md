@@ -124,3 +124,4 @@ login, identity, privacy, legal-text or ranking-order change. The CI workflow st
 ## Status
 
 - PICKER-shared-file-drift-edits: registered — CEO review D-946 — 2026-12-21 — branch agent/queue/picker-shared-file-drift-edits.
+- PICKER-shared-file-drift-edits: in progress — Kimi k3.1 pro · 4000 — 2026-12-21 — branch agent/queue/picker-shared-file-drift-edits — takeover: resolveHead HEAD^2 on a pull-request merge ref, fork-aware lostLines and checkSharedFiles; red-first tests first.
