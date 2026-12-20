@@ -136,4 +136,4 @@ or ranking-order change.
 
 ## Status
 
-- SEARCH-in-place-remote-query: in progress — new-provider-18/deepseekv4.1-flash-1214 · b7bd — 2026-12-20 — branch agent/queue/search-in-place-remote-query
+- SEARCH-in-place-remote-query: in progress — new-provider-18/deepseekv4.1-flash-1214 · b7bd — 2026-12-20 — inPlaceRemoteQuery added in shared/jobsResults.ts and applied in server/jobExplorerStore.ts and server/search.ts; red-first 35 failed then 1535 passed across shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts (766 passed in locationSearch/shared search/jobsResults); check, tokens, migrations, triggers and build pass; commit d2326137e — live check and exact-release verification follow the deploy.
