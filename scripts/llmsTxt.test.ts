@@ -426,6 +426,24 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never the stored webhook URL");
   });
 
+  it("documents the agent referral-proof routes and the truthful acting sentence (D-443, D-889)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("managing that person's own referral proof links (listing their eligible referrals, creating a proof link, consenting to the other side's link and revoking it) through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/referral-proof/<id>/consent"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/referral-proof`");
+    expect(line).toContain("`/referral-proof/<id>/consent`");
+    expect(line).toContain("`/referral-proof/<id>/revoke`");
+    expect(line).toContain("`GET /api/agent/v1/referral-proof` returns the grant owner's own seeker-side proof list");
+    expect(line).toContain("`POST /api/agent/v1/referral-proof` needs the `send` scope");
+    expect(line).toContain("one-live-link, 90-day expiry and idempotent replay rules");
+    expect(line).toContain("`POST /api/agent/v1/referral-proof/<id>/consent` and `POST /api/agent/v1/referral-proof/<id>/revoke` need the `send` scope");
+    expect(line).toContain("same two-sided consent and immediate-revoke rules as the person's own page");
+    expect(line).toContain("The agent acts only on the grant owner's own seeker-side items; the referrer's own consent stays in the referrer's own signed-in session");
+  });
+
   it("documents the agent company-suggestions routes and the truthful acting sentence (D-443, D-874)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
