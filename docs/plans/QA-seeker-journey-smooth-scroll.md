@@ -47,4 +47,4 @@ No product, copy, price, money, login, identity, privacy, legal, schema, migrati
 
 ## Status
 
-- QA-seeker-journey-smooth-scroll: todo — registered by CEO review (D-808), 2026-12-20.
+- QA-seeker-journey-smooth-scroll: in progress — new-provider-19/deepseekv4.1-flash-1214 · 3042 — 2026-12-20 — branch agent/queue/qa-seeker-journey-smooth-scroll
