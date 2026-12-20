@@ -30816,6 +30816,30 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-vouch-evidence.md",
+      "syncedTo": "D-858",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-vouch-evidence",
+      "title": "An agent acting for a seeker cannot list, verify or remove their verified past employers: the verified-employers routes are session-only and the agent API has no verified-employers route (D-443)",
+      "lane": "agent-act-vouch-evidence",
+      "branch": "agent/queue/agent-act-vouch-evidence",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentVouchEvidence.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-vouch-evidence.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-858 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API f3d46a346, web aa70aba2f): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; GET /api/seeker/verified-employers, POST /api/seeker/verified-employers/code, POST /api/seeker/verified-employers/verify and DELETE /api/seeker/verified-employers/1 answer 401 Sign in to manage your verified employers; GET/POST/DELETE /api/agent/v1/verified-employers... answer 404 Not found. On main 48cd1d1cb: shared/vouchEvidence.ts:11 VOUCH_EVIDENCE_ENABLED = true; :13 VOUCH_MAX_VERIFIED_EMPLOYERS = 5; :14 VOUCH_MAX_PAST_EMPLOYERS_PER_REQUEST = 3; :25-28 code TTL 10 minutes, 5 attempts, 60-second resend cooldown, 3 resends a day; :32 VOUCH_PAST_EMPLOYER_NOTE; :41-43 paths; :60 vouchEmployerNameSchema; :87 vouchWorkEmailSchema; server/vouchEvidenceRoutes.ts:149 GET /api/seeker/verified-employers (answers { employers: [{ id, companyName, emailDomain, verifiedAt }] }, never the raw work email), :164 POST .../code (strict { companyName, email }, deliverable-domain check, rate limits 10/hour/user, 1/30s/email and 3/day/email at :181-183, sends the code email, answers { verificationId }, 429 with Retry-After and retryAfterSeconds), :209 POST .../verify (strict { verificationId, code }, answers { employer }), :228 DELETE .../:employerId (answers { removed: true, id }); :44-52 STORE_ERROR_COPY; server/vouchEvidenceStore.ts:28-47 VouchStoreErrorCode and statuses, :350 createVerificationCode, :376 consumeVerificationCode, :445 listVerifiedEmployers, :458 removeVerifiedEmployer; server/_core/index.ts:371 mounts the routes; server/seekerAgentRoutes.ts (50 /api/agent/v1/* routes) has no verified-employers route; shared/seekerAgents.ts:28 has the three scopes lookup/draft/send and :383 AGENT_ERROR; client/src/pages/goal/settings/VerifiedEmployersSection.tsx:48,66,105,124 is the live UI; client/public/llms.txt:51,67 lists the grant REST surface with no verified-employers path. Add GET /api/agent/v1/verified-employers (any live grant, own verified past employers, same fields, never the raw work email), POST /api/agent/v1/verified-employers/code (send scope, strict { companyName, email }, same deliverable-domain check, three rate limits, code email and { verificationId } reply, 429 with Retry-After), POST /api/agent/v1/verified-employers/verify (send scope, strict { verificationId, code }, same consumeVerificationCode and { employer } reply) and DELETE /api/agent/v1/verified-employers/:employerId (send scope, strict positive id, same removeVerifiedEmployer and { removed: true, id } reply) behind the existing switch, agentGuard, VOUCH_EVIDENCE_ENABLED and a 30/min route limiter; map VouchEvidenceStoreError to its own status and plain message; add AGENT_ERROR.vouchScope and strict shared schemas; wire vouchEvidence in server/seekerAgentDeps.ts to the same store functions, rate limits, deliverable-domain check and transactional sender; audit agent.verified_employers_list/agent.verified_employer_code/agent.verified_employer_verify/agent.verified_employer_remove with only the employer or verification id, never the work email, company name or domain; llms.txt and pinned test updated; red-first server/seekerAgentVouchEvidence.test.ts. Attaching evidence at send stays in the person own send form; account preferences, notifications, company alerts, circles, saved roles, resume upload, safety reports and account deletion out of scope. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/QA-scheduled-capture-starvation.md",
       "syncedTo": "D-848",
       "status": "todo",
