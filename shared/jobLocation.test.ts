@@ -91,3 +91,18 @@ describe("splitTrailingLocation (D-441 one-box search)", () => {
     expect(splitTrailingLocation("")).toBeNull();
   });
 });
+
+describe("short country names (LOC-typeahead-country-short-names, D-854)", () => {
+  it("knows America as the United States and Britain as the United Kingdom", () => {
+    expect(locationTerms("America")).toEqual(["america", "united states", "usa", "us"]);
+    expect(locationTerms("Britain")).toEqual(["britain", "united kingdom", "uk"]);
+    expect(jobMatchesLocation(["Austin, Texas, United States"], "America")).toBe(true);
+    expect(jobMatchesLocation(["London, UK"], "Britain")).toBe(true);
+    expect(jobMatchesLocation(["London, UK"], "America")).toBe(false);
+  });
+
+  it("splits America and Britain as a trailing place in the one-box search", () => {
+    expect(splitTrailingLocation("software engineer america")).toEqual({ query: "software engineer", location: "america" });
+    expect(splitTrailingLocation("engineer in britain")).toEqual({ query: "engineer", location: "britain" });
+  });
+});

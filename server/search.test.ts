@@ -1378,6 +1378,32 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs or roles finds the ro
     expect(reads).toHaveBeenCalledWith("engineer in San Francisco, ZZ", SEARCH_JOB_LIMIT * 5);
   });
 
+  describe("SEARCH-in-the-place-query (D-837): 'in the' is the connector before a trailing place", () => {
+    const ukJob = job({ id: 821, title: "Backend Engineer", locations: ["London, UK"], workMode: "onsite", locationMatch: true });
+    const usJob = job({ id: 822, title: "Backend Engineer", locations: ["New York"], workMode: "onsite", locationMatch: true });
+    const byPlace: Record<string, typeof ukJob> = { uk: ukJob, "united states": usJob };
+    const readsFor = () => vi.fn(async (q: string, _limit: number, place?: string) =>
+      q === "engineer" && place && byPlace[place] ? [byPlace[place]] : []);
+
+    it.each([
+      ["engineer in the uk", "uk", 821],
+      ["engineer in the united states", "united states", 822],
+    ] as const)("%j has the explicit %j location and the same jobs", async (query, place, id) => {
+      const reads = readsFor();
+      const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+      const explicitReads = readsFor();
+      const explicit = await runUniversalSearch("engineer", searchDeps({ searchJobs: explicitReads }), undefined, place, true);
+      expect(result.kind).toBe("job-title");
+      expect(result.splitQuery).toBeUndefined();
+      expect(result.locationResult).toMatchObject({ location: place, state: "matched" });
+      expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
+      expect(result.jobs.map(hit => hit.id)).toEqual([id]);
+      expect(result.jobs).toEqual(explicit.jobs);
+      expect(result.total).toBe(explicit.total);
+      expect(explicit.locationResult).toMatchObject({ location: place, state: "matched" });
+      expect(explicitReads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
+    });  });
+
   describe("SEARCH-common-word-place-split (D-829): common job-search words are never a trailing place", () => {
     const socialJob = job({ id: 701, title: "Social Media Manager", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
     const dataJob = job({ id: 702, title: "Data Center Technician", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
@@ -1444,6 +1470,37 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs or roles finds the ro
     expect(exact.status).toBe(200);
     expect(exact.body.splitQuery).toBeUndefined();
     expect(exact.body.total).toBe(0);
+  });
+});
+
+describe("SEARCH-jobs-word-place-query (D-845): a leading jobs word before a remote phrase", () => {
+  const remoteEngineer = job({ id: 601, title: "Software Engineer", locations: ["Remote"], workMode: "remote", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const remoteAnalyst = job({ id: 602, title: "Data Analyst", locations: ["Remote"], workMode: "remote", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const catalog = [remoteEngineer, remoteAnalyst];
+  const matchingRemote = (query: string, location?: string) => catalog.filter(row =>
+    (!location || row.locations.includes("Remote")) && query.toLowerCase().split(/\s+/).filter(Boolean).every(word => row.title.toLowerCase().includes(word)));
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({ searchJobs: async (query: string, _limit: number, location?: string) => matchingRemote(query, location), ...over });
+
+  it.each([
+    ["jobs remote software engineer", "software engineer", 601],
+    ["jobs remote data analyst", "data analyst", 602],
+  ] as const)("%j strips the leading job word and answers the Remote location result", async (query, words, firstId) => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string) => matchingRemote(q, location));
+    const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith(words, SEARCH_JOB_LIMIT * 5, "remote");
+    expect(result.jobs[0]?.id).toBe(firstId);
+    expect(result.splitQuery).toBe(words);
+    expect(result).toHaveProperty("locationResult", { location: "remote", state: "matched", query: words });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("keeps the typed words when an explicit location was chosen (D-463)", async () => {
+    const reads = vi.fn(async () => catalog);
+    const result = await runUniversalSearch("jobs remote software engineer", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
+    expect(reads).toHaveBeenCalledWith("remote software engineer", SEARCH_JOB_LIMIT * 5, "Bengaluru");
+    expect(result).not.toHaveProperty("locationResult", { location: "remote" });
+    expect(result.jobs).toEqual([]);
   });
 });
 

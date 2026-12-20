@@ -985,17 +985,26 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       let keptQuery = kept;
       let keptInline: { query: string; location: string } | null = inline;
       if (!keptInline && (!location || locationDefault)) {
-        let keptSplit: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
-        try {
-          keptSplit = await splitTrailingLocation(keptQuery);
-        } catch {
-          catalogState = "unavailable";
-          reportSearchFailure("location_split");
-        }
-        if (keptSplit && matchedFor(keptSplit.query).length === 0) {
-          keptQuery = keptSplit.query;
-          keptInline = keptSplit;
-          effectiveLocation = typedPlace(kept, keptSplit.location);
+        // D-845: "jobs remote software engineer" — after the job-search word is stripped, a kept leading
+        // remote phrase is the Remote place and the remaining words are the title search (D-772 guards).
+        const leadingRemote = splitLeadingRemote(keptQuery);
+        if (leadingRemote) {
+          keptQuery = leadingRemote.query;
+          keptInline = { query: leadingRemote.query, location: leadingRemote.location };
+          effectiveLocation = leadingRemote.location;
+        } else {
+          let keptSplit: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
+          try {
+            keptSplit = await splitTrailingLocation(keptQuery);
+          } catch {
+            catalogState = "unavailable";
+            reportSearchFailure("location_split");
+          }
+          if (keptSplit && matchedFor(keptSplit.query).length === 0) {
+            keptQuery = keptSplit.query;
+            keptInline = keptSplit;
+            effectiveLocation = typedPlace(kept, keptSplit.location);
+          }
         }
       }
       searchText = keptQuery;
