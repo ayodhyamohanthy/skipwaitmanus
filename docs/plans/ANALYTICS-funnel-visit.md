@@ -192,4 +192,4 @@ for the closed-label aggregate, that wording remains the owner's (D-054 addition
 
 ## Status
 
-- ANALYTICS-funnel-visit: todo — registered by CEO review (D-937) — 2026-12-21.
+- ANALYTICS-funnel-visit: in progress — new-provider-19/deepseekv4.1-flash-1214 · 47d5 — 2026-12-21 — branch agent/queue/analytics-funnel-visit.
