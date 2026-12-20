@@ -71,4 +71,4 @@ Shares `server/locationSearch.ts` and `server/jobPlaces.ts` with the open `LOC-*
 
 ## Status
 
-- LOC-typeahead-country-short-names: todo — registered by CEO review (D-854), 2026-12-20.
+- LOC-typeahead-country-short-names: in progress — new-provider-18/deepseekv4.1-flash-1214 · 7cac — 2026-12-20 — branch agent/queue/loc-typeahead-country-short-names
