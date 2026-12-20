@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-talent-hides` / `agent/queue/agent-act-talent-hides` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `460fedc09` (live reads 2026-12-20), D-927 |
+| Checked | main `460fedc09` (live reads 2026-12-20), D-930 |
 
 ## Why
 
@@ -202,4 +202,4 @@ dependency, price, money, refund, login, identity, privacy or legal-text change.
 
 ## Status
 
-- AGENT-ACT-talent-hides: todo — registered by CEO review (D-927), 2026-12-20.
+- AGENT-ACT-talent-hides: todo — registered by CEO review (D-930), 2026-12-20.
