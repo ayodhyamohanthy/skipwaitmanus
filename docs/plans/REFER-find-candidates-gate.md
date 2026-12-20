@@ -115,4 +115,4 @@ stay unchanged.
 
 ## Status
 
-- REFER-find-candidates-gate: todo — registered by CEO review (D-933) — 2026-12-21.
+- REFER-find-candidates-gate: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-21 — branch agent/queue/refer-find-candidates-gate
