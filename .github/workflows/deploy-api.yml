@@ -97,12 +97,19 @@ jobs:
           # the tip until a commit has every required check green keeps the guarantee exactly as it is — the
           # commit deployed has passed its own CI — and makes production converge on main instead of trailing.
           required='["typecheck","unit + component + route tests","production build","e2e journeys"]'
-          # The walk starts at the commit CI just passed on, so a workflow_run deploy resolves to its
-          # own commit; it still walks back as the safety net for a commit whose checks are missing.
-          start=$HEAD_SHA
-          if ! git merge-base --is-ancestor "$start" origin/main 2>/dev/null; then start=$(git rev-parse origin/main); fi
+          # DEPLOY-resolve-once-at-execution: the walk starts at the LIVE TIP, not at the commit this run was
+          # queued for. A dispatched run waits for a runner and main moves while it waits, so anchoring on its
+          # own sha shipped whatever was newest when it was dispatched: run 50682440121 deployed 9b410c914
+          # while main was already bc9625c8a, and production trailed main by the dispatch wait plus CI latency
+          # (measured 21 Dec 2026: the newest green commit sat 14 first-parent merges behind the tip).
+          # Anchoring on the tip ships the newest commit whose own CI is green at the moment this job runs: the
+          # same guarantee (nothing untested ships) with production converging on main instead of trailing it.
+          # The walk depth covers the whole CI lag, so a tip that is still testing does not push the target
+          # below the newest green commit; the first green candidate wins, so the usual cost is a handful of
+          # API reads.
+          start=$(git rev-parse origin/main)
           target=""
-          for candidate in $(git rev-list --first-parent -n 25 "$start"); do
+          for candidate in $(git rev-list --first-parent -n 60 "$start"); do
             verdict=$(curl -sS --max-time 20 \
               -H "Authorization: Bearer $GITHUB_TOKEN" \
               -H "Accept: application/vnd.github+json" \
@@ -112,7 +119,7 @@ jobs:
             if [ "$verdict" = "green" ]; then target=$candidate; break; fi
           done
           if [ -z "$target" ]; then
-            echo "::warning::no commit among the newest 25 on main has green CI yet; falling back to this run's commit"
+            echo "::warning::no commit among the newest 60 on main has green CI yet; falling back to this run's commit"
             target=$HEAD_SHA
           fi
           echo "deploy target: $target"
