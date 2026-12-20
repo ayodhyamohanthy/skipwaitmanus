@@ -10319,6 +10319,31 @@
       "epic": "D-174"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-job-title-word-company.md",
+      "syncedTo": "D-802",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-job-title-word-company",
+      "title": "\"sales\", \"data\" and \"intern\" open a company (Salesloft, Databricks, IBM) instead of the jobs: a job-title word must not be classified and opened as a prefix/contains company on the one search box",
+      "lane": "search-job-title-word-company",
+      "branch": "agent/queue/search-job-title-word-company",
+      "owns": [
+        "shared/jobTitleTerms.ts",
+        "shared/jobTitleTerms.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/companySearch.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "docs/plans/SEARCH-job-title-word-company.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-802 CEO review (seeker journey, search; D-500, D-797, D-490, D-498, D-765, D-783, D-786, D-790, D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main 64c3933e0 (web efbf0817f, API 922309ef6): GET /api/search?q=sales&offset=0 answers kind company-name, total 2453, companies [Salesloft, SalesPatriot]; ?q=data&offset=0 answers kind company-name, total 1291, companies [Databricks, Datadog, Datafold, Dataiku, Dataleap, Hevo Data, InfluxData]; ?q=intern&offset=0 answers kind company-name, total 837, companies [IBM, ASM International, PWR PACK INTERNATIONAL B.V.]; ?q=mechanic&offset=0 296 (Astro Mechanica); ?q=doctor&offset=0 13 (Time Doctor); ?q=agent&offset=0 545 (AgentMail); controls ?q=marketing&offset=0 job-title 922, ?q=designer&offset=0 job-title 826, ?q=engineer&offset=0 job-title 11879, ?q=software%20engineer&offset=0 job-title 3644, ?q=Stripe&offset=0 company-name 725, ?q=Salesloft&offset=0 company-name 19; GET /api/jobs/results?q=sales&offset=0 total 2453. Rendered signed-out /explore?q=sales at 1280 and 390 shows Salesloft and SalesPatriot as company suggestions above Matching jobs in India; Enter opens /explore/salesloft; /explore?q=data Enter opens /explore/databricks; /explore?q=intern Enter opens /explore/ibm; the Find your company commit opens the same company. Cause: shared/jobTitleTerms.ts:186-196 holds data (189), intern (193) and sales (195) in JOB_TITLE_VOCABULARY; :558-561 queryHasJobTitleWords; server/companySearch.ts:21-27 rank 0 name prefix (Salesloft for sales, Databricks for data), 1 alias contains (IBM's International Business Machines for intern), 2 name contains (ASM International, Astro Mechanica, Time Doctor, AgentMail); server/search.ts:653-660 matchedFor, :839 companies, :874 classifyTextSearchKind(searchText, companies.length, discovered); shared/jobTitleTerms.ts:571-590 classifyTextSearchKind returns company-name whenever directoryMatchesCount > 0 (:576), so D-500's P0-title-search fixed the discovered-name flip only; client/src/pages/Explore.tsx:552-555 options put directory suggestions first, :579-585 Enter takes options[0], :264-268 universalCommit takes suggestions[0] before the first job. Fix: in shared/jobTitleTerms.ts refine classifyTextSearchKind so a directory match counts as company-name only when it is an exact name/alias match or the query has no job-title words, and a prefix/contains match does not flip a job-title-word query; in server/search.ts pass the count of exact name/alias directory matches (isExactCompanyName at :420, companiesNamedBy at :435) when queryHasJobTitleWords(searchText) is true, keeping the companies list and the jobs/total unchanged; in client/src/pages/Explore.tsx when the answer is kind job-title, Enter and the Find your company commit follow the job-title rule (open the first job's company with that job's link, or run the search) instead of opening a prefix/contains company suggestion, while an exact company answer still opens the company; keep Stripe/Salesloft exact company-name, software engineer/marketing/designer/engineer job-title, the D-797 ordering, the confirm card, keyboard navigation and the no-match line unchanged. Red-first tests in shared/jobTitleTerms.test.ts, server/search.test.ts, client/src/pages/explore/companySearch.test.tsx and client/src/pages/explore.test.tsx; keep every existing fixture unchanged. Shares shared/jobTitleTerms.ts, server/search.ts and client/src/pages/Explore.tsx with the open SEARCH-top-employer-first (D-797), SEARCH-company-title-query (D-786), SEARCH-role-at-company (D-790) and SEARCH-company-careers-query (D-765) rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
       "id": "D-174-seeker-journey-build.typeahead-release",
       "title": "Company search-as-you-type with worldwide discovery goes live: VITE_COMPANY_TYPEAHEAD=true in the Pages build (D-394)",
       "row": "D-174",
@@ -19184,6 +19209,28 @@
       "note": "CEO review 2026-11-25 (DeepSeek v4.1 Flash · ce4b): measured ~0.2s per branch ref x ~500 refs = ~97s of branch scanning per picker run, serialized behind one clone lock across 84 sessions; host load reached 974. Behaviour-preserving batching with an exact-equality test. No product, money, flag, workflow, settings or spending change."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-bug-fix-lookup.md",
+      "syncedTo": "D-926",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "PICKER-bug-fix-lookup",
+      "title": "Picker bug post-fix round lookup reads only the first 100 closed PRs and can take an unrelated mentioning PR as the fix, so BUG-2665 prints done while #2665 still fails live: fetch the issue's own branch PR and prefer exact-branch fix evidence before any mention (D-548)",
+      "lane": "picker-bug-fix-lookup",
+      "branch": "agent/queue/picker-bug-fix-lookup",
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskBugIssues.test.ts",
+        "scripts/nextTaskBugPostFix.test.ts",
+        "docs/plans/PICKER-bug-fix-lookup.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-926 CEO review (D-515 stand-in, open bug/incident issues focus; D-548, D-512, D-409, D-437, D-434, D-200, D-085): open bug issue #2665 (OPEN, labels bug,automated, created 2026-12-16T08:41:53Z) still fails live QA on a release containing both merged fixes — newest QA filer comment 2026-12-20T12:33Z, run 50625460050 (schedule, head 90126bb31, failure): /requests 390 LCP 7748 ms > 4000 ms, commit usable 6960 ms > 5000 ms, release API 47fb0d20 · web cb156940; #2891 6906d1615 (17 Dec) and #3271 346dd7056 (18 Dec) are ancestors of both release SHAs. Open PR #4075 re-carriers PERF-requests-usable to agent/queue/perf-requests-usable-live for the live /requests steps, covering the perf gap; the picker lookup defect below has no row or PR. Cause of the board printing BUG-2665 done: scripts/next-task.mjs:1506 reads one closed-PR page (/pulls?state=closed&sort=updated&direction=desc&per_page=100); on 20 Dec ~16:50Z its 100 entries ran 16:47:00Z→08:43:51Z, so #3271/#2891 are absent and #3987 (QA-scheduled-capture-starvation, merged 20 Dec 11:06Z, c62622195, scripts/docs only) is present; mergedPulls (:1046) misses the exact branch, bugIssueFixEvidence (scripts/nextTaskCore.mjs:296-305) falls back to the body mention of #3987, its changed paths are not client/shared/server/functions, so postFixFailureProven (:328-337) is false and no round is computed. Task: in scripts/next-task.mjs and scripts/nextTaskCore.mjs look up the issue's own branch PR directly by head when it is not in the loaded closed page (base and round branches; GET /pulls?state=closed&head={owner}:{branch}, cached), use it for fix evidence and closed/reopened/superseded state (closedPull :1091) before any body-mention fallback, prefer the exact branch over mention-only PRs and fail closed on unreadable lookups; red-first tests in scripts/nextTaskBugPostFix.test.ts and scripts/nextTaskBugIssues.test.ts (the mock-GitHub CLI fixture) reproduce #2665's scenario and assert BUG-2665 is re-offered on agent/bug/2665-r1-live-qa-network-seeker-requests-lcp-4096-ms-exceeds-4000-ms, while an unreadable lookup keeps today's done state. Packet docs/plans/PICKER-bug-fix-lookup.md. Other open bug issues verified covered: #3633 open PR #3644 and PR #4075; #3632 fix #3643 merged and waits for a live QA pass (its 20 Dec commit-usable failure on /explore/wipro covered by PR #4075 PERF-explore-company-lcp and PERF-explore-lcp todo); #3396 SEARCH-api-paging todo; #2239 GROWTH-perf-budget todo; #2935/#2914/#2890/#2850 covered by D-921 (landed PR #4044): QA-verify-fixed-bug-issues is owner with the remaining condition that the owner confirms them with the Google account picker on Android; 0 open incident issues. No runtime, API, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
       "id": "GROUP-recipients",
       "title": "Group Plan: a buyer pastes a list of candidate emails and sees which count, which are invalid and which are duplicates, before any price or payment (pure shared contract)",
       "row": "GROUP",
@@ -21724,6 +21771,73 @@
         "design/goal-ui/captures/quality-tokenised/**"
       ],
       "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The tokenised entry routes lack recorded Gauge 8/8 and Agent proof and live 1280/390 captures; only the /refer referrer own-link state passed at 320/390/1280 in LQ-referrer-journey. Prove each with a fresh token in live QA (or its owning sandbox journey) at 1280/390, record Gauge/Agent lines and queue real defects as their own rows (D-200). No login or money change."
+    },
+    {
+      "row": "QUEUE",
+      "packet": "docs/plans/QUEUE-deploy-reconcile.md",
+      "syncedTo": "D-890",
+      "status": "todo",
+      "epic": "QUEUE",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "QUEUE-deploy-reconcile",
+      "title": "Deploy API livelocked because CI completion queues a run that replaces the pending one; reconcile production with main on a ten-minute clock instead (D-890)",
+      "lane": "queue-deploy-reconcile",
+      "branch": "agent/queue/deploy-reconcile",
+      "owns": [
+        "scripts/deployReconcile.mjs",
+        "scripts/deployReconcile.test.ts",
+        ".github/workflows/deploy-reconcile.yml",
+        "docs/plans/QUEUE-deploy-reconcile.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md"
+      ],
+      "note": "Measured 20 Dec 2026: last successful Deploy API run 10:39Z, then 34 runs, 22 cancelled with zero jobs, production stuck on 47fb0d200. Owner direction: a livelock is not a queue, build the reconciliation now."
+    },
+    {
+      "row": "QUEUE",
+      "packet": "docs/plans/QUEUE-catch-up-any-earlier-run.md",
+      "syncedTo": "D-965",
+      "status": "todo",
+      "epic": "QUEUE",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "QUEUE-catch-up-any-earlier-run",
+      "title": "The catch-up workflows still decide one head three times because D-865 counted only completed runs; count a run in flight as the decision (D-965)",
+      "lane": "queue-catch-up-any-earlier-run",
+      "branch": "agent/queue/catch-up-any-earlier-run",
+      "owns": [
+        "scripts/catchUpOncePerHead.mjs",
+        "scripts/catchUpOncePerHead.test.ts",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/plans/QUEUE-catch-up-any-earlier-run.md"
+      ],
+      "note": "Measured 20 Dec 2026 11:41Z: 25 of the last 100 runs on one head, three whole dispatch batches, oldest queued run 18 minutes old. Owner direction: remove the gates that make a merge wait."
+    },
+    {
+      "row": "QUEUE",
+      "packet": "docs/plans/QUEUE-row-files.md",
+      "syncedTo": "D-849",
+      "status": "todo",
+      "epic": "QUEUE",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "QUEUE-row-files",
+      "title": "Two lanes adding work to the queue conflict in docs/plans/assignments.json: a new row goes in its own file and a generator copies it in, keeping the picker's read path and every landing instruction unchanged (D-849)",
+      "lane": "queue-row-files",
+      "branch": "agent/queue/queue-row-files",
+      "owns": [
+        "scripts/taskRows.mjs",
+        "scripts/taskRows.test.ts",
+        "docs/plans/tasks/",
+        ".gitattributes",
+        "AGENTS.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/plans/QUEUE-row-files.md"
+      ],
+      "note": "Owner direction 20 Dec 2026: remove the gates that make a merge wait, one change per PR, do not wait for one merge before starting the next. Measured before the fix: one pull request (#3909) took three collisions in twenty-five minutes. Proof in D-849 (4)."
     },
     {
       "row": "ROADMAP",
@@ -31373,6 +31487,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-876 CEO review (seeker journey, search; D-829, D-815, D-758, D-789, D-810, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 5cbe16f7a, API 1bdd8b3e7, web 1bdd8b3e7): GET /api/jobs/results?q=qa%20engineer&offset=0 answers total 0 with splitQuery engineer, splitLocation qa while q=qa%20engineer%20remote answers 7 and /api/search?q=qa%20engineer%20remote answers 261; q=ai%20engineer 0 (engineer/ai) vs 1172; q=hr%20manager 1 (manager/hr) vs 58; q=bi%20analyst 0 (analyst/bi) vs 2; q=pr%20manager 0 (manager/pr) vs 7; q=qa%20analyst 1 vs 12; q=qa%20lead 1 vs 16; q=qa%20manager 1 vs 22; q=qa%20intern 0 vs 13; q=qa%20automation%20engineer 0 vs 26; q=hr%20executive 0 vs 1; q=hr%20recruiter 0 vs 1; q=bi%20developer 0 vs 7; q=ai%20researcher 0 vs 14; q=pm%20analyst 0 vs 0; q=sde%20engineer 0 vs 3249; GET /api/search?q=qa%20engineer&locationDetails=1&offset=0 answers kind job-title, total 11878, locationResult {location qa, state none, query engineer}; q=ai%20engineer 11878 (ai/none/engineer); q=hr%20manager 7331 (hr/matched/manager, locationTotal 1); q=bi%20analyst 901 (bi/none/analyst); q=pr%20manager 7331 (pr/none/manager); /jobs?q=qa%20engineer, /jobs?q=ai%20engineer, /jobs?q=bi%20analyst and /jobs?q=pr%20manager render 0 jobs match this search and /jobs?q=hr%20manager 1 job matches this search. Cause: server/locationSearch.ts:229 COMMON_WORD_PLACE_ALIASES guards only media, center, centre, art, ops, law, mobile, ios, ml and it (D-829); splitLeadingLocation (:270-291, D-815) has no short-alias guard (unlike splitTrailingLocation's location.length <= 2 && !afterIn at :254); server/data/gazetteer.json holds QA (Qatar), AI (Anguilla), HR (Croatia), BI (Burundi), PR (Puerto Rico), PM (Saint Pierre and Miquelon) and SDE (Santiago del Estero) as exact aliases. Fix: add qa, hr, ai, bi, pr, pm and sde to COMMON_WORD_PLACE_ALIASES so a leading or trailing abbreviation is never read as a place; keep real place splits (uk engineer 470, us engineer 5526, uae engineer 18, engineer in qatar, qa engineer in london, qa engineer remote) and every D-758/D-789/D-810/D-829 guard unchanged; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "SEARCH-abbreviation-place-alias-more",
+      "title": "\"sr software engineer\", \"sr engineer\", \"sr developer\", \"sr product manager\", \"sr data analyst\", \"sr manager\", \"sr recruiter\" and \"sr qa engineer\" are split into a place (Suriname) and \"ba analyst\", \"ba manager\", \"ba lead\" and \"ba business analyst\" into Bosnia and Herzegovina: /jobs answers 0 (or Bosnia's 2) and the one search box answers the whole role's jobs; add the remaining reviewed job-title abbreviations sr and ba beside D-876's guard",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-abbreviation-place-alias-more.md",
+      "tier": 2,
+      "lane": "search-abbreviation-place-alias-more",
+      "branch": "agent/queue/search-abbreviation-place-alias-more",
+      "status": "todo",
+      "syncedTo": "D-906",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-abbreviation-place-alias-more.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-906 CEO review (D-481 final-version focus, seeker journey search; D-503, D-876, D-829, D-815, D-810, D-789, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 4ab702cff, API 29163acb2, web 194643ed1): GET /api/jobs/results?q=sr%20software%20engineer&offset=0 answers total 0 with splitQuery software engineer and splitLocation sr while q=senior%20software%20engineer answers 1080; q=sr%20engineer 0 (splitLocation sr) vs q=senior%20engineer 2860; q=sr%20developer 0 vs q=senior%20developer 2860; q=sr%20product%20manager 0 vs q=senior%20product%20manager 334; q=sr%20data%20analyst 0 vs q=senior%20data%20analyst 38; q=sr%20manager 0 vs q=senior%20manager 1476; q=sr%20recruiter 0 vs q=senior%20recruiter 54; q=sr%20qa%20engineer 0 vs q=senior%20qa%20engineer 74; q=ba%20analyst 0 (splitLocation ba) vs q=business%20analyst 174; q=ba%20manager 0; q=ba%20lead 0; q=ba%20business%20analyst 0; q=ba%20developer 2 and q=ba%20engineer 2 (Bosnia jobs); GET /api/search?q=sr%20software%20engineer&locationDetails=1 answers kind job-title, total 3644, locationResult {location: sr, state: none, query: software engineer} while q=senior%20software%20engineer answers 1080; q=sr%20engineer 11877 vs 2860; q=sr%20product%20manager 1280 vs 334; q=ba%20analyst 901 with locationResult {location: ba, state: none, query: analyst} vs q=business%20analyst 141; q=ba%20manager 7329; controls qa engineer 274, hr manager 83, business analyst 174, senior qa engineer 74, mgr engineer 819, jobs in suriname 0 (splitLocation suriname), jobs in bosnia and herzegovina 4 (splitLocation bosnia and herzegovina); cause: shared/jobTitleTerms.ts:55 [\"sr\", \"senior\"] and :64 [\"ba\", \"business analyst\"] are reviewed job-title abbreviations (both in JOB_TITLE_VOCABULARY at :190,192), but server/locationSearch.ts:305 SHORT_JOB_ABBREVIATION_ALIASES = [\"qa\", \"ai\", \"hr\", \"bi\", \"pr\", \"pm\", \"sde\"] (D-876) omits sr (Suriname, alias SR) and ba (Bosnia and Herzegovina, alias BA), so splitLeadingLocation (:380-399, guard :390) and splitTrailingLocation (:331-372, guard :362) split them as places; /jobs calls splitLeadingLocation at server/jobExplorerStore.ts:862 and /api/search at server/search.ts:854. Fix per packet docs/plans/SEARCH-abbreviation-place-alias-more.md: add sr and ba to SHORT_JOB_ABBREVIATION_ALIASES at server/locationSearch.ts:305 so the guard set covers the two remaining reviewed abbreviations; keep real place splits (jobs in suriname, jobs in bosnia and herzegovina, uk engineer, us engineer, uae engineer, engineer in qatar, qa engineer in london, qa engineer remote) and the typeahead suggestions unchanged; red-first tests in server/locationSearch.test.ts (:511,:515), server/jobExplorerStore.test.ts (:3037), server/jobExplorerRoutes.test.ts and server/search.test.ts (:1874) for sr software engineer, sr engineer, sr developer, sr product manager, sr data analyst, sr manager, sr recruiter, sr qa engineer, ba analyst, ba manager, ba lead and ba business analyst; live readback after deploy. No schema, migration, switch, environment key, dependency, provider, price, money, login, identity, privacy, legal-text or ranking-order change; the typeahead (/api/locations?q=sr, q=ba) stays as today. Packet docs/plans/SEARCH-abbreviation-place-alias-more.md."
     },
     {
       "row": "ROADMAP",
