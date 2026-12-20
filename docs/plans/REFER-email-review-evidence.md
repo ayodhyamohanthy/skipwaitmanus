@@ -141,4 +141,4 @@ current main and keeps both.
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review (D-908), 2026-12-20.
+- REFER-email-review-evidence: in progress — ZCode · 3dab — 2026-12-20 — branch agent/queue/refer-email-review-evidence
