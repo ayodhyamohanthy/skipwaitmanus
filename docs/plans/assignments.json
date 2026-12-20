@@ -24623,7 +24623,7 @@
       "lane": "perf-requests-usable-live",
       "branch": "agent/queue/perf-requests-usable-live",
       "status": "todo",
-      "syncedTo": "D-923",
+      "syncedTo": "D-925",
       "dependsOn": [],
       "owns": [
         "scripts/routePreload.ts",
@@ -24636,7 +24636,7 @@
         "docs/qa/perf-requests-usable.md",
         "design/goal-ui/captures/perf-requests-usable/**"
       ],
-      "note": "D-543. Refs #2665 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): network-seeker /requests at 390 reports Commit usable 9531 ms > 5000 ms (17 Dec run 49988414559), the seventh occurrence since #1993; /requests serves the landing index.html and its MyRequests chunk is not preloaded. Reproduce with local slow-4G A/B before changing code; no dependency, paid service, copy or visual change. D-923 CEO review (D-373 (6), D-409, D-438): matching post-fix live QA still fails /requests at 390 on web cb156940 (contains #3271 and #2891) — run 50625460050 reports LCP 7748 ms > 4000 and commit usable 6960 ms > 5000 (issue #2665, open), and run 50448562678 reported 5924/5522 ms; this fresh branch measures the live 390 waterfall and fixes the remaining measured cause; the QA filer closes #2665 only on a matching live pass."
+      "note": "D-543. Refs #2665 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): network-seeker /requests at 390 reports Commit usable 9531 ms > 5000 ms (17 Dec run 49988414559), the seventh occurrence since #1993; /requests serves the landing index.html and its MyRequests chunk is not preloaded. Reproduce with local slow-4G A/B before changing code; no dependency, paid service, copy or visual change. D-925 CEO review (D-373 (6), D-409, D-438): matching post-fix live QA still fails /requests at 390 on web cb156940 (contains #3271 and #2891) — run 50625460050 reports LCP 7748 ms > 4000 and commit usable 6960 ms > 5000 (issue #2665, open), and run 50448562678 reported 5924/5522 ms; this fresh branch measures the live 390 waterfall and fixes the remaining measured cause; the QA filer closes #2665 only on a matching live pass."
     },
     {
       "id": "PERF-inbox-usable",
@@ -28203,7 +28203,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/PERF-jobs-lcp.md",
-      "syncedTo": "D-923",
+      "syncedTo": "D-925",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -28228,7 +28228,7 @@
         "scripts/jobsListPageFunction.test.ts",
         "docs/plans/assignments.json"
       ],
-      "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass. D-742 CEO review (D-515 stand-in): blocked report cleared; owns widened with functions/jobs/index.ts, shared/jobsListPageHtml.ts, shared/jobsListPageHtml.test.ts, scripts/jobsListPageFunction.test.ts and docs/plans/assignments.json so the measured streaming fix (send the /jobs shell immediately and inject the server-rendered list when /api/jobs/results answers, keeping the no-JS list and the same visible page) can land; P0-jobs-page-fallback PR #3571 merged so functions/jobs/index.ts is free. D-923 CEO review (D-373 (6), D-409, D-438): the live QA acceptance is still unmet on web cb156940 (contains #3618) — run 50625460050 at 390 reports /jobs LCP 7564 ms > 4000 and commit usable 7561 ms > 5000 (issue #3633, open), and run 50448562678 reported 4232/6480 ms; this fresh branch measures the live 390 waterfall (document, entry, CSS, preloads, /api/jobs/results) and fixes the remaining measured cause; the QA filer closes #3633 only on a matching live pass."
+      "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass. D-742 CEO review (D-515 stand-in): blocked report cleared; owns widened with functions/jobs/index.ts, shared/jobsListPageHtml.ts, shared/jobsListPageHtml.test.ts, scripts/jobsListPageFunction.test.ts and docs/plans/assignments.json so the measured streaming fix (send the /jobs shell immediately and inject the server-rendered list when /api/jobs/results answers, keeping the no-JS list and the same visible page) can land; P0-jobs-page-fallback PR #3571 merged so functions/jobs/index.ts is free. D-925 CEO review (D-373 (6), D-409, D-438): the live QA acceptance is still unmet on web cb156940 (contains #3618) — run 50625460050 at 390 reports /jobs LCP 7564 ms > 4000 and commit usable 7561 ms > 5000 (issue #3633, open), and run 50448562678 reported 4232/6480 ms; this fresh branch measures the live 390 waterfall (document, entry, CSS, preloads, /api/jobs/results) and fixes the remaining measured cause; the QA filer closes #3633 only on a matching live pass."
     },
     {
       "row": "ROADMAP",
@@ -32095,7 +32095,7 @@
       "lane": "perf-explore-company-lcp",
       "branch": "agent/queue/perf-explore-company-lcp",
       "status": "todo",
-      "syncedTo": "D-923",
+      "syncedTo": "D-925",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -32112,7 +32112,7 @@
         "design/goal-ui/captures/perf-explore-company-lcp/**",
         "docs/plans/assignments.json"
       ],
-      "note": "D-923 CEO review (D-409, D-438, D-437, D-434, D-200): Live QA network-public at 390 on web cb156940 measured document 200, LCP 2752 ms and commit usable 5613 ms > 5000 ms on /explore/wipro (run 50625460050, issue #3632 open); the 19 Dec 05:23 UTC run 50448562678 (web cf8a4695) measured 2524/4409 ms. Reproduce at 390 on a production build and live with the slow-4G profile, record the waterfall (document, entry, CSS, company preload chunks, API), make the smallest measured change, keep every public company fact, JSON-LD, cache-control, layout and accessible name unchanged; the QA filer closes #3632 only on a matching live pass (D-409)."
+      "note": "D-925 CEO review (D-409, D-438, D-437, D-434, D-200): Live QA network-public at 390 on web cb156940 measured document 200, LCP 2752 ms and commit usable 5613 ms > 5000 ms on /explore/wipro (run 50625460050, issue #3632 open); the 19 Dec 05:23 UTC run 50448562678 (web cf8a4695) measured 2524/4409 ms. Reproduce at 390 on a production build and live with the slow-4G profile, record the waterfall (document, entry, CSS, company preload chunks, API), make the smallest measured change, keep every public company fact, JSON-LD, cache-control, layout and accessible name unchanged; the QA filer closes #3632 only on a matching live pass (D-409)."
     },
     {
       "id": "AUTH-one-tap-auto-silent",
@@ -32123,7 +32123,7 @@
       "lane": "auth-one-tap-auto-silent",
       "branch": "agent/queue/auth-one-tap-auto-silent",
       "status": "todo",
-      "syncedTo": "D-923",
+      "syncedTo": "D-925",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -32132,7 +32132,7 @@
         "docs/plans/AUTH-one-tap-auto-silent.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-923 CEO review (D-510, D-408, D-437, D-200): run 50625460050 slow-4G captures for /, /explore, /explore/wipro and /jobs all show the toast ONE_TAP_NETWORK_FAILED (client/src/components/auth/DeviceAutoPrompt.tsx:255,275-281) because the QA guard aborts the background POST /api/auth/one-tap/ceremony (scripts/live-qa-network.mjs:75-101); a person who never interacted with Google sign-in is told to check their connection on arrival. Keep visible errors after a picked account or visible prompt (#2850); fail quietly when the background ceremony cannot reach SkipWait; flip deviceAutoPrompt.test.tsx:414 red first and pin that a picked-account verify network failure still notifies."
+      "note": "D-925 CEO review (D-510, D-408, D-437, D-200): run 50625460050 slow-4G captures for /, /explore, /explore/wipro and /jobs all show the toast ONE_TAP_NETWORK_FAILED (client/src/components/auth/DeviceAutoPrompt.tsx:255,275-281) because the QA guard aborts the background POST /api/auth/one-tap/ceremony (scripts/live-qa-network.mjs:75-101); a person who never interacted with Google sign-in is told to check their connection on arrival. Keep visible errors after a picked account or visible prompt (#2850); fail quietly when the background ceremony cannot reach SkipWait; flip deviceAutoPrompt.test.tsx:414 red first and pin that a picked-account verify network failure still notifies."
     }
   ]
 }

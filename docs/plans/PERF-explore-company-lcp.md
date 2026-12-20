@@ -1,6 +1,6 @@
 # PERF-explore-company-lcp
 
-**Row:** ROADMAP · **Tier:** 2 · **Lane:** perf-explore-company-lcp · **Synced to:** D-923 · **Refs:** #3632 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409)
+**Row:** ROADMAP · **Tier:** 2 · **Lane:** perf-explore-company-lcp · **Synced to:** D-925 · **Refs:** #3632 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409)
 
 ## Why
 
