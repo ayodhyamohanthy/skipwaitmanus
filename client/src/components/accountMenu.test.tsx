@@ -95,6 +95,31 @@ describe("AccountMenu", () => {
     expect(window.location.pathname).toBe("/requests");
   });
 
+  it("shows Referral proofs and Verified work history for a signed-in person and routes to their pages", async () => {
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Referral proofs" }));
+    expect(window.location.pathname).toBe("/referral-proof");
+    cleanup();
+    window.history.replaceState({}, "", "/");
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Verified work history" }));
+    expect(window.location.pathname).toBe("/verified-history");
+  });
+
+  it("shows Share a referral drive only for a server-verified referrer and opens /drives/new", async () => {
+    renderMenu();
+    await openMenuAndSettle();
+    expect(screen.queryByRole("menuitem", { name: "Share a referral drive" })).toBeNull();
+    cleanup();
+    accessReply = VERIFIED;
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Share a referral drive" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/drives/new"));
+  });
+
   it("routes Internal openings to the employee-shared wall for a server-verified referrer", async () => {
     accessReply = VERIFIED;
     renderMenu();
