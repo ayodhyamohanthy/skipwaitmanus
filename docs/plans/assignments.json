@@ -31693,6 +31693,30 @@
       "note": "D-897 CEO review (seeker journey, search; D-503, D-862, D-857, D-833, D-850, D-815, D-795, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 2dc4e3301, API d3212d019, web 0d2c9b40e): GET /api/jobs/results?q=engineer%20in%20bay%20area answers total 0 with splitQuery engineer in bay, splitLocation area while ?q=engineer&location=bay%20area answers 1790; ?q=jobs%20in%20bay%20area 1 vs ?location=bay%20area 4662; ?q=bay%20area%20jobs 1 vs 4662; ?q=bay%20area%20engineer 0 vs 1790; ?q=engineer%20bay%20area 0 vs 1790; ?q=engineer%20in%20the%20bay%20area 0 vs 1790; ?q=bay%20area%20hybrid%20jobs and ?q=bay%20area%20onsite%20jobs answer HTTP 503 while ?location=bay%20area&workMode=hybrid 247 and ?location=bay%20area&workMode=onsite 4139; ?q=bay%20area%20remote%20jobs 2 vs ?location=bay%20area&workMode=remote 276; ?q=bay%20area%20remote%20engineer 0 and ?q=engineer%20in%20bay%20area%20remote 1 vs ?q=engineer&location=bay%20area&workMode=remote 109; /api/search?q=engineer%20in%20bay%20area&locationDetails=1&offset=0 answers 0 with locationResult area/engineer in bay, ?q=bay%20area%20jobs company-name 125 (locationTotal 91, location area), ?q=bay%20area%20engineer 4 (location bay), ?q=bay%20area%20hybrid%20jobs 2312 with no locationResult; ?q=bay%20area alone answers 4662 with splitPlaceOnly true, splitLocation bay area (D-862). Code on main 2dc4e3301: server/locationSearch.ts:39-46 isKnownPlaceName checks only isCountryAlias and an exact gazetteer match (never locationTerms(folded).length > 1), so isKnownPlaceName(bay area) is false while isKnownPlaceName(san francisco) is true; :284-326 splitTrailingLocation found at :317-319 and :329-350 splitLeadingLocation found at :346 never read the shared alias groups (shared/jobLocation.ts:31-52, ALIAS_GROUPS at :31, [san francisco, sf, bay area] at :38), so bay area is not found and the loops fall to area (an alias of Mundelein) or bay; for bay area hybrid jobs the D-857 placeFirstWorkModeQuery (shared/jobsResults.ts:334-343) is rejected by the false isKnownPlaceName, the D-862 barePlaceQuery (server/locationSearch.ts:266-282) then sets splitPlaceOnly true in applyPlaceOnly (server/jobExplorerStore.ts:870-902) while splitValues still carries splitQuery bay area and splitWorkMode hybrid, and shared/jobsResults.ts:663-665 rejects splitPlaceOnly === true && splitQuery !== undefined, so jobsResultsResponseSchema.parse throws and server/jobExplorerRoutes.ts:66-72 answers 503. Fix per packet docs/plans/SEARCH-place-alias-group-split.md: in server/locationSearch.ts add locationTerms(folded).length > 1 to isKnownPlaceName, splitTrailingLocation found and splitLeadingLocation found; in server/jobExplorerStore.ts and server/search.ts drop splitQuery when the place-only path applies; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts; keep every existing split and fixture unchanged. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Shares server/locationSearch.ts, server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts with the open search rows; whoever lands second merges current main and keeps both changes. Packet docs/plans/SEARCH-place-alias-group-split.md."
     },
     {
+      "id": "AGENT-ACT-account-preferences",
+      "title": "An agent acting for a seeker cannot read or change the person’s account preferences (language, time zone and date format): the account-preferences routes are session-only and the agent API has no preferences route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-account-preferences.md",
+      "tier": 2,
+      "lane": "agent-act-account-preferences",
+      "branch": "agent/queue/agent-act-account-preferences",
+      "status": "todo",
+      "syncedTo": "D-911",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentPreferences.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-account-preferences.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-911 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API 29163acb2, web 194643ed1): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; GET /api/account/preferences answers 401 Sign in to see your settings; PUT /api/account/preferences with {} answers 401 Sign in to change your settings; GET/PUT /api/agent/v1/preferences answer 404 Not found; GET /settings?section=region answers 200. On main 05a1e1f04: shared/accountPreferences.ts:5 DATE_FORMATS = [dmy, mdy, iso], :6 DateFormat, :10 AccountPreferences = { timeZone, dateFormat, language? }; server/accountPreferences.ts:18 parsePreferencesPatch (strict: only timeZone, dateFormat and language; absent key = leave as is; null = clear; validTimeZone; DATE_FORMATS; isVisibleLanguage; empty patch answers Send the settings to change; signupLanguage is deliberately absent and server-owned), :59 registerAccountPreferenceRoutes, :64 GET /api/account/preferences (session-only, private no-store, answers { preferences: { ..., language } }), :74 PUT /api/account/preferences (session-only, parsePreferencesPatch, savePreferences and saveAccountLanguage, answers { preferences }), :96 POST /api/account/signup-language (write-once signup capture, not a person action); server/_core/index.ts:324 mounts the routes with db.getAccountPreferences and db.saveAccountPreferences; server/db.ts:8246 getAccountPreferences, :8252 saveAccountPreferences; server/accountLanguage.ts:69 getAccountLanguage, :74 saveAccountLanguage; client/src/pages/goal/settings/RegionSection.tsx:57 saves through PUT /api/account/preferences, :77 GoalLanguagePicker, :86-91 time-zone select, :99-101 date-format select; client/src/pages/goal/settings/GoalSettings.tsx:78 renders Region; client/src/components/DisplayPrefsSync.tsx:15, client/src/lib/useLanguageSync.ts:36,50 and client/src/components/goal/GoalLanguagePicker.tsx:30 read and save the same route; server/seekerAgentRoutes.ts (66 /api/agent/v1/* routes) has no preferences route; server/seekerAgentDeps.ts:237 createSeekerAgentSourceDeps does not carry the preferences store; shared/seekerAgents.ts:478 AGENT_ERROR has no preferences scope message; client/public/llms.txt:51,66 lists the grant surface and never names account preferences. Fix per packet docs/plans/AGENT-ACT-account-preferences.md: add GET /api/agent/v1/preferences (any live grant: the grant owner’s own { preferences: { timeZone, dateFormat, language } }, never signupLanguage) and PUT /api/agent/v1/preferences (send scope; same parsePreferencesPatch validation and savePreferences/saveAccountLanguage store; 400 with the parser’s plain message on invalid input; null clears; never an empty preferences patch; answers { preferences }) behind the existing agent switch, agentGuard and a 30/min route limiter; add AGENT_ERROR.preferencesScope; wire the preferences store through createSeekerAgentSourceDeps; audit each call with only the changed setting keys, never the values; list the routes and truthful rules in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentPreferences.test.ts. No schema, migration, new scope, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person’s own /api/account/preferences routes, parsePreferencesPatch and the preferences store stay unchanged. Shares server/seekerAgentRoutes.ts, server/seekerAgentDeps.ts, shared/seekerAgents.ts, client/public/llms.txt and scripts/llmsTxt.test.ts with the open agent rows; whoever lands second merges current main and keeps both changes. Packet docs/plans/AGENT-ACT-account-preferences.md."
+    },
+    {
       "id": "ENTRY-circles",
       "title": "Trusted Referral Circles is live but a signed-in seeker with no circles yet cannot reach /circles: the only link is inside CircleCoverage on a company page, which renders nothing without existing coverage, and the account menu, shell nav, settings, requests and emails have no entry (D-481, D-153)",
       "row": "ROADMAP",
@@ -31810,7 +31834,7 @@
       "tier": 2,
       "lane": "refer-employee-header-signin",
       "branch": "agent/queue/refer-employee-header-signin",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-909",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -31876,6 +31900,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-900 P0 fix (D-864/D-865 regression; D-212, D-541, D-551, D-166, D-085): commit 67d58caab (20 Dec 2026 14:39 IST) added the once-per-head step and left two if keys in the dispatch step of deploy-api-catch-up.yml:70-71, deploy-web-catch-up.yml:67-68 and release-verify-catch-up.yml:65-66; GitHub refuses each workflow file (gh run view 50638359884: This run likely failed because of a workflow file issue, no jobs) and every push to main since produces three failed runs with no catch-up. Fix per packet docs/plans/DEPLOY-catchup-duplicate-if.md: combine each dispatch step into one if (steps.once.outputs.skip != true && steps.owed.outputs.deploy/verify == true), pin one if key in the three workflow tests, add scripts/workflowDuplicateKeys.mjs and run it in scripts/check-deploy-triggers.mjs, red-first scripts/workflowDuplicateKeys.test.ts. No schema, migration, switch, env key, dependency, trigger, permission, deploy workflow, price, money, login, identity, privacy or legal-text change. Packet docs/plans/DEPLOY-catchup-duplicate-if.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-credits.md",
+      "syncedTo": "D-904",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-credits",
+      "title": "An agent acting for a seeker cannot read the person's referral balance, plan usage or credit history: the credit-summary and ledger routes are session-only and the agent API has no credits route (D-443)",
+      "lane": "agent-act-credits",
+      "branch": "agent/queue/agent-act-credits",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentCredits.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/tasks/0001-agent-act-credits.json",
+        "docs/plans/AGENT-ACT-credits.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-904 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (main 4ab702cff, API 29163acb2, web 194643ed1): with a well-formed unknown swa_ grant bearer, GET /api/credits/summary?role=job_seeker answers 401 Sign in to view your referral credits, GET /api/credits/ledger answers 401 Sign in to view your credit history, GET /api/billing/receipts answers 401 Sign in to view your receipts, while GET /api/agent/v1/credits, /credits/summary and /credits/ledger answer 404 Not found and GET /api/agent/v1/requests answers 401 This agent key is not valid. On main 4ab702cff: server/privateReferralRoutes.ts:1220 GET /api/credits/summary (session-only, role job_seeker unless referrer, optional Chargebee reconcileCardValidation, deps.getCreditSummary wired at server/_core/index.ts:419 to db.getTokenWallet, fail-open getOpenAskSlots merged as slots); :1251 GET /api/credits/ledger (session-only, creditLedgerQuerySchema role/limit 1-100 default 50, listCreditLedger, creditLedgerResponseSchema); :1262 GET /api/billing/receipts; server/db.ts:6467 getTokenWallet returns CreditSummary (:5897 fields) and :6481 listCreditLedger returns own rows newest first with hidden kinds excluded; shared/creditLedger.ts:60-135 schemas; shared/openAskSlots.ts openAskSlotsSchema; client/src/hooks/useCreditBalance.ts:38, client/src/pages/Plans.tsx:63, client/src/pages/ReferralRequest.tsx:183, client/src/components/plans/BillingHistory.tsx:2 and billingApi.ts:55 read the same routes; server/seekerAgentRoutes.ts has 68 /api/agent/v1/* routes and none for credits or the ledger; shared/seekerAgents.ts has no credits schema; client/public/llms.txt mentions /credits 0 times. Fix per packet docs/plans/AGENT-ACT-credits.md: add read-only GET /api/agent/v1/credits (any live grant, own job-seeker CreditSummary view with optional fail-open slots through getTokenWallet(userId, job_seeker) and getOpenAskSlots, no role query, no Chargebee reconcile call, no credit movement) and GET /api/agent/v1/credits/ledger (any live grant, optional limit 1-100 default 50, fixed job_seeker, unknown query parameters 400, through listCreditLedger and creditLedgerResponseSchema) behind the agent switch, agentGuard and 30/min limiter; optional credits dep in server/seekerAgentDeps.ts; strict shared agentCreditsSummarySchema/agentCreditsResponseSchema; audit agent.credits_summary/agent.credits_ledger naming only the ledger limit, never balances/amounts/plans/references; llms.txt and scripts/llmsTxt.test.ts updated; red-first server/seekerAgentCredits.test.ts. Buying credits or plans, checkout, spend grants, refunds, payment receipts, the referrer wallet, MCP tools and every money path unchanged (agents still never buy credits or plans, D-141). No schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change. Packet docs/plans/AGENT-ACT-credits.md."
     }
   ]
 }
