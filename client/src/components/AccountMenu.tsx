@@ -87,6 +87,7 @@ function ReferrerMenuItems() {
   // A signed-in person is never sent to the standalone code sign-in from here.
   if (access.status !== "verified" && access.status !== "code_required") return null;
   return <>
+    <MenuItem icon={Users} label="Referrer home" onSelect={() => setLocation("/referrer-home")} />
     <MenuItem icon={BriefcaseBusiness} label="My Company Inbox" onSelect={() => setLocation("/inbox")} />
     <MenuItem icon={BarChart3} label="My impact" onSelect={() => setLocation("/referrer/impact")} />
     <MenuItem icon={Megaphone} label="Share a referral drive" onSelect={() => setLocation("/drives/new")} />

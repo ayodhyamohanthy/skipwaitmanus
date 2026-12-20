@@ -196,3 +196,7 @@ privacy, legal or ranking-order change.
   `PR`/`PRI`, Saint Pierre and Miquelon `PM`/`SPM`, Santiago del Estero `SDE`);
   `server/jobExplorerStore.ts:788-790`; `server/search.ts:754-771`; D-829, D-815, D-758, D-789,
   D-810, D-503, D-153, D-437, D-434, D-200, D-085.
+
+## Status
+
+- SEARCH-abbreviation-place-alias: done — 7e80bfdbe — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-20 — branch agent/queue/search-abbreviation-place-alias. Landed after merging origin/main (192dc25eb): main already carries the same D-876 guard as `SHORT_JOB_ABBREVIATION_ALIASES` (D-888), so the merge kept main's `server/locationSearch.ts` and the branch's red-first tests; append-only test conflicts resolved in `server/locationSearch.test.ts` and `server/jobExplorerRoutes.test.ts`; focused 5 files 1672/1672; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` green; full local vitest 27,594 passed / 70 skipped with 5 unrelated flakes (4 macOS script tests + 1 parallel-load server test) passing alone.
