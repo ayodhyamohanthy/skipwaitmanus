@@ -5,7 +5,7 @@
 | Task / tier | `SEARCH-short-country-jobs-query` / Tier 2 |
 | Lane / branch | `search-short-country-jobs-query` / `agent/queue/search-short-country-jobs-query` |
 | Packet | `docs/plans/SEARCH-short-country-jobs-query.md` |
-| Checked | main `90126bb31`, live API `47fb0d200`, live web `cb156940c`, D-887 |
+| Checked | main `90126bb31`, live API `47fb0d200`, live web `cb156940c`, D-888 |
 | Depends on | none (shares `server/locationSearch.ts` with the open `SEARCH-abbreviation-place-alias`, `SEARCH-state-code-place-query` and `LOC-*` rows) |
 
 ## Why
@@ -131,4 +131,4 @@ price, money, login, identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- SEARCH-short-country-jobs-query: todo — registered by CEO review (D-887), 2026-12-20.
+- SEARCH-short-country-jobs-query: todo — registered by CEO review (D-888), 2026-12-20.
