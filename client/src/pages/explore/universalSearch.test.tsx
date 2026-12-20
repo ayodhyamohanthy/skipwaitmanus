@@ -1042,3 +1042,43 @@ describe("SEARCH-employment-type-jobs-query (D-812): employment-type phrases on 
     expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
   });
 });
+
+describe("SEARCH-career-stage-level-query (D-892): career-stage phrases on /explore", () => {
+  const state = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation" | "rankedQuery" | "splitLevel">> = {}) => ({
+    status: "ready" as const, query: "fresher engineer", kind: "job-title" as const,
+    suggestions: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" as const, noMatch: false,
+    retry: () => undefined, ...over,
+  });
+
+  it("D-892: exposes splitLevel with the kept title words", async () => {
+    stub(200, answer({ query: "fresher engineer", splitQuery: "engineer", splitLevel: 2, jobs: [job({ id: 15, title: "Platform Engineer" })] }));
+    const { result } = renderHook(() => useUniversalSearch("fresher engineer", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitLevel).toBe(2);
+    expect(result.current.rankedQuery).toBe("engineer");
+    expect(result.current.jobs.map(item => item.id)).toEqual([15]);
+  });
+
+  it("D-892: a bare career-stage phrase has no ranked query words", async () => {
+    stub(200, answer({ query: "fresher", splitLevel: 2, jobs: [job({ id: 16 })] }));
+    const { result } = renderHook(() => useUniversalSearch("fresher", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitLevel).toBe(2);
+    expect(result.current.rankedQuery).toBe("");
+  });
+
+  it("D-892: links See all jobs with q and level, keeps the level on page 2", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 2000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 4973, nextOffset: 50 });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={state({ splitQuery: "engineer", splitLevel: 2, rankedQuery: "engineer", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=engineer&level=2&sort=relevant&offset=0"));
+    expect(screen.getByRole("link", { name: "See all jobs for “fresher engineer”" }).getAttribute("href")).toBe("/jobs?q=engineer&level=2");
+  });
+});
