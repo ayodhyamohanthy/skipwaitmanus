@@ -71,6 +71,9 @@ RULES rows are done (board and open PRs checked 20 Dec 2026).
 - **`client/src/components/goal/GoalPassReasons.tsx`** (added by inspection: the desktop pass
   popover had no slot for the rule-named choices): an optional `children` prop rendered above the
   general reasons, backward compatible for every existing caller.
+- **`client/src/test/goalPagesBoundary.test.ts`** (added by inspection: the moved-page import
+  boundary requires every non-goal module reached by a moved page to be on the audited list):
+  one `goal-styled` entry for `components/opportunities/PostRulesReview.tsx` with its reason.
 - **`client/src/pages/ReferralConversation.tsx`**: pass `onDeclineRule` that calls
   `decideReview(request.id, "declined", "role_not_a_fit", fetchToken, undefined, undefined, index)`
   — the same `declineReason` the queue sends — and sets `passed` on success.
