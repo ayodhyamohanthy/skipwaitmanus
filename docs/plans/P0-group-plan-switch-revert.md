@@ -111,3 +111,7 @@ release conditions were recorded before the flip and are not met:
   to the Group sales and consent wording **and** a `GROUP-qa` pass on the exact commit: then the
   flip has its recorded conditions and this row must not revert it. Leave the switches as they
   are and let the CEO review decide.
+
+## Status
+
+- P0-group-plan-switch-revert: in progress — DeepSeek V4.1 Flash 1214 · e1d6 — 2026-12-20 — branch agent/queue/p0-group-plan-switch-revert
