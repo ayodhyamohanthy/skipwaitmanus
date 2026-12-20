@@ -410,6 +410,36 @@ describe("SEARCH-remote-jobs-query (D-777): bare remote-job phrases become the R
   });
 });
 
+describe("SEARCH-work-from-home-query (D-796): work-from-home phrases become the Remote work mode", () => {
+  it.each(["work from home", "wfh", "work from anywhere", "work from home jobs", "wfh jobs", "remote work from home"])("clears the query box and applies the Remote filter and /jobs?workMode=remote URL for %j", async query => {
+    window.history.replaceState(null, "", `/jobs?q=${encodeURIComponent(query)}`);
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitWorkMode: "remote" }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+  });
+
+  it("applies the role words and the Remote filter for work from home engineer", async () => {
+    window.history.replaceState(null, "", "/jobs?q=work+from+home+engineer");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitQuery: "engineer", splitWorkMode: "remote" }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("engineer");
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("engineer");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+  });
+});
+
 describe("JOBS-remote-in-place (D-798): remote in a place becomes the Remote work mode in that place", () => {
   it("clears the query box, sets the Location and Work mode filters and the URL once", async () => {
     window.history.replaceState(null, "", "/jobs?q=remote+in+india");

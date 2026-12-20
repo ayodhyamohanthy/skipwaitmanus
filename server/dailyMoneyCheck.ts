@@ -890,7 +890,11 @@ export async function listGroupPlanMoneyCheckFindings(nowMs: number, limit: numb
         findings.push(`group_plan_component_total_mismatch: order ${order.id} total is ${order.total} but its ${components.length} payment component(s) sum to ${componentTotal}`);
       }
     }
-    if (allocations.length !== order.recipientCount) {
+    // A draft has no allocations by construction: insertAllocations only accepts an order in state
+    // "quoted" (server/groupPlanStore.ts). Comparing them flagged every abandoned draft forever - the
+    // 20 Dec money check reported the QA draft order 8ac4c281 this way - so a draft is not compared
+    // here. Everything from "quoted" onward still must have one allocation per recipient.
+    if (order.state !== "draft" && allocations.length !== order.recipientCount) {
       findings.push(`group_plan_seat_count_mismatch: order ${order.id} has recipientCount ${order.recipientCount} but ${allocations.length} allocation row(s)`);
     }
     if (order.normalizedRecipients.length !== order.recipientCount) {
