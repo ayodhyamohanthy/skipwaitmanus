@@ -2543,3 +2543,70 @@ describe("SEARCH-employment-type-query (D-789): part time and full time are not 
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 });
+
+describe("SEARCH-employment-type-jobs-query (D-812): bare employment-type phrases apply the employmentType filter", () => {
+  const fullTimeJob = job({ id: 901, title: "Platform Engineer", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+  const partTimeJob = job({ id: 902, title: "Advocate", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
+
+  it.each([
+    ["full-time", "full_time", fullTimeJob],
+    ["full time", "full_time", fullTimeJob],
+    ["fulltime", "full_time", fullTimeJob],
+    ["part-time", "part_time", partTimeJob],
+    ["part time", "part_time", partTimeJob],
+    ["parttime", "part_time", partTimeJob],
+    ["contract", "contract", fullTimeJob],
+    ["contract jobs", "contract", fullTimeJob],
+    ["temporary", "temporary", fullTimeJob],
+    ["temp", "temporary", fullTimeJob],
+    ["internship", "internship", fullTimeJob],
+    ["internships", "internship", fullTimeJob],
+  ] as const)("D-812: %j searches employmentType=%s with no title words and returns splitEmploymentType", async (typed, employmentType, hit) => {
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], _workMode?: string, _employmentType?: string) => [hit]);
+    const result = await runUniversalSearch(typed, deps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(result.splitEmploymentType).toBe(employmentType);
+    expect(result.splitQuery).toBeUndefined();
+    expect(reads.mock.calls[0]?.[0]).toBe("");
+    expect(reads.mock.calls[0]?.[5]).toBe(employmentType);
+    expect(result.jobs.map(row => row.id)).toEqual([hit.id]);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("D-812: pages the filtered results with the same employmentType and no title words", async () => {
+    const page = vi.fn(async () => ({ jobs: [fullTimeJob], total: 13268 }));
+    const result = await runUniversalSearch("full-time", deps({ searchJobsPage: page }), undefined, undefined, true, false, false, 0);
+    expect(result.splitEmploymentType).toBe("full_time");
+    expect(result.total).toBe(13268);
+    expect(page.mock.calls[0]?.[0]).toBe("");
+    expect(page.mock.calls[0]?.[6]).toBe("full_time");
+    expect(result.locationResult).toBeUndefined();
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("D-812: full-time in india keeps the place and sets the employmentType filter", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], _workMode?: string, employmentType?: string) => employmentType ? [fullTimeJob] : []);
+    const result = await runUniversalSearch("full-time in india", deps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.splitEmploymentType).toBe("full_time");
+    expect(result.locationResult).toEqual({ location: "india", state: "matched" });
+    expect(reads.mock.calls[0]?.[0]).toBe("");
+    expect(reads.mock.calls[0]?.[5]).toBe("full_time");
+    expect(result.jobs).toHaveLength(1);
+  });
+
+  it.each(["contract manager", "temporary assistant", "internship coordinator"])("D-812: %j stays a title search", async q => {
+    const reads = vi.fn(async () => [fullTimeJob]);
+    const result = await runUniversalSearch(q, deps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.splitEmploymentType).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    expect(reads.mock.calls[0]?.[0]).toBe(q);
+    expect(reads.mock.calls[0]?.[5]).toBeUndefined();
+  });
+
+  it("D-812: exact=1 skips the employmentType reading and searches the typed words", async () => {
+    const reads = vi.fn(async () => [fullTimeJob]);
+    const result = await runUniversalSearch("full-time", deps({ searchJobs: reads }), undefined, undefined, false, false, false, 0, true);
+    expect(result.splitEmploymentType).toBeUndefined();
+    expect(reads.mock.calls[0]?.[0]).toBe("full-time");
+  });
+});

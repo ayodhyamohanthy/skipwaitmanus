@@ -33,6 +33,7 @@ import {
   placeOnlyJobQuery,
   splitLeadingRemote,
   splitLeadingRemoteQuery,
+  splitEmploymentTypeQuery,
   stripJobSearchWord,
 } from "./jobsResults";
 
@@ -682,5 +683,55 @@ describe("D-770 inline place split", () => {
     expect(jobsResultsResponseSchema.parse(base).splitLocation).toBeUndefined();
     expect(jobsResultsResponseSchema.safeParse({ ...base, splitLocation: "" }).success).toBe(false);
     expect(jobsResultsQuerySchema.parse({ q: "Engineer in Bengaluru", locDefault: "1" }).locDefault).toBe("1");
+  });
+});
+
+describe("splitEmploymentTypeQuery (SEARCH-employment-type-jobs-query, D-812)", () => {
+  it.each([
+    ["full time", "full_time"],
+    ["Full Time", "full_time"],
+    ["full-time", "full_time"],
+    ["fulltime", "full_time"],
+    ["FULLTIME", "full_time"],
+    ["part time", "part_time"],
+    ["part-time", "part_time"],
+    ["parttime", "part_time"],
+    ["contract", "contract"],
+    ["temporary", "temporary"],
+    ["temp", "temporary"],
+    ["internship", "internship"],
+    ["internships", "internship"],
+  ] as const)("reads %j as the %s filter", (query, employmentType) => {
+    expect(splitEmploymentTypeQuery(query)).toEqual({ employmentType });
+  });
+
+  it.each([
+    ["full time jobs", "full_time"],
+    ["full-time roles", "full_time"],
+    ["part time jobs", "part_time"],
+    ["part-time positions", "part_time"],
+    ["contract jobs", "contract"],
+    ["contract roles", "contract"],
+    ["temporary work", "temporary"],
+    ["internship jobs", "internship"],
+    ["internships openings", "internship"],
+  ] as const)("reads %j with one job-search word as the %s filter", (query, employmentType) => {
+    expect(splitEmploymentTypeQuery(query)).toEqual({ employmentType });
+  });
+
+  it.each([
+    "contract manager", "temporary assistant", "internship coordinator", "full time engineer",
+    "software engineer full time", "engineer", "remote jobs", "work from home", "hybrid",
+    "jobs", "careers", "full", "time", "part", "  ", "",
+  ])("leaves %j as a title search", query => {
+    expect(splitEmploymentTypeQuery(query)).toBeNull();
+  });
+
+  it("accepts the optional splitEmploymentType on the strict response and refuses an unknown value", () => {
+    const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };
+    expect(jobsResultsResponseSchema.parse({ ...base, splitEmploymentType: "full_time" }))
+      .toMatchObject({ splitEmploymentType: "full_time" });
+    expect(jobsResultsResponseSchema.parse(base).splitEmploymentType).toBeUndefined();
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitEmploymentType: "freelance" }).success).toBe(false);
   });
 });
