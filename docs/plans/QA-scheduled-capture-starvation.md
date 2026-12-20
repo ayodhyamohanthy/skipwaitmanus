@@ -106,3 +106,7 @@ No product, route, copy, money, login, identity, privacy, legal or ranking-order
   workflow) captures the navigate, a11y and network checks while main is deploying, and the open
   auto-closing issues (#3628–#3636, #3449, #2184, #2888, #2665) close on a passing run.
 - No product, route, copy, money, login, identity, privacy, legal or ranking-order change.
+
+## Status
+
+- QA-scheduled-capture-starvation: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 8008 — 2026-12-20 — branch agent/queue/qa-scheduled-capture-starvation; taken over from new-provider-18/deepseekv4.1-flash-1214 · 4c1a (no prior work beyond the claim). Implementation `951db989a`: `liveQaWaitForDeploys.mjs` probes the ready live release while main deploys and settles on a ready release whose assets answer 200; `live-qa-signed-in.mjs` reads the release before/after, retries on a change and records an inconclusive run with no bugs after 3 attempts. Red-first tests pass (`liveQaWaitForDeploys.test.ts` 20/20, `liveQaSignedIn.test.ts` 45/45; 6 focused suites 210 tests); `pnpm check`, token audit, migration lint, deploy triggers and build pass; full local Vitest running; no live scheduled QA run proof yet.
