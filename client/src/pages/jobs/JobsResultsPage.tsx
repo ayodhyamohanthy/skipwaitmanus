@@ -85,10 +85,12 @@ export default function JobsResultsPage() {
   const splitQuery = first?.splitQuery;
   const splitWorkMode = first?.splitWorkMode;
   const splitLocation = first?.splitLocation;
+  const splitPlaceOnly = first?.splitPlaceOnly === true;
   // D-772/D-770: a leading "remote" is the Work mode filter; an inline place is the Location filter;
   // the box shows the split words and the address carries ?q=data+analyst&workMode=remote or ?q=Engineer&location=Bengaluru.
   // D-777: a bare remote-job phrase comes back with splitWorkMode only; clear the words and apply Remote.
-  const nextQuery = splitLocation ? splitQuery : splitQuery ?? (splitWorkMode === "remote" ? "" : undefined);
+  // D-798: "remote in india" comes back with splitWorkMode and splitLocation but no splitQuery; clear the words.
+  const nextQuery = splitQuery ?? (splitWorkMode === "remote" ? "" : undefined);
   useEffect(() => {
     if (nextQuery === undefined || (!splitLocation && splitWorkMode !== "remote")) return;
     const nextWorkMode = splitLocation ? (splitWorkMode === "remote" ? "remote" as const : nav.filters.workMode) : "remote" as const;
@@ -107,6 +109,16 @@ export default function JobsResultsPage() {
     try { nav.filter({ ...nav.filters, q: splitQuery }, true, nav.page); }
     catch { /* the split answer still shows the jobs */ }
   }, [splitQuery, splitWorkMode, splitLocation, nav]);
+  // D-795: the whole query was job-search words plus a place ("jobs in Bengaluru"); clear the box and
+  // apply the Location filter once. A remote place clears the box and sets Work mode Remote through
+  // splitWorkMode above.
+  useEffect(() => {
+    if (!splitPlaceOnly || splitWorkMode === "remote" || !splitLocation) return;
+    if (nav.filters.q === "" && nav.filters.location === splitLocation) return;
+    locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, q: "", location: splitLocation }, true, 1); }
+    catch { /* the split answer still shows the jobs */ }
+  }, [splitPlaceOnly, splitWorkMode, splitLocation, nav]);
   // D-755/D-452 (8): the list's newest catalog source fetch time; nothing when the API gives no time.
   const updatedLabel = first?.updatedAt ? searchListUpdatedLabel(first.updatedAt) : null;
   const pagination = first ? jobsResultsPagination(nav.page, first.total) : null;

@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueFixEvidence, bugIssueTasks, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, postFixFailureProven, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueFixEvidence, bugIssueTasks, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
 import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
@@ -80,6 +80,8 @@ const CLAIMABLE = ["build", "takeover", "fix-main", "review", "fix", "green", "l
 const EXIT = { stop: 2, wait: 4, none: 5, ineligible: 6 };
 const REPORTS = "agent/reports/log";
 const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
+// PICKER-main-ci-backlog: up to 500 queued main CI runs are paged through before main's CI reads unknown.
+const MAIN_CI_RUN_PAGES = 5;
 // PROCESS-provenance-loader-bounds: both wrappers read Git through the one shared
 // bounded reader. The trusted registry is larger than the legacy 1MiB execFileSync
 // buffer, so the picker used to fail closed on size. Same env, same stdio, same trim,
@@ -1431,8 +1433,18 @@ async function state({ withRelease = false } = {}) {
     if (e instanceof GithubRateLimitError) rateLimitErr ??= e;
     console.error(`next-task: ${e.message}`);
   };
-  try { mainCi = ciStateFromRuns((await github(doc.repo, "/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=10")).workflow_runs); }
-  catch (e) { noteGithubError(e); }
+  try {
+    // PICKER-main-ci-backlog: page past queued runs until the last completed main run is found, so a
+    // GitHub Actions backlog does not read as unknown and stop every session.
+    const runs = [];
+    for (let page = 1; page <= MAIN_CI_RUN_PAGES; page += 1) {
+      const body = await github(doc.repo, `/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=100&page=${page}`);
+      const pageRuns = Array.isArray(body?.workflow_runs) ? body.workflow_runs : [];
+      runs.push(...pageRuns);
+      if (ciRunsHaveCompleted(pageRuns) || pageRuns.length < 100) break;
+    }
+    mainCi = ciStateFromRuns(runs);
+  } catch (e) { noteGithubError(e); }
   try {
     // BRANCH-HYGIENE "See every pull request": page by page, never one page of 100 (D-085).
     const first = await github(doc.repo, "/pulls?state=open&per_page=100&page=1");

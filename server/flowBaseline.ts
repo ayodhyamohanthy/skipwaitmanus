@@ -74,9 +74,14 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   }
   const companyByDomain = new Map(domainRows.map(row => [row.domain.trim().toLowerCase(), row.companyId]));
 
+  // D-494 freshness (REVERIFY_ENFORCE on: verified in 30 days and not bounced): one predicate per
+  // referrer profile, shared by the coverage table and active external supply so the panel cannot
+  // count a stale or bounced referrer as active supply while excluding it from coverage (D-794).
+  const reverifyCurrentById = new Map(referrerProfiles.map(row => [row.userId, isReferrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt)]));
+  const withFreshness = (row: BaselineReferrerRow) => ({ ...row, reverifyCurrent: reverifyCurrentById.get(row.userId) ?? false });
   // Coverage: external verified referrers with the directory's own availability predicate.
   // Sandbox (D-393) and operator-domain accounts are not marketplace supply and never get a coverage row.
-  const verified = referrerProfiles.filter(row => isVerifiedReferrerProfile({ ...row, reverifyCurrent: isReferrerReverifyCurrent(row.workEmailVerifiedAt, nowMs, row.workEmailBouncedAt) }) && isExternalReferrerDomain(row.workEmailDomain, operator));
+  const verified = referrerProfiles.filter(row => isVerifiedReferrerProfile(withFreshness(row)) && isExternalReferrerDomain(row.workEmailDomain, operator));
   const slots = await source.loadAllocatedSlotCounts(verified.map(row => row.userId));
   const coverageByDomain = new Map<string, { verified: number; available: number; pausedOrFull: number }>();
   for (const referrer of verified) {
@@ -92,9 +97,11 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   // Waiting demand and weekly outcomes come from the request rows themselves.
   const waitingByDomain = new Map<string, { waiting: number; oldestMs: number }>();
   const buckets = new Map<string, FlowBaselineWeek>(weeks.map(weekStart => [weekStart, { weekStart, asks: 0, accepted: 0, passed: 0, expired: 0, declined: 0, withdrawn: 0, waiting: 0, uncovered: 0 }]));
+  // D-800: the baseline's weekly cohort, latency samples and north-star share count real asks only:
+  // operator domains (D-704/D-593) and admin or suspended seekers (D-086/D-710) are not market asks.
+  const isRealAsk = (request: BaselineRequestRow, domain: string): boolean => !operatorSet.has(domain) && isDemandEligibleSeeker(request);
   const createdById = new Map<number, number>();
   for (const request of requests) {
-    createdById.set(request.id, toMs(request.createdAt));
     const domain = request.companyDomain.trim().toLowerCase();
     // Waiting demand is current state, not a weekly outcome: a pending unassigned
     // request counts regardless of the week it was created (D-174/D-624), except
@@ -106,6 +113,8 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
       demand.oldestMs = Math.min(demand.oldestMs, toMs(request.createdAt));
       waitingByDomain.set(domain, demand);
     }
+    if (!isRealAsk(request, domain)) continue;
+    createdById.set(request.id, toMs(request.createdAt));
     const bucket = buckets.get(weekKeyFor(toMs(request.createdAt), weeks) ?? "");
     if (!bucket) continue;
     bucket.asks += 1;
@@ -155,6 +164,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   // counts: an ask created before the window never enters the numerator or the denominator.
   let referredWithin7DaysTotal = 0;
   for (const request of requests) {
+    if (!isRealAsk(request, request.companyDomain.trim().toLowerCase())) continue;
     const referredAt = firstReferredAt.get(request.id);
     if (referredAt === undefined) continue;
     const bucket = buckets.get(weekKeyFor(toMs(request.createdAt), weeks) ?? "");
@@ -176,7 +186,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     if (!ACTIVITY_ACTIONS.has(transition.action)) continue;
     const at = toMs(transition.createdAt);
     const referrer = referrerById.get(transition.actorUserId);
-    if (!referrer || !isVerifiedReferrerProfile(referrer)) continue;
+    if (!referrer || !isVerifiedReferrerProfile(withFreshness(referrer))) continue;
     if (!isExternalReferrerDomain(referrer.workEmailDomain, operator)) continue;
     activeInWindow.add(referrer.userId);
     if (at >= nowMs - WEEK_MS) activeLast7.add(referrer.userId);
