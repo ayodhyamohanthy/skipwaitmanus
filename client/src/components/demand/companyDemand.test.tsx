@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // D-086.ui packet §5.2: the line and the list render the server's public
 // payload only. Switch off, loading, error, offline and "none" render nothing;
-// every figure is a GoalNum; the help links use referrerSignInHref().
+// every figure is a GoalNum; the signed-out help links use the referrer door /refer (D-948).
 import { readFileSync } from "node:fs";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -18,7 +18,7 @@ import {
   demandFewLine,
   demandHelpLine,
 } from "@shared/companyDemand";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 
 const flag = vi.hoisted(() => ({ publicOn: false, events: [] as string[], access: { status: "signed-out" } as { status: string; access?: Record<string, unknown> } }));
 vi.mock("@shared/companyDemand", async (importOriginal) => {
@@ -122,14 +122,15 @@ describe("CompanyDemandLine", () => {
     expect(sentence).not.toMatch(/[0-9]/);
   });
 
-  it("the one help link is the work-email sign-in and reports one Clarity event", async () => {
+  it("the one help link is the referrer door /refer and reports one Clarity event", async () => {
     flag.publicOn = true;
     respond(200, detail({ state: "count", people: 12 }));
     renderInRouter(<CompanyDemandLine {...lineProps} />);
     const line = await screen.findByTestId("company-demand-line");
     const links = within(line).getAllByRole("link");
     expect(links).toHaveLength(1);
-    expect(links[0].getAttribute("href")).toBe(referrerSignInHref());
+    expect(links[0].getAttribute("href")).toBe(REFER_DOOR_ROUTE);
+    expect(links[0].getAttribute("href")).toBe("/refer");
     expect(screen.getByTestId("demand-help-line").textContent).toBe(demandHelpLine(COMPANY));
     await userEvent.click(links[0]);
     expect(flag.events).toEqual(["demand_help_clicked"]);
@@ -223,7 +224,8 @@ describe("CompanyDemandList", () => {
     const seeker = screen.getByRole("link", { name: /Request a referral with a job link/ });
     expect(seeker.getAttribute("href")).toBe("/ask");
     const employee = screen.getByRole("link", { name: /Verify your work email to help people asking there/ });
-    expect(employee.getAttribute("href")).toBe(referrerSignInHref());
+    expect(employee.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
+    expect(employee.getAttribute("href")).toBe("/refer");
     await userEvent.click(employee);
     expect(flag.events).toEqual(["demand_help_clicked"]);
   });
