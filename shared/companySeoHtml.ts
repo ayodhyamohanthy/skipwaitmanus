@@ -63,7 +63,10 @@ function jobsMarkup(document: IdentifiedDocument): string {
   } else if (document.state === "empty") {
     body = `<p class="mt-3">${document.sources.length ? "No jobs were returned by these checked careers sources." : `We can’t read ${html(possessive(document.name))} job list yet. Its jobs may be on its own careers site.`}</p>`;
   } else {
+    const seeAllHref = document.identity.kind === "directory" && document.truncated
+      ? `/jobs?company=${encodeURIComponent(document.identity.slug)}` : null;
     body = `<p class="mt-2 text-g-meta">Showing ${document.jobs.length} of ${document.total} jobs from these checked sources.</p>`
+      + (seeAllHref ? `<p class="mt-1"><a data-company-seo-see-all href="${html(seeAllHref)}" class="${TEXT_LINK}">See all ${document.total} jobs at ${html(document.name)}</a></p>` : "")
       + `<ul aria-label="Careers-site jobs" class="mt-3 divide-y divide-g-hairline border-t border-g-hairline">`
       + document.jobs.map(job => {
         const sourceNumber = document.sources.findIndex(source => source.key === job.sourceKey) + 1;

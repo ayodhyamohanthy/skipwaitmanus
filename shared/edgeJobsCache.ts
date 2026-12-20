@@ -51,7 +51,7 @@ export function isPersonalisedRequest(request: Request): boolean {
   return request.headers.has("authorization");
 }
 
-function edgeCacheKey(buildId: string, location: string | null): Request {
+export function edgeCacheKey(buildId: string, location: string | null): Request {
   const suffix = location === null ? "" : `&location=${encodeURIComponent(location)}`;
   return new Request(`https://skipwait.me/__edge-cache${JOBS_RESULTS_PATH}?build=${encodeURIComponent(buildId)}${suffix}`, { method: "GET" });
 }
