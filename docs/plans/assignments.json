@@ -31997,6 +31997,29 @@
       "note": "D-917 CEO review (D-481 focus: the final-version data export; D-481, D-153, D-437, D-019, D-434, D-085): code read 20 Dec 2026 (main 3678e94d7, live API d3212d019): server/db.ts:1600-1626 exportUserData(userId) returns only account, profile, referralRequests (only jobSeekerId = userId, :1605), uploadedDocuments, acceptedConversations, publishedOpportunities, creditWallets, creditTransactions, privacyRequests and pushDevices (consent/device state only), while client/src/pages/TrustPrivacy.tsx:76 promises \"When signed in, Settings gives you a copy of the personal data held for your account\" (:20 \"Export or delete your data anytime from Settings.\") and the ZIP README server/dataExport.ts:32 says \"Each file is one section of the data we keep for you, as JSON:\". Omitted person-owned records: seekerJobAlerts (:929), seekerAlerts (:905), savedRoles (:1296), accountPreferences (:443), notifications (:1957), alertChannelDestinations status/hint (:978), userBlocks (:1929), safetyReports filed (:405), companySuggestions (:460), userFeedback (:3276), seekerVerifiedEmployers (:3902), verifiedLoginAliases (:323), openReferralConsents (:2870), referrerSearchConsents (:3619), referrerSearchExclusions (:3638), talentDiscoveryConsents (:1196), seekerTalentHides (:1268), referralOutcomeReports (:1422), referralCircleMembers (:1666), referralDrives (:1574), referralDriveRoles (:1600), referralRequestSaves (:1747), referralRequestPasses (:1754), askDrafts (:1023), seekerAgentGrants metadata (:2596) and referrer-side referralRequests (:1605 filters only jobSeekerId). Fix: extend exportUserData with own-rows-only, explicit-allow-list sections for these groups (never another person's private text, tokens, hashes, ciphertext or screenshot bytes); keep existing keys and format skipwait.me-personal-data-export-v1; update scripts/liveQaPrivacy.mjs EXPORT_SECTIONS, ownership and allow-lists plus its test; red-first server/privacyExportCompleteness.test.ts, server/dataExport.test.ts and scripts/liveQaPrivacy.test.ts; keep the 10 MB cap and 7-day expiry; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy-text, legal-text or erase-workflow change. Packet docs/plans/PRIVACY-export-completeness.md."
     },
     {
+      "id": "REFER-verify-link-remaining",
+      "title": "The remaining signed-in unverified referrer surfaces (/referrer/wall-link and /post-opportunity) send Verify your work email to the standalone sign-in instead of the in-portal /verify enrollment (D-882, D-057)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-verify-link-remaining.md",
+      "tier": 2,
+      "lane": "refer-verify-link-remaining",
+      "branch": "agent/queue/refer-verify-link-remaining",
+      "status": "todo",
+      "syncedTo": "D-919",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/wall-link/GoalWallLink.tsx",
+        "client/src/pages/goal/wall-link/GoalWallLink.test.tsx",
+        "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+        "client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx",
+        "docs/plans/REFER-verify-link-remaining.md",
+        "docs/plans/tasks/1288-REFER-verify-link-remaining.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-919 CEO review (D-515 stand-in, referrer journey sign-in; D-882, D-057, D-245, D-030, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 305270667): D-882 fixed /referrer/impact; client/src/pages/goal/wall-link/GoalWallLink.tsx:82-85 keeps the signed-out branch on referrerSignInHref(/referrer/wall-link) but the !verified branch (signed-in account without a verified work email) renders Verify your work email with the same referrerSignInHref(/referrer/wall-link) href; client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx:96-106 merges signed-out || unverified into one branch and renders Verify work email with referrerSignInHref(/post-opportunity) for both (line 105). The standalone sign-in resolves the work email to its canonical account and mints a session for that account (server/_core/otpLogin.ts), not the account already signed in; /verify adds the work email to the current account. D-882 packet already named /post-opportunity as a related surface for a future row. Fix per packet docs/plans/REFER-verify-link-remaining.md: in GoalWallLink.tsx:84-85 change the !verified Verify your work email link to /verify and keep the signed-out branch on referrerSignInHref(/referrer/wall-link); in GoalPostOpportunity.tsx:96-106 split the merged signed-out || unverified gate so signed-out keeps referrerSignInHref(/post-opportunity) and signed-in unverified links to /verify; red-first tests in a new client/src/pages/goal/wall-link/GoalWallLink.test.tsx and client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx (signed-in unverified sees /verify and no /sign-in; signed-out keeps the sign-in href; verified and code_required unchanged). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-verify-link-remaining.md."
+    },
+    {
       "id": "ENTRY-wall-link",
       "title": "The public referrals link page /referrer/wall-link is live but has no in-app entry: the verified-referrer account menu, referrer home and wall offer no public-link action, so a referrer can only reach it by typing the URL (D-481, D-568)",
       "row": "ROADMAP",
