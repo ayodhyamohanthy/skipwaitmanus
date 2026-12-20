@@ -194,5 +194,4 @@ privacy or legal-text change. The person's own document routes and store stay un
 
 ## Status
 
-- AGENT-ACT-resume-upload: todo — registered by CEO review (D-846) for the missing agent resume
-  upload path, 2026-12-20.
+- AGENT-ACT-resume-upload: in progress — new-provider-18/deepseekv4.1-flash-1214 · 8ebb — 2026-12-20 — branch agent/queue/agent-act-resume-upload
