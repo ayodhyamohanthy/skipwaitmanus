@@ -270,6 +270,6 @@ has a finishing row or a recorded deliberate-off decision (D-619, D-641, D-724, 
 - Released since D-766: `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` and `VITE_ONE_TAP_PAY_SIGNIN` →
   `AUTH-one-tap-pay-release` (both done), and the inventory now shows agent access and referrer passkeys as released.
 
-### 5.7 December 20 status-line fix (D-913)
+### 5.7 December 20 status-line fix (D-918)
 
 The §0 inventory and the Status lines above still said "in progress" or "in review" for rows the picker counts done via their merged pull requests: `QA-final-employer` (PR #2735), `QA-final-privacy` (PR #2721), `PROVIDER-recon-release`, `QA-test-inbox-signin` (PR #2592) and `QA-device-cloud`. Their status prefixes now read "done"; the evidence text is unchanged. The inventory's employer-tools line no longer says "(never tested end to end)" and the account-deletion line names `PRIVACY-erasure-release` (owner) as the remaining row, with the recovery chain done. No switch, row, code, price, money, login, identity, privacy or legal-text change.
