@@ -101,8 +101,12 @@ describe("live QA deploy settle", () => {
       [run({ id: 7, status: "completed", conclusion: "success" })],
     ];
     const fetchImpl = vi.fn(async (url: string) => {
+      // D-848 probes the live release while a deploy is active; this fixture's live API answers not-ready.
+      if (!url.includes("deploy-api.yml") && !url.includes("deploy-pages.yml")) {
+        return new Response(JSON.stringify({ ok: false, state: "restarting" }), { status: 503 });
+      }
       const body = url.includes("deploy-api.yml") ? { workflow_runs: [] } : { workflow_runs: responses.shift() ?? [] };
-      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify(body), { status: 200 });
     });
     let clock = 0;
     const sleep = vi.fn(async (ms: number) => { clock += ms; });
@@ -275,5 +279,82 @@ describe("live QA deploy settle after the deploy finishes (BUG-3365)", () => {
       fetchImpl: fetchImpl as unknown as typeof fetch, sleep: vi.fn(), now: () => 0, log: () => undefined,
     });
     expect(result).toEqual({ waited: false, reason: "no active deploy run on main" });
+  });
+});
+
+// D-848 (QA-scheduled-capture-starvation): with main deploying continuously an active deploy run is always present,
+// so the 15-minute bound expired on every scheduled run and every capture was skipped. A ready live release whose
+// assets answer 200 settles even while a newer deploy run is active on main.
+describe("D-848: a ready live release settles while main is still deploying", () => {
+  const ORIGIN = "https://skipwait.me";
+  const API_SHA = "a".repeat(40);
+  const WEB_SHA = "b".repeat(40);
+  const HTML = `<!doctype html><html><head><meta name="git-commit" content="${WEB_SHA}"></head><body><script type="module" src="/assets/index-Entry.js"></script></body></html>`;
+  const ENTRY = 'const chunks = ["assets/Ask-D3XtMAH9.js"];';
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const ACTIVE_API = run({ id: 902, name: "Deploy API (Cloudflare Containers)", status: "in_progress" });
+  const ACTIVE_WEB = run({ id: 901, status: "queued" });
+
+  const fixture = (options: { health?: () => Response; chunkStatus?: () => number; html?: string } = {}) => vi.fn(async (input: string | URL) => {
+    const url = String(input);
+    if (url.includes("deploy-api.yml")) return json({ workflow_runs: [ACTIVE_API] });
+    if (url.includes("deploy-pages.yml")) return json({ workflow_runs: [ACTIVE_WEB] });
+    if (url === `${ORIGIN}/api/health/ready`) return options.health?.() ?? json({ ok: true, state: "ready", service: "skipwait-api", commitSha: API_SHA });
+    if (url === `${ORIGIN}/`) return new Response(options.html ?? HTML, { status: 200 });
+    if (url.endsWith("/assets/index-Entry.js")) return new Response(ENTRY, { status: 200 });
+    if (url.endsWith("/assets/Ask-D3XtMAH9.js")) return new Response("", { status: options.chunkStatus?.() ?? 200 });
+    throw new Error(`unexpected fetch ${url}`);
+  });
+
+  it("proceeds on a ready live release whose assets answer 200 even while a deploy run is active on main", async () => {
+    let clock = 0;
+    const sleep = vi.fn(async (ms: number) => { clock += ms; });
+    const logs: string[] = [];
+    const result = await waitForDeploys({ GITHUB_REPOSITORY: "owner/repo", GH_TOKEN: "t" }, {
+      fetchImpl: fixture() as unknown as typeof fetch, sleep, now: () => clock, pollMs: 10_000, maxMs: 60_000,
+      log: (line: unknown) => logs.push(String(line)),
+    });
+    expect(result.waited).toBe(false);
+    expect(result.reason).toMatch(/live release.*ready/i);
+    expect(result.reason).toContain(API_SHA.slice(0, 8));
+    expect(result.reason).toContain(WEB_SHA.slice(0, 8));
+    expect(settleOutput(result)).toBe("settled=true\n");
+    expect(sleep).not.toHaveBeenCalled();
+    expect(logs.some(line => /settle:.*live release.*ready/i.test(line))).toBe(true);
+  });
+
+  it("keeps waiting while the ready release's assets answer 404, then skips at the bound", async () => {
+    let clock = 0;
+    const sleep = vi.fn(async (ms: number) => { clock += ms; });
+    const logs: string[] = [];
+    const result = await waitForDeploys({ GITHUB_REPOSITORY: "owner/repo", GH_TOKEN: "t" }, {
+      fetchImpl: fixture({ chunkStatus: () => 404 }) as unknown as typeof fetch, sleep, now: () => clock, pollMs: 10_000, maxMs: 20_000,
+      log: (line: unknown) => logs.push(String(line)),
+    });
+    expect(result).toEqual({ waited: true, reason: "timeout" });
+    expect(settleOutput(result)).toBe("settled=false\n");
+    expect(sleep).toHaveBeenCalledTimes(2);
+    expect(logs.some(line => line.includes("Ask-D3XtMAH9") && line.includes("404"))).toBe(true);
+  });
+
+  it("keeps waiting while /api/health/ready is not ready, then skips at the bound", async () => {
+    let clock = 0;
+    const sleep = vi.fn(async (ms: number) => { clock += ms; });
+    const result = await waitForDeploys({ GITHUB_REPOSITORY: "owner/repo", GH_TOKEN: "t" }, {
+      fetchImpl: fixture({ health: () => json({ ok: false, state: "restarting" }) }) as unknown as typeof fetch,
+      sleep, now: () => clock, pollMs: 10_000, maxMs: 20_000, log: () => undefined,
+    });
+    expect(result).toEqual({ waited: true, reason: "timeout" });
+    expect(settleOutput(result)).toBe("settled=false\n");
+  });
+
+  it("keeps waiting while the live web release identity is missing, then skips at the bound", async () => {
+    let clock = 0;
+    const sleep = vi.fn(async (ms: number) => { clock += ms; });
+    const result = await waitForDeploys({ GITHUB_REPOSITORY: "owner/repo", GH_TOKEN: "t" }, {
+      fetchImpl: fixture({ html: "<!doctype html><html><body>no release meta</body></html>" }) as unknown as typeof fetch,
+      sleep, now: () => clock, pollMs: 10_000, maxMs: 20_000, log: () => undefined,
+    });
+    expect(result).toEqual({ waited: true, reason: "timeout" });
   });
 });

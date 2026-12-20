@@ -269,6 +269,20 @@ describe("useUniversalSearch", () => {
     expect(result.current.jobs.map(item => item.id)).toEqual([14]);
   });
 
+  it("D-861: exposes splitWorkMode and splitLocation for a work-from-home-in-place answer", async () => {
+    stub(200, answer({
+      query: "work from home jobs in india", splitWorkMode: "remote", splitLocation: "india",
+      jobs: [job({ id: 16, locationMatch: true })], locationResult: { location: "india", state: "matched" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("work from home jobs in india", true, "United States", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe("remote");
+    expect(result.current.splitLocation).toBe("india");
+    expect(result.current.rankedLocation).toBe("india");
+    expect(result.current.rankedQuery).toBeUndefined();
+    expect(result.current.jobs.map(item => item.id)).toEqual([16]);
+  });
+
   it.each(["work from home", "wfh", "work from anywhere", "work from home jobs", "wfh jobs", "remote work from home"])("D-796: flags %j as the remote work-mode list", async query => {
     stub(200, answer({ query, jobs: [job({ id: 12, locationMatch: true })], locationResult: { location: "remote", state: "matched" } }));
     const { result } = renderHook(() => useUniversalSearch(query, true, "India", undefined, true), { wrapper });
@@ -666,6 +680,14 @@ describe("UniversalSearchResults", () => {
     renderResults(<UniversalSearchResults state={ready({ query: "remote in india", splitWorkMode: "remote", splitLocation: "india", rankedLocation: "india", jobs: many })} onOpenJobLink={vi.fn()} />);
     expect(within(screen.getByRole("list", { name: "Matching jobs in india" })).getAllByRole("listitem")).toHaveLength(20);
     expect(screen.getByRole("link", { name: "See all jobs for “remote in india”" }).getAttribute("href")).toBe("/jobs?workMode=remote&location=india");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-861: a work-from-home-in-place answer lists the place's remote jobs, hides the alert and links See all jobs to /jobs?workMode=remote&location=<place>", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "work from home jobs in india", splitWorkMode: "remote", splitLocation: "india", rankedLocation: "india", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in india" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByRole("link", { name: "See all jobs for “work from home jobs in india”" }).getAttribute("href")).toBe("/jobs?workMode=remote&location=india");
     expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
   });
 
