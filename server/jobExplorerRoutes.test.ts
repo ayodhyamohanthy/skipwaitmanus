@@ -5,7 +5,7 @@ import type { SQL } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 import { jobFunctionSchema } from "../shared/jobFunctions";
-import { JOBS_RESULTS_V2, type JobsResultsResponse } from "../shared/jobsResults";
+import { JOBS_RESULTS_V2, placeOnlyJobQuery, type JobsResultsResponse } from "../shared/jobsResults";
 import * as storeModule from "./jobExplorerStore";
 import { registerJobExplorerRoutes, registerJobExplorerRoutesWithDrizzle, type JobExplorerRouteDeps } from "./jobExplorerRoutes";
 import { splitTrailingLocation } from "./locationSearch";
@@ -554,6 +554,35 @@ describe("SEARCH-in-the-place-query (D-837): the route returns the same jobs for
     expect(explicit.status).toBe(200);
     expect(inline.body.splitQuery).toBe("engineer");
     expect(inline.body.splitLocation).toBe(place);
+    expect(inline.body.jobs).toEqual(explicit.body.jobs);
+    expect(inline.body.total).toBe(explicit.body.total);
+  });
+
+  it.each([
+    ["jobs in the uk", "jobs in uk", "uk"],
+    ["jobs in the united states", "jobs in united states", "united states"],
+  ] as const)("q=%j answers the same place-only jobs as q=%j with splitLocation %j", async (q, explicitQ, place) => {
+    const results = vi.fn(async (input: Parameters<storeModule.JobExplorerStore["results"]>[0]): Promise<JobsResultsResponse> => {
+      const split = input.location ? null : await splitTrailingLocation(input.q ?? "");
+      const only = split ? placeOnlyJobQuery(input.q ?? "", split.location) : null;
+      const effectiveQuery = only ? "" : split ? split.query : (input.q ?? "");
+      const effectiveLocation = input.location ?? only?.place ?? split?.location;
+      const matches = effectiveQuery === "" && effectiveLocation === place;
+      return {
+        ...resultsBody,
+        jobs: matches ? resultsBody.jobs : [],
+        total: matches ? 1 : 0,
+        ...(only ? { splitPlaceOnly: true as const, splitLocation: only.place } : split ? { splitQuery: split.query, splitLocation: split.location } : {}),
+      };
+    });
+    const test = resultsApp({ store: fullStore({ results }) });
+    const inline = await request(test.app).get("/api/jobs/results").query({ q });
+    const explicit = await request(test.app).get("/api/jobs/results").query({ q: explicitQ });
+    expect(inline.status).toBe(200);
+    expect(explicit.status).toBe(200);
+    expect(inline.body.splitPlaceOnly).toBe(true);
+    expect(inline.body.splitLocation).toBe(place);
+    expect(inline.body).not.toHaveProperty("splitQuery");
     expect(inline.body.jobs).toEqual(explicit.body.jobs);
     expect(inline.body.total).toBe(explicit.body.total);
   });

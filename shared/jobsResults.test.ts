@@ -532,9 +532,29 @@ describe("placeOnlyJobQuery (SEARCH-jobs-in-place-query, D-795)", () => {
   });
 
   it.each([
+    ["jobs in the uk", "uk", { place: "uk", remote: false }],
+    ["jobs in the united states", "united states", { place: "united states", remote: false }],
+    ["careers in the uk", "uk", { place: "uk", remote: false }],
+    ["openings in the uk", "uk", { place: "uk", remote: false }],
+    ["vacancies in the uk", "uk", { place: "uk", remote: false }],
+    ["roles in the uk", "uk", { place: "uk", remote: false }],
+    ["hiring in the uk", "uk", { place: "uk", remote: false }],
+    ["jobs in the netherlands", "the netherlands", { place: "the netherlands", remote: false }],
+    ["jobs in uk", "uk", { place: "uk", remote: false }],
+    ["jobs in united states", "united states", { place: "united states", remote: false }],
+  ] as const)("D-837: reads %j with place %j as a place-only job query", (query, place, expected) => {
+    expect(placeOnlyJobQuery(query, place)).toEqual(expected);
+  });
+
+  it.each([
     ["jobs", null],
     ["jobs", ""],
     ["engineer in bengaluru", "bengaluru"],
+    ["engineer in the uk", "uk"],
+    ["remote in uk", "uk"],
+    ["remote in united states", "united states"],
+    ["remote in india", "india"],
+    ["remote in sales", "sales"],
     ["stripe careers", null],
     ["jobs at stripe", "stripe"],
     ["", "bengaluru"],

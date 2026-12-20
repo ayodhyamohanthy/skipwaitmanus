@@ -1554,6 +1554,9 @@ describe("SEARCH-jobs-in-place-query (D-795): a place-only job query answers tha
     ["careers in india", "india"],
     ["new york jobs", "new york"],
     ["jobs in usa", "usa"],
+    ["jobs in the uk", "uk"],
+    ["jobs in the united states", "united states"],
+    ["careers in the uk", "uk"],
   ] as const)("%j reads %j's jobs with no title words and splitPlaceOnly", async (query, place) => {
     const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: "remote" | "place") =>
       workMode === "place" ? [bengaluruJob] : catalog);
