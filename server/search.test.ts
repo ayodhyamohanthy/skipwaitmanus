@@ -11,6 +11,7 @@ import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchListUpdatedLabel, searchQuery
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { sql } from "drizzle-orm";
 import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, mixedCompanyTermGroups, mixedCompanyTermMatchSql, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobPage, searchCatalogJobs, searchRankSql, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
+import type { JobLinkCatalogJobRow } from "./jobLinkCatalogLookup";
 import { registerSearchRoutes } from "./searchRoutes";
 import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
@@ -1355,6 +1356,29 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs or roles finds the ro
     expect(reads).toHaveBeenCalledWith("engineer in czech", SEARCH_JOB_LIMIT * 5);
   });
 
+  it.each([
+    ["engineer in San Francisco, CA", "San Francisco, CA"],
+    ["engineer in London, UK", "London, UK"],
+    ["engineer in New York, NY", "New York, NY"],
+    ["engineer in Austin, TX", "Austin, TX"],
+    ["engineer in Toronto, ON", "Toronto, ON"],
+    ["engineer in Sydney, NSW", "Sydney, NSW"],
+  ] as const)("D-850: %j splits the comma-qualified place as the inline place", async (query, place) => {
+    const reads = vi.fn(async (q: string, _limit: number, _place?: string) => matchingJobs(q));
+    const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.locationResult).toMatchObject({ location: place, query: "engineer" });
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
+  });
+
+  it("D-850: keeps a comma-qualified tail that resolves to no place unsplit", async () => {
+    const reads = vi.fn(async (q: string, _limit: number, _place?: string) => matchingJobs(q));
+    const result = await runUniversalSearch("engineer in San Francisco, ZZ", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.locationResult).toBeUndefined();
+    expect(reads).toHaveBeenCalledWith("engineer in San Francisco, ZZ", SEARCH_JOB_LIMIT * 5);
+  });
+
   describe("SEARCH-in-the-place-query (D-837): 'in the' is the connector before a trailing place", () => {
     const ukJob = job({ id: 821, title: "Backend Engineer", locations: ["London, UK"], workMode: "onsite", locationMatch: true });
     const usJob = job({ id: 822, title: "Backend Engineer", locations: ["New York"], workMode: "onsite", locationMatch: true });
@@ -1379,8 +1403,7 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs or roles finds the ro
       expect(result.total).toBe(explicit.total);
       expect(explicit.locationResult).toMatchObject({ location: place, state: "matched" });
       expect(explicitReads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, place);
-    });
-  });
+    });  });
 
   describe("SEARCH-common-word-place-split (D-829): common job-search words are never a trailing place", () => {
     const socialJob = job({ id: 701, title: "Social Media Manager", companyId: acme.id, companySlug: "acme", companyName: "Acme" });
@@ -3459,5 +3482,75 @@ describe("SEARCH-remote-place-order (D-833): place-first remote queries and the 
     const stripe = await runUniversalSearch("stripe careers", searchDeps());
     expect(stripe.companies.map(hit => hit.slug)).toEqual(["stripe"]);
     expect(stripe.splitWorkMode).toBeUndefined();
+  });
+});
+
+describe("SEARCH-own-job-page-link (D-866): a pasted SkipWait job page URL resolves the real employer", () => {
+  const skipwait = company({ id: 9, slug: "skipwait", name: "skipwait.me", domains: ["skipwait.me"] });
+  const ownSnapshot = (): DirectorySnapshot => ({ companies: [acme, stripe, google, neutrinos, skipwait], presentIds: new Set([skipwait.id]) });
+  const ownJob = (over: Partial<JobLinkCatalogJobRow> = {}): JobLinkCatalogJobRow => ({
+    id: 491182, companyId: stripe.id, companySlug: "stripe", companyName: "Stripe",
+    title: "Head of Specialist Solutions Architecture, Revenue Suite (Billing)",
+    locations: JSON.stringify(["USA"]), applyUrl: "https://stripe.com/jobs/search?gh_jid=8467511",
+    publishedAt: new Date("2026-12-18T18:50:48.000Z"), level: 9, closedAt: null, workMode: "onsite",
+    updatedAt: new Date("2026-12-20T09:00:22.000Z"), ...over,
+  });
+  const url = "https://skipwait.me/jobs/491182-head-of-specialist-solutions-architecture-revenue-suite-billing";
+
+  it("answers the open catalog job like the employer's apply URL, never skipwait.me", async () => {
+    const findCatalogJobById = vi.fn(async () => ownJob());
+    const previewSpy = vi.fn(async () => preview({ companyDomain: "skipwait.me" }));
+    const result = await runUniversalSearch(url, deps({
+      loadDirectory: async () => ownSnapshot(), findCatalogJobById, preview: previewSpy, readJobPosting: async () => undefined,
+    }), undefined, undefined, false, false, false, 0);
+    expect(result.kind).toBe("job-link");
+    expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(result.jobs.map(job => job.id)).toEqual([491182]);
+    expect(result.jobs[0]?.companySlug).toBe("stripe");
+    expect(result.total).toBe(1);
+    expect(result.jobLink).toBeNull();
+    expect(findCatalogJobById).toHaveBeenCalledWith(491182);
+    expect(previewSpy).not.toHaveBeenCalled();
+  });
+
+  it("answers a closed job with the real company and no open job, never skipwait.me", async () => {
+    const findCatalogJobById = vi.fn(async () => ownJob({ closedAt: new Date("2026-12-19T00:00:00.000Z") }));
+    const result = await runUniversalSearch(url, deps({
+      loadDirectory: async () => ownSnapshot(), findCatalogJobById, readJobPosting: async () => undefined,
+    }), undefined, undefined, false, false, false, 0);
+    expect(result.kind).toBe("job-link");
+    expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(result.jobs).toEqual([]);
+    expect(result.total).toBe(0);
+    expect(result.jobLink).toMatchObject({ companySlug: "stripe", companyName: "Stripe", employerConfidence: "verified", status: "unreachable" });
+  });
+
+  it("answers an unknown job id honestly with no company, never skipwait.me", async () => {
+    const findCatalogJobById = vi.fn(async () => null);
+    const result = await runUniversalSearch("https://skipwait.me/jobs/999999-missing-role", deps({
+      loadDirectory: async () => ownSnapshot(), findCatalogJobById, readJobPosting: async () => undefined,
+    }), undefined, undefined, false, false, false, 0);
+    expect(result.kind).toBe("job-link");
+    expect(result.companies).toEqual([]);
+    expect(result.discovered).toEqual([]);
+    expect(result.jobs).toEqual([]);
+    expect(result.total).toBe(0);
+    expect(result.jobLink).toMatchObject({ companySlug: null, companyName: null, employerConfidence: "unreachable", status: "unreachable" });
+  });
+
+  it("keeps a typed skipwait.me company query and the employer apply URL unchanged", async () => {
+    const typed = await runUniversalSearch("skipwait.me", deps({ loadDirectory: async () => ownSnapshot() }));
+    expect(typed.companies.map(hit => hit.slug)).toEqual(["skipwait"]);
+    const apply = await runUniversalSearch("https://stripe.com/jobs/search?gh_jid=8467511", deps({
+      loadDirectory: async () => ownSnapshot(),
+      findCatalogJobByUrl: async () => job({
+        id: 491182, title: "Head of Specialist Solutions Architecture, Revenue Suite (Billing)",
+        companyId: stripe.id, companySlug: "stripe", companyName: "Stripe",
+        applyUrl: "https://stripe.com/jobs/search?gh_jid=8467511",
+      }),
+    }), undefined, undefined, false, false, false, 0);
+    expect(apply.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(apply.jobs.map(job => job.id)).toEqual([491182]);
+    expect(apply.total).toBe(1);
   });
 });
