@@ -1,0 +1,114 @@
+// PERF-jobs-cold-snapshot: keep a country-keyed copy of the real default first page in D1, written by the hourly
+// cron, and answer a first visitor from it instead of making them wait out the container's cold start.
+//
+// This is the free half of the cold-start problem. A warm container is paid and rejected; the edge cache cannot
+// help a visitor who arrives before anyone else in their country; but the bytes of the page they would get can be
+// rendered once an hour and stored. Nothing here is invented content: every stored byte came from the container's
+// own answer to the same URL, and a copy is used only while it is younger than the freshness window, with its age
+// on the response.
+
+import {
+  SNAPSHOT_MAX_AGE_MS,
+  SNAPSHOT_PATH,
+  parseSnapshotCountries,
+  snapshotHeaders,
+  snapshotKey,
+  snapshotUsable,
+} from "../shared/pageSnapshots";
+import { cacheableJobsLocation, isPersonalisedRequest } from "../shared/edgeJobsCache";
+
+/** The D1 row for one country's copy. `body` is the page's bytes exactly as the container returned them. */
+export type SnapshotRow = { body: ArrayBuffer; storedAt: number; contentType: string | null };
+
+export type SnapshotStore = {
+  read(key: string): Promise<SnapshotRow | null>;
+  write(key: string, body: ArrayBuffer, contentType: string | null, storedAt: number): Promise<void>;
+};
+
+const SCHEMA = `CREATE TABLE IF NOT EXISTS page_snapshots (
+  key TEXT PRIMARY KEY,
+  body BLOB NOT NULL,
+  content_type TEXT,
+  stored_at INTEGER NOT NULL
+)`;
+
+/** D1-backed store. The table is created by the cron's own first write, so no manual SQL step exists to forget. */
+export function d1SnapshotStore(db: D1Database): SnapshotStore {
+  return {
+    async read(key) {
+      const row = await db.prepare("SELECT body, content_type, stored_at FROM page_snapshots WHERE key = ?").bind(key).first<{ body: ArrayBuffer; content_type: string | null; stored_at: number }>();
+      if (!row || !row.body) return null;
+      return { body: row.body, storedAt: Number(row.stored_at), contentType: row.content_type ?? null };
+    },
+    async write(key, body, contentType, storedAt) {
+      await db.prepare(SCHEMA).run();
+      await db.prepare("INSERT INTO page_snapshots (key, body, content_type, stored_at) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET body = excluded.body, content_type = excluded.content_type, stored_at = excluded.stored_at")
+        .bind(key, body, contentType, storedAt)
+        .run();
+    },
+  };
+}
+
+export type SnapshotContext = {
+  readonly store: SnapshotStore | null;
+  readonly buildId: string;
+  readonly now: () => number;
+};
+
+/**
+ * Answer from a stored copy when this request is the default first page and the copy is fresh enough. Returns
+ * null for anything else - a filtered view, a signed-in request, a missing row, an old row - so the caller falls
+ * through to the edge cache and the container unchanged.
+ */
+export async function servePageSnapshot(request: Request, context: SnapshotContext): Promise<Response | null> {
+  if (!context.store || request.method !== "GET" || isPersonalisedRequest(request)) return null;
+  const url = new URL(request.url);
+  const view = cacheableJobsLocation(url);
+  if (!view.cacheable) return null;
+  const now = context.now();
+  const row = await context.store.read(snapshotKey(context.buildId, view.location));
+  if (!row || !snapshotUsable(row.storedAt, now)) return null;
+  return new Response(row.body, { status: 200, headers: snapshotHeaders(row.storedAt, now, row.contentType) });
+}
+
+export type WarmResult = { country: string | null; stored: boolean; status?: number; reason?: string };
+
+/**
+ * Render and store one copy per configured country. Called from the hourly cron, after the jobs tick, so the
+ * container has just been woken by the tick and the renders cost little.
+ */
+export async function warmPageSnapshots(options: {
+  readonly store: SnapshotStore | null;
+  readonly countries: string[];
+  readonly buildId: string;
+  readonly origin: string;
+  readonly fetchPage: (url: string) => Promise<Response>;
+  readonly now: () => number;
+}): Promise<WarmResult[]> {
+  if (!options.store || options.countries.length === 0) return [];
+  const results: WarmResult[] = [];
+  for (const country of [null, ...options.countries]) {
+    const url = `${options.origin}${SNAPSHOT_PATH}?offset=0${country === null ? "" : `&location=${encodeURIComponent(country)}`}`;
+    try {
+      const response = await options.fetchPage(url);
+      if (response.status !== 200 || response.headers.has("set-cookie")) {
+        results.push({ country, stored: false, status: response.status, reason: "not a shareable page" });
+        continue;
+      }
+      const body = await response.arrayBuffer();
+      await options.store.write(snapshotKey(options.buildId, country), body, response.headers.get("content-type"), options.now());
+      results.push({ country, stored: true, status: response.status });
+    } catch (error) {
+      results.push({ country, stored: false, reason: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return results;
+}
+
+/** The countries worth keeping, from the Worker's own var; empty means the feature is off. */
+export function snapshotCountriesOf(env: Record<string, unknown>): string[] {
+  const value = env.SNAPSHOT_COUNTRIES;
+  return parseSnapshotCountries(typeof value === "string" ? value : undefined);
+}
+
+export { SNAPSHOT_MAX_AGE_MS };

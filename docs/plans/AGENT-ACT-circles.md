@@ -6,7 +6,7 @@
 | Lane / branch | `agent-act-circles` / `agent/queue/agent-act-circles` |
 | Depends on | none |
 | Tracked issue | none open (D-443 gap, filed with this packet) |
-| Checked | main `d5dde8712` (live reads 2026-12-20), D-846 |
+| Checked | main `d5dde8712` (live reads 2026-12-20), D-847 |
 
 ## Why
 
@@ -225,4 +225,4 @@ store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-circles: todo — registered by D-846 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
+- AGENT-ACT-circles: todo — registered by D-847 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
