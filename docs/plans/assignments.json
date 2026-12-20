@@ -29446,7 +29446,7 @@
       "syncedTo": "D-786",
       "lane": "search-company-title-query",
       "branch": "agent/queue/search-company-title-query",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "server/search.ts",
@@ -29507,7 +29507,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-employment-type-query.md",
       "syncedTo": "D-789",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -29773,8 +29773,28 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-weekly-scope.md",
+      "syncedTo": "D-800",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-weekly-scope",
+      "title": "D-018 baseline weekly asks, outcomes, No-coverage column and north-star denominator still count operator-domain and admin/suspended asks: apply the same real-ask scope the demand row uses",
+      "lane": "admin-baseline-weekly-scope",
+      "branch": "agent/queue/admin-baseline-weekly-scope",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-weekly-scope.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-800 CEO review (money and funnel numbers; D-018, D-086, D-593, D-610, D-704, D-710, D-153, D-437, D-434, D-200, D-085): server/flowBaseline.ts:103 excludes operator domains and non-demand-eligible seekers (!operatorSet.has(domain) && isDemandEligibleSeeker(request), shared/companyDemand.ts:81-86, pinned shared/companyDemand.test.ts:124-127) from waiting demand, but the weekly bucket loop (:109-115) adds every request row in the window to bucket.asks, its outcome column and bucket.uncovered, and the referred-within-7-days loop (:156-169) counts every request in referredWithin7DaysTotal and the windowAsks denominator. Fixture on main fc79a3750 with clock 2026-12-20 12:00 UTC and operatorDomains skipwait.me, reviewer.skipwait.me, ops@skipwait.me: one real pending acme.com ask beside a skipwait.me operator ask, an admin-role ask, a suspended-user ask and a suspended-person ask (one fresh verified acme.com referrer) give demand acme.com waitingAsks 1 but latest week asks 5, accepted 1, waiting 4, uncovered 1; the real-ask week is asks 1, accepted 0, waiting 1, uncovered 0. Fix: apply !operatorSet.has(domain) && isDemandEligibleSeeker(request) before the weekly bucket accumulation (:109-115, feeding uncovered), before createdById feeds latency samples, and in the referred-within-7-days loop (:157-167) so referredWithin7Days, referredWithin7DaysTotal, windowAsks and referredWithin7DaysPct use the same real-ask cohort; keep waiting demand, expiries, external referrers, coverage, coverageSummary and every other field unchanged; red-first tests in server/flowBaseline.test.ts; shares server/flowBaseline.ts and server/flowBaseline.test.ts with the open ADMIN-baseline-active-reverify (PR #3786), whoever lands second keeps both. No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/MONEY-check-unmatched-refund-scan.md",
-      "syncedTo": "D-801",
+      "syncedTo": "D-803",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -29789,7 +29809,7 @@
         "docs/plans/MONEY-check-unmatched-refund-scan.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-801 CEO review (money and funnel numbers; D-065, D-212, D-393 (4), D-019, D-153, D-437, D-434, D-200, D-085): main 307cb63f2. server/dailyMoneyCheck.ts:182-198 listUnmatchedRefunds selects id, resourceId, metadata, createdAt from operationalActivityLogs where action = billing.refund_needs_review, orderBy(asc(id)).limit(500), parses metadata.paymentId and pushes the row when paymentId is null or undefined; :1066-1067 turns each into unmatched refund: log #<id> (<resourceId>, <createdAt>). server/chargebeeRoutes.ts:666 writes resourceType chargebee_invoice, resourceId refund.invoiceId ?? refund.eventId, metadata { eventId, reason, paymentId: settled.paymentId ?? null }. server/db.ts:6979 park() in applyChargebeePaymentRefund writes resourceType payment_fulfillment, resourceId String(row.id), metadata { reason, eventId, invoiceId, refundAmount, refundCurrency, amount, currency, tokenCount } with no paymentId. server/paymentRefundEvents.ts:116-117 recordRefundTx writes resourceType payment_fulfillment, resourceId String(row.id), metadata { reason, eventId, refundAmount, refundCurrency, invoiceId, ...details, amount, currency, tokenCount } with no paymentId. So every matched refund parked for review is reported as an unmatched refund beside its own parked payment finding, and an unmatched refund written after the 500th row is never reported (the comment at :184-186 says it never reaches Admin > Payments requiring review, so it only exists as this log row). server/dailyMoneyCheck.test.ts:146-158 mocks listUnmatchedRefunds, so the query and classification are untested; server/dailyMoneyCheck.webhookAuth.test.ts shows the in-memory drizzle pattern. No open row or PR covers the unmatched-refund scan: MONEY-check-housekeeping (done) was the reviewer-demo-wallet and all-zero coverage lines; GROUP-recovery is Group Plan reconciliation. Fix: in server/dailyMoneyCheck.ts select resourceType in listUnmatchedRefunds and treat a row as unmatched only when resourceType !== payment_fulfillment and its metadata has no positive paymentId; page through all billing.refund_needs_review rows by id (the same bounded loop listCreditedPayments uses at :1046-1059) instead of the oldest 500, collecting unmatched rows up to limit; keep the finding text and every other check unchanged; export listUnmatchedRefunds (or keep it reachable through defaultMoneyCheckDeps) so the real query is testable. Red-first server/dailyMoneyCheck.test.ts with createInMemoryDrizzle: a matched refund row (resourceType payment_fulfillment, metadata without paymentId) is not reported as unmatched; an invoice-level unmatched row (resourceType chargebee_invoice, metadata { paymentId: null }) is reported; an invoice-level matched row (paymentId: 7) is not reported; an unmatched row after 500 matched rows is still reported; keep every existing fixture and expectation unchanged. Shares server/dailyMoneyCheck.ts and server/dailyMoneyCheck.test.ts with the open MONEY-check-housekeeping and GROUP-recovery rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change."
+      "note": "D-803 CEO review (money and funnel numbers; D-065, D-212, D-393 (4), D-019, D-153, D-437, D-434, D-200, D-085): main 307cb63f2. server/dailyMoneyCheck.ts:182-198 listUnmatchedRefunds selects id, resourceId, metadata, createdAt from operationalActivityLogs where action = billing.refund_needs_review, orderBy(asc(id)).limit(500), parses metadata.paymentId and pushes the row when paymentId is null or undefined; :1066-1067 turns each into unmatched refund: log #<id> (<resourceId>, <createdAt>). server/chargebeeRoutes.ts:666 writes resourceType chargebee_invoice, resourceId refund.invoiceId ?? refund.eventId, metadata { eventId, reason, paymentId: settled.paymentId ?? null }. server/db.ts:6979 park() in applyChargebeePaymentRefund writes resourceType payment_fulfillment, resourceId String(row.id), metadata { reason, eventId, invoiceId, refundAmount, refundCurrency, amount, currency, tokenCount } with no paymentId. server/paymentRefundEvents.ts:116-117 recordRefundTx writes resourceType payment_fulfillment, resourceId String(row.id), metadata { reason, eventId, refundAmount, refundCurrency, invoiceId, ...details, amount, currency, tokenCount } with no paymentId. So every matched refund parked for review is reported as an unmatched refund beside its own parked payment finding, and an unmatched refund written after the 500th row is never reported (the comment at :184-186 says it never reaches Admin > Payments requiring review, so it only exists as this log row). server/dailyMoneyCheck.test.ts:146-158 mocks listUnmatchedRefunds, so the query and classification are untested; server/dailyMoneyCheck.webhookAuth.test.ts shows the in-memory drizzle pattern. No open row or PR covers the unmatched-refund scan: MONEY-check-housekeeping (done) was the reviewer-demo-wallet and all-zero coverage lines; GROUP-recovery is Group Plan reconciliation. Fix: in server/dailyMoneyCheck.ts select resourceType in listUnmatchedRefunds and treat a row as unmatched only when resourceType !== payment_fulfillment and its metadata has no positive paymentId; page through all billing.refund_needs_review rows by id (the same bounded loop listCreditedPayments uses at :1046-1059) instead of the oldest 500, collecting unmatched rows up to limit; keep the finding text and every other check unchanged; export listUnmatchedRefunds (or keep it reachable through defaultMoneyCheckDeps) so the real query is testable. Red-first server/dailyMoneyCheck.test.ts with createInMemoryDrizzle: a matched refund row (resourceType payment_fulfillment, metadata without paymentId) is not reported as unmatched; an invoice-level unmatched row (resourceType chargebee_invoice, metadata { paymentId: null }) is reported; an invoice-level matched row (paymentId: 7) is not reported; an unmatched row after 500 matched rows is still reported; keep every existing fixture and expectation unchanged. Shares server/dailyMoneyCheck.ts and server/dailyMoneyCheck.test.ts with the open MONEY-check-housekeeping and GROUP-recovery rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money-movement, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }

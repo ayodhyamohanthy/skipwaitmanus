@@ -6,7 +6,7 @@
 | Lane / branch | `money-check-unmatched-refund-scan` / `agent/queue/money-check-unmatched-refund-scan` |
 | Depends on | none |
 | Tracked issue | none (measured on main `307cb63f2`, 20 Dec 2026; D-065, D-212) |
-| Checked | main `307cb63f2`, D-801 |
+| Checked | main `307cb63f2`, D-803 |
 
 ## Why
 
@@ -49,4 +49,4 @@ No other files are in this row. Shares `server/dailyMoneyCheck.ts` and `server/d
 
 ## Status
 
-- MONEY-check-unmatched-refund-scan: todo — registered by CEO review (D-801), 2026-12-20.
+- MONEY-check-unmatched-refund-scan: todo — registered by CEO review (D-803), 2026-12-20.
