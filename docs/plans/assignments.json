@@ -31814,7 +31814,7 @@
       "tier": 2,
       "lane": "search-in-company-query",
       "branch": "agent/queue/search-in-company-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-896",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -31874,6 +31874,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-909 CEO review (D-515 stand-in, referrer supply focus; D-030, D-064, D-153, D-508, D-511, D-437, D-434, D-200, D-085): live 20 Dec 2026 (web 194643ed1, API ef668b890): GET https://skipwait.me/refer, GET https://skipwait.me/for-employees and GET https://skipwait.me/how-employees-refer-candidates each serve the prerendered header <nav aria-label=\"Site\"> with <a href=\"/sign-in\" ...>Sign in</a>; /sign-in with no intent query defaults to the seeker side (Find a referral, personal email or Google) at client/src/pages/goal/sign-in/GoalSignInPage.tsx:86-91, while D-030 says referrer-facing surfaces use referrerSignInHref() and never offer personal email or social login. Code read 20 Dec 2026 (main 25ea719e0): client/src/components/goal/GoalStaticFrame.tsx:50-51 hardcodes <a href=\"/sign-in\">Sign in</a>; client/src/pages/ReferDoor.tsx:36 renders <GoalStaticFrame> with no sign-in option; client/src/pages/goal/policy/GoalGuidePage.tsx:62 renders <GoalStaticFrame chromeLang=...> and the two employee guides carry callout (client/src/content/guides.ts:235,239 and :412,416) pointing at /refer, and client/src/components/refer/PolicyCheck.tsx:73 already uses referrerSignInHref() for the door's single commit. Fix per packet docs/plans/REFER-employee-header-signin.md: add optional signInHref?: string (default /sign-in) to GoalStaticFrame and use it for the header Sign in link; pass signInHref={referrerSignInHref()} from client/src/pages/ReferDoor.tsx and from client/src/pages/goal/policy/GoalGuidePage.tsx when guide.callout is set, keeping other guides and static pages on /sign-in; red-first tests in client/src/components/goal/goalStaticFrame.test.tsx (default keeps /sign-in; signInHref renders the referrer href), client/src/pages/referDoor.test.tsx (header Sign in is referrerSignInHref()) and a guide test (employee guides use referrerSignInHref(), a seeker guide keeps /sign-in). Keep the door's policy question, commit href, callout, next step and the /sign-in page unchanged. No server, API shape, schema, migration, switch, environment key, dependency, price, money, login-policy, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-employee-header-signin.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-off-directory-scope.md",
+      "syncedTo": "D-910",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-off-directory-scope",
+      "title": "D-018 baseline Company domains not in the directory row counts every request ever, including admin, suspended and out-of-window asks: scope it to the windowed real-ask cohort",
+      "lane": "admin-baseline-off-directory-scope",
+      "branch": "agent/queue/admin-baseline-off-directory-scope",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-off-directory-scope.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-910 CEO review (money and funnel numbers; D-018, D-086, D-393 (a), D-593, D-704, D-710, D-727, D-800, D-153, D-437, D-434, D-200, D-085): main 25ea719e0. server/flowBaseline.ts:241 builds unmappedCompanies from requests (every non-sandbox request row; server/flowBaselineSource.ts:35-40 loadRequests has no time bound) with no isRealAsk filter and no window check, while the weekly table, waiting demand and every other windowed figure apply isRealAsk (!operatorSet.has(domain) && isDemandEligibleSeeker(request), server/flowBaseline.ts:110, shared/companyDemand.ts:83-87, D-704/D-710/D-800) and GoalFlowBaselinePanel.tsx:37,107-109 says The last 28 days by UTC week and Every data-quality check passed in this window. D-727 made the sibling asks_without_transition row windowed and sandbox-excluded so the row means asks in this window rather than every request row ever written. Fixture on main 25ea719e0 (clock 2026-12-20 12:00 UTC, operatorDomains [skipwait.me], listed acme.com, five asks: real listed, real unlisted, admin unlisted, suspended unlisted and a 200-day-old unlisted ask) reports companies_off_directory count 4 while the latest week counts 2 real asks and the windowed real-ask answer is 1. No open row or PR covers this row: ADMIN-flow-no-transition-window (D-727) fixed only asks_without_transition; ADMIN-baseline-weekly-scope (D-800) scoped the weekly table, latency and north-star share; ADMIN-baseline-expiries-scope (D-907) scopes the Expiries card; ADMIN-baseline-hired-outcome (D-736) is the weekly outcome classification. Fix: in server/flowBaseline.ts compute unmappedCompanies over the real-ask cohort inside the window (isRealAsk(request, domain) and weekKeyFor(toMs(request.createdAt), weeks) !== null, :110,125-128), keeping the row id, label, hint and the other two data-quality rows unchanged. Red-first server/flowBaseline.test.ts: the fixture above gives companies_off_directory count 1; admin, suspended-user, suspended-person and out-of-window asks at unlisted domains add nothing; a real in-window ask at an unlisted domain still counts; existing fixtures unchanged. Shares server/flowBaseline.ts and server/flowBaseline.test.ts with the open ADMIN-baseline-hired-outcome, ADMIN-baseline-weekly-scope and ADMIN-baseline-expiries-scope rows; whoever lands second merges current main and keeps both changes. No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
       "id": "AGENT-ACT-open-referrals",
@@ -32040,6 +32060,33 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-923 CEO review (D-515 stand-in, referrer journey review and accept; D-057, D-245, D-494, D-408, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main d218554fa): useReferrerAccess.ts:21,47 returns code_required for a verified referrer whose session lacks a current work-email proof (D-057/D-245 personal-login session; D-494 stale work-email password or D-408 stale work-email passkey); /api/company-referrals/access answers codeRequired true (privateReferralRoutes.ts:1354); the gate refuses GET /api/company-referrals/:id/preview and GET /api/company-referrals/:id with 403 work_email_code_required (referrerSessionGate.ts:111-112,262-290; shared/referrerStepUp.ts:25-26 'Confirm your work email with a code to continue.'); ten surfaces render GoalWorkEmailStepUp (MyCompanyInbox.tsx:316, GoalReferrer.tsx:431, GoalReferrerImpact.tsx:104, GoalPostOpportunity.tsx:95, GoalAlerts.tsx:142, GoalEmailReviewAction.tsx:121,304-321, RequestShare.tsx:61, AskInviteLink.tsx:124, plus /inbox and /referrer-home registered by D-901 REFER-inbox-home-stepup). The conversation page does not: ReferralConversation.tsx:1-11 imports neither useReferrerAccess nor GoalWorkEmailStepUp; reload (:59-74) calls loadThread (threadApi.ts:179-226); loadThread reads /api/company-referrals/mine (ungated, empty for a referrer), then preview (:194) which the gate refuses 403 work_email_code_required, authedFetch notifies and throws (:162) but the preview catch swallows the refusal (:195), then the detail read (:211) throws the same message; reload sets failure (:71,73); while role is null the wrapper renders SeekerConversation's null-request state (:115-138), whose error card is 'This thread isn't available.' with body 'Confirm your work email with a code to continue.' and Try again (SeekerConversation.tsx:116-127; referrer branch ReferrerConversation.tsx:152-163); Try again repeats the same 403 forever and no code field or renewal is offered. /conversation/:id is where referrers open a request from /queue, /referrer-home and Inbox (MyCompanyInbox.tsx:182,215,275,370,381,387,416; inboxThreads.ts:114,140) and where three emails link directly: pre-accept reply (preAcceptQuestionStore.ts:526), acceptance confirmation (privateReferralRoutes.ts:1887), outcome capture (outcomeCapture.ts:142). No open row or PR covers it: REFER-inbox-home-stepup (D-901) is /inbox and /referrer-home only; REFER-email-review-evidence (D-908, PR #4054) is the review-email evidence section; REFER-conversation-rules D-886, REFER-conversation-evidence D-899, REFER-conversation-back-link D-853 and REFER-password-signin-landing D-913 are other surfaces; referralConversation* and threadApi tests have no code_required case. Fix per packet docs/plans/REFER-conversation-stepup.md: surface the work_email_code_required refusal as a typed catchable error from authedFetch and rethrow it in loadThread; in ReferralConversation.tsx render GoalWorkEmailStepUp in place when the thread load fails with that refusal, using the code_required access verdict from useReferrerAccess, never referrerSignInHref; after confirm and the verdict flips to verified, reload the same thread in place; keep seeker, signed-out, loading, error and success paths unchanged. Red-first client/src/pages/conversation/referralConversation.stepup.test.tsx. No server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-conversation-stepup.md."
+    },
+    {
+      "id": "SEARCH-in-place-remote-query",
+      "title": "\"jobs in india remote\" and \"engineer in india remote\" read the trailing \"remote\" as the Location and leave \"in india\" in the title query: read an \"in <place> remote\" phrase as the Remote work mode in that place on /jobs and the one search box",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-in-place-remote-query.md",
+      "tier": 2,
+      "lane": "search-in-place-remote-query",
+      "branch": "agent/queue/search-in-place-remote-query",
+      "status": "todo",
+      "syncedTo": "D-915",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-in-place-remote-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-915 CEO review (seeker journey, search; D-503, D-813, D-833, D-857, D-871, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main deb9565f9, API 0b1be7b9c, web 0b1be7b9c): GET /api/jobs/results?q=jobs%20in%20india%20remote answers total 30 with splitQuery in india and splitLocation remote while location=india&workMode=remote answers 205; q=engineer%20in%20india%20remote 1 vs q=engineer&location=india&workMode=remote 23; q=engineer%20in%20london%20remote 1 vs 17; q=engineer%20in%20usa%20remote 0 vs 721; q=jobs%20in%20bengaluru%20remote 0 vs location=bengaluru&workMode=remote 11; q=engineer%20in%20bengaluru%20remote 0 vs 3; q=engineer%20in%20india%20remote%20jobs 1 vs 23; controls q=bengaluru%20remote%20jobs 11 (splitLocation bengaluru, splitWorkMode remote), q=remote%20jobs%20in%20bengaluru 11, q=remote%20engineer%20in%20india 23, q=remote%20jobs%20in%20india 205; /api/search?q=jobs%20in%20india%20remote&locationDetails=1 answers total 1 with locationResult location remote, state none, query in india and q=engineer%20in%20india%20remote total 1 with query engineer in india. Cause on main deb9565f9: server/locationSearch.ts:331-378 splitTrailingLocation reads the final remote as location remote (:364) and leaves in <place> in the query; shared/jobsResults.ts:313-326 placeFirstRemoteQuery rejects place words containing in (:318); server/jobExplorerStore.ts:753-830 and server/search.ts:585-601,863-945 never read an in <place> remote phrase. Fix per packet docs/plans/SEARCH-in-place-remote-query.md: add inPlaceRemoteQuery(query) in shared/jobsResults.ts (trailing remote phrase after in <place> or in the <place> -> { place, query }), apply it in server/jobExplorerStore.ts and server/search.ts with the gazetteer check and splitWorkMode remote, splitLocation place, splitQuery only when role words remain; red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-in-place-remote-query.md."
     }
   ]
 }
