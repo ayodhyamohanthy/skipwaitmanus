@@ -937,3 +937,27 @@ describe("SEARCH-bare-place-query (D-862): bare multi-word places reach the real
     expect(bare.body.splitLocation).toBe("san francisco");
   });
 });
+
+describe("SEARCH-career-stage-level-query (D-892): splitLevel reaches the strict response", () => {
+  it.each([
+    ["fresher engineer", { splitQuery: "engineer", splitLevel: 2, total: 4973 }],
+    ["fresher", { splitLevel: 2, total: 13843 }],
+    ["mid level engineer", { splitQuery: "engineer", splitLevel: 4, total: 109 }],
+  ] as const)("%j passes through with the strict response", async (q, split) => {
+    const results = vi.fn(async () => ({ ...resultsBody, ...split }));
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q, offset: 0 });
+    expect(response.body).toMatchObject(split);
+    expect(response.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("still accepts level as an input filter beside q", async () => {
+    const results = vi.fn(async () => resultsBody);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "engineer", level: "2" });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "engineer", level: 2, offset: 0 });
+  });
+});
