@@ -2227,13 +2227,31 @@ describe("company-name typos in the universal search (SEARCH-company-typos, D-49
     expect(result.companies).toEqual([]);
   });
 
-  it("never corrects a search whose words find jobs, or that holds a job-title word", async () => {
+  it("never corrects a search whose words find jobs", async () => {
     const titled = job({ id: 7, title: "Stirpe Analyst" });
     const withJobs = await runUniversalSearch("stirpe", deps({ searchJobs: async () => [titled] }), undefined, undefined, false, true);
     expect(withJobs.correctedQuery).toBeUndefined();
     expect(withJobs.jobs.map(hit => hit.id)).toEqual([7]);
-    const engineer = await runUniversalSearch("stirpe engineer", deps(), undefined, undefined, false, true);
-    expect(engineer.correctedQuery).toBeUndefined();
+  });
+
+  it("D-835: forgives a company typo beside role words and searches the corrected words", async () => {
+    const stripeJob = job({ id: 51, title: "Software Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+    const searchJobs = vi.fn(async (q: string) => q === "Stripe software engineer" ? [stripeJob] : []);
+    const result = await runUniversalSearch("stirpe software engineer", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(result.correctedQuery).toBe("Stripe software engineer");
+    // The typed query is still what the seeker sees and can undo.
+    expect(result.query).toBe("stirpe software engineer");
+    expect(result.kind).toBe("job-title");
+    expect(result.companies).toEqual([]);
+    expect(result.jobs.map(hit => hit.id)).toEqual([51]);
+    expect(searchJobs.mock.calls.at(-1)?.[0]).toBe("Stripe software engineer");
+    // exact=1 ("Search instead") searches the typed words and never corrects.
+    const exact = await runUniversalSearch("stirpe software engineer", deps({ searchJobs }), undefined, undefined, false, true, false, 0, true);
+    expect(exact.correctedQuery).toBeUndefined();
+    expect(exact.jobs).toEqual([]);
+    // A search that names a listed company keeps its own literal answer (D-773).
+    const named = await runUniversalSearch("stripe accountant", deps({ searchJobs }), undefined, undefined, false, true);
+    expect(named.correctedQuery).toBeUndefined();
   });
 
   it("never replaces a real company match", async () => {

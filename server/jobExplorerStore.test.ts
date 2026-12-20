@@ -673,6 +673,68 @@ describe("job explorer store", () => {
     expect(title.execute).toHaveBeenCalledTimes(6);
   });
 
+  it("D-835: forgives a clear typo beside role words and searches the company's name with those words", async () => {
+    const stripeRow = { ...row(1), companySlug: "stripe", companyName: "Stripe", title: "Software Engineer" };
+    const replies = [
+      ...aggregateReplies(0), [[], []],
+      [[{ slug: "stripe", name: "Stripe" }], []],
+      ...aggregateReplies(50), [[stripeRow], []],
+    ];
+    let next = 0;
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+      const reply = replies[next++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const database: JobExplorerDatabase = {
+      readSnapshot: read => read({
+        execute,
+        presentCompanyIds: vi.fn(async () => new Set<number>()),
+        presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
+      }),
+    };
+    const store = createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver });
+    const result = await store.results(query({ q: "stirpe software engineer" }));
+    expect(result.correctedQuery).toBe("Stripe software engineer");
+    expect(result.total).toBe(50);
+    expect(result.jobs[0]?.companyName).toBe("Stripe");
+    expect(execute).toHaveBeenCalledTimes(13);
+    // The corrected read searches the directory name and keeps the typed role words.
+    const correctedSummary = render(execute.mock.calls[7]![0] as SQL);
+    const correctedParams = correctedSummary.params.join(" ").toLowerCase();
+    expect(correctedParams).toContain("stripe");
+    expect(correctedParams).toContain("software");
+  });
+
+  it("D-835: exact=1 skips the correction for a mixed query, and a listed company it names is never corrected", async () => {
+    const exact = fixture({ total: 0, rows: [] });
+    const literal = await exact.store.results(query({ q: "stirpe software engineer", exact: "1" }));
+    expect(literal.total).toBe(0);
+    expect(literal.correctedQuery).toBeUndefined();
+    expect(exact.execute).toHaveBeenCalledTimes(6);
+    // Stripe is a listed company with no accountant job: the literal empty answer stays, never another company.
+    const replies = [...aggregateReplies(0), [[], []], [[{ slug: "stripe", name: "Stripe" }], []]];
+    let next = 0;
+    const execute = vi.fn(async (): Promise<object> => {
+      const reply = replies[next++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const store = createJobExplorerStore({
+      database: async () => ({ readSnapshot: reader => reader({
+        execute,
+        presentCompanyIds: vi.fn(async () => new Set<number>()),
+        presentCompanyIdsAll: vi.fn(async () => new Set<number>()),
+      }) }),
+      now: () => now,
+      places: async () => placeResolver,
+    });
+    const named = await store.results(query({ q: "stripe accountant" }));
+    expect(named.total).toBe(0);
+    expect(named.correctedQuery).toBeUndefined();
+    expect(execute).toHaveBeenCalledTimes(7);
+  });
+
   it("D-773: a listed company with no jobs and a far-off typo stay unchanged", async () => {
     const replies = [...aggregateReplies(0), [[], []], [[{ slug: "acme", name: "Acme" }], []]];
     let next = 0;

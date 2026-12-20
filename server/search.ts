@@ -29,7 +29,7 @@ import { catalogJobs, companies as companiesTable, companyJobSources } from "../
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
@@ -1027,26 +1027,38 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   };
   // SEARCH-company-typos (D-498): only a search that found no company, no job and names no job title is a typo
   // candidate; the jobs read for that check is reused when nothing is corrected.
+  // SEARCH-company-role-typos (D-835): a mixed company-and-role query ("stirpe engineer") forgives its company
+  // words and keeps the role words; a bare name keeps D-498's whole-query correction.
   let typo: Pick<SearchResponse, "correctedQuery" | "suggestions"> = {};
   let uncorrectedJobs: CatalogJobRow[] | undefined;
   let typedDiscovery: Awaited<ReturnType<typeof discoverSafely>> | undefined;
-  if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && !splitPlaceOnly && splitEmploymentType === undefined && correctTypos && matched.length === 0 && !queryHasJobTitleWords(searchText)) {
+  const titleWords = queryHasJobTitleWords(searchText);
+  const mixedWords = titleWords ? mixedQueryWords(searchText) : null;
+  if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && !splitPlaceOnly && splitEmploymentType === undefined && correctTypos && !exact && matched.length === 0 && (!titleWords || mixedWords !== null)) {
     uncorrectedJobs = await readJobs(searchText);
     if (uncorrectedJobs.length === 0) {
-      const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
-      // #3328: a real company of exactly the typed name is never corrected into a different listed one.
-      if (forgiven.correctedQuery) {
-        typedDiscovery = await discoverSafely(deps, searchText, clientKey);
-        if (namesDiscoveredCompany(searchText, typedDiscovery.discovered)) forgiven.correctedQuery = undefined;
-        else typedDiscovery = undefined;
-      }
-      if (forgiven.correctedQuery) {
-        matched = forgiven.companies.slice(0, SEARCH_COMPANY_LIMIT);
-        searchText = forgiven.correctedQuery;
+      // D-835: "stirpe software engineer" answers the Stripe software engineer jobs, the typed words undone by one link.
+      const mixed = mixedWords ? correctedMixedCompanyQuery(snapshot.companies, searchText) : null;
+      if (mixed) {
+        searchText = mixed.correctedQuery;
         uncorrectedJobs = undefined;
-        typo = { correctedQuery: forgiven.correctedQuery };
-      } else if (forgiven.suggestions) {
-        typo = { suggestions: forgiven.suggestions };
+        typo = { correctedQuery: mixed.correctedQuery };
+      } else if (!titleWords) {
+        const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
+        // #3328: a real company of exactly the typed name is never corrected into a different listed one.
+        if (forgiven.correctedQuery) {
+          typedDiscovery = await discoverSafely(deps, searchText, clientKey);
+          if (namesDiscoveredCompany(searchText, typedDiscovery.discovered)) forgiven.correctedQuery = undefined;
+          else typedDiscovery = undefined;
+        }
+        if (forgiven.correctedQuery) {
+          matched = forgiven.companies.slice(0, SEARCH_COMPANY_LIMIT);
+          searchText = forgiven.correctedQuery;
+          uncorrectedJobs = undefined;
+          typo = { correctedQuery: forgiven.correctedQuery };
+        } else if (forgiven.suggestions) {
+          typo = { suggestions: forgiven.suggestions };
+        }
       }
     } else if (offsetRequested) {
       // The pre-read only proved jobs exist; the page at `offset` is read below.
