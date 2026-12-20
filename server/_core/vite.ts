@@ -5,6 +5,7 @@ import { nanoid } from "nanoid";
 import path from "path";
 import { createServer as createViteServer, type UserConfig } from "vite";
 import viteConfigExport from "../../vite.config";
+import { cleanUrlHtml, compressedStatic, sendCompressed } from "./staticAssets";
 
 export async function setupVite(app: Express, server: Server) {
   const serverOptions = {
@@ -64,10 +65,16 @@ export function serveStatic(app: Express) {
     );
   }
 
+  // Cloudflare Pages clean URLs and compressed delivery, so the local server serves the same
+  // prerendered route shells and compressed bytes as production (issue #2239 phone speed budget).
+  app.use(cleanUrlHtml(distPath));
+  app.use(compressedStatic(distPath));
   app.use(express.static(distPath));
 
   // fall through to index.html if the file doesn't exist
-  app.use("*", (_req, res) => {
-    res.sendFile(path.resolve(distPath, "index.html"));
+  app.use("*", (req, res) => {
+    const indexFile = path.resolve(distPath, "index.html");
+    if (sendCompressed(req, res, indexFile)) return;
+    res.sendFile(indexFile);
   });
 }
