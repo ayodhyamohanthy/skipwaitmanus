@@ -34,6 +34,15 @@ describe("global landing hero", () => {
     expect(container.querySelector("form[action='/explore'][method='get'] input[name='q']")).not.toBeNull();
   });
 
+  // SCORECARD-nav-shell (21 Dec 2026): the landing header itself carries Pricing and Plans, so the
+  // price is reachable on a phone without the footer. Red on the base: neither link existed.
+  it("keeps Pricing and Plans in the landing header", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const header = container.querySelector("header.sw-header");
+    expect(header?.querySelector('a[href="/pricing"]')?.textContent).toBe(GLOBAL_LANDING.navPricing);
+    expect(header?.querySelector('a[href="/plans"]')?.textContent).toBe(GLOBAL_LANDING.navPlans);
+  });
+
   // D-709 (REGISTRATION-door): a new visitor sees an account door beside the referrer door.
   it("gives a new visitor an account door beside the referrer door, pointing at the one sign-in flow", () => {
     const { container } = render(<GoalLandingV9 />);
