@@ -4,7 +4,7 @@
 MySQL stores and the real referral creator, with Chargebee and the email sender mocked. The
 remaining gaps below block a real-provider or live release; both switches stay off.**
 
-> **20 Dec 2026 (D-825, P0 row `P0-group-plan-switch-revert`):** PR #3752 (`685aaef4f`, merged
+> **20 Dec 2026 (D-826, P0 row `P0-group-plan-switch-revert`):** PR #3752 (`685aaef4f`, merged
 > `68af2fde3`) switched `GROUP_PLAN_ENABLED` and `VITE_GROUP_PLAN` on in production while the gaps
 > below were still open and the owner's one-line yes to the sales/consent wording was not recorded.
 > The P0 row switches both flags back to `"false"`; the gaps below still block a live release and

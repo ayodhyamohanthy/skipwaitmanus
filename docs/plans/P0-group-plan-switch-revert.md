@@ -5,8 +5,8 @@
 | Task / tier | `P0-group-plan-switch-revert` / Tier 1 |
 | Lane / branch | `group-plan-switch-revert` / `agent/queue/p0-group-plan-switch-revert` |
 | Depends on | none |
-| Priority | P0 (note line `Fixes release: e2f7ca72c505638376236188f738733a1d9ea452`; D-825) |
-| Checked | main `1fc468b2f3f6506900f58c02adba65bcbd9ab5a9`, live API `4834fab273644d7b5297f2d8d325fe133c912b99`, live web `e2f7ca72c505638376236188f738733a1d9ea452`, D-825 |
+| Priority | P0 (note line `Fixes release: e2f7ca72c505638376236188f738733a1d9ea452`; D-826) |
+| Checked | main `1fc468b2f3f6506900f58c02adba65bcbd9ab5a9`, live API `4834fab273644d7b5297f2d8d325fe133c912b99`, live web `e2f7ca72c505638376236188f738733a1d9ea452`, D-826 |
 
 ## Why (evidence)
 
@@ -63,11 +63,11 @@ release conditions were recorded before the flip and are not met:
   `MyRequests` group proposals query (`client/src/pages/MyRequests.tsx:229`), so the live web
   build (built with `VITE_GROUP_PLAN: "true"`) shows them.
 
-## Ruling (D-825)
+## Ruling (D-826)
 
 - **Switch both flags back off on main** — the exact rollback PR #3752 documents:
   - `wrangler.jsonc`: `"GROUP_PLAN_ENABLED": "true"` → `"false"` and update the comment beside it
-    to cite D-825 and the two open conditions (the owner's one-line yes to the sales and consent
+    to cite D-826 and the two open conditions (the owner's one-line yes to the sales and consent
     wording; `GROUP-qa` passing on the exact commit).
   - `.github/workflows/deploy-pages.yml`: `VITE_GROUP_PLAN: "true"` → `"false"` and the same
     comment update.
@@ -107,7 +107,7 @@ release conditions were recorded before the flip and are not met:
 
 ## Stop and ask
 
-- Stop and report `blocked` if a decision entry newer than D-825 records the owner's one-line yes
+- Stop and report `blocked` if a decision entry newer than D-826 records the owner's one-line yes
   to the Group sales and consent wording **and** a `GROUP-qa` pass on the exact commit: then the
   flip has its recorded conditions and this row must not revert it. Leave the switches as they
   are and let the CEO review decide.
