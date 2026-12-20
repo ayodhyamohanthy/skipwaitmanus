@@ -109,3 +109,4 @@ identity, privacy, legal-text or ranking-order change. Public responses keep the
 ## Status
 
 - 20 Dec 2026: registered by CEO review D-840 (D-515 stand-in, D-064 supply focus); docs-only carrier.
+- COMPANY-presence-freshness: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · b00e — 2026-12-20 — branch agent/queue/company-presence-freshness
