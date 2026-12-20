@@ -31008,7 +31008,7 @@
       "tier": 2,
       "lane": "search-place-postal-qualifier",
       "branch": "agent/queue/search-place-postal-qualifier",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-850",
       "dependsOn": [],
       "owns": [
@@ -31026,7 +31026,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-baseline-active-decline.md",
       "syncedTo": "D-859",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
