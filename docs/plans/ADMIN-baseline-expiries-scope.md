@@ -113,4 +113,5 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 
 ## Status
 
-- ADMIN-baseline-expiries-scope: in progress — ZCode · 3dab — 2026-12-20 — branch agent/queue/admin-baseline-expiries-scope
+- ADMIN-baseline-expiries-scope: done — 2d7f2b9a4 — ZCode · 3dab — 2026-12-20 — branch agent/queue/admin-baseline-expiries-scope. Built: `server/flowBaseline.ts` counts an `expire` transition only when `createdById.has(transition.requestId)` (the map already holds every real ask, including one created before the window); weekly table, latency, north-star share, waiting demand, external referrers, coverage, coverageSummary, demandSummary, subscribers and dataQuality unchanged.
+- Evidence: red-first `server/flowBaseline.test.ts` — the D-907 fixture failed with `{ total: 6, last7Days: 6 }` before the change and passes with `{ total: 1, last7Days: 1 }` (latest week `asks: 1, expired: 1`); a real ask created before the window whose expire transition is inside the window still counts; existing fixtures unchanged. Focused suites 7 files / 129 tests pass; `pnpm check`, `pnpm build`, design-token audit, migration lint and deploy-trigger check pass. Live `/admin/flow-health` readback after deploy is reported separately.
