@@ -185,4 +185,4 @@ unchanged.
 
 ## Status
 
-- AGENT-ACT-company-suggestions: todo — registered by D-874 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
+- AGENT-ACT-company-suggestions: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 6ff0 — 2026-12-20 — branch agent/queue/agent-act-company-suggestions
