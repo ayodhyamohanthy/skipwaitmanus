@@ -186,4 +186,5 @@ ranking-order change. The location typeahead is unchanged (there is no Hybrid or
 
 ## Status
 
-- SEARCH-work-mode-phrases: todo — registered by CEO review (D-811), 2026-12-20.
+- SEARCH-work-mode-phrases: in progress — new-provider-19/deepseekv4.1-flash-1214 · 2680 — 2026-12-20 — branch agent/queue/search-work-mode-phrases
+- Registered by CEO review (D-811), 2026-12-20.
