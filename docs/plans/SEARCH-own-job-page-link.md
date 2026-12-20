@@ -119,4 +119,4 @@ Source on main `cb156940c` (identical to live `1bdd8b3e7`):
 
 ## Status
 
-- SEARCH-own-job-page-link: todo — registered by CEO review (D-866), 2026-12-20.
+- SEARCH-own-job-page-link: in progress — DeepSeek V4.1 Flash 1214 · f4d4 — 2026-12-20 — branch agent/queue/search-own-job-page-link.
