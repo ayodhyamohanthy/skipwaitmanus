@@ -5,7 +5,7 @@
 | Task / tier | `SEARCH-abbreviation-place-alias` / Tier 2 |
 | Lane / branch | `search-abbreviation-place-alias` / `agent/queue/search-abbreviation-place-alias` |
 | Packet | `docs/plans/SEARCH-abbreviation-place-alias.md` |
-| Checked | main `5cbe16f7a` (live API `1bdd8b3e7`, web `1bdd8b3e7`, read 2026-12-20), D-870 |
+| Checked | main `5cbe16f7a` (live API `1bdd8b3e7`, web `1bdd8b3e7`, read 2026-12-20), D-876 |
 | Depends on | none (shares `server/locationSearch.ts` and its tests with the open search rows) |
 
 ## Why
@@ -95,7 +95,7 @@ No open row or pull request covers these abbreviations: `SEARCH-common-word-plac
     → `{ query: "qa engineer", location: "london" }`, `qa engineer remote` →
     `{ query: "qa engineer", location: "remote" }`), the D-758/D-789/D-810/D-829 guards and
     every D-756/D-762/D-778/D-793 suggestion unchanged.
-- **`server/locationSearch.test.ts`** (red first): a D-870 block pinning `splitLeadingLocation`
+- **`server/locationSearch.test.ts`** (red first): a D-876 block pinning `splitLeadingLocation`
   null for "qa engineer", "ai engineer", "hr manager", "bi analyst", "pr manager", "pm analyst",
   "sde engineer", "qa analyst", "qa lead", "qa manager", "qa intern", "qa automation engineer",
   "hr executive", "hr recruiter", "bi developer", "ai researcher"; controls "uk engineer" →
