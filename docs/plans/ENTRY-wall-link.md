@@ -6,7 +6,7 @@
 | Lane / branch | `entry-wall-link` / `agent/queue/entry-wall-link` |
 | Depends on | none |
 | Tracked issue | none open (D-481 focus finding, filed with this packet) |
-| Checked | main `63d82eb96` evidence (files unchanged at `8fde6514a`), live API `0b1be7b9c`, web `1210a3618`, D-921 |
+| Checked | main `63d82eb96` evidence (files unchanged at `d218554fa`), live API `0b1be7b9c`, web `1210a3618`, D-921 |
 
 ## Why
 
@@ -37,8 +37,8 @@ At main `63d82eb96`:
   under the verified-referrer gate at :79, "Share a referral drive" — no public link.
 - No email, notification or server path names `/referrer/wall-link`; the row `WALL-referrer-link` is done
   and no open row or pull request covers this entry.
-- At this review, a separate open branch, `docs/ceo-review-referrer-verify-link-remaining-20261220` (D-919),
-  changes the page's signed-in unverified "Verify your work email" link to `/verify`; it does not add the entry.
+- The separate D-919 review (now on main) registers the change to the page's signed-in unverified "Verify your
+  work email" link to `/verify`; it does not add the entry.
 
 What a person hits: a verified referrer who wants to turn on, copy, edit or revoke their public referrals
 link sees no action in the account menu, referrer home or the wall. They must already know the URL. The
