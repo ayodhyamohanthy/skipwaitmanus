@@ -195,4 +195,4 @@ The person's own ATS consent routes and service stay unchanged.
 
 ## Status
 
-- AGENT-ACT-ats-consent: todo — registered by D-863 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
+- AGENT-ACT-ats-consent: in progress — new-provider-19/deepseekv4.1-flash-1214 · 47ad — 2026-12-20 — branch agent/queue/agent-act-ats-consent.
