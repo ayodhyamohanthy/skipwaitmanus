@@ -360,6 +360,26 @@ export const agentDataExportRequestResponseSchema = z.strictObject({
 });
 export type AgentDataExportRequestResponse = z.infer<typeof agentDataExportRequestResponseSchema>;
 
+/**
+ * D-443 (2), D-836 (AGENT-ACT-saved-roles): one saved role as the agent sees it — the same fields
+ * the person's own /api/saved-roles route returns, never description or isPrivateReferral.
+ */
+export const agentSavedRoleSchema = z.strictObject({
+  savedId: z.number().int().positive().max(2_147_483_647),
+  createdAt: z.iso.datetime(),
+  jobId: z.number().int().positive().max(2_147_483_647),
+  title: z.string().max(180),
+  company: z.string().max(160),
+  location: z.string().max(120),
+  seniority: z.string().max(80),
+  workMode: z.string().max(80),
+});
+export type AgentSavedRole = z.infer<typeof agentSavedRoleSchema>;
+export const agentSavedRolesResponseSchema = z.strictObject({ saved: z.array(agentSavedRoleSchema) });
+export type AgentSavedRolesResponse = z.infer<typeof agentSavedRolesResponseSchema>;
+export const agentSavedRoleResultSchema = z.strictObject({ saved: z.boolean() });
+export type AgentSavedRoleResult = z.infer<typeof agentSavedRoleResultSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -400,6 +420,8 @@ export const AGENT_ERROR = {
   conversationBlockCheckUnavailable: "This private request is unavailable right now",
   /** D-443 (2), D-640: saving, pausing or removing job-search alerts needs the grant's `draft` scope. */
   alertsScope: "This agent cannot manage job alerts",
+  /** D-443 (2), D-836: saving or unsaving a role needs the grant's `draft` scope. */
+  savedRolesScope: "This agent cannot change saved roles",
   /** D-443 (2), D-635: recording a referral milestone needs the same `send` scope a send needs. */
   progressScope: "This agent cannot record referral progress",
   /** D-443 (2), AGENT-ACT-outcomes: reporting a referral outcome needs the same `send` scope a send needs. */
@@ -416,4 +438,6 @@ export const AGENT_ERROR = {
   profileScope: "This agent cannot change your profile or work",
   /** D-443 (2), D-774 (AGENT-ACT-data-export): requesting or downloading the personal data export needs the `send` scope. */
   dataExportScope: "This agent cannot request or download your data export",
+  /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
+  circlesScope: "This agent cannot change your circles",
 } as const;

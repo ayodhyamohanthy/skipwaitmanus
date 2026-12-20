@@ -77,19 +77,29 @@ const PROVINCE_CODES: Readonly<Record<string, Readonly<Record<string, string>>>>
     "Tasmania": "TAS", "Australian Capital Territory": "ACT", "Northern Territory": "NT" },
 };
 // The everyday names job boards write for a country whose gazetteer name differs ("London, UK", "Seoul, Korea").
-const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
+// D-793: shared with the location typeahead (`server/locationSearch.ts`), so both resolve the same names.
+export const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
   GB: ["UK", "Great Britain"], KR: ["Korea", "Republic of Korea"], AE: ["UAE"], CZ: ["Czech Republic"],
   US: ["United States of America"], TR: ["Türkiye"],
 };
+/** The postal code a region answers to: a USPS state code or a Canadian/Australian province code (D-628, D-741).
+ * D-816: shared with the location typeahead so both read the same codes from one table. */
+export function regionPostalCode(place: Place): string | null {
+  if (place.kind !== "region") return null;
+  if (place.countryCode === "US") {
+    const code = place.regionCode.slice(3).toUpperCase();
+    return US_STATE_CODES.has(code) ? code : null;
+  }
+  const codes = PROVINCE_CODES[place.countryCode];
+  return codes?.[place.name] ?? codes?.[place.asciiName] ?? null;
+}
 /** Names a place also answers to: a region's postal code, a country's everyday name or name without "The". */
-function extraNames(place: Place): readonly string[] {
+export function extraNames(place: Place): readonly string[] {
   if (place.kind === "country") {
     return [...(/^the\s+/i.test(place.name) ? [place.name.replace(/^the\s+/i, "")] : []), ...(COUNTRY_NAMES[place.countryCode] ?? [])];
   }
   if (place.kind !== "region") return [];
-  if (place.countryCode === "US") return [place.regionCode.slice(3)];
-  const codes = PROVINCE_CODES[place.countryCode];
-  const code = codes?.[place.name] ?? codes?.[place.asciiName];
+  const code = regionPostalCode(place);
   return code ? [code] : [];
 }
 
@@ -138,12 +148,51 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     }
     const country = byCountry.get(place.countryCode);
     if (country && country.id !== place.id) ancestors.push(country);
-    const terms = new Set(ancestors.flatMap(ancestor => [ancestor.name, ancestor.asciiName, ...ancestor.aliases,
-      ...extraNames(ancestor), ...(ancestor.kind === "country" ? [ancestor.countryCode] : [])].map(fold).filter(Boolean)));
+    // D-816: a candidate's own region code (and name) also qualifies it, so "New York, NY" and
+    // "New York, New York" match the New York region instead of falling back to text.
+    const terms = new Set([place, ...ancestors].flatMap(part => [part.name, part.asciiName, ...part.aliases,
+      ...extraNames(part), ...(part.kind === "country" ? [part.countryCode] : [])].map(fold).filter(Boolean)));
     return { place, ancestors, terms };
   };
   const contexts = new Map(index.places.map(place => [place.id, context(place)]));
   const ancestorsOf = (place: Place): readonly Place[] => contexts.get(place.id)?.ancestors ?? [];
+  // D-816: the state and province postal codes the resolver knows, and the largest city of each name,
+  // so a state-qualified city ("San Francisco, CA") can match stored bare-name jobs only when it is
+  // the dominant city of that name.
+  const regionPostalCodes = new Set<string>();
+  const cityPopulations = new Map<string, { top: number; next: number }>();
+  for (const place of index.places) {
+    if (place.kind === "region") {
+      for (const code of extraNames(place)) {
+        const key = fold(code);
+        if (key) regionPostalCodes.add(key);
+      }
+    }
+    if (place.kind === "city") {
+      const key = fold(place.name);
+      const row = cityPopulations.get(key) ?? { top: 0, next: 0 };
+      if (place.population > row.top) { row.next = row.top; row.top = place.population; }
+      else if (place.population > row.next) row.next = place.population;
+      cityPopulations.set(key, row);
+    }
+  }
+  const isRegionQualifier = (part: string): boolean => {
+    const term = fold(part);
+    if (!term) return false;
+    if (regionPostalCodes.has(term)) return true;
+    return (byTerm.get(term) ?? []).some(place => place.kind === "region");
+  };
+  const regionCodeWords = new Set(Array.from(REGION_CODES, code => fold(code)));
+  const dominantCity = (place: Place): boolean => {
+    if (place.kind !== "city") return false;
+    const name = fold(place.name);
+    // A short name or a region/country word ("Wa", "Apac", "Washington") is never widened to raw text:
+    // it would match stored region codes ("WA", "APAC") or a state's jobs.
+    if (name.length <= 2 || regionCodeWords.has(name) || regionPostalCodes.has(name)) return false;
+    if ((byTerm.get(name) ?? []).some(term => term.kind === "country" || term.kind === "region")) return false;
+    const row = cityPopulations.get(name);
+    return Boolean(row && place.population === row.top && row.top >= row.next * 2);
+  };
   /** The location box's label for a place (`createGazetteer`): name, region, country. */
   const labelOf = (place: Place): string => {
     const region = ancestorsOf(place).find(ancestor => ancestor.kind === "region");
@@ -275,7 +324,13 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
       : matches.every(place => place.kind === "city") ? matches.map(place => place.id)
       : parts.length > 1 ? matches.filter(place => place.kind === "region").map(place => place.id)
       : [];
-    const rawTerms = parts.length > 1 ? [fold(parts.join(" "))].filter(Boolean) : normalizedTerms(parts[0] ?? "");
+    const baseRawTerms = parts.length > 1 ? [fold(parts.join(" "))].filter(Boolean) : normalizedTerms(parts[0] ?? "");
+    // D-816: a state- or province-qualified city ("San Francisco, CA", "Sydney, NSW") also matches stored
+    // bare-name jobs ("San Francisco") when it is the dominant city of that name; a country-qualified
+    // query ("Dublin, IE") and a non-dominant city ("Dublin, CA") stay precise.
+    const only = matches.length === 1 ? matches[0] : undefined;
+    const widen = Boolean(only && parts.length > 1 && parts.slice(1).some(isRegionQualifier) && dominantCity(only));
+    const rawTerms = widen && only ? Array.from(new Set([...baseRawTerms, ...normalizedTerms(only.name)])) : baseRawTerms;
     return Object.freeze({
       remoteOnly: remote && parts.length === 0, requireRemote: remote,
       placeIds: Object.freeze(placeIds), rawTerms: Object.freeze([...rawTerms]),

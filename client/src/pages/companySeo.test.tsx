@@ -104,6 +104,46 @@ describe("directory company SEO navigation", () => {
     expect(screen.getByRole("button", { name: "Ask for a referral" })).toBeTruthy();
   });
 
+  it("keeps the presence line, explainer and share prompt on an empty-state company page", async () => {
+    const empty = { ...documentFor(), state: "empty" as const, jobs: [], total: 0, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? empty : { company })));
+    mount();
+    await screen.findByText("No listed jobs were found in the latest careers-source check.");
+    expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
+    expect(screen.getByTestId("company-jobs-waiting-explainer").textContent).toBe("Send your request now. It goes to verified Example Works employees as they join SkipWait, and nothing is spent until one can see it.");
+    expect(screen.getByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy company link" })).toBeTruthy();
+  });
+
+  it("shows the present presence line and no explainer on an empty-state company page", async () => {
+    const empty = { ...documentFor(), state: "empty" as const, jobs: [], total: 0, indexable: false, presence: "present" as const };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? empty : { company })));
+    mount();
+    await screen.findByText("No listed jobs were found in the latest careers-source check.");
+    expect(screen.getByText("Verified referrers have joined")).toBeTruthy();
+    expect(screen.queryByTestId("company-jobs-waiting-explainer")).toBeNull();
+  });
+
+  it("keeps the presence line and share prompt on an unavailable careers-source check", async () => {
+    const unavailable = { ...documentFor(), state: "unavailable" as const, jobs: [], sources: [], checkedAt: null, total: null, indexable: false };
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? unavailable : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));
+    mount();
+    await screen.findByText("We couldn’t check the careers sources. This does not mean there are no jobs.");
+    expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
+    expect(screen.getByTestId("company-jobs-waiting-explainer")).toBeTruthy();
+    expect(screen.getByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
+  });
+
+  it("keeps today's presence line, explainer and share prompt on a ready company page", async () => {
+    const ready = documentFor();
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? ready : { company })));
+    mount();
+    await screen.findByRole("heading", { name: job.title });
+    expect(screen.getByText("Request now · goes to Example Works employees as they join")).toBeTruthy();
+    expect(screen.getByTestId("company-jobs-waiting-explainer")).toBeTruthy();
+    expect(screen.getByText("Know someone at Example Works? Share this page so your request reaches them sooner.")).toBeTruthy();
+  });
+
   it("keeps a source outage distinct from no jobs, with retry and a usable company link", async () => {
     const ready = documentFor();
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? { ...ready, state: "unavailable", jobs: [], sources: [], checkedAt: null, total: null, indexable: false } : { company }, String(input).startsWith("/api/company-seo/") ? 503 : 200)));

@@ -369,6 +369,29 @@ describe("D-773: company-name typo correction", () => {
   });
 });
 
+describe("SEARCH-company-role-typos (D-835): a corrected company and role query", () => {
+  it("shows the corrected words, the company's jobs and Search instead for the typed words", async () => {
+    window.history.replaceState(null, "", "/jobs?q=stirpe+software+engineer");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("exact=1")) return jsonResponse(resultPage({ jobs: [], total: 0 }));
+      return jsonResponse(resultPage({ correctedQuery: "Stripe software engineer", total: 50, jobs: [resultJob(1, { companyName: "Stripe", title: "Software Engineer" })] }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    const line = await screen.findByTestId("jobs-search-corrected");
+    expect(line.textContent).toContain("Showing results for Stripe software engineer.");
+    expect(line.textContent).toContain("Search instead for “stirpe software engineer”");
+    // The corrected words are what was searched: the count is the company's role matches, not the empty typed answer.
+    const count = (await screen.findByText(/match this search/)).closest("p");
+    expect(count?.textContent).toContain("50");
+    expect(count?.textContent).toContain("jobs match this search.");
+    fireEvent.click(within(line).getByRole("button", { name: "Search instead for “stirpe software engineer”" }));
+    await waitFor(() => expect(fetchMock.mock.calls.map(([u]) => String(u)).some(u => u.includes("q=stirpe") && u.includes("exact=1"))).toBe(true));
+    await screen.findByText("No jobs match this search.");
+  });
+});
+
 describe("SEARCH-remote-prefix-query (D-772): a leading remote becomes the Remote work mode", () => {
   it("applies the server's split to the query box, the Work mode filter and the URL", async () => {
     window.history.replaceState(null, "", "/jobs?q=remote+data+analyst");
@@ -407,6 +430,124 @@ describe("SEARCH-remote-jobs-query (D-777): bare remote-job phrases become the R
     });
     expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
     expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+  });
+});
+
+describe("SEARCH-work-from-home-query (D-796): work-from-home phrases become the Remote work mode", () => {
+  it.each(["work from home", "wfh", "work from anywhere", "work from home jobs", "wfh jobs", "remote work from home"])("clears the query box and applies the Remote filter and /jobs?workMode=remote URL for %j", async query => {
+    window.history.replaceState(null, "", `/jobs?q=${encodeURIComponent(query)}`);
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitWorkMode: "remote" }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+  });
+
+  it("applies the role words and the Remote filter for work from home engineer", async () => {
+    window.history.replaceState(null, "", "/jobs?q=work+from+home+engineer");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitQuery: "engineer", splitWorkMode: "remote" }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("engineer");
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("engineer");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+  });
+});
+
+describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases become the Hybrid and On-site work modes", () => {
+  it.each([
+    ["hybrid jobs", "hybrid"],
+    ["hybrid roles", "hybrid"],
+    ["hybrid work", "hybrid"],
+    ["onsite jobs", "onsite"],
+    ["on-site jobs", "onsite"],
+    ["work from office", "onsite"],
+    ["in office jobs", "onsite"],
+    ["in-office jobs", "onsite"],
+  ] as const)("clears the query box and applies the %s filter and /jobs?workMode=%s URL for %j", async (query, mode) => {
+    window.history.replaceState(null, "", `/jobs?q=${encodeURIComponent(query)}`);
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitWorkMode: mode }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("workMode")).toBe(mode);
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe(mode);
+  });
+
+  it("applies the role words and the Hybrid filter for hybrid engineer", async () => {
+    window.history.replaceState(null, "", "/jobs?q=hybrid+engineer");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitQuery: "engineer", splitWorkMode: "hybrid" }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("engineer");
+      expect(params.get("workMode")).toBe("hybrid");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("engineer");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("hybrid");
+  });
+
+  it("applies the Hybrid work mode and the Location filter for hybrid jobs in india", async () => {
+    window.history.replaceState(null, "", "/jobs?q=hybrid+jobs+in+india");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "hybrid jobs in india"
+        ? resultPage({ splitWorkMode: "hybrid", splitLocation: "india", total: 203 })
+        : resultPage({ total: 203 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("workMode")).toBe("hybrid");
+      expect(params.get("location")).toBe("india");
+    });
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("hybrid");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("india");
+  });
+});
+
+describe("JOBS-remote-in-place (D-798): remote in a place becomes the Remote work mode in that place", () => {
+  it("clears the query box, sets the Location and Work mode filters and the URL once", async () => {
+    window.history.replaceState(null, "", "/jobs?q=remote+in+india");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "remote in india"
+        ? resultPage({ splitWorkMode: "remote", splitLocation: "india", total: 205 })
+        : resultPage({ total: 205 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("workMode")).toBe("remote");
+      expect(params.get("location")).toBe("india");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("india");
+    const resultCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/jobs/results")).length;
+    await waitFor(() => expect(resultCalls()).toBe(2));
+    await new Promise(resolve => setTimeout(resolve, 60));
+    expect(resultCalls()).toBe(2);
   });
 });
 
@@ -478,5 +619,160 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs keeps its role words"
     const second = new URL(String(calls[1]![0]), "http://localhost").searchParams;
     expect(second.get("q")).toBe("data analyst");
     expect(second.get("workMode")).toBe("remote");
+  });
+});
+
+describe("SEARCH-jobs-in-place-query (D-795): a place-only job query clears the box and applies the place once", () => {
+  it("applies splitLocation as the Location filter and clears the query once, without a loop", async () => {
+    window.history.replaceState(null, "", "/jobs?q=jobs+in+bengaluru");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "jobs in bengaluru"
+        ? resultPage({ splitPlaceOnly: true, splitLocation: "bengaluru", total: 908 })
+        : resultPage({ total: 908 }));
+    });
+    const resultCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/jobs/results")).length;
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("location")).toBe("bengaluru");
+      expect(params.get("q")).toBeNull();
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("bengaluru");
+    await waitFor(() => expect(resultCalls()).toBe(2));
+    await new Promise(resolve => setTimeout(resolve, 60));
+    expect(resultCalls()).toBe(2);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?location=bengaluru&offset=0");
+  });
+
+  it("applies a place-only remote split as the Remote work mode and clears the query", async () => {
+    window.history.replaceState(null, "", "/jobs?q=jobs+in+remote");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitPlaceOnly: true, splitWorkMode: "remote", total: 4713 }))));
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+  });
+});
+
+describe("SEARCH-employment-type-jobs-query (D-812): bare employment-type phrases apply the Employment type filter", () => {
+  it("applies splitEmploymentType to the filter, clears the query box and writes the URL once", async () => {
+    window.history.replaceState(null, "", "/jobs?q=full-time");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitEmploymentType: "full_time", total: 13268 }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("employmentType")).toBe("full_time");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: /^Employment type/ }) as HTMLSelectElement).value).toBe("full_time");
+  });
+
+  it("keeps a split location beside the employment type", async () => {
+    window.history.replaceState(null, "", "/jobs?q=full+time+jobs+in+india");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "full time jobs in india"
+        ? resultPage({ splitEmploymentType: "full_time", splitLocation: "india", total: 13268 })
+        : resultPage({ total: 13268 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("employmentType")).toBe("full_time");
+      expect(params.get("location")).toBe("india");
+    });
+  });
+});
+
+describe("SEARCH-remote-work-query (D-830): remote work phrases become the Remote work mode", () => {
+  it.each([
+    ["remote work engineer", "engineer"],
+    ["remote work data analyst", "data analyst"],
+    ["work remote engineer", "engineer"],
+  ] as const)("applies the server's split for %j to the query box, the Work mode filter and the URL", async (query, words) => {
+    window.history.replaceState(null, "", `/jobs?q=${encodeURIComponent(query)}`);
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitQuery: words, splitWorkMode: "remote" }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe(words);
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe(words);
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+  });
+
+  it.each(["remote work jobs", "remote work roles", "work remote jobs"])("clears the query box and applies the Remote filter and /jobs?workMode=remote URL for %j", async query => {
+    window.history.replaceState(null, "", `/jobs?q=${encodeURIComponent(query)}`);
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitWorkMode: "remote" }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+  });
+});
+
+describe("SEARCH-remote-place-order (D-833): a place-first remote answer applies Location and Remote together", () => {
+  it("clears the query box, sets the Location and Work mode filters and the URL once", async () => {
+    window.history.replaceState(null, "", "/jobs?q=bengaluru+remote+jobs");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "bengaluru remote jobs"
+        ? resultPage({ splitWorkMode: "remote", splitLocation: "bengaluru", total: 11 })
+        : resultPage({ total: 11 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("workMode")).toBe("remote");
+      expect(params.get("location")).toBe("bengaluru");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("bengaluru");
+    const resultCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/jobs/results")).length;
+    await waitFor(() => expect(resultCalls()).toBe(2));
+    await new Promise(resolve => setTimeout(resolve, 60));
+    expect(resultCalls()).toBe(2);
+  });
+
+  it("keeps the role words for a place-first remote role query", async () => {
+    window.history.replaceState(null, "", "/jobs?q=bengaluru+remote+engineer");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "bengaluru remote engineer"
+        ? resultPage({ splitWorkMode: "remote", splitLocation: "bengaluru", splitQuery: "engineer", total: 3 })
+        : resultPage({ total: 3 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("engineer");
+      expect(params.get("workMode")).toBe("remote");
+      expect(params.get("location")).toBe("bengaluru");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("engineer");
   });
 });

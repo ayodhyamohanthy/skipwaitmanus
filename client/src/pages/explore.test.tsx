@@ -819,6 +819,18 @@ describe("Goal redesign of the find surfaces", () => {
     expect(claim.getAttribute("href")).toBe("/company/claim");
   });
 
+  // COMPANY-claim-referrer-path (D-825): an employee who wants to give referrals
+  // finds the work-email referrer path beside the claim link, not only at the bottom.
+  it("the door offers the referrer path beside the claim link", async () => {
+    stubDirectory();
+    vi.stubEnv("VITE_COMPANY_CLAIM", "true");
+    renderWithQuery(<ExploreCompany />);
+    const claim = await screen.findByRole("link", { name: "Claim this company" });
+    expect(claim.getAttribute("href")).toBe("/company/claim");
+    const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
+    expect(referrer.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+  });
+
   // N2 (PR #1161 re-review): the goal line held only a company name when it got
   // `truncate`; at 390 any name longer than about six characters lost its end.
   // The browser measurement lives in the row's captures; this pins the fix.
@@ -1021,6 +1033,22 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(screen.getByRole("link", { name: "See all jobs for “remote jobs”" }).getAttribute("href")).toBe("/jobs?workMode=remote");
   });
 
+  it("D-811: a hybrid-jobs query shows the hybrid jobs and links See all jobs to /jobs?workMode=hybrid", async () => {
+    searchState.value = "?q=hybrid%20jobs";
+    const hybridJobs = Array.from({ length: 20 }, (_, index) => ({
+      id: index + 1, companySlug: "wipro", companyName: "Wipro", title: `Backend Engineer ${index + 1}`,
+      locations: ["Bengaluru"], applyUrl: `https://wipro.com/careers/${index + 1}`, publishedAt: null, level: 5,
+      referrerPresence: "none",
+    }));
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "hybrid jobs", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: hybridJobs, splitWorkMode: "hybrid",
+    } });
+    renderWithQuery(<Explore />);
+    expect(await screen.findByRole("list", { name: "Jobs" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See all jobs for “hybrid jobs”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid");
+  });
+
   it("D-768: a pasted company website shows the resolved company's directory row and its jobs", async () => {
     searchState.value = "?q=wipro.com";
     stubDirectory(ALL_OPEN, [], { search: {
@@ -1031,6 +1059,23 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     await waitFor(() => expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/));
     expect(screen.getByTestId("goal-company-wipro")).toBeTruthy();
     expect(await screen.findByRole("heading", { name: "Jobs at Wipro" })).toBeTruthy();
+  });
+
+  it("SEARCH-careers-page-url (D-819): a pasted careers page URL shows the resolved company row, its jobs and a See all jobs link by company name", async () => {
+    const careers = "https://wipro.com/careers";
+    searchState.value = `?q=${encodeURIComponent(careers)}`;
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "company-website", query: careers, companies: [{ slug: "wipro", name: "Wipro", initials: "W", industry: "Technology services", location: "Global", functions: ["Engineering", "Data", "Operations"], blurb: "Explore roles across technology, consulting, and business operations.", domains: ["wipro.com"], referrerPresence: "none" }],
+      discovered: [], jobLink: null, catalogState: "ok",
+      jobs: Array.from({ length: 20 }, (_, index) => ({ id: index + 1, companySlug: "wipro", companyName: "Wipro", title: `Wipro Role ${index + 1}`, locations: ["Bengaluru"], applyUrl: `https://wipro.com/careers/${index + 1}`, publishedAt: null, level: 5, referrerPresence: "none" })),
+    } });
+    renderWithQuery(<Explore />);
+    await waitFor(() => expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/));
+    expect(screen.getByTestId("goal-company-wipro")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Jobs at Wipro" })).toBeTruthy();
+    const seeAll = screen.getByRole("link", { name: "See all jobs for “Wipro”" });
+    expect(seeAll.getAttribute("href")).toBe("/jobs?q=Wipro");
+    expect(seeAll.getAttribute("href")).not.toContain("wipro.com");
   });
 
   // SEARCH-board-job-link (D-763): a pasted Greenhouse job link answers with its catalog job, and a link

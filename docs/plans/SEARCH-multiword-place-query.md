@@ -6,7 +6,7 @@
 | Lane / branch | `search-multiword-place-query` / `agent/queue/search-multiword-place-query` |
 | Depends on | none (shares the place-only reading and response fields with `SEARCH-jobs-in-place-query`, D-795) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-770, D-795, D-762, D-441) |
-| Checked | main `307cb63f25` (live web `efbf0817f`, live API `68af2fde3`, 2026-12-20), D-799 |
+| Checked | main `307cb63f25` (live web `efbf0817f`, live API `68af2fde3`, 2026-12-20), D-857 |
 
 ## Why
 
@@ -91,4 +91,4 @@ No other files are in this row. Shares `server/locationSearch.ts`, `server/jobEx
 
 ## Status
 
-- SEARCH-multiword-place-query: todo — registered by CEO review (D-799), 2026-12-20.
+- SEARCH-multiword-place-query: todo — registered by CEO review (D-857), 2026-12-20.

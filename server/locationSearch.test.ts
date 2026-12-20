@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadGazetteer, type GazetteerIndex } from "./gazetteer";
-import { findLocationSuggestions, splitTrailingLocation } from "./locationSearch";
+import { findLocationSuggestions, isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 
 let index: GazetteerIndex;
 beforeAll(async () => { index = await loadGazetteer(); }, 60_000);
@@ -79,6 +79,47 @@ describe("worldwide location lookup", () => {
     }
     expect((await findLocationSuggestions("San", index)).suggestions[0]).toEqual({ id: "name:san diego", kind: "city", label: "San Diego" });
   });
+  it("D-793: everyday country names the job filter resolves also match the typeahead", async () => {
+    const uk = await findLocationSuggestions("UK", index);
+    expect(uk.suggestions[0]).toEqual({ id: "country:2635167", kind: "country", label: "United Kingdom" });
+    expect(uk.suggestions).toContainEqual({ id: "remote:GB", kind: "remote", label: "Remote in United Kingdom" });
+    expect(uk.suggestions.findIndex(place => place.id === "country:2635167"))
+      .toBeLessThan(uk.suggestions.findIndex(place => place.id === "country:690791"));
+    expect(uk.suggestions.length).toBeLessThanOrEqual(10);
+    for (const [query, first, remote] of [
+      ["UAE", { id: "country:290557", kind: "country", label: "United Arab Emirates" }, { id: "remote:AE", kind: "remote", label: "Remote in United Arab Emirates" }],
+      ["Korea", { id: "country:1835841", kind: "country", label: "South Korea" }, { id: "remote:KR", kind: "remote", label: "Remote in South Korea" }],
+      ["Great Britain", { id: "country:2635167", kind: "country", label: "United Kingdom" }, { id: "remote:GB", kind: "remote", label: "Remote in United Kingdom" }],
+      ["Czech Republic", { id: "country:3077311", kind: "country", label: "Czechia" }, { id: "remote:CZ", kind: "remote", label: "Remote in Czechia" }],
+      ["United States of America", { id: "country:6252001", kind: "country", label: "United States" }, { id: "remote:US", kind: "remote", label: "Remote in United States" }],
+      ["Türkiye", { id: "country:298795", kind: "country", label: "Turkey" }, { id: "remote:TR", kind: "remote", label: "Remote in Turkey" }],
+    ] as const) {
+      const found = await findLocationSuggestions(query, index);
+      expect(found.suggestions[0], query).toEqual(first);
+      expect(found.suggestions, query).toContainEqual(remote);
+      expect(found.suggestions.length, query).toBeLessThanOrEqual(10);
+    }
+    expect((await findLocationSuggestions("Remote in UK", index)).suggestions[0]).toEqual({ id: "remote:GB", kind: "remote", label: "Remote in United Kingdom" });
+    expect((await findLocationSuggestions("London, UK", index)).suggestions[0]).toEqual({ id: "city:2643743", kind: "city", label: "London, England, United Kingdom" });
+    expect((await findLocationSuggestions("Seoul, Korea", index)).suggestions[0]).toEqual({ id: "city:1835848", kind: "city", label: "Seoul, South Korea" });
+  });
+  it("D-793: a query with no country alias keeps today's suggestions", async () => {
+    for (const [query, firstId] of [
+      ["Ontario", "region:6093943"],
+      ["New York", "name:new york"],
+      ["San Francisco", "name:san francisco"],
+      ["India", "country:1269750"],
+      ["Remote", "remote"],
+      ["London", "name:london"],
+      ["Bengaluru", "city:1277333"],
+      ["Paris", "name:paris"],
+    ] as const) {
+      expect((await findLocationSuggestions(query, index)).suggestions[0]?.id, query).toBe(firstId);
+    }
+    expect((await findLocationSuggestions("Ontario", index)).suggestions.filter(place => place.id.startsWith("name:"))).toEqual([]);
+    expect((await findLocationSuggestions("India", index)).suggestions).toContainEqual({ id: "remote:IN", kind: "remote", label: "Remote in India" });
+    expect((await findLocationSuggestions("zzzzzzzzzzzz", index)).suggestions).toEqual([]);
+  });
   it.each([
     ["software engineer in Austin", { query: "software engineer", location: "austin" }],
     ["designer São Paulo", { query: "designer", location: "sao paulo" }],
@@ -106,5 +147,181 @@ describe("worldwide location lookup", () => {
     ["engineer in Raleigh", { query: "engineer", location: "raleigh" }],
   ] as const)("D-758: never splits a common job-search word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+  it.each(["work from home", "Work From Home", "wfh", "WFH", "work from anywhere", "work from home jobs", "wfh jobs", "remote work from home"])("D-796: suggests Remote for %j", async query => {
+    expect((await findLocationSuggestions(query, index)).suggestions[0]).toEqual({ id: "remote", kind: "remote", label: "Remote" });
+  });
+  it("D-796: leaves a query with no remote-work phrase unchanged", async () => {
+    expect((await findLocationSuggestions("work from home engineer", index)).suggestions).toEqual([]);
+    expect((await findLocationSuggestions("data analyst", index)).suggestions).toEqual([]);
+  });
+  it.each(["remote work jobs", "remote work roles", "work remote jobs", "Remote work jobs"])("D-830: suggests Remote for %j", async query => {
+    expect((await findLocationSuggestions(query, index)).suggestions[0]).toEqual({ id: "remote", kind: "remote", label: "Remote" });
+  });
+  it("D-830: leaves remote work role queries unchanged", async () => {
+    expect((await findLocationSuggestions("remote work engineer", index)).suggestions).toEqual([]);
+    expect((await findLocationSuggestions("remote work data analyst", index)).suggestions).toEqual([]);
+  });
+  it.each([
+    ["part time", null],
+    ["full time", null],
+    ["engineer part", null],
+    ["engineer day", null],
+    ["software engineer full time", null],
+    ["engineer part time", null],
+    ["part time in india", { query: "part time", location: "india" }],
+    ["part time remote", { query: "part time", location: "remote" }],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["Remote roles", null],
+  ] as const)("D-789: never splits an employment-type word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+  it("D-816: a city with its state or province code suggests the city", async () => {
+    for (const [query, id, label] of [
+      ["New York, NY", "city:5128581", "New York City, New York, United States"],
+      ["San Francisco, CA", "city:5391959", "San Francisco, California, United States"],
+      ["Austin, TX", "city:4671654", "Austin, Texas, United States"],
+      ["Seattle, WA", "city:5809844", "Seattle, Washington, United States"],
+      ["Toronto, ON", "city:6167865", "Toronto, Ontario, Canada"],
+      ["Vancouver, BC", "city:6173331", "Vancouver, British Columbia, Canada"],
+      ["Sydney, NSW", "city:2147714", "Sydney, New South Wales, Australia"],
+      ["Melbourne, VIC", "city:2158177", "Melbourne, Victoria, Australia"],
+      ["Paris, TX", "city:4717560", "Paris, Texas, United States"],
+      ["London, ON", "city:6058560", "London, Ontario, Canada"],
+      ["San Francisco, CA, US", "city:5391959", "San Francisco, California, United States"],
+    ] as const) {
+      const found = await findLocationSuggestions(query, index);
+      expect(found.suggestions[0], query).toEqual({ id, kind: "city", label });
+    }
+  });
+  it("D-816: country codes and bare queries keep today's suggestions", async () => {
+    expect((await findLocationSuggestions("Toronto, CA", index)).suggestions[0]).toEqual({ id: "city:6167865", kind: "city", label: "Toronto, Ontario, Canada" });
+    expect((await findLocationSuggestions("Sydney, AU", index)).suggestions[0]).toEqual({ id: "city:2147714", kind: "city", label: "Sydney, New South Wales, Australia" });
+    expect((await findLocationSuggestions("Dublin, IE", index)).suggestions[0]).toEqual({ id: "city:2964574", kind: "city", label: "Dublin, Leinster, Ireland" });
+    expect((await findLocationSuggestions("Dublin, US", index)).suggestions.map(place => place.id)).toEqual(["city:5344157", "city:5152333", "city:4192205"]);
+    for (const [query, firstId] of [
+      ["New York", "name:new york"],
+      ["San Francisco", "name:san francisco"],
+      ["Ontario", "region:6093943"],
+      ["UK", "country:2635167"],
+      ["India", "country:1269750"],
+      ["Remote", "remote"],
+      ["London", "name:london"],
+      ["Bengaluru", "city:1277333"],
+    ] as const) {
+      expect((await findLocationSuggestions(query, index)).suggestions[0]?.id, query).toBe(firstId);
+    }
+  });
+  it.each([
+    ["engineer in uk", { query: "engineer", location: "uk" }],
+    ["engineer in uae", { query: "engineer", location: "uae" }],
+    ["engineer in korea", { query: "engineer", location: "korea" }],
+    ["engineer in great britain", { query: "engineer", location: "great britain" }],
+    ["engineer in czech republic", { query: "engineer", location: "czech republic" }],
+    ["engineer in united states of america", { query: "engineer", location: "united states of america" }],
+    ["engineer in türkiye", { query: "engineer", location: "turkiye" }],
+    ["engineer remote in uk", { query: "engineer", location: "remote in uk" }],
+    ["engineer in united kingdom", { query: "engineer", location: "united kingdom" }],
+    ["engineer in bengaluru", { query: "engineer", location: "bengaluru" }],
+    ["engineer in india", { query: "engineer", location: "india" }],
+    ["engineer in london", { query: "engineer", location: "london" }],
+    ["engineer in new york", { query: "engineer", location: "new york" }],
+    ["engineer in remote", { query: "engineer", location: "remote" }],
+    ["remote roles", null],
+    ["engineer in czech", null],
+  ] as const)("D-804: splits an everyday country name as a trailing place, and keeps today's splits: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+  it.each([
+    ["new grad", null],
+    ["software engineer grad", null],
+    ["engineer mid", null],
+    ["mid grad", null],
+    ["new grad in india", { query: "new grad", location: "india" }],
+    ["new grad remote", { query: "new grad", location: "remote" }],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["Remote roles", null],
+    ["part time", null],
+    ["full time", null],
+  ] as const)("D-810: never splits a career-stage word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+  it.each([
+    ["social media", null],
+    ["data center", null],
+    ["dev ops", null],
+    ["fine art", null],
+    ["paid media", null],
+    ["digital media", null],
+    ["contact center", null],
+    ["ml ops", null],
+    ["people ops", null],
+    ["revenue ops", null],
+    ["marketing ops", null],
+    ["business ops", null],
+    ["it ops", null],
+    ["corporate law", null],
+    ["react mobile", null],
+    ["apple ios", null],
+    ["call center", null],
+    ["call centre", null],
+    ["graphic art", null],
+    ["creative art", null],
+    ["sec ops", null],
+    ["data ops", null],
+    ["social media in india", { query: "social media", location: "india" }],
+    ["data center remote", { query: "data center", location: "remote" }],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["Remote roles", null],
+    ["part time", null],
+    ["full time", null],
+  ] as const)("D-829: never splits a common job-search word that is a place alias, and keeps real places: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+});
+
+describe("SEARCH-leading-place-query (D-815): a leading place plus role words splits into the Location filter", () => {
+  it.each([
+    ["london engineer", { query: "engineer", location: "london" }],
+    ["Bengaluru software engineer", { query: "software engineer", location: "bengaluru" }],
+    ["new york engineer", { query: "engineer", location: "new york" }],
+    ["india designer", { query: "designer", location: "india" }],
+    ["san francisco engineer", { query: "engineer", location: "san francisco" }],
+    ["london engineer jobs", { query: "engineer jobs", location: "london" }],
+    ["uk engineer", { query: "engineer", location: "uk" }],
+    ["united states of america engineer", { query: "engineer", location: "united states of america" }],
+  ] as const)("splits the leading place in %j", async (phrase, expected) => {
+    expect(await splitLeadingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each([
+    "engineer in london",
+    "engineer london",
+    "remote engineer",
+    "remote in india",
+    "London Stock Exchange",
+    "jobs in bengaluru",
+    "bengaluru jobs",
+    "part time",
+    "hybrid engineer",
+    "onsite engineer",
+    "in london engineer",
+    "engineer",
+    "london",
+  ])("keeps %j unchanged", async phrase => {
+    expect(await splitLeadingLocation(phrase, index)).toBeNull();
+  });
+});
+
+describe("isKnownPlaceName (D-833)", () => {
+  it.each(["bengaluru", "Bengaluru", "new york", "uk", "united states", "india", "san francisco"])("accepts %j", async phrase => {
+    expect(await isKnownPlaceName(phrase, index)).toBe(true);
+  });
+
+  it.each(["stripe", "engineer", "", "zzzzzz", "remote jobs"])("rejects %j", async phrase => {
+    expect(await isKnownPlaceName(phrase, index)).toBe(false);
   });
 });

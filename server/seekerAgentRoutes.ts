@@ -67,6 +67,10 @@ import {
   agentDataExportRequestResponseSchema,
   agentDataExportStatusResponseSchema,
   type AgentDataExportSummary,
+  agentSavedRoleSchema,
+  agentSavedRolesResponseSchema,
+  agentSavedRoleResultSchema,
+  type AgentSavedRole,
 } from "../shared/seekerAgents";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
@@ -116,6 +120,17 @@ import {
   type RequestSharePreview,
 } from "../shared/requestSharing";
 import { requestShareFailure } from "./requestSharing";
+import {
+  REFERRAL_CIRCLES_ENABLED, extractReferralCircleInviteCode, referralCircleCreateInputSchema,
+  referralCircleCreateResponseSchema, referralCircleJoinInputSchema, referralCircleJoinResponseSchema,
+  referralCircleLeaveInputSchema, referralCircleLeaveResponseSchema, referralCircleRevokeInviteInputSchema,
+  referralCircleRevokeInviteResponseSchema, referralCircleSummariesResponseSchema,
+} from "../shared/referralCircles";
+import { REFERRAL_CIRCLE_ERROR_MESSAGES } from "./referralCirclesRoutes";
+import type {
+  ReferralCircleCreateResult, ReferralCircleJoinResult, ReferralCircleLeaveResult,
+  ReferralCircleRevokeResult, ReferralCircleStoreError, ReferralCircleSummariesResult,
+} from "./referralCirclesStore";
 
 export type GrantRow = {
   id: number;
@@ -262,6 +277,15 @@ export type SeekerAgentRouteDeps = {
     remove: (userId: number, alertId: number) => Promise<{ deleted: true; id: number }>;
   };
   /**
+   * D-443 (2), D-836 (AGENT-ACT-saved-roles): the person's own saved-roles store
+   * (`listSavedRoles`, `setSavedRole`), always on the grant owner's user id.
+   * Optional so an older caller answers 503 until wired.
+   */
+  savedRoles?: {
+    list: (userId: number) => Promise<unknown[]>;
+    set: (userId: number, jobId: number, saved: boolean) => Promise<{ saved: boolean }>;
+  };
+  /**
    * D-443 (2), D-725 (AGENT-ACT-share-link): the person's own waiting-request
    * share-link store (`preview`, `metadata`, `create`, `revoke`), always on the
    * grant owner's user id. Optional so an older caller answers 503 until wired;
@@ -351,6 +375,21 @@ export type SeekerAgentRouteDeps = {
     latest: (userId: number) => Promise<ExportSummary | null>;
     request: (userId: number) => Promise<RequestExportResult>;
     file: (userId: number, id: number) => Promise<{ data: Buffer; fileName: string } | null>;
+  };
+  /**
+   * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
+   * Circles store (`createReferralCircleStore`), always on the grant owner's user
+   * id; ownership, the 500-member cap, idempotent replay, invite rotation and the
+   * viewer-scoped k=3 aggregates stay single-sourced. Optional so an older caller
+   * answers 503 until wired; `enabled` defaults to REFERRAL_CIRCLES_ENABLED.
+   */
+  circles?: {
+    enabled?: () => boolean;
+    summaries: (userId: number) => Promise<ReferralCircleSummariesResult>;
+    create: (userId: number, input: unknown) => Promise<ReferralCircleCreateResult>;
+    join: (userId: number, input: unknown) => Promise<ReferralCircleJoinResult>;
+    revokeInvite: (userId: number, input: unknown) => Promise<ReferralCircleRevokeResult>;
+    leave: (userId: number, input: unknown) => Promise<ReferralCircleLeaveResult>;
   };
   now?: () => number;
 };
@@ -1395,6 +1434,85 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  // ---- AGENT-ACT-saved-roles (D-443 (2), D-836): the person's own saved roles ----
+  // Same store the person's /api/saved-roles routes call: canonical-person scope, job availability,
+  // private-referral exclusion and unique-row idempotency stay single-sourced. Any live grant reads;
+  // saving or unsaving needs the existing `draft` scope. Audit detail names only the job id and the
+  // resulting saved flag — never the role title, company or any personal data.
+  const savedRolesLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const savedRoleJobIdOf = (req: Request): number | undefined => {
+    const raw = req.params.jobId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const savedRoleView = (row: unknown): AgentSavedRole => {
+    const record = row && typeof row === "object" ? row as Record<string, unknown> : {};
+    return agentSavedRoleSchema.parse({
+      savedId: record.savedId,
+      createdAt: isoOf(record.createdAt),
+      jobId: record.jobId,
+      title: record.title,
+      company: record.company,
+      location: record.location,
+      seniority: record.seniority,
+      workMode: record.workMode,
+    });
+  };
+
+  app.get("/api/agent/v1/saved-roles", savedRolesLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.saved_roles_list");
+    if (!grant) return;
+    if (!deps.savedRoles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.saved_roles_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Saved roles are unavailable right now" });
+    }
+    try {
+      const rows = await deps.savedRoles.list(grant.userId);
+      const view = agentSavedRolesResponseSchema.parse({ saved: rows.map(savedRoleView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.saved_roles_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.saved_roles_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not load your saved roles" });
+    }
+  });
+
+  const setSavedRoleRoute = (saved: boolean) => async (req: Request, res: Response) => {
+    const action = saved ? "agent.saved_role_save" : "agent.saved_role_remove";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.savedRolesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.savedRolesScope });
+    }
+    const jobId = savedRoleJobIdOf(req);
+    if (jobId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid job id" });
+      return noStore(res).status(400).json({ error: "Invalid job reference" });
+    }
+    if (!deps.savedRoles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `job ${jobId}` });
+      return noStore(res).status(503).json({ error: "Saved roles are unavailable right now" });
+    }
+    try {
+      const result = await deps.savedRoles.set(grant.userId, jobId, saved);
+      const view = agentSavedRoleResultSchema.parse({ saved: result.saved });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `job ${jobId} saved ${view.saved}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const unavailable = error instanceof Error && error.message === "This role is unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: unavailable ? "denied" : "failure", detail: `job ${jobId}` });
+      return unavailable
+        ? noStore(res).status(404).json({ error: "This role is unavailable" })
+        : noStore(res).status(503).json({ error: "We could not update your saved roles" });
+    }
+  };
+  app.put("/api/agent/v1/saved-roles/:jobId", savedRolesLimit, setSavedRoleRoute(true));
+  app.delete("/api/agent/v1/saved-roles/:jobId", savedRolesLimit, setSavedRoleRoute(false));
+
   // ---- AGENT-ACT-share-link (D-443 (2), D-725): the waiting request's public share link ----
   // Same request-share store and rules as the person's own /api/company-referrals/:id/share-link
   // routes: any live grant may preview and read the owner metadata, while creating or revoking the
@@ -2188,6 +2306,209 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "failure", detail: `export ${exportId}` });
       return noStore(res).status(503).json({ error: "We could not download your data export" });
+    }
+  });
+
+  // ---- AGENT-ACT-circles (D-443 (2), D-847): the grant owner's own Trusted Referral Circles ----
+  // Same store the person's /api/circles routes call: ownership, the 500-member cap, idempotent
+  // replay, invite rotation and the k=3 aggregate exclusion stay single-sourced. Invite links are
+  // bearer secrets: returned only to the grant owner and never written to audit detail, logs or errors.
+  const circleLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const circlesOn = () => (deps.circles?.enabled ? deps.circles.enabled() : REFERRAL_CIRCLES_ENABLED);
+  const circleStatus: Readonly<Record<ReferralCircleStoreError, number>> = {
+    invalid_input: 400, not_available: 404, operation_conflict: 409, circle_full: 409,
+    owner_required: 403, owner_cannot_leave: 409, temporarily_unavailable: 503,
+  };
+  const circleUnavailable = (res: Response) => noStore(res).status(503).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.temporarily_unavailable });
+  const circleFailure = (res: Response, error: ReferralCircleStoreError) =>
+    noStore(res).status(circleStatus[error] ?? 503).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES[error] ?? REFERRAL_CIRCLE_ERROR_MESSAGES.temporarily_unavailable });
+  const circleIdOf = (req: Request): number | undefined => {
+    const raw = req.params.circleId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const circleDetail = (circle: { circleId: number; kind: string; role: string }) => `circle ${circle.circleId} ${circle.kind} ${circle.role}`;
+
+  /**
+   * D-443 (2), D-847: the grant owner's own circle summaries through the person's own store:
+   * aggregate-only counts (k=3 floor, viewer-scoped), no member identity and no `invitePath`.
+   * Any live grant may read it; no scope is required.
+   */
+  app.get("/api/agent/v1/circles", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circles_list");
+    if (!grant) return;
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circles_list", outcome: "failure" });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.summaries(grant.userId);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circles_list", outcome: "failure", detail: result.error });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleSummariesResponseSchema.parse({ circles: result.circles });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circles_list", outcome: "success", detail: `circles ${view.circles.length}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circles_list", outcome: "failure" });
+      return circleUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-847: creates a circle for the grant owner through the person's own store.
+   * Needs the existing `send` scope. Answers 201 for a new circle (with its bearer `invitePath`)
+   * and 200 for an idempotent replay; the audit detail names the circle id, kind and role only.
+   */
+  app.post("/api/agent/v1/circles", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circle_create");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "denied", detail: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+    }
+    const body = referralCircleCreateInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (!body.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+    }
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "failure", detail: body.data.kind });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.create(grant.userId, body.data);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail: `${body.data.kind} ${result.error}` });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleCreateResponseSchema.parse({ circle: result.circle, invitePath: result.invitePath });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "success", detail: circleDetail(view.circle) });
+      return noStore(res).status(result.replayed ? 200 : 201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "failure", detail: body.data.kind });
+      return circleUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-847: joins a circle from an invite code, join path or canonical link. Needs the
+   * `send` scope; the shared extractor reduces a path or link to its code before the strict
+   * schema, and an invalid value answers 400 without ever logging the raw value. Answers 201 for a
+   * new member and 200 when the person is already a member.
+   */
+  app.post("/api/agent/v1/circles/join", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circle_join");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "denied", detail: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+    }
+    const raw = req.body !== null && typeof req.body === "object" && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {};
+    const inviteCode = typeof raw.inviteCode === "string" ? extractReferralCircleInviteCode(raw.inviteCode) : null;
+    const body = inviteCode === null ? null : referralCircleJoinInputSchema.safeParse({ ...raw, inviteCode });
+    if (!body || !body.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+    }
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "failure" });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.join(grant.userId, body.data);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail: result.error });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleJoinResponseSchema.parse({ circle: result.circle });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "success", detail: circleDetail(view.circle) });
+      return noStore(res).status(result.already ? 200 : 201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "failure" });
+      return circleUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-847: rotates or disables the invite link of a circle the grant owner owns.
+   * Needs the `send` scope; the path id must be a positive 32-bit integer and the strict body
+   * must name the same circle id (else 400). Answers `{ circleId, invitePath }` (null when
+   * disabled) only to the owner; a non-owner is refused 403 `owner_required` by the store.
+   */
+  app.post("/api/agent/v1/circles/:circleId/invite/revoke", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circle_invite_revoke");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "denied", detail: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+    }
+    const circleId = circleIdOf(req);
+    const body = referralCircleRevokeInviteInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (circleId === undefined || !body.success || body.data.circleId !== circleId) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "denied", detail: circleId === undefined ? "invalid circle id" : `circle ${circleId}` });
+      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+    }
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "failure", detail: `circle ${circleId}` });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.revokeInvite(grant.userId, body.data);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail: `circle ${circleId} ${result.error}` });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleRevokeInviteResponseSchema.parse({ circleId: result.circleId, invitePath: result.invitePath });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "success", detail: `circle ${circleId}` });
+      return noStore(res).status(200).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "failure", detail: `circle ${circleId}` });
+      return circleUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-847: leaves a circle the grant owner is a member of. Needs the `send` scope;
+   * the path id and the strict body must name the same circle (else 400). Answers `{ circleId,
+   * left: true }`; the owner's own leave is refused 409 `owner_cannot_leave` by the store.
+   */
+  app.post("/api/agent/v1/circles/:circleId/leave", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circle_leave");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "denied", detail: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+    }
+    const circleId = circleIdOf(req);
+    const body = referralCircleLeaveInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (circleId === undefined || !body.success || body.data.circleId !== circleId) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "denied", detail: circleId === undefined ? "invalid circle id" : `circle ${circleId}` });
+      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+    }
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "failure", detail: `circle ${circleId}` });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.leave(grant.userId, body.data);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail: `circle ${circleId} ${result.error}` });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleLeaveResponseSchema.parse({ circleId: result.circleId, left: true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "success", detail: `circle ${circleId}` });
+      return noStore(res).status(200).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "failure", detail: `circle ${circleId}` });
+      return circleUnavailable(res);
     }
   });
 

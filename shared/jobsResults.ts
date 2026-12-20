@@ -4,7 +4,15 @@ import { z } from "zod";
 import { companySlugSchema } from "./companies";
 import { catalogJobSchema, JOB_CATALOG_MAX_LOCATIONS, JOB_CATALOG_PAGE_SIZE, jobLevelSchema, workModeSchema } from "./jobCatalog";
 import { jobFunctionSchema } from "./jobFunctions";
-import { SEARCH_QUERY_MAX, searchJobHitSchema } from "./search";
+import {
+  JOBS_RESULTS_EMPLOYMENT_TYPES,
+  SEARCH_QUERY_MAX,
+  jobsResultsEmploymentTypeSchema,
+  searchJobHitSchema,
+  type JobsResultsEmploymentType,
+} from "./search";
+export { JOBS_RESULTS_EMPLOYMENT_TYPES, jobsResultsEmploymentTypeSchema };
+export type { JobsResultsEmploymentType };
 
 /** Both route and UI read this source switch; off means 404 and the existing /jobs UI. */
 export const JOBS_RESULTS_V2 = true;
@@ -57,9 +65,6 @@ export function jobsResultsPostingAge(
 }
 
 /** Employment type (JOBS-filters-more, D-501): only the type the posting itself states; unstated or unknown never matches. */
-export const JOBS_RESULTS_EMPLOYMENT_TYPES = ["full_time", "part_time", "contract", "temporary", "internship"] as const;
-export const jobsResultsEmploymentTypeSchema = z.enum(JOBS_RESULTS_EMPLOYMENT_TYPES);
-export type JobsResultsEmploymentType = z.infer<typeof jobsResultsEmploymentTypeSchema>;
 
 /** "posted" keeps only jobs whose posting states a salary amount; never an estimate (JOBS-filters-more). */
 export const jobsResultsPostedSalaryFilterSchema = z.enum(["posted"]);
@@ -140,26 +145,146 @@ const REMOTE_PREFIX_WORDS: ReadonlySet<string> = new Set(["jobs", "roles", "open
 /** D-777: the words that, right after "remote" and nothing else, mean the Remote work mode with no title words. */
 const REMOTE_JOBS_WORDS: ReadonlySet<string> = new Set([...Array.from(REMOTE_PREFIX_WORDS), "work"]);
 
+/** D-796: the everyday remote-work phrases that mean the Remote work mode. */
+const REMOTE_WORK_PHRASES: readonly (readonly string[])[] = [
+  ["work", "from", "home"],
+  ["work", "from", "anywhere"],
+  ["wfh"],
+];
+
+/**
+ * D-796: the remaining role words of a query holding a remote-work phrase ("work from home", "wfh",
+ * "work from anywhere"), after dropping the phrase, any "remote" word and the job-search words
+ * ("work from home jobs" -> []; "work from home engineer" -> ["engineer"]). Null when the query holds
+ * no remote-work phrase.
+ */
+function readRemoteWorkPhrase(query: string): string[] | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  for (let at = 0; at < tokens.length; at++) {
+    for (const phrase of REMOTE_WORK_PHRASES) {
+      if (!phrase.every((word, offset) => tokens[at + offset]?.toLowerCase() === word)) continue;
+      return [...tokens.slice(0, at), ...tokens.slice(at + phrase.length)]
+        .filter(token => token.toLowerCase() !== "remote" && !JOB_SEARCH_QUERY_WORDS.has(token.toLowerCase()));
+    }
+  }
+  return null;
+}
+
+/** D-811: the everyday hybrid and onsite phrases that mean the Hybrid and On-site work modes. */
+const WORK_MODE_PHRASES: readonly { mode: "hybrid" | "onsite"; words: readonly string[]; bareAlone: boolean }[] = [
+  { mode: "hybrid", words: ["hybrid"], bareAlone: false },
+  { mode: "onsite", words: ["onsite"], bareAlone: false },
+  { mode: "onsite", words: ["on-site"], bareAlone: false },
+  { mode: "onsite", words: ["on", "site"], bareAlone: false },
+  { mode: "onsite", words: ["work", "from", "office"], bareAlone: true },
+  { mode: "onsite", words: ["in", "office"], bareAlone: true },
+  { mode: "onsite", words: ["in-office"], bareAlone: true },
+];
+
+/**
+ * D-811: the remaining role words of a query holding a hybrid or onsite phrase ("hybrid jobs",
+ * "hybrid engineer", "onsite jobs", "on-site engineer", "work from office", "in office jobs"), after
+ * dropping the phrase, the job-search words and (for hybrid) "work". Null when the query holds no such
+ * phrase, and for "hybrid" alone and "onsite"/"on-site"/"on site" alone (today's title search, like
+ * "remote" alone, D-777).
+ */
+function readWorkModePhrase(query: string): { mode: "hybrid" | "onsite"; remaining: string[] } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  for (const phrase of WORK_MODE_PHRASES) {
+    for (let at = 0; at < tokens.length; at++) {
+      if (!phrase.words.every((word, offset) => tokens[at + offset]?.toLowerCase() === word)) continue;
+      const rest = [...tokens.slice(0, at), ...tokens.slice(at + phrase.words.length)];
+      if (!phrase.bareAlone && rest.length === 0) return null;
+      const remaining = rest.filter(token => {
+        const lower = token.toLowerCase();
+        if (JOB_SEARCH_QUERY_WORDS.has(lower)) return false;
+        if (phrase.mode === "hybrid" && lower === "work") return false;
+        return true;
+      });
+      return { mode: phrase.mode, remaining };
+    }
+  }
+  return null;
+}
+
+/** D-811: the hybrid/onsite work mode and the remaining words of a query holding the phrase, or null. */
+export function splitWorkModePhrase(query: string): { mode: "hybrid" | "onsite"; query: string } | null {
+  const workMode = readWorkModePhrase(query);
+  if (!workMode) return null;
+  return { mode: workMode.mode, query: workMode.remaining.join(" ") };
+}
+
+/**
+ * D-811: the work mode of a bare hybrid or onsite phrase ("hybrid jobs", "onsite roles",
+ * "work from office", "in office jobs"), or null for any other query. Used by the store's D-798 place
+ * reading ("hybrid jobs india") and by the one search box.
+ */
+export function isBareWorkModePhrase(query: string): "remote" | "hybrid" | "onsite" | null {
+  if (isBareRemotePhrase(query)) return "remote";
+  const workMode = readWorkModePhrase(query);
+  return workMode && workMode.remaining.length === 0 ? workMode.mode : null;
+}
+
+/**
+ * D-830: a leading "remote work" or "work remote" phrase ("remote work engineer", "work remote
+ * engineer", "remote work jobs") — the Remote work mode, with the words after the phrase as the
+ * title search. Returns the remaining words and the typed "remote" token; null when the query does
+ * not start with the phrase.
+ */
+function splitRemoteWorkPrefix(query: string): { rest: string[]; location: string } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  const first = tokens[0]?.toLowerCase() ?? "";
+  const second = tokens[1]?.toLowerCase() ?? "";
+  if (first === "remote" && second === "work") return { rest: tokens.slice(2), location: tokens[0]! };
+  if (first === "work" && second === "remote") return { rest: tokens.slice(2), location: tokens[1]! };
+  return null;
+}
+
 /**
  * D-777: "remote jobs", "remote roles", "remote openings", "remote careers", "remote hiring", "remote
  * vacancies", "remote positions" or "remote work" — only a leading "remote" plus a job-search word — is
- * the Remote work mode with no title words. Returns the typed place token; null for every other query
- * ("remote" alone stays the company Remote; "remote data analyst" keeps its D-772 reading).
+ * the Remote work mode with no title words. D-796: the everyday remote-work phrases ("work from home",
+ * "wfh", "work from anywhere", with optional job-search words or a "remote" word around them) are the
+ * same bare Remote work mode. D-830: "remote work jobs", "remote work roles", "work remote jobs" and
+ * "work remote" are the same bare Remote work mode. Returns the typed place token (or "remote" for the
+ * phrases); null for every other query ("remote" alone stays the company Remote; "remote data analyst"
+ * keeps its D-772 reading).
  */
 export function isRemoteJobsQuery(query: string): { location: string } | null {
   const tokens = query.trim().split(/\s+/).filter(Boolean);
-  if (tokens.length !== 2 || tokens[0]?.toLowerCase() !== "remote") return null;
-  if (!REMOTE_JOBS_WORDS.has(tokens[1]!.toLowerCase())) return null;
-  return { location: tokens[0]! };
+  if (tokens.length === 2 && tokens[0]?.toLowerCase() === "remote" && REMOTE_JOBS_WORDS.has(tokens[1]!.toLowerCase())) {
+    return { location: tokens[0]! };
+  }
+  const prefix = splitRemoteWorkPrefix(query);
+  if (prefix && (prefix.rest.length === 0 || (prefix.rest.length === 1 && REMOTE_PREFIX_WORDS.has(prefix.rest[0]!.toLowerCase())))) {
+    return { location: prefix.location };
+  }
+  const phrase = readRemoteWorkPhrase(query);
+  if (phrase && phrase.length === 0) return { location: "remote" };
+  return null;
 }
 
 /**
  * D-772: "remote data analyst", "remote jobs data analyst", "Remote software engineer" — a leading
  * "remote" is the place Remote, not a required title word. Returns the remaining words and the typed
  * place; null when the query does not start with "remote" followed by a role ("remote" alone and the
- * bare D-777 phrases answered by isRemoteJobsQuery stay unchanged).
+ * bare D-777 phrases answered by isRemoteJobsQuery stay unchanged). D-796: "work from home engineer",
+ * "wfh engineer", "engineer work from home" — a remote-work phrase is the place Remote and the other
+ * words are the title search; a bare phrase stays for isRemoteJobsQuery. D-830: "remote work engineer",
+ * "work remote engineer", "remote work jobs engineer" — a leading "remote work" or "work remote" is the
+ * place Remote and the remaining words (after an optional job-search word) are the title search.
  */
 export function splitLeadingRemote(query: string): { query: string; location: string } | null {
+  const phrase = readRemoteWorkPhrase(query);
+  if (phrase) return phrase.length > 0 ? { query: phrase.join(" "), location: "remote" } : null;
+  const prefix = splitRemoteWorkPrefix(query);
+  if (prefix) {
+    let rest = prefix.rest;
+    if (rest.length === 0) return null;
+    if (REMOTE_PREFIX_WORDS.has(rest[0]!.toLowerCase())) rest = rest.slice(1);
+    if (rest.length === 0) return null;
+    return { query: rest.join(" "), location: prefix.location };
+  }
   const tokens = query.trim().split(/\s+/).filter(Boolean);
   if (tokens.length < 2 || tokens[0]?.toLowerCase() !== "remote") return null;
   let rest = tokens.slice(1);
@@ -176,6 +301,27 @@ export const JOB_SEARCH_QUERY_WORDS: ReadonlySet<string> = new Set([
   "job", "jobs", "role", "roles", "opening", "openings", "position", "positions",
   "vacancy", "vacancies", "hiring", "career", "careers",
 ]);
+
+/**
+ * D-833: a place-first remote phrase ("bengaluru remote jobs", "bengaluru remote engineer",
+ * "new york remote openings") — the place words before "remote" and the role words read from the
+ * remote phrase after it ("" for a bare remote-jobs phrase). Null when "remote" is not preceded by
+ * place words, a job-search or "in" word is part of the place ("bengaluru jobs remote", "in remote
+ * jobs"), or the words from "remote" on are not a remote reading. The caller confirms the place
+ * with the gazetteer.
+ */
+export function placeFirstRemoteQuery(query: string): { place: string; query: string } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  const at = tokens.findIndex(token => token.toLowerCase() === "remote");
+  if (at <= 0 || at > 4) return null;
+  const place = tokens.slice(0, at).join(" ");
+  if (!place || place.split(" ").some(word => word.toLowerCase() === "in" || JOB_SEARCH_QUERY_WORDS.has(word.toLowerCase()))) return null;
+  const remote = tokens.slice(at).join(" ");
+  if (isRemoteJobsQuery(remote)) return { place, query: "" };
+  const leading = splitLeadingRemote(remote);
+  if (!leading || /^in(\s|$)/i.test(leading.query)) return null;
+  return { place, query: leading.query };
+}
 
 /**
  * D-783: the query with its job-search word(s) removed. Drops a leading "jobs at"/"careers at"/"jobs for"
@@ -202,17 +348,92 @@ export function stripJobSearchWord(query: string): { query: string; words: reado
   return { query: kept.join(" "), words };
 }
 
+/** D-795: the typed words before trailing job-search words ("bengaluru jobs" -> "bengaluru"), else null. */
+export function leadingPlaceCandidate(query: string): string | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  let end = tokens.length;
+  while (end > 0 && JOB_SEARCH_QUERY_WORDS.has(tokens[end - 1]!.toLowerCase())) end -= 1;
+  if (end === 0 || end === tokens.length) return null;
+  return tokens.slice(0, end).join(" ");
+}
+
+/**
+ * D-795 (SEARCH-jobs-in-place-query): a query that is only job-search words plus a known place, in either
+ * order ("jobs in bengaluru", "jobs bengaluru", "bengaluru jobs", "<place> openings", "roles in remote").
+ * `place` is the place the caller's gazetteer split found; null/missing or any other leftover word
+ * ("engineer in bengaluru", "jobs" alone) stays unchanged. Returns the typed place and the Remote flag.
+ */
+export function placeOnlyJobQuery(query: string, place: string | null | undefined): { place: string; remote: boolean } | null {
+  const placeText = typeof place === "string" ? place.trim() : "";
+  const foldedPlace = placeText.toLowerCase().replace(/\s+/g, " ");
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!foldedPlace || tokens.length < 2) return null;
+  const placeTokens = foldedPlace.split(" ");
+  let jobWords = 0;
+  const kept: string[] = [];
+  let placeMatched = false;
+  for (let index = 0; index < tokens.length;) {
+    if (!placeMatched && placeTokens.every((word, offset) => tokens[index + offset] === word)) {
+      placeMatched = true;
+      index += placeTokens.length;
+      continue;
+    }
+    const word = tokens[index]!;
+    if (JOB_SEARCH_QUERY_WORDS.has(word)) { jobWords += 1; index += 1; continue; }
+    if (word === "in") { index += 1; continue; }
+    kept.push(word);
+    index += 1;
+  }
+  if (!placeMatched || jobWords === 0 || kept.length > 0) return null;
+  return { place: placeText, remote: foldedPlace === "remote" };
+}
+
+/**
+ * D-798: "remote", "remote jobs", "remote roles", "remote work" — a leading remote phrase with no role
+ * words. Used by the store to decide whether a trailing place after a leading "remote" is the Location
+ * filter ("remote india", "remote jobs india") rather than a role search ("remote engineer").
+ * D-830: "remote work jobs", "work remote jobs" and "work remote" are the same bare remote phrase.
+ */
+export function isBareRemotePhrase(query: string): boolean {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return false;
+  const lower = tokens.map(token => token.toLowerCase());
+  if (lower[0] === "remote") {
+    if (lower.length === 1) return true;
+    if (lower.length === 2 && REMOTE_JOBS_WORDS.has(lower[1]!)) return true;
+    if (lower.length === 3 && lower[1] === "work" && REMOTE_PREFIX_WORDS.has(lower[2]!)) return true;
+    return false;
+  }
+  const prefix = splitRemoteWorkPrefix(query);
+  if (prefix) return prefix.rest.length === 0 || (prefix.rest.length === 1 && REMOTE_PREFIX_WORDS.has(prefix.rest[0]!.toLowerCase()));
+  return false;
+}
+
+/** D-798: "in <place>" after a leading remote phrase ("remote in india", "remote jobs in bengaluru"). */
+function leadingRemotePlace(remaining: string): string | null {
+  const tokens = remaining.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2 || tokens[0]?.toLowerCase() !== "in") return null;
+  const place = tokens.slice(1).join(" ");
+  return place.length > 0 ? place : null;
+}
+
 /**
  * D-772: the effective /jobs query for a leading "remote". Only when the seeker chose no work mode and
  * no explicit place (a connection default, `locDefault=1`, does not count as a chosen place, D-514):
  * the leading "remote" becomes the Remote work mode and the rest of the words the title search.
  * D-777: a bare remote-job phrase ("remote jobs", "remote roles", "remote work") is the Remote work
- * mode with no title words, so no `splitQuery` is returned.
+ * mode with no title words, so no `splitQuery` is returned. D-796: the same for "work from home",
+ * "wfh" and "work from anywhere" (with optional job-search words or a "remote" word around them).
+ * D-798: a leading remote phrase followed only by "in <place>" ("remote in india", "remote jobs in
+ * india") is the Remote work mode in that place, with no title words: `location` and `splitLocation`
+ * carry the typed place and no `splitQuery` is returned. The store confirms the place with the gazetteer.
  */
 export function splitLeadingRemoteQuery(query: JobsResultsQuery): {
   query: JobsResultsQuery;
   splitQuery?: string;
-  splitWorkMode?: "remote";
+  splitWorkMode?: "remote" | "hybrid" | "onsite";
+  splitLocation?: string;
 } {
   if (query.workMode !== undefined) return { query };
   if ((query.location !== undefined || query.loc !== undefined) && query.locDefault !== "1") return { query };
@@ -225,13 +446,89 @@ export function splitLeadingRemoteQuery(query: JobsResultsQuery): {
     };
   }
   const leading = splitLeadingRemote(query.q);
-  if (!leading) return { query };
+  if (leading) {
+    const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+    const place = leadingRemotePlace(leading.query);
+    if (place) {
+      return {
+        query: { ...rest, location: place, q: "", workMode: "remote" },
+        splitWorkMode: "remote",
+        splitLocation: place,
+      };
+    }
+    return {
+      query: { ...rest, location: undefined, q: leading.query, workMode: "remote" },
+      splitQuery: leading.query,
+      splitWorkMode: "remote",
+    };
+  }
+  // D-811: "hybrid jobs", "hybrid engineer", "onsite jobs", "on-site engineer", "work from office",
+  // "in office jobs" — the phrase sets the Hybrid or On-site work mode; the remaining words are the
+  // title search, and "in <place>" after a bare phrase is the D-798 place form.
+  const workMode = readWorkModePhrase(query.q);
+  if (!workMode) return { query };
   const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+  if (workMode.remaining.length === 0) {
+    return {
+      query: { ...rest, location: undefined, q: "", workMode: workMode.mode },
+      splitWorkMode: workMode.mode,
+    };
+  }
+  const remaining = workMode.remaining.join(" ");
+  const place = leadingRemotePlace(remaining);
+  if (place) {
+    return {
+      query: { ...rest, location: place, q: "", workMode: workMode.mode },
+      splitWorkMode: workMode.mode,
+      splitLocation: place,
+    };
+  }
   return {
-    query: { ...rest, location: undefined, q: leading.query, workMode: "remote" },
-    splitQuery: leading.query,
-    splitWorkMode: "remote",
+    query: { ...rest, location: undefined, q: remaining, workMode: workMode.mode },
+    splitQuery: remaining,
+    splitWorkMode: workMode.mode,
   };
+}
+
+const EMPLOYMENT_TYPE_QUERY_FILLERS: ReadonlySet<string> = new Set([
+  "job", "jobs", "role", "roles", "opening", "openings", "career", "careers",
+  "position", "positions", "vacancy", "vacancies", "hiring", "work",
+]);
+
+const EMPLOYMENT_TYPE_QUERY_PHRASES: readonly (readonly [readonly string[], JobsResultsEmploymentType])[] = [
+  [["full", "time"], "full_time"],
+  [["part", "time"], "part_time"],
+  [["contract"], "contract"],
+  [["temporary"], "temporary"],
+  [["temp"], "temporary"],
+  [["internship"], "internship"],
+  [["internships"], "internship"],
+];
+
+/** D-812: lowercase words with hyphens folded to spaces and the concatenated spellings split ("fulltime" -> "full time"). */
+function employmentTypeWords(query: string): string[] {
+  return query.trim().toLowerCase().replace(/-/g, " ").split(/\s+/).filter(Boolean)
+    .flatMap(token => token === "fulltime" ? ["full", "time"] : token === "parttime" ? ["part", "time"] : [token]);
+}
+
+/**
+ * D-812 (SEARCH-employment-type-jobs-query): a bare employment-type phrase ("full time", "full-time",
+ * "fulltime", "part time", "part-time", "parttime", "contract", "temporary", "temp", "internship",
+ * "internships"), optionally followed by one job-search word ("contract jobs", "full time roles",
+ * "temporary work"), is the employment-type filter with no title words. A phrase followed by role words
+ * ("contract manager", "temporary assistant", "internship coordinator") is not a filter phrase. Work-mode
+ * and remote phrases stay with D-772/D-777/D-796/D-811; callers keep an explicit filter and `exact=1`
+ * ahead of this helper.
+ */
+export function splitEmploymentTypeQuery(query: string): { employmentType: JobsResultsEmploymentType } | null {
+  const words = employmentTypeWords(query);
+  if (words.length === 0) return null;
+  for (const [phrase, employmentType] of EMPLOYMENT_TYPE_QUERY_PHRASES) {
+    if (!phrase.every((word, offset) => words[offset] === word)) continue;
+    const rest = words.slice(phrase.length);
+    if (rest.length === 0 || (rest.length === 1 && EMPLOYMENT_TYPE_QUERY_FILLERS.has(rest[0]!))) return { employmentType };
+  }
+  return null;
 }
 
 const applyUrlSchema = z.string().max(2_048).url().refine(value => {
@@ -314,10 +611,14 @@ export const jobsResultsResponseSchema = z.strictObject({
   updatedAt: z.string().datetime().optional(),
   /** D-772/D-783: the words actually searched when a leading "remote" became the Remote work mode, an inline place was split, or a job-search word ("jobs", "roles") was stripped from a role query. */
   splitQuery: z.string().min(1).max(SEARCH_QUERY_MAX).optional(),
-  /** D-772: the work mode a leading "remote" set; absent when no split. */
-  splitWorkMode: z.literal("remote").optional(),
+  /** D-772/D-811: the work mode a leading "remote", hybrid or onsite phrase set; absent when no split. */
+  splitWorkMode: z.enum(["remote", "hybrid", "onsite"]).optional(),
   /** D-770: the place split from the trailing words of q, as the seeker typed it; absent when no split. */
   splitLocation: z.string().trim().min(1).max(200).optional(),
+  /** D-812: the employment-type filter a bare employment-type phrase ("full-time", "contract jobs") set; absent when no split. */
+  splitEmploymentType: jobsResultsEmploymentTypeSchema.optional(),
+  /** D-795: true when the whole query was job-search words plus a place ("jobs in Bengaluru"), answered as that place's jobs with no title words; absent when none. */
+  splitPlaceOnly: z.literal(true).optional(),
   /** D-773: the company name the results are for when a clear company-name typo was forgiven; absent when none. */
   correctedQuery: z.string().trim().min(1).max(160).optional(),
   facets: jobsResultsFacetsSchema,
@@ -328,6 +629,9 @@ export const jobsResultsResponseSchema = z.strictObject({
   }
   if (value.locationTotal !== undefined && value.locationTotal > value.total) {
     ctx.addIssue({ code: "custom", path: ["locationTotal"], message: "Location total stays inside the matches" });
+  }
+  if (value.splitPlaceOnly === true && value.splitQuery !== undefined) {
+    ctx.addIssue({ code: "custom", path: ["splitQuery"], message: "A place-only split has no title words to search" });
   }
   if (value.nextOffset !== null && (value.jobs.length !== JOBS_RESULTS_PAGE_SIZE
     || value.nextOffset < value.jobs.length || value.nextOffset >= value.total)) {

@@ -18,7 +18,7 @@ import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, t
 import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
-import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
+import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
@@ -135,6 +135,7 @@ function VerifiedResult({ company, fetchToken }: { company: Pick<PublicCompany, 
 export default function GoalVerify() {
   useGoalPageTitle("verify");
   const { isLoaded, isSignedIn, getToken } = useAuth();
+  const passkeyLeads = useReferrerPasskeyLead(isLoaded && !isSignedIn);
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
   const [step, setStep] = useState<Step>("company");
@@ -257,7 +258,7 @@ export default function GoalVerify() {
           <Stage title="Sign in to verify">
             <p className="mt-2 flex items-start gap-2 text-g-meta leading-[1.6] text-g-ink-2"><LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />Work email only. Never a personal address, never a social login.</p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <GoalButton variant="primary" touch="large" asChild>
+              <GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild>
                 <Link href={referrerSignInHref(typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify")}>Sign in with work email<ArrowRight className="size-4" aria-hidden="true" /></Link>
               </GoalButton>
               <ReferrerPasskeySignInLink returnTo={typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify"} />
