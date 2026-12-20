@@ -129,7 +129,8 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     ["Dublin or Germany (Berlin or Remote)", ["Dublin", "Germany (Berlin)"]],
     ["South San Francisco, New York City, or Remote ", ["South San Francisco", "New York"]],
     ["Seattle and Remote", ["Seattle"]],
-    ["New York City, Toronto, Chicago, EMEA, or Remote", ["New York", "Toronto", "Chicago", "EMEA"]],
+    // JOBS-1930-location-apac-uganda (D-741): a bare region code names no place, so EMEA is dropped.
+    ["New York City, Toronto, Chicago, EMEA, or Remote", ["New York", "Toronto", "Chicago"]],
     ["Remote, US", ["US"]],
     ["Chicago or Remote or Seattle", ["Chicago", "Seattle"]],
     ["Remote or Chicago", ["Chicago"]],
@@ -265,9 +266,9 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     ["Roncadelle (BS)", ["Roncadelle"]],
     ["Finland > Helsinki", ["Helsinki"]],
     ["Ireland > Lucan, Co. Dublin", ["Lucan, Co. Dublin"]],
-    ["Los Angeles HQ (OK)", ["Los Angeles HQ"]],
-    ["New York Office (or)", ["New York Office"]],
-    ["Salt Lake City Office (or)", ["Salt Lake City Office"]],
+    ["Los Angeles HQ (OK)", ["Los Angeles"]],
+    ["New York Office (or)", ["New York"]],
+    ["Salt Lake City Office (or)", ["Salt Lake City"]],
   ] as const)("normalizes the other live label shapes: %s", (raw, locations) => {
     expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
   });
@@ -318,16 +319,81 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     }
   });
 
-  it("leaves an unparenthesised office word as the board wrote it, never a fragment", () => {
-    for (const raw of [
-      "San Francisco HQ",
-      "Stockholm HQ",
-      "London - Office",
-      "New York Privy HQ",
-      "Singapore - Singapore Office",
-      "Office Location",
-    ]) {
-      expect(parseGreenhouseLocation(raw)).toEqual({ locations: [raw], workMode: "onsite" });
+  // JOBS-1930-location-office-suffix (D-726): a trailing Office/HQ/Headquarters word is an office
+  // suffix, not a place; a label that is only an office word or "Multiple Locations" names no place.
+  it.each([
+    ["Stockholm HQ", ["Stockholm"]],
+    ["San Francisco Office", ["San Francisco"]],
+    ["New York Office", ["New York"]],
+    ["San Francisco HQ", ["San Francisco"]],
+    ["New York City Office", ["New York"]],
+    ["NYC Office", ["New York"]],
+    ["Berlin Office", ["Berlin"]],
+    ["London - Office", ["London"]],
+    ["London Office", ["London"]],
+    ["Chariot HQ", ["Chariot"]],
+    ["Weave HQ", ["Weave"]],
+    ["SF Headquarters", ["San Francisco"]],
+    ["San Leandro HQ", ["San Leandro"]],
+    ["Los Angeles Office", ["Los Angeles"]],
+    ["Seattle Office", ["Seattle"]],
+    ["Toronto office", ["Toronto"]],
+    ["Toronto Office", ["Toronto"]],
+    ["Amsterdam office", ["Amsterdam"]],
+    ["São Paulo Office", ["São Paulo"]],
+    ["India Office", ["India"]],
+    ["New York HQ", ["New York"]],
+    ["NYC HQ", ["New York"]],
+    ["NYC Office Optional", ["New York"]],
+    ["Boulder Office", ["Boulder"]],
+    ["Raleigh Office", ["Raleigh"]],
+    ["South San Francisco HQ", ["South San Francisco"]],
+    ["DC Office", ["Washington, DC"]],
+    ["Singapore Office", ["Singapore"]],
+    ["Warsaw Office", ["Warsaw"]],
+    ["Happl HQ", ["Happl"]],
+    ["Iasi Office", ["Iasi"]],
+    ["Los Angeles HQ", ["Los Angeles"]],
+    ["Nashville Office", ["Nashville"]],
+    // JOBS-1930-location-leftovers (D-769): the live raw behind the "New York Privy" facet is
+    // "New York Privy HQ"; the HQ suffix is stripped and the company word dropped, leaving New York.
+    ["New York Privy HQ", ["New York"]],
+    ["Salt Lake City Office", ["Salt Lake City"]],
+    ["Singapore - Singapore Office", ["Singapore"]],
+    ["Cosmic HQ", ["Cosmic"]],
+    ["Credal HQ", ["Credal"]],
+    ["Santa Monica HQ", ["Santa Monica"]],
+  ] as const)("strips a trailing office/HQ word from a live place label: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  it.each([
+    ["HQ", []],
+    ["Office", []],
+    ["Headquarters", []],
+    ["Office Location", []],
+    ["Multiple Locations", []],
+  ] as const)("drops a live label that names no place: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  it("leaves no Office, HQ or Headquarters suffix and no Multiple Locations on the live office labels", () => {
+    const live = [
+      "HQ", "Stockholm HQ", "San Francisco Office", "New York Office", "San Francisco HQ",
+      "New York City Office", "NYC Office", "Berlin Office", "London - Office", "London Office",
+      "Chariot HQ", "Weave HQ", "SF Headquarters", "San Leandro HQ", "Los Angeles Office",
+      "Seattle Office", "Multiple Locations", "Cosmic HQ", "Credal HQ", "Santa Monica HQ",
+      "Toronto office", "Toronto Office", "Amsterdam office", "São Paulo Office", "India Office",
+      "New York HQ", "Boulder Office", "NYC HQ", "NYC Office Optional", "Raleigh Office",
+      "South San Francisco HQ", "DC Office", "Singapore Office", "Warsaw Office", "Happl HQ",
+      "Iasi Office", "Los Angeles HQ", "Nashville Office", "New York Privy HQ", "Office Location",
+      "Salt Lake City Office", "Singapore - Singapore Office",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/\s(?:Office|HQ|Headquarters)$/i);
+        expect(label, raw).not.toBe("Multiple Locations");
+      }
     }
   });
 
@@ -352,6 +418,113 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
         expect(label, raw).not.toBe("In-Office");
         expect(label, raw).not.toBe("Onsite");
         expect(label, raw).not.toMatch(/in[\s-]?office$/i);
+      }
+    }
+  });
+
+  // JOBS-1930-location-apac-uganda (D-741): a bare region code (AMER, EMEA, NAMER, S.AMER, APAC, LATAM)
+  // names no place; it is dropped as a label, and the live strings keep only the places they name.
+  it.each([
+    ["APAC", []],
+    ["AMER", []],
+    ["EMEA", []],
+    ["NAMER", []],
+    ["S.AMER", []],
+    ["LATAM", []],
+    ["apac", []],
+    ["amer", []],
+  ] as const)("drops a bare region code label that names no place: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  it.each([
+    ["Bengaluru, Karnataka, India, APAC", ["Bengaluru"], "onsite"],
+    ["Oakland, California, United States, AMER", ["Oakland, California, United States"], "onsite"],
+    // JOBS-1930-location-country-region (D-743): a leading "Any, " names no place, so the label is the country.
+    ["Remote, Any, United States, APAC", ["United States"], "remote"],
+    ["Remote, Germany, EMEA", ["Germany"], "remote"],
+    ["Novi Sad, South Bačka, Serbia, EMEA", ["Novi Sad", "South Bačka", "Serbia"], "onsite"],
+    ["Sydney, New South Wales, Australia, APAC", ["Sydney", "New South Wales, Australia"], "onsite"],
+    ["Remote - APAC", [], "remote"],
+  ] as const)("drops the region code from the live label: %s", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
+  });
+
+  it("leaves no bare region code on the live labels", () => {
+    const live = [
+      "APAC", "AMER", "EMEA", "NAMER", "S.AMER", "LATAM",
+      "Bengaluru, Karnataka, India, APAC", "Oakland, California, United States, AMER",
+      "Remote, Any, United States, APAC", "Remote, Germany, EMEA",
+      "Novi Sad, South Bačka, Serbia, EMEA", "Sydney, New South Wales, Australia, APAC", "Remote - APAC",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/^(?:AMER|APAC|EMEA|LATAM|NAMER|S\.AMER)$/i);
+      }
+    }
+  });
+
+  // JOBS-1930-location-multi-city (D-747): multi-city lists, country abbreviations, metro area,
+  // country-code prefix and no-place labels normalize to whole place names.
+  it.each([
+    ["Cardiff, London", ["Cardiff", "London"]],
+    ["Dublin, London", ["Dublin", "London"]],
+    ["Dublin/London", ["Dublin", "London"]],
+    ["London, Berlin", ["London", "Berlin"]],
+    ["London, Dublin", ["London", "Dublin"]],
+    ["Berlin, Munich", ["Berlin", "Munich"]],
+    ["Berlin and Munich", ["Berlin", "Munich"]],
+    ["Madrid, Barcelona", ["Madrid", "Barcelona"]],
+    ["Sydney, Melbourne", ["Sydney", "Melbourne"]],
+    ["NYC, Oakland", ["New York", "Oakland"]],
+    ["SF, NY", ["San Francisco", "New York"]],
+    ["SEA, NY", ["Seattle", "New York"]],
+    ["Denver (CO), New York", ["Denver", "New York"]],
+    ["San Francisco, New York City", ["San Francisco", "New York"]],
+    ["U.S.", ["United States"]],
+    ["U.S.A", ["United States"]],
+    ["U.S. Anywhere", ["United States"]],
+    ["MX- Mexico City", ["Mexico City"]],
+    ["Washington DC metro area", ["Washington, DC"]],
+    ["Washington DC-metro area", ["Washington, DC"]],
+    ["EU", []],
+    ["Multiple", []],
+    ["available", []],
+  ] as const)("normalizes a live multi-city or abbreviation label: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  it("keeps the existing whole-place fixtures unchanged", () => {
+    expect(parseGreenhouseLocation("London, UK")).toEqual({ locations: ["London, UK"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Portland, OR")).toEqual({ locations: ["Portland, OR"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Dublin, Ireland")).toEqual({ locations: ["Dublin, Ireland"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Luxembourg, Luxembourg")).toEqual({ locations: ["Luxembourg, Luxembourg"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("San Francisco, CA")).toEqual({ locations: ["San Francisco"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("New York, NY")).toEqual({ locations: ["New York"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Pittsburgh, PA")).toEqual({ locations: ["Pittsburgh, PA"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Los Angeles, CA")).toEqual({ locations: ["Los Angeles, CA"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Los Angeles, California, United States")).toEqual({ locations: ["Los Angeles, California, United States"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Trinidad and Tobago")).toEqual({ locations: ["Trinidad and Tobago"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Cardiff, London (UK)")).toEqual({ locations: ["Cardiff, London"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Canada (Ontario)")).toEqual({ locations: ["Canada (Ontario)"], workMode: "onsite" });
+  });
+
+  it("leaves no multi-city list, country abbreviation or no-place label on the live strings", () => {
+    const live = [
+      "Cardiff, London", "Dublin, London", "Dublin/London", "London, Berlin", "London, Dublin",
+      "Berlin, Munich", "Berlin and Munich", "Madrid, Barcelona", "Sydney, Melbourne", "NYC, Oakland",
+      "SF, NY", "SEA, NY", "Denver (CO), New York", "San Francisco, New York City",
+      "U.S.", "U.S.A", "U.S. Anywhere", "MX- Mexico City",
+      "Washington DC metro area", "Washington DC-metro area", "EU", "Multiple", "available",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/^(?:U\.S\.(?:A\.?)?|U\.S\. Anywhere|EU|Multiple|available)$/i);
+        expect(label, raw).not.toMatch(/^[A-Za-z]{2}-\s/);
+        expect(label, raw).not.toMatch(/metro area/i);
+        expect(label, raw).not.toMatch(/, (?:London|Dublin|Berlin|Munich|Madrid|Barcelona|Melbourne|Oakland|New York)$/);
+        expect(label, raw).not.toMatch(/\//);
+        expect(label, raw).not.toMatch(/\band\b/i);
       }
     }
   });
@@ -622,6 +795,167 @@ describe("array and object metadata values (issue #2912 follow-up)", () => {
       );
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.reason).toBe("invalid_payload");
+    }
+  });
+});
+
+  // JOBS-1930-location-country-region (D-743): a country-prefix, multi-country or region-word label is
+  // normalized to the whole places it names; a region word (Americas, Europe, EU) names no single place.
+  it.each([
+    ["Canada - Toronto", ["Toronto"]],
+    ["Canada-Toronto", ["Toronto"]],
+    ["USA - Boston, MA", ["Boston, MA"]],
+    ["APAC - Australia", ["Australia"]],
+    ["Japan - APAC", ["Japan"]],
+    ["Singapore, - APAC", ["Singapore"]],
+    ["Americas", []],
+    ["Europe", []],
+    ["EU", []],
+    // D-747 splits "/" at the list level before D-743's list normalization, and D-747 keeps US/USA as written.
+    ["USA/Canada", ["USA", "Canada"]],
+    ["US/Canada", ["US", "Canada"]],
+    ["US, Canada", ["US", "Canada"]],
+    ["Canada, United States", ["Canada", "United States"]],
+    ["United States & Canada", ["United States", "Canada"]],
+    ["US and Canada time zones", ["US", "Canada"]],
+    ["Canada, UK", ["Canada", "UK"]],
+    ["Korea, Japan", ["Korea", "Japan"]],
+    ["Singapore, Australia", ["Singapore", "Australia"]],
+    ["Australia, Singapore, Malaysia, Hong Kong", ["Australia", "Singapore", "Malaysia", "Hong Kong"]],
+    ["New York, US, Canada", ["New York", "US", "Canada"]],
+    ["Canada, - India", ["Canada", "India"]],
+    ["US/LATAM", ["US"]],
+    ["Canada Locations", ["Canada"]],
+    ["Any, United States", ["United States"]],
+    ["Mapbox Japan", ["Japan"]],
+    ["Europe, Americas", []],
+    ["Europe/ Americas", []],
+    ["Americas, Europe", []],
+    ["Americas, EU", []],
+  ] as const)("normalizes a country-prefix, multi-country or region-word label: %s", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  it("drops the leading 'Any, ' after a work-mode word, keeping the remote mode (Fivetran live string)", () => {
+    expect(parseGreenhouseLocation("Remote, Any, United States, AMER")).toEqual({
+      locations: ["United States"],
+      workMode: "remote",
+    });
+  });
+
+  it("leaves no country prefix, multi-country list, region word or brand on the live labels", () => {
+    const live = [
+      "Americas", "Canada - Toronto", "Canada-Toronto", "Canada, United States", "Canada Locations",
+      "USA/Canada", "US, Canada", "US/Canada", "US/LATAM", "Europe, Americas", "Europe/ Americas",
+      "Mapbox Japan", "Americas, Europe", "United States & Canada", "Americas, EU", "APAC - Australia",
+      "Australia, Singapore, Malaysia, Hong Kong", "Canada (EST)", "Canada, - India", "Canada, UK",
+      "Japan - APAC", "Korea, Japan", "New York, US, Canada", "Singapore, - APAC", "Singapore, Australia",
+      "US and Canada time zones", "USA - Boston, MA", "Any, United States", "Remote, Any, United States, AMER",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/^(?:Americas|Europe|EU)$/i);
+        expect(label, raw).not.toMatch(/^(?:Canada|USA?|APAC|Japan|Singapore|Australia)\s*[-–—]\s*\S/i);
+        expect(label, raw).not.toMatch(/[/&]|\sand\s/);
+        expect(label, raw).not.toMatch(/\s[-–—]\s*(?:AMER|APAC|EMEA|LATAM|NAMER|S\.AMER)$/i);
+        expect(label, raw).not.toMatch(/\s+locations?$/i);
+        expect(label, raw).not.toMatch(/^any,\s/i);
+        expect(label, raw).not.toMatch(/\btime\s*zones?$/i);
+        expect(label, raw).not.toBe("Mapbox Japan");
+      }
+    }
+  });
+
+  it("keeps a coded US-CA-San Francisco label, a country-qualified city and 'and' place names whole", () => {
+    expect(parseGreenhouseLocation("US-CA-San Francisco")).toEqual({ locations: ["US-CA-San Francisco"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Canada (Ontario)")).toEqual({ locations: ["Canada (Ontario)"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("London, UK")).toEqual({ locations: ["London, UK"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Ontario, Canada")).toEqual({ locations: ["Ontario, Canada"], workMode: "onsite" });
+    expect(parseGreenhouseLocation("Trinidad and Tobago; Remote")).toEqual({ locations: ["Trinidad and Tobago"], workMode: "remote" });
+  });
+
+// JOBS-1930-location-leftovers (D-769): the last 28 raw Location filter labels from the Ashby and
+// Greenhouse boards normalize to the whole places they name, never an office, building, metro,
+// placeholder or typo label. Every live string below is from GET /api/jobs/results?offset=0.
+describe("Ashby office, metro and placeholder labels (JOBS-1930-location-leftovers, D-769)", () => {
+  it.each([
+    ["Berlin-Trion Building", ["Berlin"]],
+    ["Berlin-Das Center", ["Berlin"]],
+    ["Bangalore-MSO", ["Bengaluru"]],
+    ["Munich-MSO", ["Munich"]],
+    ["Tel Aviv-MSO", ["Tel Aviv"]],
+    ["Mumbai-MSO", ["Mumbai"]],
+    ["PL-Warsaw-Lixa C", ["Warsaw"]],
+    ["SE-Stockholm-MSO", ["Stockholm"]],
+    ["CN-Beijing-MSO", ["Beijing"]],
+    ["NZ-Auckland-MSO", ["Auckland"]],
+    ["FutureSite-DE-Berlin", ["Berlin"]],
+    ["Fins Only-AU-Sydney", ["Sydney"]],
+    ["Fins Only-DE-Munich-MSO", ["Munich"]],
+    ["Ontario-Toronto", ["Toronto"]],
+    ["US-NY-New York", ["New York"]],
+    ["US-VA-McLean", ["McLean"]],
+    ["FL-Jacksonville", ["Jacksonville"]],
+    ["UT-Cottonwood Heights", ["Cottonwood Heights"]],
+    ["SF-San Francisco. TX-Frisco", ["San Francisco", "Frisco"]],
+    ["NJ Metro", ["New Jersey"]],
+    ["VA Metro", ["Virginia"]],
+    ["PA Metro", ["Pennsylvania"]],
+    ["WV Metro", ["West Virginia"]],
+    ["East Coast", ["United States"]],
+    ["US East Coast", ["United States"]],
+    ["Berlin, Sweden", ["Berlin"]],
+    ["San Francsico", ["San Francisco"]],
+    ["Toro", []],
+    ["Premium", []],
+    ["National", []],
+    ["REM", []],
+    ["NYC-Privy", ["New York"]],
+    ["New York Privy", ["New York"]],
+    ["IL & New York", ["New York"]],
+  ] as const)("normalizes the live label %s to its whole place", (raw, locations) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode: "onsite" });
+  });
+
+  // The live raw strings behind the Stripe facets: the label sits in a comma list or after a dash prefix.
+  it.each([
+    ["US - National", [], "onsite"],
+    ["US - Premium", [], "onsite"],
+    ["US-REM, CHI, ATL", ["Chicago", "Atlanta"], "onsite"],
+    ["US - East Coast, New York, US - Remote", ["United States", "New York", "US"], "remote"],
+    ["Chicago, Atlanta, US-Remote, Toro", ["Chicago", "Atlanta", "US"], "remote"],
+    ["Dublin, London, Paris, Berlin, Sweden (Remote)", ["Dublin", "London", "Paris", "Berlin"], "remote"],
+    ["San Francisco, CA; Chicago, IL & New York, NY", ["San Francisco", "Chicago", "New York"], "onsite"],
+    ["New York Privy HQ", ["New York"], "onsite"],
+    // Okta and SoFi live raw strings: a work-mode word leaves extra spaces, and dash-coded labels sit in a comma list.
+    ["US Remote East Coast", ["United States"], "remote"],
+    [
+      "NY-New York, SF-San Francisco. TX-Frisco, FL-Jacksonville, DE-Greenville, UT-Cottonwood Heights, NC-Charlotte",
+      ["New York", "San Francisco", "Frisco", "Jacksonville", "DE-Greenville", "Cottonwood Heights", "NC-Charlotte"],
+      "onsite",
+    ],
+  ] as const)("normalizes the live raw shape %s to its whole places", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
+  });
+
+  it("leaves no office, building, metro, placeholder or typo label on the live strings", () => {
+    const live = [
+      "Berlin-Trion Building", "Berlin-Das Center", "Bangalore-MSO", "Munich-MSO", "Tel Aviv-MSO",
+      "Mumbai-MSO", "PL-Warsaw-Lixa C", "SE-Stockholm-MSO", "CN-Beijing-MSO", "NZ-Auckland-MSO",
+      "FutureSite-DE-Berlin", "Fins Only-AU-Sydney", "Fins Only-DE-Munich-MSO", "Ontario-Toronto",
+      "US-NY-New York", "US-VA-McLean", "FL-Jacksonville", "UT-Cottonwood Heights",
+      "SF-San Francisco. TX-Frisco", "NJ Metro", "VA Metro", "PA Metro", "WV Metro", "East Coast",
+      "US East Coast", "Berlin, Sweden", "San Francsico", "Toro", "Premium", "National", "REM",
+      "NYC-Privy", "New York Privy", "IL & New York",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/\b(?:Metro|Privy|MSO|Building|Center|FutureSite|Fins Only|Lixa C)\b/i);
+        expect(label, raw).not.toMatch(/^(?:Toro|Premium|National|REM|East Coast|US East Coast)$/i);
+        expect(label, raw).not.toBe("San Francsico");
+        expect(label, raw).not.toBe("Berlin, Sweden");
+        expect(label, raw).not.toMatch(/^[A-Za-z]{2,3}-/);
+      }
     }
   });
 });

@@ -960,6 +960,9 @@ export function createAtsEmployerSubmitService(deps: AtsSubmitServiceDeps = {}) 
     }
 
     const previousState = submission.state;
+    // claimSubmission clears errorCode on the sending row; the pre-claim code tells the dispatcher
+    // whether a 429 arrived before any provider write (safe to create afresh) or after one (reconcile).
+    const previousErrorCode = submission.errorCode as AtsEmployerSubmitErrorCode | null;
     const owner = leaseOwner();
     let claimed: AtsEmployerSubmissionRecord;
     try {
@@ -970,7 +973,7 @@ export function createAtsEmployerSubmitService(deps: AtsSubmitServiceDeps = {}) 
     try {
       if (connection.provider === "greenhouse") {
         return await dispatchGreenhouse(s, facts, connection, claimed, owner, credential,
-          atsJob as { provider: "greenhouse"; jobId: number }, payload, referrerEmail, previousState);
+          atsJob as { provider: "greenhouse"; jobId: number }, payload, referrerEmail, previousState, previousErrorCode);
       }
       return await dispatchAshby(s, facts, connection, claimed, owner, credential,
         atsJob as { provider: "ashby"; jobId: string }, payload, candidateFields, referrerEmail, previousState);
@@ -985,6 +988,7 @@ export function createAtsEmployerSubmitService(deps: AtsSubmitServiceDeps = {}) 
     claimed: AtsEmployerSubmissionRecord, owner: string, credential: string,
     atsJob: { provider: "greenhouse"; jobId: number }, payload: AtsCandidatePayload,
     referrerEmail: string, previousState: AtsEmployerSubmissionRecord["state"],
+    previousErrorCode: AtsEmployerSubmitErrorCode | null,
   ): Promise<AtsSubmissionReceiptView> {
     const companyId = facts.companyId as number;
     const finishFailure = async (failure: AtsProviderFailure, stage: "pre" | "write" = "write") =>
@@ -996,7 +1000,7 @@ export function createAtsEmployerSubmitService(deps: AtsSubmitServiceDeps = {}) 
 
     // A prior ambiguous attempt is read back before any second create; same candidate, never a duplicate.
     // A 429 before any write carries no candidate id and is safe to attempt the create afresh.
-    if (previousState === "reconcile_pending" && !(claimed.atsCandidateId === null && claimed.errorCode === "rate_limited")) {
+    if (previousState === "reconcile_pending" && !(claimed.atsCandidateId === null && previousErrorCode === "rate_limited")) {
       if (!claimed.atsCandidateId) return finishFailure({ ok: false, code: "provider_unavailable", retryable: true });
       const candidateId = Number(claimed.atsCandidateId);
       if (!Number.isSafeInteger(candidateId) || candidateId <= 0) return finishFailure({ ok: false, code: "provider_unavailable", retryable: true });

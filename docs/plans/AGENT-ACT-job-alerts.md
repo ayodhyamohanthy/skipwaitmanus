@@ -202,4 +202,5 @@ store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-job-alerts: registered — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 3c65 — 2026-12-19 — CEO review; row registered from live evidence; build, tests and live readback pending.
+- AGENT-ACT-job-alerts: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-19 — branch agent/queue/agent-act-job-alerts.
+- Evidence: red-first `server/seekerAgentAlerts.test.ts` failed before the routes existed (404 on every agent alert call); `server/seekerAgentRoutes.ts` now mounts `GET/POST /api/agent/v1/job-alerts` and `PATCH/DELETE /api/agent/v1/job-alerts/:alertId` behind the agent switch, `agentGuard`, the alerts switch (`ALERTS_DIGEST_ENABLED` default) and a 60/min route limiter, calling the same `getSeekerJobAlertsStore()` the person's routes use (wired in `server/seekerAgentDeps.ts`), mapping `SeekerJobAlertsStoreError` to its own status/message, requiring the `draft` scope for writes (`AGENT_ERROR.alertsScope`), and recording one audit event per call with only the alert id and replayed/paused. `client/public/llms.txt` lists the routes and the truthful acting sentence; `scripts/llmsTxt.test.ts` pins them. Focused agent/alert/llms suites 8 files / 193 tests pass; `pnpm check` clean; full gate, required CI and live readback follow.

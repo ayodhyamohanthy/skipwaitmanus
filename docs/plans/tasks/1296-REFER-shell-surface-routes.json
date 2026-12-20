@@ -1,0 +1,24 @@
+{
+  "id": "REFER-shell-surface-routes",
+  "title": "The shell's referrer-surface check misses /drives/new and /verified-history: their signed-out Sign in opens the seeker sign-in and a verified referrer sees the seeker allowance pill and claim offer (D-030, D-055, D-222)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-shell-surface-routes.md",
+  "tier": 2,
+  "lane": "refer-shell-surface-routes",
+  "branch": "agent/queue/refer-shell-surface-routes",
+  "status": "todo",
+  "syncedTo": "D-947",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/lib/referrerSignIn.ts",
+    "client/src/lib/referrerSignIn.test.ts",
+    "client/src/components/AppShell.tsx",
+    "client/src/components/goal/GoalAppShell.tsx",
+    "client/src/components/appShell.test.tsx",
+    "docs/plans/REFER-shell-surface-routes.md",
+    "docs/plans/tasks/1296-REFER-shell-surface-routes.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-947 CEO review (D-515 stand-in, referrer journey shell; D-030, D-055, D-222, D-467, D-721, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 0b9d70002): client/src/components/AppShell.tsx:24-26 defines REFERRER_SURFACE = /^\\/(queue|referrer(\\/|-|$)|verify|post-opportunity)/ and :49 uses it for the signed-out Sign in link (:67), referralCountLinked={!onReferrerSurface} (:88, hiding the seeker allowance pill and its /plans link, D-222) and useShellClaimOfferSlots({ onReferrerSurface }) (:50-55, suppressing the seeker early-bird claim offer and its seeker reads, D-055; GoalClaimOfferButton.tsx:248-274, shared/earlyBirdOffer.ts:9), but /drives/new (client/src/App.tsx:316-318, GoalCreateDrive.tsx:218-228 sends its own signed-out gate to referrerSignInHref(\"/drives/new\")) and /verified-history (App.tsx:295-297, GoalVerifiedHistory.tsx:122-128 sends its own signed-out gate to referrerSignInHref(\"/verified-history\"), linked from GoalReferrerHome.tsx:328-331) are wrapped in AppShell and not matched, so their shell Sign in goes to /sign-in (the seeker sign-in) and a signed-in verified referrer sees the seeker allowance pill linked to /plans and may see the early-bird claim offer; GoalAppShell.tsx:28 carries a second regex that also misses them. /drive/:driveSlug is a public drive page for seekers too and /invite has a seeker request mode, so both stay shared surfaces; /email-review/:linkToken renders its own GoalFrame, not AppShell. Fix per packet docs/plans/REFER-shell-surface-routes.md: export isReferrerSurfacePath(path) from client/src/lib/referrerSignIn.ts matching /queue, /referrer, /referrer-*, /referrer/*, /verify, /post-opportunity, /drives/new and /verified-history; replace the local regex in AppShell.tsx and the inline regex in GoalAppShell.tsx with it; red-first tests in a new client/src/lib/referrerSignIn.test.ts and in client/src/components/appShell.test.tsx (add /drives/new and /verified-history to the signed-out Sign in href, hidden allowance pill and D-467 referrer-route lists, keeping the seeker /requests assertions). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-shell-surface-routes.md."
+}

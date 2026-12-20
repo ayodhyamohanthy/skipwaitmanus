@@ -16,6 +16,7 @@ import { SavePasswordSheet } from "@/components/goal/SavePasswordSheet";
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { canOfferPasswordSave, markFirstSignInDone } from "./passwordOfferPolicy";
 import { postSignInDestination } from "./signInCompletionNavigation";
+import { trackSignupComplete } from "@/lib/journeyEvents";
 
 export const SEND_PATH = "/api/auth/workos/email-code/send";
 const OFFLINE_REASON = "You are offline. Reconnect to sign in.";
@@ -82,6 +83,7 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
     try {
       const result = await postJson(EMAIL_LINK_VERIFY_PATH.s, { email: cleanEmail, code });
       if (result.ok && result.body.signedIn) {
+        trackSignupComplete("code");
         rememberSignInEmail("seeker", email);
         const normalized = cleanEmail;
         if (passwordEveryoneEnabled) {
@@ -128,7 +130,7 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
   return (
     <form data-testid="seeker-sign-in" className={compact ? "grid gap-3" : "mt-4 grid gap-3"} onSubmit={send} noValidate>
       <PasskeyAutofill enabled={passkeysEnabled} returnTo={returnTo} />
-      <GoalField label="Email address" htmlFor={emailFieldId} help={compact ? undefined : "We'll email you a sign-in link and a code. New here? This creates your free account."}>
+      <GoalField label="Email address" htmlFor={emailFieldId} help={compact ? "New here? This creates your free account." : "We'll email you a sign-in link and a code. New here? This creates your free account."}>
         <GoalTextInput id={emailFieldId} name="email" type="email" placeholder="you@example.com" autoComplete={passkeysEnabled ? "username webauthn" : "email"} autoCapitalize="none" spellCheck={false} required
           value={email} onChange={event => { setEmail(event.target.value); setError(""); setWorkEmail(false); }} />
       </GoalField>

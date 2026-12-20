@@ -43,9 +43,10 @@ import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
 import type { ExploreAskControls } from "./explore/ExploreAskDrawer";
-import { DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
+import { companyMatches, DIRECTORY_CHUNK_SIZE, directorySummary, filterCompanies, FILTER_FUNCTIONS, visibleDirectoryChunk } from "./explore/findModel";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
-import { useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
+import { orderCompanyOptions } from "./explore/companyOptionOrder";
+import { searchNoMatchLine, useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
 import { useReachTelemetry } from "./explore/reachTelemetry";
 import { SearchCorrection } from "./explore/SearchCorrection";
@@ -68,6 +69,17 @@ export function exploreSearchHref(currentHref: string, query: string, location?:
     if (place) url.searchParams.set("location", place); else url.searchParams.delete("location");
   }
   return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/** D-720: change only the named parameters on /explore (company add/remove keeps q, location and page). */
+export function exploreHrefWithParams(currentSearch: string, changes: Readonly<Record<string, string | null>>): string {
+  const params = new URLSearchParams(currentSearch);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === null) params.delete(key);
+    else params.set(key, value);
+  }
+  const search = params.toString();
+  return search ? `/explore?${search}` : "/explore";
 }
 
 // The goal line is the seeker's goal in their words; the directory IS the
@@ -101,10 +113,6 @@ export default function Explore() {
   // PERF-explore-lcp: the composer lives in the lazy Ask drawer; this ref carries the page's own calls to it.
   const askControls = useRef<ExploreAskControls | null>(null);
   const [askPendingUrl, setAskPendingUrl] = useState<string | null>(null);
-  const shown = useMemo(() => filterCompanies(companies ?? [], { query, fn }), [companies, query, fn]);
-  const summary = directorySummary(shown);
-  const visibleCompanies = visibleDirectoryChunk(shown, visibleCount);
-  const hasMoreCompanies = visibleCount < shown.length;
   // D-394: the one box answers a company name, a company website, a job link
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
@@ -135,29 +143,56 @@ export default function Explore() {
   }, [location, preferredLocation]);
   // The box owns the exact words and the place; keep /explore?q= and ?location= in step with them so a
   // reload or shared link reopens the same title-plus-city search without rewriting it (#2908, D-602).
-  const syncUrl = (nextQuery: string, nextLocation: string) => {
+  const syncUrl = (nextQuery: string, nextLocation: string, dropPage = false) => {
     if (typeof window === "undefined" || window.location.pathname !== "/explore") return;
+    let href = exploreSearchHref(window.location.href, nextQuery, nextLocation);
+    if (dropPage) {
+      const url = new URL(href, window.location.origin);
+      url.searchParams.delete("page");
+      href = `${url.pathname}${url.search}${url.hash}`;
+    }
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    const href = exploreSearchHref(window.location.href, nextQuery, nextLocation);
     if (href !== current) window.history.replaceState(window.history.state, "", href);
   };
   const updateQuery = (next: string) => {
     setQuery(next);
     setVisibleCount(DIRECTORY_CHUNK_SIZE);
-    syncUrl(next, location);
+    syncUrl(next, location, true);
+  };
+  // D-720: a seeker-chosen location resets the search pager to page 1 and drops page from the address.
+  const updateLocation = (next: string) => {
+    setLocation(next);
+    syncUrl(query, next, true);
   };
   useEffect(() => { syncUrl(query, location); }, [query, location]);
   // SEARCH-company-typos (D-498): the query the seeker chose to search exactly ("Search instead for …").
   const [exactFor, setExactFor] = useState<string | null>(null);
-  const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor });
+  const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor }, locationSource === "network");
   // SEARCH-worldwide-company-jobs (D-423): the worldwide company the seeker picked; its jobs replace the search results.
   const [pickedDiscovered, setPickedDiscovered] = useState<DiscoveredCompany | null>(null);
   const discoveredJobs = typeahead && DISCOVERED_JOBS_ENABLED;
+  // D-768: a pasted company website resolves one directory company; show its row like a typed company name.
+  const websiteCompany = companySearch.status === "ready" && companySearch.kind === "company-website" && companySearch.suggestions.length === 1
+    ? companySearch.suggestions[0]! : null;
+  const shown = useMemo(() => {
+    const filtered = filterCompanies(companies ?? [], { query, fn });
+    if (filtered.length > 0 || !websiteCompany) return filtered;
+    const row = (companies ?? []).find(item => item.slug === websiteCompany.slug);
+    return row && companyMatches(row, { query: "", fn }) ? [row] : [];
+  }, [companies, query, fn, websiteCompany]);
+  const summary = directorySummary(shown);
+  const visibleCompanies = visibleDirectoryChunk(shown, visibleCount);
+  const hasMoreCompanies = visibleCount < shown.length;
   // The server suggests by company name; the directory filter also matches function and industry.
   // "Unlisted" needs both: an answered search with no company and no directory row for the query.
   // Whether the company exists is a question about the query alone: the active
   // function chip only narrows what the directory shows, so it never makes a company unlisted.
-  const queryMatches = useMemo(() => filterCompanies(companies ?? [], { query, fn: null }), [companies, query]);
+  const queryMatches = useMemo(() => {
+    const filtered = filterCompanies(companies ?? [], { query, fn: null });
+    if (filtered.length > 0 || !websiteCompany) return filtered;
+    const row = (companies ?? []).find(item => item.slug === websiteCompany.slug);
+    return row ? [row] : [];
+  }, [companies, query, websiteCompany]);
   const queryMatched = queryMatches.length > 0;
   const noMatch = typeahead && Boolean(companies) && companySearch.status === "ready" && companySearch.noMatch && !queryMatched;
   // No empty-directory claim while the search is in flight, failed, or suggested a company the filter misses.
@@ -183,7 +218,7 @@ export default function Explore() {
     }
     setSelectedSlug(slug);
     setDrawerOpen(true);
-    navigate(`/explore?company=${encodeURIComponent(slug)}`, { replace: true });
+    navigate(exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: slug }), { replace: true });
   };
   // Radix keeps the closing content mounted for its 200 ms exit (D-077(1)); the
   // company clears after it, while the route changes at once so the URL stays honest.
@@ -200,13 +235,13 @@ export default function Explore() {
   };
   const closeDrawer = (open: boolean) => {
     if (open || !selectedSlug) return;
-    dismissDrawer(() => navigate("/explore", { replace: true }));
+    dismissDrawer(() => navigate(exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: null }), { replace: true }));
   };
 
   const another = () => {
     dismissDrawer(() => {
       askControls.current?.resetForm({ clearResume: true });
-      navigate("/explore", { replace: true });
+      navigate(exploreHrefWithParams(typeof window !== "undefined" ? window.location.search : "", { company: null }), { replace: true });
     });
   };
 
@@ -267,12 +302,17 @@ export default function Explore() {
   const listRef = useRef<HTMLUListElement | null>(null);
   // SEARCH-dual-bar-chips (D-477): a Try: preset fills the words and the place it names, nothing else:
   // a company preset leaves the place as the seeker set it (an empty place is never cleared).
+  // SEARCH-try-chips (D-758): `Remote roles` opens the real remote-work search instead of q=roles in Remote.
   const applyTry = (chip: (typeof SEARCH_TRY_CHIPS)[number]) => {
+    if (chip.href.startsWith("/jobs")) {
+      navigate(chip.href);
+      return;
+    }
     updateQuery(chip.query);
     setExactFor(null);
     setPickedDiscovered(null);
     if (chip.location) {
-      setLocation(chip.location);
+      updateLocation(chip.location);
       savePreferredLocation(chip.location);
     }
   };
@@ -374,7 +414,7 @@ export default function Explore() {
                 <div className="flex min-w-0 items-center gap-1 pl-3 pr-2 @3xl:w-[300px] @3xl:shrink-0 @3xl:pl-0 @3xl:pr-1">
                   <MapPin aria-hidden="true" className="size-5 shrink-0 text-g-ink-3" strokeWidth={1.75} />
                   <div className="min-w-0 flex-1">
-                    <LocationPicker id={`${locationHelpId}-place`} label="Your location" placeholder="City, country or Remote" describedBy={locationHelpId} value={location} onChange={next => { setLocation(next); if (!next) savePreferredLocation(""); }} embedded />
+                    <LocationPicker id={`${locationHelpId}-place`} label="Your location" placeholder="City, country or Remote" describedBy={locationHelpId} value={location} onChange={next => { updateLocation(next); if (!next) savePreferredLocation(""); }} embedded />
                   </div>
                 </div>
               </>
@@ -416,7 +456,7 @@ export default function Explore() {
               </p>
               {/* D-468/D-514: the browser asks for permission only after this tap; the place found is saved, the position never. */}
               <NearMeButton
-                onPlace={label => { setLocation(label); savePreferredLocation(label, "device"); trackClarityEvent("journey_location_near_me"); }}
+                onPlace={label => { updateLocation(label); savePreferredLocation(label, "device"); trackClarityEvent("journey_location_near_me"); }}
                 onFallback={() => document.getElementById(`${locationHelpId}-place`)?.focus()}
               />
             </>
@@ -510,10 +550,8 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
   const { suggestions, discovered, query } = search;
   // Only Explore knows whether the directory also has no row for the query.
   const noMatch = unlisted;
-  const options: ({ kind: "directory"; item: (typeof suggestions)[number] } | { kind: "discovered"; item: DiscoveredCompany })[] = [
-    ...suggestions.map(item => ({ kind: "directory" as const, item })),
-    ...discovered.map(item => ({ kind: "discovered" as const, item })),
-  ];
+  // SEARCH-top-employer-first (D-797): merge directory suggestions and discovered companies by match quality.
+  const options = orderCompanyOptions(query, suggestions, discovered);
   const open = !dismissed && !confirm && options.length > 0;
 
   useEffect(() => { setActive(-1); }, [query, suggestions, discovered]);
@@ -627,6 +665,9 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
 function CompanySearchStatus({ search, unlisted, onSearchInstead }: { search: UniversalSearchState; unlisted: boolean; onSearchInstead(query: string): void }) {
   const { status, query } = search;
   const noMatch = unlisted;
+  // SEARCH-board-job-link (D-763): a pasted job link carries itself to /ask?jobUrl=; it never asks the
+  // seeker to paste the link they just pasted.
+  const noMatchLine = searchNoMatchLine(query, search.kind);
   return (
     <>
       {status === "ready" ? <SearchCorrection query={query} correctedQuery={search.correctedQuery ?? null} didYouMean={search.didYouMean ?? []} onSearchInstead={() => onSearchInstead(query)} /> : null}
@@ -650,7 +691,8 @@ function CompanySearchStatus({ search, unlisted, onSearchInstead }: { search: Un
       ) : null}
       {noMatch ? (
         <div data-testid="company-search-no-match" role="status" className="mt-3 grid gap-1">
-          <Link href="/ask" className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Paste a ${query} job link to request a referral`}</Link>
+          <Link href={noMatchLine.href} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{noMatchLine.label}</Link>
+          {noMatchLine.note ? <p className="text-g-meta text-g-ink-3">{noMatchLine.note}</p> : null}
           <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>
         </div>
       ) : null}

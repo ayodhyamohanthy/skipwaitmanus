@@ -147,6 +147,8 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(await screen.findByText("Requests created")).toBeTruthy();
     expect(screen.getByText("128")).toBeTruthy();
     expect(screen.getByText("17")).toBeTruthy();
+    expect(screen.getByText("Pending requests at companies with no available verified employee yet.")).toBeTruthy();
+    expect(screen.queryByText("Pending requests with no employee claim.")).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Plan and credit-pack payments" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Company coverage gaps" })).toBeTruthy();
@@ -156,6 +158,125 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getAllByText("acme.example").length).toBe(3);
     expect(screen.getByText("wipro.example")).toBeTruthy();
     expect(screen.getAllByText("₹2290")).toHaveLength(2);
+  });
+
+  it("counts the D-037 supply bar across all verified companies and discloses the top-12 slice (D-729)", async () => {
+    // 12 waiting companies in the table, none with 3 available referrers; the summary counts
+    // all 15 verified companies, 3 of which meet the 3-available bar outside the slice.
+    const truncated = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 3 },
+      coverage: Array.from({ length: 12 }, (_, index) => ({
+        companyDomain: `waiting${String(index + 1).padStart(2, "0")}.example`,
+        verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 1,
+      })),
+    };
+    stub({ health: reply({ health: HEALTH, baseline: truncated }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Companies at or above 3 available referrers: 3\./)).toBeTruthy();
+    expect(screen.getByText(/top 12 of 15 verified companies/)).toBeTruthy();
+  });
+
+  it("shows the D-064 1+ and 2+ available counts beside the 3+ supply bar when the API provides them (D-805)", async () => {
+    const withCounts = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 18, shownCompanies: 12, atOrAboveOneAvailable: 18, atOrAboveTwoAvailable: 3, atOrAboveThreeAvailable: 1 },
+      coverage: Array.from({ length: 12 }, (_, index) => ({
+        companyDomain: `waiting${String(index + 1).padStart(2, "0")}.example`,
+        verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 1,
+      })),
+    };
+    stub({ health: reply({ health: HEALTH, baseline: withCounts }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Companies at or above 3 available referrers: 1\./)).toBeTruthy();
+    expect(screen.getByText(/Companies with 1 or more: 18 · 2 or more: 3\./)).toBeTruthy();
+    expect(screen.getByText(/top 12 of 18 verified companies/)).toBeTruthy();
+  });
+
+  it("renders the 3+ line only when an older answer has no 1+ or 2+ counts (D-805)", async () => {
+    const older = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 3 },
+    };
+    stub({ health: reply({ health: HEALTH, baseline: older }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Companies at or above 3 available referrers: 3\./)).toBeTruthy();
+    expect(screen.queryByText(/Companies with 1 or more/)).toBeNull();
+  });
+
+  it("falls back to the shown coverage rows when an older answer has no coverageSummary, with no slice note", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Companies at or above 3 available referrers: 1\./)).toBeTruthy();
+    expect(screen.queryByText(/top 12 of/)).toBeNull();
+  });
+
+  it("shows no slice note when every verified company fits in the coverage table", async () => {
+    stub({ health: reply({ health: HEALTH, baseline: { ...BASELINE, coverageSummary: { totalCompanies: 1, shownCompanies: 1, atOrAboveThreeAvailable: 1 } } }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Companies at or above 3 available referrers: 1\./)).toBeTruthy();
+    expect(screen.queryByText(/top 12 of/)).toBeNull();
+  });
+
+  it("discloses the top-12 slice of companies with waiting demand (D-799)", async () => {
+    const truncated = {
+      ...BASELINE,
+      demandSummary: { totalCompanies: 15, shownCompanies: 12 },
+      demand: Array.from({ length: 12 }, (_, index) => ({
+        companyDomain: `demand${String(index + 1).padStart(2, "0")}.example`,
+        waitingAsks: 1, oldestWaitingDays: 1, verifiedReferrers: 0,
+      })),
+    };
+    stub({ health: reply({ health: HEALTH, baseline: truncated }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Showing the top 12 of 15 companies with waiting demand\./)).toBeTruthy();
+  });
+
+  it("shows no demand slice note when every waiting-demand company fits", async () => {
+    stub({ health: reply({ health: HEALTH, baseline: { ...BASELINE, demandSummary: { totalCompanies: 1, shownCompanies: 1 } } }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText("Requests created")).toBeTruthy();
+    expect(screen.queryByText(/companies with waiting demand/)).toBeNull();
+  });
+
+  it("shows no demand slice note when an older answer has no demandSummary", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText("Requests created")).toBeTruthy();
+    expect(screen.queryByText(/companies with waiting demand/)).toBeNull();
+  });
+
+  it("explains under the coverage and demand tables that a listed company's email domains count as one company (D-828)", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    const notes = await screen.findAllByText(/A listed company.s email domains count as one company\./);
+    expect(notes).toHaveLength(2);
+    expect(notes.every(note => note.className.includes("text-g-meta") && note.className.includes("text-g-ink-2"))).toBe(true);
+  });
+
+  it("discloses the top-12 slice of uncovered companies (D-820)", async () => {
+    const truncated = {
+      ...HEALTH,
+      coverageGapsSummary: { totalCompanies: 15, shownCompanies: 12 },
+      coverageGaps: Array.from({ length: 12 }, (_, index) => ({ companyDomain: `gap${String(index + 1).padStart(2, "0")}.example`, waitingRequests: 1, verifiedCoverage: 0 })),
+    };
+    stub({ health: reply({ health: truncated, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Showing the top 12 of 15 uncovered companies by waiting requests\./)).toBeTruthy();
+  });
+
+  it("shows no coverage-gaps slice note when every uncovered company fits", async () => {
+    stub({ health: reply({ health: { ...HEALTH, coverageGapsSummary: { totalCompanies: 2, shownCompanies: 2 } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText("Requests created")).toBeTruthy();
+    expect(screen.queryByText(/uncovered companies by waiting requests/)).toBeNull();
+  });
+
+  it("shows no coverage-gaps slice note when an older answer has no coverageGapsSummary", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText("Requests created")).toBeTruthy();
+    expect(screen.queryByText(/uncovered companies by waiting requests/)).toBeNull();
   });
 
   it("shows the live banded plan and extra-referral revenue beside legacy credit-pack payments", async () => {
@@ -559,5 +680,51 @@ describe("goal /admin/flow-health first answers after delivery (D-438, switch of
     const section = await screen.findByRole("region", { name: TITLE });
     expect(await within(section).findByText("No first answer in the last 90 days yet.")).toBeTruthy();
     expect(within(section).queryByRole("status")).toBeNull();
+  });
+});
+
+describe("activation funnel visit counts (D-937)", () => {
+  const MEASURED_VISIT = {
+    ...ACTIVATION,
+    steps: ACTIVATION.steps.map(step => step.key === "visit" ? { ...step, label: "Valid job-link previews", measured: true, count: 7, conversionPct: null } : step),
+    visitCounts: {
+      total: 7,
+      bySource: [{ source: "direct", count: 2 }, { source: "search", count: 5 }],
+      byDevice: [{ device: "desktop", count: 2 }, { device: "mobile", count: 5 }],
+    },
+  };
+
+  it("shows the visit total, the source/device breakdown and the honest limits", async () => {
+    stub({ health: reply({ health: { ...HEALTH, activationFunnel: MEASURED_VISIT }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
+    const section = within(heading.closest("section") as HTMLElement);
+    expect(section.getByText(/Visit counts valid job-link previews; drafted is not measured server-side/)).toBeTruthy();
+    const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
+    expect(funnelTable.getByText("Valid job-link previews")).toBeTruthy();
+    expect(funnelTable.getByText("7")).toBeTruthy();
+    expect(funnelTable.getAllByText("Not measured")).toHaveLength(1);
+    expect(funnelTable.getAllByText("Not measured server-side")).toHaveLength(1);
+    expect(section.getByText("Total 7 valid preview calls in the last 30 days.")).toBeTruthy();
+    const bySource = within(section.getByRole("region", { name: "Valid job-link previews by source" }));
+    expect(bySource.getByText("Direct (no referrer)")).toBeTruthy();
+    expect(bySource.getByText("Search")).toBeTruthy();
+    expect(bySource.getByText("5")).toBeTruthy();
+    const byDevice = within(section.getByRole("region", { name: "Valid job-link previews by device" }));
+    expect(byDevice.getByText("Mobile")).toBeTruthy();
+    expect(byDevice.getByText("Desktop")).toBeTruthy();
+    expect(section.getByText(/Counts valid job-link preview calls that reach the server, not people or page views/)).toBeTruthy();
+    expect(section.getByText(/direct never means typed the URL/)).toBeTruthy();
+    expect(section.getByText(/obvious crawlers are dropped/)).toBeTruthy();
+  });
+
+  it("keeps the not-measured visit label when an older API answer has no visitCounts", async () => {
+    stub({ health: reply({ health: { ...HEALTH, activationFunnel: ACTIVATION }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
+    const section = within(heading.closest("section") as HTMLElement);
+    const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
+    expect(funnelTable.getAllByText("Not measured")).toHaveLength(2);
+    expect(section.queryByRole("region", { name: "Valid job-link previews by source" })).toBeNull();
   });
 });

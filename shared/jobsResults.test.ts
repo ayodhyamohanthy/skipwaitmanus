@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { JOB_CATALOG_MAX_LOCATIONS } from "./jobCatalog";
 import { JOB_FUNCTIONS } from "./jobFunctions";
 import { JOB_LEVEL_LABELS } from "./jobLevel";
 import {
@@ -25,6 +26,19 @@ import {
   jobsResultsPageOffset,
   jobsResultsPagination,
   readJobsResultsUrl,
+  JOB_SEARCH_QUERY_WORDS,
+  isBareRemotePhrase,
+  isRemoteJobsQuery,
+  leadingPlaceCandidate,
+  inPlaceRemoteQuery,
+  placeFirstRemoteQuery,
+  placeFirstWorkModeQuery,
+  placeOnlyJobQuery,
+  splitLeadingRemote,
+  splitLeadingRemoteQuery,
+  splitEmploymentTypeQuery,
+  splitCareerStageQuery,
+  stripJobSearchWord,
 } from "./jobsResults";
 
 const job = {
@@ -159,6 +173,12 @@ describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
     expect(jobsResultsQuerySchema.safeParse(input).success).toBe(false);
   });
 
+  it("D-761: keeps the 20-location contract cap shared with the catalog clamp", () => {
+    const places = Array.from({ length: JOB_CATALOG_MAX_LOCATIONS }, (_, index) => `City ${index}`);
+    expect(jobsResultsJobSchema.parse({ ...job, locations: places }).locations).toEqual(places);
+    expect(jobsResultsJobSchema.safeParse({ ...job, locations: [...places, "One more"] }).success).toBe(false);
+  });
+
   it("serves catalog data, deduplicates locations and preserves honest nullable fields", () => {
     const parsed = jobsResultsJobSchema.parse({ ...job, locations: ["London", "London", "Bengaluru"],
       publishedAt: null, department: null, jobFunction: null, referrerPresence: "present", snippet: "" });
@@ -239,6 +259,32 @@ describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
       .toEqual([]);
   });
 
+  it("D-755/D-452 (8): carries an optional list-level updatedAt and refuses a malformed one", () => {
+    const timed = { ...page, updatedAt: "2026-12-19T14:40:00.000Z" };
+    expect(jobsResultsResponseSchema.parse(timed)).toEqual(timed);
+    expect(jobsResultsResponseSchema.parse(page).updatedAt).toBeUndefined();
+    for (const updatedAt of ["yesterday", "2026-12-19", 1766155200000, null, ""]) {
+      expect(jobsResultsResponseSchema.safeParse({ ...page, updatedAt }).success).toBe(false);
+    }
+  });
+
+  it("D-773: carries an optional correctedQuery and accepts exact=1 in the query", () => {
+    const corrected = { ...page, correctedQuery: "Stripe" };
+    expect(jobsResultsResponseSchema.parse(corrected)).toEqual(corrected);
+    // D-835: the corrected words of a mixed company-and-role query, the same one field.
+    const mixed = { ...page, correctedQuery: "Stripe software engineer" };
+    expect(jobsResultsResponseSchema.parse(mixed)).toEqual(mixed);
+    expect(jobsResultsResponseSchema.parse(page).correctedQuery).toBeUndefined();
+    for (const correctedQuery of ["", "  ", "x".repeat(161), 7, null]) {
+      expect(jobsResultsResponseSchema.safeParse({ ...page, correctedQuery }).success).toBe(false);
+    }
+    expect(jobsResultsQuerySchema.parse({ q: "stirpe", exact: "1" }).exact).toBe("1");
+    expect(jobsResultsQuerySchema.parse({ q: "stirpe" }).exact).toBeUndefined();
+    for (const exact of ["0", "true", 1, ""]) {
+      expect(jobsResultsQuerySchema.safeParse({ q: "stirpe", exact }).success).toBe(false);
+    }
+  });
+
   it("allows a full next page, final page and an exhausted offset", () => {
     const jobs = Array.from({ length: 50 }, (_, i) => ({ ...job, id: i + 1 }));
     expect(jobsResultsResponseSchema.parse({ ...page, jobs, total: 51, nextOffset: 50 }).nextOffset).toBe(50);
@@ -310,6 +356,13 @@ describe("numbered jobs pages (JOBS-numbered-pages, D-612)", () => {
       expect(readJobsResultsUrl(malformed).error, malformed).toBeTruthy();
     }
   });
+
+  it("D-773: round-trips exact=1 in the /jobs address", () => {
+    const state = readJobsResultsUrl("?q=stirpe&exact=1");
+    expect(state).toEqual({ filters: { q: "stirpe", exact: "1" }, selectedId: null, page: 1, error: null });
+    expect(buildJobsResultsSearch(state.filters)).toBe("?q=stirpe&exact=1");
+    expect(readJobsResultsUrl("?q=stirpe&exact=0").error).toBeTruthy();
+  });
 });
 
 describe("jobs results posting age (JOBS-newest-first, D-611)", () => {
@@ -331,5 +384,737 @@ describe("jobs results posting age (JOBS-newest-first, D-611)", () => {
 
   it("never shows a future date as a negative age", () => {
     expect(jobsResultsPostingAge("2026-12-20T12:00:00.000Z", now)).toBe("today");
+  });
+});
+
+describe("splitLeadingRemote (SEARCH-remote-prefix-query, D-772)", () => {
+  it.each([
+    ["remote data analyst", { query: "data analyst", location: "remote" }],
+    ["remote software engineer", { query: "software engineer", location: "remote" }],
+    ["remote jobs data analyst", { query: "data analyst", location: "remote" }],
+    ["remote roles data analyst", { query: "data analyst", location: "remote" }],
+    ["Remote data analyst", { query: "data analyst", location: "Remote" }],
+    ["  remote   data analyst ", { query: "data analyst", location: "remote" }],
+  ] as const)("splits %j", (query, expected) => {
+    expect(splitLeadingRemote(query)).toEqual(expected);
+  });
+
+  it.each(["remote", "remote jobs", "remote roles", "data analyst remote", "Remote roles", "data analyst", "  "])("leaves %j unchanged", query => {
+    expect(splitLeadingRemote(query)).toBeNull();
+  });
+
+  it("turns a leading remote into the Remote work mode when no place or work mode was chosen", () => {
+    const query = jobsResultsQuerySchema.parse({ q: "remote data analyst" });
+    const split = splitLeadingRemoteQuery(query);
+    expect(split).toMatchObject({ query: { q: "data analyst", workMode: "remote" }, splitQuery: "data analyst", splitWorkMode: "remote" });
+    expect(split.query.location).toBeUndefined();
+    expect(split.query).not.toHaveProperty("loc");
+    expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it("keeps an explicit work mode or place, and lets remote win over the connection default", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst", workMode: "hybrid" })).splitQuery).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst", location: "India" })).splitQuery).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst", loc: "India" })).splitQuery).toBeUndefined();
+    const defaulted = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst", location: "India", locDefault: "1" }));
+    expect(defaulted.splitQuery).toBe("data analyst");
+    expect(defaulted.query).toMatchObject({ q: "data analyst", workMode: "remote" });
+    expect(defaulted.query.location).toBeUndefined();
+    expect(defaulted.query).not.toHaveProperty("locDefault");
+  });
+});
+
+describe("stripJobSearchWord (SEARCH-role-jobs-query, D-783)", () => {
+  it("holds the reviewed job-search words a seeker adds around a role", () => {
+    for (const word of ["job", "jobs", "role", "roles", "opening", "openings", "position", "positions", "vacancy", "vacancies", "hiring", "career", "careers"]) {
+      expect(JOB_SEARCH_QUERY_WORDS.has(word)).toBe(true);
+    }
+    expect(JOB_SEARCH_QUERY_WORDS.has("engineer")).toBe(false);
+    expect(JOB_SEARCH_QUERY_WORDS.has("remote")).toBe(false);
+  });
+
+  it.each([
+    ["engineer jobs", "engineer"],
+    ["software engineer jobs", "software engineer"],
+    ["data analyst jobs", "data analyst"],
+    ["nurse jobs", "nurse"],
+    ["engineer job", "engineer"],
+    ["engineer roles", "engineer"],
+    ["engineer role", "engineer"],
+    ["engineer positions", "engineer"],
+    ["engineer position", "engineer"],
+    ["engineer openings", "engineer"],
+    ["engineer opening", "engineer"],
+    ["engineer vacancies", "engineer"],
+    ["engineer vacancy", "engineer"],
+    ["engineer hiring", "engineer"],
+    ["engineer careers", "engineer"],
+    ["engineer career", "engineer"],
+    ["  Data   Analyst   Jobs  ", "Data Analyst"],
+  ] as const)("strips the job-search word from %j", (query, kept) => {
+    const stripped = stripJobSearchWord(query);
+    expect(stripped?.query).toBe(kept);
+    expect(stripped?.words.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ["jobs at engineer", "engineer"],
+    ["careers at engineer", "engineer"],
+    ["jobs for engineer", "engineer"],
+  ] as const)("drops the leading pair in %j", (query, kept) => {
+    expect(stripJobSearchWord(query)?.query).toBe(kept);
+  });
+
+  it("keeps the remaining words and names the removed words", () => {
+    expect(stripJobSearchWord("data analyst jobs")).toEqual({ query: "data analyst", words: ["jobs"] });
+    expect(stripJobSearchWord("engineer jobs in india")).toEqual({ query: "engineer in india", words: ["jobs"] });
+    expect(stripJobSearchWord("jobs at stripe")).toEqual({ query: "stripe", words: ["jobs"] });
+  });
+
+  it.each(["jobs", "careers", "roles", "engineer", "  ", "", "   jobs   "])("leaves %j unchanged", query => {
+    expect(stripJobSearchWord(query)).toBeNull();
+  });
+});
+
+describe("SEARCH-remote-jobs-query (D-777): bare remote-job phrases are the Remote work mode", () => {
+  it.each(["remote jobs", "remote roles", "remote openings", "remote careers", "remote hiring", "remote vacancies", "remote positions", "remote work", "Remote roles"])("reads %j as the remote-only query", query => {
+    expect(isRemoteJobsQuery(query)).toEqual({ location: query.trim().split(/\s+/)[0] });
+  });
+
+  it.each(["remote", "remote data analyst", "data analyst remote", "jobs remote", "remote work data analyst", "remote job", "  "])("leaves %j alone", query => {
+    expect(isRemoteJobsQuery(query)).toBeNull();
+  });
+
+  it("turns a bare remote-jobs phrase into the Remote work mode with no title words", () => {
+    for (const q of ["remote jobs", "remote roles", "remote work", "Remote roles"]) {
+      const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+      expect(split.query).toMatchObject({ q: "", workMode: "remote" });
+      expect(split.splitWorkMode).toBe("remote");
+      expect(split.splitQuery).toBeUndefined();
+      expect(split.query.location).toBeUndefined();
+      expect(split.query).not.toHaveProperty("loc");
+      expect(split.query).not.toHaveProperty("locDefault");
+    }
+  });
+
+  it("keeps an explicit work mode or place, and lets remote win over the connection default", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote jobs", workMode: "hybrid" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote jobs", location: "India" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote jobs", loc: "India" })).splitWorkMode).toBeUndefined();
+    const defaulted = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote jobs", location: "India", locDefault: "1" }));
+    expect(defaulted.splitWorkMode).toBe("remote");
+    expect(defaulted.splitQuery).toBeUndefined();
+    expect(defaulted.query).toMatchObject({ q: "", workMode: "remote" });
+    expect(defaulted.query.location).toBeUndefined();
+    expect(defaulted.query).not.toHaveProperty("locDefault");
+  });
+
+  it("keeps remote data analyst (D-772), remote alone and splitLeadingRemote unchanged", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst" }))).toMatchObject({ splitQuery: "data analyst", splitWorkMode: "remote" });
+    expect(splitLeadingRemote("remote jobs")).toBeNull();
+    expect(splitLeadingRemote("remote roles")).toBeNull();
+    expect(splitLeadingRemote("Remote roles")).toBeNull();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote" })).splitWorkMode).toBeUndefined();
+  });
+});
+
+describe("placeOnlyJobQuery (SEARCH-jobs-in-place-query, D-795)", () => {
+  it.each([
+    ["jobs in bengaluru", "bengaluru", { place: "bengaluru", remote: false }],
+    ["jobs bengaluru", "bengaluru", { place: "bengaluru", remote: false }],
+    ["bengaluru jobs", "bengaluru", { place: "bengaluru", remote: false }],
+    ["Bengaluru openings", "Bengaluru", { place: "Bengaluru", remote: false }],
+    ["london vacancies", "london", { place: "london", remote: false }],
+    ["careers in india", "india", { place: "india", remote: false }],
+    ["roles in remote", "remote", { place: "remote", remote: true }],
+    ["hiring in new york", "new york", { place: "new york", remote: false }],
+    ["jobs in usa", "usa", { place: "usa", remote: false }],
+    ["  jobs   in   Bengaluru  ", "Bengaluru", { place: "Bengaluru", remote: false }],
+  ] as const)("reads %j with place %j as a place-only job query", (query, place, expected) => {
+    expect(placeOnlyJobQuery(query, place)).toEqual(expected);
+  });
+
+  it.each([
+    ["jobs in the uk", "uk", { place: "uk", remote: false }],
+    ["jobs in the united states", "united states", { place: "united states", remote: false }],
+    ["careers in the uk", "uk", { place: "uk", remote: false }],
+    ["openings in the uk", "uk", { place: "uk", remote: false }],
+    ["vacancies in the uk", "uk", { place: "uk", remote: false }],
+    ["roles in the uk", "uk", { place: "uk", remote: false }],
+    ["hiring in the uk", "uk", { place: "uk", remote: false }],
+    ["jobs in the netherlands", "the netherlands", { place: "the netherlands", remote: false }],
+    ["jobs in uk", "uk", { place: "uk", remote: false }],
+    ["jobs in united states", "united states", { place: "united states", remote: false }],
+  ] as const)("D-837: reads %j with place %j as a place-only job query", (query, place, expected) => {
+    expect(placeOnlyJobQuery(query, place)).toEqual(expected);
+  });
+
+  it.each([
+    ["jobs", null],
+    ["jobs", ""],
+    ["engineer in bengaluru", "bengaluru"],
+    ["engineer in the uk", "uk"],
+    ["remote in uk", "uk"],
+    ["remote in united states", "united states"],
+    ["remote in india", "india"],
+    ["remote in sales", "sales"],
+    ["stripe careers", null],
+    ["jobs at stripe", "stripe"],
+    ["", "bengaluru"],
+    ["jobs in", "bengaluru"],
+  ] as const)("leaves %j with place %j unchanged", (query, place) => {
+    expect(placeOnlyJobQuery(query, place)).toBeNull();
+  });
+
+  it("finds the leading-place phrase before trailing job-search words", () => {
+    expect(leadingPlaceCandidate("bengaluru jobs")).toBe("bengaluru");
+    expect(leadingPlaceCandidate("new york openings")).toBe("new york");
+    expect(leadingPlaceCandidate("jobs in bengaluru")).toBeNull();
+    expect(leadingPlaceCandidate("jobs")).toBeNull();
+  });
+
+  it("accepts the additive splitPlaceOnly flag in the strict response, with splitLocation or splitWorkMode", () => {
+    const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };
+    expect(jobsResultsResponseSchema.parse({ ...base, splitPlaceOnly: true, splitLocation: "bengaluru" })).toMatchObject({ splitPlaceOnly: true, splitLocation: "bengaluru" });
+    expect(jobsResultsResponseSchema.parse({ ...base, splitPlaceOnly: true, splitWorkMode: "remote" })).toMatchObject({ splitPlaceOnly: true, splitWorkMode: "remote" });
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitPlaceOnly: false }).success).toBe(false);
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitPlaceOnly: true, splitLocation: "bengaluru", splitQuery: "jobs" }).success).toBe(false);
+  });
+});
+
+describe("SEARCH-work-from-home-query (D-796): work-from-home phrases are the Remote work mode", () => {
+  it.each([
+    "work from home",
+    "Work From Home",
+    "wfh",
+    "WFH",
+    "work from anywhere",
+    "work from home jobs",
+    "wfh jobs",
+    "remote work from home",
+    "work from home remote",
+  ])("reads %j as the bare Remote work mode", query => {
+    expect(isRemoteJobsQuery(query)).toEqual({ location: "remote" });
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: query }));
+    expect(split.query).toMatchObject({ q: "", workMode: "remote" });
+    expect(split.splitWorkMode).toBe("remote");
+    expect(split.splitQuery).toBeUndefined();
+    expect(split.query.location).toBeUndefined();
+    expect(split.query).not.toHaveProperty("loc");
+    expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it.each([
+    ["work from home engineer", "engineer"],
+    ["wfh engineer", "engineer"],
+    ["work from home data analyst", "data analyst"],
+    ["work from anywhere designer", "designer"],
+    ["engineer work from home", "engineer"],
+    ["remote work from home engineer", "engineer"],
+    ["work from home jobs engineer", "engineer"],
+  ] as const)("searches the role words of %j with the Remote work mode", (query, words) => {
+    expect(isRemoteJobsQuery(query)).toBeNull();
+    expect(splitLeadingRemote(query)).toEqual({ query: words, location: "remote" });
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: query }));
+    expect(split.query).toMatchObject({ q: words, workMode: "remote" });
+    expect(split.splitQuery).toBe(words);
+    expect(split.splitWorkMode).toBe("remote");
+  });
+
+  it("keeps an explicit work mode or place, and lets the phrase win over the connection default", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "work from home", workMode: "hybrid" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "work from home", location: "India" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "work from home", loc: "India" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "wfh engineer", workMode: "hybrid" })).splitQuery).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "wfh engineer", location: "India" })).splitQuery).toBeUndefined();
+    const defaulted = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "work from home", location: "India", locDefault: "1" }));
+    expect(defaulted.splitWorkMode).toBe("remote");
+    expect(defaulted.splitQuery).toBeUndefined();
+    expect(defaulted.query).toMatchObject({ q: "", workMode: "remote" });
+    expect(defaulted.query.location).toBeUndefined();
+    expect(defaulted.query).not.toHaveProperty("locDefault");
+  });
+
+  it("leaves a query with no remote-work phrase and Remote roles unchanged", () => {
+    expect(isRemoteJobsQuery("data analyst")).toBeNull();
+    expect(isRemoteJobsQuery("software engineer")).toBeNull();
+    expect(isRemoteJobsQuery("remote")).toBeNull();
+    expect(isRemoteJobsQuery("remote data analyst")).toBeNull();
+    expect(isRemoteJobsQuery("Remote roles")).toEqual({ location: "Remote" });
+    expect(isRemoteJobsQuery("remote jobs")).toEqual({ location: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "Remote roles" }))).toMatchObject({ query: { q: "", workMode: "remote" }, splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst" }))).toMatchObject({ splitQuery: "data analyst", splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "data analyst" })).splitWorkMode).toBeUndefined();
+  });
+});
+
+describe("JOBS-remote-in-place (D-798): a leading remote phrase followed by a place is the Remote work mode in that place", () => {
+  it.each([
+    ["remote in india", "india"],
+    ["remote jobs in india", "india"],
+    ["remote in bengaluru", "bengaluru"],
+    ["remote in usa", "usa"],
+    ["remote in london", "london"],
+    ["remote in new york", "new york"],
+    ["Remote in India", "India"],
+  ] as const)("splits %j into the Remote work mode in %j with no title words", (q, place) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+    expect(split.query).toMatchObject({ q: "", workMode: "remote", location: place });
+    expect(split.splitWorkMode).toBe("remote");
+    expect(split.splitLocation).toBe(place);
+    expect(split.splitQuery).toBeUndefined();
+    expect(split.query).not.toHaveProperty("loc");
+    expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it.each([
+    ["remote in the uk", "uk"],
+    ["remote jobs in the uk", "uk"],
+    ["remote in the united states", "united states"],
+    ["remote jobs in the united states", "united states"],
+  ] as const)("D-837: treats \"in the\" as one connector for %j, so the Remote work mode is in %j", (q, place) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+    expect(split.query).toMatchObject({ q: "", workMode: "remote", location: place });
+    expect(split.splitWorkMode).toBe("remote");
+    expect(split.splitLocation).toBe(place);
+    expect(split.splitQuery).toBeUndefined();
+    expect(split.query).not.toHaveProperty("loc");
+    expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it.each([
+    ["remote in uk", "uk"],
+    ["remote in united states", "united states"],
+  ] as const)("D-837: keeps %j unchanged", (q, place) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+    expect(split.splitLocation).toBe(place);
+    expect(split.splitQuery).toBeUndefined();
+  });
+
+  it("keeps remote engineer in india as today's D-772 split so the store's trailing-place split still applies", () => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote engineer in india" }));
+    expect(split.query).toMatchObject({ q: "engineer in india", workMode: "remote" });
+    expect(split.splitQuery).toBe("engineer in india");
+    expect(split.splitWorkMode).toBe("remote");
+    expect(split.splitLocation).toBeUndefined();
+    expect(split.query.location).toBeUndefined();
+  });
+
+  it("keeps an explicit work mode or place, and lets the typed place win over the connection default", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote in india", workMode: "hybrid" })).splitLocation).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote in india", location: "India" })).splitLocation).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote in india", loc: "India" })).splitLocation).toBeUndefined();
+    const defaulted = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote in india", location: "India", locDefault: "1" }));
+    expect(defaulted.query).toMatchObject({ q: "", workMode: "remote", location: "india" });
+    expect(defaulted.splitWorkMode).toBe("remote");
+    expect(defaulted.splitLocation).toBe("india");
+    expect(defaulted.query).not.toHaveProperty("locDefault");
+  });
+
+  it("leaves a query with no place unchanged (D-772, D-777, D-758)", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst" }))).toMatchObject({ splitQuery: "data analyst", splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst" })).splitLocation).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote jobs" }))).toMatchObject({ splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote jobs" })).splitLocation).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote in" }))).toMatchObject({ splitQuery: "in", splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote in" })).splitLocation).toBeUndefined();
+  });
+
+  it("reads a bare remote phrase (remote, remote jobs, remote work) and never a role query", () => {
+    for (const q of ["remote", "remote jobs", "remote roles", "remote work", "Remote roles"]) expect(isBareRemotePhrase(q), q).toBe(true);
+    for (const q of ["remote engineer", "remote data analyst", "remote engineer in india", "data analyst", "  "]) expect(isBareRemotePhrase(q), q).toBe(false);
+  });
+});
+
+describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases are the Hybrid and On-site work modes", () => {
+  it.each([
+    ["hybrid jobs", "hybrid"],
+    ["Hybrid Jobs", "hybrid"],
+    ["hybrid roles", "hybrid"],
+    ["hybrid work", "hybrid"],
+    ["hybrid openings", "hybrid"],
+    ["onsite jobs", "onsite"],
+    ["on-site jobs", "onsite"],
+    ["on site jobs", "onsite"],
+    ["onsite roles", "onsite"],
+    ["work from office", "onsite"],
+    ["work from office jobs", "onsite"],
+    ["in office jobs", "onsite"],
+    ["in-office jobs", "onsite"],
+  ] as const)("reads %j as the bare %s work mode", (q, mode) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+    expect(split.query).toMatchObject({ q: "", workMode: mode });
+    expect(split.splitWorkMode).toBe(mode);
+    expect(split.splitQuery).toBeUndefined();
+    expect(split.query.location).toBeUndefined();
+    expect(split.query).not.toHaveProperty("loc");
+    expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it.each([
+    ["hybrid engineer", "engineer", "hybrid"],
+    ["hybrid data analyst", "data analyst", "hybrid"],
+    ["onsite engineer", "engineer", "onsite"],
+    ["onsite data analyst", "data analyst", "onsite"],
+    ["on-site engineer", "engineer", "onsite"],
+    ["work from office engineer", "engineer", "onsite"],
+    ["in office designer", "designer", "onsite"],
+  ] as const)("searches the role words of %j with the %s work mode", (q, words, mode) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+    expect(split.query).toMatchObject({ q: words, workMode: mode });
+    expect(split.splitQuery).toBe(words);
+    expect(split.splitWorkMode).toBe(mode);
+  });
+
+  it("keeps an explicit work mode or place, and lets the phrase win over the connection default", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid jobs", workMode: "remote" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid jobs", location: "India" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid jobs", loc: "India" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "onsite engineer", workMode: "hybrid" })).splitQuery).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "onsite engineer", location: "India" })).splitQuery).toBeUndefined();
+    const defaulted = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid jobs", location: "India", locDefault: "1" }));
+    expect(defaulted.splitWorkMode).toBe("hybrid");
+    expect(defaulted.query).toMatchObject({ q: "", workMode: "hybrid" });
+    expect(defaulted.query.location).toBeUndefined();
+    expect(defaulted.query).not.toHaveProperty("locDefault");
+  });
+
+  it("reads the D-798 place form for the new work modes", () => {
+    const inIndia = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid jobs in india" }));
+    expect(inIndia.query).toMatchObject({ q: "", workMode: "hybrid", location: "india" });
+    expect(inIndia.splitWorkMode).toBe("hybrid");
+    expect(inIndia.splitLocation).toBe("india");
+    expect(inIndia.splitQuery).toBeUndefined();
+    const onsite = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "onsite jobs in bengaluru" }));
+    expect(onsite.query).toMatchObject({ q: "", workMode: "onsite", location: "bengaluru" });
+    expect(onsite.splitWorkMode).toBe("onsite");
+    expect(onsite.splitLocation).toBe("bengaluru");
+    const notPlace = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid in sales" }));
+    expect(notPlace.query).toMatchObject({ q: "", workMode: "hybrid", location: "sales" });
+    expect(notPlace.splitWorkMode).toBe("hybrid");
+    expect(notPlace.splitLocation).toBe("sales");
+  });
+
+  it("leaves single-word hybrid/onsite, remote phrases and plain queries unchanged", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "hybrid" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "onsite" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "on-site" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "on site" })).splitWorkMode).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote jobs" }))).toMatchObject({ splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "work from home" }))).toMatchObject({ splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst" }))).toMatchObject({ splitQuery: "data analyst", splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "software engineer" })).splitWorkMode).toBeUndefined();
+  });
+
+  it("accepts splitWorkMode hybrid and onsite in the strict response", () => {
+    const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };
+    expect(jobsResultsResponseSchema.parse({ ...base, splitWorkMode: "hybrid" }).splitWorkMode).toBe("hybrid");
+    expect(jobsResultsResponseSchema.parse({ ...base, splitWorkMode: "onsite" }).splitWorkMode).toBe("onsite");
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitWorkMode: "place" }).success).toBe(false);
+  });
+});
+
+describe("D-770 inline place split", () => {
+  it("accepts an optional splitLocation and stays strict", () => {
+    const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };
+    expect(jobsResultsResponseSchema.parse({ ...base, splitQuery: "Engineer", splitLocation: "Bengaluru" }))
+      .toMatchObject({ splitQuery: "Engineer", splitLocation: "Bengaluru" });
+    expect(jobsResultsResponseSchema.parse(base).splitLocation).toBeUndefined();
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitLocation: "" }).success).toBe(false);
+    expect(jobsResultsQuerySchema.parse({ q: "Engineer in Bengaluru", locDefault: "1" }).locDefault).toBe("1");
+  });
+});
+
+describe("splitEmploymentTypeQuery (SEARCH-employment-type-jobs-query, D-812)", () => {
+  it.each([
+    ["full time", "full_time"],
+    ["Full Time", "full_time"],
+    ["full-time", "full_time"],
+    ["fulltime", "full_time"],
+    ["FULLTIME", "full_time"],
+    ["part time", "part_time"],
+    ["part-time", "part_time"],
+    ["parttime", "part_time"],
+    ["contract", "contract"],
+    ["temporary", "temporary"],
+    ["temp", "temporary"],
+    ["internship", "internship"],
+    ["internships", "internship"],
+  ] as const)("reads %j as the %s filter", (query, employmentType) => {
+    expect(splitEmploymentTypeQuery(query)).toEqual({ employmentType });
+  });
+
+  it.each([
+    ["full time jobs", "full_time"],
+    ["full-time roles", "full_time"],
+    ["part time jobs", "part_time"],
+    ["part-time positions", "part_time"],
+    ["contract jobs", "contract"],
+    ["contract roles", "contract"],
+    ["temporary work", "temporary"],
+    ["internship jobs", "internship"],
+    ["internships openings", "internship"],
+  ] as const)("reads %j with one job-search word as the %s filter", (query, employmentType) => {
+    expect(splitEmploymentTypeQuery(query)).toEqual({ employmentType });
+  });
+
+  it.each([
+    "contract manager", "temporary assistant", "internship coordinator", "full time engineer",
+    "software engineer full time", "engineer", "remote jobs", "work from home", "hybrid",
+    "jobs", "careers", "full", "time", "part", "  ", "",
+  ])("leaves %j as a title search", query => {
+    expect(splitEmploymentTypeQuery(query)).toBeNull();
+  });
+
+  it("accepts the optional splitEmploymentType on the strict response and refuses an unknown value", () => {
+    const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };
+    expect(jobsResultsResponseSchema.parse({ ...base, splitEmploymentType: "full_time" }))
+      .toMatchObject({ splitEmploymentType: "full_time" });
+    expect(jobsResultsResponseSchema.parse(base).splitEmploymentType).toBeUndefined();
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitEmploymentType: "freelance" }).success).toBe(false);
+  });
+});
+
+describe("SEARCH-remote-work-query (D-830): remote work phrases are the Remote work mode", () => {
+  it.each([
+    ["remote work engineer", { query: "engineer", location: "remote" }],
+    ["remote work data analyst", { query: "data analyst", location: "remote" }],
+    ["remote work software engineer", { query: "software engineer", location: "remote" }],
+    ["work remote engineer", { query: "engineer", location: "remote" }],
+    ["remote work jobs engineer", { query: "engineer", location: "remote" }],
+    ["Remote Work Engineer", { query: "Engineer", location: "Remote" }],
+    ["remote work in india", { query: "in india", location: "remote" }],
+  ] as const)("splits %j with the Remote place", (query, expected) => {
+    expect(splitLeadingRemote(query)).toEqual(expected);
+  });
+
+  it.each(["remote work", "remote work jobs", "remote work roles", "work remote", "work remote jobs", "remote work from home"])("leaves %j for the bare Remote phrase", query => {
+    expect(splitLeadingRemote(query)).toBeNull();
+  });
+
+  it.each([
+    ["remote work jobs", { location: "remote" }],
+    ["remote work roles", { location: "remote" }],
+    ["work remote jobs", { location: "remote" }],
+    ["work remote", { location: "remote" }],
+    ["remote work", { location: "remote" }],
+    ["Remote work jobs", { location: "Remote" }],
+  ] as const)("reads %j as the bare Remote work mode", (query, expected) => {
+    expect(isRemoteJobsQuery(query)).toEqual(expected);
+  });
+
+  it.each(["remote work engineer", "remote work data analyst", "remote work software engineer", "work remote engineer", "remote work jobs engineer"])("leaves %j for the role split", query => {
+    expect(isRemoteJobsQuery(query)).toBeNull();
+  });
+
+  it.each([
+    ["remote work engineer", "engineer"],
+    ["remote work data analyst", "data analyst"],
+    ["remote work software engineer", "software engineer"],
+    ["work remote engineer", "engineer"],
+  ] as const)("turns %j into the Remote work mode with the role words %j", (query, words) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: query }));
+    expect(split.query).toMatchObject({ q: words, workMode: "remote" });
+    expect(split.splitQuery).toBe(words);
+    expect(split.splitWorkMode).toBe("remote");
+    expect(split.query.location).toBeUndefined();
+    expect(split.query).not.toHaveProperty("loc");
+    expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it.each(["remote work jobs", "remote work roles", "work remote jobs"])("turns %j into the bare Remote work mode with no title words", query => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: query }));
+    expect(split.query).toMatchObject({ q: "", workMode: "remote" });
+    expect(split.splitWorkMode).toBe("remote");
+    expect(split.splitQuery).toBeUndefined();
+    expect(split.query.location).toBeUndefined();
+    expect(split.query).not.toHaveProperty("loc");
+    expect(split.query).not.toHaveProperty("locDefault");
+  });
+
+  it.each([
+    ["remote work in india", "india"],
+    ["remote work jobs in india", "india"],
+    ["work remote in india", "india"],
+  ] as const)("reads %j as the Remote work mode in %j with no title words", (q, place) => {
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q }));
+    expect(split.query).toMatchObject({ q: "", workMode: "remote", location: place });
+    expect(split.splitWorkMode).toBe("remote");
+    expect(split.splitLocation).toBe(place);
+    expect(split.splitQuery).toBeUndefined();
+  });
+
+  it("keeps an explicit work mode or place, and lets the phrase win over the connection default", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote work engineer", workMode: "hybrid" })).splitQuery).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote work engineer", location: "India" })).splitQuery).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote work engineer", loc: "India" })).splitQuery).toBeUndefined();
+    const defaulted = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote work engineer", location: "India", locDefault: "1" }));
+    expect(defaulted.splitQuery).toBe("engineer");
+    expect(defaulted.query).toMatchObject({ q: "engineer", workMode: "remote" });
+    expect(defaulted.query.location).toBeUndefined();
+    expect(defaulted.query).not.toHaveProperty("locDefault");
+  });
+
+  it("keeps remote work alone, remote engineer, remote data analyst, remote jobs and work from home unchanged", () => {
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote work" }))).toMatchObject({ query: { q: "", workMode: "remote" }, splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote work" })).splitQuery).toBeUndefined();
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote engineer" }))).toMatchObject({ splitQuery: "engineer", splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote data analyst" }))).toMatchObject({ splitQuery: "data analyst", splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote jobs" }))).toMatchObject({ query: { q: "", workMode: "remote" }, splitWorkMode: "remote" });
+    expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "work from home" }))).toMatchObject({ query: { q: "", workMode: "remote" }, splitWorkMode: "remote" });
+  });
+
+  it("reads remote work jobs and work remote jobs as bare remote phrases", () => {
+    for (const q of ["remote work jobs", "remote work roles", "work remote jobs", "work remote"]) expect(isBareRemotePhrase(q), q).toBe(true);
+    for (const q of ["remote work engineer", "remote work data analyst", "work remote engineer", "remote engineer"]) expect(isBareRemotePhrase(q), q).toBe(false);
+  });
+});
+
+describe("SEARCH-remote-place-order (D-833): place-first remote phrase candidate", () => {
+  it.each([
+    ["bengaluru remote jobs", "bengaluru", ""],
+    ["Bengaluru remote openings", "Bengaluru", ""],
+    ["new york remote roles", "new york", ""],
+    ["bengaluru remote engineer", "bengaluru", "engineer"],
+    ["bengaluru remote data analyst", "bengaluru", "data analyst"],
+    ["bengaluru remote jobs engineer", "bengaluru", "engineer"],
+    ["bengaluru remote work engineer", "bengaluru", "engineer"],
+    ["  bengaluru   remote   jobs  ", "bengaluru", ""],
+  ] as const)("reads %j as place %j with remote words %j", (query, place, role) => {
+    expect(placeFirstRemoteQuery(query)).toEqual({ place, query: role });
+  });
+
+  it.each([
+    "remote jobs",
+    "remote jobs in bengaluru",
+    "remote engineer in bengaluru",
+    "remote data analyst",
+    "jobs in bengaluru",
+    "bengaluru jobs",
+    "engineer in bengaluru",
+    "bengaluru remote",
+    "bengaluru jobs remote",
+    "in remote jobs",
+    "remote in india",
+    "remote",
+  ])("leaves %j unchanged", query => {
+    expect(placeFirstRemoteQuery(query)).toBeNull();
+  });
+});
+
+describe("SEARCH-in-place-remote-query (D-915): in-place remote phrase candidate", () => {
+  it.each([
+    ["jobs in india remote", "india", ""],
+    ["engineer in india remote", "india", "engineer"],
+    ["engineer in india remote jobs", "india", "engineer"],
+    ["engineer in india remote work", "india", "engineer"],
+    ["jobs in bengaluru remote", "bengaluru", ""],
+    ["engineer in bengaluru remote", "bengaluru", "engineer"],
+    ["software engineer in india remote", "india", "software engineer"],
+    ["engineer in the united states remote", "united states", "engineer"],
+    ["jobs in new york remote", "new york", ""],
+    ["in india remote", "india", ""],
+    ["  engineer   in   india   remote  ", "india", "engineer"],
+  ] as const)("reads %j as place %j with remote words %j", (query, place, role) => {
+    expect(inPlaceRemoteQuery(query)).toEqual({ place, query: role });
+  });
+
+  it.each([
+    "remote jobs",
+    "remote in india",
+    "bengaluru remote jobs",
+    "engineer remote jobs in india",
+    "jobs in india",
+    "engineer in india",
+    "remote",
+    "engineer in remote",
+    "engineer in india hybrid jobs",
+    "engineer in india remote hybrid",
+  ])("leaves %j unchanged", query => {
+    expect(inPlaceRemoteQuery(query)).toBeNull();
+  });
+});
+
+describe("SEARCH-work-mode-place-query (D-857): place-first hybrid and onsite phrase candidate", () => {
+  it.each([
+    ["bengaluru hybrid jobs", "bengaluru", "hybrid"],
+    ["Bengaluru hybrid roles", "Bengaluru", "hybrid"],
+    ["bengaluru hybrid openings", "bengaluru", "hybrid"],
+    ["new york onsite roles", "new york", "onsite"],
+    ["bengaluru on-site jobs", "bengaluru", "onsite"],
+    ["bengaluru in office jobs", "bengaluru", "onsite"],
+    ["  bengaluru   hybrid   jobs  ", "bengaluru", "hybrid"],
+  ] as const)("reads %j as place %j in work mode %j", (query, place, mode) => {
+    expect(placeFirstWorkModeQuery(query)).toEqual({ place, mode });
+  });
+
+  it.each([
+    "hybrid jobs",
+    "onsite jobs",
+    "hybrid",
+    "onsite",
+    "hybrid engineer",
+    "bengaluru hybrid engineer",
+    "bengaluru onsite engineer",
+    "hybrid jobs in bengaluru",
+    "hybrid jobs bengaluru",
+    "bengaluru hybrid",
+    "in bengaluru hybrid jobs",
+    "bengaluru remote jobs",
+    "remote jobs in bengaluru",
+    "jobs in bengaluru",
+    "bengaluru jobs",
+  ])("leaves %j unchanged", query => {
+    expect(placeFirstWorkModeQuery(query)).toBeNull();
+  });
+});
+
+describe("splitCareerStageQuery (SEARCH-career-stage-level-query, D-892)", () => {
+  it.each([
+    ["fresher", 2],
+    ["freshers", 2],
+    ["entry level", 2],
+    ["entry-level", 2],
+    ["entrylevel", 2],
+    ["junior", 2],
+    ["mid level", 4],
+    ["mid-level", 4],
+    ["midlevel", 4],
+  ] as const)("reads %j as level %i with no title words", (query, level) => {
+    expect(splitCareerStageQuery(query)).toEqual({ query: "", level });
+  });
+
+  it.each([
+    ["fresher engineer", "engineer", 2],
+    ["Fresher Software Engineer", "Software Engineer", 2],
+    ["software engineer fresher", "software engineer", 2],
+    ["entry level software engineer", "software engineer", 2],
+    ["entry-level engineer", "engineer", 2],
+    ["junior engineer", "engineer", 2],
+    ["mid level engineer", "engineer", 4],
+    ["mid-level engineer", "engineer", 4],
+    ["fresher jobs", "", 2],
+    ["entry level jobs", "", 2],
+    ["mid level roles", "", 4],
+    ["fresher engineer jobs", "engineer jobs", 2],
+    ["fresher social work engineer", "social work engineer", 2],
+  ] as const)("reads %j as query %j with level %i", (query, kept, level) => {
+    expect(splitCareerStageQuery(query)).toEqual({ query: kept, level });
+  });
+
+  it.each([
+    "entry", "entry clerk", "data entry", "grad", "new grad engineer", "graduate engineer",
+    "mid", "mid engineer", "senior engineer", "intern", "internship", "jr engineer",
+    "engineer", "remote jobs", "work from home", "hybrid", "jobs", "", "  ",
+  ])("leaves %j as typed", query => {
+    expect(splitCareerStageQuery(query)).toBeNull();
+  });
+
+  it("accepts the optional splitLevel on the strict response and refuses an unknown level", () => {
+    const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };
+    expect(jobsResultsResponseSchema.parse({ ...base, splitLevel: 2 })).toMatchObject({ splitLevel: 2 });
+    expect(jobsResultsResponseSchema.parse(base).splitLevel).toBeUndefined();
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitLevel: 11 }).success).toBe(false);
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitLevel: 0 }).success).toBe(false);
   });
 });

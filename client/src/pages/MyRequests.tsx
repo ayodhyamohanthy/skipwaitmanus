@@ -32,6 +32,7 @@ import { fetchMyRequests, type ReferralRequest } from "@/components/requests/req
 import { fetchOpenReferralInbox, openReferralInboxQueryKey } from "@/components/requests/requestsApi";
 import { InterestedInYou } from "@/components/requests/InterestedInYou";
 import { OPEN_REFERRAL_TABS, OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
+import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 import { STATUS_HELP_ENABLED, statusHelpFor } from "@/components/requests/statusHelp";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -217,6 +218,43 @@ function emptyTabCopy(tab: Exclude<OpenReferralTab, "Interested in you">): { tit
   return { title: "Nothing closed yet.", body: "Referred, declined, withdrawn and closed requests appear here." };
 }
 
+/**
+ * GROUP-candidate-ui (D-413 §6.10, D-475): the candidate's approval entry. It appears only when the
+ * Group Plan is on (VITE_GROUP_PLAN, the same client switch as the /groups pages and the account menu;
+ * the API answers 404 while off, so the request is never sent while the switch is off) and a buyer
+ * proposal is waiting for this candidate's decision; the permissions page owns the exact request,
+ * document and current-cost approval.
+ */
+function GroupProposalEntry() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const groupPlanEnabled = import.meta.env.VITE_GROUP_PLAN === "true";
+  const query = useQuery({
+    queryKey: ["group-candidate-proposals"],
+    enabled: groupPlanEnabled && isLoaded && isSignedIn,
+    retry: false,
+    queryFn: async () => {
+      const response = await fetch("/api/group-plans/proposals", { credentials: "include" });
+      if (response.status === 404) return [] as { id: string; state: string; expiresAt: string }[];
+      if (!response.ok) throw new Error("unavailable");
+      const payload = await response.json().catch(() => ({})) as { proposals?: { id: string; state: string; expiresAt: string }[] };
+      return Array.isArray(payload.proposals) ? payload.proposals : [];
+    },
+  });
+  const waiting = (query.data ?? []).filter(proposal => proposal.state === "proposed" && Date.now() < Date.parse(proposal.expiresAt));
+  if (waiting.length === 0) return null;
+  return (
+    <section aria-labelledby="group-proposals-entry" className="mx-4 mt-4 border border-g-hairline p-4 gdesk:mx-5">
+      <h2 id="group-proposals-entry" className="text-g-label text-g-ink">Group Plan proposals waiting for you</h2>
+      <p className="mt-1 text-g-meta text-g-ink-2">
+        {waiting.length === 1 ? "1 buyer proposal needs your decision." : `${waiting.length} buyer proposals need your decision.`} Nothing is sent or charged until you approve.
+      </p>
+      <GoalButton variant="outline" size="sm" className="mt-3" asChild>
+        <Link href="/groups/permissions">Review proposals</Link>
+      </GoalButton>
+    </section>
+  );
+}
+
 export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnabled: boolean }) {
   const [, go] = useLocation();
   const { isLoaded, isSignedIn, userId, getToken, openSignIn } = useAuth();
@@ -244,7 +282,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
 
   if (!isLoaded) {
     return shell(
-      <main data-skipwait-screen="my-requests" data-skipwait-loading="true" className="w-full max-w-[var(--g-asks-list-w)] pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))] gdesk:border-r gdesk:border-g-hairline">
+      <main data-skipwait-screen="my-requests" data-skipwait-loading="true" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
         <PageHeading slots={null} loading onReload={() => {}} />
         <GoalSkeletonRows density="ask" count={3} className="mt-4" />
       </main>,
@@ -253,7 +291,7 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
 
   if (!isSignedIn) {
     return shell(
-      <main data-skipwait-screen="my-requests-sign-in" className="w-full max-w-[var(--g-asks-list-w)] pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))] gdesk:border-r gdesk:border-g-hairline">
+      <main data-skipwait-screen="my-requests-sign-in" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
         <PageHeading slots={null} loading onReload={() => {}} showAction={false} />
         <section className="mx-5 mt-6 border-t border-g-hairline pt-6 max-gdesk:mx-4" aria-labelledby="requests-sign-in">
           <LockKeyhole className="size-5 text-g-ink-2" aria-hidden="true" />
@@ -362,6 +400,11 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
             <section className="px-3 pt-5" aria-labelledby={`requests-empty-${tabSlug(openTab)}`}>
               <h2 id={`requests-empty-${tabSlug(openTab)}`} className="text-g-label text-g-ink">{emptyTabCopy(openTab).title}</h2>
               <p className="mt-1 text-g-meta text-g-ink-2">{emptyTabCopy(openTab).body}</p>
+              {REFERRAL_CIRCLES_ENABLED ? (
+                <p className="mt-2">
+                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                </p>
+              ) : null}
             </section>
           )}
         </div>
@@ -397,6 +440,12 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
             <GoalEmptyState className="pb-3" title="No referral requests yet." body="Pick a company, find a verified referrer, and write a referral request." action={{ label: "Explore companies", onClick: () => go("/explore") }} />
             <p className="px-5 pb-6 max-gdesk:px-4">
               <Link href="/onboarding" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Finish setup</Link>
+              {REFERRAL_CIRCLES_ENABLED ? (
+                <>
+                  <span aria-hidden="true" className="mx-2 text-g-ink-3">·</span>
+                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                </>
+              ) : null}
             </p>
           </>
         ) : null}
@@ -405,8 +454,9 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
   }
 
   return shell(
-    <main data-skipwait-screen="my-requests" className="w-full max-w-[var(--g-asks-list-w)] pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))] gdesk:border-r gdesk:border-g-hairline">
+    <main data-skipwait-screen="my-requests" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
       <PageHeading slots={slots} loading={false} failed={Boolean(loadError)} onReload={() => { void requestsQuery.refetch(); }} />
+      {ready ? <GroupProposalEntry /> : null}
       {body}
       <TrustScoreCard role="seeker" />
     </main>,

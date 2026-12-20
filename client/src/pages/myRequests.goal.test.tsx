@@ -99,6 +99,14 @@ describe("My referrals on the goal shell", () => {
     expect(document.querySelectorAll("main .bg-g-primary")).toHaveLength(1);
   });
 
+  it("fills the laptop content column instead of leaving the right half blank", async () => {
+    stub([openAsk(42)], slots(1));
+    const { container } = renderPage();
+    await screen.findByText("Product Designer");
+    const main = container.querySelector('main[data-skipwait-screen="my-requests"]');
+    expect(main?.className ?? "").not.toMatch(/max-w-\[var\(--g-asks-list-w\)\]|gdesk:border-r/);
+  });
+
   it("prioritizes the referred thread over waiting asks without pretending to confirm it here", async () => {
     stub([openAsk(42), { ...openAsk(43), title: "Research Lead", status: "intro_made", referrerId: 503 }], slots(2));
     renderPage();

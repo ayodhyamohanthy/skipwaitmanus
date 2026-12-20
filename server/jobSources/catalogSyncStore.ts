@@ -1,11 +1,12 @@
 import { and, asc, count, eq, gte, inArray, isNull, lt, ne, or, sql, type Column } from "drizzle-orm";
 import { catalogJobs, companyDomains, companyJobSources } from "../../drizzle/schema";
+import { clampCatalogLocations } from "../../shared/jobCatalog";
 import { computeJobDedupeKey, isOwnBoardEvidence, preferredDuplicateSource } from "../../shared/jobDedupe";
 import { getDb } from "../db";
 import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import { parseJobSourceEtag } from "./fetch";
-import { parseGreenhouseLocation, type CatalogEmploymentType, type CatalogSalaryPeriod } from "./greenhouse";
+import { isWorkModeOnlyLocation, parseGreenhouseLocation, type CatalogEmploymentType, type CatalogSalaryPeriod } from "./greenhouse";
 import { seedJobSourcesIfMissing } from "./seed";
 import type { CatalogJobUpsert, CatalogSourceRow, CatalogSyncStore } from "./sync";
 
@@ -180,6 +181,10 @@ function storedLocationsOf(text: string): string[] | null {
  * by whatever parser existed on that day. Re-read each open row's `rawLocation` with the current parser and
  * return only the rows whose places or work mode changed. A rawLocation that yields no place (a work-mode word
  * only, as some Greenhouse boards write) keeps the row's office-derived places; only the work mode may change.
+ * JOBS-1930-location-leftovers (D-769): a label the current parser drops as a company or placeholder word
+ * ("US - National", "Toro") clears the stale stored places instead of keeping them.
+ * D-761: a stored row over the public contract maximum (20 places) is clamped and rewritten even when the raw
+ * location yields no new places, so the oversized row is normalized without a schema migration.
  */
 export function reparseStoredLocations(
   source: { companyId: number; sourceId: number },
@@ -187,22 +192,26 @@ export function reparseStoredLocations(
 ): CatalogJobUpsert[] {
   const changed: CatalogJobUpsert[] = [];
   for (const row of stored) {
-    if (row.closedAt !== null || !row.rawLocation) continue;
-    const parsed = parseGreenhouseLocation(row.rawLocation);
-    const places = parsed.locations.filter(place => !isPlaceholderLocation(place));
-    const locationsChanged = places.length > 0 && row.locations !== JSON.stringify(places);
-    const workModeChanged = row.workMode !== parsed.workMode;
-    if (!locationsChanged && !workModeChanged) continue;
-    const locations = locationsChanged ? places : storedLocationsOf(row.locations);
+    if (row.closedAt !== null) continue;
+    const parsed = row.rawLocation ? parseGreenhouseLocation(row.rawLocation) : null;
+    const parsedPlaces = parsed ? clampCatalogLocations(parsed.locations.filter(place => !isPlaceholderLocation(place))) : [];
+    const storedPlaces = storedLocationsOf(row.locations);
+    const clampedStored = storedPlaces === null ? null : clampCatalogLocations(storedPlaces);
+    const storedOversized = storedPlaces !== null && clampedStored !== null && clampedStored.length !== storedPlaces.length;
+    const keepsStoredPlaces = parsed === null || (parsedPlaces.length === 0 && isWorkModeOnlyLocation(row.rawLocation));
+    const locationsChanged = !keepsStoredPlaces && row.locations !== JSON.stringify(parsedPlaces);
+    const workModeChanged = parsed !== null && row.workMode !== parsed.workMode;
+    if (!locationsChanged && !storedOversized && !workModeChanged) continue;
+    const locations = locationsChanged ? parsedPlaces : storedOversized ? clampedStored : storedPlaces;
     if (locations === null) continue;
     changed.push({
       companyId: source.companyId, sourceId: source.sourceId, externalId: row.externalId, title: row.title,
-      rawLocation: row.rawLocation, locations, workMode: parsed.workMode, department: row.department,
+      rawLocation: row.rawLocation, locations, workMode: parsed ? parsed.workMode : row.workMode, department: row.department,
       jobFunction: row.jobFunction, level: row.level, applyUrl: row.applyUrl, snippet: row.snippet,
       publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
       employmentType: row.employmentType, salaryMin: row.salaryMin, salaryMax: row.salaryMax,
       salaryCurrency: row.salaryCurrency, salaryPeriod: row.salaryPeriod,
-      dedupeKey: locationsChanged
+      dedupeKey: locationsChanged || storedOversized
         ? computeJobDedupeKey({ companyId: source.companyId, title: row.title, locations, rawLocation: row.rawLocation, applyUrl: row.applyUrl })
         : row.dedupeKey,
     });

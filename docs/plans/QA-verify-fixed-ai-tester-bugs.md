@@ -6,7 +6,7 @@
 | Lane / branch | `qa-verify-fixed-ai-tester-bugs` / `agent/queue/qa-verify-fixed-ai-tester-bugs` |
 | Depends on | none |
 | Tracked issues | #3148, #3150, #3152, #3164 |
-| Checked | main `ad00f0649`, D-642 |
+| Checked | main `ad00f0649`, D-953 |
 
 ## Why
 
@@ -36,4 +36,4 @@ No code, schema, migration, switch, environment key, dependency, price, money, l
 
 ## Sources
 
-Issues #3148, #3150, #3152, #3164 (open, labels `bug,ai-tester`, 19 Dec 2026); `client/src/components/auth/DeviceAutoPrompt.tsx`; `scripts/autoLand.mjs`; `client/src/components/push/WebPushControls.tsx`; `scripts/nextTaskCore.mjs`; `docs/DECISIONS.md` D-409, D-591, D-633, D-642.
+Issues #3148, #3150, #3152, #3164 (open, labels `bug,ai-tester`, 19 Dec 2026); `client/src/components/auth/DeviceAutoPrompt.tsx`; `scripts/autoLand.mjs`; `client/src/components/push/WebPushControls.tsx`; `scripts/nextTaskCore.mjs`; `docs/DECISIONS.md` D-409, D-591, D-633, D-953.

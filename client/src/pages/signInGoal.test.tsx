@@ -91,6 +91,24 @@ describe("goal /sign-in: the retired route", () => {
   });
 });
 
+describe("goal /sign-in: phone seeker help line names the free account (D-709)", () => {
+  it("keeps 'New here? This creates your free account.' under the email field on the compact phone layout", () => {
+    const width = window.innerWidth;
+    window.history.replaceState({}, "", "/sign-in");
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    try {
+      stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
+      stubLocation("?intent=seeker");
+      render(<SignIn />);
+      expect(screen.getByLabelText("Email address")).toBeTruthy();
+      expect(screen.getByText(/New here\? This creates your free account\./)).toBeTruthy();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    }
+  });
+});
+
 describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () => {
   it("opens with one email-link commit and keeps the password form one tap away", () => {
     stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
@@ -418,13 +436,12 @@ describe("goal /reset-password", () => {
     expect(calls).toEqual([]);
   });
 
-  it("checking state: shows a status line and no next step (exempt from the one-commit contract while the link is checked)", () => {
-    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => { /* never settles */ })));
+  it("shows the reset form without a token preflight", async () => {
+    const { calls } = stubFetch({});
     window.history.replaceState({}, "", "/reset-password?token=tok-fixture-123");
-    const { container } = render(<ResetPassword />);
-    expect(screen.getByRole("status").textContent).toContain("Checking this link");
-    expect(container.querySelectorAll("h1")).toHaveLength(1);
-    expect(primary(container)).toBeNull();
+    render(<ResetPassword />);
+    expect(await screen.findByLabelText("New password")).toBeTruthy();
+    expect(calls).toEqual([]);
   });
 
   it("a valid link sets a new password with the server's three rules, and the done panel claims no session", async () => {
@@ -446,8 +463,8 @@ describe("goal /reset-password", () => {
     expect(document.body.textContent).not.toMatch(/you're signed in|you are signed in/i);
     expect(document.body.textContent).toContain("Every device signed in to this account was signed out for safety.");
     expect(primary(container)?.closest("a")?.getAttribute("href")).toBe("/sign-in");
-    expect(calls.map(call => call.url)).toEqual(["/api/auth/password/reset/verify?token=tok-fixture-123", "/api/auth/password/reset/confirm"]);
-    expect(calls[1].body).toEqual({ token: "tok-fixture-123", password: "longer-pass-1", confirm: "longer-pass-1" });
+    expect(calls.map(call => call.url)).toEqual(["/api/auth/password/reset/confirm"]);
+    expect(calls[0].body).toEqual({ token: "tok-fixture-123", password: "longer-pass-1", confirm: "longer-pass-1" });
     expect(document.body.innerHTML).not.toContain("tok-fixture-123");
   });
 
@@ -459,20 +476,12 @@ describe("goal /reset-password", () => {
     const commit = screen.getByRole("button", { name: "Update password" });
     expect(commit.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(commit);
-    expect(calls.map(call => call.url)).toEqual(["/api/auth/password/reset/verify?token=tok-fixture-123"]);
+    expect(calls).toEqual([]);
   });
 
-  it("an invalid link, and a confirm refused as consumed, both land on the request-a-new-link panel in the server's words", async () => {
-    stubFetch({ "/api/auth/password/reset/verify": { status: 200, body: { valid: false } } });
-    window.history.replaceState({}, "", "/reset-password?token=tok-old");
-    const first = render(<ResetPassword />);
-    expect(await screen.findByRole("heading", { level: 2, name: "This link has expired or was already used" })).toBeTruthy();
-    assertGoalPage(first.container, RESET_PAGE);
-    first.unmount();
-    vi.unstubAllGlobals();
+  it.each(["expired", "consumed"])("%s token on confirmation offers a new link", async (code) => {
     stubFetch({
-      "/api/auth/password/reset/verify": { status: 200, body: { valid: true } },
-      "/api/auth/password/reset/confirm": { status: 400, body: { error: "This link was already used. Request a new one.", code: "consumed" } },
+      "/api/auth/password/reset/confirm": { status: 400, body: { error: "This link is no longer valid. Request a new one.", code } },
     });
     window.history.replaceState({}, "", "/reset-password?token=tok-used");
     const { container } = render(<ResetPassword />);
@@ -480,13 +489,12 @@ describe("goal /reset-password", () => {
     fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "longer-pass-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Update password" }));
     expect(await screen.findByRole("heading", { level: 2, name: "This link has expired or was already used" })).toBeTruthy();
-    expect(document.body.textContent).toContain("This link was already used. Request a new one.");
+    expect(document.body.textContent).toContain("This link is no longer valid. Request a new one.");
     assertGoalPage(container, RESET_PAGE);
   });
 
   it("a 429 or network failure on confirm keeps the form with the reason and a retry", async () => {
     stubFetch({
-      "/api/auth/password/reset/verify": { status: 200, body: { valid: true } },
       "/api/auth/password/reset/confirm": [{ status: 429, body: { error: "Too many requests. Try again later." } }, "network"],
     });
     window.history.replaceState({}, "", "/reset-password?token=tok-fixture-123");
@@ -501,16 +509,18 @@ describe("goal /reset-password", () => {
     expect(screen.getByLabelText("New password")).toBeTruthy();
   });
 
-  it("a network failure while checking the link offers a retry instead of calling the link expired", async () => {
-    stubFetch({ "/api/auth/password/reset/verify": ["network", { status: 200, body: { valid: true } }] });
+  it("an invalid confirmation never reports success", async () => {
+    const { calls } = stubFetch({ "/api/auth/password/reset/confirm": { status: 400, body: { error: "Invalid link.", code: "invalid" } } });
     window.history.replaceState({}, "", "/reset-password?token=tok-fixture-123");
-    const { container } = render(<ResetPassword />);
-    expect(await screen.findByRole("heading", { level: 2, name: "We could not check this link" })).toBeTruthy();
-    expect(screen.queryByText(/expired/)).toBeNull();
-    assertGoalPage(container, RESET_PAGE);
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByLabelText("New password")).toBeTruthy();
+    render(<ResetPassword />);
+    fireEvent.change(await screen.findByLabelText("New password"), { target: { value: "longer-pass-1" } });
+    fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "longer-pass-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Invalid link.");
+    expect(screen.queryByRole("heading", { level: 2, name: "Reset complete" })).toBeNull();
+    expect(calls.map(call => call.url)).toEqual(["/api/auth/password/reset/confirm"]);
   });
+
 });
 
 describe("goal /reviewer-sign-in (demo accounts, behind REVIEWER_LOGIN_ENABLED)", () => {

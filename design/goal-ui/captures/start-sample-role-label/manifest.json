@@ -1,0 +1,66 @@
+{
+  "kind": "synthetic-start-sample-role-label-fixture",
+  "status": "passed",
+  "startedAt": "2026-12-19T21:59:35.925Z",
+  "sourceCommit": "ff4c3623d67cd39b141adc3ad2c934a6b7a2b17b",
+  "component": "client/src/pages/goal/start/GoalStart.tsx, client/src/pages/jobs/JobsResultsPage.tsx, client/src/pages/goal/discovery/GoalJobs.tsx",
+  "safety": {
+    "configFile": false,
+    "envDir": false,
+    "syntheticAuth": true,
+    "liveProviders": false,
+    "productFlagChanged": false
+  },
+  "scenarios": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "status": "passed",
+      "facts": {
+        "draftLine": "Draft saved on this device · 5m ago",
+        "hasFromSampleRole": false,
+        "hasSampleRole": false,
+        "hasClearAndStartNew": true,
+        "overflowX": false,
+        "viewport": 1280,
+        "document": 1280
+      },
+      "unmocked": [],
+      "pageErrors": [],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "status": "passed",
+      "facts": {
+        "draftLine": "Draft saved on this device · 5m ago",
+        "hasFromSampleRole": false,
+        "hasSampleRole": false,
+        "hasClearAndStartNew": true,
+        "overflowX": false,
+        "viewport": 390,
+        "document": 390
+      },
+      "unmocked": [],
+      "pageErrors": [],
+      "unexpectedConsoleErrors": []
+    }
+  ],
+  "screenshots": [
+    "design/goal-ui/captures/start-sample-role-label/start-draft-1280.png",
+    "design/goal-ui/captures/start-sample-role-label/start-draft-390.png"
+  ],
+  "unverified": [
+    "Signed-in live identity or canonical release",
+    "Actual server/storage/catalog lookup",
+    "Screen-reader or axe audit",
+    "Non-English and real-device/installed-app journeys"
+  ],
+  "browser": "151.0.7922.34",
+  "finishedAt": "2026-12-19T21:59:39.665Z"
+}
