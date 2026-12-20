@@ -5,7 +5,7 @@
 | Task / tier | `REFER-prompt-routes` / Tier 2 |
 | Lane / branch | `refer-prompt-routes` / `agent/queue/refer-prompt-routes` |
 | Packet | `docs/plans/REFER-prompt-routes.md` |
-| Checked | main `d9d5eb90d`, D-970 |
+| Checked | main `d9d5eb90d`, D-974 |
 | Depends on | none |
 | Goal / loop | L1 demand-to-supply: keep every referrer entry on the work-email sign-in so supply is not lost to a seeker sign-in prompt (D-030, D-064) |
 
@@ -152,4 +152,4 @@ are done; `TECH-one-tap-sign-in-fix` is done (board and open PRs checked 21 Dec 
 
 ## Status
 
-- REFER-prompt-routes: todo — registered by CEO review (D-970) — 2026-12-21.
+- REFER-prompt-routes: todo — registered by CEO review (D-974) — 2026-12-21.

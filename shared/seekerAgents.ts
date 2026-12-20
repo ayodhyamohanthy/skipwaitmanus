@@ -322,6 +322,43 @@ export const agentBlockRemoveResultSchema = z.strictObject({
 });
 export type AgentBlockRemoveResultView = z.infer<typeof agentBlockRemoveResultSchema>;
 
+/**
+ * D-443 (2), D-930 (AGENT-ACT-talent-hides): the grant owner's own companies hidden from employer
+ * talent discovery. The list entry is the same `SeekerTalentHide` shape the person's own
+ * `/api/talent/hides` returns (`id`, `companyId`, `companyName`, `companyDomain`, `createdAt`);
+ * adding answers the resolved hide with its `created` flag (never `revokedEmployers`); removing
+ * answers `{ removed: true }`.
+ */
+export const agentTalentHideSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  companyId: z.number().int().positive().max(2_147_483_647).nullable(),
+  companyName: z.string().min(1).max(160),
+  companyDomain: z.string().min(1).max(255).nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type AgentTalentHideView = z.infer<typeof agentTalentHideSchema>;
+
+export const agentTalentHideListSchema = z.strictObject({
+  hides: z.array(agentTalentHideSchema),
+});
+export type AgentTalentHideListView = z.infer<typeof agentTalentHideListSchema>;
+
+export const agentTalentHideAddResultSchema = z.strictObject({
+  hide: z.strictObject({
+    id: z.number().int().positive().max(2_147_483_647),
+    companyId: z.number().int().positive().max(2_147_483_647).nullable(),
+    companyName: z.string().min(1).max(160),
+    companyDomain: z.string().min(1).max(255).nullable(),
+    created: z.boolean(),
+  }),
+});
+export type AgentTalentHideAddResultView = z.infer<typeof agentTalentHideAddResultSchema>;
+
+export const agentTalentHideRemoveResultSchema = z.strictObject({
+  removed: z.literal(true),
+});
+export type AgentTalentHideRemoveResultView = z.infer<typeof agentTalentHideRemoveResultSchema>;
+
 export type AgentEventView = {
   id: number;
   agentName: string;
@@ -624,6 +661,8 @@ export const AGENT_ERROR = {
   shareLinkScope: "This agent cannot share referral requests",
   /** D-443 (2), D-722: adding or removing a block needs the same `send` scope a send needs. */
   blocksScope: "This agent cannot manage blocks",
+  /** D-443 (2), D-930 (AGENT-ACT-talent-hides): adding or removing a hidden company needs the `send` scope. */
+  talentHidesScope: "This agent cannot manage your hidden companies",
   /** D-443 (2), D-764 (AGENT-ACT-profile): changing the profile, setup answers or work items needs the same `send` scope a send needs. */
   profileScope: "This agent cannot change your profile or work",
   /** D-443 (2), D-774 (AGENT-ACT-data-export): requesting or downloading the personal data export needs the `send` scope. */
