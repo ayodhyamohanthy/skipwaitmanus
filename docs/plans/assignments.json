@@ -29856,6 +29856,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-804 CEO review (D-441, D-464, D-770, D-772, D-777, D-793, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main 346e8d469): GET /api/jobs/results?q=engineer%20in%20uk answers total 25 with no split while q=engineer&location=UK answers 470 (same as United Kingdom 470); q=engineer%20in%20uae 3 vs location=UAE 18; q=engineer%20in%20korea 19 vs location=Korea 148; q=engineer%20in%20great%20britain 0 vs location=Great%20Britain 467; q=engineer%20in%20czech%20republic 0 with splitQuery 'engineer in czech' and splitLocation 'republic' vs location=Czech%20Republic 10; q=engineer%20in%20united%20states%20of%20america 0 vs location=United%20States%20of%20America 5560; q=engineer%20in%20united%20kingdom 470 splits correctly; GET /api/search?q=engineer%20in%20uk (and uae, korea, great britain, czech republic, united states of america) answers kind job-title, jobs [], total 0, no locationResult, while q=engineer%20in%20united%20kingdom answers 20 jobs. Cause: splitTrailingLocation (server/locationSearch.ts:76-100) asks the gazetteer index for an exact match and the bundled gazetteer holds only the GeoNames ISO aliases for countries (GB GB/GBR, KR KOR/KR, AE AE/ARE, CZ CZ/CZE, US US/USA), while the everyday names live only in COUNTRY_NAMES/extraNames (server/jobPlaces.ts:79-90) used by the job place resolver; server/search.ts:637-645 and server/jobExplorerStore.ts both call splitTrailingLocation. No open row covers this: LOC-typeahead-country-names (D-793) is the /api/locations typeahead (findLocationSuggestions), not the inline splitter. Fix: in splitTrailingLocation, also accept the everyday country names the job place resolver already knows (COUNTRY_NAMES in server/jobPlaces.ts, shared from one table, never copied), so a trailing uk, uae, korea, great britain, czech republic, united states of america (and the other COUNTRY_NAMES aliases) splits as the country and the words before it search the role (engineer in uk -> query engineer, location uk, 470; engineer in czech republic -> query engineer, location czech republic, 10, never republic); keep the exact/prefix gazetteer matches, the D-770 inline-place split, the D-772/D-777 remote phrases, the D-758 job-search-word guard and the location.length <= 2 && !afterIn guard unchanged; red-first tests in server/locationSearch.test.ts, server/search.test.ts and server/jobExplorerStore.test.ts; live readback after deploy. Shares server/locationSearch.ts and server/locationSearch.test.ts with the open LOC-typeahead-country-names row; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-flow-health-funnel-scope.md",
+      "syncedTo": "D-807",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-flow-health-funnel-scope",
+      "title": "Admin flow-health Referral funnel and activation funnel request cohort count operator-domain, admin and suspended asks: apply the same real-ask scope the coverage-gap and demand rows use",
+      "lane": "admin-flow-health-funnel-scope",
+      "branch": "agent/queue/admin-flow-health-funnel-scope",
+      "owns": [
+        "server/flowHealthFunnel.ts",
+        "server/flowHealthFunnel.test.ts",
+        "shared/activationFunnel.ts",
+        "shared/activationFunnel.test.ts",
+        "server/db.ts",
+        "docs/plans/ADMIN-flow-health-funnel-scope.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-807 CEO review (money and funnel numbers; D-018, D-054, D-086, D-593, D-610, D-637, D-644, D-704, D-710, D-712, D-733, D-800, D-153, D-437, D-434, D-200, D-085): main dc92a6ca5. getReferralFlowHealth (server/db.ts:4551) selects every non-sandbox request with companyDomain, role, userSuspended, personSuspended; buildFlowHealthFunnel (server/flowHealthFunnel.ts:55-79; request type :26-31) returns requestsCreated: requests.length and waitingForCoverage: pending && flag with no demand-eligibility or operator-domain check; server/db.ts:4579 calls it with the unscoped list while computeCoverageGaps(... operatorDomains()) at :4577 drops admin, suspended and operator-domain rows (shared/flowBaseline.ts:186-202, shared/companyDemand.ts:81-86). The activation funnel query (server/db.ts:4565-4566) filters only createdAt >= since and not-sandbox; buildActivationFunnel (shared/activationFunnel.ts:143) filters window + sandboxSeekerId only, so request_sent (:185), seen_by_referrer (:186), accepted (:187) and referred (:188) count those rows too. Fixture (clock 2026-12-20 12:00 UTC; one real pending acme.com ask beside an admin-role ask, a suspended-user ask and a skipwait.me operator ask, all pending unassigned waitingForCoverage) gives flowHealthFunnel requestsCreated 4, waitingForCoverage 4, activation request_sent 4, while coverageGaps on the same rows is acme.com waitingRequests 1; the real-ask answer is 1, 1 and 1. Fix: apply !operatorSet.has(domain) && isDemandEligibleSeeker(request) in both builders (extend FlowHealthFunnelRequest and ActivationFunnelRequestRow with the four fields, pass operatorDomains() from getReferralFlowHealth, join jobs/users/canonicalPeople on the activation request query) before the request counts; keep sign-in, sign-in-code, coverage, demand, baseline and every other number unchanged. Red-first tests in server/flowHealthFunnel.test.ts and shared/activationFunnel.test.ts. Shares server/db.ts with other open rows; whoever lands second merges main and keeps both. No schema, migration, API shape, panel copy, switch, environment key, dependency, provider call, price, money, login, identity, privacy or legal-text change; aggregates only."
     }
   ]
 }
