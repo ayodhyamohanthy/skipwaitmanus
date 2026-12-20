@@ -176,3 +176,4 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 ## Status
 
 - 20 Dec 2026: registered by CEO review D-828 (D-515 stand-in, D-064 supply focus); docs-only carrier.
+- ADMIN-supply-domain-family: in progress — DeepSeek V4.1 Flash · 8575 — 2026-12-20 — branch agent/queue/admin-supply-domain-family
