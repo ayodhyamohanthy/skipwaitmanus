@@ -31921,6 +31921,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-913 CEO review (D-515 stand-in, referrer journey sign-in; D-494, D-495, D-817, D-792, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 4ab702cff): GoalSignInDialog sets skipwait:referrer-otp-landing on mount (client/src/pages/goal/referrer/GoalReferrer.tsx:112) and renders <GoalOtpSignIn /> with no onSignedIn (:134); the page effect consumes the marker and sends the referrer to safeReturnTo || /inbox (:383-386). Under D-494 a returning referrer is password-first (GoalOtpSignIn.tsx:27); code, passkey and password-save paths reload the page when onSignedIn is absent (:88,96,99), but the password path calls window.location.assign(/referrer-home) (:93), so the dialog landing (/inbox or returnTo=/post-opportunity) is skipped and markReferrerOtpLanding(false) (only on dialog close/Escape, GoalReferrer.tsx:117,123) never runs, leaving the marker 1 in sessionStorage so a later /referrer visit in the same tab redirects to /inbox. ReferrerPasswordForm.tsx:31-38 posts { email, password } with no returnTo; server/_core/referrerPassword.ts:197 returns safeSignInReturnTo(body.returnTo, origin) ?? /referrer-home and the wrapper ignores the argument. Fix per packet docs/plans/REFER-password-signin-landing.md: in client/src/pages/goal/referrer/GoalOtpSignIn.tsx:93 change the password path no-onSignedIn fallback to window.location.reload() like the other paths, keeping onSignedIn() when provided; red-first tests in client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx (password with no onSignedIn reloads and never assigns /referrer-home; with onSignedIn calls it and does not reload; code/passkey paths unchanged). Keep ReferrerPasswordForm, GoalReferrerCodeForm, the server password route and the marker module unchanged. No server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-password-signin-landing.md."
+    },
+    {
+      "id": "REFER-verify-link-remaining",
+      "title": "The remaining signed-in unverified referrer surfaces (/referrer/wall-link and /post-opportunity) send Verify your work email to the standalone sign-in instead of the in-portal /verify enrollment (D-882, D-057)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-verify-link-remaining.md",
+      "tier": 2,
+      "lane": "refer-verify-link-remaining",
+      "branch": "agent/queue/refer-verify-link-remaining",
+      "status": "todo",
+      "syncedTo": "D-919",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/wall-link/GoalWallLink.tsx",
+        "client/src/pages/goal/wall-link/GoalWallLink.test.tsx",
+        "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+        "client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx",
+        "docs/plans/REFER-verify-link-remaining.md",
+        "docs/plans/tasks/1288-REFER-verify-link-remaining.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-919 CEO review (D-515 stand-in, referrer journey sign-in; D-882, D-057, D-245, D-030, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 305270667): D-882 fixed /referrer/impact; client/src/pages/goal/wall-link/GoalWallLink.tsx:82-85 keeps the signed-out branch on referrerSignInHref(/referrer/wall-link) but the !verified branch (signed-in account without a verified work email) renders Verify your work email with the same referrerSignInHref(/referrer/wall-link) href; client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx:96-106 merges signed-out || unverified into one branch and renders Verify work email with referrerSignInHref(/post-opportunity) for both (line 105). The standalone sign-in resolves the work email to its canonical account and mints a session for that account (server/_core/otpLogin.ts), not the account already signed in; /verify adds the work email to the current account. D-882 packet already named /post-opportunity as a related surface for a future row. Fix per packet docs/plans/REFER-verify-link-remaining.md: in GoalWallLink.tsx:84-85 change the !verified Verify your work email link to /verify and keep the signed-out branch on referrerSignInHref(/referrer/wall-link); in GoalPostOpportunity.tsx:96-106 split the merged signed-out || unverified gate so signed-out keeps referrerSignInHref(/post-opportunity) and signed-in unverified links to /verify; red-first tests in a new client/src/pages/goal/wall-link/GoalWallLink.test.tsx and client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx (signed-in unverified sees /verify and no /sign-in; signed-out keeps the sign-in href; verified and code_required unchanged). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-verify-link-remaining.md."
     }
   ]
 }
