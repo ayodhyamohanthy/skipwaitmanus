@@ -23,9 +23,6 @@ import {
 import { readGroupPlanFlags } from "../server/groupPlanFlags";
 import { createGroupPlanGrantStore } from "../server/groupPlanGrantStore";
 import { grantGroupAllocation } from "../server/groupPlanGrants";
-import { createGroupActivationNotifier, createGroupNotificationStore } from "../server/groupPlanNotifications";
-import { createGroupPlanPaymentStore } from "../server/groupPlanPaymentStore";
-import { createGroupPlanRecoveryService, createGroupPlanRecoveryStore } from "../server/groupPlanRecovery";
 import { providerComponentSchema, type ProviderComponent } from "../shared/groupPlanPayment";
 import {
   buildGroupPlanQaApp, checkoutBody, createMockGroupPlanProvider, createQaWorld, extractClaimToken, GROUP_QA_ORIGIN,
@@ -571,20 +568,12 @@ test("GROUP-qa: refund before claim, unspent-lot revocation, spent-shortfall rev
     const termStart = clock.now;
     const termEnd = new Date(clock.now.getTime() + 30 * DAY_MS);
     const grantStore = createGroupPlanGrantStore(world.fx);
-    const paymentStore = createGroupPlanPaymentStore(world.fx);
-    const recoveryStore = createGroupPlanRecoveryStore(world.fx);
-    const notificationStore = createGroupNotificationStore(world.fx);
-    const notifier = createGroupActivationNotifier({
-      store: notificationStore, send: mock.send, origin: () => GROUP_QA_ORIGIN, now: () => clock.now, canEmail: async () => true,
-    });
-    const recovery = createGroupPlanRecoveryService({
-      store: recoveryStore,
-      readCreditNote: (site, environment, creditNoteId) => mock.reads.readCreditNote(site, environment, creditNoteId),
-      paymentStore,
-      readInvoice: (site, environment, invoiceId) => mock.reads.readInvoice(site, environment, invoiceId),
-      readSubscription: (site, environment, subscriptionId) => mock.reads.readSubscription(site, environment, subscriptionId),
-      grantStore, notifications: notifier, now: () => clock.now,
-    });
+    // GROUP-qa gap 5: refund recovery is called through the mounted admin route, not the service directly.
+    const recoverRefund = async (body: Record<string, unknown>) => {
+      const response = await request(qa.app).post("/api/admin/group-plans/refunds").set(qaHeaders("admin")).send(body);
+      expect(response.status, JSON.stringify(response.body)).toBe(200);
+      return response.body.result as { allocationId: string; componentId: string; refundId: string | null; applied: Record<string, unknown> };
+    };
 
     let groupId: string | undefined;
     const buyAndSettle = async (label: string, email: string, extras: { level: "mid"; quantity: number }[]) => {
@@ -630,7 +619,7 @@ test("GROUP-qa: refund before claim, unspent-lot revocation, spent-shortfall rev
       amount: unclaimed.referralsComponent!.amount, currency: "INR", refundedAt: clock.now,
     });
     expect(unclaimedNote.status).toBe("refunded");
-    const prevented = await recovery.recoverRefund({
+    const prevented = await recoverRefund({
       version: 1, site: GROUP_QA_SITE.site, environment: GROUP_QA_SITE.environment,
       allocationId: unclaimed.allocation.id, componentId: unclaimed.referralsComponent!.id,
       creditNoteId: unclaimedNote.creditNoteId, refundId: `rf_unclaimed_${world.suffix}`, source: "webhook",
@@ -659,7 +648,7 @@ test("GROUP-qa: refund before claim, unspent-lot revocation, spent-shortfall rev
       creditNoteId: `cn_unspent_${world.suffix}`, refundId: `rf_unspent_${world.suffix}`,
       amount: unspent.referralsComponent!.amount, currency: "INR", refundedAt: clock.now,
     });
-    const revoked = await recovery.recoverRefund({
+    const revoked = await recoverRefund({
       version: 1, site: GROUP_QA_SITE.site, environment: GROUP_QA_SITE.environment,
       allocationId: unspent.allocation.id, componentId: unspent.referralsComponent!.id,
       creditNoteId: unspentNote.creditNoteId, refundId: `rf_unspent_${world.suffix}`, source: "webhook",
@@ -667,7 +656,7 @@ test("GROUP-qa: refund before claim, unspent-lot revocation, spent-shortfall rev
     expect(revoked.applied).toMatchObject({ status: "revoked", revokeUnits: 2, level: "mid" });
     const afterRefund = await world.fx.select().from(bandedReferralBalances).where(eq(bandedReferralBalances.userId, candidateA.userId));
     expect(afterRefund.find(row => row.level === "mid")).toMatchObject({ purchasedRemaining: 0 });
-    const replayRefund = await recovery.recoverRefund({
+    const replayRefund = await recoverRefund({
       version: 1, site: GROUP_QA_SITE.site, environment: GROUP_QA_SITE.environment,
       allocationId: unspent.allocation.id, componentId: unspent.referralsComponent!.id,
       creditNoteId: unspentNote.creditNoteId, refundId: `rf_unspent_${world.suffix}`, source: "webhook",
@@ -709,7 +698,7 @@ test("GROUP-qa: refund before claim, unspent-lot revocation, spent-shortfall rev
       creditNoteId: `cn_spent_${world.suffix}`, refundId: `rf_spent_${world.suffix}`,
       amount: spent.referralsComponent!.amount, currency: "INR", refundedAt: clock.now,
     });
-    const reviewed = await recovery.recoverRefund({
+    const reviewed = await recoverRefund({
       version: 1, site: GROUP_QA_SITE.site, environment: GROUP_QA_SITE.environment,
       allocationId: spent.allocation.id, componentId: spent.referralsComponent!.id,
       creditNoteId: spentNote.creditNoteId, refundId: `rf_spent_${world.suffix}`, source: "webhook",

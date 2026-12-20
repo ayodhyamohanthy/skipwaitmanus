@@ -5,7 +5,8 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import {
-  GROUP_PLAN_BUYER_RECOVERY_ACTION, GROUP_PLAN_BUYER_RECOVERY_PATH, GROUP_PLAN_REVIEW_ADMIN_VIEW_ACTION,
+  GROUP_PLAN_BUYER_RECOVERY_ACTION, GROUP_PLAN_BUYER_RECOVERY_PATH, GROUP_PLAN_REFUND_RECOVERY_ACTION,
+  GROUP_PLAN_REFUND_RECOVERY_PATH, GROUP_PLAN_REVIEW_ADMIN_VIEW_ACTION,
   GROUP_PLAN_REVIEW_PATH, registerGroupPlanReviewRoutes, type GroupPlanReviewRouteDeps,
 } from "./groupPlanReviewRoutes";
 import {
@@ -39,7 +40,7 @@ const ORDER_VIEW: GroupBuyerRecoveryView = {
 
 function world(over: Partial<GroupPlanReviewRouteDeps> = {}, options: { caller?: { userId: number } | null; admin?: { userId: number } | null } = {}) {
   const activity: GroupRecoveryActivityInput[] = [];
-  const calls = { listReviewItems: 0, readBuyerRecoveryView: 0, retryAllocation: 0, recoverComponentPayment: 0, acknowledgeReview: 0 };
+  const calls = { listReviewItems: 0, readBuyerRecoveryView: 0, retryAllocation: 0, recoverComponentPayment: 0, acknowledgeReview: 0, recoverRefund: 0 };
   const views: Record<string, GroupBuyerRecoveryView | null> = { [ORDER_ID]: ORDER_VIEW, [OTHER_ORDER_ID]: null };
   const store: GroupPlanReviewRouteDeps["store"] = {
     async listReviewItems() { calls.listReviewItems += 1; return [REVIEW_ITEM]; },
@@ -53,6 +54,13 @@ function world(over: Partial<GroupPlanReviewRouteDeps> = {}, options: { caller?:
       return componentId === COMPONENT_PENDING ? { status: "settled" as const } : { status: "skipped" as const };
     },
     async acknowledgeReview() { calls.acknowledgeReview += 1; },
+    async recoverRefund() {
+      calls.recoverRefund += 1;
+      return {
+        allocationId: ALLOCATION_ID, componentId: COMPONENT_PAID, refundId: "rf_1",
+        applied: { status: "revoked" as const, revokeUnits: 2, grantReference: "gp:1", level: "mid" as const },
+      };
+    },
   };
   const app = express();
   registerGroupPlanReviewRoutes(app, {
@@ -123,6 +131,30 @@ describe("Group recovery admin review routes", () => {
       actorUserId: ADMIN.userId, action: GROUP_RECOVERY_RETRY_ACTION, outcome: "success",
       resourceType: "group_plan_allocation", resourceId: ALLOCATION_ID,
       metadata: { grant: "grant", notification: "enqueued", note: null },
+    })]);
+  });
+
+  it("mounts recoverRefund for an administrator with a strict body, site binding and audit (GROUP-qa gap 5)", async () => {
+    const refundBody = {
+      version: 1, site: "group-proof", environment: "test", allocationId: ALLOCATION_ID,
+      componentId: COMPONENT_PAID, creditNoteId: "cn_1", refundId: "rf_1", source: "return",
+    };
+    const nonAdmin = world({}, { admin: null });
+    expect((await request(nonAdmin.app).post(GROUP_PLAN_REFUND_RECOVERY_PATH).set(SAME_ORIGIN).send(refundBody)).status).toBe(403);
+    const { app, activity, calls } = world({ site: () => ({ site: "group-proof", environment: "test" }) });
+    expect((await request(app).post(GROUP_PLAN_REFUND_RECOVERY_PATH).send(refundBody)).status).toBe(403);
+    expect((await request(app).post(GROUP_PLAN_REFUND_RECOVERY_PATH).set(SAME_ORIGIN).send({ ...refundBody, extra: true })).status).toBe(400);
+    expect((await request(app).post(GROUP_PLAN_REFUND_RECOVERY_PATH).set(SAME_ORIGIN).send({ ...refundBody, site: "other" })).status).toBe(400);
+    expect(calls.recoverRefund).toBe(0);
+    const response = await request(app).post(GROUP_PLAN_REFUND_RECOVERY_PATH).set(SAME_ORIGIN).send(refundBody);
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body).toMatchObject({ ok: true, result: { allocationId: ALLOCATION_ID, applied: { status: "revoked", revokeUnits: 2 } } });
+    expect(calls.recoverRefund).toBe(1);
+    expect(activity).toEqual([expect.objectContaining({
+      actorUserId: ADMIN.userId, action: GROUP_PLAN_REFUND_RECOVERY_ACTION, outcome: "success",
+      resourceType: "group_plan_allocation", resourceId: ALLOCATION_ID,
+      metadata: { componentId: COMPONENT_PAID, creditNoteId: "cn_1", status: "revoked", source: "return" },
     })]);
   });
 });

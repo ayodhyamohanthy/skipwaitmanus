@@ -736,6 +736,6 @@ export function registerGroupPlanRoutes(app: Express, deps: GroupPlanRouteDeps):
   // and the activation outbox keep recovering while new Group sales are off.
   registerGroupPlanReviewRoutes(app, {
     store: recoveryStore, recovery: recoveryService,
-    resolveCaller: resolveAccount, resolveAdmin,
+    resolveCaller: resolveAccount, resolveAdmin, site: scopeOf,
   });
 }
