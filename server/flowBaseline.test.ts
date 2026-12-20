@@ -416,6 +416,19 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.externalReferrers).toEqual({ activeLast7Days: 1, activeInWindow: 2, excludedOperatorDomains: ["skipwait.me"] });
   });
 
+  it("counts a rules-post decline as external referrer activity beside approve and pass (D-859)", async () => {
+    const baseline = await buildFlowBaseline(fixture({
+      loadTransitionsSince: async () => [
+        { requestId: 1, actorUserId: 11, action: "decline", createdAt: new Date(NOW - 2 * HOUR) },
+        { requestId: 2, actorUserId: 12, action: "approve", createdAt: new Date(NOW - 2 * HOUR) },
+        { requestId: 3, actorUserId: 13, action: "pass", createdAt: new Date(NOW - 9 * DAY) },
+      ],
+      loadReferrerProfiles: async () => [referrer(11, "acme.com"), referrer(12, "beta.com"), referrer(13, "gamma.com")],
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    expect(baseline.externalReferrers).toEqual({ activeLast7Days: 2, activeInWindow: 3, excludedOperatorDomains: [] });
+  });
+
   it("reports paying subscribers by plan and Free wallets inside the reverse trial", async () => {
     const baseline = await buildFlowBaseline(fixture({
       loadSubscriberWallets: async () => [
@@ -551,6 +564,21 @@ describe("D-018 baseline aggregation", () => {
       }), { nowMs: LATE, operatorDomains: [] });
 
       expect(baseline.externalReferrers).toEqual({ activeLast7Days: 3, activeInWindow: 3, excludedOperatorDomains: [] });
+    });
+
+    it("keeps a rules-post decline from stale, bounced and operator referrers out of active external supply (D-859)", async () => {
+      vi.stubEnv("REVERIFY_ENFORCE", "true");
+      const baseline = await buildFlowBaseline(fixture({
+        loadTransitionsSince: async () => [
+          { requestId: 1, actorUserId: 11, action: "decline", createdAt: new Date(LATE - HOUR) },
+          { requestId: 2, actorUserId: 12, action: "decline", createdAt: new Date(LATE - HOUR) },
+          { requestId: 3, actorUserId: 13, action: "decline", createdAt: new Date(LATE - HOUR) },
+          { requestId: 4, actorUserId: 14, action: "decline", createdAt: new Date(LATE - HOUR) },
+        ],
+        loadReferrerProfiles: async () => [stale(), bounced(), fresh(), referrer(14, "skipwait.me")],
+      }), { nowMs: LATE, operatorDomains: ["skipwait.me"] });
+
+      expect(baseline.externalReferrers).toEqual({ activeLast7Days: 1, activeInWindow: 1, excludedOperatorDomains: ["skipwait.me"] });
     });
   });
 
