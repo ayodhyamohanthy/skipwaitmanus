@@ -6,7 +6,7 @@
 | Lane / branch | `admin-baseline-active-decline` / `agent/queue/admin-baseline-active-decline` |
 | Depends on | none |
 | Tracked issue | none open |
-| Checked | main `2d97d49d4`, D-854 |
+| Checked | main `2d97d49d4`, D-856 |
 
 ## Why
 
@@ -93,4 +93,4 @@ login, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-854 (D-515 stand-in, supply/funnel focus); docs-only carrier.
+- 20 Dec 2026: registered by CEO review D-856 (D-515 stand-in, supply/funnel focus); docs-only carrier.
