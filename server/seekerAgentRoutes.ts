@@ -131,6 +131,9 @@ import {
   type ReferralProofRevokeResponse,
 } from "../shared/referralProof";
 import { ReferralProofStoreError } from "./referralProofStore";
+import { parsePreferencesPatch } from "./accountPreferences";
+import type { AccountPreferences } from "../shared/accountPreferences";
+import type { LanguageCode } from "../shared/languages";
 import { AskInviteCapReachedError, AskInviteLinkActiveError, AskInviteNotFoundError, AskInviteNotWaitingError, byorLinkEnabled } from "./askInvites";
 import { DocumentValidationError } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
@@ -572,6 +575,19 @@ export type SeekerAgentRouteDeps = {
     create: (input: { userId: number; requestId: number; operationId: string }) => Promise<ReferralProofCreateResponse>;
     consent: (input: { userId: number; linkId: number }) => Promise<ReferralProofConsentResponse>;
     revoke: (input: { userId: number; linkId: number }) => Promise<ReferralProofRevokeResponse>;
+  };
+  /**
+   * D-443 (2), D-911 (AGENT-ACT-account-preferences): the person's own account
+   * preferences (`getAccountPreferences`, `saveAccountPreferences`,
+   * `getAccountLanguage`, `saveAccountLanguage`), always on the grant owner's user
+   * id; the `parsePreferencesPatch` validation, clear and language rules stay
+   * single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  preferences?: {
+    get: (userId: number) => Promise<AccountPreferences>;
+    save: (userId: number, patch: Partial<AccountPreferences>) => Promise<AccountPreferences>;
+    getLanguage: (userId: number) => Promise<LanguageCode | null>;
+    saveLanguage: (userId: number, code: LanguageCode | null) => Promise<void>;
   };
   now?: () => number;
 };
@@ -3631,6 +3647,74 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
       return noStore(res).status(503).json({ error: CREDITS_MESSAGES.ledger });
+    }
+  });
+
+  // ---- AGENT-ACT-account-preferences (D-443 (2), D-911): the grant owner's own account preferences ----
+  // Same parsePreferencesPatch validation, clear and language rules and the same preferences store
+  // as the person's own Settings -> Region routes. Any live grant reads the grant owner's own
+  // language, time zone and date format; changing them needs the `send` scope. The write-once
+  // signupLanguage is never returned or written; the audit detail names only the changed setting
+  // keys, never the values.
+  const preferencesLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const preferencesView = (preferences: AccountPreferences, language: LanguageCode | null) => ({
+    preferences: { timeZone: preferences.timeZone, dateFormat: preferences.dateFormat, language },
+  });
+
+  app.get("/api/agent/v1/preferences", preferencesLimit, async (req, res) => {
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.preferences_read");
+    if (!grant) return;
+    if (!deps.preferences) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your settings are unavailable right now. Try again in a moment." });
+    }
+    try {
+      const [preferences, language] = await Promise.all([deps.preferences.get(grant.userId), deps.preferences.getLanguage(grant.userId)]);
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_read", outcome: "success" });
+      return noStore(res).json(preferencesView(preferences, language));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_read", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your settings are unavailable right now. Try again in a moment." });
+    }
+  });
+
+  app.put("/api/agent/v1/preferences", preferencesLimit, async (req, res) => {
+    if (!deps.enabled()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.preferences_update");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "denied", detail: AGENT_ERROR.preferencesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.preferencesScope });
+    }
+    const parsed = parsePreferencesPatch(req.body === undefined ? {} : req.body);
+    if ("error" in parsed) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: parsed.error });
+    }
+    const hasLanguage = "language" in parsed;
+    const changed = [...Object.keys(parsed.patch), ...(hasLanguage ? ["language"] : [])];
+    if (!deps.preferences) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "failure", detail: changed.join(",") });
+      return noStore(res).status(503).json({ error: "We could not save your settings right now. Try again in a moment." });
+    }
+    try {
+      // Never send an empty preferences patch to savePreferences.
+      const preferences = Object.keys(parsed.patch).length
+        ? await deps.preferences.save(grant.userId, parsed.patch)
+        : await deps.preferences.get(grant.userId);
+      let language: LanguageCode | null;
+      if (hasLanguage) {
+        language = parsed.language;
+        await deps.preferences.saveLanguage(grant.userId, language);
+      } else {
+        language = await deps.preferences.getLanguage(grant.userId);
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "success", detail: changed.join(",") });
+      return noStore(res).json(preferencesView(preferences, language));
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.preferences_update", outcome: "failure", detail: changed.join(",") });
+      return noStore(res).status(503).json({ error: "We could not save your settings right now. Try again in a moment." });
     }
   });
 

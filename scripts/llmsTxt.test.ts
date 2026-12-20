@@ -506,6 +506,21 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("same owner-only, waiting-only, one-live-link, five-per-rolling-seven-days, seven-day expiry and idempotent-revoke rules as the person's own invite link");
     expect(line).toContain("the raw token and `/r/<token>` URL are returned only to the grant owner in the 201 that creates the link");
   });
+
+  it("documents the agent account-preferences routes and the truthful acting sentence (D-443, D-911)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading and changing that person's own language, time zone and date format through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/preferences"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/preferences`");
+    expect(line).toContain("`GET /api/agent/v1/preferences` returns the grant owner's own language, time zone and date format");
+    expect(line).toContain("`PUT /api/agent/v1/preferences` needs the `send` scope");
+    expect(line).toContain("same validation, clear (`null`) and language rules as the person's own Settings → Region");
+    expect(line).toContain("the audit log records only the changed setting keys, never the values");
+    expect(line).toContain("never the write-once signup language");
+  });
   it("documents the agent credit routes and the truthful acting sentence (D-443, D-904)", () => {
     const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
     expect(acting).toBeDefined();
