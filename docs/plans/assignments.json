@@ -31154,28 +31154,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-866 CEO review (seeker journey, search; D-503, D-508, D-617, D-754, D-763, D-545, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main cb156940c, API 1bdd8b3e7, web 1bdd8b3e7): GET /api/jobs/491182 answers job 491182 Head of Specialist Solutions Architecture, Revenue Suite (Billing) at companySlug stripe, companyName Stripe, applyUrl https://stripe.com/jobs/search?gh_jid=8467511; POST /api/job-link/preview with https://skipwait.me/jobs/491182-head-of-specialist-solutions-architecture-revenue-suite-billing answers companyDomain skipwait.me, employerConfidence direct-domain, status fresh, roleTitle the Stripe title (also /jobs/491182, /jobs/491182-wrong-slug, www. form); GET /api/search?q=<same url>&offset=0&locationDetails=1 answers kind job-link, companies [skipwait.me with referrerPresence present], jobLink companySlug skipwait, jobs [], total 0 while the Stripe apply URL answers companies [stripe], jobs [491182], total 1; GET /api/jobs/results?q=<same url>&offset=0 answers total 0; GET /api/search?q=skipwait.me answers the listed company skipwait.me. Code on main cb156940c: shared/jobPath.ts:7,35 parses /jobs/<id>-<slug>; server/jobLinkPreviewRoutes.ts:109-126 calls previewJobLink for host skipwait.me; server/jobLinkPreview.ts:220-262 (:231 directEmployerDomainFromTargetUrl returns skipwait.me, :241 fetches our own job page, :251 returns companyDomain skipwait.me); server/employerRouting.ts:65-75; server/search.ts:570-650 (:619 ownDomain true, :620-648 resolves skipwait.me); server/db.ts:2001-2003,2030-2034 send path resolves skipwait.me; client/src/pages/Ask.tsx:93-99 maps preview companyDomain to the directory company skipwait.me; client/src/pages/explore/jobLinkPrefill.ts:59-95 prints at skipwait.me; client/src/pages/explore/UniversalSearchResults.tsx:49-61 card bound to slug skipwait. Task: add ownJobPageId(url) in shared/jobPath.ts (host skipwait.me or www.skipwait.me, https, path /jobs/<segment> via parseJobPathSegment); add a catalog lookup by job id in server/jobLinkCatalogLookup.ts (listed company primary domain, name, title, closed flag, JobLinkCatalogJobRow shape); in server/jobLinkPreviewRoutes.ts answer a SkipWait job page URL from the catalog like the D-754 catalogPreview (real employer domain/name/title, fetched false, catalogListed true, fresh or unreachable This role is no longer listed. when closed; unknown id unreachable We couldn't read this link, never skipwait.me); in server/search.ts resolve the same URL by job id before the ownDomain posting read so it answers like the employer apply URL (companies [stripe], jobs [491182], total 1, jobLink companySlug stripe) and never skipwait.me; keep q=skipwait.me and a real skipwait.me careers page as the skipwait.me company; red-first tests in shared/jobPath.test.ts, server/jobLinkPreview.test.ts, server/jobLinkCatalogLookup.test.ts and server/search.test.ts; live readback before done. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
-    },
-    {
-      "row": "QUEUE",
-      "packet": "docs/plans/QUEUE-read-cache-shared.md",
-      "syncedTo": "D-851",
-      "status": "todo",
-      "epic": "QUEUE",
-      "tier": 2,
-      "dependsOn": [],
-      "id": "QUEUE-read-cache-shared",
-      "title": "Every fresh clone starts with a cold GitHub read cache and pays full price for reads a warm cache answers with a free 304, draining the shared 5,000/hour allowance: share the cache across clones on the machine (D-851)",
-      "lane": "github-read-cache-shared",
-      "branch": "agent/queue/github-read-cache-shared",
-      "owns": [
-        "scripts/githubReadCache.mjs",
-        "scripts/githubReadCacheShared.test.ts",
-        "scripts/next-task.mjs",
-        "docs/plans/QUEUE-read-cache-shared.md",
-        "docs/plans/assignments.json",
-        "docs/DECISIONS.md"
-      ],
-      "note": "Owner direction 20 Dec 2026 (agents waiting, speed). Measured before: the shared read allowance was spent twice in one afternoon and #3909 waited an hour for the reset. Free fix; no account change, no new token."
     }
   ]
 }
