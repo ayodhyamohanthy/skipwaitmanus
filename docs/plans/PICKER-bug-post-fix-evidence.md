@@ -37,7 +37,7 @@ The picker still lists all three as done. `node scripts/next-task.mjs --status` 
 main `eac9ceaab` show `BUG-2665 … done · done`, `BUG-3632 … done · done`, `BUG-3633 … done · done`;
 origin has no `agent/bug/2665-r1-*` or `agent/bug/3632-r1-*` round branch (`git ls-remote origin
 'refs/heads/agent/bug/2665*'` returns only heartbeat branches, and `agent/bug/3633-…` is the open
-docs-only PR #3644). A named session that ran `--claim` at 12:52Z was handed the CEO review because
+docs-only PR #3644). The `--claim` on main `eac9ceaab` was handed the CEO review because
 "no packet, review, landing or build" was left — nobody is handed these three live failures.
 
 ### Root cause
