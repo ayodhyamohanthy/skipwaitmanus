@@ -31,12 +31,12 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueFixEvidence, bugIssueTasks, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, postFixFailureProven, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueFixEvidence, bugIssueTasks, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, postFixFailureProven, verifyMergedPull, ciStateFromRuns, ciRunsHaveCompleted, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject, eligibleBugIssue,  landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
-import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
+import { GithubRateLimitError, RATE_LIMIT_WAIT_MAX_MS, formatRateLimitStop, pruneGithubReadCache, readCachedEntry, sharedGithubCacheDir, tryGraphqlReadFallback, writeCachedEntry } from "./githubReadCache.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { boundedGitReader, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
+import { boundedGitReader, gitTimeoutMs, nullableBoundedGitReader } from "./provenanceGitOutput.mjs";
 import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, releaseHoldLine, runAutoLand, supersededByOf, supersededText } from "./autoLand.mjs";
 import { MODEL_ROUTES_ENFORCED } from "./sessionPolicy.mjs";
 import { classifyTier, tierReasonPaths } from "./tierClassifyCore.mjs";
@@ -80,6 +80,8 @@ const CLAIMABLE = ["build", "takeover", "fix-main", "review", "fix", "green", "l
 const EXIT = { stop: 2, wait: 4, none: 5, ineligible: 6 };
 const REPORTS = "agent/reports/log";
 const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
+// PICKER-main-ci-backlog: up to 500 queued main CI runs are paged through before main's CI reads unknown.
+const MAIN_CI_RUN_PAGES = 5;
 // PROCESS-provenance-loader-bounds: both wrappers read Git through the one shared
 // bounded reader. The trusted registry is larger than the legacy 1MiB execFileSync
 // buffer, so the picker used to fail closed on size. Same env, same stdio, same trim,
@@ -149,8 +151,10 @@ function commonDirOf() {
 /**
  * Cutover: an older picker in a linked worktree holds `<common>/worktrees/<name>/next-task-run.lock`. Read from
  * Git's own worktree metadata, never from working folders. A live owner is waited on (or taken over if hung > 15m);
- * a dead integer pid is ignored; a malformed or unreadable record is no evidence of a dead owner, so it always refuses
- * immediately (fail closed, packet step 6) and the WAIT names the file for a person to check. Never changed or removed here.
+ * a dead integer pid is ignored; a fresh malformed or unreadable record is no evidence of a dead owner, so it refuses
+ * immediately (fail closed, packet step 6) and the WAIT names the file for a person to check. A malformed record older
+ * than RUN_LOCK_TAKEOVER_MS is a killed session's partial write (PICKER-lock-self-heal) and is ignored, so no clone
+ * stays locked until a person deletes a file. Never changed or removed here.
  */
 export function legacyRunLockHolder(commonDir, nowMs = Date.now()) {
   let names;
@@ -170,11 +174,18 @@ export function legacyRunLockHolder(commonDir, nowMs = Date.now()) {
     const pid = Number(body?.pid);
     if (Number.isInteger(pid) && pid > 0) {
       if (!pidAlive(pid)) continue;
-      const startedMs = Date.parse(String(body?.startedAt ?? ""));
-      if (Number.isFinite(startedMs) && nowMs - startedMs > RUN_LOCK_HUNG_MS) continue;
-      return { file, pid, startedAt: typeof body?.startedAt === "string" ? body.startedAt : null };
+      // PICKER-lock-self-heal: a live pid with no usable stamp is aged from the file's mtime.
+      const startedMs = lockStartedMs(file, body?.startedAt, nowMs);
+      if (nowMs - startedMs > RUN_LOCK_HUNG_MS) continue;
+      return { file, pid, startedAt: new Date(startedMs).toISOString() };
     }
-    return { file, pid: null, startedAt: null, unreadable: true };
+    // PICKER-lock-self-heal: a malformed record is evidence of a live owner only while it is fresh. Past
+    // RUN_LOCK_TAKEOVER_MS from its own mtime it is a killed session's partial write, so it is taken over instead
+    // of locking every session in the clone until a person deletes the file.
+    let mtimeMs = null;
+    try { mtimeMs = statSync(file).mtimeMs; } catch { continue; }
+    if (nowMs - mtimeMs > RUN_LOCK_TAKEOVER_MS) continue;
+    return { file, pid: null, startedAt: new Date(mtimeMs).toISOString(), unreadable: true };
   }
   return null;
 }
@@ -185,6 +196,17 @@ const queueDirOf = commonDir => path.join(commonDir, RUN_QUEUE_DIR_NAME);
 const pidAlive = pid => {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try { process.kill(pid, 0); return true; } catch (error) { return error?.code === "EPERM"; }
+};
+
+/**
+ * PICKER-lock-self-heal: when a lock began. Its recorded startedAt when that is a usable timestamp that is not in
+ * the future, and the lock file's own mtime otherwise, so a missing, unparseable or clock-skewed stamp can never
+ * hold a clone past the hung threshold.
+ */
+const lockStartedMs = (file, startedAt, nowMs) => {
+  const recorded = typeof startedAt === "number" ? startedAt : Date.parse(String(startedAt ?? ""));
+  if (Number.isFinite(recorded) && recorded <= nowMs) return recorded;
+  try { return statSync(file).mtimeMs; } catch { return nowMs; }
 };
 
 /**
@@ -208,8 +230,10 @@ export function acquireRunLock(file, nowMs = Date.now(), ownerPid = process.pid)
       return nowMs - mtimeMs > RUN_LOCK_TAKEOVER_MS ? null : { pid: null, startedAt: new Date(mtimeMs).toISOString() };
     }
     if (pidAlive(held.pid)) {
-      if (Number.isFinite(held.startedAt) && nowMs - held.startedAt > RUN_LOCK_HUNG_MS) return null;
-      return { pid: held.pid, startedAt: Number.isFinite(held.startedAt) ? new Date(held.startedAt).toISOString() : null };
+      // PICKER-lock-self-heal: a live pid with no usable stamp is aged from the file's mtime, never trusted forever.
+      const startedMs = lockStartedMs(file, held.startedAt, nowMs);
+      if (nowMs - startedMs > RUN_LOCK_HUNG_MS) return null;
+      return { pid: held.pid, startedAt: new Date(startedMs).toISOString() };
     }
     return null;
   };
@@ -579,6 +603,7 @@ export function avoidSetOf(values) {
 }
 
 export function argsOf(argv) {
+  warnIfUnauthenticated();
   const out = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -629,6 +654,19 @@ function ghToken() {
 }
 
 const githubTokenOf = () => process.env.GH_TOKEN || process.env.GITHUB_TOKEN || tryGit("config", "--get", "github.token") || ghToken();
+
+/**
+ * Say it before it costs anyone an hour.
+ *
+ * A run with no token makes unauthenticated requests: 60 per hour per IP instead of the account's 5,000, and
+ * a 304 on an unauthenticated request still counts, so the read cache cannot help either. On 20 Dec 2026 a
+ * session sat out an hour waiting for a "shared allowance" it was not touching. The picker now names the
+ * missing token on the way in, once per run, and keeps going.
+ */
+function warnIfUnauthenticated() {
+  if (githubTokenOf()) return;
+  console.error("next-task: no GitHub token (GH_TOKEN, GITHUB_TOKEN, git config github.token, or the gh CLI): this run is unauthenticated, so GitHub allows 60 requests per hour per IP instead of the account's 5,000, and cache 304s still count. Set GH_TOKEN and rerun.");
+}
 
 /**
  * PICKER-network-retry (D-324, D-321 (11)): one dropped connection must not stop every session.
@@ -683,6 +721,13 @@ export function githubReadStatsSnapshot() {
 
 function defaultGithubCacheDir() {
   if (resolvedCacheDir !== undefined) return resolvedCacheDir;
+  // Shared by every clone on the machine: a fresh clone used to start cold and pay full price for reads
+  // that a warm cache answers with a 304 that does not count against the allowance (D-470 (3)(d)).
+  const shared = sharedGithubCacheDir();
+  if (shared) {
+    resolvedCacheDir = shared;
+    return resolvedCacheDir;
+  }
   const dir = tryGit("rev-parse", "--git-common-dir");
   if (!dir) {
     resolvedCacheDir = null;
@@ -788,7 +833,7 @@ export async function github(repo, reqPath, {
             attempt -= 1;
             continue;
           }
-          throw new GithubRateLimitError(formatRateLimitStop(rl.resetEpochSec, currentNow), rl);
+          throw new GithubRateLimitError(formatRateLimitStop(rl.resetEpochSec, currentNow, { authenticated: Boolean(resolvedToken) }), rl);
         }
         const error = Object.assign(new Error(`GitHub ${reqPath} answered ${res.status}`), { status: res.status });
         if (attempt < GITHUB_READ_ATTEMPTS && isTransientGithubFailure(error)) { await sleepAsync(RETRY_DELAY_MS * attempt); continue; }
@@ -1336,7 +1381,13 @@ function reportParentFor(task) {
 function pushMarker(branch, parent, subject, body, scope = null) {
   const sha = git("commit-tree", `${parent}^{tree}`, "-p", parent, "-m", subject, ...(body ? ["-m", body] : []));
   requireCurrentRefs(scope);
-  const res = spawnSync("git", ["push", "-q", "origin", `${sha}:refs/heads/${branch}`], { encoding: "utf8", env: GIT_ENV });
+  const pushTimeoutMs = gitTimeoutMs(GIT_ENV);
+  const res = spawnSync("git", ["push", "-q", "origin", `${sha}:refs/heads/${branch}`], { encoding: "utf8", env: GIT_ENV, timeout: pushTimeoutMs, killSignal: "SIGKILL" });
+  // A push that never returns used to hold the run lock until the 15-minute takeover (owner report, 20 Dec 2026).
+  // Failing at the bound is cheaper for everyone: nothing was claimed, and the picker retries on its own.
+  if (res.error?.code === "ETIMEDOUT" || res.signal === "SIGKILL") {
+    fail(`STOP: git push to ${branch} did not finish in ${Math.round(pushTimeoutMs / 1000)}s and was stopped; nothing was claimed. Rerun the picker and it will retry; no person is needed.`, 2);
+  }
   if (res.status === 0) {
     if (tryGit("update-ref", originRef(branch), sha) === null) fail(`STOP: pushed ${branch}, but its tracking ref could not be refreshed; fetch origin before running again`, 2);
     if (decisionRefs.includes(branch)) decisionRefs.refs.set(branch, sha);
@@ -1431,8 +1482,18 @@ async function state({ withRelease = false } = {}) {
     if (e instanceof GithubRateLimitError) rateLimitErr ??= e;
     console.error(`next-task: ${e.message}`);
   };
-  try { mainCi = ciStateFromRuns((await github(doc.repo, "/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=10")).workflow_runs); }
-  catch (e) { noteGithubError(e); }
+  try {
+    // PICKER-main-ci-backlog: page past queued runs until the last completed main run is found, so a
+    // GitHub Actions backlog does not read as unknown and stop every session.
+    const runs = [];
+    for (let page = 1; page <= MAIN_CI_RUN_PAGES; page += 1) {
+      const body = await github(doc.repo, `/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=100&page=${page}`);
+      const pageRuns = Array.isArray(body?.workflow_runs) ? body.workflow_runs : [];
+      runs.push(...pageRuns);
+      if (ciRunsHaveCompleted(pageRuns) || pageRuns.length < 100) break;
+    }
+    mainCi = ciStateFromRuns(runs);
+  } catch (e) { noteGithubError(e); }
   try {
     // BRANCH-HYGIENE "See every pull request": page by page, never one page of 100 (D-085).
     const first = await github(doc.repo, "/pulls?state=open&per_page=100&page=1");
@@ -1620,7 +1681,7 @@ async function main() {
     const turn = waitForRunTurn(commonDir);
     if (!turn.acquired) {
       if (turn.unreadableLegacy) {
-        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${turn.unreadableLegacy.file} is unreadable or malformed, so it is treated as live); if no picker is running in that worktree, a person removes that file and reruns. Nothing was picked.\n`);
+        console.log(`NEXT: WAIT\nanother picker run is in progress on this clone (an older picker's lock ${turn.unreadableLegacy.file} is unreadable or malformed, so it is treated as live while it is fresh); it clears itself once it is ${RUN_LOCK_TAKEOVER_MS / 60_000} minutes old, or remove that file and rerun. Nothing was picked.\n`);
       } else {
         console.log(turn.message);
       }

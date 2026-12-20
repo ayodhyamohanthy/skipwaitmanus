@@ -32,9 +32,9 @@ function stubJobs(byOffset: (offset: number) => object = offset => resultPage({ 
 }
 
 const callsTo = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls.map(([url]) => String(url));
-const ui = (client: QueryClient, props: { query?: string; location?: string; onOpen?: (slug: string, url: string) => void } = {}) => (
+const ui = (client: QueryClient, props: { query?: string; location?: string; workMode?: "hybrid" | "onsite"; onOpen?: (slug: string, url: string) => void } = {}) => (
   <QueryClientProvider client={client}>
-    <SearchJobsPaged query={props.query ?? "dev"} location={props.location ?? "India"} onOpenJobLink={props.onOpen ?? vi.fn()} />
+    <SearchJobsPaged query={props.query ?? "dev"} location={props.location ?? "India"} workMode={props.workMode} onOpenJobLink={props.onOpen ?? vi.fn()} />
   </QueryClientProvider>
 );
 
@@ -43,6 +43,17 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.history.replaceState({}, "", "/"); });
+
+describe("SEARCH-work-mode-phrases (D-811): the paged read keeps the work mode", () => {
+  it("passes workMode to the /api/jobs/results read and keeps it on page 2", async () => {
+    const fetchMock = stubJobs();
+    render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }), { query: "engineer", location: "", workMode: "hybrid" }));
+    const nav = await screen.findByRole("navigation", { name: "Job results pages" });
+    expect(callsTo(fetchMock)).toContain("/api/jobs/results?q=engineer&workMode=hybrid&sort=relevant&offset=0");
+    fireEvent.click(within(nav).getByRole("button", { name: "Page 2" }));
+    await waitFor(() => expect(callsTo(fetchMock)).toContain("/api/jobs/results?q=engineer&workMode=hybrid&sort=relevant&offset=50"));
+  });
+});
 
 describe("SearchJobsPaged address page (D-720)", () => {
   it("starts on the page from the address and requests its 50-role offset", async () => {
@@ -133,6 +144,20 @@ describe("SearchJobsPaged location split and truthful count (D-441, D-728)", () 
     expect(screen.queryByRole("list", { name: "Matching jobs in India" })).toBeNull();
   });
 
+  it("says the in-location jobs are not on this page when locationTotal is positive but the page has none", async () => {
+    const jobs = Array.from({ length: 50 }, (_, index) => resultJob(index + 1, { locations: ["London"], locationMatch: false }));
+    stubJobs(() => resultPage({ jobs, total: 11565, locationTotal: 507, nextOffset: null }));
+    window.history.replaceState({}, "", "/explore?q=dev&location=India&page=12");
+    render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }), { query: "dev", location: "India" }));
+    const notice = await screen.findByTestId("universal-search-no-location-jobs");
+    expect(notice.textContent).toBe("No more jobs in India on this page. Here are jobs in other locations.");
+    expect(notice.textContent).not.toContain("No matching jobs in India right now");
+    const count = screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"));
+    expect(count).toBe("507 in India · 11,565 across all locations");
+    expect(screen.getByRole("list", { name: "Matching jobs in other locations" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Matching jobs in India" })).toBeNull();
+  });
+
   it("shows the location count beside the worldwide count and splits the page", async () => {
     const jobs = [
       resultJob(1, { locations: ["Bengaluru"], locationMatch: true }),
@@ -145,6 +170,16 @@ describe("SearchJobsPaged location split and truthful count (D-441, D-728)", () 
     expect(count).toBe("505 in India · 11,565 across all locations");
     expect(within(screen.getByRole("list", { name: "Matching jobs in India" })).getByText("Platform Engineer 1")).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Matching jobs in other locations" })).getByText("Platform Engineer 2")).toBeTruthy();
+  });
+
+  it("D-759: requests the split words and place and shows the real count", async () => {
+    const jobs = Array.from({ length: 50 }, (_, index) => resultJob(index + 1, { locations: ["Bengaluru"], locationMatch: true }));
+    const fetchMock = stubJobs(() => resultPage({ jobs, total: 11706, locationTotal: 334, nextOffset: 50 }));
+    render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }), { query: "Engineer", location: "Bengaluru" }));
+    await screen.findByRole("list", { name: "Matching jobs in Bengaluru" });
+    expect(callsTo(fetchMock)).toContain("/api/jobs/results?q=Engineer&sort=relevant&loc=Bengaluru&offset=0");
+    const count = screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"));
+    expect(count).toBe("334 in Bengaluru · 11,706 across all locations");
   });
 
   it("without a location keeps the single list and the worldwide count", async () => {
@@ -160,5 +195,20 @@ describe("SearchJobsPaged location split and truthful count (D-441, D-728)", () 
     render(ui(new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }), { query: "dev", location: "India" }));
     expect(await screen.findByRole("list", { name: "Matching jobs" })).toBeTruthy();
     expect(screen.queryByTestId("universal-search-no-location-jobs")).toBeNull();
+  });
+});
+
+describe("SEARCH-career-stage-level-query (D-892): the paged read keeps the level", () => {
+  it("passes level to the /api/jobs/results read and keeps it on page 2", async () => {
+    const fetchMock = stubJobs();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+        <SearchJobsPaged query="engineer" location="" level={2} onOpenJobLink={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    const nav = await screen.findByRole("navigation", { name: "Job results pages" });
+    expect(callsTo(fetchMock)).toContain("/api/jobs/results?q=engineer&level=2&sort=relevant&offset=0");
+    fireEvent.click(within(nav).getByRole("button", { name: "Page 2" }));
+    await waitFor(() => expect(callsTo(fetchMock)).toContain("/api/jobs/results?q=engineer&level=2&sort=relevant&offset=50"));
   });
 });

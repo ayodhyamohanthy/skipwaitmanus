@@ -60,9 +60,11 @@ export class SkipwaitApi extends Container {
 }
 
 import { fetchContainerReplayingIdempotent, fetchContainerWithStoppedRecovery } from "./containerRecovery";
-import { buildJobsTickRequest, isInternalApiPath, withoutJobsTickHeader } from "../shared/jobsTick";
+import { buildJobsTickRequest, isInternalApiPath, JOBS_SWEEPS_CRON, withoutJobsTickHeader, type JobsTickScope } from "../shared/jobsTick";
 import { withEdgeClientIp } from "../shared/clientIp";
 import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
+import { serveEdgeCachedJobs } from "../shared/edgeJobsCache";
+import { d1SnapshotStore, servePageSnapshot, snapshotCountriesOf, storePageSnapshot, warmPageSnapshots } from "./pageSnapshots";
 
 /**
  * Hosts this Worker answers on. skipwait.tech is the product's public site, so
@@ -76,7 +78,14 @@ const PUBLIC_API_HOSTS = new Set([
   "www.skipwait.tech",
 ]);
 
-type WorkerEnv = Record<string, unknown> & { SkipwaitApi: DurableObjectNamespace; API_RELEASE?: string };
+type WorkerEnv = Record<string, unknown> & {
+  SkipwaitApi: DurableObjectNamespace;
+  API_RELEASE?: string;
+  /** PERF-jobs-cold-snapshot: the D1 database holding the country-keyed first page. Absent means the feature is off. */
+  PAGE_SNAPSHOTS?: D1Database;
+  /** Comma-separated country labels to keep a copy for. Empty or absent turns the snapshot off. */
+  SNAPSHOT_COUNTRIES?: string;
+};
 
 function releaseOf(env: WorkerEnv): string {
   return typeof env.API_RELEASE === "string" && /^[a-f0-9]{40}$/.test(env.API_RELEASE) ? env.API_RELEASE.slice(0, 12) : "legacy";
@@ -121,21 +130,69 @@ export default {
     // A public request can never present the cron's tick token to the container.
     // Client-supplied X-Forwarded-For is never trusted: the container sees one
     // forwarding header, set here from Cloudflare's CF-Connecting-IP.
-    return fetchContainerWithStoppedRecovery(container, withEdgeClientIp(withoutJobsTickHeader(request)));
+    const upstream = () => fetchContainerWithStoppedRecovery(container, withEdgeClientIp(withoutJobsTickHeader(request)));
+    // PERF-jobs-cold-snapshot: a stored copy answers a first visitor in a country before the edge cache, which
+    // by definition has nothing for them. Only a fresh copy is used, and its age travels on the response.
+    const snapshot = await servePageSnapshot(request, {
+      store: env.PAGE_SNAPSHOTS ? d1SnapshotStore(env.PAGE_SNAPSHOTS) : null,
+      buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
+      now: () => Date.now(),
+      waitUntil: promise => ctx.waitUntil(promise),
+    }).catch(() => null);
+    if (snapshot) return snapshot;
+    // PERF-jobs-cold (D-751): the default first /api/jobs/results page is served from the edge cache;
+    // every other API request goes straight to the container.
+    const served = await serveEdgeCachedJobs(request, {
+      buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
+      waitUntil: promise => ctx.waitUntil(promise),
+    }, upstream);
+    // PERF-jobs-cold-snapshot: the first visitor in a country after a deploy pays the render; store what they
+    // got, so the second one reads bytes instead of waiting for the hourly cron. The build key is unchanged, so
+    // a copy from a previous build is never served.
+    if (env.PAGE_SNAPSHOTS) {
+      const store = d1SnapshotStore(env.PAGE_SNAPSHOTS);
+      const buildId = typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy";
+      ctx.waitUntil(storePageSnapshot(request, served.clone(), { store, buildId, now: () => Date.now() }));
+    }
+    return served;
   },
 
-  // Cron trigger (wrangler.jsonc triggers.crons): POST the scheduled-jobs tick
+  // Cron triggers (wrangler.jsonc triggers.crons): POST the scheduled-jobs tick
   // to the same container, signed with HMAC(JWT_SECRET, minute) per
   // shared/jobsTick.ts. The container runs each due job once per window, so a
   // replay after a stopped-instance start is safe. A non-2xx answer throws so
   // the cron invocation is marked failed in Workers observability.
+  // P0-jobs-sweeps-overdue: the :30 trigger runs only the two heavy search sweeps; the hourly trigger
+  // runs every other job, so neither tick approaches the Worker's 15-minute wall-clock limit.
   async scheduled(controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
     const secret = typeof env.JWT_SECRET === "string" ? env.JWT_SECRET : "";
     if (!secret) throw new Error("Scheduled jobs tick skipped: JWT_SECRET is not set on the Worker");
     const container = getContainer(env.SkipwaitApi, `skipwaitmanus-api-${releaseOf(env)}`);
-    const response = await fetchContainerReplayingIdempotent(container, () => buildJobsTickRequest(secret, Date.now()));
+    const scope: JobsTickScope = controller.cron === JOBS_SWEEPS_CRON ? "sweeps" : "main";
+    const response = await fetchContainerReplayingIdempotent(container, () => buildJobsTickRequest(secret, Date.now(), undefined, scope));
     const body = await response.text();
     if (!response.ok) throw new Error(`Scheduled jobs tick (${controller.cron}) failed with HTTP ${response.status}`);
     console.log(`[jobs] tick ${controller.cron} ${body.slice(0, 1000)}`);
+    // PERF-jobs-cold-snapshot: on the hourly tick only, after the jobs have run, re-render the default first page
+    // for each configured country and store it. The tick has just woken the container, so these renders are cheap
+    // and the next first visitor in each country reads bytes. A failure here never fails the tick: the snapshot is
+    // an optimisation, and the container path is still there.
+    if (scope === "main") {
+      ctx.waitUntil((async () => {
+        const countries = snapshotCountriesOf(env);
+        if (!env.PAGE_SNAPSHOTS || countries.length === 0) return;
+        // The container renders the same URL a visitor would ask for; the canonical host is the site's own.
+        const origin = "https://skipwait.me";
+        const results = await warmPageSnapshots({
+          store: d1SnapshotStore(env.PAGE_SNAPSHOTS),
+          countries,
+          buildId: typeof env.API_RELEASE === "string" && env.API_RELEASE.length > 0 ? env.API_RELEASE : "legacy",
+          origin,
+          fetchPage: url => fetchContainerWithStoppedRecovery(container, new Request(url, { headers: { accept: "application/json" } })),
+          now: () => Date.now(),
+        });
+        console.log(`[snapshot] ${results.map(r => `${r.country ?? "none"}=${r.stored ? "stored" : r.reason ?? r.status}`).join(" ")}`);
+      })().catch(error => console.log(`[snapshot] warm failed: ${error instanceof Error ? error.message : String(error)}`)));
+    }
   },
 };

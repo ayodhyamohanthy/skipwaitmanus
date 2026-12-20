@@ -95,3 +95,4 @@ a shorter phone line changes. Phone copy changes so the build PR carries the D-5
 ## Status
 
 - ASK-drawer-refund-phone: registered — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · cada — 2026-12-19 — CEO review (D-737); build, red-first test and 390/320 captures pending.
+- ASK-drawer-refund-phone: in progress — Claude Code · 8972 — 2026-12-19 — branch agent/queue/ask-drawer-refund-phone — the phone refund line in AskDrawer.tsx drops `truncate` and wraps beside the shrink-0 Refund policy link (items-start so wrapped lines align top), so "after pickup it stays charged." shows in full at 390 and 320 while the desktop paragraph is unchanged; red-first askDrawer.refundCollapse.test.tsx updated to pin the complete sentence and no truncate (failed before, 29 focused tests pass after); captures and live proof pending.

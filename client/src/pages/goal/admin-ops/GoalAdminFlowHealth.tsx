@@ -25,6 +25,9 @@ const BODY = "Requests, claims, decisions and company corridors without verified
 // ADMIN-revenue-banded (D-604): plain-word labels for the banded revenue panel.
 const bandedKindLabel = (kind: string) => kind === "plan" ? "plan purchases" : kind === "referral" ? "extra-referral purchases" : `${kind} purchases`;
 const bandedPlanLabel = (planId: string) => PLAN_FAMILY.find(plan => plan.id === planId)?.label ?? planId;
+// D-937: plain-word labels for the closed visit source/device labels. "direct" never means "typed the URL".
+const VISIT_SOURCE_LABELS: Readonly<Record<string, string>> = { direct: "Direct (no referrer)", internal: "Internal", search: "Search", social: "Social", referral: "Referral", unknown: "Unknown" };
+const VISIT_DEVICE_LABELS: Readonly<Record<string, string>> = { desktop: "Desktop", mobile: "Mobile", tablet: "Tablet", unknown: "Unknown" };
 
 export default function GoalAdminFlowHealth() {
   useGoalPageTitle("adminFlowHealth");
@@ -75,7 +78,7 @@ export default function GoalAdminFlowHealth() {
             <OpsMetric label="Requests created" value={String(health.funnel.requestsCreated)} detail="Private Job Seeker requests routed." />
             <OpsMetric label="Requests claimed" value={String(health.funnel.requestsClaimed)} detail="A verified employee chose to review." />
             <OpsMetric label="Decisions recorded" value={String(health.funnel.decisionsRecorded)} detail="Approved or declined, factually recorded." />
-            <OpsMetric label="Waiting for coverage" value={String(health.funnel.waitingForCoverage)} detail="Pending requests with no employee claim." />
+            <OpsMetric label="Waiting for coverage" value={String(health.funnel.waitingForCoverage)} detail="Pending requests at companies with no available verified employee yet." />
           </section>
           <p className="mt-3">
             {health.funnel.waitingForCoverage > 0
@@ -87,7 +90,7 @@ export default function GoalAdminFlowHealth() {
             <OpsPanel
               className="mt-5"
               title="Activation funnel"
-              subtitle={`Last ${health.activationFunnel.windowDays} days, counted from existing server rows and auth events. Counts only — no person, address or request text. Visit and drafted are not measured server-side.`}
+              subtitle={`Last ${health.activationFunnel.windowDays} days, counted from existing server rows and auth events. Counts only — no person, address or request text. Visit counts valid job-link previews; drafted is not measured server-side.`}
             >
               {health.activationFunnel.steps.every(step => !step.measured || step.count === 0) ? (
                 <OpsNote>No sign-in or request was recorded in this window yet. Nothing here is estimated or filled in.</OpsNote>
@@ -102,7 +105,24 @@ export default function GoalAdminFlowHealth() {
                       step.measured ? (step.conversionPct === null ? "—" : `${step.conversionPct}%`) : "Not measured server-side",
                     ])}
                   />
-                  <p className="mt-2 text-g-meta text-g-ink-2">Conversion is the share of the previous measured step. Visit and drafted have no server-side event today; web analytics is the owner-provisioned step (D-054).</p>
+                  <p className="mt-2 text-g-meta text-g-ink-2">Conversion is the share of the previous measured step. Visit counts valid job-link previews that reach the server, not page views or people; drafted has no server-side event today (D-054).</p>
+                  {health.activationFunnel.visitCounts ? (
+                    <div className="mt-4">
+                      <h3 className="text-g-label text-g-ink">Valid job-link previews by source and device</h3>
+                      <p className="mt-1 text-g-meta text-g-ink-2">Total {health.activationFunnel.visitCounts.total} valid preview call{health.activationFunnel.visitCounts.total === 1 ? "" : "s"} in the last {health.activationFunnel.windowDays} days.</p>
+                      <OpsTable
+                        label="Valid job-link previews by source"
+                        head={["Source", "Previews"]}
+                        rows={health.activationFunnel.visitCounts.bySource.map(row => [VISIT_SOURCE_LABELS[row.source] ?? row.source, row.count])}
+                      />
+                      <OpsTable
+                        label="Valid job-link previews by device"
+                        head={["Device", "Previews"]}
+                        rows={health.activationFunnel.visitCounts.byDevice.map(row => [VISIT_DEVICE_LABELS[row.device] ?? row.device, row.count])}
+                      />
+                      <p className="mt-2 text-g-meta text-g-ink-2">Counts valid job-link preview calls that reach the server, not people or page views: one person pasting three links counts three times, a cached preview answer may not reach the server, and a landing page view that never previews a link is not counted. Source is a browser-computed closed label; in-app and privacy-stripped browsers send no referrer and land in direct or unknown (direct never means typed the URL), and a missing or invalid label is not counted. Device comes from the request user agent; an absent or unrecognised agent is unknown and obvious crawlers are dropped. A useful product signal, not audited analytics.</p>
+                    </div>
+                  ) : null}
                 </>
               )}
             </OpsPanel>
@@ -198,7 +218,12 @@ export default function GoalAdminFlowHealth() {
           <div className="mt-5 grid gap-5 gdesk:grid-cols-[1.2fr_.8fr]">
             <OpsPanel icon={UsersRound} title="Company coverage gaps" subtitle="Use this to improve liquidity with a careful, company-specific invitation—not a broadcast or contact scrape.">
               {health.coverageGaps.length ? (
-                <OpsTable label="Company coverage gaps" head={["Company corridor", "Private requests waiting", "Verified coverage"]} rows={health.coverageGaps.map(gap => [gap.companyDomain, gap.waitingRequests, gap.verifiedCoverage])} />
+                <>
+                  <OpsTable label="Company coverage gaps" head={["Company corridor", "Private requests waiting", "Verified coverage"]} rows={health.coverageGaps.map(gap => [gap.companyDomain, gap.waitingRequests, gap.verifiedCoverage])} />
+                  {health.coverageGapsSummary && health.coverageGapsSummary.totalCompanies > health.coverageGaps.length ? (
+                    <p className="mt-2 text-g-meta text-g-ink-2">Showing the top {health.coverageGaps.length} of {health.coverageGapsSummary.totalCompanies} uncovered companies by waiting requests.</p>
+                  ) : null}
+                </>
               ) : (
                 <OpsNote>No uncovered pending company corridors are currently recorded. This does not reveal individual employee availability.</OpsNote>
               )}

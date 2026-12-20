@@ -144,14 +144,14 @@ describe("allow-listed pre-acceptance request summary", () => {
     vi.stubEnv("FIRSTVISIT_EMAIL_STEPS_ENABLED", "false");
     const offResponse = await request(off.app).get(`/api/referrer-review-links/${"b".repeat(48)}`).set("x-test-user", "employee");
     expect(offResponse.status).toBe(200);
-    expect(offResponse.body).toEqual({ review: { ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] } });
+    expect(offResponse.body).toEqual({ review: { ready: true, requestId: 81, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] } });
     expect(JSON.stringify(offResponse.body)).not.toContain("Product Designer");
 
     const on = appFor({ resolveReferrerReviewEmailLink: resolve });
     vi.stubEnv("FIRSTVISIT_EMAIL_STEPS_ENABLED", "true");
     const onResponse = await request(on.app).get(`/api/referrer-review-links/${"b".repeat(48)}`).set("x-test-user", "employee");
     expect(onResponse.status).toBe(200);
-    expect(onResponse.body).toEqual({ review: { ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], ask: allowListed } });
+    expect(onResponse.body).toEqual({ review: { ready: true, requestId: 81, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], ask: allowListed } });
     expect(onResponse.headers["cache-control"]).toBe("private, no-store");
     expect(JSON.stringify(onResponse.body)).not.toMatch(/candidateName|candidateMessage|fileName|fileId|Ada/);
   });
@@ -161,6 +161,6 @@ describe("allow-listed pre-acceptance request summary", () => {
     vi.stubEnv("FIRSTVISIT_EMAIL_STEPS_ENABLED", "true");
     const response = await request(app).get(`/api/referrer-review-links/${"b".repeat(48)}`).set("x-test-user", "employee");
     expect(response.status).toBe(200);
-    expect(response.body.review).toEqual({ ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] });
+    expect(response.body.review).toEqual({ ready: true, requestId: 81, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"] });
   });
 });

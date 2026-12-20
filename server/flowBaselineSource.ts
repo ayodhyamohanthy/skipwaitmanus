@@ -7,12 +7,12 @@
 import { and, count, eq, gte, inArray, isNull, ne, or } from "drizzle-orm";
 import { isReferrerExclusionCode } from "../shared/passReasons";
 import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
-import { canonicalPeople, companyDomains, jobs, profiles, referralAvailabilitySlots, referralRequests, referralRequestPasses, referralTransitionEvents, tokenBalances, users } from "../drizzle/schema";
+import { canonicalPeople, companies, companyDomains, jobs, profiles, referralAvailabilitySlots, referralRequests, referralRequestPasses, referralTransitionEvents, tokenBalances, users } from "../drizzle/schema";
 import type { getDb } from "./db";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 
-export type BaselineRequestRow = { id: number; companyDomain: string; status: string; referrerId: number | null; createdAt: Date | string; coverageVisibleAt?: Date | string | null };
+export type BaselineRequestRow = { id: number; companyDomain: string; status: string; referrerId: number | null; createdAt: Date | string; coverageVisibleAt?: Date | string | null; role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null };
 export type BaselineReferrerRow = { userId: number; accountType: string | null; workEmailDomain: string | null; workEmailVerifiedAt: Date | null; workEmailBouncedAt?: Date | null; paused: boolean; referralCapacity: number | null; userSuspended: boolean; personSuspended: boolean | null };
 export type BaselineTransitionRow = { requestId: number; actorUserId: number; action: string; createdAt: Date | string; resultingStatus?: string | null };
 export type BaselineWalletRow = { plan: string; trialEndsAt: Date | null; subscriptionCurrentTermEnd: Date | null };
@@ -23,7 +23,7 @@ export type FlowBaselineSource = {
   loadTransitionsSince(sinceMs: number): Promise<BaselineTransitionRow[]>;
   loadReferrerProfiles(): Promise<BaselineReferrerRow[]>;
   loadAllocatedSlotCounts(userIds: readonly number[]): Promise<ReadonlyMap<number, number>>;
-  loadCompanyDomains(): Promise<Array<{ companyId: number; domain: string }>>;
+  loadCompanyDomains(): Promise<Array<{ companyId: number; domain: string; isPrimary?: boolean | null }>>;
   loadSubscriberWallets(): Promise<BaselineWalletRow[]>;
   countRequestsWithoutTransitions(sinceMs: number): Promise<number>;
 };
@@ -34,8 +34,8 @@ export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
     // D-393 (a): a sandbox request is invisible to the weekly baseline's real totals.
     loadRequests: async () => {
       const sandboxSeekerId = (await db.select({ id: users.id }).from(users).where(eq(users.email, SANDBOX_SEEKER_EMAIL)).limit(1))[0]?.id ?? null;
-      const base = db.select({ id: referralRequests.id, companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId, createdAt: referralRequests.createdAt, coverageVisibleAt: referralRequests.coverageVisibleAt })
-        .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id));
+      const base = db.select({ id: referralRequests.id, companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId, createdAt: referralRequests.createdAt, coverageVisibleAt: referralRequests.coverageVisibleAt, role: users.role, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
+        .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(users, eq(users.id, referralRequests.jobSeekerId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId));
       return sandboxSeekerId === null ? base : base.where(ne(referralRequests.jobSeekerId, sandboxSeekerId));
     },
     // D-038-A/B (§4.2): a lapse writes a pass row so every exclusion applies, but it is not a pass the
@@ -55,7 +55,10 @@ export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
         .groupBy(referralAvailabilitySlots.referrerId);
       return new Map(rows.map(row => [row.referrerId, Number(row.allocated)]));
     },
-    loadCompanyDomains: () => db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain }).from(companyDomains),
+    // D-828: listed companies' registered domains only, with their primary flag, matching
+    // resolveListedCompanyDomainFamily (D-363). Unlisted or hidden domains stay exact singletons.
+    loadCompanyDomains: () => db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain, isPrimary: companyDomains.isPrimary })
+      .from(companyDomains).innerJoin(companies, eq(companies.id, companyDomains.companyId)).where(eq(companies.status, "listed")),
     // D-393 (4) / D-018: the two fixed sandbox accounts are never real paying subscribers. A wallet whose
     // user row has no email stays counted (null-safe filter), and everyone else is counted unchanged.
     loadSubscriberWallets: () => db.select({ plan: tokenBalances.plan, trialEndsAt: tokenBalances.trialEndsAt, subscriptionCurrentTermEnd: tokenBalances.subscriptionCurrentTermEnd }).from(tokenBalances)

@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SearchJobHit, SearchResponse } from "@shared/search";
-import { UNIVERSAL_SEARCH_DEBOUNCE_MS, fetchUniversalSearch, isUniversalSearchInvalid, useUniversalSearch } from "./universalSearch";
+import { UNIVERSAL_SEARCH_DEBOUNCE_MS, fetchUniversalSearch, isUniversalSearchInvalid, searchNoMatchLine, useUniversalSearch } from "./universalSearch";
 import { UniversalSearchResults } from "./UniversalSearchResults";
 import type { UniversalSearchState } from "./universalSearch";
 import { jsonResponse, resultJob, resultPage } from "@/pages/jobs/jobsResults.fixtures";
@@ -115,6 +115,16 @@ describe("fetchUniversalSearch", () => {
     stub(200, { ...answer(), jobs: [{ ...job(), applyUrl: "not a url" }] });
     await expect(fetchUniversalSearch("x")).rejects.toThrow();
   });
+
+  it("marks locDefault=1 only for the connection's country default (D-514, BUG-2671)", async () => {
+    const fetchMock = stub(200, answer());
+    await fetchUniversalSearch("Engineer in Bengaluru", "United States", "off", undefined, true);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1&locDefault=1");
+    await fetchUniversalSearch("Engineer in Bengaluru", "United States");
+    expect(String(fetchMock.mock.calls[1]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1");
+    await fetchUniversalSearch("Engineer in Bengaluru", "", "off", undefined, true);
+    expect(String(fetchMock.mock.calls[2]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru");
+  });
 });
 
 describe("useUniversalSearch", () => {
@@ -153,10 +163,178 @@ describe("useUniversalSearch", () => {
     expect(result.current.status).toBe("idle");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("reports the place the server ranked when a typed place won over the connection default (D-514, BUG-2671)", async () => {
+    const fetchMock = stub(200, answer({
+      query: "Engineer in Bengaluru",
+      jobs: [job({ title: "Engineering Manager", locations: ["Bengaluru"], locationMatch: true })],
+      locationResult: { location: "Bengaluru", state: "matched", query: "Engineer" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("Engineer in Bengaluru", true, "United States", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1&locDefault=1");
+    expect(result.current.location).toBe("United States");
+    expect(result.current.rankedLocation).toBe("Bengaluru");
+    expect(result.current.rankedQuery).toBe("Engineer");
+    expect(result.current.noMatch).toBe(false);
+  });
+
+  it("D-759: exposes no rankedQuery when the server did not split an inline place", async () => {
+    stub(200, answer({ query: "engineer", locationResult: { location: "India", state: "matched" } }));
+    const { result } = renderHook(() => useUniversalSearch("engineer", true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.rankedLocation).toBe("India");
+    expect(result.current.rankedQuery).toBeUndefined();
+  });
+
+  it("D-783: exposes the job-word splitQuery as rankedQuery", async () => {
+    stub(200, answer({ query: "engineer jobs", splitQuery: "engineer", jobs: [job({ title: "Software Engineer" })] }));
+    const { result } = renderHook(() => useUniversalSearch("engineer jobs", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.rankedQuery).toBe("engineer");
+    expect(result.current.jobs.map(item => item.title)).toEqual(["Software Engineer"]);
+    expect(result.current.noMatch).toBe(false);
+  });
+
+  it("SEARCH-jobs-word-place-query (D-845): exposes the remote location result query for a leading jobs word", async () => {
+    stub(200, answer({
+      query: "jobs remote software engineer",
+      splitQuery: "software engineer",
+      jobs: [job({ id: 31, title: "Software Engineer", locationMatch: true })],
+      locationResult: { location: "remote", state: "matched", query: "software engineer" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("jobs remote software engineer", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.rankedLocation).toBe("remote");
+    expect(result.current.rankedQuery).toBe("software engineer");
+    expect(result.current.jobs.map(item => item.id)).toEqual([31]);
+    expect(result.current.noMatch).toBe(false);
+  });
+
+  it("D-852: exposes a role word that is a company prefix (data jobs) as rankedQuery", async () => {
+    stub(200, answer({ query: "data jobs", splitQuery: "data", jobs: [job({ title: "Data Engineer" })] }));
+    const { result } = renderHook(() => useUniversalSearch("data jobs", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.rankedQuery).toBe("data");
+    expect(result.current.jobs.map(item => item.title)).toEqual(["Data Engineer"]);
+    expect(result.current.noMatch).toBe(false);
+  });
+
+  it("D-765: a company-name answer for 'stripe careers' is not a no-match and carries the company and its jobs", async () => {
+    stub(200, answer({
+      kind: "company-name", query: "stripe careers",
+      companies: [{ slug: "stripe", name: "Stripe", initials: "ST", industry: "Payments", location: "Global", functions: ["Engineering"], blurb: "x", domains: ["stripe.com"], referrerPresence: "present" }],
+      jobs: [job({ id: 9, companySlug: "stripe", companyName: "Stripe", title: "Payments Engineer" })],
+    }));
+    const { result } = renderHook(() => useUniversalSearch("stripe careers", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.kind).toBe("company-name");
+    expect(result.current.suggestions.map(company => company.slug)).toEqual(["stripe"]);
+    expect(result.current.jobs.map(item => item.id)).toEqual([9]);
+    expect(result.current.noMatch).toBe(false);
+  });
+
+  it("D-777: flags a bare remote-jobs answer as the remote work-mode list", async () => {
+    stub(200, answer({ query: "remote jobs", jobs: [job({ id: 12, locationMatch: true })], locationResult: { location: "remote", state: "matched" } }));
+    const { result } = renderHook(() => useUniversalSearch("remote jobs", true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.remoteJobs).toBe(true);
+    expect(result.current.rankedLocation).toBe("remote");
+    expect(result.current.rankedQuery).toBeUndefined();
+  });
+
+  it("D-795: exposes splitPlaceOnly with an empty rankedQuery for a place-only job query", async () => {
+    stub(200, answer({
+      query: "jobs in bengaluru", splitPlaceOnly: true, jobs: [job({ id: 13, title: "Backend Engineer", locations: ["Bengaluru"] })],
+      locationResult: { location: "bengaluru", state: "matched" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("jobs in bengaluru", true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitPlaceOnly).toBe(true);
+    expect(result.current.rankedQuery).toBe("");
+    expect(result.current.rankedLocation).toBe("bengaluru");
+    expect(result.current.jobs.map(item => item.title)).toEqual(["Backend Engineer"]);
+  });
+
+  it("D-813: exposes splitWorkMode and splitLocation for a remote-in-place answer", async () => {
+    stub(200, answer({
+      query: "remote in india", splitWorkMode: "remote", splitLocation: "india",
+      jobs: [job({ id: 14, locationMatch: true })], locationResult: { location: "india", state: "matched" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("remote in india", true, "United States", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe("remote");
+    expect(result.current.splitLocation).toBe("india");
+    expect(result.current.rankedLocation).toBe("india");
+    expect(result.current.jobs.map(item => item.id)).toEqual([14]);
+  });
+
+  it("D-861: exposes splitWorkMode and splitLocation for a work-from-home-in-place answer", async () => {
+    stub(200, answer({
+      query: "work from home jobs in india", splitWorkMode: "remote", splitLocation: "india",
+      jobs: [job({ id: 16, locationMatch: true })], locationResult: { location: "india", state: "matched" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("work from home jobs in india", true, "United States", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe("remote");
+    expect(result.current.splitLocation).toBe("india");
+    expect(result.current.rankedLocation).toBe("india");
+    expect(result.current.rankedQuery).toBeUndefined();
+    expect(result.current.jobs.map(item => item.id)).toEqual([16]);
+  });
+
+  it.each(["work from home", "wfh", "work from anywhere", "work from home jobs", "wfh jobs", "remote work from home"])("D-796: flags %j as the remote work-mode list", async query => {
+    stub(200, answer({ query, jobs: [job({ id: 12, locationMatch: true })], locationResult: { location: "remote", state: "matched" } }));
+    const { result } = renderHook(() => useUniversalSearch(query, true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.remoteJobs).toBe(true);
+    expect(result.current.rankedLocation).toBe("remote");
+    expect(result.current.rankedQuery).toBeUndefined();
+  });
+
+  it.each(["remote work jobs", "remote work roles", "work remote jobs"])("D-830: flags %j as the remote work-mode list", async query => {
+    stub(200, answer({ query, jobs: [job({ id: 12, locationMatch: true })], locationResult: { location: "remote", state: "matched" } }));
+    const { result } = renderHook(() => useUniversalSearch(query, true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.remoteJobs).toBe(true);
+    expect(result.current.rankedLocation).toBe("remote");
+    expect(result.current.rankedQuery).toBeUndefined();
+  });
+
+  it.each([
+    ["remote work engineer", "engineer"],
+    ["remote work data analyst", "data analyst"],
+    ["work remote engineer", "engineer"],
+  ] as const)("D-830: carries splitWorkMode remote and splitQuery %j for %j", async (query, words) => {
+    stub(200, answer({ query, splitWorkMode: "remote", splitQuery: words, jobs: [job({ id: 15, locationMatch: true })], locationResult: { location: "remote", state: "matched", query: words } }));
+    const { result } = renderHook(() => useUniversalSearch(query, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe("remote");
+    expect(result.current.splitQuery).toBe(words);
+    expect(result.current.rankedQuery).toBe(words);
+    expect(result.current.remoteJobs).toBe(false);
+  });
+
+  it.each([["hybrid jobs", "hybrid"], ["onsite jobs", "onsite"], ["work from office", "onsite"]])("D-811: carries splitWorkMode %s for %j", async (query, mode) => {
+    stub(200, answer({ query, splitWorkMode: mode as "hybrid" | "onsite", jobs: [job({ id: 14 })] }));
+    const { result } = renderHook(() => useUniversalSearch(query, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe(mode);
+    expect(result.current.remoteJobs).toBe(false);
+  });
+
+  it("D-811: carries splitWorkMode and splitQuery for hybrid engineer", async () => {
+    stub(200, answer({ query: "hybrid engineer", splitWorkMode: "hybrid", splitQuery: "engineer", jobs: [job({ id: 15 })] }));
+    const { result } = renderHook(() => useUniversalSearch("hybrid engineer", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe("hybrid");
+    expect(result.current.splitQuery).toBe("engineer");
+    expect(result.current.rankedQuery).toBe("engineer");
+  });
 });
 
 describe("UniversalSearchResults", () => {
-  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions">> = {}) => ({
+  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation" | "rankedQuery" | "remoteJobs" | "splitPlaceOnly" | "splitWorkMode" | "splitLocation">> = {}) => ({
     status: "ready" as const, query: "product designer", kind: "job-title" as const,
     suggestions: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" as const, noMatch: false,
     retry: () => undefined, ...over,
@@ -178,6 +356,16 @@ describe("UniversalSearchResults", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1");
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("D-755/D-452 (8): shows when the job list was last updated and nothing when the answer has no time", () => {
+    const updatedAt = new Date(Date.now() - 12 * 60_000).toISOString();
+    const { unmount } = renderResults(<UniversalSearchResults state={ready({ jobs: [job()], updatedAt })} onOpenJobLink={vi.fn()} />);
+    const time = screen.getByText("Updated 12 min ago").closest("time");
+    expect(time?.getAttribute("datetime")).toBe(updatedAt);
+    unmount();
+    renderResults(<UniversalSearchResults state={ready({ jobs: [job()] })} onOpenJobLink={vi.fn()} />);
+    expect(screen.queryByText(/Updated /)).toBeNull();
   });
 
   it("WALL-job-marker (D-568): shows the plain sentence for a job with a live post and opens that post's ask link", async () => {
@@ -240,6 +428,44 @@ describe("UniversalSearchResults", () => {
     expect(await screen.findByRole("list", { name: "Matching jobs in India" })).toBeTruthy();
     expect(screen.getByRole("list", { name: "Matching jobs in other locations" })).toBeTruthy();
     expect(screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"))).toBe("505 in India · 11,565 across all locations");
+  });
+
+  it("says the in-location jobs are not on this page on a later paged result (D-750)", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({
+      jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1, { locations: ["London"], locationMatch: false })),
+      total: 11565, locationTotal: 507, nextOffset: null,
+    });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", "/explore?q=product+designer&location=India&page=12");
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "India" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    const notice = await screen.findByTestId("universal-search-no-location-jobs");
+    expect(notice.textContent).toBe("No more jobs in India on this page. Here are jobs in other locations.");
+    expect(notice.textContent).not.toContain("No matching jobs in India right now");
+    expect(screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"))).toBe("507 in India · 11,565 across all locations");
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=product+designer&sort=relevant&loc=India&offset=550");
+  });
+
+  it("D-755/D-452 (8): the paged /explore list shows the updatedAt from /api/jobs/results", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const updatedAt = new Date(Date.now() - 12 * 60_000).toISOString();
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 120, nextOffset: 50, updatedAt });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ jobs: many, location: "London" } as Parameters<typeof ready>[0])} onOpenJobLink={vi.fn()} />, { wrapper });
+    const time = (await screen.findByText("Updated 12 min ago")).closest("time");
+    expect(time?.getAttribute("datetime")).toBe(updatedAt);
   });
 
   it("says a request goes to the company's employees as they join when it has none (D-439)", () => {
@@ -324,6 +550,40 @@ describe("UniversalSearchResults", () => {
     expect(screen.queryByText(/Other jobs that mention/)).toBeNull();
   });
 
+  it("D-768: a company-website answer names the resolved company and links See all jobs by its name", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "stripe.com", kind: "company-website", suggestions: [company("stripe", "Stripe")],
+        jobs: Array.from({ length: 20 }, (_, index) => job({ id: index + 1, companySlug: "stripe", companyName: "Stripe", title: `Stripe Role ${index + 1}` })) })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(listNames()).toEqual(["Jobs at Stripe"]);
+    expect(screen.getByRole("link", { name: "See all jobs for “Stripe”" }).getAttribute("href")).toBe("/jobs?q=Stripe");
+  });
+
+  it("SEARCH-careers-page-url (D-819): a pasted careers page URL names the resolved company and links See all jobs by its name", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "https://stripe.com/careers", kind: "company-website", suggestions: [company("stripe", "Stripe")],
+        jobs: Array.from({ length: 20 }, (_, index) => job({ id: index + 1, companySlug: "stripe", companyName: "Stripe", title: `Stripe Role ${index + 1}` })) })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(listNames()).toEqual(["Jobs at Stripe"]);
+    const seeAll = screen.getByRole("link", { name: "See all jobs for “Stripe”" });
+    expect(seeAll.getAttribute("href")).toBe("/jobs?q=Stripe");
+    expect(seeAll.getAttribute("href")).not.toContain("stripe.com");
+  });
+
+  it("D-768: a company-website answer labels other companies' mentions by the company name, not the URL", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "stripe.com", kind: "company-website", suggestions: [company("stripe", "Stripe")],
+        jobs: [
+          job({ id: 1, companySlug: "stripe", companyName: "Stripe", title: "Data Analyst" }),
+          job({ id: 2, companySlug: "acme", companyName: "Acme", title: "Stripe Payments Integrator" }),
+        ] })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(listNames()).toEqual(["Jobs at Stripe", "Other jobs that mention “Stripe”"]);
+  });
+
   it("a title search keeps the one plain job list", () => {
     renderResults(<UniversalSearchResults state={ready({ query: "data analyst", jobs: [job({ title: "Data Analyst" })] })} onOpenJobLink={vi.fn()} />);
     expect(listNames()).toEqual(["Jobs"]);
@@ -335,6 +595,153 @@ describe("UniversalSearchResults", () => {
     expect(screen.getByRole("region", { name: "Search results" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Alert me to new matching jobs" })).toBeTruthy();
     expect(container.textContent).toContain("Saves “product designer”.");
+  });
+
+  it("labels matching jobs with the place the server ranked and saves the split words and place (BUG-2671, D-759)", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "Engineer in Bengaluru", location: "United States", rankedLocation: "Bengaluru", rankedQuery: "Engineer",
+        jobs: [job({ title: "Engineering Manager", locations: ["Bengaluru"], locationMatch: true })] })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in Bengaluru" })).getByText("Engineering Manager")).toBeTruthy();
+    expect(screen.getByText(/Saves “Engineer” in Bengaluru\./)).toBeTruthy();
+  });
+
+  it("D-759: uses the split words and place for the paged list, the See all jobs link and the alert offer", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({
+      jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1, { locations: ["Bengaluru"], locationMatch: true })),
+      total: 11706, locationTotal: 334, nextOffset: 50,
+    });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ query: "Engineer in Bengaluru", location: "India", rankedLocation: "Bengaluru", rankedQuery: "Engineer", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
+    await screen.findByRole("list", { name: "Matching jobs in Bengaluru" });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=Engineer&sort=relevant&loc=Bengaluru&offset=0");
+    const count = screen.getAllByRole("status").map(node => node.textContent?.replace(/\s+/g, " ").trim()).find(text => text?.includes("across all locations"));
+    expect(count).toBe("334 in Bengaluru · 11,706 across all locations");
+    expect(screen.getByRole("link", { name: "See all jobs for “Engineer in Bengaluru”" }).getAttribute("href")).toBe("/jobs?q=Engineer&location=Bengaluru");
+    expect(screen.getByText(/Saves “Engineer” in Bengaluru\./)).toBeTruthy();
+  });
+
+  it("D-759: without a split keeps the raw query and the explicit place for the link and alert", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    renderResults(<UniversalSearchResults state={ready({ query: "product designer", location: "India", rankedLocation: "India", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "See all jobs for “product designer”" }).getAttribute("href")).toBe("/jobs?q=product+designer&location=India");
+    expect(screen.getByText(/Saves “product designer” in India\./)).toBeTruthy();
+  });
+
+  it("D-783: uses the job-word split words for the paged list, the See all jobs link and the alert offer", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 11869, nextOffset: 50 });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ query: "engineer jobs", rankedQuery: "engineer", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=engineer&sort=relevant&offset=0"));
+    expect(screen.getByRole("link", { name: "See all jobs for “engineer jobs”" }).getAttribute("href")).toBe("/jobs?q=engineer");
+    expect(screen.getByText(/Saves “engineer”\./)).toBeTruthy();
+  });
+
+  it("D-777: a remote-jobs answer lists the remote jobs and links See all jobs to /jobs?workMode=remote", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "remote jobs", location: "India", rankedLocation: "remote", remoteJobs: true, jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in remote" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByRole("link", { name: "See all jobs for “remote jobs”" }).getAttribute("href")).toBe("/jobs?workMode=remote");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-795: a place-only answer lists the place's jobs, hides the alert and links See all jobs to /jobs?location=<place>", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locations: ["Bengaluru"], locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "jobs in bengaluru", splitPlaceOnly: true, rankedQuery: "", rankedLocation: "bengaluru", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in bengaluru" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByRole("link", { name: "See all jobs for “jobs in bengaluru”" }).getAttribute("href")).toBe("/jobs?location=bengaluru");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-795: a place-only remote answer links See all jobs to /jobs?workMode=remote", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "jobs in remote", splitPlaceOnly: true, rankedQuery: "", rankedLocation: "remote", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "See all jobs for “jobs in remote”" }).getAttribute("href")).toBe("/jobs?workMode=remote");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-813: a remote-in-place answer lists the place's remote jobs, hides the alert and links See all jobs to /jobs?workMode=remote&location=<place>", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "remote in india", splitWorkMode: "remote", splitLocation: "india", rankedLocation: "india", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in india" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByRole("link", { name: "See all jobs for “remote in india”" }).getAttribute("href")).toBe("/jobs?workMode=remote&location=india");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-861: a work-from-home-in-place answer lists the place's remote jobs, hides the alert and links See all jobs to /jobs?workMode=remote&location=<place>", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "work from home jobs in india", splitWorkMode: "remote", splitLocation: "india", rankedLocation: "india", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in india" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByRole("link", { name: "See all jobs for “work from home jobs in india”" }).getAttribute("href")).toBe("/jobs?workMode=remote&location=india");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-813: a remote role-in-place answer keeps the role words in the See all jobs link and hides the alert", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "remote engineer in india", splitWorkMode: "remote", splitLocation: "india", splitQuery: "engineer", rankedLocation: "india", rankedQuery: "engineer", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "See all jobs for “remote engineer in india”" }).getAttribute("href")).toBe("/jobs?workMode=remote&q=engineer&location=india");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-811: a hybrid-jobs answer hides the alert and links See all jobs to /jobs?workMode=hybrid", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    renderResults(<UniversalSearchResults state={ready({ query: "hybrid jobs", splitWorkMode: "hybrid", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "See all jobs for “hybrid jobs”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-811: a hybrid engineer answer links See all jobs to /jobs?workMode=hybrid&q=engineer and pages in that work mode", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({ jobs: Array.from({ length: 20 }, (_, i) => resultJob(1000 + i)), total: 120, nextOffset: null });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ query: "hybrid engineer", splitWorkMode: "hybrid", splitQuery: "engineer", rankedQuery: "engineer", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=engineer&workMode=hybrid&sort=relevant&offset=0"));
+    expect(screen.getByRole("link", { name: "See all jobs for “hybrid engineer”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid&q=engineer");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-811: a hybrid jobs in india answer links See all jobs to /jobs?workMode=hybrid&location=india", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locations: ["Bengaluru"], locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "hybrid jobs in india", splitWorkMode: "hybrid", rankedLocation: "india", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "See all jobs for “hybrid jobs in india”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid&location=india");
+  });
+
+  it("D-857: a place-first hybrid answer lists the place's hybrid jobs and links See all jobs to both filters", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locations: ["Bengaluru"], locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "bengaluru hybrid jobs", splitWorkMode: "hybrid", splitLocation: "bengaluru", rankedLocation: "bengaluru", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in bengaluru" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByRole("link", { name: "See all jobs for “bengaluru hybrid jobs”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid&location=bengaluru");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-857: maps a place-first hybrid answer to splitWorkMode, splitLocation and a matched place", async () => {
+    stub(200, answer({ query: "bengaluru hybrid jobs", splitWorkMode: "hybrid", splitLocation: "bengaluru", locationResult: { location: "bengaluru", state: "matched" } }));
+    const { result } = renderHook(() => useUniversalSearch("bengaluru hybrid jobs", true, "", undefined, false), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.splitWorkMode).toBe("hybrid");
+    expect(result.current.splitLocation).toBe("bengaluru");
+    expect(result.current.rankedQuery).toBeUndefined();
   });
 });
 
@@ -499,5 +906,179 @@ describe("Explore resolved-company reach actions", () => {
     const results = await screen.findByTestId("universal-search-results");
     fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
     expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2&company=wipro", { replace: true });
+  });
+});
+
+// SEARCH-company-role-typos (D-835): a misspelled company name beside role words answers the company's
+// jobs with the honest correction line, and "Search instead" re-asks the typed words exactly.
+describe("SEARCH-company-role-typos (D-835): a corrected mixed query on /explore", () => {
+  const exploreFetch = (searchAnswer: SearchResponse) => {
+    const fetchMock = vi.fn(async (input: string) => {
+      const path = String(input);
+      if (path.startsWith("/api/search?")) return json(200, searchAnswer);
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+
+  it("shows the correction line for the company and role words and the corrected jobs", async () => {
+    const stripeJob = job({ title: "Payments Engineer", companyName: "Stripe", companySlug: "stripe" });
+    exploreFetch(answer({ query: "stirpe engineer", correctedQuery: "Stripe engineer", jobs: [stripeJob] }));
+    render(<QueryClientProvider client={client()}><Explore /></QueryClientProvider>);
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "stirpe engineer" } });
+    const line = await screen.findByTestId("company-search-corrected");
+    expect(line.textContent).toContain("Showing results for Stripe engineer.");
+    expect(line.textContent).toContain("Search instead for “stirpe engineer”");
+    expect((await screen.findByTestId("universal-search-results")).textContent).toContain("Payments Engineer");
+  });
+});
+
+// SEARCH-board-job-link (D-763): a pasted job link that matched no open catalog job must not tell the
+// seeker to paste the link they just pasted; it carries the link to /ask?jobUrl=... instead.
+describe("SEARCH-board-job-link (D-763): the job-link no-match line", () => {
+  const link = "https://boards.greenhouse.io/stripe/jobs/8467511";
+  const stripeHit = { slug: "stripe", name: "Stripe", initials: "ST", industry: "Technology", location: "Global", functions: ["Engineering"], blurb: "Stripe.", domains: ["stripe.com"], referrerPresence: "none" as const };
+  function exploreFetch(searchAnswer: SearchResponse) {
+    const fetchMock = vi.fn(async (input: string) => {
+      const path = String(input);
+      if (path.startsWith("/api/search?")) return json(200, searchAnswer);
+      if (path === "/api/companies") return json(200, { companies: [stripeHit], openCount: 1 });
+      if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
+      if (path === "/api/profile/setup") return json(200, { goal: "", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "", resume: null });
+      if (path === "/api/ask-drafts") return json(200, { draft: null });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  const renderExplore = () => render(<QueryClientProvider client={client()}><Explore /></QueryClientProvider>);
+
+  it("names the action for a job link and keeps the paste-a-link line for words", () => {
+    expect(searchNoMatchLine(`  ${link}  `, "job-link")).toEqual({
+      href: `/ask?jobUrl=${encodeURIComponent(link)}`,
+      label: "Request a referral with this job link",
+      note: "We couldn’t match this link to an open job in our catalog.",
+    });
+    expect(searchNoMatchLine("Qwerty Works", "company-name")).toEqual({ href: "/ask", label: "Paste a job link to request a referral" });
+    expect(searchNoMatchLine("product designer", "job-title")).toEqual({ href: "/ask", label: "Paste a job link to request a referral" });
+  });
+
+  it("carries a pasted job link to /ask?jobUrl= and never tells the seeker to paste it again", async () => {
+    exploreFetch(answer({ query: link, kind: "job-link" }));
+    renderExplore();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: link } });
+    const empty = await screen.findByTestId("company-search-no-match");
+    const action = within(empty).getByRole("link", { name: "Request a referral with this job link" });
+    expect(action.getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent(link)}`);
+    expect(screen.queryByText(/Paste a https?:\/\//)).toBeNull();
+    expect(within(empty).getByText("We couldn’t match this link to an open job in our catalog.")).toBeTruthy();
+    expect(within(empty).getByRole("link", { name: "Request a company" }).getAttribute("href")).toBe("/invite");
+  });
+
+  it("shows the catalog job card for a pasted board link and no no-match line", async () => {
+    const hit = job({ id: 491182, companySlug: "stripe", companyName: "Stripe", title: "Head of Specialist Solutions Architecture, Revenue Suite (Billing)", locations: ["Bengaluru"], applyUrl: "https://stripe.com/jobs/search?gh_jid=8467511" });
+    exploreFetch(answer({ query: link, kind: "job-link", companies: [stripeHit], jobs: [hit] }));
+    renderExplore();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: link } });
+    const results = await screen.findByTestId("universal-search-results");
+    expect(within(results).getByRole("link", { name: /Head of Specialist Solutions Architecture/ }).getAttribute("href")).toBe(hit.applyUrl);
+    expect(screen.queryByTestId("company-search-no-match")).toBeNull();
+    expect(screen.queryByText("No matching companies yet")).toBeNull();
+  });
+});
+
+describe("SEARCH-employment-type-jobs-query (D-812): employment-type phrases on /explore", () => {
+  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation" | "rankedQuery" | "remoteJobs" | "splitPlaceOnly" | "splitEmploymentType">> = {}) => ({
+    status: "ready" as const, query: "full-time", kind: "job-title" as const,
+    suggestions: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" as const, noMatch: false,
+    retry: () => undefined, ...over,
+  });
+
+  it("D-812: exposes splitEmploymentType with an empty rankedQuery for an employment-type phrase", async () => {
+    stub(200, answer({ query: "full-time", splitEmploymentType: "full_time", jobs: [job({ id: 14, title: "Platform Engineer" })] }));
+    const { result } = renderHook(() => useUniversalSearch("full-time", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitEmploymentType).toBe("full_time");
+    expect(result.current.rankedQuery).toBe("");
+    expect(result.current.jobs.map(item => item.id)).toEqual([14]);
+  });
+
+  it("D-812: links See all jobs to /jobs?employmentType=<type>, keeps the filter on page 2 and hides the alert", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 13268, nextOffset: 50 });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={ready({ splitEmploymentType: "full_time", rankedQuery: "", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?employmentType=full_time&sort=relevant&offset=0"));
+    expect(screen.getByRole("link", { name: "See all jobs for “full-time”" }).getAttribute("href")).toBe("/jobs?employmentType=full_time");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-833: maps a place-first remote answer to splitWorkMode, splitLocation and no ranked query", async () => {
+    stub(200, answer({
+      query: "bengaluru remote jobs", splitWorkMode: "remote", splitLocation: "bengaluru",
+      jobs: [job({ id: 30, locationMatch: true })], locationResult: { location: "bengaluru", state: "matched" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("bengaluru remote jobs", true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe("remote");
+    expect(result.current.splitLocation).toBe("bengaluru");
+    expect(result.current.rankedLocation).toBe("bengaluru");
+    expect(result.current.rankedQuery).toBeUndefined();
+    expect(result.current.jobs.map(item => item.id)).toEqual([30]);
+  });
+
+  it("D-833: a place-first remote answer lists the place's remote jobs, hides the alert and links See all jobs to /jobs?workMode=remote&location=<place>", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "bengaluru remote jobs", splitWorkMode: "remote", splitLocation: "bengaluru", rankedLocation: "bengaluru", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in bengaluru" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByRole("link", { name: "See all jobs for “bengaluru remote jobs”" }).getAttribute("href")).toBe("/jobs?workMode=remote&location=bengaluru");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+});
+
+describe("SEARCH-career-stage-level-query (D-892): career-stage phrases on /explore", () => {
+  const state = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation" | "rankedQuery" | "splitLevel">> = {}) => ({
+    status: "ready" as const, query: "fresher engineer", kind: "job-title" as const,
+    suggestions: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" as const, noMatch: false,
+    retry: () => undefined, ...over,
+  });
+
+  it("D-892: exposes splitLevel with the kept title words", async () => {
+    stub(200, answer({ query: "fresher engineer", splitQuery: "engineer", splitLevel: 2, jobs: [job({ id: 15, title: "Platform Engineer" })] }));
+    const { result } = renderHook(() => useUniversalSearch("fresher engineer", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitLevel).toBe(2);
+    expect(result.current.rankedQuery).toBe("engineer");
+    expect(result.current.jobs.map(item => item.id)).toEqual([15]);
+  });
+
+  it("D-892: a bare career-stage phrase has no ranked query words", async () => {
+    stub(200, answer({ query: "fresher", splitLevel: 2, jobs: [job({ id: 16 })] }));
+    const { result } = renderHook(() => useUniversalSearch("fresher", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitLevel).toBe(2);
+    expect(result.current.rankedQuery).toBe("");
+  });
+
+  it("D-892: links See all jobs with q and level, keeps the level on page 2", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 2000 + i, applyUrl: `https://acme.com/careers/${i}` }));
+    const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 4973, nextOffset: 50 });
+    const fetchMock = vi.fn(async (input: string) => {
+      if (input.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (input.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+      if (input === "/api/seeker-job-alerts") return json(200, { alerts: [] });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<UniversalSearchResults state={state({ splitQuery: "engineer", splitLevel: 2, rankedQuery: "engineer", jobs: many })} onOpenJobLink={vi.fn()} />, { wrapper });
+    await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=engineer&level=2&sort=relevant&offset=0"));
+    expect(screen.getByRole("link", { name: "See all jobs for “fresher engineer”" }).getAttribute("href")).toBe("/jobs?q=engineer&level=2");
   });
 });

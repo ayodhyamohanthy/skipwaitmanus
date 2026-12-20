@@ -1,4 +1,4 @@
-import { locationTerms } from "../shared/jobLocation";
+import { isPlaceholderLocation, locationTerms } from "../shared/jobLocation";
 import { loadGazetteer, type GazetteerIndex, type GazetteerPlace } from "./gazetteer";
 import { captureServerError } from "./sentry";
 
@@ -47,13 +47,8 @@ const normalizedTerms = (value: string): readonly string[] => Array.from(new Set
   fold(value), ...locationTerms(value).map(fold),
 ].filter(Boolean)));
 
-// What boards send when they have no place at all. Dropped at sync and never offered as a filter.
-const PLACEHOLDERS = new Set(["location", "locations", "tbd", "tba", "n a", "na", "none", "null", "undefined",
-  "unknown", "not specified", "unspecified", "to be determined", "to be announced"]);
-export function isPlaceholderLocation(value: string): boolean {
-  const folded = fold(value);
-  return !folded || PLACEHOLDERS.has(folded);
-}
+// D-842: the placeholder rule is shared with the client's company-page and ask-drawer location fallbacks.
+export { isPlaceholderLocation };
 
 // JOBS-1930-location-state-codes (D-628): the 50 USPS state codes plus DC. A bare code is a US state,
 // never a country ISO alias (GA Gabon, AZ Azerbaijan, CA Canada) or a same-named foreign city (Pa, Wa).
@@ -62,6 +57,11 @@ const US_STATE_CODES = new Set([
   "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK",
   "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI", "WY", "DC",
 ]);
+
+// JOBS-1930-location-apac-uganda (D-741): the bare region codes job boards send, written in capitals. They name
+// no place: one never resolves to a gazetteer town (APAC is not the town Apac, Northern Region, Uganda), while a
+// title-case town name ("Apac") still resolves to it. Kept as written, so the label stays searchable by text.
+const REGION_CODES = new Set(["AMER", "APAC", "EMEA", "LATAM", "NAMER", "S.AMER"]);
 
 // The province and state codes postal addresses use. GeoNames' US admin1 codes are already the USPS codes.
 const PROVINCE_CODES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -72,19 +72,30 @@ const PROVINCE_CODES: Readonly<Record<string, Readonly<Record<string, string>>>>
     "Tasmania": "TAS", "Australian Capital Territory": "ACT", "Northern Territory": "NT" },
 };
 // The everyday names job boards write for a country whose gazetteer name differs ("London, UK", "Seoul, Korea").
-const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
-  GB: ["UK", "Great Britain"], KR: ["Korea", "Republic of Korea"], AE: ["UAE"], CZ: ["Czech Republic"],
-  US: ["United States of America"], TR: ["Türkiye"],
+// D-793: shared with the location typeahead (`server/locationSearch.ts`), so both resolve the same names.
+// D-854: the short names people type ("USA", "America", "Britain", "U.S.", "U.S.A.", "U.K.") resolve the same way.
+export const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
+  GB: ["UK", "Great Britain", "Britain", "U.K."], KR: ["Korea", "Republic of Korea"], AE: ["UAE"], CZ: ["Czech Republic"],
+  US: ["United States of America", "USA", "America", "U.S.", "U.S.A."], TR: ["Türkiye"],
 };
+/** The postal code a region answers to: a USPS state code or a Canadian/Australian province code (D-628, D-741).
+ * D-816: shared with the location typeahead so both read the same codes from one table. */
+export function regionPostalCode(place: Place): string | null {
+  if (place.kind !== "region") return null;
+  if (place.countryCode === "US") {
+    const code = place.regionCode.slice(3).toUpperCase();
+    return US_STATE_CODES.has(code) ? code : null;
+  }
+  const codes = PROVINCE_CODES[place.countryCode];
+  return codes?.[place.name] ?? codes?.[place.asciiName] ?? null;
+}
 /** Names a place also answers to: a region's postal code, a country's everyday name or name without "The". */
-function extraNames(place: Place): readonly string[] {
+export function extraNames(place: Place): readonly string[] {
   if (place.kind === "country") {
     return [...(/^the\s+/i.test(place.name) ? [place.name.replace(/^the\s+/i, "")] : []), ...(COUNTRY_NAMES[place.countryCode] ?? [])];
   }
   if (place.kind !== "region") return [];
-  if (place.countryCode === "US") return [place.regionCode.slice(3)];
-  const codes = PROVINCE_CODES[place.countryCode];
-  const code = codes?.[place.name] ?? codes?.[place.asciiName];
+  const code = regionPostalCode(place);
   return code ? [code] : [];
 }
 
@@ -133,12 +144,51 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     }
     const country = byCountry.get(place.countryCode);
     if (country && country.id !== place.id) ancestors.push(country);
-    const terms = new Set(ancestors.flatMap(ancestor => [ancestor.name, ancestor.asciiName, ...ancestor.aliases,
-      ...extraNames(ancestor), ...(ancestor.kind === "country" ? [ancestor.countryCode] : [])].map(fold).filter(Boolean)));
+    // D-816: a candidate's own region code (and name) also qualifies it, so "New York, NY" and
+    // "New York, New York" match the New York region instead of falling back to text.
+    const terms = new Set([place, ...ancestors].flatMap(part => [part.name, part.asciiName, ...part.aliases,
+      ...extraNames(part), ...(part.kind === "country" ? [part.countryCode] : [])].map(fold).filter(Boolean)));
     return { place, ancestors, terms };
   };
   const contexts = new Map(index.places.map(place => [place.id, context(place)]));
   const ancestorsOf = (place: Place): readonly Place[] => contexts.get(place.id)?.ancestors ?? [];
+  // D-816: the state and province postal codes the resolver knows, and the largest city of each name,
+  // so a state-qualified city ("San Francisco, CA") can match stored bare-name jobs only when it is
+  // the dominant city of that name.
+  const regionPostalCodes = new Set<string>();
+  const cityPopulations = new Map<string, { top: number; next: number }>();
+  for (const place of index.places) {
+    if (place.kind === "region") {
+      for (const code of extraNames(place)) {
+        const key = fold(code);
+        if (key) regionPostalCodes.add(key);
+      }
+    }
+    if (place.kind === "city") {
+      const key = fold(place.name);
+      const row = cityPopulations.get(key) ?? { top: 0, next: 0 };
+      if (place.population > row.top) { row.next = row.top; row.top = place.population; }
+      else if (place.population > row.next) row.next = place.population;
+      cityPopulations.set(key, row);
+    }
+  }
+  const isRegionQualifier = (part: string): boolean => {
+    const term = fold(part);
+    if (!term) return false;
+    if (regionPostalCodes.has(term)) return true;
+    return (byTerm.get(term) ?? []).some(place => place.kind === "region");
+  };
+  const regionCodeWords = new Set(Array.from(REGION_CODES, code => fold(code)));
+  const dominantCity = (place: Place): boolean => {
+    if (place.kind !== "city") return false;
+    const name = fold(place.name);
+    // A short name or a region/country word ("Wa", "Apac", "Washington") is never widened to raw text:
+    // it would match stored region codes ("WA", "APAC") or a state's jobs.
+    if (name.length <= 2 || regionCodeWords.has(name) || regionPostalCodes.has(name)) return false;
+    if ((byTerm.get(name) ?? []).some(term => term.kind === "country" || term.kind === "region")) return false;
+    const row = cityPopulations.get(name);
+    return Boolean(row && place.population === row.top && row.top >= row.next * 2);
+  };
   /** The location box's label for a place (`createGazetteer`): name, region, country. */
   const labelOf = (place: Place): string => {
     const region = ancestorsOf(place).find(ancestor => ancestor.kind === "region");
@@ -164,18 +214,28 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
       .map(part => part.trim()).filter(Boolean).flatMap(splitTrailingCountry);
     return { remote, parts };
   };
-  /** "London UK", "Bengaluru-India", "CA United States": a country written after a known name without a comma. */
+  /** "London UK", "Austin TX", "Toronto ON", "CA United States": a country or state/province code written
+   * after a known name without a comma (D-856 adds the region postal codes to the country names D-743 read). */
+  const isQualifierWord = (word: string): boolean => {
+    const term = fold(word);
+    if (!term) return false;
+    if (regionPostalCodes.has(term)) return true;
+    return (byTerm.get(term) ?? []).some(place => place.kind === "country" || place.kind === "region");
+  };
   const splitTrailingCountry = (part: string): readonly string[] => {
     if (byTerm.has(fold(part))) return [part];
     for (const cut of Array.from(part.matchAll(/[\s-]+/g))) {
       const head = part.slice(0, cut.index).trim();
       const tail = part.slice(cut.index + cut[0].length).trim();
-      if (head && byTerm.has(fold(head)) && (byTerm.get(fold(tail)) ?? []).some(place => place.kind === "country")) return [head, tail];
+      if (head && byTerm.has(fold(head)) && isQualifierWord(tail)) return [head, tail];
     }
     return [part];
   };
 
   const candidatesFor = (part: string): Place[] => {
+    // JOBS-1930-location-apac-uganda (D-741): a bare region code (AMER, EMEA, NAMER, S.AMER, APAC, LATAM) names
+    // no gazetteer place, so a stored APAC row never resolves to the town Apac; the title-case town still does.
+    if (REGION_CODES.has(part.trim())) return [];
     const term = fold(part);
     const direct = byTerm.get(term) ?? [];
     // A canonical name wins over another place's translated alias (India / Inđija).
@@ -267,7 +327,22 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
       : matches.every(place => place.kind === "city") ? matches.map(place => place.id)
       : parts.length > 1 ? matches.filter(place => place.kind === "region").map(place => place.id)
       : [];
-    const rawTerms = parts.length > 1 ? [fold(parts.join(" "))].filter(Boolean) : normalizedTerms(parts[0] ?? "");
+    // D-854: "America" is also a word in multi-region labels ("North America", "Europe America"), which name no
+    // single country (D-743); the US alias matches resolved US places only, never raw text.
+    // D-856: a no-comma space-qualified place ("London UK", "Austin TX") matches every job the place alone
+    // matches when the qualifier resolves beside it; a tail that resolves to no place ("Paris Brazil") stays raw.
+    const lastWord = query.trim().split(/\s+/).filter(Boolean).at(-1) ?? "";
+    const spaceQualified = !query.includes(",") && parts.length > 1 && matches.length > 0 && isQualifierWord(lastWord);
+    const baseRawTerms = spaceQualified
+      ? Array.from(new Set([...normalizedTerms(parts[0] ?? ""), fold(parts.join(" "))].filter(Boolean)))
+      : parts.length > 1 ? [fold(parts.join(" "))].filter(Boolean)
+      : normalizedTerms(parts[0] ?? "").filter(term => term !== "america");
+    // D-816: a state- or province-qualified city ("San Francisco, CA", "Sydney, NSW") also matches stored
+    // bare-name jobs ("San Francisco") when it is the dominant city of that name; a country-qualified
+    // query ("Dublin, IE") and a non-dominant city ("Dublin, CA") stay precise.
+    const only = matches.length === 1 ? matches[0] : undefined;
+    const widen = Boolean(only && parts.length > 1 && parts.slice(1).some(isRegionQualifier) && dominantCity(only));
+    const rawTerms = widen && only ? Array.from(new Set([...baseRawTerms, ...normalizedTerms(only.name)])) : baseRawTerms;
     return Object.freeze({
       remoteOnly: remote && parts.length === 0, requireRemote: remote,
       placeIds: Object.freeze(placeIds), rawTerms: Object.freeze([...rawTerms]),

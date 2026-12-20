@@ -267,12 +267,13 @@ describe("Goal /referrer/impact", () => {
     expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
   });
 
-  it("sends a signed-in unverified referrer to the work-email door with the Impact return path", async () => {
+  it("sends a signed-in unverified referrer to the in-portal work-email enrollment at /verify", async () => {
     const fetchMock = vi.fn(async (url: string) => (String(url).endsWith("/access") ? ok(UNVERIFIED) : ok({})));
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerImpact />);
     const link = await screen.findByRole("link", { name: /Add work email/ });
-    expect(link.getAttribute("href")).toBe(referrerSignInHref("/referrer/impact"));
+    expect(link.getAttribute("href")).toBe("/verify");
+    expect(link.getAttribute("href")).not.toContain("/sign-in");
     expect(fetchMock.mock.calls.some(call => String(call[0]).includes("/api/referrer/impact-summary"))).toBe(false);
   });
 

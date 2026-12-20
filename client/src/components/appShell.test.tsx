@@ -123,6 +123,21 @@ describe("AppShell on GoalShell (W0)", () => {
     expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in");
   });
 
+  it("signed out, referrer routes link Sign in to the work-email sign-in and seeker routes keep /sign-in (D-030, D-721)", () => {
+    state.signedIn = false;
+    for (const route of ["/queue", "/referrer-home", "/referrer-setup", "/referrer/impact", "/referrer/find-candidates", "/verify", "/post-opportunity"]) {
+      state.path = route;
+      const { unmount } = render(<AppShell><p>page</p></AppShell>);
+      const links = screen.getAllByRole("link", { name: "Sign in" });
+      expect(links.length, route).toBeGreaterThan(0);
+      for (const link of links) expect(link.getAttribute("href"), route).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+      unmount();
+    }
+    state.path = "/requests";
+    render(<AppShell><p>page</p></AppShell>);
+    expect(screen.getAllByRole("link", { name: "Sign in" })[0].getAttribute("href")).toBe("/sign-in");
+  });
+
   it("pins the phone bottom bar sticky in view, and drops bar plus track on an opened request", () => {
     state.path = "/explore"; state.referrer = "unverified"; state.signedIn = true;
     const { container } = render(<AppShell><p>page</p></AppShell>);

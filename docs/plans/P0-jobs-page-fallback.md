@@ -107,5 +107,5 @@ this is the read the page functions make, not the query.
 
 ## Status
 
-- P0-jobs-page-fallback: registered — Claude Sonnet 4.5 · b607 — 2026-12-19 — packet and row registered by
-  the CEO review (D-645); no code yet.
+- P0-jobs-page-fallback: done — a8e93a997 — Claude Code · ec9f — 2026-12-19 — branch agent/queue/jobs-page-fallback. Added `shared/publicPageRead.ts` (first bound 2.5 s, one retry at 6 s on a timeout, 5xx, 408/429 or network error, never a real 4xx or a schema-invalid 200) and read all three page functions through it; a real fallback on `/jobs` or `/jobs/<id>` answers `x-skipwait-snapshot-fallback: 1` with `cache-control: no-store`, and a job-page fallback never leaves the home canonical. Red-first: 10 new cases failed before the fix; the four suites pass 50/50, seven related suites 123/123; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; full vitest and live readback follow on the exact head.
+  Takeover: Claude Code · 7b00 — 2026-12-19 — branch `agent/b607/jobs-page-fallback`, [PR #3571](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3571) (`a8e93a997`, merged 08:39Z) already landed the fix on main, so the branch's parallel read and tests were resolved to main's merged implementation (the `/jobs-shell` read and the four suites pass 50/50); the row is set to done.
