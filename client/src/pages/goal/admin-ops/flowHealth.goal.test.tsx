@@ -246,6 +246,14 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.queryByText(/companies with waiting demand/)).toBeNull();
   });
 
+  it("explains under the coverage and demand tables that a listed company's email domains count as one company (D-828)", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    const notes = await screen.findAllByText(/A listed company.s email domains count as one company\./);
+    expect(notes).toHaveLength(2);
+    expect(notes.every(note => note.className.includes("text-g-meta") && note.className.includes("text-g-ink-2"))).toBe(true);
+  });
+
   it("shows the live banded plan and extra-referral revenue beside legacy credit-pack payments", async () => {
     stub();
     renderPage(<GoalAdminFlowHealth />);

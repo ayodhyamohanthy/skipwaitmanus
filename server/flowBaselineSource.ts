@@ -7,7 +7,7 @@
 import { and, count, eq, gte, inArray, isNull, ne, or } from "drizzle-orm";
 import { isReferrerExclusionCode } from "../shared/passReasons";
 import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
-import { canonicalPeople, companyDomains, jobs, profiles, referralAvailabilitySlots, referralRequests, referralRequestPasses, referralTransitionEvents, tokenBalances, users } from "../drizzle/schema";
+import { canonicalPeople, companies, companyDomains, jobs, profiles, referralAvailabilitySlots, referralRequests, referralRequestPasses, referralTransitionEvents, tokenBalances, users } from "../drizzle/schema";
 import type { getDb } from "./db";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -23,7 +23,7 @@ export type FlowBaselineSource = {
   loadTransitionsSince(sinceMs: number): Promise<BaselineTransitionRow[]>;
   loadReferrerProfiles(): Promise<BaselineReferrerRow[]>;
   loadAllocatedSlotCounts(userIds: readonly number[]): Promise<ReadonlyMap<number, number>>;
-  loadCompanyDomains(): Promise<Array<{ companyId: number; domain: string }>>;
+  loadCompanyDomains(): Promise<Array<{ companyId: number; domain: string; isPrimary?: boolean | null }>>;
   loadSubscriberWallets(): Promise<BaselineWalletRow[]>;
   countRequestsWithoutTransitions(sinceMs: number): Promise<number>;
 };
@@ -55,7 +55,10 @@ export function drizzleFlowBaselineSource(db: Db): FlowBaselineSource {
         .groupBy(referralAvailabilitySlots.referrerId);
       return new Map(rows.map(row => [row.referrerId, Number(row.allocated)]));
     },
-    loadCompanyDomains: () => db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain }).from(companyDomains),
+    // D-828: listed companies' registered domains only, with their primary flag, matching
+    // resolveListedCompanyDomainFamily (D-363). Unlisted or hidden domains stay exact singletons.
+    loadCompanyDomains: () => db.select({ companyId: companyDomains.companyId, domain: companyDomains.domain, isPrimary: companyDomains.isPrimary })
+      .from(companyDomains).innerJoin(companies, eq(companies.id, companyDomains.companyId)).where(eq(companies.status, "listed")),
     // D-393 (4) / D-018: the two fixed sandbox accounts are never real paying subscribers. A wallet whose
     // user row has no email stays counted (null-safe filter), and everyone else is counted unchanged.
     loadSubscriberWallets: () => db.select({ plan: tokenBalances.plan, trialEndsAt: tokenBalances.trialEndsAt, subscriptionCurrentTermEnd: tokenBalances.subscriptionCurrentTermEnd }).from(tokenBalances)
