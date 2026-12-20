@@ -14,6 +14,7 @@
 // taxonomy values. Reads are lenient (stored JSON may predate validation or be corrupt) and never
 // throw; an empty saved axis is "no preference" and an empty saved pair never counts as a match.
 import { JOB_LEVELS, REFERRER_AREAS, parseJobFunction, type JobLevel as ReferrerLevel } from "../shared/jobFunctions";
+import { isReferrerReverifyCurrent } from "../shared/reverify";
 
 export type ReferrerPreferenceProfile = { preferAreas?: unknown; preferLevels?: unknown };
 export type ReferrerPreferenceRequest = { jobFunction?: string | null; level?: number | null };
@@ -56,6 +57,7 @@ export type ReferrerAvailability = {
   accountType?: string | null;
   workEmailDomain?: string | null;
   workEmailVerifiedAt?: Date | null;
+  workEmailBouncedAt?: Date | string | null;
   paused?: boolean | null;
   referralCapacity?: number | null;
   userSuspended?: boolean | null;
@@ -71,9 +73,14 @@ export function isVerifiedEmployeeOfCompany(profile: { accountType?: string | nu
   return domains.some(domain => domain.trim().toLowerCase() === workDomain);
 }
 
-/** D-062: the employee may receive new asks right now. `allocatedSlots` is their current allocated referral availability. */
-export function isOpenReferrer(candidate: ReferrerAvailability, companyDomain: string | readonly string[], allocatedSlots: number): boolean {
+/**
+ * D-062: the employee may receive new asks right now. `allocatedSlots` is their current allocated referral
+ * availability. D-494/D-724: while REVERIFY_ENFORCE is on, a work email older than 30 days or bounced is not
+ * open supply and cannot receive an ask.
+ */
+export function isOpenReferrer(candidate: ReferrerAvailability, companyDomain: string | readonly string[], allocatedSlots: number, nowMs: number = Date.now()): boolean {
   if (!isVerifiedEmployeeOfCompany(candidate, companyDomain)) return false;
+  if (!isReferrerReverifyCurrent(candidate.workEmailVerifiedAt, nowMs, candidate.workEmailBouncedAt)) return false;
   if (candidate.paused || candidate.userSuspended || candidate.personSuspended === true) return false;
   return allocatedSlots < (candidate.referralCapacity ?? DEFAULT_REFERRAL_CAPACITY);
 }

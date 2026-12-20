@@ -96,6 +96,9 @@ const MENU_ITEMS: ReadonlyArray<readonly [string, string]> = [
   ["Notifications", "/notifications"],
   ["Direct messages", "/messages"],
   ["My requests", "/requests"],
+  ["Referral proofs", "/referral-proof"],
+  ["Verified work history", "/verified-history"],
+  ["Circles", "/circles"],
   ["Internal openings", "/wall"],
   ["Employer dashboard", "/employer"],
   ["Share skipwait.me", "/share"],
@@ -104,6 +107,7 @@ const MENU_ITEMS: ReadonlyArray<readonly [string, string]> = [
 const REFERRER_ITEMS: ReadonlyArray<readonly [string, string]> = [
   ["My Company Inbox", "/inbox"],
   ["My impact", "/referrer/impact"],
+  ["Share a referral drive", "/drives/new"],
 ];
 
 function renderMenu() {
@@ -121,7 +125,8 @@ function expectGoalClasses(className: string) {
 }
 const bellButton = () => document.querySelector('[data-skipwait-notification-bell="true"]');
 async function waitForBell(ariaLabel: string) {
-  await waitFor(() => expect(screen.getByRole("button", { name: ariaLabel })).toBeTruthy());
+  // PERF-jobs-cold: the badge read follows first paint (idle callback, 1.2 s fallback), so allow it to settle.
+  await waitFor(() => expect(screen.getByRole("button", { name: ariaLabel })).toBeTruthy(), { timeout: 3000 });
 }
 
 beforeEach(() => {
@@ -246,7 +251,7 @@ describe("NotificationBell on the goal system", () => {
     expect(capped?.textContent).toBe("9+");
   });
 
-  it("opens /notifications and loads the count once, on mount, with no timer", async () => {
+  it("opens /notifications and loads the count once after first paint, with no polling timer", async () => {
     bellState.unread = 1;
     render(<NotificationBell />);
     await waitForBell("Notifications, 1 unread");

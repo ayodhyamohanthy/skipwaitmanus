@@ -24,16 +24,24 @@ import { hapticTick } from "@/lib/deviceNative";
 import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
 import { countConfirmedVouch, readConfirmedAcceptance } from "@/lib/vouchAcceptance";
 import { VOUCH_QUESTION, vouchBasisSchema, vouchLabel, type VouchBasis } from "@shared/referralVouch";
-import { referrerReviewAskSummarySchema, type ReferrerReviewAskSummary } from "@shared/referrerAskView";
+import { referrerReviewAskSummarySchema, referrerReviewRulesSchema, type ReferrerReviewAskSummary, type ReferrerReviewRules } from "@shared/referrerAskView";
+import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
+import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { ReferrerPasskeySignInLink, useReferrerPasskeyLead } from "../sign-in/ReferrerPasskeySignIn";
 
 export const GOAL_PAGE = { goalLine: "Decide on this referral." };
 
 const ReviewReadySchema = z.object({
   review: z.object({
     ready: z.literal(true),
+    // REFER-email-review-evidence (D-908, D-572): the numeric request id for the shared evidence section;
+    // optional so an older API during a deploy still renders the review page without it.
+    requestId: z.number().int().positive().optional(),
     decisions: z.array(z.string()).optional(),
     ask: referrerReviewAskSummarySchema.optional(),
+    // REFER-email-review-rules (D-893, D-517 (4)): the poster's rules and the seeker's answers.
+    rules: referrerReviewRulesSchema.optional(),
   }),
 });
 
@@ -136,6 +144,9 @@ export default function GoalEmailReviewAction() {
   const [, params] = useRoute("/email-review/:linkToken");
   const [, go] = useLocation();
   const { isSignedIn, isLoaded, getToken } = useAuth();
+  // D-817/D-838: on a device whose last confirmed sign-in was a referrer passkey, the passkey leads and
+  // the work-email link stays as the outline fallback.
+  const passkeyLeads = useReferrerPasskeyLead(isLoaded === true && !isSignedIn);
   const getTokenRef = useRef(getToken);
   const [state, setState] = useState<State>("loading");
   const [error, setError] = useState("");
@@ -144,8 +155,12 @@ export default function GoalEmailReviewAction() {
   const [vouch, setVouch] = useState<VouchBasis | null>(null);
   const [savedVouch, setSavedVouch] = useState<VouchBasis | null>(null);
   const [ask, setAsk] = useState<ReferrerReviewAskSummary | null>(null);
+  // REFER-email-review-rules (D-893, D-517 (4)): the poster's rules and the seeker's answers, when the request has rules.
+  const [rules, setRules] = useState<ReferrerReviewRules | null>(null);
+  // REFER-email-review-evidence (D-908, D-572): the request id the shared evidence section reads; null on an older API.
+  const [requestId, setRequestId] = useState<number | null>(null);
   const [decisionFailed, setDecisionFailed] = useState(false);
-  const pendingDecision = useRef<{ decision: Decision; declineReason?: DeclineReason; vouchBasis?: VouchBasis } | null>(null);
+  const pendingDecision = useRef<{ decision: Decision; declineReason?: DeclineReason; vouchBasis?: VouchBasis; declineRuleIndex?: number | null } | null>(null);
 
   useEffect(() => { getTokenRef.current = getToken; }, [getToken]);
 
@@ -173,6 +188,8 @@ export default function GoalEmailReviewAction() {
         throw new Error(message);
       }
       setAsk(parsed.data.review.ask ?? null);
+      setRules(parsed.data.review.rules ?? null);
+      setRequestId(parsed.data.review.requestId ?? null);
       setState("review");
     } catch (reason) {
       setError(getErrorMessageAndReport(reason, "email-review", reviewPath));
@@ -201,7 +218,7 @@ export default function GoalEmailReviewAction() {
           const message = typeof payload.error === "string" ? payload.error : "This private review link is unavailable";
           throw new Error(message);
         }
-        if (active) { setAsk(parsed.data.review.ask ?? null); setState("review"); }
+        if (active) { setAsk(parsed.data.review.ask ?? null); setRules(parsed.data.review.rules ?? null); setRequestId(parsed.data.review.requestId ?? null); setState("review"); }
       } catch (reason) {
         if (!active) return;
         setError(getErrorMessageAndReport(reason, "email-review", reviewPath));
@@ -216,11 +233,11 @@ export default function GoalEmailReviewAction() {
   const resumeAfterStepUp = useCallback(() => {
     const pending = pendingDecision.current;
     pendingDecision.current = null;
-    if (pending) void decide(pending.decision, pending.declineReason, pending.vouchBasis);
+    if (pending) void decide(pending.decision, pending.declineReason, pending.vouchBasis, pending.declineRuleIndex);
     else void loadReview();
   }, [isSignedIn, params?.linkToken]);
 
-  const decide = async (decision: Decision, declineReason?: DeclineReason, vouchBasis?: VouchBasis) => {
+  const decide = async (decision: Decision, declineReason?: DeclineReason, vouchBasis?: VouchBasis, declineRuleIndex?: number | null) => {
     if (!params?.linkToken) return;
     if (decision === "approved" && !vouchBasis) return;
     setState("loading");
@@ -238,12 +255,14 @@ export default function GoalEmailReviewAction() {
           decision,
           ...(decision === "approved" ? { ethicsConfirmed: true, vouchBasis } : {}),
           ...(declineReason ? { declineReason } : {}),
+          // REFER-email-review-rules (D-893, D-517 (4)): the rule the seeker did not follow, or null for "Not a fit".
+          ...(declineRuleIndex !== undefined ? { declineRuleIndex } : {}),
         }),
       });
       const payload = await readApiJson<Record<string, unknown>>(response, "This private review link is unavailable");
       if (isWorkEmailCodeRequired(response.status, payload)) {
         notifyWorkEmailCodeRequired();
-        pendingDecision.current = { decision, declineReason, vouchBasis };
+        pendingDecision.current = { decision, declineReason, vouchBasis, declineRuleIndex };
         setState("code_required");
         return;
       }
@@ -287,10 +306,11 @@ export default function GoalEmailReviewAction() {
         <p className="mt-5 font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">PRIVATE REVIEW</p>
         <h1 className="mt-3 text-g-display">Use your company email.</h1>
         <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Sign in with the verified work email that received this notification.</p>
-        <div className="mt-6">
-          <GoalButton variant="primary" asChild className="w-full">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <GoalButton variant={passkeyLeads ? "outline" : "primary"} asChild>
             <a href={referrerSignInHref(returnTo)}>Sign in with work email</a>
           </GoalButton>
+          <ReferrerPasskeySignInLink returnTo={returnTo} />
         </div>
       </GoalFrame>
     );
@@ -371,6 +391,10 @@ export default function GoalEmailReviewAction() {
             </dl>
           </section>
         ) : null}
+        {/* REFER-email-review-rules (D-893, D-517 (4)): the poster's rules beside the seeker's answers. */}
+        <PostRulesReview rules={rules?.rules ?? null} answers={rules?.ruleAnswers ?? null} rulesStillMatch={rules?.rulesStillMatch !== false} />
+        {/* REFER-email-review-evidence (D-908, D-572): the same shared evidence section as the queue detail. */}
+        {requestId ? <VouchEvidence requestId={requestId} /> : null}
         <p className="mt-4 rounded-g-tile border border-g-hairline p-4 text-g-small leading-[1.6] text-g-ink-2">
           Accepting shares names both ways and the job seeker’s resume. Referring comes later, through your company’s own process.
         </p>
@@ -398,6 +422,8 @@ export default function GoalEmailReviewAction() {
             </div>
           </GoalNextStep>
         </div>
+        {/* REFER-email-review-rules (D-893, D-517 (4)): decline naming the rule the seeker did not follow. */}
+        <PostRulesDeclineChoices rules={rules?.rules ?? null} working={false} onDecline={index => { void decide("declined", "role_not_a_fit", undefined, index); }} />
         <div className="mt-3 grid gap-2">
           <GoalButton variant="outline" onClick={() => void decide("declined", "role_not_a_fit")}>
             Decline - role not a fit

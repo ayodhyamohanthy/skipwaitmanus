@@ -1521,6 +1521,37 @@ export const preAcceptQuestionOutbox = mysqlTable("preAcceptQuestionOutbox", {
   check("pre_accept_question_outbox_sent_ck", sql`(status = 'sent' AND sentAt IS NOT NULL) OR (status <> 'sent' AND sentAt IS NULL)`),
   ]);
 
+const askReconfirmEmailOutboxStatusEnum = customType<{ data: "pending" | "leased" | "sent" | "failed" | "unknown" | "skipped"; driverData: string }>({
+  dataType: () => "enum('pending','leased','sent','failed','unknown','skipped') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+// WAIT-reconfirm-email (0175, D-060, D-061, D-631): one D-060 pending-action email obligation per old waiting
+// request. The request's single row is the only dedupe; no message text or link is stored here.
+export const askReconfirmEmailOutbox = mysqlTable("askReconfirmEmailOutbox", {
+  id: int("id").notNull().autoincrement().primaryKey(),
+  requestId: int("requestId").notNull(),
+  recipientUserId: int("recipientUserId").notNull(),
+  status: askReconfirmEmailOutboxStatusEnum("status").notNull().default("pending"),
+  attemptCount: int("attemptCount", { unsigned: true }).notNull().default(0),
+  leaseOwner: preAcceptUtf8Text("leaseOwner", { length: 64 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { fsp: 3 }),
+  nextAttemptAt: datetime("nextAttemptAt", { fsp: 3 }).notNull(),
+  sentAt: datetime("sentAt", { fsp: 3 }),
+  providerMessageId: preAcceptUtf8Text("providerMessageId", { length: 255 }),
+  failureCode: preAcceptUtf8Text("failureCode", { length: 80 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("ask_reconfirm_email_outbox_request_uq").on(table.requestId),
+  index("ask_reconfirm_email_outbox_recipient_idx").on(table.recipientUserId, table.createdAt),
+  index("ask_reconfirm_email_outbox_claim_idx").on(table.status, table.nextAttemptAt, table.leaseExpiresAt),
+  foreignKey({ name: "ask_reconfirm_email_outbox_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "ask_reconfirm_email_outbox_recipient_fk", columns: [table.recipientUserId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("ask_reconfirm_email_outbox_request_ck", sql`requestId > 0`),
+  check("ask_reconfirm_email_outbox_recipient_ck", sql`recipientUserId > 0`),
+  check("ask_reconfirm_email_outbox_lease_ck", sql`(status = 'leased' AND leaseOwner IS NOT NULL AND leaseExpiresAt IS NOT NULL) OR (status <> 'leased' AND leaseOwner IS NULL AND leaseExpiresAt IS NULL)`),
+  check("ask_reconfirm_email_outbox_sent_ck", sql`(status = 'sent' AND sentAt IS NOT NULL) OR (status <> 'sent' AND sentAt IS NULL)`),
+]);
+
 // DRIVE-backend (0139, D-177 / D-476): shareable team referral drives. Exact
 // migrated schema; ASCII binary identifiers and links, UTF-8 binary title and
 // summary, app UTC time and RESTRICT identity links. No money/bonus columns.

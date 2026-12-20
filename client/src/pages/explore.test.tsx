@@ -75,7 +75,7 @@ const CREATED = { requestId: 501, companyDomain: "wipro.com", coverageStatus: "v
 /** The goal shell reads the balance and the seeker's setup beside the directory. */
 const setup = (resume: { id: number; fileName: string } | null = null) => ({ goal: "Actively looking", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "No sponsorship needed", resume });
 
-function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportunities: PublicOpportunityPost[] = [], options: { credits?: number; resume?: { id: number; fileName: string } | null; send?: { status: number; body: unknown } } = {}) {
+function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportunities: PublicOpportunityPost[] = [], options: { credits?: number; resume?: { id: number; fileName: string } | null; send?: { status: number; body: unknown }; search?: Record<string, unknown> } = {}) {
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
     const method = init?.method ?? "GET";
@@ -89,7 +89,7 @@ function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportuni
       // SEARCH-dual-bar-chips (D-477): with the typeahead on, /explore reads GET /api/search; a healthy,
       // empty answer keeps every other test's meaning (the directory filter still shows its own rows).
       const q = new URL(path, "http://x").searchParams.get("q") ?? "";
-      return json(200, { kind: "job-title", query: q, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" });
+      return json(200, options.search ?? { kind: "job-title", query: q, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" });
     }
     if (path.endsWith("/opportunities")) return json(200, { opportunities });
     const slug = path.startsWith("/api/companies/") ? decodeURIComponent(path.slice("/api/companies/".length)) : "";
@@ -635,7 +635,7 @@ describe("D-536 opening-only company page for an unlisted verified domain", () =
     const fetchMock = stubDirectory();
     renderWithQuery(<ExploreCompany />);
     expect(await screen.findByRole("heading", { level: 1, name: "Get referred at Wipro." })).toBeTruthy();
-    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/reply-signal", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+    await waitFor(() => expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/reply-signal", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]));
   });
 });
 
@@ -819,6 +819,30 @@ describe("Goal redesign of the find surfaces", () => {
     expect(claim.getAttribute("href")).toBe("/company/claim");
   });
 
+  // COMPANY-claim-referrer-path (D-825): an employee who wants to give referrals
+  // finds the work-email referrer path beside the claim link, not only at the bottom.
+  // REFER-company-verify-link (D-940): the link follows the signed-in referrer verdict.
+  it("the door offers the referrer path beside the claim link", async () => {
+    stubDirectory();
+    vi.stubEnv("VITE_COMPANY_CLAIM", "true");
+    renderWithQuery(<ExploreCompany />);
+    const claim = await screen.findByRole("link", { name: "Claim this company" });
+    expect(claim.getAttribute("href")).toBe("/company/claim");
+    const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
+    expect(referrer.getAttribute("href")).toBe("/verify");
+  });
+
+  it("keeps the signed-out claim-section referrer path on the work-email sign-in", async () => {
+    stubDirectory();
+    vi.stubEnv("VITE_COMPANY_CLAIM", "true");
+    authState.isSignedIn = false;
+    accessState.status = "signed-out";
+    renderWithQuery(<ExploreCompany />);
+    await screen.findByRole("link", { name: "Claim this company" });
+    const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
+    expect(referrer.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+  });
+
   // N2 (PR #1161 re-review): the goal line held only a company name when it got
   // `truncate`; at 390 any name longer than about six characters lost its end.
   // The browser measurement lives in the row's captures; this pins the fix.
@@ -951,10 +975,21 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(place().value).toBe("Bengaluru");
     expect(window.localStorage.getItem("skipwait:preferred-location")).toBe("Bengaluru");
     fireEvent.click(within(tries).getByRole("button", { name: "Remote roles" }));
-    expect(words().value).toBe("roles");
-    expect(place().value).toBe("Remote");
+    // SEARCH-try-chips (D-758): Remote roles opens the real remote-work search, not q=roles in Remote.
+    expect(go).toHaveBeenCalledWith("/jobs?workMode=remote");
     // No availability suffix on any chip and no hardcoded waiting count (D-176, D-086).
     expect(tries.textContent).not.toMatch(/verified insiders|pool \+ meanwhile|insiders|open pool|\d+ waiting/i);
+  });
+
+  it("D-765: the no-match line never calls a text query a job link", async () => {
+    stubDirectory(ALL_OPEN, [], { search: { kind: "job-title", query: "stripe careers", companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" } });
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(words(), { target: { value: "stripe careers" } });
+    const empty = await screen.findByTestId("company-search-no-match");
+    const link = within(empty).getByRole("link", { name: "Paste a job link to request a referral" });
+    expect(link.getAttribute("href")).toBe("/ask");
+    expect(empty.textContent).not.toContain("stripe careers job link");
   });
 
   it("leaves the place as the seeker set it when a company chip is picked, and saves a typed place", async () => {
@@ -964,6 +999,137 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Stripe" }));
     expect(words().value).toBe("Stripe");
     expect(place().value).toBe("Pune");
+  });
+
+  it("sends locDefault=1 for the connection's country so a typed place still reaches its jobs (D-514, BUG-2671)", async () => {
+    window.localStorage.setItem("skipwait:preferred-location", "United States");
+    window.localStorage.setItem("skipwait:preferred-location-source", "network");
+    searchState.value = "?q=Engineer%20in%20Bengaluru";
+    const fetchMock = stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "Engineer in Bengaluru", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Engineering Manager", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none", locationMatch: true }],
+      locationResult: { location: "Bengaluru", state: "matched" },
+    } });
+    renderWithQuery(<Explore />);
+    await screen.findByRole("list", { name: "Matching jobs in Bengaluru" });
+    expect(paths(fetchMock).find(path => path.startsWith("/api/search"))).toBe("/api/search?q=Engineer+in+Bengaluru&loc=United+States&locationDetails=1&locDefault=1&typos=1");
+    expect(words().value).toBe("Engineer in Bengaluru");
+    expect(screen.getByText(/Saves “Engineer in Bengaluru” in United States\./)).toBeTruthy();
+  });
+
+  it("D-783: a role plus jobs shows the role's jobs and saves the kept words", async () => {
+    searchState.value = "?q=engineer%20jobs";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "engineer jobs", splitQuery: "engineer", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Software Engineer", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none" }],
+    } });
+    renderWithQuery(<Explore />);
+    expect(await screen.findByText("Software Engineer")).toBeTruthy();
+    expect(screen.getByText(/Saves “engineer”\./)).toBeTruthy();
+    expect(screen.queryByText("No matching companies yet")).toBeNull();
+  });
+
+  it("D-777: a bare remote-jobs query shows the remote jobs and links See all jobs to /jobs?workMode=remote", async () => {
+    searchState.value = "?q=remote%20jobs";
+    const remoteJobs = Array.from({ length: 20 }, (_, index) => ({
+      id: index + 1, companySlug: "wipro", companyName: "Wipro", title: `Backend Engineer ${index + 1}`,
+      locations: ["Remote"], applyUrl: `https://wipro.com/careers/${index + 1}`, publishedAt: null, level: 5,
+      referrerPresence: "none", locationMatch: true,
+    }));
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "remote jobs", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: remoteJobs, locationResult: { location: "remote", state: "matched" },
+    } });
+    renderWithQuery(<Explore />);
+    expect(await screen.findByRole("list", { name: "Matching jobs in remote" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See all jobs for “remote jobs”" }).getAttribute("href")).toBe("/jobs?workMode=remote");
+  });
+
+  it("D-811: a hybrid-jobs query shows the hybrid jobs and links See all jobs to /jobs?workMode=hybrid", async () => {
+    searchState.value = "?q=hybrid%20jobs";
+    const hybridJobs = Array.from({ length: 20 }, (_, index) => ({
+      id: index + 1, companySlug: "wipro", companyName: "Wipro", title: `Backend Engineer ${index + 1}`,
+      locations: ["Bengaluru"], applyUrl: `https://wipro.com/careers/${index + 1}`, publishedAt: null, level: 5,
+      referrerPresence: "none",
+    }));
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "hybrid jobs", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: hybridJobs, splitWorkMode: "hybrid",
+    } });
+    renderWithQuery(<Explore />);
+    expect(await screen.findByRole("list", { name: "Jobs" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See all jobs for “hybrid jobs”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid");
+  });
+
+  it("D-892: a career-stage answer shows its jobs and links See all jobs to /jobs?q=<words>&level=2", async () => {
+    searchState.value = "?q=fresher%20engineer";
+    const levelJobs = Array.from({ length: 20 }, (_, index) => ({
+      id: index + 1, companySlug: "wipro", companyName: "Wipro", title: `Backend Engineer ${index + 1}`,
+      locations: ["Bengaluru"], applyUrl: `https://wipro.com/careers/${index + 1}`, publishedAt: null, level: 2,
+      referrerPresence: "none",
+    }));
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "fresher engineer", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: levelJobs, splitQuery: "engineer", splitLevel: 2,
+    } });
+    renderWithQuery(<Explore />);
+    expect(await screen.findByRole("list", { name: "Jobs" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See all jobs for “fresher engineer”" }).getAttribute("href")).toBe("/jobs?q=engineer&level=2");
+  });
+
+  it("D-768: a pasted company website shows the resolved company's directory row and its jobs", async () => {
+    searchState.value = "?q=wipro.com";
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "company-website", query: "wipro.com", companies: [{ slug: "wipro", name: "Wipro", initials: "W", industry: "Technology services", location: "Global", functions: ["Engineering", "Data", "Operations"], blurb: "Explore roles across technology, consulting, and business operations.", domains: ["wipro.com"], referrerPresence: "none" }], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 1, companySlug: "wipro", companyName: "Wipro", title: "Engineering Manager", locations: ["Bengaluru"], applyUrl: "https://wipro.com/careers/1", publishedAt: null, level: 5, referrerPresence: "none" }],
+    } });
+    renderWithQuery(<Explore />);
+    await waitFor(() => expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/));
+    expect(screen.getByTestId("goal-company-wipro")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Jobs at Wipro" })).toBeTruthy();
+  });
+
+  it("SEARCH-careers-page-url (D-819): a pasted careers page URL shows the resolved company row, its jobs and a See all jobs link by company name", async () => {
+    const careers = "https://wipro.com/careers";
+    searchState.value = `?q=${encodeURIComponent(careers)}`;
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "company-website", query: careers, companies: [{ slug: "wipro", name: "Wipro", initials: "W", industry: "Technology services", location: "Global", functions: ["Engineering", "Data", "Operations"], blurb: "Explore roles across technology, consulting, and business operations.", domains: ["wipro.com"], referrerPresence: "none" }],
+      discovered: [], jobLink: null, catalogState: "ok",
+      jobs: Array.from({ length: 20 }, (_, index) => ({ id: index + 1, companySlug: "wipro", companyName: "Wipro", title: `Wipro Role ${index + 1}`, locations: ["Bengaluru"], applyUrl: `https://wipro.com/careers/${index + 1}`, publishedAt: null, level: 5, referrerPresence: "none" })),
+    } });
+    renderWithQuery(<Explore />);
+    await waitFor(() => expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/));
+    expect(screen.getByTestId("goal-company-wipro")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Jobs at Wipro" })).toBeTruthy();
+    const seeAll = screen.getByRole("link", { name: "See all jobs for “Wipro”" });
+    expect(seeAll.getAttribute("href")).toBe("/jobs?q=Wipro");
+    expect(seeAll.getAttribute("href")).not.toContain("wipro.com");
+  });
+
+  // SEARCH-board-job-link (D-763): a pasted Greenhouse job link answers with its catalog job, and a link
+  // with no open catalog job carries itself to /ask?jobUrl= instead of asking the seeker to paste it again.
+  it("answers a pasted Greenhouse job link with its catalog job card and no paste-a-link line", async () => {
+    const link = "https://boards.greenhouse.io/stripe/jobs/8467511";
+    searchState.value = `?q=${encodeURIComponent(link)}`;
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-link", query: link, companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: [{ id: 491182, companySlug: "stripe", companyName: "Stripe", title: "Head of Specialist Solutions Architecture", locations: ["Bengaluru"], applyUrl: "https://stripe.com/jobs/search?gh_jid=8467511", publishedAt: null, level: 5, referrerPresence: "none" }],
+    } });
+    renderWithQuery(<Explore />);
+    const results = await screen.findByTestId("universal-search-results");
+    expect(within(results).getByRole("link", { name: /Head of Specialist Solutions Architecture/ }).getAttribute("href")).toBe("https://stripe.com/jobs/search?gh_jid=8467511");
+    expect(screen.queryByTestId("company-search-no-match")).toBeNull();
+    expect(screen.queryByText(/Paste a https?:\/\//)).toBeNull();
+  });
+
+  it("carries a pasted job link with no open catalog job to /ask?jobUrl=", async () => {
+    const link = "https://boards.greenhouse.io/stripe/jobs/777";
+    searchState.value = `?q=${encodeURIComponent(link)}`;
+    stubDirectory(ALL_OPEN, [], { search: { kind: "job-link", query: link, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" } });
+    renderWithQuery(<Explore />);
+    const empty = await screen.findByTestId("company-search-no-match");
+    expect(within(empty).getByRole("link", { name: "Request a referral with this job link" }).getAttribute("href")).toBe(`/ask?jobUrl=${encodeURIComponent(link)}`);
+    expect(within(empty).queryByText(/Paste a https?:\/\//)).toBeNull();
   });
 
   it("shows no place field when the universal search is off: there is nothing to rank there", async () => {

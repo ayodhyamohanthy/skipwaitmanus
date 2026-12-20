@@ -9,7 +9,7 @@
 // status hues are audited away outside the goal primitive tree (R3).
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
-import { ArrowLeftRight, BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, LogOut, MessageSquare, MessageSquarePlus, Settings, Share2, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BadgeCheck, BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, LogOut, Megaphone, MessageSquare, MessageSquarePlus, Settings, Share2, ShieldCheck, Sparkles, UserRound, Users, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -25,6 +25,7 @@ import { GoalFeedbackModal } from "@/components/goal/GoalFeedbackModal";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { selectableLanguages } from "@/lib/i18n";
 import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
+import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 
 /** One menu row: the goal label type in ink-2, tinted on hover and on keyboard highlight. */
 function MenuItem({ icon: Icon, label, disabled = false, onSelect, className = "" }: { icon: LucideIcon; label: string; disabled?: boolean; onSelect: (event: Event) => void; className?: string }) {
@@ -86,8 +87,10 @@ function ReferrerMenuItems() {
   // A signed-in person is never sent to the standalone code sign-in from here.
   if (access.status !== "verified" && access.status !== "code_required") return null;
   return <>
+    <MenuItem icon={Users} label="Referrer home" onSelect={() => setLocation("/referrer-home")} />
     <MenuItem icon={BriefcaseBusiness} label="My Company Inbox" onSelect={() => setLocation("/inbox")} />
     <MenuItem icon={BarChart3} label="My impact" onSelect={() => setLocation("/referrer/impact")} />
+    <MenuItem icon={Megaphone} label="Share a referral drive" onSelect={() => setLocation("/drives/new")} />
   </>;
 }
 
@@ -109,6 +112,20 @@ function InternalOpeningsMenuItem() {
   const access = useReferrerAccess();
   if (access.status !== "verified" && access.status !== "code_required") return null;
   return <MenuItem icon={Bookmark} label="Internal openings" onSelect={() => setLocation("/wall")} />;
+}
+
+/** GROUP-buyer-ui (§6.10): the buyer entry exists only while the build-time Group Plan flag is on. */
+function GroupsMenuItem() {
+  const [, setLocation] = useLocation();
+  if (import.meta.env.VITE_GROUP_PLAN !== "true") return null;
+  return <MenuItem icon={Users} label="Groups" onSelect={() => setLocation("/groups")} />;
+}
+
+/** CIRCLE-release (D-565): the Circles entry follows the shared switch, so a rollback leaves no dead link (D-153). */
+function CirclesMenuItem() {
+  const [, setLocation] = useLocation();
+  if (!REFERRAL_CIRCLES_ENABLED) return null;
+  return <MenuItem icon={Users} label="Circles" onSelect={() => setLocation("/circles")} />;
 }
 
 /** FIRSTVISIT-inbox-alerts: the employer dashboard entry is shown only to accounts that already have an employer account. */
@@ -198,6 +215,10 @@ export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedb
                 <MenuItem icon={Bell} label="Notifications" onSelect={() => setLocation("/notifications")} />
                 <MenuItem icon={MessageSquare} label="Direct messages" onSelect={() => setLocation("/messages")} />
                 <MenuItem icon={FileText} label="My requests" onSelect={() => setLocation("/requests")} />
+                <MenuItem icon={ShieldCheck} label="Referral proofs" onSelect={() => setLocation("/referral-proof")} />
+                <MenuItem icon={BadgeCheck} label="Verified work history" onSelect={() => setLocation("/verified-history")} />
+                <CirclesMenuItem />
+                <GroupsMenuItem />
                 <SkippyMenuItem />
                 <InternalOpeningsMenuItem />
                 <EmployerMenuItem />

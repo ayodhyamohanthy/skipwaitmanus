@@ -39,9 +39,15 @@ MOVED_SURFACES.add("pages/explore/JobLinkFromPosting.tsx");
 // D-099 slice A (D-374): the report form is new and goal-native, rendered only by the moved ExploreCompany fact line.
 MOVED_SURFACES.add("components/bonus/ReportBonusFigure.tsx");
 MOVED_SURFACES.add("pages/explore/CompanyBonusLine.tsx");
+// REFERRER-why-bonus (D-055, D-099, D-374): the employer bonus fact and private referrer tracker, new and
+// goal-native, mounted only by the moved goal /referrer-setup and /referrer-home while VITE_BONUS_PAGES is on.
+MOVED_SURFACES.add("components/bonus/referrerBonus.tsx");
 // D-394 (SEARCH-universal): the one-box results (a resolved posting and careers-site jobs), new and goal-native,
 // rendered only by the already-moved Explore page.
 MOVED_SURFACES.add("pages/explore/UniversalSearchResults.tsx");
+// D-639: the search results' paged job list and its row list, new and goal-native, mounted only by the moved Explore page.
+MOVED_SURFACES.add("pages/explore/SearchJobList.tsx");
+MOVED_SURFACES.add("pages/explore/SearchJobsPaged.tsx");
 // MOBILE-both-prompt (D-414): the "Where do you work now?" sheet, new and goal-native, mounted only by the moved
 // composer (useAskComposer) in its sent state on the moved AskDrawer and Ask pages; switch BOTH_ROLES_PROMPT on (D-538).
 MOVED_SURFACES.add("components/requests/BothRolesSheet.tsx");
@@ -83,6 +89,9 @@ MOVED_SURFACES.add("pages/jobs/JobsResultsList.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsPagination.tsx");
 // D-423: new goal-native additions list, mounted only by the goal admin overview while admission is on.
 MOVED_SURFACES.add("components/admin/DiscoveredCompaniesView.tsx");
+// GROUP-recovery (D-413 §6.7): admin-only Group Plan recovery review panel, goal primitives and tokens only,
+// mounted only by the moved goal /admin/payments page while its recovery routes are unmounted.
+MOVED_SURFACES.add("components/admin/GroupPlanReview.tsx");
 // D-456 REFER-packet: new goal-styled component mounted only by the moved referrer conversation.
 MOVED_SURFACES.add("components/referrer/ReferralPacket.tsx");
 // LOC-typeahead (D-464): new Goal-native combobox shared by moved Explore and jobs views.
@@ -170,6 +179,9 @@ MOVED_SURFACES.add("components/continuity/PersonalLoginSheet.tsx");
 MOVED_SURFACES.add("components/continuity/EmploymentSheet.tsx");
 MOVED_SURFACES.add("components/continuity/ReferrerContinuityPanel.tsx");
 MOVED_SURFACES.add("components/continuity/LinkPersonalPassword.tsx");
+// REFER-conversation-stepup (D-923): the route entry renders GoalWorkEmailStepUp inside GoalAppShell
+// when the conversation read is refused with work_email_code_required.
+MOVED_SURFACES.add("pages/ReferralConversation.tsx");
 // D-057-referrer-continuity.find: the Find/discovery personal-login nudge, new and goal-native
 // (GoalButton/useOnlineStatus and goal tokens only), mounted only by GoalAppShell and DiscoveryFrame;
 // switch REFERRER_CONTINUITY_ENABLED off.
@@ -185,6 +197,14 @@ MOVED_SURFACES.add("components/wall-front/WallDrivesSection.tsx");
 // D-048-K-kit-saved-alerts (D-580): the released /alerts Saved tab rebuilt on Goal primitives, mounted only by
 // the moved GoalAlerts page.
 MOVED_SURFACES.add("components/alerts/SavedAlerts.tsx");
+// COMPANY-presence-empty-source (D-818): the shared presence line, explainer and share prompt, new and
+// goal-native (GoalShareButton and goal tokens only), mounted only by the moved CompanyJobs and
+// CompanySeoSourceState.
+MOVED_SURFACES.add("pages/explore/CompanyPresence.tsx");
+// REFER-company-verify-link (D-940): the shared company-page and demand-line verify link, new and
+// goal-native (GoalWorkEmailStepUp and goal tokens only), mounted only by the moved company pages
+// and demand lines.
+MOVED_SURFACES.add("components/refer/ReferrerVerifyLink.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

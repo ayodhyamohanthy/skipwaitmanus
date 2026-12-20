@@ -60,7 +60,7 @@ beforeEach(() => {
   auth.openSignIn.mockClear();
   redirect.mockClear();
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.sessionStorage.clear(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.sessionStorage.clear(); window.history.pushState({}, "", "/"); });
 
 describe("BANDED-ui: the offer decides what /plans sells", () => {
   it("off: the server says not on sale, so every card keeps the honest not-on-sale state and nothing can be bought", async () => {
@@ -181,14 +181,36 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
     expect(keys[2]).not.toBe(keys[1]);
   });
 
-  it("signed out: Buy opens seeker sign-in and posts nothing", async () => {
+  it("signed out: Buy opens seeker sign-in with the chosen plan and posts nothing", async () => {
     auth.isSignedIn = false;
     const fetchMock = routes({ [BANDED_OFFER_PATH]: () => json(200, onSale()) });
     show();
     await waitFor(() => expect(buyIn("Early to Mid")).toBeTruthy());
     fireEvent.click(buyIn("Early to Mid")!);
     expect(auth.openSignIn).toHaveBeenCalledTimes(1);
+    expect(auth.openSignIn).toHaveBeenCalledWith({ returnTo: "/plans?claim=early_to_mid" });
     expect(posts(fetchMock, BANDED_PLAN_CHECKOUT_PATH)).toEqual([]);
+  });
+
+  it("signed out: the claim return keeps the existing offer query", async () => {
+    auth.isSignedIn = false;
+    window.history.pushState({}, "", "/plans?offer=early-bird");
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: () => json(200, onSale()) });
+    show();
+    await waitFor(() => expect(buyIn("Mid to Senior")).toBeTruthy());
+    fireEvent.click(buyIn("Mid to Senior")!);
+    expect(auth.openSignIn).toHaveBeenCalledWith({ returnTo: "/plans?offer=early-bird&claim=mid_to_senior" });
+    expect(posts(fetchMock, BANDED_PLAN_CHECKOUT_PATH)).toEqual([]);
+  });
+
+  it("a 401 on a plan checkout opens sign-in with the same claim return", async () => {
+    const fetchMock = routes({ [BANDED_OFFER_PATH]: () => json(200, onSale()), [BANDED_PLAN_CHECKOUT_PATH]: () => json(401, { error: "Sign in required" }) });
+    show();
+    await waitFor(() => expect(buyIn("Early to Mid")).toBeTruthy());
+    fireEvent.click(buyIn("Early to Mid")!);
+    expect(await within(card("Early to Mid")).findByText(/Sign in to continue/)).toBeTruthy();
+    expect(auth.openSignIn).toHaveBeenCalledWith({ returnTo: "/plans?claim=early_to_mid" });
+    expect(posts(fetchMock, BANDED_PLAN_CHECKOUT_PATH)).toHaveLength(1);
   });
 
   // REL-plans-signed-out-token (incident #1439): a signed-out offer read must not ask WorkOS for a token. The SDK

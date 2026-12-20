@@ -1,7 +1,7 @@
 # REFER-review-link-dead-end: an expired, used or invalid private review email link is a dead end
 
 - **Row:** `REFER-review-link-dead-end` · Tier 2 · lane `refer-review-link-dead-end` · branch `agent/queue/refer-review-link-dead-end`
-- **Registered by:** D-638 CEO review (Dec 19 2026), D-437, D-153, D-434, D-085
+- **Registered by:** D-952 CEO review (Dec 19 2026), D-437, D-153, D-434, D-085
 - **Owns:** `client/src/pages/goal/email-review/GoalEmailReviewAction.tsx`, `client/src/pages/goal/email-review/goalEmailReview.test.tsx`, `client/src/pages/goal/email-review/goalEmailReview.stepUp.test.tsx`, `docs/plans/REFER-review-link-dead-end.md`, `docs/plans/assignments.json`
 
 ## Goal contribution

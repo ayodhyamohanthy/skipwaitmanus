@@ -1,0 +1,362 @@
+{
+  "kind": "synthetic-start-catalog-preview-fixture",
+  "status": "passed",
+  "startedAt": "2026-12-19T14:36:07.909Z",
+  "sourceCommit": "0af0f4c63d9abe4a2f2800d36e1414876e7485f4",
+  "component": "client/src/pages/goal/start/GoalStart.tsx, client/src/pages/Ask.tsx",
+  "safety": {
+    "configFile": false,
+    "envDir": false,
+    "syntheticAuth": true,
+    "liveProviders": false,
+    "productFlagChanged": false
+  },
+  "scenarios": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "start-ashby",
+      "status": "passed",
+      "states": [
+        {
+          "state": "start-ashby",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "start-lever",
+      "status": "passed",
+      "states": [
+        {
+          "state": "start-lever",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://jobs.lever.co/palantir/f10a06c2-0589-4b4b-8a4d-04deac23c82d"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "start-closed",
+      "status": "passed",
+      "states": [
+        {
+          "state": "start-closed",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://jobs.ashbyhq.com/zapier/closed-role-0001"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "ask-ashby",
+      "status": "passed",
+      "states": [
+        {
+          "state": "ask-ashby",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "ask-lever",
+      "status": "passed",
+      "states": [
+        {
+          "state": "ask-lever",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://jobs.lever.co/palantir/f10a06c2-0589-4b4b-8a4d-04deac23c82d"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "ask-closed",
+      "status": "passed",
+      "states": [
+        {
+          "state": "ask-closed",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://jobs.ashbyhq.com/zapier/closed-role-0001"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "start-ashby",
+      "status": "passed",
+      "states": [
+        {
+          "state": "start-ashby",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "start-lever",
+      "status": "passed",
+      "states": [
+        {
+          "state": "start-lever",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://jobs.lever.co/palantir/f10a06c2-0589-4b4b-8a4d-04deac23c82d"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "start-closed",
+      "status": "passed",
+      "states": [
+        {
+          "state": "start-closed",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://jobs.ashbyhq.com/zapier/closed-role-0001"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "ask-ashby",
+      "status": "passed",
+      "states": [
+        {
+          "state": "ask-ashby",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://jobs.ashbyhq.com/zapier/b942f43e-6684-47f5-8caf-36af4cbfa7e8"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "ask-lever",
+      "status": "passed",
+      "states": [
+        {
+          "state": "ask-lever",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://jobs.lever.co/palantir/f10a06c2-0589-4b4b-8a4d-04deac23c82d"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "ask-closed",
+      "status": "passed",
+      "states": [
+        {
+          "state": "ask-closed",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "previewCalls": [
+        "https://jobs.ashbyhq.com/zapier/closed-role-0001"
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "expectedConsoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ],
+      "unexpectedConsoleErrors": []
+    }
+  ],
+  "screenshots": [
+    "design/goal-ui/captures/start-catalog-preview/start-ashby-1280.png",
+    "design/goal-ui/captures/start-catalog-preview/start-lever-1280.png",
+    "design/goal-ui/captures/start-catalog-preview/start-closed-1280.png",
+    "design/goal-ui/captures/start-catalog-preview/ask-ashby-1280.png",
+    "design/goal-ui/captures/start-catalog-preview/ask-lever-1280.png",
+    "design/goal-ui/captures/start-catalog-preview/ask-closed-1280.png",
+    "design/goal-ui/captures/start-catalog-preview/start-ashby-390.png",
+    "design/goal-ui/captures/start-catalog-preview/start-lever-390.png",
+    "design/goal-ui/captures/start-catalog-preview/start-closed-390.png",
+    "design/goal-ui/captures/start-catalog-preview/ask-ashby-390.png",
+    "design/goal-ui/captures/start-catalog-preview/ask-lever-390.png",
+    "design/goal-ui/captures/start-catalog-preview/ask-closed-390.png"
+  ],
+  "unverified": [
+    "Signed-in live identity or canonical release",
+    "Actual server/storage/catalog lookup",
+    "Screen-reader or axe audit",
+    "Non-English and real-device/installed-app journeys"
+  ],
+  "browser": "151.0.7922.34",
+  "finishedAt": "2026-12-19T14:36:23.673Z"
+}

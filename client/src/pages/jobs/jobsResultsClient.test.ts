@@ -38,6 +38,13 @@ describe("jobs-results client boundary", () => {
     expect(init).toEqual({ signal: controller.signal });
   });
 
+  it("sends the location-first ranking place to the API without turning it into a location filter (D-441)", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(resultPage()));
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchJobsResultsPage({ q: "dev", location: undefined, industry: undefined, loc: "India", sort: "relevant", offset: 0 }, new AbortController().signal);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/jobs/results?q=dev&sort=relevant&loc=India&offset=0");
+  });
+
   it.each([
     { ...resultPage(), total: "2" },
     { ...resultPage(), invented: true },

@@ -67,6 +67,45 @@ function harness(overrides: {
 
 const at = (nowMs: number) => ({ nowMs, windowKey: `${new Date(nowMs).toISOString().slice(0, 16)}Z` });
 
+describe("the alert says which condition fired and when ingestion last succeeded", () => {
+  it("names the condition, separates a posting age from a broken pipeline, and prints the last sync", async () => {
+    const h = harness({ newest: new Date(NOW - 4 * HOUR) });
+    const store = {
+      newestOpenJobPostedAt: async () => new Date(NOW - 4 * HOUR),
+      listFailingSources: async () => [],
+      latestSourceSyncAt: async () => new Date(NOW - 25 * 60_000),
+      readLastState: async () => null,
+      recordState: async () => undefined,
+      listAlertedToday: async () => new Set<never>(),
+      recordAlert: async () => undefined,
+    };
+    const sent: Array<{ subject: string; text: string }> = [];
+    const run = createJobFreshnessWatchdog({ store, sendAlert: async input => { sent.push(input); return { sent: true }; } });
+    await run(at(NOW));
+    expect(sent).toHaveLength(1);
+    const text = sent[0].text;
+    expect(text).toContain("Condition that fired: catalog freshness");
+    expect(text).toContain("it does not by itself mean ingestion stopped");
+    expect(text).toContain("Last successful source sync: " + new Date(NOW - 25 * 60_000).toISOString());
+    expect(text).toContain("0.4 hours before this check");
+    expect(h.sent).toHaveLength(0);
+  });
+
+  it("still alerts, and says the sync time is unknown, when the store cannot answer", async () => {
+    const sent: Array<{ subject: string; text: string }> = [];
+    const store = {
+      newestOpenJobPostedAt: async () => new Date(NOW - 4 * HOUR),
+      listFailingSources: async () => [],
+      readLastState: async () => null,
+      recordState: async () => undefined,
+      listAlertedToday: async () => new Set<never>(),
+      recordAlert: async () => undefined,
+    };
+    await createJobFreshnessWatchdog({ store, sendAlert: async input => { sent.push(input); return { sent: true }; } })(at(NOW));
+    expect(sent[0].text).toContain("Last successful source sync: unknown.");
+  });
+});
+
 describe("jobs-freshness-watchdog registration and switch", () => {
   it("is an hourly registered job, before the two search sweeps, with jobs-index-sweep still last", () => {
     expect(JOB_FRESHNESS_WATCHDOG_JOB).toBe("jobs-freshness-watchdog");

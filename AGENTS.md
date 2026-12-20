@@ -736,12 +736,12 @@ logs. The manual `request-sharing` Live QA mode runs the D-393 demo-only enabled
 public landing -> work-email-code resolve -> accept -> owner revoke -> cleanup) once sharing is on;
 no delivery, charging, claim or notification path changes.
 
-## Seeker answer-time context (D-438, SEEKER-wait-backend; built behind the off switch)
+## Seeker answer-time context (D-438; released by SEEKER-wait-expectation)
 
-`COMPANY_RESPONSE_TIME_ENABLED = false` in `shared/companyResponseTime.ts`. While it is false,
-`GET /api/company-response-time` and `GET /api/admin/company-response-time` answer 404 before body
-parsing, identity or storage work, the client makes no optional read and renders nothing. The
-backend is in place for the release row: `server/companyResponseTimeSource.ts` reads one consistent
+`COMPANY_RESPONSE_TIME_ENABLED = true` in `shared/companyResponseTime.ts` (setting it `false` is the
+one-line rollback: `GET /api/company-response-time` and `GET /api/admin/company-response-time`
+answer 404 before body parsing, identity or storage work, the client makes no optional read and
+renders nothing). The backend: `server/companyResponseTimeSource.ts` reads one consistent
 read-only MySQL snapshot inside the 0166 reporting indexes, resolves directory domain aliases to one
 stable company, maps deciding accounts to canonical people and excludes sandbox, operator, admin and
 suspended accounts and operator companies through `isOutcomeCountsExcludedAccount` /
@@ -755,8 +755,11 @@ only: no request lifecycle, wallet, provider, document or notification path is c
 `server/companyResponseTimeSource.test.ts` and `server/companyResponseTimeRoutes.test.ts` (38 new
 tests), the unchanged pure builder suite (48), and `e2e/company-response-time.e2e.ts` on real MySQL
 (34 deterministic fictional requests, both privacy floors, canonical aliases, exact 90-day/72-hour/now
-boundaries, owner/admin isolation and zero lifecycle/money/notification delta). Rollback is the
-existing shared switch; the release row still owns the switch flip, signed-in journeys and captures.
+boundaries, owner/admin isolation and zero lifecycle/money/notification delta). Release proof:
+`e2e/company-response-time.e2e.ts` passed with the switch on (34 fictional requests, 31.5s), 9
+focused suites / 370 tests passed, and `design/goal-ui/captures/seeker-wait/` holds 21 fictional
+1280/390/320 captures (0 overflow, 0 clipped, 0 serious axe); `docs/qa/seeker-wait-expectation.md`
+records the proof and the remaining live acceptance. Rollback is the existing shared switch.
 
 ## Public proof (D-088, D-426 floors, PROOF-public; on)
 
@@ -855,6 +858,10 @@ the 24 h Sentry watch follows as monitoring.
 
 `GET /api/best-bets` and the "Your best bets" block on `/explore` and `/jobs` are on since `MATCH-best-bets-release` (`BEST_BETS_ENABLED = true` in `shared/bestBets.ts`; setting it false is the one-line rollback). `shared/bestBets.ts` owns the strict contract and deterministic ranking; `server/bestBetsStore.ts` reads only the saved seeker profile, open catalog jobs and current referrer capacity; `server/bestBetsRoutes.ts` answers `private, no-store` (404 while off, 401 signed out, 400 on any filter, sanitized 503 on failure). A seeker with no saved profile sees one prompt to add title and city; up to ten bets rank fit before current referrer visibility, explain the match in one line and link to `/ask?jobUrl=`. No paid AI call, no write and no claim that a referral is likely. Proof: `design/goal-ui/captures/match-best-bets/` (fictional local 1280/390/320 enabled and zero-profile captures; reproduce with `pnpm build && pnpm exec tsx design/goal-ui/captures/match-best-bets/capture.mjs`).
 
+## Group Plan API (D-413; dark, GROUP_PLAN_ENABLED=false)
+
+`server/groupPlanRoutes.ts` is the one composition that mounts the Group Plan API and jobs with real storage, provider and identity adapters; both switches stay off (`GROUP_PLAN_ENABLED=false`, `GROUP_DELEGATED_SEND_ENABLED=false`). New-creation routes answer 404 before identity, body or store work while off: buyer orders/quotes (`POST /api/group-plans/orders`, `PUT|GET /api/group-plans/orders/:orderId`, `POST .../quote`, `POST .../confirm`, `GET .../allocations/:allocationId`), checkout (`POST /api/group-plans/orders/:orderId/checkout|recover`), claim (`GET|POST /api/group/claim/:token`), delegation (`/api/group-plans/delegations...`) and send (`/api/group-plans/delegations/:id/proposals`, `/api/group-plans/proposals...`). Recovery routes deliberately ignore the creation switch (D-042): admin review (`GET|POST /api/admin/group-plans/review...`) and buyer recovery (`GET|POST /api/group-plans/orders/:orderId/recovery`). The Chargebee webhook passes `settleGroupPayment` (`createGroupPlanWebhookSettler`) so a durably bound group event is owned and never falls into legacy buyer crediting; unbound events keep the existing consumer obligations. Bounded jobs `group-plan-reconcile`, `group-plan-activation` and `group-plan-email` run in the existing jobs framework. The production quote witness uses the approved D-413 policy and frozen catalog with `volumeDiscountBasis: "unconfirmed"` and `institutionApproved: false`, so quotes refuse `group_terms_unconfirmed` until the owner confirms the pooling basis and an admin institution-approval store exists. Proof: `server/groupPlanRoutes.test.ts`; packet `docs/plans/GROUP-plan-split.md` §6.9.
+
 ## Program registrations (moved)
 
 The dated program-registration notes (D-426 to D-478 execution plans, the Oct 22 owner-registered follow-ups and merge-policy amendment, and the Oct 31 Group Plan direction) moved verbatim to [`docs/PROGRAMS.md`](./docs/PROGRAMS.md) by D-520. Their packets and `docs/DECISIONS.md` remain the authority.
@@ -870,3 +877,5 @@ Behind the existing `REFERRAL_PACKET_ENABLED = false` source switch (D-456, unch
 ## Admin unmatched work domains (D-101, released by ADMIN-unmatched-domains-release)
 
 `UNMATCHED_DOMAINS_ENABLED: "true"` in `wrangler.jsonc` vars (`.env.example` stays blank; the key is forwarded through `src/worker.ts`; setting it back to `false` or removing it is the one-line rollback: the route answers 404 and the panel renders nothing). The admin-only `GET /api/admin/companies/unmatched-domains` on `/admin/flow-health` (`UnmatchedCompanyDomains`) lists verified work domains that no company owns, each once, with only the domain, verified-referrer count and first-verified date — no ids, names or emails; a suggested company whose suffix matches is a reason to check, never proof. Non-admins get 401/403 before any read; the off switch answers 404. Attaching is an explicit `PATCH /api/admin/companies/:id` with `{ addDomains: [domain] }` only, maps the domain once and removes the row on reload (duplicate 409, unknown company 404). Proof: `docs/qa/unmatched-domains.md`, `design/goal-ui/captures/unmatched-domains/`, `server/companyDirectoryRoutes.test.ts`, `server/unmatchedWorkDomains.test.ts` and `client/src/pages/goal/admin-ops/unmatchedCompanyDomains.test.tsx`.
+- **Adding work: one file per new row.** A new queue row goes in `docs/plans/tasks/<number>-<id>.json` as one row object, and `node scripts/taskRows.mjs --write` copies any row `docs/plans/assignments.json` does not already carry to the end of its tasks array (D-849). Pick the next number; two lanes that pick the same one still never conflict. Status edits, reordering and every other change stay in `assignments.json` exactly as before, so the picker and the landing instructions are unchanged. `node scripts/taskRows.mjs --check` fails naming any row file the list is missing.
+- **Decision numbers.** `docs/DECISIONS.md` merges with `merge=union`, so two lanes appending rows no longer conflict. The number is still chosen by the lane: take the next free one from `origin/main` when you push. If main took it meanwhile, the merge keeps both rows and the lane renumbers its own row in one line, with no merge of main and no re-append. A hard allocator would need a write to main after the merge, which D-082/D-200 forbid, so this is the allocation rule that fits the rules we have.

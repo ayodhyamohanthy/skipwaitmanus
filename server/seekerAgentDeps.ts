@@ -1,12 +1,45 @@
 // Real store and data sources for Skippy step 5 (D-141). Reads reuse the same
 // live sources as the public pages (company directory, plan catalog); drafts
 // price with the same helpers as /api/company-referrals/quote (D-137).
+import { randomInt } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { askLevelCostEnabled, listJobSeekerCompanyReferrals, previewBandedAskCost, withdrawCompanyReferralRequest } from "./db";
+import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, recordLandedJourney, createCompanySuggestion, listMyCompanySuggestions, getTokenWallet, getOpenAskSlots, listCreditLedger, getAccountPreferences, saveAccountPreferences, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow, listDeveloperApps, createDeveloperApp, getDeveloperApp, updateDeveloperAppWebhook, submitDeveloperAppForReview } from "./db";
+import { loadReferrerDmGate } from "./dmReferrerGate";
+import { countRecentDmRefusals } from "./dmRefusalLimit";
+import { getAccountLanguage, saveAccountLanguage } from "./accountLanguage";
+import { preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK } from "./documentValidation";
+import { sanitizeDocumentName } from "./documentUpload";
+import { r2Configured, storagePut as r2StoragePut } from "./storageCloudflare";
+import { storagePut as forgeStoragePut } from "./storage";
+import { dbStoragePut } from "./storageDb";
+import { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
+import { defaultBlockUser, defaultFindCounterpart, defaultListBlocks, defaultUnblockUser, getBlockedRequestIds as getBlockedReferralRequestIds } from "./blocksRoutes";
+import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
+import { readReferralOutcomes, writeReferralOutcome } from "./referralOutcomeStore";
+import { getSeekerJobAlertsStore } from "./seekerJobAlertsStore";
+import { getDataExportFile, getLatestDataExport, requestDataExport } from "./dataExport";
+import { ALERTS_DIGEST_ENABLED } from "../shared/seekerJobAlerts";
+import { createRequestShareStore, RequestShareStoreError } from "./requestShareStore";
+import { REQUEST_SHARING_ENABLED } from "../shared/requestSharing";
 import { bandedAskQuoteSchema } from "../shared/acceptedAskCost";
 import { createOpenReferralInterestStore, OpenReferralInterestError, type OpenReferralInterestDatabase } from "./openToReferralsInterest";
+import { createOpenReferralStore, OpenReferralsError, type OpenReferralDatabase } from "./openToReferralsStore";
+import { createReferralCircleStore, type ReferralCircleStore } from "./referralCirclesStore";
+import { REFERRAL_CIRCLES_ENABLED } from "../shared/referralCircles";
+import { createAtsEmployerSubmitService, type AtsActor, type AtsEmployerSubmitService } from "./atsEmployerSubmit";
+import { ATS_EMPLOYER_SUBMIT_ENABLED } from "../shared/atsEmployerSubmit";
+import { createVouchEvidenceStore } from "./vouchEvidenceStore";
+import { vouchEmployerCodeEmail } from "./vouchEvidenceRoutes";
+import { getAlertChannelsStore } from "./alertChannelsStore";
+import { ALERTS_CHANNELS_ENABLED } from "../shared/alertChannels";
+import { createReferralProofStore } from "./referralProofStore";
+import { byorLinkEnabled, createAskInvite, revokeAskInvite } from "./askInvites";
+import { consumeLimits, hasDeliverableMailDomain, limiterKey, refundLimits } from "./workEmailOtp";
+import {
+  VOUCH_EVIDENCE_ENABLED, VOUCH_VERIFICATION_MAX_RESENDS_PER_DAY, VOUCH_VERIFICATION_RESEND_COOLDOWN_SECONDS,
+} from "../shared/vouchEvidence";
 import { listCompanyDirectory, getCompanyDirectoryEntry } from "./companyDirectory";
 import { planCatalogResponse, sellableItemPrices } from "../shared/billingCatalog";
 import { priceAvailability } from "./billingAvailability";
@@ -21,6 +54,7 @@ import type { Request } from "express";
 import type { AgentLimits } from "../shared/seekerAgents";
 import { AGENT_EXPIRY_DEFAULT_DAYS, AGENT_EXPIRY_MAX_DAYS, AGENT_LIMIT_DEFAULTS } from "../shared/seekerAgents";
 import { hashAgentKey, mintAgentKey } from "./agentGrantAuth";
+import { AgentVouchEvidenceError } from "./seekerAgentRoutes";
 import type { DraftRow, EventRow, GrantRow, SeekerAgentRouteDeps, SeekerAgentStore } from "./seekerAgentRoutes";
 
 type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
@@ -206,7 +240,12 @@ export async function createOAuthAgentGrant(input: {
   return { token, grantId: grant.id, expiresAt };
 }
 
-/** Live read-only sources + pricing helpers for the route module. */export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "openReferralInterests"> {
+/** Live read-only sources + pricing helpers for the route module. */
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "openReferrals" | "jobAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "atsConsent" | "vouchEvidence" | "dms" | "alertChannels" | "companySuggestions" | "credits" | "landedJourney" | "referralProof" | "preferences" | "developerApps"> {  const requireRequestShareStore = async () => {
+    const database = await getDb();
+    if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
+    return createRequestShareStore(database);
+  };
   const interestStore = async () => {
     const database = await getDb();
     if (!database) return null;
@@ -217,6 +256,29 @@ export async function createOAuthAgentGrant(input: {
     if (!store) throw new OpenReferralInterestError("storage_unavailable", "Open to referrals is unavailable right now. Try again.");
     return store;
   };
+  const requireOpenReferralStore = async () => {
+    const database = await getDb();
+    if (!database) throw new OpenReferralsError("storage_unavailable", "Open to referrals is unavailable right now. Try again.");
+    return createOpenReferralStore(database as unknown as OpenReferralDatabase);
+  };
+  let circleStore: Promise<ReferralCircleStore> | undefined;
+  const requireCircleStore = (): Promise<ReferralCircleStore> => {
+    if (!circleStore) {
+      circleStore = getDb().then(db => {
+        if (!db) throw new Error("Referral circles database unavailable");
+        return createReferralCircleStore(db);
+      });
+      void circleStore.catch(() => { circleStore = undefined; });
+    }
+    return circleStore;
+  };
+  let atsService: AtsEmployerSubmitService | undefined;
+  const requireAtsService = (): AtsEmployerSubmitService => {
+    if (!atsService) atsService = createAtsEmployerSubmitService();
+    return atsService;
+  };
+  const atsActor = (userId: number): AtsActor => ({ userId, role: "user" });
+  const requireVouchStore = async () => createVouchEvidenceStore(await requireDb());
   return {
     listCompanies: async (): Promise<PublicCompany[]> => (await listCompanyDirectory()).companies,
     prices: async (req: Request, region: "IN" | "INTL"): Promise<PlanCatalogResponse> => {
@@ -252,6 +314,30 @@ export async function createOAuthAgentGrant(input: {
     listRequests: async (userId: number) => listJobSeekerCompanyReferrals(userId),
     /** D-443 (2), D-620: the same person-owned withdraw transaction the seeker's own route calls. */
     withdrawRequest: (userId: number, requestId: number) => withdrawCompanyReferralRequest(userId, requestId),
+    /** D-443 (2), D-635 (AGENT-ACT-progress): the same person-owned progress transaction the conversation route calls. */
+    recordProgress: (userId, input) => updateReferralProgress(userId, input),
+    /** D-443 (2), AGENT-ACT-outcomes: the same person-owned outcome read the person's own route calls. */
+    readOutcome: input => readReferralOutcomes(input),
+    /** D-443 (2), AGENT-ACT-outcomes: the same person-owned outcome write the person's own route calls. */
+    writeOutcome: input => writeReferralOutcome(input),
+    /** D-443 (2), D-627: the same person-owned reconfirm transaction the seeker's own Confirm control calls. */
+    reconfirmRequest: (userId, requestId) => reconfirmWaitingAsk(userId, requestId),
+    /** D-443 (2), D-630 (AGENT-ACT-confirm-referred): the same person-owned confirm-referred transaction the seeker's own Confirm control calls. */
+    confirmReferredRequest: (userId, requestId) => confirmReferredBySeekerForUser(userId, requestId, Date.now()),
+    /** D-443 (2), D-627: the same clarification read the seeker's own route calls; the store limits a seeker to their own exchange. */
+    readClarification: input => readPreAcceptQuestion(input),
+    /** D-443 (2), D-627: the same clarification reply the seeker's own route calls; the store keeps every rule. */
+    replyClarification: input => replyPreAcceptQuestion(input),
+    /**
+     * D-443 (2), D-634 (AGENT-ACT-conversation): the person's own accepted
+     * conversation read, progress, idempotent send, 30-per-hour sender count
+     * and two-way block check, always on the grant owner's user id.
+     */
+    listReferralConversation,
+    getApprovedReferralProgressStatus,
+    sendReferralConversationMessage: (userId: number, requestId: number, body: string, idempotencyKey: string) => sendReferralConversationMessage(userId, requestId, body, idempotencyKey),
+    countRecentMessagesBySender,
+    getBlockedReferralRequestIds,
     /**
      * D-443 (2), D-629 (AGENT-ACT-interests): the person's own "Interested in you"
      * store and banded quote, scoped by the grant owner's user id. The agent routes
@@ -261,6 +347,300 @@ export async function createOAuthAgentGrant(input: {
       inbox: async (userId: number) => (await requireInterestStore()).inbox(userId),
       quote: async (userId: number, catalogJobId: number) => bandedAskQuoteSchema.parse(await previewBandedAskCost(userId, { catalogJobId })),
       decide: async (userId: number, interestRef: string, input) => (await requireInterestStore()).decide(userId, interestRef, input),
+    },
+    /**
+     * D-443 (2), D-905 (AGENT-ACT-open-referrals): the person's own Open to
+     * referrals consent store (`createOpenReferralStore`), scoped by the grant
+     * owner's user id. The agent routes call the same store `state`, `options`,
+     * `preview` and `consent` the person's own routes use; the pilot allowlist
+     * defaults to the retired empty list and the clock to `Date`.
+     */
+    openReferrals: {
+      state: async (userId: number) => (await requireOpenReferralStore()).state(userId),
+      options: async (input) => (await requireOpenReferralStore()).options(input),
+      preview: async (userId: number, input) => (await requireOpenReferralStore()).preview(userId, input),
+      consent: async (userId: number, input) => (await requireOpenReferralStore()).consent(userId, input),
+    },
+    /**
+     * D-443 (2), D-640 (AGENT-ACT-job-alerts): the person's own saved job-search
+     * store (`getSeekerJobAlertsStore()`), scoped by the grant owner's user id.
+     */
+    jobAlerts: {
+      enabled: () => ALERTS_DIGEST_ENABLED,
+      list: async (userId: number) => (await getSeekerJobAlertsStore()).list(userId),
+      create: async (userId: number, input: unknown) => (await getSeekerJobAlertsStore()).create(userId, input),
+      setPaused: async (userId: number, alertId: number, input: unknown) => (await getSeekerJobAlertsStore()).setPaused(userId, alertId, input),
+      remove: async (userId: number, alertId: number) => (await getSeekerJobAlertsStore()).remove(userId, alertId),
+    },
+    /**
+     * D-443 (2), D-836 (AGENT-ACT-saved-roles): the person's own saved-roles store
+     * (`listSavedRoles`, `setSavedRole`), always on the grant owner's user id.
+     */
+    savedRoles: {
+      list: (userId: number) => listSavedRoles(userId),
+      set: (userId: number, jobId: number, saved: boolean) => setSavedRole(userId, jobId, saved),
+    },
+    /**
+     * D-443 (2), D-725 (AGENT-ACT-share-link): the person's own waiting-request
+     * share-link store (`createRequestShareStore(db)`), always on the grant
+     * owner's user id; eligibility, weekly cap, idempotency and revocation stay
+     * single-sourced in the store.
+     */
+    shareLinks: {
+      enabled: () => REQUEST_SHARING_ENABLED,
+      preview: async input => (await requireRequestShareStore()).preview(input),
+      metadata: async input => (await requireRequestShareStore()).metadata(input),
+      create: async input => (await requireRequestShareStore()).create(input),
+      revoke: async input => (await requireRequestShareStore()).revoke(input),
+    },
+    /**
+     * D-443 (2), D-895 (AGENT-ACT-invite-link): the person's own one-time invite-link
+     * store (`createAskInvite`, `revokeAskInvite`), always on the grant owner's user id;
+     * owner-only, waiting-only, one live link, weekly cap, expiry and idempotent revoke
+     * stay single-sourced in server/askInvites.ts.
+     */
+    inviteLinks: {
+      enabled: () => byorLinkEnabled(),
+      create: (userId, requestId) => createAskInvite(userId, requestId),
+      revoke: (userId, requestId) => revokeAskInvite(userId, requestId),
+    },
+    /**
+     * D-443 (2), D-722 (AGENT-ACT-blocks): the person's own block list, block transaction,
+     * ownership delete and conversation counterpart check, always on the grant owner's user id.
+     */
+    blocks: {
+      list: userId => defaultListBlocks(userId),
+      block: (blockerUserId, blockedUserId, reason) => defaultBlockUser(blockerUserId, blockedUserId, reason),
+      unblock: (blockerUserId, blockId) => defaultUnblockUser(blockerUserId, blockId),
+      findCounterpart: (userId, referralRequestId) => defaultFindCounterpart(userId, referralRequestId),
+    },
+    /**
+     * D-443 (2), D-764 (AGENT-ACT-profile): the person's own profile, setup and
+     * work-item functions, always on the grant owner's user id, so the same rows,
+     * validation, handle uniqueness, visibility, open-to ceiling, showcase limit
+     * and ownership rules the person's own routes apply.
+     */
+    profile: {
+      get: getMyProfile,
+      update: updateMyProfile,
+      getSetup: getSeekerSetup,
+      updateSetup: updateSeekerSetup,
+      listItems: listMyWorkItems,
+      createItem: createWorkItem,
+      updateItem: updateWorkItem,
+      deleteItem: deleteWorkItem,
+    },
+    /**
+     * D-443 (2), D-774 (AGENT-ACT-data-export): the person's own personal-data
+     * export store (`server/dataExport.ts`), always on the grant owner's user id;
+     * the 24-hour cooldown, active-key single row, 7-day availability and owner
+     * scope stay single-sourced.
+     */
+    dataExport: {
+      latest: userId => getLatestDataExport(userId),
+      request: userId => requestDataExport(userId),
+      file: (userId, id) => getDataExportFile(userId, id),
+    },
+    /**
+     * D-443 (2), D-846 (AGENT-ACT-resume-upload): the person's own private resume
+     * upload pipeline (`preparePrivateDocument` + `storagePut` +
+     * `createReferralAttachment`), on the grant owner's own private prefix. The
+     * same five types, 10 MB cap, signature/active-content checks and storage
+     * backend selection the person's own upload routes use.
+     */
+    uploadResume: async (userId, input) => {
+      const db = await requireDb();
+      const [owner] = await db.select({ openId: users.openId }).from(users).where(eq(users.id, userId)).limit(1);
+      if (!owner?.openId) throw new Error("Account is not available");
+      const prepared = await preparePrivateDocument(input, UPLOAD_ACTIVE_CONTENT_CHECK);
+      const path = `skipwait/private-referrals/${owner.openId}/${Date.now()}-${sanitizeDocumentName(prepared.fileName)}`;
+      const put = (r2Configured() ? r2StoragePut : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY ? forgeStoragePut : dbStoragePut) as (key: string, data: Buffer, contentType?: string) => Promise<{ key: string }>;
+      const { key } = await put(path, prepared.buffer, prepared.mimeType);
+      const { id } = await createReferralAttachment(userId, { fileName: prepared.fileName, mimeType: prepared.mimeType, fileSize: prepared.fileSize, fileKey: key });
+      return { id, fileName: prepared.fileName, mimeType: prepared.mimeType, fileSize: prepared.fileSize };
+    },
+    /**
+     * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
+     * Circles store (`createReferralCircleStore`), lazily created on the existing DB
+     * handle, always on the grant owner's user id; ownership, the 500-member cap,
+     * idempotency replay, invite rotation and the k=3 aggregate exclusion stay
+     * single-sourced in the store.
+     */
+    circles: {
+      enabled: () => REFERRAL_CIRCLES_ENABLED,
+      summaries: async userId => (await requireCircleStore()).summaries({ userId }),
+      create: async (userId, input) => (await requireCircleStore()).create({ userId, input, now: new Date() }),
+      join: async (userId, input) => (await requireCircleStore()).join({ userId, input, now: new Date() }),
+      revokeInvite: async (userId, input) => (await requireCircleStore()).revokeInvite({ userId, input, now: new Date() }),
+      leave: async (userId, input) => (await requireCircleStore()).leave({ userId, input, now: new Date() }),
+    },
+    /**
+     * D-443 (2), D-863 (AGENT-ACT-ats-consent): the person's own ATS submission
+     * consent through the same ATS employer submit service the person's
+     * /api/company-referrals/:requestId/ats-consent routes call, always on the
+     * grant owner's user id; owner scope, field availability, digest idempotency
+     * and the consent state machine stay single-sourced in the service.
+     */
+    atsConsent: {
+      enabled: () => ATS_EMPLOYER_SUBMIT_ENABLED,
+      get: async (userId, requestId) => requireAtsService().getSeekerConsent(atsActor(userId), requestId),
+      approve: async (userId, requestId, input) => requireAtsService().approveSeekerConsent(atsActor(userId), requestId, input),
+      withdraw: async (userId, requestId) => requireAtsService().withdrawSeekerConsent(atsActor(userId), requestId),
+    },
+    /**
+     * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past
+     * employers store (`createVouchEvidenceStore`), always on the grant owner's user
+     * id; the code TTL, attempt lock, 5-employer cap, domain-only storage and owner
+     * scope stay single-sourced. The same deliverable-domain check, three rate limits
+     * and code email the person's own Settings -> Verified employers routes use.
+     */
+    vouchEvidence: {
+      enabled: () => VOUCH_EVIDENCE_ENABLED,
+      list: async userId => {
+        const store = await requireVouchStore();
+        return (await store.listVerifiedEmployers({ userId })).map(({ id, companyName, emailDomain, verifiedAt }) => ({ id, companyName, emailDomain, verifiedAt }));
+      },
+      createCode: async (userId, input) => {
+        const emailDomain = input.email.slice(input.email.lastIndexOf("@") + 1);
+        const deliverable = await hasDeliverableMailDomain(emailDomain);
+        if (!deliverable) {
+          throw new AgentVouchEvidenceError(400, "We could not reach a mail server for that work email address. Check it and try again.");
+        }
+        const timestamp = Date.now();
+        const hourlyUser = { key: limiterKey("vouch-employer-user1h", String(userId)), windowMs: 3_600_000, limit: 10 };
+        const cooldown = { key: limiterKey("vouch-employer-email30s", input.email), windowMs: VOUCH_VERIFICATION_RESEND_COOLDOWN_SECONDS * 1000, limit: 1 };
+        const dailyEmail = { key: limiterKey("vouch-employer-email1d", input.email), windowMs: 86_400_000, limit: VOUCH_VERIFICATION_MAX_RESENDS_PER_DAY };
+        const db = await requireDb();
+        try {
+          await consumeLimits(db, [hourlyUser, cooldown, dailyEmail], timestamp);
+        } catch (error) {
+          if (error instanceof Error && error.message === "OTP_RATE_LIMITED") {
+            const value = (error as Error & { retryAfterSeconds?: unknown }).retryAfterSeconds;
+            throw new AgentVouchEvidenceError(429, "Too many code requests. Try again in a minute.", typeof value === "number" && Number.isFinite(value) ? value : 1);
+          }
+          throw error;
+        }
+        const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+        const store = await requireVouchStore();
+        const created = await store.createVerificationCode({ userId, companyName: input.companyName, email: input.email, code });
+        const delivery = await sendTransactionalEmail(vouchEmployerCodeEmail({ to: input.email, companyName: input.companyName, emailDomain, code }));
+        if (!delivery.sent) {
+          try { await refundLimits(db, [cooldown, dailyEmail], timestamp); } catch { /* a missed refund only shortens the cooldown */ }
+          throw new AgentVouchEvidenceError(503, "We could not send the code email. Try again.");
+        }
+        return { verificationId: created.verificationId };
+      },
+      verifyCode: async (userId, input) => {
+        const store = await requireVouchStore();
+        const employer = await store.consumeVerificationCode({ userId, verificationId: input.verificationId, code: input.code });
+        return { id: employer.id, companyName: employer.companyName, emailDomain: employer.emailDomain, verifiedAt: employer.verifiedAt };
+      },
+      remove: async (userId, employerId) => {
+        const store = await requireVouchStore();
+        await store.removeVerifiedEmployer({ userId, employerId });
+      },
+    },
+    /**
+     * D-443 (2), D-867 (AGENT-ACT-dms): the person's own direct-message store and
+     * gates (`server/dmRoutes.ts` / `server/db.ts`), always on the grant owner's
+     * user id; the referrer gate, mutual-follow gate, refusal limit, 30-per-hour
+     * sender limit, idempotent replay and money-request flag stay single-sourced.
+     */
+    dms: {
+      listThreads: userId => listDmThreads(userId),
+      thread: (userId, counterpartUserId) => listDmThread(userId, counterpartUserId),
+      send: (userId, counterpartUserId, body, idempotencyKey) => sendDirectMessage(userId, counterpartUserId, body, idempotencyKey),
+      threadExists: (userId, counterpartUserId) => dmThreadExists(userId, counterpartUserId),
+      recipientExists: userId => dmRecipientExists(userId),
+      mutualFollow: (userA, userB) => isMutualFollow(userA, userB),
+      referrerGate: async (senderUserId, recipientUserId) => loadReferrerDmGate(await requireDb(), senderUserId, recipientUserId),
+      recentRefusals: async senderUserId => countRecentDmRefusals(await requireDb(), senderUserId),
+    },
+    /**
+     * D-443 (2), D-869 (AGENT-ACT-alert-channels): the person's own alert-channel
+     * store (`getAlertChannelsStore()`), always on the grant owner's user id; the
+     * webhook validation, encryption, one-destination-per-person, destination-taken
+     * and masked-hint rules stay single-sourced.
+     */
+    alertChannels: {
+      enabled: () => ALERTS_CHANNELS_ENABLED,
+      status: async userId => (await getAlertChannelsStore()).getStatus(userId),
+      connect: async (userId, channel, input) => (await getAlertChannelsStore()).connectWebhook(userId, channel, input),
+      disconnect: async userId => (await getAlertChannelsStore()).disconnect(userId),
+    },
+    /**
+     * D-443 (2), AGENT-ACT-company-suggestions (D-874): the person's own company-suggestions
+     * store (`listMyCompanySuggestions`, `createCompanySuggestion`), always on the grant owner's
+     * user id; name, website, role and function validation, repeat replay and the three-a-day
+     * cap stay single-sourced.
+     */
+    companySuggestions: {
+      list: (userId: number) => listMyCompanySuggestions(userId),
+      create: (userId, input) => createCompanySuggestion(userId, input),
+    },
+    /**
+     * D-443 (2), D-904 (AGENT-ACT-credits): the person's own job-seeker wallet
+     * (`getTokenWallet`, fail-open `getOpenAskSlots`) and credit ledger
+     * (`listCreditLedger`), always on the grant owner's user id; the wallet
+     * reconciliation, ledger query and hidden-kind filter stay single-sourced.
+     */
+    credits: {
+      summary: async (userId: number) => {
+        const summary = await getTokenWallet(userId, "job_seeker");
+        try {
+          return { summary, slots: await getOpenAskSlots(userId, Date.now()) };
+        } catch {
+          return { summary };
+        }
+      },
+      ledger: (userId: number, limit: number) => listCreditLedger(userId, "job_seeker", limit),
+    },
+    /**
+     * D-443 (2), AGENT-ACT-landed-journey (D-885): the person's own landed
+     * thank-you store, always on the grant owner's user id; ownership,
+     * hired-only, 600-character, wall and deliver-once rules stay single-sourced.
+     */
+    landedJourney: {
+      record: (userId, input) => recordLandedJourney(userId, input),
+    },
+    /**
+     * D-443 (2), D-889 (AGENT-ACT-referral-proof): the person's own referral proof
+     * store (`createReferralProofStore`), always on the grant owner's user id; the
+     * two-sided consent, 90-day expiry, one-live-link, idempotent replay and
+     * immediate-revoke rules stay single-sourced.
+     */
+    referralProof: {
+      list: async input => (await createReferralProofStore(await requireDb())).list(input),
+      create: async input => (await createReferralProofStore(await requireDb())).create(input),
+      consent: async input => (await createReferralProofStore(await requireDb())).consent(input),
+      revoke: async input => (await createReferralProofStore(await requireDb())).revoke(input),
+    },
+    /**
+     * D-443 (2), D-911 (AGENT-ACT-account-preferences): the person's own account
+     * preferences (`getAccountPreferences`, `saveAccountPreferences`,
+     * `getAccountLanguage`, `saveAccountLanguage`), always on the grant owner's
+     * user id; the `parsePreferencesPatch` validation, clear and language rules
+     * stay single-sourced.
+     */
+    preferences: {
+      get: (userId: number) => getAccountPreferences(userId),
+      save: (userId: number, patch) => saveAccountPreferences(userId, patch),
+      getLanguage: (userId: number) => getAccountLanguage(userId),
+      saveLanguage: (userId: number, code) => saveAccountLanguage(userId, code),
+    },
+    /**
+     * D-443 (2), D-929 (AGENT-ACT-developer-apps): the person's own developer-app
+     * store (`listDeveloperApps`, `createDeveloperApp`, `getDeveloperApp`,
+     * `updateDeveloperAppWebhook`, `submitDeveloperAppForReview`), always on the
+     * grant owner's user id; the same validation, ownership, plan gate and status
+     * rules the person's /developer-console routes apply stay single-sourced.
+     */
+    developerApps: {
+      list: (userId: number) => listDeveloperApps(userId),
+      create: (userId, input) => createDeveloperApp(userId, input),
+      get: (userId: number, appId: number) => getDeveloperApp(userId, appId),
+      updateWebhook: (userId: number, appId: number, input) => updateDeveloperAppWebhook(userId, appId, input),
+      submit: (userId: number, appId: number) => submitDeveloperAppForReview(userId, appId),
     },
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a

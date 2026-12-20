@@ -10,6 +10,7 @@ import type { Express, Request, Response as ExpressResponse } from "express";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { JOB_CATALOG_ENABLED, JOB_CATALOG_PAGE_SIZE, companyJobsResponseSchema, jobCatalogProviderSchema } from "../shared/jobCatalog";
+import { jobMatchesLocation } from "../shared/jobLocation";
 import { catalogJobs, companies, companyJobSources } from "../drizzle/schema";
 import { getDb } from "./db";
 import { seedJobSourcesIfMissing } from "./jobSources/seed";
@@ -126,20 +127,15 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       }
       const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase().slice(0, 120) : "";
       const location = typeof req.query.location === "string" ? req.query.location.trim().toLowerCase().slice(0, 120) : "";
+      const preferLocation = typeof req.query.preferLocation === "string" ? req.query.preferLocation.trim().slice(0, 200) : "";
       const levelParam = typeof req.query.level === "string" ? Number(req.query.level) : NaN;
       const fn = typeof req.query.function === "string" ? req.query.function.trim().toLowerCase().slice(0, 60) : "";
-      const offset = typeof req.query.cursor === "string" && /^\d+$/.test(req.query.cursor) ? Number(req.query.cursor) : 0;
+      const cursor = typeof req.query.cursor === "string" && /^\d+$/.test(req.query.cursor) ? req.query.cursor : null;
+      const offset = cursor === null ? 0 : Number(cursor);
 
       const open = (await deps.store.listCatalogJobs(company.id)).filter((job) => !job.closedAt).sort(newestFirst);
       const queried = q ? open.filter((job) => job.title.toLowerCase().includes(q) || job.snippet.toLowerCase().includes(q)) : open;
       const places = await loadJobPlaceResolver();
-      const matchesLocation = location ? places.matcher(location) : null;
-      const filtered = queried.filter(
-        (job) =>
-          (!matchesLocation || matchesLocation(job.locations, job.workMode)) &&
-          (!Number.isInteger(levelParam) || job.level === levelParam) &&
-          (!fn || (job.jobFunction ?? "").toLowerCase() === fn)
-      );
       // One location option per place, counted the way choosing it filters (FIRSTVISIT-location-facets).
       const facets = {
         locations: jobPlaceFacets(queried.map(job => ({ locations: job.locations, workMode: job.workMode, count: 1 })), places),
@@ -149,6 +145,24 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         facets.levels[String(job.level)] = (facets.levels[String(job.level)] ?? 0) + 1;
         if (job.jobFunction) facets.functions[job.jobFunction] = (facets.functions[job.jobFunction] ?? 0) + 1;
       }
+      // D-753: apply the seeker's preferred location on the first request by picking the busiest matching
+      // facet place with the same shared matcher the client used, so the page makes one request. An
+      // explicit `location` filter wins and never reports an applied preference.
+      const matchingPlaces = preferLocation && !location
+        ? Object.entries(facets.locations).filter(([place]) => jobMatchesLocation([place], preferLocation)).sort(([, a], [, b]) => b - a)
+        : [];
+      const appliedLocation = matchingPlaces[0]?.[0] ?? "";
+      const preferredLocation = preferLocation && !location
+        ? { place: appliedLocation || null, others: Math.max(0, matchingPlaces.length - 1) }
+        : undefined;
+      const effectiveLocation = location || appliedLocation;
+      const matchesLocation = effectiveLocation ? places.matcher(effectiveLocation) : null;
+      const filtered = queried.filter(
+        (job) =>
+          (!matchesLocation || matchesLocation(job.locations, job.workMode)) &&
+          (!Number.isInteger(levelParam) || job.level === levelParam) &&
+          (!fn || (job.jobFunction ?? "").toLowerCase() === fn)
+      );
       const page = filtered.slice(offset, offset + JOB_CATALOG_PAGE_SIZE);
       const nextCursor = offset + JOB_CATALOG_PAGE_SIZE < filtered.length ? String(offset + JOB_CATALOG_PAGE_SIZE) : null;
       const body = {
@@ -160,10 +174,12 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
           snippet: job.snippet, publishedAt: job.publishedAt,
         })),
         nextCursor,
+        ...(cursor === null ? {} : { total: filtered.length }),
         facets,
         source: { companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl, status: source.status },
         syncedAt: source.lastFetchedAt ? source.lastFetchedAt.toISOString() : null,
         completeness: (source.status === "verified" ? "complete" : "partial") as "complete" | "partial",
+        ...(preferredLocation ? { preferredLocation } : {}),
       };
       companyJobsResponseSchema.parse(body);
       res.set("Cache-Control", "public, max-age=60");
