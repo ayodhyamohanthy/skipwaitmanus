@@ -2,7 +2,10 @@ import { z } from "zod";
 import type { BandedAskQuote } from "./acceptedAskCost";
 import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
 import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
+import { WALLET_PLAN_IDS } from "./billingCatalog";
+import { creditsLedgerSchema } from "./creditLedger";
 import { jobFunctionSchema } from "./jobFunctions";
+import { openAskSlotsSchema } from "./openAskSlots";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
@@ -496,6 +499,34 @@ export const agentCompanySuggestionInputSchema = z.strictObject({
   jobFunction: jobFunctionSchema.nullish(),
 });
 export type AgentCompanySuggestionInput = z.infer<typeof agentCompanySuggestionInputSchema>;
+
+/**
+ * D-443 (2), D-904 (AGENT-ACT-credits): the grant owner's own job-seeker credit summary as the
+ * agent route returns it — the same `CreditSummary` fields the person's `/api/credits/summary`
+ * answers (dates ISO strings), plus the optional fail-open open-ask `slots`; never a user id,
+ * payment receipt, provider id, card or referrer wallet.
+ */
+export const agentCreditsSummarySchema = z.strictObject({
+  plan: z.enum(WALLET_PLAN_IDS),
+  monthlyAllowance: z.number().int().min(0),
+  monthlyCreditsRemaining: z.number().int().min(0),
+  purchasedCreditsRemaining: z.number().int().min(0),
+  promoCreditsRemaining: z.number().int().min(0),
+  promoExpiresAt: z.iso.datetime().nullable(),
+  promoStatus: z.enum(["active", "exhausted", "expired", "revoked"]).nullable(),
+  promoOfferActive: z.boolean(),
+  totalAvailable: z.number().int().min(0),
+  cycleKey: z.string().min(1).max(16),
+  subscriptionStatus: z.string().max(64).nullable(),
+  subscriptionCurrentTermEnd: z.iso.datetime().nullable(),
+  ledger: creditsLedgerSchema.optional(),
+  cardValidated: z.boolean(),
+  freeCreditsLocked: z.boolean(),
+  slots: openAskSlotsSchema.optional(),
+});
+export type AgentCreditsSummary = z.infer<typeof agentCreditsSummarySchema>;
+export const agentCreditsResponseSchema = z.strictObject({ summary: agentCreditsSummarySchema });
+export type AgentCreditsResponse = z.infer<typeof agentCreditsResponseSchema>;
 
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
