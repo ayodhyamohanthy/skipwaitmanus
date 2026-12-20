@@ -31027,7 +31027,7 @@
       "tier": 2,
       "lane": "search-place-postal-qualifier",
       "branch": "agent/queue/search-place-postal-qualifier",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-850",
       "dependsOn": [],
       "owns": [
