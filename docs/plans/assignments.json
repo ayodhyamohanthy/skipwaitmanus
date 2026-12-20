@@ -31755,6 +31755,7 @@
         "server/seekerAgentCredits.test.ts",
         "client/public/llms.txt",
         "scripts/llmsTxt.test.ts",
+        "docs/plans/tasks/0001-agent-act-credits.json",
         "docs/plans/AGENT-ACT-credits.md",
         "docs/plans/assignments.json"
       ],
