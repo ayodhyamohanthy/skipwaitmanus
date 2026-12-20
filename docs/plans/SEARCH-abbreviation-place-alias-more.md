@@ -155,3 +155,8 @@ money, login, identity, privacy, legal or ranking-order change.
 - After deploy: live readback of the table above (`sr software engineer` matches `senior
   software engineer`, `sr engineer` matches `senior engineer`, `ba analyst` matches `business
   analyst`; `jobs in suriname` and `jobs in bosnia and herzegovina` unchanged).
+
+## Status
+
+- SEARCH-abbreviation-place-alias-more: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · d033 — 2026-12-21 — branch agent/queue/search-abbreviation-place-alias-more.
+
