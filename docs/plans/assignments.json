@@ -31137,7 +31137,7 @@
       "syncedTo": "D-856",
       "lane": "search-place-space-qualifier",
       "branch": "agent/queue/search-place-space-qualifier",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "server/locationSearch.ts",
@@ -31145,7 +31145,9 @@
         "server/jobExplorerStore.test.ts",
         "server/search.test.ts",
         "docs/plans/SEARCH-place-space-qualifier.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts"
       ],
       "note": "D-856 CEO review (seeker journey, search and location typeahead; D-850, D-816, D-793, D-804, D-837, D-628, D-464, D-441, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 23489aaf5, API f3d46a346, web aa70aba2f): GET /api/locations?q=london%20uk answers [] while ?q=london,%20uk answers London, England, United Kingdom; austin%20tx [] vs austin,%20tx Austin, Texas, United States; new%20york%20ny [] vs new%20york,%20ny New York City, New York, United States; san%20francisco%20ca [] vs san%20francisco,%20ca San Francisco, California, United States; bengaluru%20india [] vs bengaluru,%20india Bengaluru, Karnataka, India; GET /api/jobs/results?q=engineer%20in%20london%20uk answers total 2 with no splitQuery/splitLocation while engineer%20in%20london answers 488 with splitQuery engineer, splitLocation london; austin%20tx 4 vs 201; new%20york%20ny 1 vs 1059; san%20francisco%20ca 3 vs 1804; toronto%20on 16 vs 233; sydney%20nsw 0 vs 68; bengaluru%20india 1 with splitQuery engineer in bengaluru, splitLocation india vs 334; GET /api/search?q=engineer%20in%20london%20uk&locationDetails=1 answers kind job-title, jobs [], no locationResult while engineer%20in%20london answers 20 jobs with locationResult matched. Cause: server/locationSearch.ts:226-251 splitTrailingLocation accepts a tail only as an exact gazetteer place or country alias (:245-247) and skips a one-word tail of two characters or fewer unless it follows in (:241); server/locationSearch.ts:63-69 withCountryQualifiers and :96-111 withRegionQualifiers split on commas (query.split(\",\")), so the qualifier rewriting only runs on a comma-qualified tail; server/jobPlaces.ts:81-101 already holds the country names and US/CA/AU postal codes. Fix: in server/locationSearch.ts, when the query or tail has no comma and no direct match, try the last word as a qualifier (country alias or region postal code from the same tables), rewrite as <head>, <qualifier> and run the existing comma-qualifier path; findLocationSuggestions returns the resolved place; splitTrailingLocation tries the same rewrite before deciding the tail is not a place so the longest tail wins (engineer in london uk -> engineer + london uk 488; austin tx 201; new york ny 1059; san francisco ca 1804; toronto on 233; sydney nsw 68; bengaluru india -> engineer + bengaluru india 334 instead of india alone); keep D-793/D-804/D-816/D-837/D-829/D-789 rules, the comma-qualified path (D-850), the typeahead, the filter and every existing fixture unchanged; a tail that resolves to no place stays unsplit; a qualifier word that is a job-title, employment-type, career-stage or common-word place alias is never read as a qualifier; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts and server/search.test.ts; live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-place-space-qualifier.md."
     },

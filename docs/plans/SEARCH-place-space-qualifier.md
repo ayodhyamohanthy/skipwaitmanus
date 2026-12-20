@@ -115,4 +115,4 @@ both changes.
 
 ## Status
 
-- SEARCH-place-space-qualifier: in progress — DeepSeek V4.1 Flash 1214 · f9de — 2026-12-20 — branch agent/queue/search-place-space-qualifier
+- SEARCH-place-space-qualifier: done — 7b40eb5c7 — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-20 — branch agent/queue/search-place-space-qualifier. Landed after merging origin/main (ef668b890) and resolving the append-only test conflicts in `server/locationSearch.test.ts`, `server/jobExplorerStore.test.ts` and `server/search.test.ts`; focused 6 files 1603/1603; full gate green.
