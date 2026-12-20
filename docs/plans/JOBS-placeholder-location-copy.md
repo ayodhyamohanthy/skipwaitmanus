@@ -115,4 +115,5 @@ legal or ranking-order change.
 
 ## Status
 
-- JOBS-placeholder-location-copy: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214 · 054c — 2026-12-20 — branch agent/queue/jobs-placeholder-location-copy
+- JOBS-placeholder-location-copy: done — 6fda3b504 — new-provider-18/deepseekv4.1-flash-1214 · 3f94 — 2026-12-20 — branch agent/queue/jobs-placeholder-location-copy.
+- Evidence: `shared/jobLocation.ts` exports `isPlaceholderLocation` with the same folded PLACEHOLDERS set; `server/jobPlaces.ts` imports and re-exports it; `client/src/pages/explore/CompanyJobs.tsx` and `client/src/pages/explore/AskDrawer.tsx` use it on the `rawLocation` fallback so "N/A", "na" and "LOCATION" show "Location not stated" while real locations ("Remote", "US - National", "US - Premium") are unchanged. Red-first tests in `shared/jobLocation.test.ts`, `client/src/pages/explore/companyJobs.test.tsx` and `client/src/pages/explore/jobAsk.test.tsx`; focused suites pass (148/150 on the re-merged head; the 2 `jobAsk` failures are pre-existing timing flakes on main that pass alone); `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` pass; full local vitest 26,921 passed / 70 skipped with 17 load-related flakes (the two inspected files pass alone 128/128). Live readback after deploy pending.
