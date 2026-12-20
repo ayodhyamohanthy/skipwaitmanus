@@ -6,7 +6,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CompanySeoDocument } from "@shared/companySeo";
 import { companySeoDocumentSchema } from "@shared/companySeo";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 
 const route = vi.hoisted(() => ({ path: "/explore/example-works" }));
 const access = vi.hoisted(() => ({ status: "signed-out" } as { status: string; access?: Record<string, unknown> }));
@@ -62,16 +62,16 @@ describe("company route-code loading referrer invitation", () => {
     renderAt("/explore/example-works", documentFor({ kind: "directory", slug: "example-works", domain: "example.com" }));
     expect(screen.getByRole("main").getAttribute("data-skipwait-screen")).toBe("company-seo-code-loading");
     const link = screen.getByRole("link", { name: "Verify your work email to give referrals" });
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
-    expect(link.getAttribute("href")).toBe(referrerSignInHref());
+    expect(link.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
+    expect(link.getAttribute("href")).toBe("/refer");
   });
 
-  it("sends a worldwide door's employee to referrer setup after the work-email code", () => {
+  it("sends a worldwide door's employee to the referrer door before any work-email field", () => {
     renderAt("/companies/acme.com", documentFor({ kind: "worldwide", domain: "acme.com" }));
     expect(screen.getByRole("main").getAttribute("data-skipwait-screen")).toBe("company-seo-code-loading");
     const link = screen.getByRole("link", { name: "Verify your work email to give referrals" });
-    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
-    expect(link.getAttribute("href")).toBe(referrerSignInHref());
+    expect(link.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
+    expect(link.getAttribute("href")).toBe("/refer");
   });
 
   it("follows the signed-in referrer verdict on the loading fallback (D-940)", () => {
