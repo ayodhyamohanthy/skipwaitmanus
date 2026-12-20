@@ -6,7 +6,7 @@
  * than once - a re-run, a cancellation and a retry - the catch-up runs again for a head it has already
  * decided. On 20 Dec 2026 head a063d1696 carried 7 Release verify catch-up runs, 3 Deploy API catch-up runs
  * and 3 Deploy Web catch-up runs, and the queue those runs sat in pushed a merged fix's deploy behind main's
- * own CI. The catch-up itself is right and stays; it just does not need to decide the same head twice (D-864).
+ * own CI. The catch-up itself is right and stays; it just does not need to decide the same head twice (D-865).
  *
  * Prints `skip=true|false` for $GITHUB_OUTPUT. Any error prints skip=false: a catch-up that cannot read its
  * own history still runs, because being late is worse than being repeated.

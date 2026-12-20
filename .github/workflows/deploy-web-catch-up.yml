@@ -33,7 +33,7 @@ jobs:
           fetch-depth: 0
 
       # One decision per head: CI for one commit can complete more than once (a re-run, a cancellation and
-      # a retry), and each completion used to start another catch-up for a head already decided (D-864).
+      # a retry), and each completion used to start another catch-up for a head already decided (D-865).
       - name: Decide this head once
         id: once
         env:

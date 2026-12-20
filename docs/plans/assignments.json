@@ -31132,13 +31132,13 @@
     {
       "row": "QUEUE",
       "packet": "docs/plans/QUEUE-catch-up-once-per-head.md",
-      "syncedTo": "D-864",
+      "syncedTo": "D-865",
       "status": "todo",
       "epic": "QUEUE",
       "tier": 2,
       "dependsOn": [],
       "id": "CATCHUP-once-per-head",
-      "title": "The catch-up workflows decide the same head again on every CI completion for it, so one commit carried 13 catch-up runs and pushed a merged fix's deploy behind main's own CI: decide each head once (D-864)",
+      "title": "The catch-up workflows decide the same head again on every CI completion for it, so one commit carried 13 catch-up runs and pushed a merged fix's deploy behind main's own CI: decide each head once (D-865)",
       "lane": "catch-up-once-per-head",
       "branch": "agent/queue/catch-up-once-per-head",
       "owns": [
