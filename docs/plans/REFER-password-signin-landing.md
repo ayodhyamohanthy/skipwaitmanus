@@ -107,4 +107,4 @@ environment key, dependency, price, money, login, identity, privacy, legal or ra
 
 ## Status
 
-- REFER-password-signin-landing: todo — registered by CEO review (D-913) — 2026-12-20.
+- REFER-password-signin-landing: in progress — new-provider-18/deepseekv4.1-flash-1214 · 6722 — 2026-12-20 — branch agent/queue/refer-password-signin-landing.
