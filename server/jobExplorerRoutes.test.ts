@@ -955,3 +955,81 @@ describe("SEARCH-bare-place-query (D-862): bare multi-word places reach the real
     expect(bare.body.splitLocation).toBe("san francisco");
   });
 });
+
+describe("SEARCH-place-alias-group-split (D-897): bay area queries reach the real store as the place's jobs", () => {
+  const sfRow = {
+    id: 94, companyId: 42, companySlug: "acme", companyName: "Acme", title: "Software Engineer", locations: '["San Francisco"]',
+    workMode: "hybrid", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+    applyUrl: "https://acme.example/careers/software-engineer", snippet: "Stored public snippet", publishedAt: null,
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+  };
+  function bayAreaStore(total: number, mode?: "hybrid" | "onsite" | "remote") {
+    const summary = {
+      total: String(total), location_total: String(total), updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: mode ? null : "0", work_hybrid: mode ? null : "0", work_remote: mode ? null : "0", work_unknown: mode ? null : "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const union = [
+      { facet: "levels", a: "5", b: "", count: 10 },
+      { facet: "functions", a: jobFunctionSchema.options[0], b: "", count: 10 },
+      ...(mode ? [{ facet: "workModes", a: mode, b: "", count: 10 }] : []),
+    ];
+    const replies: object[] = [
+      [[summary], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [union, []],
+      [[sfRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (statement: SQL): Promise<object> => {
+      const sqlText = new MySqlDialect().sqlToQuery(statement).sql;
+      if (sqlText.includes("LOWER(TRIM(c.name)) =")) return [[], []];
+      if (sqlText.includes("SELECT DISTINCT j.locations")) return [[{ locations: '["San Francisco"]', workMode: mode ?? "hybrid" }], []];
+      return replies[index++] ?? [[], []];
+    });
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-20T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return app;
+  }
+
+  it.each([
+    ["bay area hybrid jobs", "hybrid", 247],
+    ["bay area onsite jobs", "onsite", 4139],
+  ] as const)("q=%j answers 200 with splitWorkMode %j and splitLocation bay area", async (q, mode, total) => {
+    const response = await request(bayAreaStore(total, mode)).get("/api/jobs/results").query({ q });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(total);
+    expect(response.body.splitWorkMode).toBe(mode);
+    expect(response.body.splitLocation).toBe("bay area");
+    expect(response.body).not.toHaveProperty("splitQuery");
+  });
+
+  it("q=bay area remote jobs answers 200 with splitWorkMode remote and splitLocation bay area", async () => {
+    const response = await request(bayAreaStore(276, "remote")).get("/api/jobs/results").query({ q: "bay area remote jobs" });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(276);
+    expect(response.body.splitWorkMode).toBe("remote");
+    expect(response.body.splitLocation).toBe("bay area");
+    expect(response.body).not.toHaveProperty("splitQuery");
+  });
+
+  it("q=engineer in bay area answers the same jobs as q=engineer&location=bay area", async () => {
+    const inline = await request(bayAreaStore(1790)).get("/api/jobs/results").query({ q: "engineer in bay area" });
+    const explicit = await request(bayAreaStore(1790)).get("/api/jobs/results").query({ q: "engineer", location: "bay area" });
+    expect(inline.status).toBe(200);
+    expect(explicit.status).toBe(200);
+    expect(inline.body.splitQuery).toBe("engineer");
+    expect(inline.body.splitLocation).toBe("bay area");
+    expect(inline.body.jobs).toEqual(explicit.body.jobs);
+    expect(inline.body.total).toBe(explicit.body.total);
+  });
+});
