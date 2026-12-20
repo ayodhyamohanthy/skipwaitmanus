@@ -1,0 +1,31 @@
+{
+  "id": "REFER-company-verify-link",
+  "title": "The company pages and demand lines send a signed-in unverified account's \"Verify your work email\" link to the standalone work-email sign-in instead of /verify, a code_required session to the sign-in instead of the step-up, and a verified referrer to the sign-in page: route all six links through one shared useReferrerAccess link (D-057, D-245, D-919)",
+  "row": "ROADMAP",
+  "packet": "docs/plans/REFER-company-verify-link.md",
+  "tier": 2,
+  "lane": "refer-company-verify-link",
+  "branch": "agent/queue/refer-company-verify-link",
+  "status": "todo",
+  "syncedTo": "D-940",
+  "dependsOn": [],
+  "epic": "ROADMAP",
+  "owns": [
+    "client/src/components/refer/ReferrerVerifyLink.tsx",
+    "client/src/components/refer/referrerVerifyLink.test.tsx",
+    "client/src/pages/ExploreCompany.tsx",
+    "client/src/pages/ExploreDiscoveredCompany.tsx",
+    "client/src/pages/explore/CompanySeoLoading.tsx",
+    "client/src/components/demand/CompanyDemandLine.tsx",
+    "client/src/components/demand/CompanyDemandList.tsx",
+    "client/src/pages/exploreCompany.verifyReturn.test.tsx",
+    "client/src/pages/companySeoWorld.test.tsx",
+    "client/src/pages/explore/companySeoLoading.test.tsx",
+    "client/src/components/demand/companyDemand.test.tsx",
+    "client/src/pages/explore.test.tsx",
+    "docs/plans/REFER-company-verify-link.md",
+    "docs/plans/tasks/1293-REFER-company-verify-link.json",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-940 CEO review (referrer journey sign-in; D-057, D-245, D-494, D-408, D-702, D-825, D-844, D-882, D-919, D-935, D-936, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 553505e35): D-919 fixed /referrer/wall-link and /post-opportunity; the company pages and demand lines still ignore the signed-in state and render referrerSignInHref() for every visitor: client/src/pages/ExploreCompany.tsx:219 (claim-section link when VITE_COMPANY_CLAIM is true: Work at <Company>? Verify your work email), :249 (bottom link: seoDocument ? referrerSignInHref() : /post-opportunity), client/src/pages/ExploreDiscoveredCompany.tsx:97 (worldwide page: Verify your work email to give referrals), client/src/pages/explore/CompanySeoLoading.tsx:77 (route-code loading fallback), client/src/components/demand/CompanyDemandLine.tsx:31 (demand help line: Work at <Company>? Verify your work email to help.), client/src/components/demand/CompanyDemandList.tsx:48 (demand list employee line: Work at a company that isn't listed? Verify your work email to help people asking there.). Live 21 Dec 2026 (API bfe9cafa9, web a8147264c): GET https://skipwait.me/explore/openai and GET https://skipwait.me/companies/intel.com both serve href=/sign-in?intent=referrer&returnTo=%2Freferrer-setup. A signed-in unverified account goes to the standalone work-email sign-in (which mints a session for the work-email account, not the account already signed in: server/_core/otpLogin.ts) instead of /verify; a code_required session goes to the sign-in instead of GoalWorkEmailStepUp; a verified referrer goes to the sign-in page. Tests pin the current behaviour: exploreCompany.verifyReturn.test.tsx:98-104, companySeoWorld.test.tsx:92, explore/companySeoLoading.test.tsx:60-70, demand/companyDemand.test.tsx:131,211, explore.test.tsx:830-831. Fix per packet docs/plans/REFER-company-verify-link.md: add client/src/components/refer/ReferrerVerifyLink.tsx reading useReferrerAccess (signed-out referrerSignInHref(), checking plain text, error referrerSignInHref(), unverified /verify, code_required GoalWorkEmailStepUp, verified same-domain Review referral requests -> /queue else Share a role -> /post-opportunity) and use it at all six links; red-first client/src/components/refer/referrerVerifyLink.test.tsx; update the pinned tests and add useReferrerAccess mocks. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-company-verify-link.md."
+}

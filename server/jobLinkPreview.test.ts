@@ -18,3 +18,62 @@ describe("bounded public job-link fetch options",()=>{
  it("SEARCH-own-job-page-link (D-866): answers a SkipWait job page URL from the catalog, never skipwait.me",async()=>{const preview=vi.fn(async(url:string)=>({canonicalUrl:url,status:"fresh" as const,employerConfidence:"direct-domain" as const,companyDomain:"skipwait.me",reason:"Company identified from the job link.",recoveryAction:"Continue to your resume."}));const lookup=vi.fn(async(id:number)=>id===491182?{companyDomain:"stripe.com",companyName:"Stripe",roleTitle:"Head of Specialist Solutions Architecture, Revenue Suite (Billing)",closed:false}:null);const app=express();registerJobLinkPreviewRoutes(app,{resolveEmployerDomainFromTargetUrl:async()=>"skipwait.me",preview,lookupCatalogJobById:lookup});const response=await request(app).post("/api/job-link/preview").send({url:"https://skipwait.me/jobs/491182-head-of-specialist-solutions-architecture-revenue-suite-billing"});expect(response.status).toBe(200);expect(response.body).toMatchObject({companyDomain:"stripe.com",companyName:"Stripe",roleTitle:"Head of Specialist Solutions Architecture, Revenue Suite (Billing)",employerConfidence:"verified",status:"fresh",fetched:false,catalogListed:true});expect(preview).not.toHaveBeenCalled();expect(lookup).toHaveBeenCalledWith(491182)});
  it("SEARCH-own-job-page-link (D-866): a closed or unknown SkipWait job page URL answers honestly, never skipwait.me",async()=>{const preview=vi.fn(async(url:string)=>({canonicalUrl:url,status:"fresh" as const,employerConfidence:"direct-domain" as const,companyDomain:"skipwait.me",reason:"Company identified from the job link.",recoveryAction:"Continue to your resume."}));const lookup=vi.fn(async(id:number)=>id===491182?{companyDomain:"stripe.com",companyName:"Stripe",roleTitle:"Head of Specialist Solutions Architecture, Revenue Suite (Billing)",closed:true}:null);const app=express();registerJobLinkPreviewRoutes(app,{resolveEmployerDomainFromTargetUrl:async()=>"skipwait.me",preview,lookupCatalogJobById:lookup});const closed=await request(app).post("/api/job-link/preview").send({url:"https://skipwait.me/jobs/491182-head-of-specialist-solutions-architecture-revenue-suite-billing"});expect(closed.body).toMatchObject({companyDomain:"stripe.com",companyName:"Stripe",status:"unreachable",employerConfidence:"verified",catalogListed:true,reason:"This role is no longer listed."});const unknown=await request(app).post("/api/job-link/preview").send({url:"https://skipwait.me/jobs/999999-missing-role"});expect(unknown.body).toMatchObject({status:"unreachable",employerConfidence:"unreachable",fetched:false});expect(unknown.body.companyDomain).toBeUndefined();expect(preview).not.toHaveBeenCalled()});
 });
+
+describe("job-link preview funnel visit counter (D-937)", () => {
+  const preview = async (url: string) => ({ canonicalUrl: url, status: "fresh" as const, employerConfidence: "direct-domain" as const, companyDomain: "acme.com", reason: "ok", recoveryAction: "continue" });
+  const makeApp = async (recordFunnelVisit: (step: string, source: string, device: string) => void | Promise<unknown>) => {
+    vi.resetModules();
+    const { registerJobLinkPreviewRoutes: register } = await import("./jobLinkPreviewRoutes");
+    const app = express();
+    register(app, { resolveEmployerDomainFromTargetUrl: async () => "acme.com", preview, recordFunnelVisit });
+    return app;
+  };
+  const validBody = { url: "https://careers.acme.com/jobs/1", source: "search", step: "landing_link_valid" };
+
+  it("counts one valid preview with the closed labels and the device derived from the User-Agent", async () => {
+    const record = vi.fn();
+    const app = await makeApp(record);
+    const response = await request(app).post("/api/job-link/preview").set("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148").send(validBody);
+    expect(response.status).toBe(200);
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record).toHaveBeenCalledWith("landing_link_valid", "search", "mobile");
+    expect(Object.keys(response.body).sort()).toEqual(["canonicalUrl", "companyDomain", "employerConfidence", "reason", "recoveryAction", "status"].sort());
+    expect(JSON.stringify(response.body)).not.toMatch(/source|step|device|userAgent|referrer/i);
+  });
+
+  it("never infers the source from the request Referer", async () => {
+    const record = vi.fn();
+    const app = await makeApp(record);
+    const response = await request(app).post("/api/job-link/preview").set("Referer", "https://www.google.com/search?q=jobs").set("User-Agent", "Mozilla/5.0 (Macintosh)").send({ url: validBody.url, step: "landing_link_valid" });
+    expect(response.status).toBe(200);
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it("does not count an invalid link, a missing or invalid label, a bot or an oversized body", async () => {
+    const record = vi.fn();
+    const app = await makeApp(record);
+    expect((await request(app).post("/api/job-link/preview").send({ url: "not-a-url", source: "search", step: "landing_link_valid" })).status).toBe(400);
+    expect((await request(app).post("/api/job-link/preview").send({ url: validBody.url, source: "search" })).status).toBe(200);
+    expect((await request(app).post("/api/job-link/preview").send({ url: validBody.url, source: "carrier_pigeon", step: "landing_link_valid" })).status).toBe(200);
+    expect((await request(app).post("/api/job-link/preview").send({ url: validBody.url, source: "search", step: "visit" })).status).toBe(200);
+    expect((await request(app).post("/api/job-link/preview").set("User-Agent", "Googlebot/2.1 (+http://www.google.com/bot.html)").send(validBody)).status).toBe(200);
+    expect((await request(app).post("/api/job-link/preview").send({ ...validBody, pad: "x".repeat(9000) })).status).toBe(413);
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it("does not count a rate-limited request", async () => {
+    const record = vi.fn();
+    const app = await makeApp(record);
+    for (let i = 0; i < 12; i += 1) expect((await request(app).post("/api/job-link/preview").send(validBody)).status).toBe(200);
+    expect(record).toHaveBeenCalledTimes(12);
+    expect((await request(app).post("/api/job-link/preview").send(validBody)).status).toBe(429);
+    expect(record).toHaveBeenCalledTimes(12);
+  });
+
+  it("never fails the preview when the counter throws or rejects", async () => {
+    const throwing = await makeApp(() => { throw new Error("counter down"); });
+    expect((await request(throwing).post("/api/job-link/preview").send(validBody)).status).toBe(200);
+    const rejecting = await makeApp(async () => { throw new Error("counter down"); });
+    expect((await request(rejecting).post("/api/job-link/preview").send(validBody)).status).toBe(200);
+  });
+});
