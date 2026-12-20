@@ -84,6 +84,12 @@ import {
   agentVerifiedEmployerRemoveResponseSchema,
   type AgentVerifiedEmployer,
 } from "../shared/seekerAgents";
+import {
+  landedJourneyRequestSchema,
+  landedJourneyStateSchema,
+  type LandedJourneyRequest,
+  type LandedJourneyState,
+} from "../shared/landedJourney";
 import { VOUCH_EVIDENCE_ENABLED, vouchEmployerNameSchema, vouchWorkEmailSchema } from "../shared/vouchEvidence";
 import { VouchEvidenceStoreError, type VouchStoreErrorCode } from "./vouchEvidenceStore";
 import {
@@ -452,6 +458,15 @@ export type SeekerAgentRouteDeps = {
     status: (userId: number) => Promise<AlertChannelStatusResponse>;
     connect: (userId: number, channel: "slack" | "teams", input: unknown) => Promise<AlertChannelMutation>;
     disconnect: (userId: number) => Promise<AlertChannelStatusResponse>;
+  };
+  /**
+   * D-443 (2), AGENT-ACT-landed-journey (D-885): the person's own landed
+   * thank-you store (`recordLandedJourney`), always on the grant owner's user
+   * id; ownership, hired-only, 600-character, wall and deliver-once rules stay
+   * single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  landedJourney?: {
+    record: (userId: number, input: LandedJourneyRequest) => Promise<LandedJourneyState>;
   };
   now?: () => number;
 };
@@ -846,6 +861,79 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       if (/only available after the referral is accepted/i.test(message)) {
         event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.conversation_message_sent", outcome: "denied", detail: detail(false) });
         return noStore(res).status(409).json({ error: message });
+      }
+      return unavailable();
+    }
+  });
+
+  /**
+   * D-443 (2), AGENT-ACT-landed-journey (D-885): the grant owner's own landed
+   * thank-you, wall choice and pay-it-forward answer, through the same
+   * `recordLandedJourney` store the person's `/api/landed/journey` route uses.
+   * Needs the existing `send` scope; ownership, hired-only, 600-character, wall
+   * and deliver-once rules stay single-sourced. Audit details name only the
+   * request id, never the note or any referrer/person data.
+   */
+  const landedJourneyLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const LANDED_JOURNEY_UNAVAILABLE = "We could not send your thank-you right now. Try again.";
+  const landedRequestId = (value: string | undefined): number | null => {
+    if (!value || !/^\d+$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  };
+  app.post("/api/agent/v1/requests/:requestId/landed-journey", landedJourneyLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.landed_journey");
+    if (!grant) return;
+    const requestId = landedRequestId(req.params.requestId);
+    if (requestId === null) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail: "invalid request id" });
+      return noStore(res).status(404).json({ error: "Invalid referral reference" });
+    }
+    const detail = `request ${requestId}`;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.landedJourneyScope });
+    }
+    const rawBody = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {};
+    const suppliedId = rawBody.referralRequestId;
+    if (suppliedId !== undefined && suppliedId !== requestId) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
+      return noStore(res).status(400).json({ error: "Invalid referral reference" });
+    }
+    const parsed = landedJourneyRequestSchema.safeParse(suppliedId === requestId ? rawBody : { ...rawBody, referralRequestId: requestId });
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid referral reference" });
+    }
+    const unavailable = () => {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "failure", detail });
+      return noStore(res).status(503).json({ error: LANDED_JOURNEY_UNAVAILABLE });
+    };
+    if (!deps.landedJourney || !deps.getBlockedReferralRequestIds) return unavailable();
+    let blocked: boolean;
+    try {
+      blocked = (await deps.getBlockedReferralRequestIds(grant.userId, [requestId])).has(requestId);
+    } catch {
+      return unavailable();
+    }
+    if (blocked) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
+      return noStore(res).status(404).json({ error: "This private request is not available" });
+    }
+    try {
+      const state = landedJourneyStateSchema.parse(await deps.landedJourney.record(grant.userId, parsed.data));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "success", detail });
+      return noStore(res).status(200).json(state);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/not available to you/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
+        return noStore(res).status(404).json({ error: "This thank-you is not available to you" });
+      }
+      if (/marks the ask as hired/i.test(message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.landed_journey", outcome: "denied", detail });
+        return noStore(res).status(409).json({ error: "A thank-you opens once your referrer marks the ask as hired" });
       }
       return unavailable();
     }

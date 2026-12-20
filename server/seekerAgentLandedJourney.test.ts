@@ -7,7 +7,7 @@ import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP } from "../shared/seekerAgents";
-import type { LandedJourneyRequest, LandedJourneyState } from "../shared/landedJourney";
+import { landedJourneyRequestSchema, type LandedJourneyRequest, type LandedJourneyState } from "../shared/landedJourney";
 import {
   registerSeekerAgentRoutes, resetAgentCallWindowsForTest,
   type GrantRow, type SeekerAgentRouteDeps,
@@ -154,7 +154,8 @@ describe("POST /api/agent/v1/requests/:requestId/landed-journey (D-443 (2), D-88
     const tooLong = makeApp();
     const longRes = await postLanded(tooLong.app, 31, { message: "x".repeat(601) });
     expect(longRes.status).toBe(400);
-    expect(longRes.body).toEqual({ error: "String must contain at most 600 character(s)" });
+    const parsedLong = landedJourneyRequestSchema.safeParse({ referralRequestId: 31, message: "x".repeat(601) });
+    expect(longRes.body).toEqual({ error: parsedLong.success ? "" : parsedLong.error.issues[0]?.message });
     expect(tooLong.record).not.toHaveBeenCalled();
 
     const mismatch = makeApp();

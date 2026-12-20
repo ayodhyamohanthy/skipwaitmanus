@@ -500,4 +500,6 @@ export const AGENT_ERROR = {
   vouchScope: "This agent cannot manage verified employers",
   /** D-443 (2), D-869 (AGENT-ACT-alert-channels): connecting or disconnecting the person's Slack/Teams alert channel needs the `send` scope. */
   alertChannelScope: "This agent cannot change your alert channel",
+  /** D-443 (2), AGENT-ACT-landed-journey (D-885): sending the person's own landed thank-you needs the `send` scope. */
+  landedJourneyScope: "This agent cannot send your thank-you",
 } as const;
