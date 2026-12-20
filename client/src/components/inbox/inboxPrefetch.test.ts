@@ -87,8 +87,11 @@ describe("index.html starts the inbox bundle early (BUG-2178)", () => {
   });
 
   it("starts nothing on any other page", () => {
-    // /requests now starts its own three reads (PERF-requests-usable, Refs #2665); /explore and /referrer-home stay idle.
-    expect(boot("https://skipwait.me/explore", { hint: true, signedIn: true }).calls).toEqual([]);
+    // /requests starts its own three reads (PERF-requests-usable, Refs #2665); /explore starts its own
+    // directory and default-location reads (PERF-phone-budget-2500, issue 2239); /referrer-home stays idle.
+    const explore = boot("https://skipwait.me/explore", { hint: true, signedIn: true });
+    expect(explore.calls.map(call => call.url)).toEqual(["/api/companies", "/api/locations/default"]);
+    expect(explore.started.__swInboxBundle).toBeUndefined();
     expect(boot("https://skipwait.me/referrer-home", { signedIn: true }).calls).toEqual([]);
   });
 });
