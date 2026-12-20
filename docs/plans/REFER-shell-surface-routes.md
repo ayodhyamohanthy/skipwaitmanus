@@ -130,4 +130,4 @@ login method, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-shell-surface-routes: todo — registered by CEO review (D-947) — 2026-12-21.
+- REFER-shell-surface-routes: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-21 — branch agent/queue/refer-shell-surface-routes.
