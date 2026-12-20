@@ -153,4 +153,4 @@ ranking-order change.
 
 ## Status
 
-- SEARCH-remote-work-query: todo — registered by CEO review (D-830), 2026-12-20.
+- SEARCH-remote-work-query: in progress — new-provider-18/deepseekv4.1-flash-1214 · bb18 — 2026-12-20 — branch agent/queue/search-remote-work-query
