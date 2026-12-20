@@ -112,4 +112,4 @@ login, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- REFER-wall-link-gate: todo — registered by CEO review (D-935) — 2026-12-21.
+- REFER-wall-link-gate: in progress — DeepSeek V4.1 Flash 1214 · 22ff — 2026-12-21 — branch agent/queue/refer-wall-link-gate.
