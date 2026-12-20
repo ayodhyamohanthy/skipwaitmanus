@@ -24892,6 +24892,28 @@
       "epic": "ROADMAP"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-job-posting-required-fields.md",
+      "syncedTo": "D-871",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEO-job-posting-required-fields",
+      "title": "Every job page JobPosting fails Google required fields: addressCountry is never written (38,443 pages), remote roles carry TELECOMMUTE with no applicantLocationRequirements and \"Remote\" as a locality, and description is a 400-character snippet cut mid-word",
+      "lane": "seo-job-posting-required-fields",
+      "branch": "agent/queue/seo-job-posting-required-fields",
+      "owns": [
+        "shared/jobPostingPlace.ts",
+        "shared/jobPostingPlace.test.ts",
+        "functions/jobs/[id].ts",
+        "scripts/jobPageFunction.test.ts",
+        "docs/plans/SEO-job-posting-required-fields.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-871 CEO review (seeker journey, search and agent-readiness; D-545, D-465 (6), D-443, D-793, D-854, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7, web 1bdd8b3e7) every /jobs/<id> JobPosting writes addressLocality from the board label and never addressCountry (/jobs/536383 San Francisco, /jobs/413749 India onsite, /jobs/504626 three countries remote) while Google requires addressCountry; /jobs/510213, /jobs/544460 and /jobs/517829 put the literal Remote or a US state in addressLocality with jobLocationType TELECOMMUTE and no applicantLocationRequirements, and /jobs/491129 (no location) claims TELECOMMUTE with nothing else; description is the stored 400-character snippet cut mid-word (/jobs/517829 ends evaluated, and mon) against Google incomplete-content policy; directApply absent although every apply finishes on the employer ATS. total 38443 with facet Remote 4712. D-545 built these pages so SkipWait can appear in Google job results, so the markup cannot currently qualify on any page."
+    },
+    {
       "id": "A11Y-post-opportunity-heading-buttons",
       "title": "Post an opportunity (/post-opportunity): fix axe serious label-content-name-mismatch on the two opportunity-kind buttons at 1280/390 and give the page its one h1",
       "row": "ROADMAP",
@@ -32765,28 +32787,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-956 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-363, D-043, D-473, D-055, D-437, D-434, D-200, D-085): fixture on main cb156940c (SUPPLY_REWARD_V2_ENABLED true): a listed company with companyDomains neutrinos.com (primary) and goneutrinos.com (sibling) and an active companyCoverageInvitations row at neutrinos.com; fulfillCompanyCoverageInvitation(joiner, { inviteCode, workEmailDomain: \"goneutrinos.com\" }) answers {\"rewarded\":false,\"reason\":\"ineligible\"} and marks the invitation ineligible; completeWorkEmailOtpEnrollment({ receipt, email: \"joiner@goneutrinos.com\", userId, inviteCode }) answers {\"workEmailDomain\":\"goneutrinos.com\",\"reward\":{\"rewarded\":false},\"replayed\":false} and leaves the invitation active; the exact-domain control (\"neutrinos.com\") answers {\"rewarded\":false,\"reason\":\"pending_first_decision\"} and completed. Code: server/db.ts:2114 (invitation.companyDomain === domain) and :5912 (invitation.companyDomain !== workEmailDomain) compare by exact string, and server/supplyReward.ts:147 does the same inside createPendingSupplyRewardTx, while every other path treats a listed company’s registered domains as one company (resolveListedCompanyDomainFamily, server/companyDomainRouting.ts:8-24, used at server/db.ts:3028, :3514, :3538, :4402; D-363, D-828) and docs/SUPPLY_SPRINT.md:40 states the rule for a referrer’s listed domain. Neutrinos (go-neutrinos) is D-064 corridor shortlist #4 (docs/SUPPLY_SPRINT.md:47) and lists neutrinos.com and goneutrinos.com (shared/companyDirectorySeed.ts:32); a request keeps either listed domain from its job link (server/db.ts:2765-2772) and writes the invitation at that exact domain (:3208). The invited colleague still verifies and receives the waiting asks (server/db.ts:2149) but the inviter’s pending reward is never created, the legacy path burns the invitation as ineligible, the OTP path leaves it active with no reason, and recordReachInviteArrivalSafely never records the arrival (:2139, :5939). Task: in completeWorkEmailOtpEnrollment (server/db.ts:2113-2114) and fulfillCompanyCoverageInvitation (:5911-5913) match the joiner’s normalised work-email domain against resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain).domains instead of exact equality, and replace the exact compare in createPendingSupplyRewardTx (server/supplyReward.ts:147) with the same listed-family check; keep active/self/duplicate/own-employer/sandbox checks, D-055, D-473 pending behaviour and the unlisted-or-other-company refusal; red-first tests in server/reachInvites.test.ts and server/supplyReward.test.ts. No schema, migration, switch, env key, dependency, price, money-rule, login, identity, privacy, legal, ranking or copy change. Packet docs/plans/REFER-coverage-invite-domain-family.md."
-    },
-    {
-      "row": "ROADMAP",
-      "packet": "docs/plans/SEO-job-posting-required-fields.md",
-      "syncedTo": "D-871",
-      "status": "todo",
-      "epic": "ROADMAP",
-      "tier": 2,
-      "dependsOn": [],
-      "id": "SEO-job-posting-required-fields",
-      "title": "Every job page JobPosting fails Google required fields: addressCountry is never written (38,443 pages), remote roles carry TELECOMMUTE with no applicantLocationRequirements and \"Remote\" as a locality, and description is a 400-character snippet cut mid-word",
-      "lane": "seo-job-posting-required-fields",
-      "branch": "agent/queue/seo-job-posting-required-fields",
-      "owns": [
-        "shared/jobPostingPlace.ts",
-        "shared/jobPostingPlace.test.ts",
-        "functions/jobs/[id].ts",
-        "scripts/jobPageFunction.test.ts",
-        "docs/plans/SEO-job-posting-required-fields.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-871 CEO review (seeker journey, search and agent-readiness; D-545, D-465 (6), D-443, D-793, D-854, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7, web 1bdd8b3e7) every /jobs/<id> JobPosting writes addressLocality from the board label and never addressCountry (/jobs/536383 San Francisco, /jobs/413749 India onsite, /jobs/504626 three countries remote) while Google requires addressCountry; /jobs/510213, /jobs/544460 and /jobs/517829 put the literal Remote or a US state in addressLocality with jobLocationType TELECOMMUTE and no applicantLocationRequirements, and /jobs/491129 (no location) claims TELECOMMUTE with nothing else; description is the stored 400-character snippet cut mid-word (/jobs/517829 ends evaluated, and mon) against Google incomplete-content policy; directApply absent although every apply finishes on the employer ATS. total 38443 with facet Remote 4712. D-545 built these pages so SkipWait can appear in Google job results, so the markup cannot currently qualify on any page."
     }
   ]
 }
