@@ -29940,7 +29940,9 @@
         "scripts/live-qa-seeker-journey.mjs",
         "scripts/liveQaSeekerJourney.test.ts",
         "docs/plans/QA-seeker-journey-smooth-scroll.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "scripts/liveQaA11y.mjs",
+        "scripts/liveQaA11y.test.ts"
       ],
       "note": "D-808 CEO review (D-515 stand-in, open bug issues focus; D-409, D-462, D-437, D-434, D-200, D-085): issue #3729 (open, bug, automated) from manual live QA run 50534609201 (2026-12-19T20:15Z, mode seeker-journey, stable release API 8accee1ff, web c4fc4ce799) reports Could not prove: The visible one-referral price matches the free-only allocation at 320x640 with status null and failureCode journey_step_failed, so the 390 and 1280 viewports never ran. summary.json route /ask#quote width 320 fails; quote-320.yml shows the page fully rendered with the cost line Uses 1 from your balance when a verified employee can see it and the Send referral request button present, so the quote arrived and the price line matched; the step last check is keyboardStep(page, { selector: main button[data-g-primary=true] }) (Send was not reachable with visible keyboard focus). client/src/index.css:34 sets html { scroll-behavior: smooth; } and scripts/live-qa-seeker-journey.mjs:119 creates the browser context as browser.newContext({ viewport: VIEWPORTS[0], serviceWorkers: block }) without reducedMotion: reduce, so scripts/liveQaA11y.mjs:203-206 presses Tab and immediately evaluates focusSnapshot, whose inViewport requires the focused element rect to intersect the viewport; with smooth scrolling the focus scroll is animated, so right after Tab the focused element can still be outside the viewport and focusProblem returns focus is not visible in the viewport; at 320px the /ask page is 3,744 px tall (quote-320.png), so the scroll from the reasons to the Send button is long. The same class of failure was already fixed for the agent live QA on branch agent/bug/live-agent-oauth-code-dot (af4a5dfc8, reducedMotion: reduce on the context), which is not on main. No queue row or open PR covers #3729 (QA-seeker-journey-live is the older D-462 runner-build row). Fix: create the seeker and referrer browser contexts in scripts/live-qa-seeker-journey.mjs with reducedMotion: reduce beside viewport and serviceWorkers: block, so the app @media (prefers-reduced-motion: reduce) rule turns the global smooth scroll off and the keyboard walk focus snapshot sees the focused element in the viewport immediately; keep every step, selector, timeout and assertion unchanged; red-first test in scripts/liveQaSeekerJourney.test.ts that runSeekerJourney creates its contexts with reducedMotion: reduce (and the existing viewport/serviceWorkers options) and that the quote step keyboard walk still runs; keep every existing fixture unchanged. After the fix lands, a manual Live QA (signed in) seeker-journey dispatch on the exact head completes the quote step at 320, 390 and 1280 and closes #3729 (D-409). No product, copy, price, money, login, identity, privacy, legal, schema, migration, switch, environment key, dependency or ranking change; the product smooth scroll stays as it is for users. Packet docs/plans/QA-seeker-journey-smooth-scroll.md."
     },
@@ -29948,7 +29950,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-supply-counts.md",
       "syncedTo": "D-805",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30248,6 +30250,25 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-826 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-018, D-610, D-363, D-704, D-710, D-729, D-794, D-799, D-800, D-805, D-820, D-174, D-153, D-437, D-434, D-515, D-085): server/flowBaseline.ts:86-123,195-216 builds coverageByDomain from profiles.workEmailDomain and waitingByDomain from jobs.company and marks uncovered by exact-domain coverage; server/flowBaselineSource.ts:58 loadCompanyDomains has no isPrimary and no listed filter; shared/flowBaseline.ts:191-201 computeCoverageGaps compares exact domains; server/db.ts:4578 calls it. Delivery resolves the listed domain family (resolveListedCompanyDomainFamily, D-363), public demand counts across all of a company's domains (shared/companyDemand.ts:103-116), and directory presence joins every domain (server/companyDirectory.ts:26-49). Live 20 Dec 2026: /api/companies?limit=1000 has 749 companies, one multi-domain: go-neutrinos (neutrinos.com primary + goneutrinos.com alias); /api/companies/go-neutrinos answers referrerPresence present; SUPPLY_SPRINT.md:47 lists goneutrinos.com. Fixture on main 308b93785 (one listed company with both domains, one fresh available referrer at neutrinos.com, 2 asks at goneutrinos.com + 1 at neutrinos.com): demand goes from two rows to one, coverage waitingAsks 1 not 3, latest week uncovered 2, coverageGaps false gap goneutrinos.com verifiedCoverage 0. Fix: pure company-domain-family helper in shared/flowBaseline.ts (listed family maps to primary domain; unlisted/hidden stay exact singletons); optional company-domain input in computeCoverageGaps keeping the 3-argument call unchanged; loadCompanyDomains returns {companyId,domain,isPrimary} for listed companies; group waiting/coverage/demand/uncovered/coverageSummary in server/flowBaseline.ts; pass family rows in server/db.ts getReferralFlowHealth; one note line in GoalFlowBaselinePanel.tsx; red-first tests in server/flowBaseline.test.ts, server/flowHealth.test.ts, shared/flowBaseline.test.ts and flowHealth.goal.test.tsx. Shares shared/flowBaseline.ts, server/db.ts and tests with open ADMIN-coverage-gaps-summary (D-820) and ADMIN-supply-counts (D-805). No schema, migration, API shape break, switch, env key, dependency, provider, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "id": "REFER-queue-email-promise",
+      "title": "The referrer queue's empty state never promises the review email the settings page offers and the server sends: the stale EMAIL_DELIVERY_LIVE = false gate hides \"We'll email you when a private request for your company arrives.\"",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-queue-email-promise.md",
+      "tier": 2,
+      "syncedTo": "D-824",
+      "lane": "refer-queue-email-promise",
+      "branch": "agent/queue/refer-queue-email-promise",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "docs/plans/REFER-queue-email-promise.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-824 CEO review (D-153, D-060, D-481, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 31782c69a, live web e2f7ca72c): live assets/MyCompanyInbox-kVgEsjLp.js carries Enjoy the quiet and New requests show up here with no email promise; live assets/GoalSettings-bLSB7Mb9.js carries Email when a new referral request arrives (2x) and Off means no review emails while you stay verified; live GET /api/health/jobs answers review-delivery-retry ok. Code: client/src/pages/MyCompanyInbox.tsx:83-85 const EMAIL_DELIVERY_LIVE = false with the stale comment Prod has no Resend key yet, so ask emails are not reliably sent. Do not promise email in copy until the key is live; then the promise also respects notifyNewAsk; :344 body EMAIL_DELIVERY_LIVE && notifyNewAsk ? Enjoy the quiet. We'll email you when a private request for your company arrives. : Enjoy the quiet. New requests show up here.; client/src/pages/myCompanyInbox.pendingStates.test.tsx:171-176 pins the stale No email promise until the Resend key is live in prod assertion; client/src/pages/goal/settings/NotificationsSection.tsx:30-31 offers the live Email when a new referral request arrives switch; server/referralReviewDispatch.ts:35-40 sends the review email on request creation via server/referrerReviewEmail.ts createTransactionalEmailSender (ZeptoMail, not Resend); server/db.ts:3335-3365 prepareReferrerReviewEmailNotifications respects notifyNewAsk !== false. Fix: remove the stale EMAIL_DELIVERY_LIVE gate in MyCompanyInbox.tsx (or set it true with the comment corrected to the live ZeptoMail review email and notifyNewAsk), so the active-routing empty state says Enjoy the quiet. We'll email you when a private request for your company arrives. when notifyNewAsk is on and Enjoy the quiet. New requests show up here. when the referrer turned the email off; keep the paused and at-capacity states, the open-capacity button and every other queue state unchanged; red-first client/src/pages/myCompanyInbox.pendingStates.test.tsx for the promise with notifyNewAsk on, the plain line with notifyNewAsk false, and the stale Resend assertion replaced; live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-queue-email-promise.md."
     }
   ]
 }

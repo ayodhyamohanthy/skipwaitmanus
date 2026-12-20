@@ -6,7 +6,7 @@
 | Lane / branch | `admin-supply-domain-family` / `agent/queue/admin-supply-domain-family` |
 | Depends on | none |
 | Tracked issue | none open |
-| Checked | main `308b93785`, D-826 |
+| Checked | main `d665dfc2f`, D-826 |
 
 ## Why
 
@@ -26,10 +26,10 @@ The baseline does not. `server/flowBaseline.ts` builds `waitingByDomain` from `j
 and `coverageByDomain` from `profiles.workEmailDomain` (`:86-95`), marks an ask `uncovered` by
 exact-domain coverage (`:123`), and builds `coverageRows`/`demandRows` from those exact-domain maps
 (`:195-207`). `server/flowBaselineSource.ts:58` loads `companyDomains` only for the unmapped-domains
-data-quality row, without `isPrimary` and without a listed-company filter. `shared/flowBaseline.ts:191-201`
+data-quality row, without `isPrimary` and without a listed-company filter. `shared/flowBaseline.ts:194-210`
 (`computeCoverageGaps`) also compares exact domains, and `server/db.ts:4578` calls it that way.
 
-### Evidence (main `308b93785`, 20 Dec 2026)
+### Evidence (main `d665dfc2f`, 20 Dec 2026)
 
 1. **Live directory:** `GET https://skipwait.me/api/companies?limit=1000` returns 749 companies; exactly
    one has more than one domain: `go-neutrinos` (`Neutrinos`, domains
@@ -39,7 +39,7 @@ data-quality row, without `isPrimary` and without a listed-company filter. `shar
    `referrerPresence: "present"` — a verified, unsuspended employee has joined the company. The D-064
    shortlist still lists that company's email domain as `goneutrinos.com` (`docs/SUPPLY_SPRINT.md:47`),
    while the primary listed domain is `neutrinos.com`.
-3. **Fixture proof (main `308b93785`, fixed clock 2026-12-20 12:00 UTC; temporary `tsx` script, then
+3. **Fixture proof (main `d665dfc2f`, fixed clock 2026-12-20 12:00 UTC; temporary `tsx` script, then
    deleted):** one listed company `companyId 3` with `neutrinos.com` (primary) + `goneutrinos.com`
    (alias); one fresh, available referrer verified at `neutrinos.com`; 2 pending unassigned asks at
    `goneutrinos.com` + 1 at `neutrinos.com`:
@@ -47,7 +47,7 @@ data-quality row, without `isPrimary` and without a listed-company filter. `shar
    ```
    demand: [{"companyDomain":"goneutrinos.com","waitingAsks":2,"oldestWaitingDays":2,"verifiedReferrers":0},{"companyDomain":"neutrinos.com","waitingAsks":1,"oldestWaitingDays":2,"verifiedReferrers":1}]
    coverage: [{"companyDomain":"neutrinos.com","verifiedReferrers":1,"availableReferrers":1,"pausedOrFull":0,"waitingAsks":1}]
-   coverageSummary: {"totalCompanies":1,"shownCompanies":1,"atOrAboveThreeAvailable":0}
+   coverageSummary: {"totalCompanies":1,"shownCompanies":1,"atOrAboveOneAvailable":1,"atOrAboveTwoAvailable":0,"atOrAboveThreeAvailable":0}
    latest week: {"weekStart":"2026-12-14","asks":3,"accepted":0,"passed":0,"expired":0,"declined":0,"withdrawn":0,"waiting":3,"uncovered":2}
    coverageGaps: [{"companyDomain":"goneutrinos.com","waitingRequests":2,"verifiedCoverage":0}]
    ```
@@ -57,9 +57,9 @@ data-quality row, without `isPrimary` and without a listed-company filter. `shar
    coverage row (`waitingAsks 1` instead of 3), `uncovered 2` in the weekly table, and a false coverage
    gap for `goneutrinos.com` with `verifiedCoverage 0`.
 
-4. **Code on main `308b93785`:** `server/flowBaseline.ts:26,86-123,195-216`;
-   `server/flowBaselineSource.ts:26,58`; `shared/flowBaseline.ts:172-201`; `server/db.ts:130,4578`;
-   `client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:54-91`; `server/companyDomainRouting.ts:8-25`;
+4. **Code on main `d665dfc2f`:** `server/flowBaseline.ts:26,86-123,195-216`;
+   `server/flowBaselineSource.ts:26,58`; `shared/flowBaseline.ts:175-210`; `server/db.ts:130,4578`;
+   `client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:60-97`; `server/companyDomainRouting.ts:8-25`;
    `shared/companyDemand.ts:103-116`; `server/companyDirectory.ts:26-49`.
 
 ### Duplicate check
@@ -159,15 +159,15 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 
 ## Sources
 
-- Fixture run 20 Dec 2026 on main `308b93785` (temporary `tsx` script `/tmp/flow-family-proof.ts`, then
+- Fixture run 20 Dec 2026 on main `d665dfc2f` (temporary `tsx` script `/tmp/flow-family-proof.ts`, then
   deleted): one listed company `companyId 3` with `neutrinos.com` + `goneutrinos.com`, one referrer at
   `neutrinos.com`, 2 asks at `goneutrinos.com` + 1 at `neutrinos.com` → the output quoted above.
 - Live 20 Dec 2026: `GET https://skipwait.me/api/companies?limit=1000` returns 749 companies, exactly
   one multi-domain (`go-neutrinos`: `["neutrinos.com","goneutrinos.com"]`); `GET
   https://skipwait.me/api/companies/go-neutrinos` returns `referrerPresence: "present"`.
-- Code on main `308b93785`: `server/flowBaseline.ts:26,86-123,195-216`;
-  `server/flowBaselineSource.ts:26,58`; `shared/flowBaseline.ts:172-201`; `server/db.ts:130,4578`;
-  `client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:54-91`; `server/companyDomainRouting.ts:8-25`;
+- Code on main `d665dfc2f`: `server/flowBaseline.ts:26,86-123,195-216`;
+  `server/flowBaselineSource.ts:26,58`; `shared/flowBaseline.ts:175-210`; `server/db.ts:130,4578`;
+  `client/src/pages/goal/admin-ops/GoalFlowBaselinePanel.tsx:60-97`; `server/companyDomainRouting.ts:8-25`;
   `shared/companyDemand.ts:103-116`; `server/companyDirectory.ts:26-49`;
   `shared/companyDirectorySeed.ts:11,32`; `docs/SUPPLY_SPRINT.md:47`.
 - Decisions: D-064, D-018, D-610, D-363, D-704, D-710, D-729, D-794, D-799, D-800, D-805, D-820, D-174,
