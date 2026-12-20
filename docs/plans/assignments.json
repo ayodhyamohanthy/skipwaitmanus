@@ -31782,6 +31782,31 @@
       "note": "D-894 CEO review (D-515 stand-in, referrer journey focus; D-477, D-435, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 194643ed1): /referrer-home is the verified referrer desk home (waiting list, thank-you notes, colleague invite, referral link, DM kit, impact card, pause/resume, open candidates, candidate search; client/src/pages/goal/referrer-home/GoalReferrerHome.tsx). On desktop the 240px sidebar renders a Refer item to /referrer-home (client/src/components/goal/nav.ts:23 GOAL_SIDEBAR_EXTRAS.refer.verifiedHref, GoalShell.tsx:249-256). On a phone there is no counterpart: goalNavFor(verifiedReferrer) returns only find, wall, asks, queue and inbox (nav.ts:29-33); the phone bottom bar maps those items plus GoalMoreMenu (GoalShell.tsx:343-359); GoalMoreMenu lists only Help & safety, Terms, Privacy and Support (GoalMoreMenu.tsx:15-20); AccountMenu ReferrerMenuItems lists only My Company Inbox (/inbox), My impact (/referrer/impact) and Share a referral drive (/drives/new) (AccountMenu.tsx:81-93); on referrer surfaces (/queue, /inbox, /referrer, /verify, /post-opportunity) the account menu role switch is Go to asking -> /explore (SignedInAs.tsx:96-101); SignedInWelcome is one-time per sign-in; the queue header (MyCompanyInbox.tsx:341-345) and impact GoalWorkspaceNav (GoalReferrerImpact.tsx:47) do not link /referrer-home. A phone referrer on /queue or /inbox reaches /referrer-home only by a two-step detour through /explore or typing the URL. Fix per packet docs/plans/REFER-phone-referrer-home-link.md: add a MenuItem labelled Referrer home -> /referrer-home inside ReferrerMenuItems in client/src/components/AccountMenu.tsx under the existing verified/code_required gate, beside My Company Inbox, My impact and Share a referral drive, using an already imported icon; keep the phone bottom bar five tabs plus More and every other menu item unchanged; red-first tests in client/src/components/accountMenu.test.tsx (verified referrer sees it and lands on /referrer-home; unverified and failed-check accounts do not). No server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-phone-referrer-home-link.md."
     },
     {
+      "id": "REFER-inbox-home-stepup",
+      "title": "The referrer's Inbox and Referrer home never show the in-session work-email step-up a personal-login session needs: /inbox hides the Referring side behind the seeker \"Find a referrer\" empty state, and /referrer-home fails with a stuck \"Try again\" because its gated home-bundle and inbox reads answer 403 work_email_code_required (D-057, D-245, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-inbox-home-stepup.md",
+      "tier": 2,
+      "lane": "refer-inbox-home-stepup",
+      "branch": "agent/queue/refer-inbox-home-stepup",
+      "status": "todo",
+      "syncedTo": "D-901",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/inbox/GoalInbox.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/components/referrer-home/referrerData.ts",
+        "client/src/pages/inboxGoal.test.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/components/referrer-home/fetchReferrerHome.test.ts",
+        "design/goal-ui/captures/refer-inbox-home-stepup/**",
+        "docs/plans/REFER-inbox-home-stepup.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-901 CEO review (D-515 stand-in, referrer journey focus; D-057, D-245, D-494, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main c507cf05b). useReferrerAccess.ts:19-21,47 returns code_required for a verified referrer whose personal-login session lacks a work-email proof (D-057/D-245; privateReferralRoutes.ts:1354 codeRequired; referrerSessionGate.ts:102-103 gates GET /api/company-referrals/inbox and GET /api/referrer/home-bundle with 403 work_email_code_required). Eight surfaces render GoalWorkEmailStepUp for that state (MyCompanyInbox.tsx:316, GoalReferrer.tsx:431, GoalReferrerImpact.tsx:104, GoalPostOpportunity.tsx:95, GoalAlerts.tsx:142, GoalEmailReviewAction.tsx:121,304-313, RequestShare.tsx:61, AskInviteLink.tsx:124); /inbox does not: GoalInbox.tsx:115-116 sets isReferrer = access.status === verified, disables the referring query (:120), hides the Referring chip (:213), ignores the state in failed (:161), imports no step-up, and with no seeker asks planNextStep (:69-73) shows No conversations yet / Find a referrer -> /explore. /referrer-home imports neither useReferrerAccess nor GoalWorkEmailStepUp (GoalReferrerHome.tsx:1-29): fetchReferrerHome (referrerData.ts:265-267) tries the gated home-bundle, catches its 403 (:235-263, access mapping :239-245 drops codeRequired), then fetchReferrerHomeSeparately (:269-290) reads the verdict (codeRequired true, :160) and rejects on the gated inbox reads (:274-275), so the home.isError branch (:247-253) shows We could not load your referral home with a Try again that can never succeed. docs/plans/D-057-session-gate.md:116,245 explicitly left the /inbox step-up as an unregistered follow-up. No open row or PR covers it (REFER-phone-referrer-home-link D-894 PR #4029 is the phone nav link; REFER-home-share-profile-link D-877 PR #3988 is the empty-state share link; REFER-impact-verify-link D-882 done is the impact page which renders the step-up). inboxGoal.test.tsx, referrerHomeGoal.test.tsx and fetchReferrerHome.test.ts have no code_required case."
+    },
+    {
       "id": "SEARCH-in-company-query",
       "title": "\"jobs in stripe\" answers 5 jobs and \"engineer in stripe\" 4 while \"jobs at stripe\" answers 725 and \"engineer at stripe\" 157: the one search box answers 0 for the same query",
       "row": "ROADMAP",
@@ -31910,7 +31935,7 @@
       "tier": 2,
       "lane": "refer-password-signin-landing",
       "branch": "agent/queue/refer-password-signin-landing",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-913",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -31921,6 +31946,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-913 CEO review (D-515 stand-in, referrer journey sign-in; D-494, D-495, D-817, D-792, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 4ab702cff): GoalSignInDialog sets skipwait:referrer-otp-landing on mount (client/src/pages/goal/referrer/GoalReferrer.tsx:112) and renders <GoalOtpSignIn /> with no onSignedIn (:134); the page effect consumes the marker and sends the referrer to safeReturnTo || /inbox (:383-386). Under D-494 a returning referrer is password-first (GoalOtpSignIn.tsx:27); code, passkey and password-save paths reload the page when onSignedIn is absent (:88,96,99), but the password path calls window.location.assign(/referrer-home) (:93), so the dialog landing (/inbox or returnTo=/post-opportunity) is skipped and markReferrerOtpLanding(false) (only on dialog close/Escape, GoalReferrer.tsx:117,123) never runs, leaving the marker 1 in sessionStorage so a later /referrer visit in the same tab redirects to /inbox. ReferrerPasswordForm.tsx:31-38 posts { email, password } with no returnTo; server/_core/referrerPassword.ts:197 returns safeSignInReturnTo(body.returnTo, origin) ?? /referrer-home and the wrapper ignores the argument. Fix per packet docs/plans/REFER-password-signin-landing.md: in client/src/pages/goal/referrer/GoalOtpSignIn.tsx:93 change the password path no-onSignedIn fallback to window.location.reload() like the other paths, keeping onSignedIn() when provided; red-first tests in client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx (password with no onSignedIn reloads and never assigns /referrer-home; with onSignedIn calls it and does not reload; code/passkey paths unchanged). Keep ReferrerPasswordForm, GoalReferrerCodeForm, the server password route and the marker module unchanged. No server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-password-signin-landing.md."
+    },
+    {
+      "id": "PRIVACY-export-completeness",
+      "title": "The personal-data export is still the ten-section payload from before later features: add the person's job alerts, saved roles, blocks, reports, verified employers, consents, outcomes, circles/drives, notifications, preferences, feedback, suggestions, drafts, agent grants, login aliases and referrer-side history (D-481, D-153, D-437)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-export-completeness.md",
+      "tier": 1,
+      "lane": "privacy-export-completeness",
+      "branch": "agent/queue/privacy-export-completeness",
+      "status": "todo",
+      "syncedTo": "D-917",
+      "dependsOn": [],
+      "epic": "FINAL-open-all",
+      "owns": [
+        "server/db.ts",
+        "server/dataExport.ts",
+        "server/dataExport.test.ts",
+        "server/privacyExportCompleteness.test.ts",
+        "scripts/liveQaPrivacy.mjs",
+        "scripts/liveQaPrivacy.test.ts",
+        "docs/plans/PRIVACY-export-completeness.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-917 CEO review (D-481 focus: the final-version data export; D-481, D-153, D-437, D-019, D-434, D-085): code read 20 Dec 2026 (main 3678e94d7, live API d3212d019): server/db.ts:1600-1626 exportUserData(userId) returns only account, profile, referralRequests (only jobSeekerId = userId, :1605), uploadedDocuments, acceptedConversations, publishedOpportunities, creditWallets, creditTransactions, privacyRequests and pushDevices (consent/device state only), while client/src/pages/TrustPrivacy.tsx:76 promises \"When signed in, Settings gives you a copy of the personal data held for your account\" (:20 \"Export or delete your data anytime from Settings.\") and the ZIP README server/dataExport.ts:32 says \"Each file is one section of the data we keep for you, as JSON:\". Omitted person-owned records: seekerJobAlerts (:929), seekerAlerts (:905), savedRoles (:1296), accountPreferences (:443), notifications (:1957), alertChannelDestinations status/hint (:978), userBlocks (:1929), safetyReports filed (:405), companySuggestions (:460), userFeedback (:3276), seekerVerifiedEmployers (:3902), verifiedLoginAliases (:323), openReferralConsents (:2870), referrerSearchConsents (:3619), referrerSearchExclusions (:3638), talentDiscoveryConsents (:1196), seekerTalentHides (:1268), referralOutcomeReports (:1422), referralCircleMembers (:1666), referralDrives (:1574), referralDriveRoles (:1600), referralRequestSaves (:1747), referralRequestPasses (:1754), askDrafts (:1023), seekerAgentGrants metadata (:2596) and referrer-side referralRequests (:1605 filters only jobSeekerId). Fix: extend exportUserData with own-rows-only, explicit-allow-list sections for these groups (never another person's private text, tokens, hashes, ciphertext or screenshot bytes); keep existing keys and format skipwait.me-personal-data-export-v1; update scripts/liveQaPrivacy.mjs EXPORT_SECTIONS, ownership and allow-lists plus its test; red-first server/privacyExportCompleteness.test.ts, server/dataExport.test.ts and scripts/liveQaPrivacy.test.ts; keep the 10 MB cap and 7-day expiry; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy-text, legal-text or erase-workflow change. Packet docs/plans/PRIVACY-export-completeness.md."
     },
     {
       "row": "ROADMAP",

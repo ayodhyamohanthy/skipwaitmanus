@@ -107,4 +107,4 @@ environment key, dependency, price, money, login, identity, privacy, legal or ra
 
 ## Status
 
-- REFER-password-signin-landing: todo — registered by CEO review (D-913) — 2026-12-20.
+- REFER-password-signin-landing: done — 6602aebaf — new-provider-18/deepseekv4.1-flash-1214 · 6722 — 2026-12-20 — branch agent/queue/refer-password-signin-landing. Built: the password path in `GoalOtpSignIn` reloads the page when `onSignedIn` is absent (like the code, passkey and password-save paths) instead of assigning `/referrer-home`, so `/referrer` consumes its one-shot landing marker and follows its landing; `onSignedIn` is still called when provided. Red-first `client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx` 4/4 (password reloads and never assigns; `onSignedIn` calls it without reload; code and passkey paths unchanged); affected sign-in suites 16 files 218/218; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` green; required CI and live check pending.
