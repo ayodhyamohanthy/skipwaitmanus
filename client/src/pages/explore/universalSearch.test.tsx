@@ -931,4 +931,26 @@ describe("SEARCH-employment-type-jobs-query (D-812): employment-type phrases on 
     expect(screen.getByRole("link", { name: "See all jobs for “full-time”" }).getAttribute("href")).toBe("/jobs?employmentType=full_time");
     expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
   });
+
+  it("D-833: maps a place-first remote answer to splitWorkMode, splitLocation and no ranked query", async () => {
+    stub(200, answer({
+      query: "bengaluru remote jobs", splitWorkMode: "remote", splitLocation: "bengaluru",
+      jobs: [job({ id: 30, locationMatch: true })], locationResult: { location: "bengaluru", state: "matched" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("bengaluru remote jobs", true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe("remote");
+    expect(result.current.splitLocation).toBe("bengaluru");
+    expect(result.current.rankedLocation).toBe("bengaluru");
+    expect(result.current.rankedQuery).toBeUndefined();
+    expect(result.current.jobs.map(item => item.id)).toEqual([30]);
+  });
+
+  it("D-833: a place-first remote answer lists the place's remote jobs, hides the alert and links See all jobs to /jobs?workMode=remote&location=<place>", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "bengaluru remote jobs", splitWorkMode: "remote", splitLocation: "bengaluru", rankedLocation: "bengaluru", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in bengaluru" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByRole("link", { name: "See all jobs for “bengaluru remote jobs”" }).getAttribute("href")).toBe("/jobs?workMode=remote&location=bengaluru");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
 });
