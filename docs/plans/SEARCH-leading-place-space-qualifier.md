@@ -171,4 +171,4 @@ ranking-order change.
 
 ## Status
 
-- SEARCH-leading-place-space-qualifier: todo — registered by CEO review (D-967), 2026-12-20.
+- SEARCH-leading-place-space-qualifier: in progress — new-provider-19/deepseekv4.1-flash-1214 · 4b8b — 2026-12-21 — branch agent/queue/search-leading-place-space-qualifier.
