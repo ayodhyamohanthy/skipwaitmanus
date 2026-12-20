@@ -30306,6 +30306,34 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-827 CEO review (D-212, D-240, D-520, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 4260c8921): gh issue list --label incident --state open answers #3846 (created 03:03:57Z) and #3847 (03:03:58Z), both titled Deploy failed: Deploy Web (Cloudflare Pages) and both for commit f4927d3953279cc07c29029804f3cc8a19241564, run 50567990942; #3846 carries the API did not converge ... the web was NOT deployed (REL-rollback-skew) line from the Record that the web was not deployed because the API did not converge step (deploy-pages.yml:127-149), #3847 the marker line from the Notify sync status step (deploy-pages.yml:180-215); both steps ran on the same failed run and each created an incident because neither saw the other issue yet. On the next successful Deploy Web the notify step closes only the first matching open incident (const existing = open.find(ours); ... state: closed, deploy-pages.yml:194-201, same in deploy-api.yml:485-492) and the release verify Release verified step closes only Release not verified: incidents (release-verify.yml:100-108), so one duplicate stays open, light 7 stays red (scripts/nextTaskReleaseCore.mjs:22-40) and the picker prints Live release e2f7ca72 has red lights 7: landings only are held (D-212). gh run list --workflow Deploy Web (Cloudflare Pages): last success e2f7ca72c (00:46:49Z), f4927d395 failed 02:01:06Z, d4e25aed0 failed 03:00:20Z, newer runs cancelled or in progress. Fix: in deploy-pages.yml and deploy-api.yml, on success close every open incident matching ours (open.filter(ours) loop) instead of only the first; in the deploy-pages did-not-converge step, reuse an existing matching incident (title or body marker) or leave creation to the notify step so one failed run yields one incident; red-first scripts/releaseSmoke.test.ts pinning the close-all loop in both workflows and the did-not-converge reuse; after the next successful Deploy Web, gh issue list --label incident --state open answers no Deploy failed: Deploy Web (Cloudflare Pages) incident and the picker live release lights show light 7 green. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-incident-close-all.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-remote-work-query.md",
+      "syncedTo": "D-830",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-remote-work-query",
+      "title": "\"remote work data analyst\" answers 0 jobs and \"remote work engineer\" 3 (vs 10 and 1,413) because \"work\" stays in the title search: treat \"remote work <role>\" and \"remote work jobs\" as the Remote work mode",
+      "lane": "search-remote-work-query",
+      "branch": "agent/queue/search-remote-work-query",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/SEARCH-remote-work-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-830 CEO review (seeker journey, search; D-503, D-772, D-777, D-796, D-811, D-783, D-770, D-514, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main af7d8104d): GET /api/jobs/results?q=remote%20work%20engineer&offset=0 answers total 3, splitQuery work engineer, splitWorkMode remote; ?q=remote%20work%20data%20analyst 0 (splitQuery work data analyst); ?q=remote%20work%20software%20engineer 2; ?q=remote%20work%20jobs 23 (splitQuery work jobs); ?q=work%20remote%20engineer 0 with no split, while ?q=remote%20work 4709, ?q=remote%20engineer 1413, ?q=remote%20data%20analyst 10, ?q=remote%20software%20engineer 475, ?q=remote%20jobs 4709, ?workMode=remote&q=engineer 1413 and ?workMode=remote&q=data%20analyst 10. GET /api/search?q=remote%20work%20engineer&locationDetails=1&offset=0 answers kind job-title, total 39, locationResult location remote state matched query work engineer; ?q=remote%20work%20data%20analyst 0; ?q=remote%20work%20software%20engineer 13; ?q=remote%20work%20jobs answers kind company-name, total 206, companies Workato / Workhuman / Cato Networks, jobs Workforce Management - Real Time Analyst and Workday Finance Specialist, locationResult query work, while ?q=remote%20data%20analyst answers 103 with query data analyst and ?q=remote%20jobs 4709; GET /api/locations?q=remote%20work%20jobs returns no suggestions while remote work suggests Remote. Cause: REMOTE_PREFIX_WORDS (shared/jobsResults.ts:143) has no work; readRemoteWorkPhrase (:161-171) knows only work from home, work from anywhere and wfh; isRemoteJobsQuery (:237-246) accepts only the two-token remote work; splitLeadingRemote (:255-265) strips only one prefix word; stripJobSearchWord (server/search.ts:933) turns remote work jobs into work; locationSearch.ts:164 suggests Remote only for isRemoteJobsQuery; JobsResultsPage.tsx:86-110 and universalSearch.ts:172 already apply the split fields. Fix: in shared/jobsResults.ts treat a leading remote work (and work remote) followed by role words as the Remote work mode with those role words as title search (remote work engineer -> q engineer, workMode remote; remote work data analyst -> q data analyst; work remote engineer -> the same), and a bare remote work plus a job-search word (remote work jobs, remote work roles) as the Remote work mode with no title words (splitWorkMode remote, no splitQuery); explicit workMode or chosen place still wins (locDefault=1 does not, D-514); remote work alone (4709), remote, remote engineer, remote data analyst, remote jobs, remote roles, work from home, wfh, work from anywhere and the D-798 place form unchanged; remote work in india / remote work jobs in india are the Remote work mode in India. server/jobExplorerStore.ts and server/search.ts use the shared helper; server/locationSearch.ts suggests Remote for remote work jobs and work remote jobs through the same helper. Red-first shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, server/locationSearch.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, server/jobExplorerStore.ts, server/search.ts and the /jobs and /explore clients with open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
