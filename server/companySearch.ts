@@ -111,10 +111,17 @@ export async function inCompanyAtQuery(
     isPlaceAliasOnly: (foldedTail: string) => boolean | Promise<boolean>;
   },
 ): Promise<string | null> {
-  const match = /^(.*\S)\s+in\s+(\S.*)$/i.exec(query.trim());
-  if (!match) return null;
-  const head = match[1]!.trim();
-  const tail = match[2]!.trim();
+  const trimmed = query.trim();
+  const lower = trimmed.toLowerCase();
+  let marker = -1;
+  for (let at = lower.indexOf("in"); at !== -1; at = lower.indexOf("in", at + 1)) {
+    const before = at > 0 && /\s/.test(trimmed[at - 1]!);
+    const after = at + 2 < trimmed.length && /\s/.test(trimmed[at + 2]!);
+    if (before && after) marker = at;
+  }
+  if (marker === -1) return null;
+  const head = trimmed.slice(0, marker).trim();
+  const tail = trimmed.slice(marker + 2).trim();
   if (!head || !tail || head.endsWith(" at")) return null;
   if (tail.split(/\s+/).some(word => COMPANY_SEARCH_WORDS.has(word.toLowerCase()))) return null;
   const companyWord = head.split(/\s+/).some(word => COMPANY_SEARCH_WORDS.has(word.toLowerCase()));
