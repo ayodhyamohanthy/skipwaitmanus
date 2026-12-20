@@ -177,6 +177,33 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getByText(/top 12 of 15 verified companies/)).toBeTruthy();
   });
 
+  it("shows the D-064 1+ and 2+ available counts beside the 3+ supply bar when the API provides them (D-805)", async () => {
+    const withCounts = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 18, shownCompanies: 12, atOrAboveOneAvailable: 18, atOrAboveTwoAvailable: 3, atOrAboveThreeAvailable: 1 },
+      coverage: Array.from({ length: 12 }, (_, index) => ({
+        companyDomain: `waiting${String(index + 1).padStart(2, "0")}.example`,
+        verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 1,
+      })),
+    };
+    stub({ health: reply({ health: HEALTH, baseline: withCounts }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Companies at or above 3 available referrers: 1\./)).toBeTruthy();
+    expect(screen.getByText(/Companies with 1 or more: 18 · 2 or more: 3\./)).toBeTruthy();
+    expect(screen.getByText(/top 12 of 18 verified companies/)).toBeTruthy();
+  });
+
+  it("renders the 3+ line only when an older answer has no 1+ or 2+ counts (D-805)", async () => {
+    const older = {
+      ...BASELINE,
+      coverageSummary: { totalCompanies: 15, shownCompanies: 12, atOrAboveThreeAvailable: 3 },
+    };
+    stub({ health: reply({ health: HEALTH, baseline: older }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Companies at or above 3 available referrers: 3\./)).toBeTruthy();
+    expect(screen.queryByText(/Companies with 1 or more/)).toBeNull();
+  });
+
   it("falls back to the shown coverage rows when an older answer has no coverageSummary, with no slice note", async () => {
     stub();
     renderPage(<GoalAdminFlowHealth />);
