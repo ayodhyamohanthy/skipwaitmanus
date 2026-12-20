@@ -26,8 +26,8 @@ const SUMMARY = {
   }],
 };
 const UNAVAILABLE = REFERRAL_CIRCLE_ERROR_MESSAGES.temporarily_unavailable;
-const UUID = "00000000-4000-8000-000000000001";
-const UUID2 = "00000000-4000-8000-000000000002";
+const UUID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+const UUID2 = "3f2504e0-4f89-41d3-9a0c-0305e82c3302";
 
 const grantFor = (overrides: Partial<GrantRow> = {}): GrantRow => ({
   id: 1, userId: 7, name: "circle-bot", keyPrefix: "swa_aaaa", canLookup: true, canDraft: true, canSend: true, autoSend: false,
@@ -333,7 +333,7 @@ describe("POST /api/agent/v1/circles/:circleId/invite/revoke and /leave (D-443 (
     expect(leave.body.error).toBe(REFERRAL_CIRCLE_ERROR_MESSAGES.owner_cannot_leave);
     const down = makeApp({ leaveResult: { ok: false, error: "temporarily_unavailable" } });
     expect((await postLeave(down.app)).status).toBe(503);
-    const missing = makeApp({ revokeInvite: vi.fn(async () => ({ ok: false, error: "not_available" })) as never });
+    const missing = makeApp({ revokeResult: { ok: false, error: "not_available" } });
     expect((await postRevoke(missing.app)).status).toBe(404);
   });
 });

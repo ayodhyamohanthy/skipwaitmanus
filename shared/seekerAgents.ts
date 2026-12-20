@@ -438,4 +438,6 @@ export const AGENT_ERROR = {
   profileScope: "This agent cannot change your profile or work",
   /** D-443 (2), D-774 (AGENT-ACT-data-export): requesting or downloading the personal data export needs the `send` scope. */
   dataExportScope: "This agent cannot request or download your data export",
+  /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
+  circlesScope: "This agent cannot change your circles",
 } as const;
