@@ -31459,6 +31459,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-886 CEO review (D-515 stand-in, referrer journey focus; D-517, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 1d6299e32): D-517 (4) says decline may name the rule not followed and the seeker sees it; the queue detail pane shows the poster rules beside the seeker answers and offers the rule-named decline choices (client/src/pages/MyCompanyInbox.tsx:572,611 PostRulesReview + PostRulesDeclineChoices), but the inbox Review the request next step links to /conversation/<id>?from=inbox (client/src/pages/goal/inbox/GoalInbox.tsx:62, client/src/components/inbox/inboxThreads.ts:140), where client/src/pages/conversation/ReferrerConversation.tsx:239-246 renders Accept & connect / Pass privately and PreAcceptQuestionPanel with no PostRulesReview, and its phone GoalSheet and desktop GoalPassReasons pass flows (:305-350) list only PASS_REASON_OPTIONS with no PostRulesDeclineChoices and no declineRuleIndex on onPass (:115); client/src/pages/ReferralConversation.tsx:162 calls decideReview(request.id, declined, reason, fetchToken, passReason) with no declineRuleIndex; client/src/lib/threadApi.ts:54-66 previewSchema has no rules, ruleAnswers or rulesStillMatch and ThreadRequest (:97-136) has no such fields, so the server preview fields are stripped, and decideReview (:226-235) sends no declineRuleIndex; server/db.ts:3697-3701 getUnclaimedCompanyReferralPreview already returns rules, ruleAnswers, rulesVersion, rulesStillMatch for the poster rules request and server/db.ts:3438-3440,5416 / server/privateReferralRoutes.ts:1810 already accept declineRuleIndex and write the rule-named decline line. Fix: parse rules, ruleAnswers and rulesStillMatch on previewSchema and carry them on ThreadRequest; extend decideReview with an optional declineRuleIndex; render PostRulesReview when deciding and PostRulesDeclineChoices in both pass flows; wire onDeclineRule in ReferralConversation; red-first conversation tests. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "REFER-verify-company-search",
+      "title": "The work-email verification company picker lists all 749 listed companies with no search or filter: add a labelled search input above the company grid filtering by name and domain (D-030, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-verify-company-search.md",
+      "tier": 2,
+      "lane": "refer-verify-company-search",
+      "branch": "agent/queue/refer-verify-company-search",
+      "status": "todo",
+      "syncedTo": "D-887",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/verifyGoal.test.tsx",
+        "docs/plans/REFER-verify-company-search.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-887 CEO review (D-515 stand-in, referrer journey focus; D-030, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 90126bb31): client/src/pages/goal/verify/GoalVerify.tsx:285-296 renders every listed company as a radio button in one flat grid (companies.map) with no search input or filter; client/src/lib/companyDirectory.ts:40-43 reads the whole GET /api/companies directory; live GET https://skipwait.me/api/companies (20 Dec 2026) returns 749 companies (stripe index 26, openai 22, google 39, zopa 748); the default selection is Wipro (DEFAULT_COMPANY = wipro, GoalVerify.tsx:34,142,158), so a referrer at a company later in the list must scroll through hundreds of radio buttons (one column on a phone) and a Continue press on the preselected Wipro answers This doesn't match Wipro. Wipro emails end in @wipro.com. (client/src/pages/verifyGoal.test.tsx:126-129,183-186 pins the default and the mismatch message). Fix: add a labelled search input above the company grid (label Search companies, placeholder Company name or domain, case-insensitive match on name and domains), filter the rendered companies, keep the selected company visible (or show a No companies match line with the existing Suggest it link), keep the existing radio semantics, the Wipro default and every other step unchanged; red-first tests in client/src/pages/verifyGoal.test.tsx. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
