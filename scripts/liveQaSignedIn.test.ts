@@ -6,7 +6,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { bugsFromSummary } from "./qa-file-bugs.mjs";
 import {
-  ACCOUNTS, NO_ACCOUNT_MENU, ORIGIN, ROUTES, VIEWPORTS, captureName, exitCodeOf, judgeRoute, markdownOf, parseRoles, redactor, runLiveQa, signInMessage,
+  ACCOUNTS, NO_ACCOUNT_MENU, ORIGIN, ROUTES, SIGNED_IN_RELEASE_ATTEMPTS, VIEWPORTS, captureName, exitCodeOf, judgeRoute, markdownOf, parseRoles, redactor, releaseStable, runLiveQa, shouldRetrySignedIn, signInMessage,
 } from "./live-qa-signed-in.mjs";
 
 const root = path.resolve(__dirname, "..");
@@ -271,6 +271,61 @@ describe("runLiveQa", () => {
     expect(written.roles.map((r: { role: string }) => r.role)).toEqual(["seeker", "referrer"]);
     expect(h.outputs).toEqual([`web_sha=${WEB_SHA}`]);
     expect(h.summaries.join("")).toContain("| seeker | /plans | 1280 | 200 |");
+  });
+
+  it("D-848: detects a mid-run release change and retries only while attempts remain", () => {
+    const start = { api: API_SHA, web: WEB_SHA };
+    const changed = { api: API_SHA, web: "c".repeat(40) };
+    expect(releaseStable(start, { api: API_SHA, web: WEB_SHA })).toBe(true);
+    expect(releaseStable(start, changed)).toBe(false);
+    expect(releaseStable(start, { api: null, web: null })).toBe(false);
+    expect(shouldRetrySignedIn({ start, after: changed, attempt: 1 })).toBe(true);
+    expect(shouldRetrySignedIn({ start, after: changed, attempt: SIGNED_IN_RELEASE_ATTEMPTS })).toBe(false);
+    expect(shouldRetrySignedIn({ start, after: { api: API_SHA, web: WEB_SHA }, attempt: 1 })).toBe(false);
+  });
+
+  it("D-848: retries the capture when the live release changes mid-run and records the stable release", async () => {
+    const h = harness();
+    const webB = "c".repeat(40);
+    let webReads = 0;
+    const fetchText = async (url: string) => {
+      if (url === `${ORIGIN}/api/health/ready`) return JSON.stringify({ ok: true, state: "ready", service: "skipwait-api", commitSha: API_SHA });
+      if (url === `${ORIGIN}/`) {
+        webReads += 1;
+        const sha = webReads === 1 ? WEB_SHA : webB;
+        return `<html><head><meta name="git-commit" content="${sha}"></head></html>`;
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    };
+    const { code, summary } = await run(h, { fetchText });
+    expect(code).toBe(0);
+    expect(summary.release).toEqual({ api: API_SHA, web: webB });
+    expect(summary.inconclusive).toBeUndefined();
+    expect(h.calls.filter(c => c.startsWith("GOTO"))).toHaveLength((ROUTES.seeker.length + ROUTES.referrer.length) * 2 * 2);
+    expect(h.lines.join("\n")).toMatch(/release changed during the run.*retrying/i);
+    expect(h.outputs).toEqual([`web_sha=${webB}`]);
+  });
+
+  it("D-848: records an inconclusive run and files no bugs when the live release keeps changing", async () => {
+    const h = harness();
+    let webReads = 0;
+    const fetchText = async (url: string) => {
+      if (url === `${ORIGIN}/api/health/ready`) return JSON.stringify({ ok: true, state: "ready", service: "skipwait-api", commitSha: API_SHA });
+      if (url === `${ORIGIN}/`) {
+        webReads += 1;
+        const sha = webReads % 2 === 1 ? WEB_SHA : "d".repeat(40);
+        return `<html><head><meta name="git-commit" content="${sha}"></head></html>`;
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    };
+    const { code, summary } = await run(h, { fetchText });
+    expect(code).toBe(0);
+    expect(summary.inconclusive).toBe(true);
+    expect(summary.roles).toEqual([]);
+    const written = JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}");
+    expect(bugsFromSummary(written)).toEqual([]);
+    expect(h.outputs).toEqual([]);
+    expect(h.summaries.join("")).toMatch(/Inconclusive: the live release changed during the run/);
   });
 
   it("captures all four assistant routes in a seeker-only run without assistant actions", async () => {
