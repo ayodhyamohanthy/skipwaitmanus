@@ -104,7 +104,8 @@ describe("ReferralConversation thread", () => {
       const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
       expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601");
       expect(screen.getByText(/stay private to the two people/)).toBeTruthy();
-      expect(fetchMock).not.toHaveBeenCalled();
+      // D-838: the only signed-out request is the public referrer passkey availability probe.
+      expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
     } finally {
       window.history.replaceState({}, "", "/");
     }
@@ -123,7 +124,8 @@ describe("ReferralConversation thread", () => {
       expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
       const workEmail = screen.getByRole("link", { name: "Sign in with your work email" });
       expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
-      expect(fetchMock).not.toHaveBeenCalled();
+      // D-838: the only signed-out request is the public referrer passkey availability probe.
+      expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
     } finally {
       window.history.replaceState({}, "", "/");
     }
