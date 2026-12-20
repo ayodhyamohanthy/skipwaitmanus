@@ -32305,6 +32305,49 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-935 CEO review (D-515 stand-in, referrer journey focus; D-568, D-057, D-245, D-901, D-919, D-928, D-933, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main e901356f6): client/src/pages/goal/wall-link/GoalWallLink.tsx:28-44 reads useReferrerAccess and sets verified = access.status === verified; :80-90 collapses checking, error, unverified and code_required into one !verified branch that renders Verify your work email with a link to /verify. A personal-login referrer (D-057) is verified but needs the in-session GoalWorkEmailStepUp that /queue, /referrer-home, /referrer/impact, /post-opportunity, /inbox, /conversation/:id and /referrer/find-candidates show; a checking verdict shows the verify card instead of loading; a failed verdict check shows the verify card instead of a retryable error. Fix per packet docs/plans/REFER-wall-link-gate.md: gate the signed-in page on access.status — checking shows a loading status with no verify card or manage fetch, error shows a retryable GoalErrorState with access.retry, code_required shows GoalWorkEmailStepUp, unverified keeps the Verify your work email card linking to /verify, verified renders the existing manage page; keep the signed-out gate on referrerSignInHref(/referrer/wall-link) and the GoalAppShell frame; red-first tests in a new client/src/pages/goal/wall-link/GoalWallLink.test.tsx (mock useReferrerAccess and @/_core/auth; code_required step-up with no verify link or manage fetch, checking loading, error retry, unverified /verify link, signed-out sign-in href, verified manage page). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-wall-link-gate.md."
+    },
+    {
+      "id": "DRIVE-referrer-gate",
+      "title": "The referral-drive pages have no referrer access gate, /drives/new shows raw error codes, and the co-host CTA never enrolls a colleague: gate both pages on useReferrerAccess, map the drive error codes to plain copy, and wire the co-host button to POST /api/drives/co-host (D-177, D-476, D-057, D-245)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DRIVE-referrer-gate.md",
+      "tier": 2,
+      "lane": "drive-referrer-gate",
+      "branch": "agent/queue/drive-referrer-gate",
+      "status": "todo",
+      "syncedTo": "D-936",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/drives/GoalCreateDrive.tsx",
+        "client/src/pages/goal/drives/GoalReferralDrive.tsx",
+        "client/src/pages/goal/drives/referralDrives.test.tsx",
+        "docs/plans/DRIVE-referrer-gate.md",
+        "docs/plans/tasks/1291-DRIVE-referrer-gate.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-936 CEO review (referrer journey focus; D-177, D-476, D-568, D-057, D-245, D-494, D-408, D-919, D-935, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 79e7e98f6): REFERRAL_DRIVES_ENABLED = true (shared/referralDrives.ts:7). client/src/pages/goal/drives/GoalCreateDrive.tsx:57 reads only useAuth and :159-176 gates only on !isLoaded and !isSignedIn, so every signed-in account sees the composer; on publish (:116-135) an unverified account gets 403 { error: verify_work_email } (server/referralDrivesRoutes.ts:155) and serverError (:46-50) returns body.error verbatim, so :129 renders the raw machine code verify_work_email in the alert (:240); a code_required session gets 403 workEmailCodeRequiredBody() (server/referralDrivesRoutes.ts:172; shared/referrerStepUp.ts:25-26) whose sentence is shown in the alert with no code field; rate_limited, invalid_input and operation_conflict are raw codes too (server/referralDrivesRoutes.ts:29-36). client/src/pages/goal/drives/GoalReferralDrive.tsx:219-221 renders the co-host CTA as referrerSignInHref(/drive/:slug) for every visitor: a signed-out colleague signs in and returns to the same link, a signed-in verified referrer is sent to /sign-in, a signed-in unverified account goes to the standalone work-email sign-in instead of /verify (D-919 class), a code_required session goes to sign-in instead of the step-up, and nothing in client/src calls POST /api/drives/co-host (server/referralDrivesRoutes.ts:266-287; server/referralDrivesStore.ts:326-361), so co-host enrollment has no UI path. referralDrives.test.tsx:103-104 pins the co-host link to referrerSignInHref and :208-212 mocks the publish refusal with a plain sentence, so neither gap is covered. Fix per packet docs/plans/DRIVE-referrer-gate.md: gate GoalCreateDrive on useReferrerAccess (checking skeleton, error retry, code_required GoalWorkEmailStepUp, unverified Verify your work email -> /verify, verified composer) and map the drive error codes to plain copy; gate GoalReferralDrive's co-host section on useReferrerAccess (signed-out referrerSignInHref, checking status, error retry, code_required GoalWorkEmailStepUp, unverified /verify link, verified Co-host this drive button that POSTs { slug } to /api/drives/co-host and shows the success line or plain errors); red-first tests in client/src/pages/goal/drives/referralDrives.test.tsx. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DRIVE-referrer-gate.md."
+    },
+    {
+      "id": "REFER-setup-gate",
+      "title": "/referrer-setup has no referrer access gate: a code_required session sees the setup wizard and its save fails with the step-up message and no code field; gate the page on useReferrerAccess with GoalWorkEmailStepUp and the /verify card (D-057, D-245, D-901)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-setup-gate.md",
+      "tier": 2,
+      "lane": "refer-setup-gate",
+      "branch": "agent/queue/refer-setup-gate",
+      "status": "todo",
+      "syncedTo": "D-936",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+        "client/src/pages/goal/referrer-home/goalReferrerSetup.test.tsx",
+        "docs/plans/REFER-setup-gate.md",
+        "docs/plans/tasks/1291-REFER-setup-gate.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-936 CEO review (referrer journey focus; D-057, D-245, D-494, D-408, D-901, D-919, D-923, D-933, D-935, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 79e7e98f6): client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx:173 reads only useAuth and imports neither useReferrerAccess nor GoalWorkEmailStepUp (:1-20); fetchSetup (:31-42) calls fetchCompanyAccess, which returns verified: true with codeRequired: true for a code_required session (server/privateReferralRoutes.ts:1354; shared/referrerAccess.ts:69; client/src/components/referrer-home/referrerData.ts:159), and fetchReferrerPreferences, whose GET /api/referrer-preferences is not gated (server/profileRoutes.ts:112-120; only the PUT is in server/referrerSessionGate.ts:123), so data.access.verified is true and the wizard renders (:217-230); saving calls saveReferrerPreferences (:92) -> PUT /api/referrer-preferences, which the session gate refuses with 403 workEmailCodeRequiredBody() (server/referrerSessionGate.ts:123,270-291; shared/referrerStepUp.ts:25-26), and the page shows that sentence in the alert (:145) with no code field and no step-up; when preferences are unset, :217 shows Verify work email -> /verify (:219-222), the enrollment page, instead of the in-session step-up. No test covers GoalReferrerSetup's access states. Fix per packet docs/plans/REFER-setup-gate.md: read useReferrerAccess in GoalReferrerSetup and gate the signed-in page - checking shows the intro and skeleton, error shows a retryable access error, code_required shows GoalWorkEmailStepUp, unverified shows Verify your work email linking to /verify, only verified runs the setup query and renders the wizard, bonus panel and wall picks; keep the signed-out gate on referrerSignInHref(/referrer-setup) and the wizard unchanged; red-first tests in a new client/src/pages/goal/referrer-home/goalReferrerSetup.test.tsx (mock useReferrerAccess and @/_core/auth; code_required step-up with no setup fetch, unverified /verify link with no setup fetch, checking/error states, existing verified and signed-out tests green). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-setup-gate.md."
     }
   ]
 }
