@@ -114,3 +114,24 @@ keep the local default as `origin/main`.
 ## Status
 
 - P0-shared-file-drift-base: done — 515c49de1 — ZCode · 6ac6 — 2026-12-20 — branch agent/queue/p0-shared-file-drift-base. `resolveBase()` in `scripts/sharedFileDrift.mjs` uses `HEAD^1` when `GITHUB_REF` is `refs/pull/<n>/merge` and falls back to `origin/main` otherwise; red-first tests in `scripts/sharedFileDrift.test.ts` (12/12 pass: the merge-ref race passes, a merged result that drops a main line still fails, the non-merge-ref default still compares with `origin/main`, `resolveBase` fallback covered).
+
+## Follow-up, 21 Dec 2026: the comparison is the merge base, not main's tip
+
+The `HEAD^1` fix above removed the race on pull-request runs only. The same false failure stayed in every other
+path, and it kept failing pull requests whose run resolved the base from `origin/main`: a branch that appended
+its own row was told it "would lose" a line another lane had added to main after the branch started (PR #4005
+on #4016/#4017, PR #4021, PR #4044).
+
+`checkSharedFiles()` now reads the shared file at `merge-base(base, head)` and compares the head against that
+copy. A branch is only responsible for what the file held when it started: every line present at the merge base
+must still be present in the head, so a branch that drops such a line still fails, naming the file and the line.
+A line main gains after the merge base is not this branch's to carry, and git's own three-way merge keeps it;
+the branch's own side is the only place a clean merge can delete a line. The pull-request merge-ref path is
+unchanged, because there `HEAD^1` is already its own merge base.
+
+Consequence for the acceptance line above: a local or push run no longer fails merely because `origin/main`
+advanced after the branch point. That was the same defect in a second code path; the owner approved the change
+explicitly on 21 Dec 2026, so it is a decision, not a drift. Red-first tests in `scripts/sharedFileDrift.test.ts`:
+four cases fail against the old script and thirteen pass against the new one, including the regression that a
+row another lane lands mid-CI is not a lost line, and that dropping a line the file had at the merge base still
+fails.
