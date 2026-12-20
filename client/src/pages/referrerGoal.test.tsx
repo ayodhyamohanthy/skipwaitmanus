@@ -59,6 +59,8 @@ describe("Goal-only referrer defaults", () => {
     renderWithQuery(<Referrer />);
     expect(await screen.findByText("Help when the fit feels right.")).toBeTruthy();
     expect(document.querySelector(".referrer-workspace")).toBeNull();
+    // D-973: AppShell owns the single <main id="main-content">; the referrer page must not nest another.
+    expect(document.querySelectorAll("main")).toHaveLength(0);
   });
 
   it("renders goal impact without a surface override", async () => {

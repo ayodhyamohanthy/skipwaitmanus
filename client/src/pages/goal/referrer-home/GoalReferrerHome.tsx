@@ -213,14 +213,14 @@ export default function GoalReferrerHome() {
 
   if (!isSignedIn) {
     return (
-      <main data-skipwait-screen="referrer-home-sign-in" data-goal-page="referrer-home" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+      <div data-skipwait-screen="referrer-home-sign-in" data-goal-page="referrer-home" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
         <GoalIntro />
         <div className="mt-6 max-w-[640px]">
           <GoalNextStep reason="Sign in with your work email to review referral requests for your company.">
             <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referrerSignInHref("/referrer-home")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-home" /></div>
           </GoalNextStep>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -246,7 +246,7 @@ export default function GoalReferrerHome() {
           : { reason: "Set your roles and monthly capacity so people can find the right referrer.", href: "/referrer-setup", label: "Set referral preferences" };
 
   return (
-    <main data-skipwait-screen="referrer-home" data-goal-page="referrer-home" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen="referrer-home" data-goal-page="referrer-home" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <GoalIntro companyName={stepUpAccess ? undefined : view?.verified ? company?.name ?? "work email" : undefined} />
       {!online ? <OfflineNotice /> : null}
 
@@ -388,6 +388,6 @@ export default function GoalReferrerHome() {
           </>
         )}
       </div>
-    </main>
+    </div>
   );
 }

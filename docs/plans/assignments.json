@@ -13,7 +13,7 @@
       "tier": 2,
       "lane": "ux-persona-geography-fixes",
       "branch": "agent/queue/ux-persona-geography-fixes",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-973",
       "dependsOn": [],
       "epic": "ROADMAP",

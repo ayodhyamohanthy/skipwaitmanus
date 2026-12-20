@@ -13,6 +13,9 @@ import { InstallSheet } from "@/components/install/InstallPrompt";
 import { useInstallMenuItem } from "@/components/install/InstallMenuOffer";
 
 const MORE_LINKS = [
+  // D-973: pricing and plans are reachable from the app shell on phones and desktop.
+  { label: "Pricing", href: "/pricing" },
+  { label: "Plans", href: "/plans" },
   { label: "Help & safety", href: "/help" },
   { label: "Terms", href: "/terms" },
   { label: "Privacy", href: "/privacy" },

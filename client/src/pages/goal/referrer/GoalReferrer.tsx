@@ -122,8 +122,8 @@ function GoalSignInDialog({ inviteCompany, inviteCode, onClose }: { inviteCompan
   }, []);
   const close = () => { markReferrerOtpLanding(false); onClose(); };
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-g-scrim p-5" onClick={close}>
-      <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="goal-referrer-sign-in-title" onClick={event => event.stopPropagation()} className="relative max-h-[calc(100dvh-40px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-6 outline-none gdesk:p-8">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-g-scrim p-2 gdesk:p-5" onClick={close}>
+      <section ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="goal-referrer-sign-in-title" onClick={event => event.stopPropagation()} className="relative max-h-[calc(100dvh-16px)] w-full max-w-[440px] overflow-y-auto rounded-[10px] border border-g-hairline bg-g-surface p-4 outline-none gdesk:p-8">
         <button type="button" aria-label="Close setup" onClick={close} className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-g-control text-g-ink-2 hover:bg-g-surface-hover hover:text-g-ink"><X className="h-4 w-4" aria-hidden="true" /></button>
         <Kicker>REFERRER SETUP</Kicker>
         {inviteCompany ? <div className="mt-4"><ReferralCoverageInviteBanner companyDomain={inviteCompany} inviteCode={inviteCode} /></div> : null}
@@ -440,7 +440,7 @@ export default function GoalReferrer() {
   })();
 
   return (
-    <main data-skipwait-screen={isSignedIn ? `referrer-${view}` : "referrer-sign-in"} className="page-content bg-g-canvas font-g-sans text-g-ink">
+    <div data-skipwait-screen={isSignedIn ? `referrer-${view}` : "referrer-sign-in"} className="page-content bg-g-canvas font-g-sans text-g-ink">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Kicker>REFERRAL DESK</Kicker>
@@ -458,6 +458,6 @@ export default function GoalReferrer() {
       {overviewAlert ? <p role="alert" className={`mt-6 max-w-[640px] ${alertClass}`}>{overviewAlert}</p> : null}
       {signInOpen && !isSignedIn && isLoaded !== false ? <GoalSignInDialog inviteCompany={inviteCompany || undefined} inviteCode={inviteCode || undefined} onClose={() => { setSignInOpen(false); setSignInDismissed(true); }} /> : null}
       {setupStep !== null && isSignedIn ? <GoalSetupDialog initialStep={setupStep} onClose={() => setSetupStep(null)} /> : null}
-    </main>
+    </div>
   );
 }

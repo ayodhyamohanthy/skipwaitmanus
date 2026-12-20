@@ -11,13 +11,15 @@ import { HomeWallStrip } from "./HomeWallStrip";
 import { LandingHeader, LandingHero } from "./GlobalLandingHero";
 import { LandingFaq } from "./LandingFaq";
 import { useKeepLandingPosition } from "./useKeepLandingPosition";
+import { useLandingDocumentLang } from "@/lib/landingLocale";
 
 export default function GoalMobileLanding() {
   useKeepLandingPosition();
+  useLandingDocumentLang();
   return (
     <div className="sw-landing min-h-screen bg-white font-g-sans text-g-ink" data-testid="goal-mobile-landing">
       <LandingHeader />
-      <main id="landing-top">
+      <main id="main-content" tabIndex={-1} className="outline-none">
         <LandingHero />
         <GlobalLandingTrust />
         <HomeWallStrip />

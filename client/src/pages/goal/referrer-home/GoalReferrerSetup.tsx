@@ -185,20 +185,20 @@ export default function GoalReferrerSetup() {
 
   if (!isSignedIn) {
     return (
-      <main data-skipwait-screen="referrer-setup-sign-in" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+      <div data-skipwait-screen="referrer-setup-sign-in" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
         <GoalIntro />
         <div className="mt-6 max-w-[760px]">
           <GoalNextStep reason="Sign in with your work email to set referral preferences for your company.">
             <div className="flex flex-wrap items-center gap-3"><GoalButton variant={passkeyLeads ? "outline" : "primary"} touch="large" asChild><Link href={referrerSignInHref("/referrer-setup")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-setup" /></div>
           </GoalNextStep>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (referrerAccess.status === "checking") {
     return (
-      <main data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+      <div data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
         <GoalIntro />
         <div className="mt-6 max-w-[760px]">
           <GoalNextStep reason="We are checking your verified work email and saved referral preferences.">
@@ -206,35 +206,35 @@ export default function GoalReferrerSetup() {
           </GoalNextStep>
           <GoalSkeletonRows density="company" count={3} className="mt-5 px-0" />
         </div>
-      </main>
+      </div>
     );
   }
 
   if (referrerAccess.status === "error") {
     return (
-      <main data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+      <div data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
         <GoalIntro />
         <div className="mt-6 max-w-[760px]">
           <GoalErrorState className="mt-3 px-0" title="We could not check your work-email verification." body={referrerAccess.error.message || "Check your connection and try again."} retry={{ label: referrerAccess.retrying ? "Trying again…" : "Try again", onClick: referrerAccess.retry }} />
         </div>
-      </main>
+      </div>
     );
   }
 
   if (referrerAccess.status === "code_required") {
     return (
-      <main data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+      <div data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
         <GoalIntro />
         <div className="mt-6 max-w-[760px]">
           <GoalWorkEmailStepUp access={referrerAccess.access} />
         </div>
-      </main>
+      </div>
     );
   }
 
   if (!verified) {
     return (
-      <main data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+      <div data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
         <GoalIntro />
         <div className="mt-6 max-w-[760px]">
           <GoalNextStep reason="Verify your work email before choosing referral preferences.">
@@ -242,12 +242,12 @@ export default function GoalReferrerSetup() {
           </GoalNextStep>
           <GoalEmptyState className="mt-3" title="Verify first." body="Setup opens after a one-time code confirms your work email." />
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
+    <div data-skipwait-screen="referrer-setup" data-goal-page="referrer-setup" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
       <GoalIntro companyName={companyName} />
       {!online ? <OfflineNotice /> : null}
       <div className="max-w-[760px]">
@@ -292,6 +292,6 @@ export default function GoalReferrerSetup() {
           </>
         )}
       </div>
-    </main>
+    </div>
   );
 }

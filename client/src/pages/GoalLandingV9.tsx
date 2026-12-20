@@ -14,16 +14,18 @@ import { HomeWallStrip } from "./goal/home/HomeWallStrip";
 import { LandingHeader, LandingHero } from "./goal/home/GlobalLandingHero";
 import { LandingFaq } from "./goal/home/LandingFaq";
 import { useKeepLandingPosition } from "./goal/home/useKeepLandingPosition";
+import { useLandingDocumentLang } from "@/lib/landingLocale";
 
 export default function GoalLandingV9() {
   // A visitor can scroll the prerendered snapshot while the bundle loads, or arrive at /#how-it-goes;
   // mounting must not snap them back to the top (same continuity as the search input below).
   useKeepLandingPosition();
+  useLandingDocumentLang();
   return (
     <div className="sw-landing min-h-screen bg-white font-g-sans text-g-ink">
       <GoalLanguageConsent />
       <LandingHeader />
-      <main id="landing-top">
+      <main id="main-content" tabIndex={-1} className="outline-none">
         <LandingHero />
         <GlobalLandingTrust />
         <HomeWallStrip />

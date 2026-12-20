@@ -57,4 +57,4 @@ No server, API shape, schema, migration, switch, environment key, dependency, pr
 
 ## Status
 
-- UX-persona-geography-fixes: todo — registered by CEO review (D-973), 2026-12-21.
+- UX-persona-geography-fixes: done — DeepSeek V4.1 Flash 1214 · be3f — 2026-12-21. Built: Pricing and Plans in `GoalMoreMenu`; Explore/Jobs/Pricing/Plans navigation on `/how-it-works`; `useLandingDocumentLang` + visible English/Español/Português footer switch; `main-content` skip targets on landing, mobile landing, sign-in and auth frame; referrer surfaces no longer nest `<main>` inside AppShell; `/referrer` sign-in dialog padding tightened for 390px. Focused suites 15 files / 164 tests and prerender/snapshot suites 3 files / 91 tests pass; `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass. Required CI and live 1280/390 readback remain.
