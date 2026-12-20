@@ -30818,7 +30818,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-alert-channels.md",
       "syncedTo": "D-869",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
