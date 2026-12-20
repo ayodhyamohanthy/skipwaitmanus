@@ -1,12 +1,12 @@
-# ANALYTICS-signup-complete-methods: the signup_complete journey event fires only for email-code and password sign-ins, missing email link, social, passkey and the device auto prompt (D-833)
+# ANALYTICS-signup-complete-methods: the signup_complete journey event fires only for email-code and password sign-ins, missing email link, social, passkey and the device auto prompt (D-835)
 
 | Field | Value |
 |---|---|
 | Task / tier | `ANALYTICS-signup-complete-methods` / Tier 2 |
 | Lane / branch | `analytics-signup-complete-methods` / `agent/queue/analytics-signup-complete-methods` |
-| Depends on | none (shares no owned file with an open row, checked 20 Dec 2026, D-833) |
+| Depends on | none (shares no owned file with an open row, checked 20 Dec 2026, D-835) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-715, D-054) |
-| Checked | main `c51c326aa` (web `6c6d5c739`, API `4834fab27`), D-833 |
+| Checked | main `c51c326aa` (web `6c6d5c739`, API `4834fab27`), D-835 |
 
 ## Why
 
@@ -167,4 +167,4 @@ gate are unchanged.
 
 ## Status
 
-- ANALYTICS-signup-complete-methods: todo — registered by CEO review (D-833), 2026-12-20.
+- ANALYTICS-signup-complete-methods: todo — registered by CEO review (D-835), 2026-12-20.
