@@ -499,6 +499,18 @@ describe("UniversalSearchResults", () => {
     expect(screen.getByRole("link", { name: "See all jobs for “Stripe”" }).getAttribute("href")).toBe("/jobs?q=Stripe");
   });
 
+  it("SEARCH-careers-page-url (D-819): a pasted careers page URL names the resolved company and links See all jobs by its name", () => {
+    renderResults(<UniversalSearchResults
+      state={ready({ query: "https://stripe.com/careers", kind: "company-website", suggestions: [company("stripe", "Stripe")],
+        jobs: Array.from({ length: 20 }, (_, index) => job({ id: index + 1, companySlug: "stripe", companyName: "Stripe", title: `Stripe Role ${index + 1}` })) })}
+      onOpenJobLink={vi.fn()}
+    />);
+    expect(listNames()).toEqual(["Jobs at Stripe"]);
+    const seeAll = screen.getByRole("link", { name: "See all jobs for “Stripe”" });
+    expect(seeAll.getAttribute("href")).toBe("/jobs?q=Stripe");
+    expect(seeAll.getAttribute("href")).not.toContain("stripe.com");
+  });
+
   it("D-768: a company-website answer labels other companies' mentions by the company name, not the URL", () => {
     renderResults(<UniversalSearchResults
       state={ready({ query: "stripe.com", kind: "company-website", suggestions: [company("stripe", "Stripe")],

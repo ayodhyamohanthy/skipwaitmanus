@@ -497,6 +497,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     const host = hostOf(url);
     const canonicalUrl = isValidTargetRoleUrl(url) ? canonicalJobApplyUrl(url) : null;
     let jobLink: SearchJobLink | null = null;
+    let previewFailed = false;
     let jobs: SearchJobHit[] = [];
     let updatedAt: string | undefined;
     let owner: AdminCompany | undefined;
@@ -576,6 +577,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
           }
         } catch {
           reportSearchFailure("job_link_preview");
+          previewFailed = true;
           jobLink = null;
         }
         owner = (jobLink?.companySlug ? snapshot.companies.find(company => company.slug === jobLink?.companySlug) : undefined)
@@ -585,12 +587,20 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       owner = host ? companyForHost(snapshot, host) : undefined;
     }
     owner ??= host && !forbidden ? companyForHost(snapshot, host) : undefined;
+    // SEARCH-careers-page-url (D-819): a pasted careers page URL on a directory company's own domain
+    // ("https://stripe.com/careers") resolves the company but no specific job; answer it like a company
+    // website (D-768): the company's own open jobs, total/nextOffset and location ranking.
+    const careersPageFallback = shape === "job-link" && !forbidden && !board?.isJobUrl
+      && jobs.length === 0 && !jobLink && !previewFailed
+      && Boolean(owner) && Boolean(host && directEmployerDomainFromTargetUrl(url));
+    if (careersPageFallback) jobLink = null;
+    const websiteShape = shape === "company-website" || careersPageFallback;
     // D-768: a pasted company website answers like a typed company name: its own open jobs first,
     // with the same page read, total/nextOffset and location ranking.
     let pageTotal: number | undefined;
     let pageLocalTotal: number | undefined;
     let pageUpdatedAt: string | undefined;
-    if (shape === "company-website" && owner && deps.catalogEnabled()) {
+    if (websiteShape && owner && deps.catalogEnabled()) {
       const validator = createCatalogRowValidator();
       const own = [owner.id];
       try {
@@ -641,11 +651,11 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     const skillWebsiteFallback = shape === "company-website" && !owner && !board && !forbidden
       && discovered.length === 0 && queryHasTechnicalSkill(query);
     if (!skillWebsiteFallback) {
-      const websiteJobs = shape === "company-website" && owner && deps.catalogEnabled();
+      const websiteJobs = websiteShape && owner && deps.catalogEnabled();
       const pagedJobs = websiteJobs ? jobs : offset !== undefined ? jobs.slice(offset, offset + SEARCH_JOB_LIMIT) : jobs;
       const total = pageTotal ?? jobs.length;
       return searchResponseSchema.parse({
-        kind: shape,
+        kind: websiteShape ? "company-website" : shape,
         query,
         companies: owner ? [companyHit(owner, snapshot.presentIds)] : [],
         discovered,
