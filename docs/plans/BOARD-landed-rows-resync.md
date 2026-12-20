@@ -59,3 +59,7 @@ and only the fallback path is exposed.
 
 No application runtime, schema, migration, switch, environment key, dependency, provider
 call, price, money, login, identity, privacy or legal-text change.
+
+## Status
+
+- BOARD-landed-rows-resync: in progress — DeepSeek V4.1 Flash 1214 · be81 — 2026-12-21 — branch agent/queue/board-landed-rows-resync. Four rows updated to `done` with `syncedTo` D-615, D-622, D-730 and D-767; `outOfSyncOf` returns null for all four; `queueJsonCanonical --check`, `taskRows --check` and `validateAssignments` return clean; PR opened.
