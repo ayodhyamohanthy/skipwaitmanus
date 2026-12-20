@@ -108,4 +108,4 @@ legal or ranking-order change.
 
 ## Status
 
-- DEPLOY-incident-close-all: todo — registered by CEO review (D-827), 2026-12-20.
+- DEPLOY-incident-close-all: in progress — new-provider-18/deepseekv4.1-flash-1214 · e913 — 2026-12-20 — branch agent/queue/deploy-incident-close-all.
