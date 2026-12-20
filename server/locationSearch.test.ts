@@ -522,6 +522,41 @@ describe("SEARCH-short-country-jobs-query (D-888): a leading two-letter country 
   });
 });
 
+describe("SEARCH-place-alias-group-split (D-897): a shared place alias group splits as its place", () => {
+  it.each([
+    ["engineer in bay area", "engineer", "bay area"],
+    ["jobs in bay area", "jobs", "bay area"],
+    ["engineer bay area", "engineer", "bay area"],
+    ["engineer in the bay area", "engineer", "bay area"],
+    ["jobs bay area", "jobs", "bay area"],
+  ] as const)("splitTrailingLocation(%j) reads %j in %j", async (phrase, query, location) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual({ query, location });
+  });
+
+  it("splitLeadingLocation reads bay area engineer as engineer in bay area", async () => {
+    expect(await splitLeadingLocation("bay area engineer", index)).toEqual({ query: "engineer", location: "bay area" });
+  });
+
+  it("confirms a shared alias group as a known place", async () => {
+    expect(await isKnownPlaceName("bay area", index)).toBe(true);
+    expect(await isKnownPlaceName("san francisco", index)).toBe(true);
+  });
+
+  it.each([
+    ["engineer in san francisco", { query: "engineer", location: "san francisco" }],
+    ["engineer in dublin, ie", { query: "engineer", location: "dublin ie" }],
+    ["engineer in london, united kingdom", { query: "engineer", location: "london united kingdom" }],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["social media in india", { query: "social media", location: "india" }],
+    ["remote in india", { query: "remote", location: "india" }],
+    ["qa engineer", null],
+    ["jobs uk", { query: "jobs", location: "uk" }],
+  ] as const)("keeps every existing split unchanged: %j", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+});
+
 describe("SEARCH-abbreviation-place-alias (D-876): two-letter job-title abbreviations are never a leading or trailing place", () => {
   it.each([
     "qa engineer",
