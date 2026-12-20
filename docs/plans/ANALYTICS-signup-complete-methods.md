@@ -167,4 +167,4 @@ gate are unchanged.
 
 ## Status
 
-- ANALYTICS-signup-complete-methods: todo — registered by CEO review (D-839), 2026-12-20.
+- ANALYTICS-signup-complete-methods: in progress — DeepSeek V4.1 Flash · 6bea — 2026-12-20 — branch agent/queue/analytics-signup-complete-methods.
