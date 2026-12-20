@@ -35,6 +35,16 @@ function isCountryAlias(places: GazetteerIndex, folded: string): boolean {
   return countryAliases(places).some(({ terms }) => terms.includes(folded));
 }
 
+/** D-833: exact gazetteer name or everyday country name, confirmed as a place the filters resolve. */
+export async function isKnownPlaceName(phrase: string, index?: GazetteerIndex): Promise<boolean> {
+  const trimmed = phrase.trim();
+  if (!trimmed) return false;
+  const places = index ?? await loadGazetteer();
+  const folded = foldLocation(trimmed);
+  if (!folded) return false;
+  return isCountryAlias(places, folded) || places.search(trimmed, { exact: true, limit: 1 }).length > 0;
+}
+
 /** D-793: the everyday country names also match the typeahead, ranked like the gazetteer's own terms: exact first, then prefix by population. */
 function countryAliasMatches(places: GazetteerIndex, query: string): readonly { match: GazetteerMatch; rank: number }[] {
   const folded = foldLocation(query);

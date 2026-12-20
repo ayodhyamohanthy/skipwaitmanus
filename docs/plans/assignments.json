@@ -30206,7 +30206,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ANALYTICS-mixpanel-release.md",
       "syncedTo": "D-823",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30621,6 +30621,198 @@
       "note": "D-840 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-494, D-724, D-794, D-360 (5)/D-363, D-174, D-153, D-437, D-434, D-515, D-085): server/companyDirectory.ts:37-40 isJoinedReferrer checks accountType, domain, workEmailVerifiedAt and suspension but not D-494 freshness; loader already reads workEmailBouncedAt (companyDirectorySource.ts:36-45); wrangler.jsonc:101 REVERIFY_ENFORCE true forwarded worker.ts:29; isOpenReferrer (referrerAvailability.ts:81-88) and flowBaseline coverage (:79, D-794) exclude stale/bounced, but computePresentCompanyIds (companyDirectory.ts:42-50), presenceForDomain (:163-168) and createCompanySeoPresence (companySeoDirectory.ts:62-72) answer present. Fixture on main c2265f61a REVERIFY_ENFORCE=true with a referrer verified 40 days ago and a bounced work email verified 2 days ago: stale present ids 1 vs open supply false; bounced present ids 1 vs open supply false; seo stale/bounced presence present. Fix: isJoinedReferrer(candidate, domain, nowMs=Date.now()) also requires isReferrerReverifyCurrent(workEmailVerifiedAt, nowMs, workEmailBouncedAt); thread nowMs through computePresentCompanyIds and presenceForDomain/get; pass clock in createCompanySeoPresence (optional now injection), keep unknown on failure, fresh paused/full present, suspended none; red-first tests in companyDirectory.test.ts and companySeoService.test.ts. No schema, migration, API shape, switch, env key, dependency, provider, price, money, login, identity, privacy, legal or ranking change."
     },
     {
+      "id": "DEPLOY-on-ci-completion",
+      "title": "Every Deploy API run since PR #3837 failed at the release gate with \"a workflow_run run never releases\", so live release light 4 stayed red and the live API stayed on 4834fab27: accept a workflow_run started by CI completing on main as a deploy trigger while keeping RELEASE_EVENTS as the CI-evidence set",
+      "row": "ROADMAP",
+      "packet": "docs/plans/DEPLOY-on-ci-completion.md",
+      "tier": 2,
+      "syncedTo": "D-841",
+      "lane": "deploy-on-ci-completion",
+      "branch": "agent/queue/deploy-on-ci-completion",
+      "status": "done",
+      "dependsOn": [],
+      "owns": [
+        "scripts/require-green-release.mjs",
+        "scripts/requireGreenRelease.test.ts",
+        "docs/plans/DEPLOY-on-ci-completion.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-841 CEO review (D-515 stand-in, red/blocked/re-sync rows focus; D-212, D-240, D-520, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main d3765b842, API 4834fab27, web 6c6d5c73) the picker printed Live release 6c6d5c73 has red lights 4: landings only are held (D-212). gh run list --workflow=deploy-api.yml: 50585085711 (d3765b842), 50584939396 (fb6c7d245), 50584449098 (fb6c7d245), 50584365021 (c51c326aa), 50583706843 (3611d1020) all workflow_run and failure; release-gate log: RELEASE GATE REFUSED (api): ... a workflow_run run never releases; only a push to main or a manual dispatch of main does. Cause: PR #3837 (58090839c, merged ca6f2c6ac) switched deploy-api.yml to workflow_run on CI completion while scripts/require-green-release.mjs:62 RELEASE_EVENTS = new Set([push, workflow_dispatch]) and :65 refused every other event. PR #3880 (fix/gate-accept-ci-completion, fix(deploy): let the release gate accept a run started by CI completing) was open, every check SUCCESS, mergeStateStatus CLEAN, auto-merge off; its diff adds DEPLOY_EVENTS = new Set([push, workflow_dispatch, workflow_run]) for contextProblem, leaves RELEASE_EVENTS as the CI-evidence set, and adds red-first tests in scripts/requireGreenRelease.test.ts. Auto-merge enabled 05:22:36Z; merged 0f7ba9205b9d27c67540b553f5dc4989f7f57ed1. Proof: Deploy API run 50586644914 (head 8da42012a, event workflow_run) passed resolve-target, release-gate, reviewer-reset-preflight, source-retirement, migrate-db and deploy and concluded success; GET https://skipwait.me/api/health then answered commitSha ff9a492fd97a36ec4b0aee16487358eb034492b2 (moved off 4834fab27). Board: no red rows; all 14 blocked rows at owner (owner-reserved); no open re-sync row. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/DEPLOY-on-ci-completion.md."
+    },
+    {
+      "id": "JOBS-placeholder-location-copy",
+      "title": "The company page and ask drawer show \"N/A\", \"na\" and \"LOCATION\" as a job's location for 30 Stripe jobs while /jobs shows \"Location not specified\"; share isPlaceholderLocation and use it in both rawLocation fallbacks",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-placeholder-location-copy.md",
+      "tier": 2,
+      "lane": "jobs-placeholder-location-copy",
+      "branch": "agent/queue/jobs-placeholder-location-copy",
+      "status": "todo",
+      "syncedTo": "D-842",
+      "dependsOn": [],
+      "owns": [
+        "shared/jobLocation.ts",
+        "shared/jobLocation.test.ts",
+        "server/jobPlaces.ts",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "client/src/pages/explore/jobAsk.test.tsx",
+        "docs/plans/JOBS-placeholder-location-copy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-842 CEO review (D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main 87ba4ed5e (API 4834fab27, web e2f7ca72c), GET /api/companies/stripe/jobs?limit=50&cursor=0 returns job 462728 Engineering Manager, Dashboard Agentic Experiences with rawLocation N/A and locations []; /explore/stripe at 1280 and 390 renders N/A for that job, US - National for Staff Program Manager, Security Business Enablement and US - Premium for Security GRC, Staff Program Manager; the ask drawer opened from that job's Ask for a referral shows N/A as the job's location; /jobs?q=Dashboard%20Agentic%20Experiences shows Location not specified for the same job; a scan of /api/companies/stripe/jobs finds 30 jobs with placeholder rawLocation and empty locations (N/A 21, na 3, LOCATION 6). Code: client/src/pages/explore/CompanyJobs.tsx:157 and client/src/pages/explore/AskDrawer.tsx:268 fall back to rawLocation without checking placeholders; server/jobPlaces.ts:51-56 holds PLACEHOLDERS and isPlaceholderLocation (server-only); server/jobSources/catalogSyncStore.ts:197 and server/jobSources/sync.ts:115 drop placeholder places from locations at sync; client/src/pages/jobs/JobsResultsList.tsx:24 and JobsResultsDetail.tsx:20 show Location not specified when locations is empty. No open row or PR covers it: FIRSTVISIT-location-facets (done) removed the LOCATION placeholder from the Location filter options; JOBS-1930-location-* rows cover the filter labels; SEARCH-full-description and the company-page rows cover other surfaces. Move the placeholder check to shared/jobLocation.ts as an exported isPlaceholderLocation(value: string): boolean with the same folded PLACEHOLDERS set (location, locations, tbd, tba, n a, na, none, null, undefined, unknown, not specified, unspecified, to be determined, to be announced); import and re-export it from server/jobPlaces.ts so existing server imports stay valid; use it in client/src/pages/explore/CompanyJobs.tsx:157 and client/src/pages/explore/AskDrawer.tsx:268 on the rawLocation fallback so a placeholder falls back to Location not stated (and the title attribute matches); keep real locations (Remote, Bengaluru, US - National, US - Premium, AMER) and every existing fixture unchanged. Red-first tests in shared/jobLocation.test.ts (isPlaceholderLocation true for N/A, na, LOCATION, TBD, not specified, unknown, empty and false for Remote, Bengaluru, US - National, US - Premium, AMER), client/src/pages/explore/companyJobs.test.tsx (a job with rawLocation N/A and locations [] renders Location not stated, not N/A; US - National and locations [Remote] controls; existing fixtures unchanged) and client/src/pages/explore/jobAsk.test.tsx (the ask drawer for a job with rawLocation N/A and locations [] shows Location not stated; existing fixtures unchanged). No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-jobs-at-company-place-alias.md",
+      "syncedTo": "D-843",
+      "status": "done",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-jobs-at-company-place-alias",
+      "title": "\"Jobs at <company>\" and \"careers at <company>\" answer 0 jobs when the company name is also a place alias (Google, SoFi, Act, Phoenix, Snyk, Vanta, Zeta): read the listed company, not the place, on /jobs and the one search box",
+      "lane": "search-jobs-at-company-place-alias",
+      "branch": "agent/queue/search-jobs-at-company-place-alias",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/companySearch.ts",
+        "server/companySearch.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "docs/plans/SEARCH-jobs-at-company-place-alias.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-843 CEO review (D-765, D-771, D-783, D-795, D-770, D-815, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 4834fab27, web 6c6d5c739): GET /api/jobs/results?q=jobs%20at%20sofi&offset=0 answers total 0 splitQuery jobs at splitLocation sofi while ?q=sofi%20jobs answers 67; ?q=careers%20at%20sofi 0 vs ?q=sofi%20careers 67; ?q=jobs%20at%20act 0 vs ?q=act%20jobs 559; ?q=jobs%20at%20snyk 0 vs 37; ?q=jobs%20at%20vanta 0 vs 37; ?q=jobs%20at%20zeta 0 vs 32; ?q=jobs%20at%20harper 0 vs 41; ?q=jobs%20at%20prosper 0 vs 18; ?q=jobs%20at%20duffel 0 vs 12; ?q=jobs%20at%20junction 0 vs 12; ?q=jobs%20at%20wave 0 vs 11; ?q=jobs%20at%20arketa 0 vs 8; ?q=jobs%20at%20jiga 0 vs 7; ?q=jobs%20at%20sim 0 vs 128; ?q=jobs%20at%20phoenix 0 vs 30; ?q=jobs%20at%20vapi 0 vs 4; ?q=jobs%20at%20lob 0 vs 4; ?q=jobs%20at%20fam 0 vs 16; ?q=jobs%20at%20google 0 vs 4; GET /api/search?q=jobs%20at%20sofi&locationDetails=1&typos=1&offset=0 answers kind job-title total 0 locationResult {location: sofi, state: none, query: jobs at} while ?q=sofi%20jobs answers kind company-name total 95 companies [sofi]; ?q=jobs%20at%20vanta 0 vs ?q=vanta%20jobs kind company-name 37; ?q=jobs%20at%20zeta 0 vs ?q=zeta%20jobs kind company-name 32; ?q=jobs%20at%20google 0 with locationResult {location: google, state: none, query: jobs at}; /jobs?q=jobs%20at%20sofi renders 0 jobs match this search while /jobs?q=sofi%20jobs shows 67. Cause: server/data/gazetteer.json holds exact aliases for these company names (Google -> Topeka, SoFi -> Sofia, Act -> Waco, Phoenix, Wave, Vanta, Snyk, Zeta, Harper, Prosper, Duffel, Junction, Lob, Sim, Vapi, Jiga, Arketa, Fam), splitTrailingLocation (server/locationSearch.ts:216) reads the trailing company name as a place and returns {query: jobs at, location: sofi}, server/search.ts:754-776 applies that split before the D-765 company strip (:888-925) which then reads the post-split searchText jobs at and finds no company, and server/jobExplorerStore.ts:719-755 applies placeCandidate before resolveCompanySearchWordQuery (:437-461, called at :530), so the company strip also sees only jobs at. Fix per packet docs/plans/SEARCH-jobs-at-company-place-alias.md: when a trailing-place split is found and the split query names no company, try stripCompanySearchWord on the original query and answer as the listed company when the stripped words name one; keep jobs in phoenix (the in form) as the Phoenix place, phoenix jobs as today, jobs at stripe and stripe careers unchanged. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Proof: PR #3911 (head ceb606a3b) makes stripCompanySearchWord accept every COMPANY_SEARCH_WORDS word before at and makes server/search.ts and server/jobExplorerStore.ts try the company-search-word reading before the trailing-place split when the stripped words name a listed company; red-first tests in companySearch.test.ts, search.test.ts, jobExplorerStore.test.ts and jobExplorerRoutes.test.ts; focused 5 files / 905 tests pass; pnpm check, token audit, migration lint, deploy triggers and pnpm build pass; full vitest 26,795 passed with only known flakes; live readback pending the merge and deploys."
+    },
+    {
+      "id": "SEARCH-company-role-typos",
+      "title": "A misspelled company name plus role words (\"stirpe engineer\", \"googel engineer\", \"amazn manager\") answers 0 jobs on /jobs and /explore while the correctly spelled query answers 157, 1 and 4",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-company-role-typos.md",
+      "tier": 2,
+      "lane": "search-company-role-typos",
+      "branch": "agent/queue/search-company-role-typos",
+      "status": "todo",
+      "syncedTo": "D-835",
+      "dependsOn": [],
+      "owns": [
+        "server/companySearch.ts",
+        "server/companySearch.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/SEARCH-company-role-typos.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-835 CEO review (D-498, D-503, D-773, D-786, D-790, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main ff9a492fd, API 4834fab27, web 6c6d5c739): GET /api/jobs/results?q=stirpe%20engineer&offset=0 answers total 0 with no correctedQuery, ?q=stripe%20engineer&offset=0 157 (first Staff Software Engineer, Transactional Databases), ?q=stirpe%20software%20engineer 0 vs ?q=stripe%20software%20engineer 50, ?q=googel%20engineer 0 vs ?q=google%20engineer 1, ?q=googel%20manager 0 vs ?q=google%20manager 1, ?q=amazn%20manager 0 vs ?q=amazon%20manager 4, ?q=microsft%20manager 0 vs ?q=microsoft%20manager 2; GET /api/search?q=stirpe%20engineer&offset=0&typos=1 answers kind job-title, total 0, didYouMean [] while ?q=stripe%20engineer&offset=0&typos=1 answers 157; /jobs?q=stirpe%20engineer renders 0 jobs match this search. and No jobs match this search.; /explore?q=stirpe%20engineer renders No matching companies yet. Code: server/jobExplorerStore.ts:477-500 correctedCompanyName is called only when queryHasJobTitleWords(query.q) is false (:799-800); server/search.ts:1014-1017 searchCompaniesForgiving runs only when !queryHasJobTitleWords(searchText); server/companySearch.ts:103-140 searchCompaniesForgiving matches the whole query, not the company words of a mixed query; server/jobExplorerStore.ts:116-141 companyNameSearchSql and mixedTitleTermsSql already read a mixed query's company words; shared/jobTitleTerms.ts:558-561 queryHasJobTitleWords. Fix: in server/companySearch.ts add a helper that reads a mixed query's company words (the non-title words, with the D-790 connector at stripped) and, when the literal search finds no jobs and the query names no listed company, tries searchCompaniesForgiving on the company words; when it returns a clear correctedQuery naming a listed company, search the corrected company name plus the role words (stirpe engineer -> Stripe engineer -> 157; stirpe software engineer -> 50; googel engineer -> 1; amazn manager -> 4; microsft manager -> 2) and return the additive correctedQuery on /api/jobs/results and /api/search; /jobs and /explore show the existing Showing results for <corrected>. Search instead for <typed> line and the Search instead link re-asks with exact=1; a query that already matches jobs or names a listed company, a query with no clear correction, a query with no role words (the D-773/D-498 bare-company path stays), and every existing fixture stay unchanged. Red-first tests in shared/jobsResults.test.ts, server/companySearch.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; keep every existing fixture unchanged. Shares server/companySearch.ts, server/jobExplorerStore.ts, server/search.ts, shared/jobsResults.ts and the /jobs//explore pages with the open JOBS-company-typo-query, SEARCH-* and COPY-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-company-role-typos.md."
+    },
+    {
+      "id": "REFER-worldwide-verify-return",
+      "title": "The worldwide company page and the route-code loading fallback still return a newly verified referrer to the public company page: send both employee links to referrer setup",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-worldwide-verify-return.md",
+      "tier": 2,
+      "syncedTo": "D-844",
+      "lane": "refer-worldwide-verify-return",
+      "branch": "agent/queue/refer-worldwide-verify-return",
+      "status": "done",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/ExploreDiscoveredCompany.tsx",
+        "client/src/pages/explore/CompanySeoLoading.tsx",
+        "client/src/pages/companySeoWorld.test.tsx",
+        "client/src/pages/explore/companySeoLoading.test.tsx",
+        "docs/plans/REFER-worldwide-verify-return.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-844 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-702, D-030, D-057, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 3611d1020, API 4834fab27, web 6c6d5c739): D-702 fixed only the listed company door (ExploreCompany.tsx:249 now calls referrerSignInHref()); the worldwide door https://skipwait.me/companies/intel.com still serves the SSR invitation with returnTo=%2Freferrer-setup (shared/companySeoHtml.ts:45-46, pinned by shared/companySeoHtml.test.ts:90), and after hydration its employee link Verify your work email to give referrals points to /sign-in?intent=referrer&returnTo=%2Fcompanies%2Fintel.com (client/src/pages/ExploreDiscoveredCompany.tsx:97, no referrer-aware state), while the same hydrated read of /explore/openai gives returnTo=%2Freferrer-setup; client/src/pages/explore/CompanySeoLoading.tsx:77 (Suspense fallback for every route, client/src/App.tsx:187, both company doors) passes referrerSignInHref(company.canonicalPath) (/explore/<slug> or /companies/<domain>); GoalSignIn.tsx:128,143,173 assigns that safe returnTo after the work-email code while the default is /referrer-setup, so the verified employee lands back on the public seeker page with no queue or setup next step; client/src/pages/companySeoWorld.test.tsx:92 pins the wrong href referrerSignInHref(\"/companies/acme.com\"). Fix: in ExploreDiscoveredCompany.tsx:97 call referrerSignInHref() (default /referrer-setup); in CompanySeoLoading.tsx:77 call referrerSignInHref() instead of referrerSignInHref(company.canonicalPath); red-first companySeoWorld.test.tsx update to referrerSignInHref() and new companySeoLoading.test.tsx for a directory canonical path /explore/example-works and worldwide path /companies/acme.com both asserting /sign-in?intent=referrer&returnTo=%2Freferrer-setup; keep the SSR invitation, work-email-only rule (D-030) and every other link unchanged. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change; lazy-route loading geometry untouched. Packet docs/plans/REFER-worldwide-verify-return.md."
+    },
+    {
+      "id": "AGENT-ACT-resume-upload",
+      "title": "An agent acting for a seeker cannot upload a resume: the document upload routes are session-only and the agent API has no resume upload route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-resume-upload.md",
+      "tier": 2,
+      "syncedTo": "D-846",
+      "lane": "agent-act-resume-upload",
+      "branch": "agent/queue/agent-act-resume-upload",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentResumes.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-resume-upload.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-846 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API aa70aba2f, web aa70aba2f): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/me answers 401 This agent key is not valid; POST /api/documents and POST /api/documents/raw answer 401 Sign in to upload documents securely; GET /api/seeker/agents/resumes answers 401 Sign in to continue; GET and POST /api/agent/v1/resumes answer 404 Not found. On main 3bfda4ede: server/privateReferralRoutes.ts:377-378 are the five allowed resume types and the 10 MB raw limit; :409-417 persistPrivateDocument runs preparePrivateDocument -> storagePut -> createReferralAttachment and answers { id, fileName, mimeType, fileSize, url }; :681 POST /api/documents (JSON { fileName, mimeType, dataUrl }, 14 MB JSON body), :690 POST /api/documents/raw, :700 POST /api/documents/opaque, :709/:722/:763 the chunk-encrypted upload, all session-only; server/documentValidation.ts:26-48 validatePrivateDocument checks extension, MIME, signature and MAX_PRIVATE_DOCUMENT_BYTES (server/documentChecks/policy.ts:1, 10 MB), :50-73 preparePrivateDocument runs the active-content checks and image re-encode; server/seekerAgentRoutes.ts:187 has the listResumes dep, :2314-2321 the session-only GET /api/seeker/agents/resumes, and the 42 /api/agent/v1/* routes have no resume upload route; server/agentSendApproval.ts:194-203 uses the chosen or most recent unattached resume and refuses with Add a resume before you approve this send when there is none; server/db.ts:1010-1013 listMyUnattachedResumes(userId) returns the owner's unattached resumes newest first; client/src/lib/resumeUpload.ts:44-60 uploadResume and client/src/pages/explore/useAskComposer.tsx:739,760,775, client/src/pages/goal/skippy/GoalSkippy.tsx:226, client/src/pages/goal/onboarding/GoalOnboarding.tsx:115 and client/src/pages/ReferralRequest.tsx:211-221 are the person's upload call sites; shared/seekerAgents.ts:28 has the three scopes lookup/draft/send and :383 AGENT_ERROR; server/mcpServer.ts:35-59 exposes list_my_resumes with no upload tool; client/public/llms.txt:51,67 lists the grant REST surface with no resume path. Add GET /api/agent/v1/resumes (any live grant, own resumes { id, fileName, createdAt }, same fields as the person's route) and POST /api/agent/v1/resumes (existing send scope, strict { fileName, mimeType, dataUrl } body, five allowed types, 10 MB decoded cap, same preparePrivateDocument + storagePut + createReferralAttachment pipeline, 201 { resume: { id, fileName, mimeType, fileSize } }, 400/413 with the person's plain messages, 403 AGENT_ERROR.resumeScope without send) behind the existing switch, agentGuard and a 30/min route limiter; add AGENT_ERROR.resumeScope and strict shared schemas; wire uploadResume in server/seekerAgentDeps.ts to the same document pipeline; list the routes and truthful rules in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; audit each call with only the MIME type and byte size; red-first server/seekerAgentResumes.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change. Packet docs/plans/AGENT-ACT-resume-upload.md."
+    },
+    {
+      "id": "SEARCH-jobs-word-place-query",
+      "title": "Role + place + \"jobs\" queries fail on /jobs: \"software engineer remote jobs\" answers 11 (not 475), \"engineer in india jobs\" 11 (not 545), \"software engineer london jobs\" 16 (not 159), \"data analyst remote jobs\" 0 (not 10) and \"jobs remote software engineer\" 11 (not 475) because the job-search word is stripped after the place/remote split and the kept words are not re-split",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-jobs-word-place-query.md",
+      "tier": 2,
+      "lane": "search-jobs-word-place-query",
+      "branch": "agent/queue/search-jobs-word-place-query",
+      "status": "todo",
+      "syncedTo": "D-845",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/SEARCH-jobs-word-place-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-845 CEO review (seeker journey, search; D-783, D-770, D-772, D-777, D-795, D-796, D-811, D-813, D-815, D-830, D-837, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API ff9a492fd, web d5dde8712): GET /api/jobs/results?q=software%20engineer%20remote%20jobs answers total 11 with splitQuery software engineer remote and no splitLocation while ?q=software%20engineer%20remote answers 475 (splitQuery software engineer, splitLocation remote) and ?q=software%20engineer%20jobs%20remote 475; ?q=engineer%20in%20india%20jobs 11 (splitQuery engineer in india) vs ?q=engineer%20in%20india 545 and ?q=engineer%20jobs%20in%20india 545; ?q=software%20engineer%20london%20jobs 16 vs 159; ?q=data%20analyst%20remote%20jobs 0 vs 10; ?q=nurse%20remote%20jobs 66 vs 63; ?q=engineer%20remote%20jobs 81 vs 1413; ?q=jobs%20remote%20software%20engineer 11 (splitQuery remote software engineer) vs 475; ?q=jobs%20remote%20data%20analyst 0 vs 10; GET /api/search?q=jobs%20remote%20software%20engineer answers kind job-title, 11, splitQuery remote software engineer, no locationResult while ?q=remote%20software%20engineer answers 475 with locationResult remote/software engineer (the one search box already answers the trailing-place forms: ?q=software%20engineer%20remote%20jobs answers locationResult remote/software engineer and splitQuery software engineer; ?q=engineer%20in%20india%20jobs locationResult india/engineer; ?q=software%20engineer%20london%20jobs locationResult london/software engineer). Code on main 96f0d2bc4: server/jobExplorerStore.ts:674 (splitLeadingRemoteQuery(parsed)), :741-746 (placeCandidate = await splitTrailingLocation(query.q) then splitLeadingLocation), :777-805 (D-783 stripJobSearchWord block sets q stripped.query and splitQuery stripped.query with no re-split); server/search.ts:950-990 (D-783 block re-tries splitTrailingLocation(keptQuery) but not splitLeadingRemote); server/locationSearch.ts JOB_SEARCH_WORDS guard refuses a trailing jobs. Fix: in server/jobExplorerStore.ts, in the D-783 strip block, when no place was chosen and no placeCandidate/leadingPlace applied, re-try splitTrailingLocation(kept) and apply the place and kept query (q keptPlace.query, location place, splitQuery keptPlace.query, splitLocation place), and when the kept words start with a remote phrase re-run splitLeadingRemoteQuery on the kept words with the same explicit workMode/location guards (D-514: locDefault=1 does not count), so software engineer remote jobs answers 475 with splitQuery software engineer and splitLocation remote, engineer in india jobs 545 with splitLocation india, software engineer london jobs 159, data analyst remote jobs 10, nurse remote jobs 63, engineer remote jobs 1413, jobs remote software engineer 475 with splitWorkMode remote and splitQuery software engineer, jobs remote data analyst 10; in server/search.ts, in the D-783 block, also re-read the leading remote phrase on keptQuery when no location was chosen (searchText leading.query, effectiveLocation leading.location, inline {query, location}), so jobs remote software engineer answers 475 with locationResult remote/software engineer; keep every existing control unchanged (software engineer remote 475, software engineer jobs remote 475, engineer jobs in india 545, bengaluru software engineer jobs 123, remote software engineer 475, remote jobs 4709, remote work jobs 4709, engineer jobs 11878, jobs alone, a company's own name, explicit workMode/location and exact=1). Red-first tests in server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-jobs-word-place-query.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-circles.md",
+      "syncedTo": "D-847",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-circles",
+      "title": "An agent acting for a seeker cannot list their Trusted Referral Circles or create, join, leave and rotate the invite link of one: the circle routes are session-only and the agent API has no circles route (D-443)",
+      "lane": "agent-act-circles",
+      "branch": "agent/queue/agent-act-circles",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentCircles.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-circles.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-847 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API 4834fab27, main d5dde8712): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; GET /api/circles, POST /api/circles, POST /api/circles/join, POST /api/circles/1/invite/revoke and POST /api/circles/1/leave answer 401 Sign in to use circles. with code sign_in_required; GET/POST /api/agent/v1/circles answer 404 Not found. On main d5dde8712: shared/referralCircles.ts:6 REFERRAL_CIRCLES_ENABLED = true; strict shared contracts :42,85,92,98,105,114,121,126,133,179; server/referralCirclesRoutes.ts:154,175,199,223,248 are the session-only routes behind isTrustedAuthPost and signedInUserId (:126-142), a 60/min limiter and the feature gate (:85-98), wired at server/_core/index.ts:283,406; server/referralCirclesStore.ts:403,410,482,548,589,621; live UI client/src/pages/goal/circles/GoalCircles.tsx (paths :35-37); server/seekerAgentRoutes.ts (42 agent routes) has no circles route; server/seekerAgentDeps.ts:219,360 has no circles dep; shared/seekerAgents.ts:28,363; client/public/llms.txt:67 lists the grant REST surface with no circles path; server/mcpServer.ts:35-59 has no circles tool. Task: add GET /api/agent/v1/circles (any live grant, own aggregate-only summaries, no member identity or invite path), POST /api/agent/v1/circles, POST /api/agent/v1/circles/join, POST /api/agent/v1/circles/:circleId/invite/revoke and POST /api/agent/v1/circles/:circleId/leave (existing send scope, strict shared schemas, UUID idempotency keys, exact path/body id match, 201/200 replay, owner-only 403, owner-cannot-leave 409, circle_full 409, same 500-member cap and k=3 exclusion) behind the agent switch, circles feature switch, agentGuard and a 60/min limiter on the same referralCirclesStore with grant.userId; AGENT_ERROR.circlesScope; circles dep in seekerAgentDeps; invitePath returns only to the grant owner and never to audit events, logs or errors; llms.txt and scripts/llmsTxt.test.ts; red-first server/seekerAgentCircles.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
       "id": "ANALYTICS-clarity-release",
       "title": "Release the consent-gated Microsoft Clarity session replay: the Pages build env reads VITE_CLARITY_PROJECT_ID from a repository secret that was never added, so the banner shows the essential-only notice and Clarity never loads — add the config pin, the QA record and the owner step that adds the secret and proves the consent-gated replay loads (D-490 A5, D-481)",
       "row": "ROADMAP",
@@ -30629,7 +30821,7 @@
       "lane": "analytics-clarity-release",
       "branch": "agent/queue/analytics-clarity-release",
       "status": "todo",
-      "syncedTo": "D-842",
+      "syncedTo": "D-851",
       "dependsOn": [],
       "owns": [
         ".github/workflows/deploy-pages.yml",
@@ -30639,7 +30831,7 @@
         "docs/plans/FINAL-open-all.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-842 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-490, D-481, D-715, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 1dd6811f5): GET https://skipwait.me/ serves bundle assets/index-EscqVnfy.js carrying the Clarity SDK loader (clarity.ms/tag/) but no project id; the cookie notice is the essential-only line \"Essential cookies only: they keep you signed in and the site working.\" with no \"Accept all\"; gh secret list has no VITE_CLARITY_PROJECT_ID. AUDIT-analytics-consent (D-490 A5, done, PR #2632, d1342e53e) wired the CSP hosts (functions/_middleware.ts:209,226-227), the consent-gated Clarity.consentV2 path (CookieConsent.tsx:50-61) and the Pages build env line VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }} (deploy-pages.yml:93), but clarityProjectId() (client/src/lib/clarityConfig.ts:10-21) returns null without the id, initClarity() (client/src/lib/clarity.ts:73-88) returns false before Clarity.init, and CookieConsent.tsx:186 renders the essential-only notice. No row or PR covers it. Fix: keep the Pages env line with a comment naming D-490 A5/D-481/D-842 and the rollback; add a focused server/configContract.test.ts pin (.env.example blank, Pages env carries the secret reference, wrangler.jsonc/wrangler.toml and workerPassthroughKeys() never carry it); record the release evidence in docs/qa/clarity-release.md (agent-verifiable empty-variable build and local test-id build; owner step D-434 (3) to add the repository secret VITE_CLARITY_PROJECT_ID from clarity.microsoft.com -> Settings -> Overview; live proof after the secret: the banner returns to the two-choice form, \"Accept all\" loads Clarity with 2xx and no CSP report, \"Essential only\" denies analytics storage, sensitive paths excluded); add section 5.6 to docs/plans/FINAL-open-all.md. No project-id literal, secret value, Worker/container pass-through, schema, migration, switch constant, API, dependency, price, money-rule, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/ANALYTICS-clarity-release.md."
+      "note": "D-851 CEO review (D-515 stand-in, D-481 focus: a switched-off feature with no finishing row; D-490, D-481, D-715, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 1dd6811f5): GET https://skipwait.me/ serves bundle assets/index-EscqVnfy.js carrying the Clarity SDK loader (clarity.ms/tag/) but no project id; the cookie notice is the essential-only line \"Essential cookies only: they keep you signed in and the site working.\" with no \"Accept all\"; gh secret list has no VITE_CLARITY_PROJECT_ID. AUDIT-analytics-consent (D-490 A5, done, PR #2632, d1342e53e) wired the CSP hosts (functions/_middleware.ts:209,226-227), the consent-gated Clarity.consentV2 path (CookieConsent.tsx:50-61) and the Pages build env line VITE_CLARITY_PROJECT_ID: ${{ secrets.VITE_CLARITY_PROJECT_ID }} (deploy-pages.yml:93), but clarityProjectId() (client/src/lib/clarityConfig.ts:10-21) returns null without the id, initClarity() (client/src/lib/clarity.ts:73-88) returns false before Clarity.init, and CookieConsent.tsx:186 renders the essential-only notice. No row or PR covers it. Fix: keep the Pages env line with a comment naming D-490 A5/D-481/D-851 and the rollback; add a focused server/configContract.test.ts pin (.env.example blank, Pages env carries the secret reference, wrangler.jsonc/wrangler.toml and workerPassthroughKeys() never carry it); record the release evidence in docs/qa/clarity-release.md (agent-verifiable empty-variable build and local test-id build; owner step D-434 (3) to add the repository secret VITE_CLARITY_PROJECT_ID from clarity.microsoft.com -> Settings -> Overview; live proof after the secret: the banner returns to the two-choice form, \"Accept all\" loads Clarity with 2xx and no CSP report, \"Essential only\" denies analytics storage, sensitive paths excluded); add section 5.6 to docs/plans/FINAL-open-all.md. No project-id literal, secret value, Worker/container pass-through, schema, migration, switch constant, API, dependency, price, money-rule, login, identity, privacy-text, legal-text or ranking-order change. Packet docs/plans/ANALYTICS-clarity-release.md."
     }
   ]
 }

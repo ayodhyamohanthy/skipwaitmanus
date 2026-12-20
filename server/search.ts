@@ -17,8 +17,8 @@ import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, leadingPlaceCandidate, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
-import { splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
+import { isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { canonicalJobApplyUrl, isForbiddenJobLinkHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
@@ -775,26 +775,65 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   let inline = whole.length === 0 && split ? split : null;
   let searchText = inline ? inline.query : query;
   let effectiveLocation = inline ? typedPlace(query, inline.location) : location;
+  // D-843: "jobs at sofi", "careers at snyk" — a company name that is also a place alias is the company,
+  // not a place, when the query is a company-search word plus "at" plus a listed company. "jobs in
+  // phoenix" keeps the place reading.
+  if (split && matched.length === 0 && !queryHasJobTitleWords(query)) {
+    const stripped = stripCompanySearchWord(query);
+    if (stripped) {
+      const strippedMatched = matchedFor(stripped.query);
+      const wordInName = strippedMatched.some(company => {
+        const nameWords = normalizeCompanyName(company.name).split(" ");
+        return stripped.words.some(word => nameWords.includes(word));
+      });
+      if (strippedMatched.length > 0 && !wordInName) {
+        matched = strippedMatched;
+        searchText = stripped.query;
+        inline = null;
+        effectiveLocation = location;
+        split = null;
+      }
+    }
+  }
   // D-813: "remote in india", "remote jobs in india", "remote engineer in india" — a leading "remote"
   // (optionally with a job-search word) plus "in <place>" or a trailing place is the Remote work mode in
-  // that place. An explicit location the seeker chose still wins (D-463); the connection default (D-514)
-  // does not.
+  // that place. D-833: "bengaluru remote jobs", "new york remote openings" — the place-first order is
+  // the same Remote work mode in that place. An explicit location the seeker chose still wins (D-463);
+  // the connection default (D-514) does not.
   let remotePlaceLocation: string | undefined;
   let splitWorkMode: "remote" | undefined;
   let splitLocation: string | undefined;
   let splitQuery: string | undefined;
-  if (whole.length === 0 && split && (!location || locationDefault) && !exact) {
-    const remotePlace = remoteInPlaceQuery(split.query);
-    if (remotePlace) {
-      remotePlaceLocation = typedPlace(query, split.location);
+  if (whole.length === 0 && (!location || locationDefault) && !exact) {
+    let place: string | undefined;
+    let words = "";
+    if (split) {
+      const remotePlace = remoteInPlaceQuery(split.query);
+      if (remotePlace) {
+        place = typedPlace(query, split.location);
+        words = remotePlace.query;
+      }
+    } else {
+      const candidate = placeFirstRemoteQuery(query);
+      if (candidate) {
+        let known = false;
+        try { known = await isKnownPlaceName(candidate.place); } catch { known = false; }
+        if (known) {
+          place = candidate.place;
+          words = candidate.query;
+        }
+      }
+    }
+    if (place !== undefined) {
+      remotePlaceLocation = place;
       splitWorkMode = "remote";
-      splitLocation = remotePlaceLocation;
+      splitLocation = place;
       matched = [];
-      searchText = remotePlace.query;
+      searchText = words;
       // D-811/D-813: role words beside the phrase are the title search and the split words the client keeps.
-      splitQuery = remotePlace.query || undefined;
-      effectiveLocation = remotePlaceLocation;
-      inline = remotePlace.query ? { query: remotePlace.query, location: remotePlaceLocation } : null;
+      splitQuery = words || undefined;
+      effectiveLocation = place;
+      inline = words ? { query: words, location: place } : null;
     }
   }
   // D-777: "remote jobs", "remote roles", "remote work" — the Remote work mode with no title words; an
