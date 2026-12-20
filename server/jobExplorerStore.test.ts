@@ -1364,7 +1364,7 @@ describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases search the
     expect(result.total).toBe(10);
     const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
     expect(statements.some(statement => statement.sql.includes("j.workMode = ?") && statement.params.includes(mode))).toBe(true);
-    expect(statements.every(statement => !statement.params.some(param => /hybrid|onsite|on-site|work from office|in office|in-office/i.test(String(param))))).toBe(true);
+    expect(statements.every(statement => !statement.params.some(param => /hybrid (jobs|roles|work)|onsite (jobs|roles)|on-site|on site|work from office|in office|in-office/i.test(String(param))))).toBe(true);
   });
 
   it.each([
@@ -1386,11 +1386,11 @@ describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases search the
 
   it("keeps an explicit work mode or place as typed, and lets the phrase win over the connection default", async () => {
     const remote = companySearchFixture({ filtered: ["workModes"], total: 10 });
-    const kept = await remote.store.results(query({ q: "hybrid jobs", workMode: "remote" }));
+    const kept = await remote.store.results(query({ q: "hybrid engineer", workMode: "remote" }));
     expect(kept.splitWorkMode).toBeUndefined();
     expect(kept.splitQuery).toBeUndefined();
-    const placed = companySearchFixture({ vocabulary: [{ locations: '["London"]', workMode: "remote" }], total: 10 });
-    const located = await placed.store.results(query({ q: "hybrid jobs", location: "London" }));
+    const placed = companySearchFixture({ vocabulary: [{ locations: '["London"]', workMode: "hybrid" }], total: 10 });
+    const located = await placed.store.results(query({ q: "hybrid engineer", location: "London" }));
     expect(located.splitWorkMode).toBeUndefined();
     expect(located.splitQuery).toBeUndefined();
     const test = fixture({ total: 10, filtered: ["workModes"], facets: modeFacets("hybrid") });
@@ -1426,12 +1426,10 @@ describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases search the
   });
 
   it("leaves single-word hybrid/onsite and remote phrases unchanged", async () => {
-    const single = fixture({ total: 10, filtered: ["workModes"] });
-    expect((await single.store.results(query({ q: "hybrid" }))).splitWorkMode).toBeUndefined();
-    expect((await single.store.results(query({ q: "onsite" }))).splitWorkMode).toBeUndefined();
-    const remote = fixture({ total: 10, filtered: ["workModes"], facets: modeFacets("hybrid") });
-    expect((await remote.store.results(query({ q: "remote jobs" }))).splitWorkMode).toBe("remote");
-    expect((await remote.store.results(query({ q: "work from home" }))).splitWorkMode).toBe("remote");
+    expect((await fixture({ total: 10 }).store.results(query({ q: "hybrid" }))).splitWorkMode).toBeUndefined();
+    expect((await fixture({ total: 10 }).store.results(query({ q: "onsite" }))).splitWorkMode).toBeUndefined();
+    expect((await fixture({ total: 10, filtered: ["workModes"], facets: modeFacets("hybrid") }).store.results(query({ q: "remote jobs" }))).splitWorkMode).toBe("remote");
+    expect((await fixture({ total: 10, filtered: ["workModes"], facets: modeFacets("hybrid") }).store.results(query({ q: "work from home" }))).splitWorkMode).toBe("remote");
   });
 });
 

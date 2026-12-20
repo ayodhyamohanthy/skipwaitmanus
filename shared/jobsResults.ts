@@ -202,6 +202,13 @@ function readWorkModePhrase(query: string): { mode: "hybrid" | "onsite"; remaini
   return null;
 }
 
+/** D-811: the hybrid/onsite work mode and the remaining words of a query holding the phrase, or null. */
+export function splitWorkModePhrase(query: string): { mode: "hybrid" | "onsite"; query: string } | null {
+  const workMode = readWorkModePhrase(query);
+  if (!workMode) return null;
+  return { mode: workMode.mode, query: workMode.remaining.join(" ") };
+}
+
 /**
  * D-811: the work mode of a bare hybrid or onsite phrase ("hybrid jobs", "onsite roles",
  * "work from office", "in office jobs"), or null for any other query. Used by the store's D-798 place
