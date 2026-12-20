@@ -499,37 +499,23 @@ describe("deploy workflow notices", () => {
     );
   });
 
-  it("deploy-api.yml keeps the D-238 shape: id: deploy, both verify steps runtime-only, marker on the shipped commit", () => {
+  it("deploy-api.yml keeps the D-238 shape: id: deploy, both verify steps runtime-only, marker unchanged", () => {
     const text = workflowText("deploy-api.yml");
     expect(text).toMatch(/- name: Deploy container image \+ worker\n\s+id: deploy\n\s+if: steps\.changes\.outputs\.classification == 'runtime'\n/);
     for (const step of ["Verify administrator sign-in gate", "Verify active Cloudflare container release"]) {
       expect(text).toMatch(new RegExp(`- name: ${step}\\n(?:\\s+#[^\\n]*\\n)*\\s+if: steps\\.changes\\.outputs\\.classification == 'runtime'\\n`));
     }
     expect(text).not.toMatch(/steps\.deploy\.outcome/);
-    // DEPLOY-newest-tested: the run ships the newest commit whose own CI is green, which is not always the
-    // commit it was queued for. The marker must therefore name the commit the run actually shipped, never
-    // `github.sha` — a tag pointing at a commit that was not deployed is what `classify-api-changes.sh` reads
-    // to decide what changed since the last deploy.
     expect(text).toContain(
       [
         "      - name: Update deployed runtime marker",
         "        if: steps.changes.outputs.classification == 'runtime'",
         "        run: |",
-        '          git tag -f api-runtime "${{ needs.resolve-target.outputs.target }}"',
+        '          git tag -f api-runtime "${{ github.sha }}"',
         "          git push -f origin refs/tags/api-runtime",
         "",
       ].join("\n"),
     );
-    expect(text).not.toContain('git tag -f api-runtime "${{ github.sha }}"');
-    // Everything that decides or records which commit ships reads the resolved target: the build checkout,
-    // the recorded commit, the stamped release identity and every verify step's expected sha.
-    for (const line of [
-      "          ref: ${{ needs.resolve-target.outputs.target }}",
-      '        run: echo "${{ needs.resolve-target.outputs.target }}" > commit-sha.txt',
-      "          EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}",
-    ]) {
-      expect(text, `deploy must ship the resolved target: ${line.trim()}`).toContain(line);
-    }
     const marker = text.indexOf("- name: Update deployed runtime marker");
     expect(text.indexOf("- name: Verify active Cloudflare container release")).toBeLessThan(marker);
     expect(text.indexOf("- name: Verify administrator sign-in gate")).toBeLessThan(marker);

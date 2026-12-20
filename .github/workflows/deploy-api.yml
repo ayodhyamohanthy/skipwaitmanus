@@ -70,7 +70,6 @@ jobs:
       tip: ${{ steps.tip.outputs.tip }}
       live: ${{ steps.tip.outputs.live }}
       is_tip: ${{ steps.tip.outputs.is_tip }}
-      target: ${{ steps.tip.outputs.target }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,36 +77,11 @@ jobs:
       - id: tip
         env:
           HEAD_SHA: ${{ github.sha }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_API_URL: ${{ github.api_url }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
           git fetch --no-tags origin main
           tip=$(git rev-parse origin/main)
           live=$(curl -sS --max-time 15 https://skipwait.me/api/health | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).commitSha||"unknown"))}catch{process.stdout.write("unknown")}})')
-
-          # DEPLOY-newest-tested: deploy the newest commit on main whose own CI is green, not the commit this
-          # run was queued for. Merges outrun deploys, so a queued run's commit is often older than the tip by
-          # the time it starts, and production then trails main for as long as that lasts. Walking back from
-          # the tip until a commit has every required check green keeps the guarantee exactly as it is — the
-          # commit deployed has passed its own CI — and makes production converge on main instead of trailing.
-          required='["typecheck","unit + component + route tests","production build","e2e journeys"]'
-          target=""
-          for candidate in $(git rev-list --first-parent -n 25 origin/main); do
-            verdict=$(curl -sS --max-time 20 \
-              -H "Authorization: Bearer $GITHUB_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/$candidate/check-runs?per_page=100" \
-              | REQUIRED_CHECKS="$required" node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const want=JSON.parse(process.env.REQUIRED_CHECKS||"[]");if(!Array.isArray(want)||!want.length){process.stdout.write("pending");return}let runs=[];try{runs=(JSON.parse(s).check_runs||[])}catch{process.stdout.write("pending");return}const byName=n=>runs.filter(r=>r.name===n);const ok=want.every(n=>{const r=byName(n);return r.length>0&&r.every(x=>x.conclusion==="success"||x.conclusion==="skipped"||x.conclusion==="neutral")});const failed=want.some(n=>byName(n).some(x=>["failure","timed_out","cancelled","action_required"].includes(x.conclusion)));process.stdout.write(ok?"green":failed?"red":"pending")})')
-            echo "candidate $candidate: $verdict"
-            if [ "$verdict" = "green" ]; then target=$candidate; break; fi
-          done
-          if [ -z "$target" ]; then
-            echo "::warning::no commit among the newest 25 on main has green CI yet; falling back to this run's commit"
-            target=$HEAD_SHA
-          fi
-          echo "deploy target: $target"
           # Deploy when production does not carry this commit yet. Comparing against the tip alone starved
           # deploys: with merges arriving faster than CI finishes, every commit stopped being the tip before its
           # CI went green, so every run skipped and production sat on an old commit for forty minutes (19 Dec
@@ -127,15 +101,15 @@ jobs:
           if [ "$live" = "unknown" ]; then
             is_tip=true
             why="production sha is unreadable, so this run deploys rather than guesses"
-          elif [ "$live" = "$target" ]; then
+          elif [ "$live" = "$HEAD_SHA" ]; then
             is_tip=false
             why="production already runs $live"
-          elif git merge-base --is-ancestor "$live" "$target" 2>/dev/null; then
+          elif git merge-base --is-ancestor "$live" "$HEAD_SHA" 2>/dev/null; then
             is_tip=true
             why="production is behind at $live and this run carries it forward"
-          elif git merge-base --is-ancestor "$target" "$live" 2>/dev/null; then
+          elif git merge-base --is-ancestor "$HEAD_SHA" "$live" 2>/dev/null; then
             is_tip=false
-            why="production is ahead at $live; deploying $target would roll it back"
+            why="production is ahead at $live; deploying $HEAD_SHA would roll it back"
           else
             is_tip=false
             why="histories diverged from $live; deploying $HEAD_SHA would drop commits production already carries"
@@ -144,14 +118,13 @@ jobs:
             echo "tip=$tip"
             echo "live=$live"
             echo "is_tip=$is_tip"
-            echo "target=$target"
           } >> "$GITHUB_OUTPUT"
           echo "this run: $HEAD_SHA; main tip: $tip; production: $live"
           echo "decision: is_tip=$is_tip ($why)"
           if [ "$is_tip" != "true" ]; then
             echo "::notice::Skipping this run: $why."
           elif [ "$tip" != "$HEAD_SHA" ]; then
-            echo "::notice::Main has moved on to $tip, but production $live does not carry $target yet, so this run deploys it."
+            echo "::notice::Main has moved on to $tip, but production $live does not carry $HEAD_SHA yet, so this run deploys it."
           fi
 
   # P1-deploy-green-gate (#748): nothing below touches production until CI has
@@ -173,8 +146,6 @@ jobs:
       - name: Require green CI on this exact commit
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # DEPLOY-newest-tested: the gate judges the commit this run will actually ship.
-          GITHUB_SHA: ${{ needs.resolve-target.outputs.target }}
         run: node scripts/require-green-release.mjs --target api
 
   reviewer-reset-preflight:
@@ -200,7 +171,7 @@ jobs:
 
   # Source retirement: read-only, after unchanged exact-head CI gate.
   source-retirement:
-    needs: [release-gate, resolve-target]
+    needs: release-gate
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -214,7 +185,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BEFORE_SHA: ${{ github.event.before }}
-          HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
+          HEAD_SHA: ${{ github.sha }}
         run: node scripts/classify-source-retirement.mjs >> "$GITHUB_OUTPUT"
 
   # Migration-first gate: pending drizzle/deploy/*.sql must apply to production
@@ -259,21 +230,19 @@ jobs:
         run: bash scripts/apply-deploy-migrations.sh
 
   deploy:
-    needs: [migrate-db, resolve-target]
+    needs: migrate-db
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          # DEPLOY-newest-tested: build the commit this run resolved, not the one it was queued for.
-          ref: ${{ needs.resolve-target.outputs.target }}
 
       - name: Classify pushed changes
         id: changes
         env:
           EVENT_NAME: ${{ github.event_name }}
           BEFORE_SHA: ${{ github.event.before }}
-          HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           last=$(git rev-parse --verify refs/tags/api-runtime^{commit} 2>/dev/null || true)
           result=$(LAST_DEPLOYED_SHA="$last" bash scripts/classify-api-changes.sh)
@@ -294,7 +263,7 @@ jobs:
 
       - name: Record commit SHA
         if: steps.changes.outputs.classification == 'runtime'
-        run: echo "${{ needs.resolve-target.outputs.target }}" > commit-sha.txt
+        run: echo "${{ github.sha }}" > commit-sha.txt
 
       - name: Install dependencies
         if: steps.changes.outputs.classification != 'skip'
@@ -359,7 +328,7 @@ jobs:
       - name: Stamp release identity into Cloudflare configuration
         if: steps.changes.outputs.classification == 'runtime'
         env:
-          EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
+          EXPECTED_SHA: ${{ github.sha }}
         run: |
           node -e 'const fs=require("fs");const p="wrangler.jsonc";let s=fs.readFileSync(p,"utf8");s=s.replace(/"API_RELEASE":\s*"[^"]+"/, `"API_RELEASE": "${process.env.EXPECTED_SHA}"`);fs.writeFileSync(p,s)'
 
@@ -379,7 +348,7 @@ jobs:
           REVIEWER_REFERRER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_REFERRER_PASSWORD || '' }}
           REVIEWER_EMPLOYER_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_EMPLOYER_PASSWORD || '' }}
           REVIEWER_ADMIN_PASSWORD: ${{ inputs.reset_reviewer_passwords == true && secrets.REVIEWER_ADMIN_PASSWORD || '' }}
-          EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
+          EXPECTED_SHA: ${{ github.sha }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
@@ -399,7 +368,7 @@ jobs:
         # commit SHA, and ready state for this release.
         if: steps.changes.outputs.classification == 'runtime'
         env:
-          EXPECTED_SHA: ${{ needs.resolve-target.outputs.target }}
+          EXPECTED_SHA: ${{ github.sha }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bash scripts/verify-cloudflare-container-release.sh
@@ -414,7 +383,7 @@ jobs:
       - name: Update deployed runtime marker
         if: steps.changes.outputs.classification == 'runtime'
         run: |
-          git tag -f api-runtime "${{ needs.resolve-target.outputs.target }}"
+          git tag -f api-runtime "${{ github.sha }}"
           git push -f origin refs/tags/api-runtime
 
       - name: Record sync status in workflow summary

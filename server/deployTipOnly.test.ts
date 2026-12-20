@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -27,45 +26,5 @@ describe("DEPLOY-tip-only", () => {
 
   it("never cancels a deploy in flight, so a migration cannot be cut off", () => {
     expect(workflow).toContain("cancel-in-progress: false");
-  });
-});
-
-/**
- * DEPLOY-newest-tested (19 Dec, live run 1229): the resolve step's verdict reader was spliced into
- * `node -e` as a shell-quoted JSON literal, which the shell flattened into a string, so the first
- * candidate crashed the whole step with "want.every is not a function" and every later job was
- * skipped - no deploy at all. The list is an env var now, parsed as JSON, and this runs the real
- * script out of the workflow against the three answers it must give.
- */
-describe("DEPLOY-newest-tested: the candidate verdict reader", () => {
-  const script = /REQUIRED_CHECKS="\$required" node -e '([\s\S]*?)'\)\n/.exec(workflow)?.[1];
-  const REQUIRED = ["typecheck", "unit + component + route tests", "production build", "e2e journeys"];
-  const verdict = (checkRuns: unknown, required: string[] = REQUIRED) =>
-    execFileSync(process.execPath, ["-e", script as string], {
-      input: JSON.stringify({ check_runs: checkRuns }),
-      env: { ...process.env, REQUIRED_CHECKS: JSON.stringify(required) },
-      encoding: "utf8",
-    }).trim();
-
-  it("reads the required list from the environment as JSON, never spliced into the script", () => {
-    expect(script, "the workflow must keep the verdict reader in a node -e").toBeTruthy();
-    expect(script).toContain('JSON.parse(process.env.REQUIRED_CHECKS||"[]")');
-    expect(script).not.toContain("$required");
-  });
-
-  it("answers green only when every required check ran and passed", () => {
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: "success" })))).toBe("green");
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: "skipped" })))).toBe("green");
-  });
-
-  it("answers red on a failure, a cancellation or a required check that never ran", () => {
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: name === "e2e journeys" ? "failure" : "success" })))).toBe("red");
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: name === "typecheck" ? "cancelled" : "success" })))).toBe("red");
-    expect(verdict(REQUIRED.slice(1).map((name) => ({ name, conclusion: "success" })))).toBe("pending");
-  });
-
-  it("answers pending while a check is still running, and never crashes on an empty list", () => {
-    expect(verdict([{ name: "typecheck", conclusion: null }])).toBe("pending");
-    expect(verdict(REQUIRED.map((name) => ({ name, conclusion: "success" })), [])).toBe("pending");
   });
 });
