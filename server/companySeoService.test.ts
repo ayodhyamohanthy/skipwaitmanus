@@ -1,6 +1,6 @@
 // SEO-company-backend: the lookup/refresh/publication service over the REAL store state machine, the real
 // source rules and the real directory builder; only I/O (rows, catalogue, discovery, boards) is faked.
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema, type CompanySeoDocument } from "../shared/companySeo";
 import type { DiscoveredJob } from "../shared/discoveredJobs";
 import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySource";
@@ -104,7 +104,7 @@ function harness(options: {
     store: memory.store,
     loadDirectory: vi.fn(async () => (options.view ?? (() => directory()))()),
     sources,
-    presence: createCompanySeoPresence(candidates as never),
+    presence: createCompanySeoPresence(candidates as never, () => clock),
     demand: createCompanySeoDemand(async companies => {
       if (options.demandPeople instanceof Error) throw options.demandPeople;
       return companies.map(entry => ({ slug: entry.slug, name: entry.name, people: options.demandPeople ?? 0 }));
@@ -359,13 +359,25 @@ describe("worldwide company documents", () => {
 
 describe("presence and demand joins", () => {
   const base = { userId: 1, accountType: "referrer", workEmailDomain: "cedar-labs.com", workEmailVerifiedAt: new Date(T0 - 1e9), paused: false, referralCapacity: 3, userSuspended: false, personSuspended: false };
+  const DAY = 24 * HOUR;
+  const presence = (rows: object[], now: () => number = () => T0) => createCompanySeoPresence(async () => rows as never, now)(["cedar-labs.com"]);
+  afterEach(() => { vi.unstubAllEnvs(); });
+
   it("a paused or full verified employee is present; a suspended one is not; a failed read is unknown", async () => {
-    const presence = (rows: object[]) => createCompanySeoPresence(async () => rows as never)(["cedar-labs.com"]);
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
     expect(await presence([{ ...base, paused: true, referralCapacity: 0 }])).toBe("present");
     expect(await presence([{ ...base, userSuspended: true }])).toBe("none");
     expect(await presence([{ ...base, personSuspended: true }])).toBe("none");
     expect(await presence([])).toBe("none");
-    expect(await createCompanySeoPresence(async () => { throw new Error("down"); })(["cedar-labs.com"])).toBe("unknown");
+    expect(await createCompanySeoPresence(async () => { throw new Error("down"); }, () => T0)(["cedar-labs.com"])).toBe("unknown");
+  });
+
+  it("a stale 40-day or bounced work email is none under REVERIFY_ENFORCE=true (D-494/D-840)", async () => {
+    vi.stubEnv("REVERIFY_ENFORCE", "true");
+    expect(await presence([{ ...base, workEmailVerifiedAt: new Date(T0 - 40 * DAY) }])).toBe("none");
+    expect(await presence([{ ...base, workEmailVerifiedAt: new Date(T0 - 2 * DAY), workEmailBouncedAt: new Date(T0 - DAY) }])).toBe("none");
+    expect(await presence([{ ...base, workEmailVerifiedAt: new Date(T0 - 2 * DAY), paused: true, referralCapacity: 0 }])).toBe("present");
+    expect(await presence([{ ...base, workEmailVerifiedAt: new Date(T0 - 2 * DAY), userSuspended: true }])).toBe("none");
   });
 
   it("demand 0/1/2/3 follows the public k-anonymous rule; a failed read omits it", async () => {

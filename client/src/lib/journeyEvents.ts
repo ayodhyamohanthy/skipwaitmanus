@@ -17,6 +17,10 @@ export const JOURNEY_EVENTS = {
   firstQualifiedAction: "first_qualified_action",
 } as const;
 
+/** The closed labels a completed seeker sign-in can carry; never a referrer method. */
+export const SIGNUP_COMPLETE_METHODS = ["code", "link", "password", "social", "google", "passkey"] as const;
+export type SignupCompleteMethod = (typeof SIGNUP_COMPLETE_METHODS)[number];
+
 const CAMPAIGN_KEY = "skipwait:journey-campaign";
 
 function rememberCampaign(): { experiment: string; channel: string } {
@@ -69,11 +73,11 @@ export function trackSignupStart(): void {
 }
 
 /**
- * A seeker sign-in completed. `method` is the closed method label (code, password, google,
- * passkey). Mixpanel's own distinct id is what separates a first-time browser from a returning
- * one; this event never carries an account id or an email.
+ * A seeker sign-in completed, exactly once per completed method. `method` is one of the closed
+ * labels in SIGNUP_COMPLETE_METHODS. Mixpanel's own distinct id is what separates a first-time
+ * browser from a returning one; this event never carries an account id or an email.
  */
-export function trackSignupComplete(method: string): void {
+export function trackSignupComplete(method: SignupCompleteMethod): void {
   sendJourneyEvent(JOURNEY_EVENTS.signupComplete, { ...journeyDimensions(), method });
 }
 
