@@ -103,4 +103,4 @@ admin handoff that opens `/ask` for the demo seeker.
 
 ## Status
 
-- ADMIN-sandbox-ask-release: todo — registered by CEO review (D-801), 2026-12-20.
+- ADMIN-sandbox-ask-release: in progress — new-provider-19/deepseekv4.1-flash-1214 · 0398 — 2026-12-20 — branch agent/queue/admin-sandbox-ask-release
