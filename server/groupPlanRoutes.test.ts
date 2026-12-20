@@ -270,11 +270,35 @@ describe("Group Plan API composition", () => {
     expect((await request(other.app).post(`/api/group-plans/orders/${order.id}/quote`).set(SAME_ORIGIN).send({ groupId: order.groupId, request: quoteRequest })).status).toBe(404);
   });
 
-  it("refuses a quote while the production witness leaves the volume basis unconfirmed", async () => {
+  // GROUP-quote-pooling (owner, 20 Dec): the production witness still leaves the pooling basis open. An
+  // order that costs the same under both open readings is quoted at that shared price and the quote records
+  // that the basis is open; an order where the readings differ is still refused.
+  it("quotes at the shared price while the production witness leaves the volume basis unconfirmed", async () => {
     const { app } = world({ quoteWitness: undefined }, { identity: buyerIdentity });
     const created = await request(app).post(GROUP_PLAN_ORDERS_PATH).set(SAME_ORIGIN).send({ clientRequestId: ORDER_ID, request: quoteRequest });
     const order = created.body.order;
     const quoted = await request(app).post(`/api/group-plans/orders/${order.id}/quote`).set(SAME_ORIGIN).send({ groupId: order.groupId, request: quoteRequest });
+    expect(quoted.status).toBe(200);
+    expect(quoted.body.quote.fingerprintInput.volumePoolingBasisOpen).toMatchObject({
+      status: "not_decided_priced_identically_either_way",
+      orderTotal: quoted.body.quote.fingerprintInput.total,
+      perSeatTotal: quoted.body.quote.fingerprintInput.total,
+    });
+  });
+
+  it("refuses a quote while the production witness's two open readings charge different money", async () => {
+    const splitRequest = {
+      ...quoteRequest,
+      recipientInput: "a@example.com\nb@example.com",
+      recipients: [
+        { email: "a@example.com", plan: "early_to_mid" as const, extras: [{ level: "mid" as const, quantity: 5 }] },
+        { email: "b@example.com", plan: "early_to_mid" as const, extras: [] as const },
+      ],
+    };
+    const { app } = world({ quoteWitness: undefined }, { identity: buyerIdentity });
+    const created = await request(app).post(GROUP_PLAN_ORDERS_PATH).set(SAME_ORIGIN).send({ clientRequestId: ORDER_ID, request: splitRequest });
+    const order = created.body.order;
+    const quoted = await request(app).post(`/api/group-plans/orders/${order.id}/quote`).set(SAME_ORIGIN).send({ groupId: order.groupId, request: splitRequest });
     expect(quoted.status).toBe(409);
     expect(quoted.body.code).toBe("group_terms_unconfirmed");
   });
