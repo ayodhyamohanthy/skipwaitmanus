@@ -30040,7 +30040,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SUPPLY-kit-truth.md",
       "syncedTo": "D-814",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
