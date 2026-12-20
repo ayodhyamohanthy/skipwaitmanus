@@ -447,3 +447,47 @@ describe("Goal /verify", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("Goal /verify company search", () => {
+  it("filters the company list by name and domain and restores it when cleared", async () => {
+    stubApi();
+    renderVerify();
+    await screen.findAllByRole("radio");
+    const search = screen.getByLabelText("Search companies") as HTMLInputElement;
+    fireEvent.change(search, { target: { value: "neutrinos" } });
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: /Neutrinos/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: "tcs.com" } });
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: /TCS/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: "goneutrinos.com" } });
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+    expect(screen.getByRole("radio", { name: /Neutrinos/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: "" } });
+    expect(screen.getAllByRole("radio")).toHaveLength(LAUNCH_COMPANY_SEED.length);
+  });
+
+  it("shows a no-match line and keeps the Suggest it link", async () => {
+    stubApi();
+    renderVerify();
+    await screen.findAllByRole("radio");
+    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "zzzz" } });
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    expect(screen.getByText(/No companies match/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Suggest it" }).getAttribute("href")).toBe("/suggest-company");
+  });
+
+  it("keeps the selected company selected while filtering", async () => {
+    stubApi();
+    renderVerify();
+    await screen.findAllByRole("radio");
+    fireEvent.click(screen.getByRole("radio", { name: /Neutrinos/ }));
+    expect(screen.getByRole("radio", { name: /Neutrinos/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "neutrinos" } });
+    expect(screen.getByRole("radio", { name: /Neutrinos/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.change(screen.getByLabelText("Search companies"), { target: { value: "" } });
+    expect(screen.getByRole("radio", { name: /Neutrinos/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(screen.getByText("Your Neutrinos email")).toBeTruthy();
+  });
+});
