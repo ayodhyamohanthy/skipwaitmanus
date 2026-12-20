@@ -13,7 +13,7 @@ import { JOB_CATALOG_MAX_LOCATIONS } from "../shared/jobCatalog";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { buildCompanyTypoIndex } from "../shared/companyTypos";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { COMPANY_SEARCH_WORDS, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
+import { COMPANY_SEARCH_WORDS, correctedMixedCompanyQuery, mixedQueryWords, normalizeCompanyName, stripCompanySearchWord } from "./companySearch";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
@@ -459,6 +459,12 @@ async function resolveCompanySearchWordQuery(snapshot: JobExplorerSnapshot, quer
 
 const listedCompanyNameRow = z.strictObject({ slug: z.string(), name: z.string() });
 
+/** D-773/D-835: the listed companies a typo correction may name, the directory's own names only. */
+async function listedCompanyNames(snapshot: JobExplorerSnapshot): Promise<{ slug: string; name: string }[]> {
+  return rows(listedCompanyNameRow, await snapshot.execute(sql`
+    SELECT c.slug AS slug, c.name AS name FROM companies c WHERE c.status = 'listed' ORDER BY c.sortOrder ASC, c.id ASC`));
+}
+
 /** D-783: whether the words name a listed company, read the way correctedCompanyName reads it. */
 function namesListedCompany(companies: readonly { slug: string; name: string }[], text: string): boolean {
   const normalized = normalizeCompanyName(text);
@@ -471,12 +477,40 @@ function namesListedCompany(companies: readonly { slug: string; name: string }[]
 }
 
 /**
+ * D-852: whether the words name a listed company exactly — its normalized name or one of its listed
+ * other names — so a role word that is only a prefix or substring of a company name ("data" in
+ * Databricks, "sales" in Salesloft, "hr" in Anthropic) never keeps the job-search word in the query.
+ */
+function namesListedCompanyExactly(companies: readonly { slug: string; name: string }[], text: string): boolean {
+  const normalized = normalizeCompanyName(text);
+  if (!normalized) return false;
+  return companies.some(company => normalizeCompanyName(company.name) === normalized
+    || (COMPANY_NAME_ALIASES[company.slug] ?? []).some(alias => normalizeCompanyName(alias) === normalized));
+}
+
+/**
+ * D-783/D-852: a listed company whose own name contains the stripped job-search word and that the kept
+ * words match ("jobs at stripe" with a company named "Stripe Jobs"): the word is part of the company's
+ * own name, so it is never stripped.
+ */
+function jobWordInListedCompanyName(companies: readonly { slug: string; name: string }[], kept: string, words: readonly string[]): boolean {
+  const normalized = normalizeCompanyName(kept);
+  if (!normalized) return false;
+  return companies.some(company => {
+    const nameWords = normalizeCompanyName(company.name).split(" ");
+    if (!words.some(word => nameWords.includes(word))) return false;
+    const name = normalizeCompanyName(company.name);
+    return name.startsWith(normalized) || name.includes(normalized)
+      || (COMPANY_NAME_ALIASES[company.slug] ?? []).some(alias => normalizeCompanyName(alias).includes(normalized));
+  });
+}
+
+/**
  * D-773: the listed company a misspelled query clearly meant, using the same D-498 typo index as
  * /api/search; null when the query already names a company or no single company is clearly meant.
  */
 async function correctedCompanyName(snapshot: JobExplorerSnapshot, q: string): Promise<string | null> {
-  const companies = rows(listedCompanyNameRow, await snapshot.execute(sql`
-    SELECT c.slug AS slug, c.name AS name FROM companies c WHERE c.status = 'listed' ORDER BY c.sortOrder ASC, c.id ASC`));
+  const companies = await listedCompanyNames(snapshot);
   if (companies.length === 0) return null;
   const normalized = normalizeCompanyName(q);
   if (!normalized) return null;
@@ -489,6 +523,18 @@ async function correctedCompanyName(snapshot: JobExplorerSnapshot, q: string): P
   })));
   const { corrected } = index.lookup(normalized);
   return corrected ? corrected.name : null;
+}
+
+/**
+ * D-835: the words to search instead when a mixed company-and-role query's company words clearly misspell a
+ * listed company ("stirpe software engineer" -> "Stripe software engineer"); null when the query has no company
+ * words of its own, already names a listed company, or no one company is clearly meant.
+ */
+async function correctedMixedCompanyName(snapshot: JobExplorerSnapshot, q: string): Promise<string | null> {
+  if (mixedQueryWords(q) === null) return null;
+  const companies = await listedCompanyNames(snapshot);
+  if (companies.length === 0) return null;
+  return correctedMixedCompanyQuery(companies, q)?.correctedQuery ?? null;
 }
 
 /** D-770/D-514 (BUG-2671): the place as the seeker typed it, falling back to the folded place. */
@@ -794,7 +840,8 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           if (stripped && kept.toLowerCase() !== "remote") {
             const listed = rows(listedCompanyNameRow, await snapshot.execute(sql`
               SELECT c.slug AS slug, c.name AS name FROM companies c WHERE c.status = 'listed' ORDER BY c.sortOrder ASC, c.id ASC`));
-            if (!namesListedCompany(listed, query.q) && !namesListedCompany(listed, kept)) {
+            if (!namesListedCompany(listed, query.q) && !namesListedCompanyExactly(listed, kept)
+              && !jobWordInListedCompanyName(listed, kept, stripped.words)) {
               const leading = leadingPlaceCandidate(query.q);
               let leadingPlace: string | null = null;
               if (leading && leading.toLowerCase() === kept.toLowerCase() && !placeCandidate) {
@@ -806,8 +853,30 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
               const only = leadingPlace ? placeOnlyJobQuery(query.q, leadingPlace) : null;
               if (only && !(only.remote && query.workMode !== undefined)) applyPlaceOnly(only);
               else {
-                query = jobsResultsQuerySchema.parse({ ...query, q: stripped.query });
-                splitValues = { ...splitValues, splitQuery: stripped.query };
+                // D-845: after the job-search word is stripped, re-read the kept words for a leading remote
+                // phrase or a trailing place (an explicit work mode or chosen place still wins, D-514).
+                const keptQuery = jobsResultsQuerySchema.parse({ ...query, q: kept });
+                const remoteKept = splitLeadingRemoteQuery(keptQuery);
+                let keptPlace: { query: string; location: string } | null = null;
+                if (remoteKept.splitWorkMode !== "remote" && query.workMode === undefined && !query.loc && (!query.location || query.locDefault === "1")) {
+                  try { keptPlace = await splitTrailingLocation(kept); } catch { keptPlace = null; }
+                }
+                if (remoteKept.splitWorkMode === "remote") {
+                  query = remoteKept.query;
+                  splitValues = {
+                    ...splitValues,
+                    ...(remoteKept.splitQuery === undefined ? {} : { splitQuery: remoteKept.splitQuery }),
+                    splitWorkMode: remoteKept.splitWorkMode,
+                    ...(remoteKept.splitLocation === undefined ? {} : { splitLocation: remoteKept.splitLocation }),
+                  };
+                } else if (keptPlace && listed.length > 0 && !namesListedCompany(listed, keptPlace.query)) {
+                  const place = typedSplitPlace(kept, keptPlace.location);
+                  query = jobsResultsQuerySchema.parse({ ...query, q: keptPlace.query, location: place });
+                  splitValues = { ...splitValues, splitQuery: keptPlace.query, splitLocation: place };
+                } else {
+                  query = jobsResultsQuerySchema.parse({ ...query, q: stripped.query });
+                  splitValues = { ...splitValues, splitQuery: stripped.query };
+                }
               }
             }
           }
@@ -824,10 +893,13 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           }
         }
         const response = await readJobResults(snapshot, query, now, places, facetCache, splitValues);
-        // D-773: only a query that names no company and no job title, finds no jobs and did not ask for
-        // the typed words exactly is a typo candidate; a clear correction re-runs the search as that company.
-        if (response.total > 0 || query.exact === "1" || !query.q.trim() || queryHasJobTitleWords(query.q)) return response;
-        const corrected = await correctedCompanyName(snapshot, query.q);
+        // D-773: only a query that names no company, finds no jobs and did not ask for the typed words
+        // exactly is a typo candidate; a clear correction re-runs the search as that company.
+        // D-835: a mixed company-and-role query forgives only its company words, keeping the role words.
+        if (response.total > 0 || query.exact === "1" || !query.q.trim()) return response;
+        const corrected = queryHasJobTitleWords(query.q)
+          ? await correctedMixedCompanyName(snapshot, query.q)
+          : await correctedCompanyName(snapshot, query.q);
         if (!corrected) return response;
         const correctedQuery = jobsResultsQuerySchema.parse({ ...query, q: corrected, exact: undefined });
         const correctedResponse = await readJobResults(snapshot, correctedQuery, now, places, facetCache);

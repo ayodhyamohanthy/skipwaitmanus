@@ -1,6 +1,7 @@
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { useEffect } from "react";
 import { toast } from "sonner";
+import { trackSignupComplete } from "@/lib/journeyEvents";
 import { seekerSignInReturnTo } from "@/pages/goal/sign-in/seekerReturnTo";
 import {
   canAttemptDeviceAutoPrompt,
@@ -232,6 +233,7 @@ async function attemptConditionalPasskey(returnTo: string, storage: DevicePrompt
       ceremonyId: options.data.ceremonyId,
     });
     if (!verify.ok || verify.data.signedIn !== true) return "failed";
+    if (plane === "seeker") trackSignupComplete("passkey");
     rememberPasskeyHint();
     storage.recordDismissal("programmatic", now());
     window.location.assign(returnTo);
@@ -301,6 +303,7 @@ async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, o
         credentialReturned = true;
         void postJson("/api/auth/one-tap/verify", { credential: response.credential, returnTo }).then(result => {
           if (result.ok && result.data.signedIn === true) {
+            trackSignupComplete("google");
             navigate(typeof result.data.redirectTo === "string" ? result.data.redirectTo : returnTo);
             return;
           }

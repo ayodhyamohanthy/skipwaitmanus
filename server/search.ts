@@ -29,7 +29,7 @@ import { catalogJobs, companies as companiesTable, companyJobSources } from "../
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
+import { correctedMixedCompanyQuery, mixedQueryWords, namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving, stripCompanySearchWord } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
@@ -955,7 +955,10 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
         const nameWords = normalizeCompanyName(company.name).split(" ");
         return stripped.words.some(word => nameWords.includes(word));
       });
-      if (strippedMatched.length > 0 && !wordInName) {
+      // D-852: the stripped words must name a listed company exactly; a role word that is only a
+      // prefix or substring of a company name ("doctor" in Time Doctor) falls through to D-783.
+      const exactCompany = strippedMatched.some(company => isExactCompanyName(strippedQuery, company.name, COMPANY_NAME_ALIASES[company.slug]));
+      if (strippedMatched.length > 0 && exactCompany && !wordInName) {
         matched = strippedMatched;
         searchText = strippedQuery;
         if (strippedInline) {
@@ -975,21 +978,33 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   if (remoteJobsLocation === undefined && matched.length === 0 && !exact) {
     const stripped = stripJobSearchWord(searchText);
     const kept = stripped?.query.trim() ?? "";
-    if (stripped && kept.toLowerCase() !== "remote" && matchedFor(kept).length === 0) {
+    // D-852: only an exact company name (or alias) keeps the job-search word; a role word that is a
+    // prefix or substring of a company name ("data" in Databricks, "sales" in Salesloft) still strips.
+    const keptNamesCompany = stripped !== null && matchedFor(kept).some(company => isExactCompanyName(kept, company.name, COMPANY_NAME_ALIASES[company.slug]));
+    if (stripped && kept.toLowerCase() !== "remote" && !keptNamesCompany) {
       let keptQuery = kept;
       let keptInline: { query: string; location: string } | null = inline;
       if (!keptInline && (!location || locationDefault)) {
-        let keptSplit: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
-        try {
-          keptSplit = await splitTrailingLocation(keptQuery);
-        } catch {
-          catalogState = "unavailable";
-          reportSearchFailure("location_split");
-        }
-        if (keptSplit && matchedFor(keptSplit.query).length === 0) {
-          keptQuery = keptSplit.query;
-          keptInline = keptSplit;
-          effectiveLocation = typedPlace(kept, keptSplit.location);
+        // D-845: "jobs remote software engineer" — after the job-search word is stripped, a kept leading
+        // remote phrase is the Remote place and the remaining words are the title search (D-772 guards).
+        const leadingRemote = splitLeadingRemote(keptQuery);
+        if (leadingRemote) {
+          keptQuery = leadingRemote.query;
+          keptInline = { query: leadingRemote.query, location: leadingRemote.location };
+          effectiveLocation = leadingRemote.location;
+        } else {
+          let keptSplit: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
+          try {
+            keptSplit = await splitTrailingLocation(keptQuery);
+          } catch {
+            catalogState = "unavailable";
+            reportSearchFailure("location_split");
+          }
+          if (keptSplit && matchedFor(keptSplit.query).length === 0) {
+            keptQuery = keptSplit.query;
+            keptInline = keptSplit;
+            effectiveLocation = typedPlace(kept, keptSplit.location);
+          }
         }
       }
       searchText = keptQuery;
@@ -1047,26 +1062,38 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   };
   // SEARCH-company-typos (D-498): only a search that found no company, no job and names no job title is a typo
   // candidate; the jobs read for that check is reused when nothing is corrected.
+  // SEARCH-company-role-typos (D-835): a mixed company-and-role query ("stirpe engineer") forgives its company
+  // words and keeps the role words; a bare name keeps D-498's whole-query correction.
   let typo: Pick<SearchResponse, "correctedQuery" | "suggestions"> = {};
   let uncorrectedJobs: CatalogJobRow[] | undefined;
   let typedDiscovery: Awaited<ReturnType<typeof discoverSafely>> | undefined;
-  if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && !splitPlaceOnly && splitEmploymentType === undefined && correctTypos && matched.length === 0 && !queryHasJobTitleWords(searchText)) {
+  const titleWords = queryHasJobTitleWords(searchText);
+  const mixedWords = titleWords ? mixedQueryWords(searchText) : null;
+  if (remotePlaceLocation === undefined && remoteJobsLocation === undefined && !splitPlaceOnly && splitEmploymentType === undefined && correctTypos && !exact && matched.length === 0 && (!titleWords || mixedWords !== null)) {
     uncorrectedJobs = await readJobs(searchText);
     if (uncorrectedJobs.length === 0) {
-      const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
-      // #3328: a real company of exactly the typed name is never corrected into a different listed one.
-      if (forgiven.correctedQuery) {
-        typedDiscovery = await discoverSafely(deps, searchText, clientKey);
-        if (namesDiscoveredCompany(searchText, typedDiscovery.discovered)) forgiven.correctedQuery = undefined;
-        else typedDiscovery = undefined;
-      }
-      if (forgiven.correctedQuery) {
-        matched = forgiven.companies.slice(0, SEARCH_COMPANY_LIMIT);
-        searchText = forgiven.correctedQuery;
+      // D-835: "stirpe software engineer" answers the Stripe software engineer jobs, the typed words undone by one link.
+      const mixed = mixedWords ? correctedMixedCompanyQuery(snapshot.companies, searchText) : null;
+      if (mixed) {
+        searchText = mixed.correctedQuery;
         uncorrectedJobs = undefined;
-        typo = { correctedQuery: forgiven.correctedQuery };
-      } else if (forgiven.suggestions) {
-        typo = { suggestions: forgiven.suggestions };
+        typo = { correctedQuery: mixed.correctedQuery };
+      } else if (!titleWords) {
+        const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
+        // #3328: a real company of exactly the typed name is never corrected into a different listed one.
+        if (forgiven.correctedQuery) {
+          typedDiscovery = await discoverSafely(deps, searchText, clientKey);
+          if (namesDiscoveredCompany(searchText, typedDiscovery.discovered)) forgiven.correctedQuery = undefined;
+          else typedDiscovery = undefined;
+        }
+        if (forgiven.correctedQuery) {
+          matched = forgiven.companies.slice(0, SEARCH_COMPANY_LIMIT);
+          searchText = forgiven.correctedQuery;
+          uncorrectedJobs = undefined;
+          typo = { correctedQuery: forgiven.correctedQuery };
+        } else if (forgiven.suggestions) {
+          typo = { suggestions: forgiven.suggestions };
+        }
       }
     } else if (offsetRequested) {
       // The pre-read only proved jobs exist; the page at `offset` is read below.
