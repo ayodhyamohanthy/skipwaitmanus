@@ -5,7 +5,9 @@ import { randomInt } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment } from "./db";
+import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment, listDmThreads, listDmThread, sendDirectMessage, dmThreadExists, dmRecipientExists, isMutualFollow } from "./db";
+import { loadReferrerDmGate } from "./dmReferrerGate";
+import { countRecentDmRefusals } from "./dmRefusalLimit";
 import { preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK } from "./documentValidation";
 import { sanitizeDocumentName } from "./documentUpload";
 import { r2Configured, storagePut as r2StoragePut } from "./storageCloudflare";
@@ -231,7 +233,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "vouchEvidence"> {  const requireRequestShareStore = async () => {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "vouchEvidence" | "dms"> {  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -481,6 +483,22 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
         const store = await requireVouchStore();
         await store.removeVerifiedEmployer({ userId, employerId });
       },
+    },
+    /**
+     * D-443 (2), D-867 (AGENT-ACT-dms): the person's own direct-message store and
+     * gates (`server/dmRoutes.ts` / `server/db.ts`), always on the grant owner's
+     * user id; the referrer gate, mutual-follow gate, refusal limit, 30-per-hour
+     * sender limit, idempotent replay and money-request flag stay single-sourced.
+     */
+    dms: {
+      listThreads: userId => listDmThreads(userId),
+      thread: (userId, counterpartUserId) => listDmThread(userId, counterpartUserId),
+      send: (userId, counterpartUserId, body, idempotencyKey) => sendDirectMessage(userId, counterpartUserId, body, idempotencyKey),
+      threadExists: (userId, counterpartUserId) => dmThreadExists(userId, counterpartUserId),
+      recipientExists: userId => dmRecipientExists(userId),
+      mutualFollow: (userA, userB) => isMutualFollow(userA, userB),
+      referrerGate: async (senderUserId, recipientUserId) => loadReferrerDmGate(await requireDb(), senderUserId, recipientUserId),
+      recentRefusals: async senderUserId => countRecentDmRefusals(await requireDb(), senderUserId),
     },
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a
