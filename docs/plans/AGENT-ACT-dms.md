@@ -205,5 +205,4 @@ store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-dms: todo — registered by CEO review (D-867) for the missing agent direct-message
-  path, 2026-12-20.
+- AGENT-ACT-dms: in progress — new-provider-18/deepseekv4.1-flash-1214 · 8ebb — 2026-12-20 — branch agent/queue/agent-act-dms
