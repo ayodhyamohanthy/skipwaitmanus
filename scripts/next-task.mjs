@@ -1781,7 +1781,18 @@ async function runCommand(args) {
     console.log(`main CI: ${mainCi.state}${mainCi.url ? ` (${mainCi.url})` : ""}${openPrs === null || mergedHeads === null ? " · pull requests: UNKNOWN (GitHub read failed; the board may be wrong)" : ""}`);
     console.log(`${renderReadAllowanceStatus(githubReadStatsSnapshot())}\n`);
     console.log(release ? renderReleaseLights(release) : "LIVE RELEASE: unknown (reader unavailable; no added landing hold)\n");
-    console.log(renderBoard(statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now: Date.now(), register, later })));
+    const board = statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now: Date.now(), register, later });
+    console.log(renderBoard(board));
+    // D-942: the guard is visible to the reader, not only in the JSON row. A latest landed report with an open row
+    // is withheld by the picker and called out; a done row whose latest report is not landed is called out too.
+    const reportGaps = board.filter(r => r.reportGap);
+    if (reportGaps.length) {
+      const landed = reportGaps.filter(r => r.reportGap === "landed-report-not-done");
+      const behind = reportGaps.filter(r => r.reportGap === "done-row-without-landed-report");
+      console.log(`\nReport/row mismatches: ${landed.length} latest-landed row(s) not done; ${behind.length} done row(s) whose latest report is not landed.`);
+      for (const r of [...landed.slice(0, 5), ...behind.slice(0, 5)]) console.log(`  ${r.id}: ${r.reportGap}`);
+      if (reportGaps.length > 10) console.log(`  ... ${reportGaps.length - 10} more; run --status and read the board's reportGap rows.`);
+    }
     return;
   }
   if (args.report) {
