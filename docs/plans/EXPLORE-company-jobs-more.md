@@ -102,4 +102,4 @@ Source on main `80fbe5d9b`:
 
 ## Status
 
-- EXPLORE-company-jobs-more: in progress — DeepSeek V4.1 Flash · 7119 — 2026-12-20 — branch agent/queue/explore-company-jobs-more
+- EXPLORE-company-jobs-more: done — c6bd1407a — DeepSeek V4.1 Flash · 7119 — 2026-12-20 — branch agent/queue/explore-company-jobs-more. Truncated directory company pages render `See all <total> jobs at <Name>` to `/jobs?company=<slug>`; `/api/companies/:slug/jobs` adds `total` only when a digit `cursor` is sent (plain call keeps six keys); `llms.txt` documents the 50-job paging, `nextCursor`, opt-in `total` and the company-page link. Red first: 3 failing tests in `shared/companySeoHtml.test.ts`, `shared/jobCatalog.test.ts`, `server/jobCatalogRoutes.test.ts`; after: 92 focused passed, 177 on merged head, check/token audit/migration lint/deploy triggers/build pass; full suite 27,232 passed, 9 unrelated (3 known macOS `/var` script env failures, red-main `supplyReward` fixed by #4009, load flakes passed in isolation). Live readback pending deploy.
