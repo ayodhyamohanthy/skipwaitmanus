@@ -67,3 +67,7 @@ real provider mapping land" and no lane is assigned those fixes.
   composed journey passes on the exact candidate SHA with the switches off; the QA acceptance doc
   lists no remaining blocking gap.
 - `GROUP-release` then has only the owner's wording question left.
+
+## Status
+
+- `GROUP-qa-gaps`: in progress — new-provider-18/deepseekv4.1-flash-1214 · dc53 — 2026-12-21 — branch agent/queue/group-qa-gaps
