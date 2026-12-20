@@ -95,11 +95,11 @@ import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referral
 import { ownJobPageId } from "../shared/jobPath";
 import { normalizeReferralRoleTitle } from "../shared/referralTitle";
 import { referralDisplayTitle, resolveReferralRoleTitle } from "./referralTitle";
-import { buildReferrerReviewAskSummary, emailStepsEnabled } from "./referrerAskView";
+import { buildReferrerReviewAskSummary, buildReferrerReviewRulesView, emailStepsEnabled } from "./referrerAskView";
 import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
 import {
   hasReferralContactInput, referralContactErrors, referralContactFromInput, referralContactSchema,
-  type ReferralContact, type ReferralContactInput,
+  type ReferralContact, type ReferralContactInput, type ReferrerReviewAskSummary, type ReferrerReviewRules,
 } from "../shared/referrerAskView";
 import { isPrivateReferralJob, omitPrivateReferralFields } from "./privateReferralJob";
 export { isPrivateReferralJob } from "./privateReferralJob";
@@ -3402,6 +3402,7 @@ export async function resolveReferrerReviewEmailLink(userId: number, linkToken: 
   const requestId = link[0].referralRequestId;
   // FIRSTVISIT-seeker-email-steps (§2.4): pre-acceptance summary only while the shared switch is on.
   // The allow-list builder returns only role, company, note and locked file count; no name or files.
+  let ask: ReferrerReviewAskSummary | undefined;
   if (emailStepsEnabled()) {
     try {
       const rows = await db.select({ title: referralDisplayTitle, companyDomain: jobs.company, candidateMessage: referralRequests.personalPitch })
@@ -3411,14 +3412,24 @@ export async function resolveReferrerReviewEmailLink(userId: number, linkToken: 
       const row = rows[0];
       if (row) {
         const summary = buildReferrerReviewAskSummary({ id: requestId, title: row.title, companyDomain: row.companyDomain, candidateMessage: row.candidateMessage, attachments });
-        if (summary.ok) return { requestId, ask: summary.view };
+        if (summary.ok) ask = summary.view;
       }
     } catch (error) {
       // A summary read is optional: the review link stays usable and the failure is visible to Sentry.
       captureServerError(error, { area: "referrer_review_ask_summary", requestId });
     }
   }
-  return { requestId };
+  // REFER-email-review-rules (D-893, D-517 (4)): a rules request carries the poster's rules and the
+  // seeker's answers, so the review email page can show them and decline naming the rule not followed.
+  let rules: ReferrerReviewRules | undefined;
+  try {
+    const rulesView = buildReferrerReviewRulesView(await readPostRulesFacts(db, requestId));
+    if (rulesView?.ok) rules = rulesView.view;
+  } catch (error) {
+    // The rules read is optional too: the review link stays usable and the failure is visible to Sentry.
+    captureServerError(error, { area: "referrer_review_rules", requestId });
+  }
+  return { requestId, ...(ask ? { ask } : {}), ...(rules ? { rules } : {}) };
 }
 
 const oneClickDeclineMessages = {
