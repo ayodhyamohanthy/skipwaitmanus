@@ -67,6 +67,10 @@ import {
   agentDataExportRequestResponseSchema,
   agentDataExportStatusResponseSchema,
   type AgentDataExportSummary,
+  agentSavedRoleSchema,
+  agentSavedRolesResponseSchema,
+  agentSavedRoleResultSchema,
+  type AgentSavedRole,
 } from "../shared/seekerAgents";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
@@ -260,6 +264,15 @@ export type SeekerAgentRouteDeps = {
     create: (userId: number, input: unknown) => Promise<{ alert: SavedJobAlert; replayed: boolean }>;
     setPaused: (userId: number, alertId: number, input: unknown) => Promise<SavedJobAlert>;
     remove: (userId: number, alertId: number) => Promise<{ deleted: true; id: number }>;
+  };
+  /**
+   * D-443 (2), D-836 (AGENT-ACT-saved-roles): the person's own saved-roles store
+   * (`listSavedRoles`, `setSavedRole`), always on the grant owner's user id.
+   * Optional so an older caller answers 503 until wired.
+   */
+  savedRoles?: {
+    list: (userId: number) => Promise<unknown[]>;
+    set: (userId: number, jobId: number, saved: boolean) => Promise<{ saved: boolean }>;
   };
   /**
    * D-443 (2), D-725 (AGENT-ACT-share-link): the person's own waiting-request
@@ -1394,6 +1407,85 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       return jobAlertsError(res, error, "We could not remove this alert.");
     }
   });
+
+  // ---- AGENT-ACT-saved-roles (D-443 (2), D-836): the person's own saved roles ----
+  // Same store the person's /api/saved-roles routes call: canonical-person scope, job availability,
+  // private-referral exclusion and unique-row idempotency stay single-sourced. Any live grant reads;
+  // saving or unsaving needs the existing `draft` scope. Audit detail names only the job id and the
+  // resulting saved flag — never the role title, company or any personal data.
+  const savedRolesLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const savedRoleJobIdOf = (req: Request): number | undefined => {
+    const raw = req.params.jobId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const savedRoleView = (row: unknown): AgentSavedRole => {
+    const record = row && typeof row === "object" ? row as Record<string, unknown> : {};
+    return agentSavedRoleSchema.parse({
+      savedId: record.savedId,
+      createdAt: isoOf(record.createdAt),
+      jobId: record.jobId,
+      title: record.title,
+      company: record.company,
+      location: record.location,
+      seniority: record.seniority,
+      workMode: record.workMode,
+    });
+  };
+
+  app.get("/api/agent/v1/saved-roles", savedRolesLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.saved_roles_list");
+    if (!grant) return;
+    if (!deps.savedRoles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.saved_roles_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Saved roles are unavailable right now" });
+    }
+    try {
+      const rows = await deps.savedRoles.list(grant.userId);
+      const view = agentSavedRolesResponseSchema.parse({ saved: rows.map(savedRoleView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.saved_roles_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.saved_roles_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not load your saved roles" });
+    }
+  });
+
+  const setSavedRoleRoute = (saved: boolean) => async (req: Request, res: Response) => {
+    const action = saved ? "agent.saved_role_save" : "agent.saved_role_remove";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canDraft) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.savedRolesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.savedRolesScope });
+    }
+    const jobId = savedRoleJobIdOf(req);
+    if (jobId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid job id" });
+      return noStore(res).status(400).json({ error: "Invalid job reference" });
+    }
+    if (!deps.savedRoles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure", detail: `job ${jobId}` });
+      return noStore(res).status(503).json({ error: "Saved roles are unavailable right now" });
+    }
+    try {
+      const result = await deps.savedRoles.set(grant.userId, jobId, saved);
+      const view = agentSavedRoleResultSchema.parse({ saved: result.saved });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success", detail: `job ${jobId} saved ${view.saved}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const unavailable = error instanceof Error && error.message === "This role is unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: unavailable ? "denied" : "failure", detail: `job ${jobId}` });
+      return unavailable
+        ? noStore(res).status(404).json({ error: "This role is unavailable" })
+        : noStore(res).status(503).json({ error: "We could not update your saved roles" });
+    }
+  };
+  app.put("/api/agent/v1/saved-roles/:jobId", savedRolesLimit, setSavedRoleRoute(true));
+  app.delete("/api/agent/v1/saved-roles/:jobId", savedRolesLimit, setSavedRoleRoute(false));
 
   // ---- AGENT-ACT-share-link (D-443 (2), D-725): the waiting request's public share link ----
   // Same request-share store and rules as the person's own /api/company-referrals/:id/share-link
