@@ -1052,6 +1052,7 @@ describe("splitCareerStageQuery (SEARCH-career-stage-level-query, D-892)", () =>
 
   it.each([
     ["fresher engineer", "engineer", 2],
+    ["Fresher Software Engineer", "Software Engineer", 2],
     ["software engineer fresher", "software engineer", 2],
     ["entry level software engineer", "software engineer", 2],
     ["entry-level engineer", "engineer", 2],
@@ -1061,7 +1062,8 @@ describe("splitCareerStageQuery (SEARCH-career-stage-level-query, D-892)", () =>
     ["fresher jobs", "", 2],
     ["entry level jobs", "", 2],
     ["mid level roles", "", 4],
-    ["fresher engineer jobs", "engineer", 2],
+    ["fresher engineer jobs", "engineer jobs", 2],
+    ["fresher social work engineer", "social work engineer", 2],
   ] as const)("reads %j as query %j with level %i", (query, kept, level) => {
     expect(splitCareerStageQuery(query)).toEqual({ query: kept, level });
   });

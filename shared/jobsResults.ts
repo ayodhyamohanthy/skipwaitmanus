@@ -572,36 +572,57 @@ const CAREER_STAGE_QUERY_PHRASES: readonly (readonly [readonly string[], JobLeve
 ];
 
 /** D-892: lowercase words with hyphens folded to spaces and the concatenated spellings split ("entrylevel" -> "entry level"). */
-function careerStageWords(query: string): string[] {
-  return query.trim().toLowerCase().replace(/-/g, " ").split(/\s+/).filter(Boolean)
-    .flatMap(token => token === "entrylevel" ? ["entry", "level"] : token === "midlevel" ? ["mid", "level"] : [token]);
+function careerStageTokenWords(token: string): readonly string[] {
+  const folded = token.toLowerCase().replace(/-/g, " ");
+  if (folded === "entrylevel") return ["entry", "level"];
+  if (folded === "midlevel") return ["mid", "level"];
+  return folded.split(" ").filter(Boolean);
 }
 
 /**
  * D-892 (SEARCH-career-stage-level-query): a query that names a career stage ("fresher engineer",
  * "entry level jobs", "junior engineer", "mid level engineer") is that job-level filter with the
- * remaining words as the title search. Bare "entry" (Data Entry), "grad", "graduate", "mid" alone,
- * "senior", "intern", "internship" and "jr" stay as typed. Job-search fillers are consumed like D-812,
- * so a bare phrase ("fresher jobs", "entry level") returns no title words. Returns null when the query
- * has no career-stage phrase; callers keep an explicit level filter and `exact=1` ahead of this helper.
+ * remaining words, in their typed spelling, as the title search. Bare "entry" (Data Entry), "grad",
+ * "graduate", "mid" alone, "senior", "intern", "internship" and "jr" stay as typed. When every
+ * remaining word is a job-search filler ("fresher jobs", "entry level"), the query is empty. Returns
+ * null when the query has no career-stage phrase; callers keep an explicit level filter and `exact=1`
+ * ahead of this helper.
  */
 export function splitCareerStageQuery(query: string): { query: string; level: JobLevel } | null {
-  const words = careerStageWords(query);
-  if (words.length === 0) return null;
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return null;
   const kept: string[] = [];
   let level: JobLevel | undefined;
-  for (let index = 0; index < words.length;) {
-    const found = CAREER_STAGE_QUERY_PHRASES.find(([phrase]) => phrase.every((word, offset) => words[index + offset] === word));
-    if (found) {
-      level ??= found[1];
-      index += found[0].length;
+  for (let index = 0; index < tokens.length;) {
+    const token = tokens[index]!;
+    const folded = token.toLowerCase();
+    const next = tokens[index + 1]?.toLowerCase();
+    const words = careerStageTokenWords(token);
+    if (folded === "fresher" || folded === "freshers" || folded === "junior") {
+      level ??= 2;
+      index += 1;
       continue;
     }
-    kept.push(words[index]!);
+    if (words.length === 2 && ((words[0] === "entry" && words[1] === "level") || (words[0] === "mid" && words[1] === "level"))) {
+      level ??= words[0] === "entry" ? 2 : 4;
+      index += 1;
+      continue;
+    }
+    if (folded === "entry" && next === "level") {
+      level ??= 2;
+      index += 2;
+      continue;
+    }
+    if (folded === "mid" && next === "level") {
+      level ??= 4;
+      index += 2;
+      continue;
+    }
+    kept.push(token);
     index += 1;
   }
   if (level === undefined) return null;
-  const remaining = kept.filter(word => !EMPLOYMENT_TYPE_QUERY_FILLERS.has(word));
+  const remaining = kept.every(word => EMPLOYMENT_TYPE_QUERY_FILLERS.has(word.toLowerCase())) ? [] : kept;
   return { query: remaining.join(" "), level };
 }
 
