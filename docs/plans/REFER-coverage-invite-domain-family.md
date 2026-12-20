@@ -110,3 +110,7 @@ unchanged; only whether a listed sibling domain counts as the same company.
 - `server/supplyReward.ts:135-160`; `server/companyDomainRouting.ts:8-24`;
   `shared/companyDirectorySeed.ts:32`; `docs/SUPPLY_SPRINT.md:40,47`; `shared/supplyReward.ts:6`;
 - Fixture on main `cb156940c`, 20 Dec 2026 (`FIXTURE legacy/otp/control` lines above).
+
+## Status
+
+- REFER-coverage-invite-domain-family: in progress — new-provider-18/deepseekv4.1-flash-1214 · a6c4 — 2026-12-21 — branch agent/queue/refer-coverage-invite-domain-family
