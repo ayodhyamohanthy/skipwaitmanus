@@ -25,6 +25,7 @@ import { GoalFeedbackModal } from "@/components/goal/GoalFeedbackModal";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { selectableLanguages } from "@/lib/i18n";
 import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
+import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 
 /** One menu row: the goal label type in ink-2, tinted on hover and on keyboard highlight. */
 function MenuItem({ icon: Icon, label, disabled = false, onSelect, className = "" }: { icon: LucideIcon; label: string; disabled?: boolean; onSelect: (event: Event) => void; className?: string }) {
@@ -119,6 +120,13 @@ function GroupsMenuItem() {
   return <MenuItem icon={Users} label="Groups" onSelect={() => setLocation("/groups")} />;
 }
 
+/** CIRCLE-release (D-565): the Circles entry follows the shared switch, so a rollback leaves no dead link (D-153). */
+function CirclesMenuItem() {
+  const [, setLocation] = useLocation();
+  if (!REFERRAL_CIRCLES_ENABLED) return null;
+  return <MenuItem icon={Users} label="Circles" onSelect={() => setLocation("/circles")} />;
+}
+
 /** FIRSTVISIT-inbox-alerts: the employer dashboard entry is shown only to accounts that already have an employer account. */
 function EmployerMenuItem() {
   const [, setLocation] = useLocation();
@@ -208,6 +216,7 @@ export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedb
                 <MenuItem icon={FileText} label="My requests" onSelect={() => setLocation("/requests")} />
                 <MenuItem icon={ShieldCheck} label="Referral proofs" onSelect={() => setLocation("/referral-proof")} />
                 <MenuItem icon={BadgeCheck} label="Verified work history" onSelect={() => setLocation("/verified-history")} />
+                <CirclesMenuItem />
                 <GroupsMenuItem />
                 <SkippyMenuItem />
                 <InternalOpeningsMenuItem />
