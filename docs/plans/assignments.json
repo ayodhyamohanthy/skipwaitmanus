@@ -31781,6 +31781,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-896 CEO review (seeker journey, search; D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main d6cb39af9, API 47fb0d200, web cb156940c): GET /api/jobs/results?q=jobs%20in%20stripe&offset=0 answers total 5 with splitQuery in stripe, splitLocation null while jobs at stripe 725; jobs in microsoft 6 vs jobs at microsoft 7; jobs in amazon 1 vs 5; jobs in openai 26 vs 906; jobs in google 1 (split google) vs 4; jobs in sofi 1 (split sofi) vs 67; engineer in stripe 4 vs engineer at stripe 157; /api/search?q=jobs%20in%20stripe answers kind job-title 0 while jobs at stripe is kind company-name 725. Cause: stripCompanySearchWord accepts only a leading <COMPANY_SEARCH_WORDS> at pair; D-843 needs a place split; D-765 is limited to queries with no job-title word; D-868 needs a role word beside a place alias; /jobs resolveCompanySearchWordQuery finds no company in in stripe. Fix: add shared inCompanyAtQuery that rewrites a trailing <COMPANY_SEARCH_WORDS> in <listed company> to at when the company is not a real place (jobs in google and jobs in sofi included) and a role word in <listed company> only when the company is not known to the gazetteer, in search.ts and jobExplorerStore.ts before the place split; keep jobs in phoenix 252, jobs in bengaluru 908, jobs in london 1588, engineer in phoenix 112, engineer in sofi and all at forms; red-first tests; live readback. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-expiries-scope.md",
+      "syncedTo": "D-907",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-expiries-scope",
+      "title": "D-018 baseline Expiries card counts operator-domain, admin, suspended and sandbox expire transitions: count an expire only for a real ask",
+      "lane": "admin-baseline-expiries-scope",
+      "branch": "agent/queue/admin-baseline-expiries-scope",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-expiries-scope.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-907 CEO review (money and funnel numbers; D-018, D-086, D-393 (a), D-593, D-704, D-710, D-800, D-174, D-153, D-437, D-434, D-200, D-085): main 68b702292. server/flowBaseline.ts:135-145 counts every expire transition in transitions (expiriesTotal/expiriesLast7), while loadTransitionsSince (server/flowBaselineSource.ts:47-48) reads every referralTransitionEvents row since the window start with no request filter; the weekly table, latency samples and north-star share apply isRealAsk (!operatorSet.has(domain) && isDemandEligibleSeeker(request), server/flowBaseline.ts:110, shared/companyDemand.ts:83-87, D-704/D-710/D-800) and loadRequests drops the sandbox seeker's rows (server/flowBaselineSource.ts:36-39, D-393 (a)). GoalFlowBaselinePanel.tsx:53 labels the card Expiries, last 7 days with detail N unclaimed asks expired in the window. Fixture on main 68b702292 (clock 2026-12-20 12:00 UTC, operatorDomains [skipwait.me], five asks created 2026-12-15 each with an expire transition on 2026-12-18: one real acme.com ask beside a skipwait.me operator ask, an admin-role ask, a suspended-user ask and a suspended-person ask, plus an expire transition for request id 99 absent from loadRequests) reports expiries {total:6,last7Days:6} while the latest week reads asks 1, expired 1. D-800's packet explicitly kept expiries unchanged; no open row or PR covers the Expiries card (ADMIN-baseline-hired-outcome D-736 is the weekly outcome classification; ADMIN-baseline-active-reverify D-794 is external referrer freshness). Fix: in server/flowBaseline.ts count an expire transition only when createdById.has(transition.requestId) (the map already holds every real ask, including one created before the window, set before the weekly bucket lookup at :125-126); keep the weekly table, latency, north-star share, waiting demand, external referrers, coverage, coverageSummary, demandSummary, subscribers and dataQuality unchanged. Red-first server/flowBaseline.test.ts: the fixture above gives expiries {total:1,last7Days:1}; a real ask created before the window whose expire transition is inside the window still counts; existing fixtures unchanged. Shares server/flowBaseline.ts and server/flowBaseline.test.ts with the open ADMIN-baseline-hired-outcome and ADMIN-baseline-weekly-scope rows; whoever lands second merges current main and keeps both changes. No schema, migration, API shape, panel copy, switch, env key, dependency, provider call, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
