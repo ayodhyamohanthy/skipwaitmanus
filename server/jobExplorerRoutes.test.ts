@@ -159,6 +159,14 @@ describe("GET /api/jobs/results", () => {
     expect(test.results).toHaveBeenCalledExactlyOnceWith({ q: "stripe careers", offset: 0 });
   });
 
+  it("SEARCH-jobs-at-company-place-alias (D-843): passes jobs at <company> through unchanged and keeps the strict response", async () => {
+    const test = resultsApp();
+    const response = await request(test.app).get("/api/jobs/results?q=jobs%20at%20sofi");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(resultsBody);
+    expect(test.results).toHaveBeenCalledExactlyOnceWith({ q: "jobs at sofi", offset: 0 });
+  });
+
   it("wires and reads the production store with the released source switch", async () => {
     const results = vi.fn(async () => resultsBody);
     const factory = vi.spyOn(storeModule, "createJobExplorerStore").mockReturnValue({ results });
@@ -241,6 +249,26 @@ describe("GET /api/jobs/results", () => {
     expect(response.body.splitLocation).toBe("india");
     expect(response.body).not.toHaveProperty("splitQuery");
     expect(results).toHaveBeenCalledExactlyOnceWith({ q: "remote in india", offset: 0 });
+  });
+
+  it("D-833: passes a place-first remote split through the strict response with splitWorkMode, splitLocation and splitQuery", async () => {
+    const split: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote", splitLocation: "bengaluru", splitQuery: "engineer" };
+    const results = vi.fn(async () => split);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "bengaluru remote engineer" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitWorkMode).toBe("remote");
+    expect(response.body.splitLocation).toBe("bengaluru");
+    expect(response.body.splitQuery).toBe("engineer");
+    const bare: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote", splitLocation: "bengaluru" };
+    const bareResults = vi.fn(async () => bare);
+    const bareApp = resultsApp({ store: fullStore({ results: bareResults }) });
+    const bareResponse = await request(bareApp.app).get("/api/jobs/results").query({ q: "bengaluru remote jobs" });
+    expect(bareResponse.status).toBe(200);
+    expect(bareResponse.body.splitWorkMode).toBe("remote");
+    expect(bareResponse.body.splitLocation).toBe("bengaluru");
+    expect(bareResponse.body).not.toHaveProperty("splitQuery");
+    expect(bareResults).toHaveBeenCalledExactlyOnceWith({ q: "bengaluru remote jobs", offset: 0 });
   });
 
   it("D-755/D-452 (8): passes the list-level updatedAt through the strict response and refuses a malformed one", async () => {
