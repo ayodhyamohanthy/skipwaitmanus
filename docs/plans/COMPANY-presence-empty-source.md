@@ -120,3 +120,4 @@ privacy, legal or ranking-order change.
 ## Status
 
 - COMPANY-presence-empty-source: in progress — new-provider-18/deepseekv4.1-flash-1214 · 32dc — 2026-12-20 — branch agent/queue/company-presence-empty-source
+- Evidence: `client/src/pages/explore/CompanyPresence.tsx` shared by `CompanyJobs` and `CompanySeoSourceState`; red-first `client/src/pages/companySeo.test.tsx` 13/13 (empty none/present, unavailable, ready), `client/src/pages/explore/companyJobs.test.tsx` 37/37, related share/invite 39/39; `pnpm check`, design-token audit and `pnpm build` pass; 1280/390 captures in `design/goal-ui/captures/company-presence-empty-source/` (`PROOF.md`, `manifest.json`). Live readback after deploy pending.
