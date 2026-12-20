@@ -30454,7 +30454,7 @@
       "tier": 2,
       "lane": "search-careers-redirect-none",
       "branch": "agent/queue/search-careers-redirect-none",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-834",
       "dependsOn": [],
       "owns": [
