@@ -5,7 +5,7 @@
 | Task / tier | `REFER-password-signin-landing` / Tier 2 |
 | Lane / branch | `refer-password-signin-landing` / `agent/queue/refer-password-signin-landing` |
 | Packet | `docs/plans/REFER-password-signin-landing.md` |
-| Checked | main `4ab702cff`, D-911 |
+| Checked | main `4ab702cff`, D-913 |
 | Depends on | none |
 
 ## Why
@@ -107,4 +107,4 @@ environment key, dependency, price, money, login, identity, privacy, legal or ra
 
 ## Status
 
-- REFER-password-signin-landing: todo — registered by CEO review (D-911) — 2026-12-20.
+- REFER-password-signin-landing: todo — registered by CEO review (D-913) — 2026-12-20.
