@@ -209,4 +209,4 @@ store stay unchanged; agents still never buy credits or plans (D-141).
 
 ## Status
 
-- AGENT-ACT-credits: todo — registered by D-904 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
+- AGENT-ACT-credits: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 6ff0 — 2026-12-20 — branch agent/queue/agent-act-credits
