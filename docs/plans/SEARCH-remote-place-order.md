@@ -58,4 +58,4 @@ Shares `shared/jobsResults.ts`, `shared/search.ts`, `server/search.ts`, `server/
 
 ## Status
 
-- SEARCH-remote-place-order: todo — registered by CEO review (D-833), 2026-12-20.
+- SEARCH-remote-place-order: in progress — DeepSeek V4.1 Flash 1214 · f9de — 2026-12-20 — branch agent/queue/search-remote-place-order
