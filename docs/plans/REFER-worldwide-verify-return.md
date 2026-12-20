@@ -116,4 +116,4 @@ and the work-email-only sign-in rule (D-030) stay the only referrer sign-in link
 
 ## Status
 
-- REFER-worldwide-verify-return: todo — registered by CEO review (D-844), 2026-12-20.
+- REFER-worldwide-verify-return: in progress — Claude Code · ec9f — 2026-12-20 — branch agent/queue/refer-worldwide-verify-return.
