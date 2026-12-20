@@ -5,7 +5,7 @@
 | Task / tier | `SEARCH-career-stage-level-query` / Tier 2 |
 | Lane / branch | `search-career-stage-level-query` / `agent/queue/search-career-stage-level-query` |
 | Packet | `docs/plans/SEARCH-career-stage-level-query.md` |
-| Checked | main `586901965` (live reads 2026-12-20), D-890 |
+| Checked | main `b0049627d` (live reads 2026-12-20), D-892 |
 | Depends on | none |
 
 ## Why
@@ -17,7 +17,7 @@ level 2 "Entry / junior" and shows **4,973 engineer jobs** there (160 in India),
 nothing because the query words are matched against titles that rarely say "fresher" or
 "entry level", and "mid" is read as a place:
 
-Live evidence, 20 Dec 2026 (main `586901965`, live API `47fb0d200`, web `cb156940c`):
+Live evidence, 20 Dec 2026 (main `b0049627d`, live API `47fb0d200`, web `cb156940c`):
 
 | Read | Answer |
 |---|---|
@@ -40,7 +40,7 @@ Live evidence, 20 Dec 2026 (main `586901965`, live API `47fb0d200`, web `cb15694
 | `GET /api/search?q=junior%20engineer` | 200, `kind: "job-title"`, 20 jobs (first page) |
 | `GET /api/jobs/results?q=full%20time` | 200, `total: 13,277`, `splitEmploymentType: "full_time"` (the D-812 pattern is live) |
 
-Code facts on main `586901965`:
+Code facts on main `b0049627d`:
 
 - `shared/jobsResults.ts:115,122` — `jobsResultsQuerySchema` has a `level` filter (1–10) that
   the SQL read already applies (`server/search.ts:1671` reads `catalogJobs.level`).
@@ -48,10 +48,11 @@ Code facts on main `586901965`:
   `splitEmploymentTypeQuery(query)` (bare employment-type phrase → `employmentType`, no title
   words); `:615,629` — `jobsResultsResponseSchema` carries `splitEmploymentType`.
 - `server/locationSearch.ts:247` — `CAREER_STAGE_WORDS = new Set(["grad", "mid"])` (D-810) is
-  applied in `barePlaceQuery` (`:265`) and `splitTrailingLocation` (`:301`) but **not** in the
-  `splitLeadingLocation` guard (`:325`: `JOB_SEARCH_WORDS || EMPLOYMENT_TYPE_WORDS ||
-  TITLE_WORDS || COMMON_WORD_PLACE_ALIASES`), so a leading "mid" is read as Mérida's alias
-  `MID` and `q=mid level engineer` answers jobs in Mérida instead of the typed words.
+  applied in `barePlaceQuery` (`:272`) and `splitTrailingLocation` (`:315`) but **not** in the
+  `splitLeadingLocation` guard (`:339`: `JOB_SEARCH_WORDS`, `EMPLOYMENT_TYPE_WORDS`,
+  `TITLE_WORDS`, `COMMON_WORD_PLACE_ALIASES`, `SHORT_JOB_ABBREVIATION_ALIASES`), so a leading
+  "mid" is read as Mérida's alias `MID` and `q=mid level engineer` answers jobs in Mérida
+  instead of the typed words.
 - `server/jobExplorerStore.ts:749-755` — `results()` parses the query, calls
   `splitLeadingRemoteQuery` and keeps `splitValues` (`splitQuery`, `splitWorkMode`,
   `splitLocation`, `splitPlaceOnly`, `splitEmploymentType`); `:947-955` applies D-812's
@@ -105,7 +106,7 @@ search rows cover other query shapes.
   - add `splitLevel: jobLevelSchema.optional()` to `jobsResultsResponseSchema` (absent when no
     split).
 - **`server/locationSearch.ts`**: add `CAREER_STAGE_WORDS` to the `splitLeadingLocation` guard
-  at `:325` so a leading career-stage word is never a place ("mid level engineer",
+  at `:339` so a leading career-stage word is never a place ("mid level engineer",
   "mid engineer", "grad engineer" stay as typed); keep every real leading place split and the
   D-810 trailing fixtures unchanged.
 - **`server/jobExplorerStore.ts`**: in `results()`, apply `splitCareerStageQuery(query.q)` right
@@ -156,7 +157,7 @@ search rows cover other query shapes.
     `fresher jobs` and `entry level jobs` → empty query, level 2; negatives: `entry clerk`,
     `data entry`, `new grad engineer`, `graduate engineer`, `senior engineer`, `intern`,
     `internship`, `mid engineer`, `engineer`; keep every existing fixture unchanged.
-  - `server/locationSearch.test.ts`: a red-first D-890 block — `splitLeadingLocation` is null
+  - `server/locationSearch.test.ts`: a red-first D-892 block — `splitLeadingLocation` is null
     for `mid level engineer`, `mid engineer`, `grad engineer`; controls `Engineer in Bengaluru`
     and `bengaluru software engineer` still split; keep the D-810 trailing fixtures unchanged.
   - `server/jobExplorerStore.test.ts`: `q=fresher engineer` answers the same jobs as
@@ -245,7 +246,7 @@ merges current `main` and keeps both changes.
 
 ## Sources
 
-- Live reads 20 Dec 2026 (main `586901965`, API `47fb0d200`, web `cb156940c`):
+- Live reads 20 Dec 2026 (main `b0049627d`, API `47fb0d200`, web `cb156940c`):
   `GET https://skipwait.me/api/jobs/results?q=fresher%20engineer` (0), `q=fresher` (0),
   `q=fresher%20jobs` (0, splitQuery fresher), `q=software%20engineer%20fresher` (0),
   `q=entry%20level%20engineer` (1), `q=entry%20level` (15), `q=junior%20engineer` (22; India 0),
@@ -255,8 +256,8 @@ merges current `main` and keeps both changes.
   (38,443; level 2 13,843), `q=full%20time` (13,277, splitEmploymentType full_time);
   `GET https://skipwait.me/api/search?q=fresher` (0 jobs), `q=fresher%20engineer` (0),
   `q=entry%20level%20engineer` (1), `q=junior%20engineer` (20).
-- Main `586901965`: `shared/jobsResults.ts:115,122,300,503,533,615,629`; `shared/search.ts:105,123,129`;
-  `server/locationSearch.ts:247,265,301,315,325`; `server/jobExplorerStore.ts:745,749,753,947-955,974`;
+- Main `b0049627d`: `shared/jobsResults.ts:115,122,300,503,533,615,629`; `shared/search.ts:105,123,129`;
+  `server/locationSearch.ts:247,272,284,315,329,339`; `server/jobExplorerStore.ts:745,749,753,947-955,974`;
   `server/search.ts:147,210,314,595,1113-1120,1203,1566,1579,1669,1671`;
   `client/src/pages/jobs/JobsResultsPage.tsx:86-89,126-136`;
   `client/src/pages/explore/universalSearch.ts:99,172`;
@@ -266,4 +267,4 @@ merges current `main` and keeps both changes.
 
 ## Status
 
-- SEARCH-career-stage-level-query: todo — registered by CEO review (D-890), 2026-12-20.
+- SEARCH-career-stage-level-query: todo — registered by CEO review (D-892), 2026-12-20.

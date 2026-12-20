@@ -160,6 +160,7 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
         onSend={() => { void send(); }}
         onAccept={async vouchBasis => { await acceptReview(request!.id, vouchBasis, fetchToken); await reload(); }}
         onPass={async (reason, passReason) => { await decideReview(request!.id, "declined", reason, fetchToken, passReason); setPassed(true); }}
+        onDeclineRule={async index => { await decideReview(request!.id, "declined", "role_not_a_fit", fetchToken, undefined, undefined, index); setPassed(true); }}
         onMarkReferred={async reference => { await recordProgress(request!.id, "intro_made", fetchToken, reference); await reload(); }}
         onExtendReferredDeadline={async () => { await extendReferredDeadline(request!.id, fetchToken); await reload(); }}
         onStepBack={async () => { await stepBackFromReferral(request!.id, fetchToken); setMessages([]); setSteppedBack(true); }}
