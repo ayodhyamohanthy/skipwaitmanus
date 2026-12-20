@@ -113,4 +113,4 @@ provider call, no price, money-rule, login, identity, privacy or legal-text chan
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-800 under D-200; docs-only carrier.
+- ADMIN-baseline-weekly-scope: in progress — DeepSeek V4.1 Flash 1214 · 1411 — 2026-12-20 — branch agent/queue/admin-baseline-weekly-scope
