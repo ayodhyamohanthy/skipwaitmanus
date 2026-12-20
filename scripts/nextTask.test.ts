@@ -2299,6 +2299,41 @@ describe("D-202: every pick opens with the newest decisions", () => {
   });
 });
 
+describe("D-942: the latest report and the assignment row agree", () => {
+  const report = (id: string, status: string): Report => ({ id, status, who: "Qwen · s1", at: NOW - HOUR, note: "status" });
+  const row = (id: string, extra: Record<string, unknown> = {}) => task(id, extra);
+  const board = (tasks: ReturnType<typeof task>[], reports: Report[]) =>
+    statusBoard({ tasks, branches: new Map(), openPrs: new Map(), reports, now: NOW });
+
+  it("withholds a latest-landed row still marked todo from open-build hand-off and shows it stale", () => {
+    expect(pick([row("A"), row("B")], { reports: [report("A", "landed")] })).toMatchObject({ kind: "build", task: { id: "B" } });
+    const rows = board([row("A")], [report("A", "landed")]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "stale (landed report)", reportGap: "landed-report-not-done" });
+  });
+
+  it("keeps a latest-landed row whose assignment row is done clean", () => {
+    const rows = board([row("A", { status: "done" })], [report("A", "landed")]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: null });
+  });
+
+  it("leaves a latest-review row marked todo open to the picker", () => {
+    expect(pick([row("A")], { reports: [report("A", "review")] })).toMatchObject({ kind: "build", task: { id: "A" } });
+    const rows = board([row("A")], [report("A", "review")]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "todo", reportGap: null });
+  });
+
+  it("flags a done row whose latest report is not landed, without touching the row status", () => {
+    const rows = board([row("A", { status: "done" })], [report("A", "review")]);
+    expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: "done-row-without-landed-report" });
+    expect(row("A", { status: "done" }).status).toBe("done");
+  });
+
+  it("does not invent a report gap for an old done row that never had a report", () => {
+    const rows = board([row("A", { status: "done" })], []);
+    expect(rows[0]).toMatchObject({ id: "A", state: "done", reportGap: null });
+  });
+});
+
 describe("runLocalCleanup (BRANCH-HYGIENE-2)", () => {
   it("deletes merged local branches whose upstream is gone and reports one line", () => {
     const deleted: string[] = [];
