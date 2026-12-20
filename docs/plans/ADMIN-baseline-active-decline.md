@@ -93,4 +93,4 @@ login, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-859 (D-515 stand-in, supply/funnel focus); docs-only carrier.
+- 20 Dec 2026: in progress — DeepSeek V4.1 Flash · 9bb0 — 2026-12-20 — branch agent/queue/admin-baseline-active-decline
