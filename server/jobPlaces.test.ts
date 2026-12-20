@@ -11,10 +11,10 @@ const region = (id: number, name: string, regionCode: string, countryCode: strin
   kind: "region" as const, id, name, asciiName: name, aliases: [], countryCode, regionCode, population: 0,
 });
 const city = (
-  id: number, name: string, asciiName: string, countryCode: string, regionCode: string | null, aliases: readonly string[] = [],
+  id: number, name: string, asciiName: string, countryCode: string, regionCode: string | null, aliases: readonly string[] = [], population = 100_000,
 ) => ({
   kind: "city" as const, id, name, asciiName, aliases: [...aliases], countryCode, regionCode,
-  population: 100_000, latitude: 1, longitude: 1, featureCode: "PPL",
+  population, latitude: 1, longitude: 1, featureCode: "PPL",
 });
 const fixture = () => ({
   version: 1,
@@ -43,13 +43,13 @@ const fixture = () => ({
     city(1277333, "Bengaluru", "Bengaluru", "IN", "IN.19", ["Bangalore", "ಬೆಂಗಳೂರು"]),
     city(4931972, "Cambridge", "Cambridge", "US", "US.MA"),
     city(2653941, "Cambridge", "Cambridge", "GB", "GB.CAM"),
-    city(5391959, "San Francisco", "San Francisco", "US", "US.CA", ["SF"]),
+    city(5391959, "San Francisco", "San Francisco", "US", "US.CA", ["SF"], 827_526),
     city(2988507, "Paris", "Paris", "FR", null),
     city(4717560, "Paris", "Paris", "US", "US.TX"),
-    city(4671654, "Austin", "Austin", "US", "US.TX"),
+    city(4671654, "Austin", "Austin", "US", "US.TX", [], 974_447),
     city(4180439, "Atlanta", "Atlanta", "US", "US.GA"),
     city(3448439, "São Paulo", "Sao Paulo", "BR", null),
-    city(1690019, "San Francisco", "San Francisco", "PH", null),
+    city(1690019, "San Francisco", "San Francisco", "PH", null, [], 79_718),
     city(790015, "Inđija", "Indjija", "US", "US.TX", ["India"]),
     city(149155, "Usa River", "Usa River", "PH", null, ["USA"]),
     country(2750405, "The Netherlands", "NL", 17_000_000),
@@ -62,10 +62,10 @@ const fixture = () => ({
     region(2007, "Washington", "US.WA", "US"),
     region(2008, "Leinster", "IE.L", "IE"),
     city(2759794, "Amsterdam", "Amsterdam", "NL", null),
-    city(6173331, "Vancouver", "Vancouver", "CA", "CA.02"),
-    city(5814616, "Vancouver", "Vancouver", "US", "US.WA"),
-    city(2964574, "Dublin", "Dublin", "IE", "IE.L"),
-    city(5344157, "Dublin", "Dublin", "US", "US.CA"),
+    city(6173331, "Vancouver", "Vancouver", "CA", "CA.02", [], 662_248),
+    city(5814616, "Vancouver", "Vancouver", "US", "US.WA", [], 196_442),
+    city(2964574, "Dublin", "Dublin", "IE", "IE.L", [], 1_024_027),
+    city(5344157, "Dublin", "Dublin", "US", "US.CA", [], 57_721),
     country(1835841, "South Korea", "KR", 51_000_000),
     region(1835847, "Seoul", "KR.11", "KR"),
     city(1835848, "Seoul", "Seoul", "KR", "KR.11"),
@@ -305,6 +305,50 @@ describe("job place resolution", () => {
     }
   });
 
+  it("D-816: a state or province code matches the city's bare-name jobs", () => {
+    const places = resolver();
+    expect(places.matcher("San Francisco, CA")(["San Francisco"])).toBe(true);
+    expect(places.matcher("San Francisco, California, United States")(["San Francisco"])).toBe(true);
+    expect(places.matcher("San Francisco, CA")(["San Francisco, CA"])).toBe(true);
+    expect(places.matcher("San Francisco, CA")(["SF"])).toBe(true);
+    expect(places.matcher("Austin, TX")(["Austin"])).toBe(true);
+    expect(places.matcher("Austin, TX")(["Austin, TX"])).toBe(true);
+    expect(places.matcher("Toronto, ON")(["Toronto"])).toBe(true);
+    expect(places.matcher("Vancouver, BC")(["Vancouver"])).toBe(true);
+    expect(places.matcher("Vancouver, WA")(["Vancouver"])).toBe(false);
+    expect(places.matcher("New York, NY")(["New York"])).toBe(true);
+    expect(places.matcher("New York, NY")(["New York, NY"])).toBe(true);
+    expect(places.matcher("New York, New York")(["New York"])).toBe(true);
+    expect(places.matcher("New York, NY")(["San Francisco"])).toBe(false);
+    expect(places.matcher("Austin, TX")(["San Francisco"])).toBe(false);
+    expect(places.resolve(["New York, NY"]).placeIds).toEqual(expect.arrayContaining([7010, 6252001]));
+    expect(places.compile("New York, NY").placeIds).toEqual([7010]);
+  });
+  it("D-816: country-qualified and non-dominant cities stay precise", () => {
+    const places = resolver();
+    expect(places.matcher("Dublin, IE")(["Dublin"])).toBe(false);
+    expect(places.matcher("Dublin, IE")(["Dublin, IE"])).toBe(true);
+    expect(places.matcher("Dublin, US")(["Dublin"])).toBe(false);
+    expect(places.matcher("Dublin, US")(["Dublin, CA"])).toBe(true);
+    expect(places.matcher("Dublin, California, United States")(["Dublin"])).toBe(false);
+    expect(places.matcher("Dublin, California, United States")(["Dublin, CA"])).toBe(true);
+    expect(places.matcher("Dublin, CA")(["Dublin"])).toBe(false);
+    expect(places.matcher("Dublin, CA")(["Dublin, CA"])).toBe(true);
+  });
+  it("D-816: an Australian province code matches Sydney's bare-name jobs", () => {
+    const base = fixture();
+    const places = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+      ...base,
+      places: [
+        ...base.places.filter(place => place.id !== 7028),
+        region(7034, "New South Wales", "AU.02", "AU"),
+        city(7028, "Sydney", "Sydney", "AU", "AU.02", [], 5_638_830),
+      ],
+    })));
+    expect(places.matcher("Sydney, NSW")(["Sydney"])).toBe(true);
+    expect(places.matcher("Sydney, NSW")(["Sydney, NSW"])).toBe(true);
+    expect(places.matcher("Sydney, NSW")(["Melbourne"])).toBe(false);
+  });
   it("keeps country ancestry when a city has no region and rejects empty inputs", () => {
     const places = resolver();
     const paris = places.resolve(["Paris, France"]);
