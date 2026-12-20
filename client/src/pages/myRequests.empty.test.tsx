@@ -5,9 +5,16 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type * as ReferralCirclesContract from "@shared/referralCircles";
 import { MyRequestsView } from "./MyRequests";
 
 const { go, getToken, auth } = vi.hoisted(() => ({ go: vi.fn(), getToken: vi.fn().mockResolvedValue("test-token"), auth: { openSignIn: vi.fn() } }));
+// CIRCLE-release (D-565): the empty-state Circles link follows the shared switch, so a rollback leaves no dead link.
+const circles = vi.hoisted(() => ({ on: true }));
+vi.mock("@shared/referralCircles", async importOriginal => ({
+  ...await importOriginal<typeof ReferralCirclesContract>(),
+  get REFERRAL_CIRCLES_ENABLED() { return circles.on; },
+}));
 
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: 4106, getToken, openSignIn: auth.openSignIn }),
@@ -32,8 +39,8 @@ function stubRequests(requests: unknown[]) {
     : { ok: true, status: 200, json: async () => ({ requests }) }));
 }
 
-beforeEach(() => stubRequests([]));
-afterEach(() => { cleanup(); go.mockClear(); vi.unstubAllGlobals(); });
+beforeEach(() => { circles.on = true; stubRequests([]); });
+afterEach(() => { cleanup(); go.mockClear(); vi.unstubAllGlobals(); circles.on = true; });
 
 describe("My asks empty state", () => {
   it("draws one honest zero state with a real next step, never a fabricated preview", async () => {
@@ -53,6 +60,19 @@ describe("My asks empty state", () => {
     expect(screen.getByRole("link", { name: "New request" }).getAttribute("href")).toBe("/explore");
     // The kit's second next step survives the move (0e1ccba4): finish the profile.
     expect(screen.getByRole("link", { name: "Finish setup" }).getAttribute("href")).toBe("/onboarding");
+  });
+
+  it("shows the Circles link in the empty state and routes to /circles", async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId("goal-empty-state")).toBeTruthy());
+    expect(screen.getByRole("link", { name: "Get referred by people you already know in your circles" }).getAttribute("href")).toBe("/circles");
+  });
+
+  it("keeps the Circles link out of the empty state when the circles switch is off (D-153 zero dead links)", async () => {
+    circles.on = false;
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId("goal-empty-state")).toBeTruthy());
+    expect(screen.queryByRole("link", { name: "Get referred by people you already know in your circles" })).toBeNull();
   });
 
   it("shows the approved ask as a single link row with unread messages, never the referrer id", async () => {

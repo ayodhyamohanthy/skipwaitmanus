@@ -32,6 +32,7 @@ import { fetchMyRequests, type ReferralRequest } from "@/components/requests/req
 import { fetchOpenReferralInbox, openReferralInboxQueryKey } from "@/components/requests/requestsApi";
 import { InterestedInYou } from "@/components/requests/InterestedInYou";
 import { OPEN_REFERRAL_TABS, OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
+import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 import { STATUS_HELP_ENABLED, statusHelpFor } from "@/components/requests/statusHelp";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -434,6 +435,12 @@ export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnab
             <GoalEmptyState className="pb-3" title="No referral requests yet." body="Pick a company, find a verified referrer, and write a referral request." action={{ label: "Explore companies", onClick: () => go("/explore") }} />
             <p className="px-5 pb-6 max-gdesk:px-4">
               <Link href="/onboarding" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Finish setup</Link>
+              {REFERRAL_CIRCLES_ENABLED ? (
+                <>
+                  <span aria-hidden="true" className="mx-2 text-g-ink-3">·</span>
+                  <Link href="/circles" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Get referred by people you already know in your circles</Link>
+                </>
+              ) : null}
             </p>
           </>
         ) : null}
