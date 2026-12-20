@@ -6,7 +6,7 @@
 | Lane / branch | `qa-verify-unmarked-fixed-bug-issues` / `agent/queue/qa-verify-unmarked-fixed-bug-issues` |
 | Depends on | none |
 | Tracked issues | #2823, #3449, #3404 |
-| Checked | main `5989e243c`, live web `cb156940c`, live API `1bdd8b3e`, D-877 |
+| Checked | main `5989e243c`, live web `cb156940c`, live API `1bdd8b3e`, D-884 |
 
 ## Why
 
@@ -103,4 +103,4 @@ privacy or legal-text change. Docs-only; focused script tests and required CI.
 
 ## Status
 
-- QA-verify-unmarked-fixed-bug-issues: todo — registered by D-877.
+- QA-verify-unmarked-fixed-bug-issues: todo — registered by D-884.
