@@ -726,7 +726,12 @@ async function readJobResults(
   }
   // A cached aggregate keeps the presence set it was counted with, so total and page always agree.
   const plan = buildJobExplorerQueries(effectiveQuery, now, aggregates.locationFilter, aggregates.presentIds, aggregates.locationFirstFilter);
-  const page = rows(pageRow, await snapshot.execute(plan.page));
+  // A seeker can page past the end of a catalog that moved under them: the aggregate may be a cached count
+  // taken before rows expired, so an offset at or past the total is an ordinary empty page with the true
+  // total and facets, never a server error. The invariant below still catches a page that is too long or
+  // longer than the total allows, which is a real inconsistency.
+  const readPage = rows(pageRow, await snapshot.execute(plan.page));
+  const page = query.offset >= aggregates.total ? [] : readPage;
   if (page.length > JOBS_RESULTS_PAGE_SIZE || page.length > Math.max(0, aggregates.total - query.offset)) throw new Error("Invalid job search page");
   const ids = Array.from(new Set(page.map(job => job.companyId)));
   const present = ids.length ? await snapshot.presentCompanyIds(ids) : new Set<number>();
