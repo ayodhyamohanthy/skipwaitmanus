@@ -214,10 +214,10 @@ describe("personal-data export completeness", () => {
       openReferrals: [expect.objectContaining({ source: "source-A" })],
       referrerSearch: [expect.objectContaining({ consent: "granted" })],
       referrerSearchExclusions: [expect.objectContaining({ companyName: "Acme A", companyDomain: "acme-a.example" })],
-      talentDiscovery: [expect.objectContaining({ source: "talent-A" })],
+      talentDiscovery: [expect.objectContaining({ policyVersion: "v1", grantedAt: NOW, revokedAt: null })],
       hiddenCompanies: [expect.objectContaining({ companyName: "Hidden A" })],
     });
-    expect(exported.agentGrants).toEqual({ grants: [expect.objectContaining({ name: "Grant A", keyPrefix: "sk_A" })], pausedAt: NOW.toISOString(), updatedAt: NOW.toISOString() });
+    expect(exported.agentGrants).toEqual({ grants: [expect.objectContaining({ name: "Grant A", keyPrefix: "sk_A" })], pausedAt: NOW, updatedAt: NOW });
     expect(exported.referrerRequests).toEqual({ requests: [expect.objectContaining({ id: 502, companyDomain: "acme-other.example" })], transitions: [expect.objectContaining({ referralRequestId: 502, action: "accepted" })] });
     expect(exported.passkeys).toEqual([expect.objectContaining({ deviceName: "Device A" })]);
     expect(exported.blocks).toEqual([expect.objectContaining({ blockedUserId: OTHER, reason: "Block A" })]);
