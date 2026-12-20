@@ -267,4 +267,4 @@ merges current `main` and keeps both changes.
 
 ## Status
 
-- SEARCH-career-stage-level-query: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 4caa — 2026-12-20 — branch agent/queue/search-career-stage-level-query
+- SEARCH-career-stage-level-query: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 4caa — 2026-12-20 — branch agent/queue/search-career-stage-level-query — built: splitCareerStageQuery and splitLevel on /api/jobs/results, /api/search, /jobs and /explore plus the leading-place career-stage guard; 103 D-892 tests red first then green, 9 affected files 1,991/1,991, pnpm check, design-token audit, migration lint, deploy triggers and build OK; full vitest 27,672 passed / 70 skipped with 9 pre-existing failures (3 macOS script env, 6 parallel-load flakes passing alone); PR pending
