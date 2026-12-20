@@ -31459,6 +31459,76 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-886 CEO review (D-515 stand-in, referrer journey focus; D-517, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 1d6299e32): D-517 (4) says decline may name the rule not followed and the seeker sees it; the queue detail pane shows the poster rules beside the seeker answers and offers the rule-named decline choices (client/src/pages/MyCompanyInbox.tsx:572,611 PostRulesReview + PostRulesDeclineChoices), but the inbox Review the request next step links to /conversation/<id>?from=inbox (client/src/pages/goal/inbox/GoalInbox.tsx:62, client/src/components/inbox/inboxThreads.ts:140), where client/src/pages/conversation/ReferrerConversation.tsx:239-246 renders Accept & connect / Pass privately and PreAcceptQuestionPanel with no PostRulesReview, and its phone GoalSheet and desktop GoalPassReasons pass flows (:305-350) list only PASS_REASON_OPTIONS with no PostRulesDeclineChoices and no declineRuleIndex on onPass (:115); client/src/pages/ReferralConversation.tsx:162 calls decideReview(request.id, declined, reason, fetchToken, passReason) with no declineRuleIndex; client/src/lib/threadApi.ts:54-66 previewSchema has no rules, ruleAnswers or rulesStillMatch and ThreadRequest (:97-136) has no such fields, so the server preview fields are stripped, and decideReview (:226-235) sends no declineRuleIndex; server/db.ts:3697-3701 getUnclaimedCompanyReferralPreview already returns rules, ruleAnswers, rulesVersion, rulesStillMatch for the poster rules request and server/db.ts:3438-3440,5416 / server/privateReferralRoutes.ts:1810 already accept declineRuleIndex and write the rule-named decline line. Fix: parse rules, ruleAnswers and rulesStillMatch on previewSchema and carry them on ThreadRequest; extend decideReview with an optional declineRuleIndex; render PostRulesReview when deciding and PostRulesDeclineChoices in both pass flows; wire onDeclineRule in ReferralConversation; red-first conversation tests. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "REFER-verify-company-search",
+      "title": "The work-email verification company picker lists all 749 listed companies with no search or filter: add a labelled search input above the company grid filtering by name and domain (D-030, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-verify-company-search.md",
+      "tier": 2,
+      "lane": "refer-verify-company-search",
+      "branch": "agent/queue/refer-verify-company-search",
+      "status": "todo",
+      "syncedTo": "D-887",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/verifyGoal.test.tsx",
+        "docs/plans/REFER-verify-company-search.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-887 CEO review (D-515 stand-in, referrer journey focus; D-030, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 90126bb31): client/src/pages/goal/verify/GoalVerify.tsx:285-296 renders every listed company as a radio button in one flat grid (companies.map) with no search input or filter; client/src/lib/companyDirectory.ts:40-43 reads the whole GET /api/companies directory; live GET https://skipwait.me/api/companies (20 Dec 2026) returns 749 companies (stripe index 26, openai 22, google 39, zopa 748); the default selection is Wipro (DEFAULT_COMPANY = wipro, GoalVerify.tsx:34,142,158), so a referrer at a company later in the list must scroll through hundreds of radio buttons (one column on a phone) and a Continue press on the preselected Wipro answers This doesn't match Wipro. Wipro emails end in @wipro.com. (client/src/pages/verifyGoal.test.tsx:126-129,183-186 pins the default and the mismatch message). Fix: add a labelled search input above the company grid (label Search companies, placeholder Company name or domain, case-insensitive match on name and domains), filter the rendered companies, keep the selected company visible (or show a No companies match line with the existing Suggest it link), keep the existing radio semantics, the Wipro default and every other step unchanged; red-first tests in client/src/pages/verifyGoal.test.tsx. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "AGENT-ACT-referral-proof",
+      "title": "An agent acting for a seeker cannot list, create, consent to or revoke the person’s referral proof links: the referral-proof routes are session-only and the agent API has no referral-proof route (D-443)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-referral-proof.md",
+      "tier": 2,
+      "lane": "agent-act-referral-proof",
+      "branch": "agent/queue/agent-act-referral-proof",
+      "status": "todo",
+      "syncedTo": "D-889",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentReferralProof.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-referral-proof.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-889 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API 47fb0d200, web cb156940c): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; GET /api/referral-proof answers 401 sign_in_required; POST /api/referral-proof with {} and Origin https://skipwait.me answers 401 sign_in_required; POST /api/referral-proof/1/consent and .../revoke answer 401 sign_in_required; GET/POST /api/agent/v1/referral-proof and POST /api/agent/v1/referral-proof/1/consent|revoke answer 404 Not found; GET /referral-proof answers 200. On main 6e5ce33c0: shared/referralProof.ts:8 REFERRAL_PROOF_TTL_DAYS = 90, :13 REFERRAL_PROOF_LIST_PATH = /api/referral-proof, :15 REFERRAL_PROOF_PAGE_PATH = /referral-proof, :54 referralProofLinkViewSchema, :65 referralProofListItemSchema, :76 referralProofListResponseSchema, :81 referralProofCreateInputSchema (strict { requestId, operationId }), :93 referralProofConsentInputSchema (strict {}), :97 referralProofRevokeInputSchema (strict {}); server/referralProofRoutes.ts:160 GET /api/referral-proof (session-only), :172 POST /api/referral-proof (session-only, create), :187 POST /api/referral-proof/:id/consent (session-only), :204 POST /api/referral-proof/:id/revoke (session-only), :221 GET /api/referral-proofs/:token (public); server/referralProofStore.ts:145 createReferralProofStore, :299 list({ userId }), :333 create({ userId, requestId, operationId }), :401 consent({ userId, linkId }), :441 revoke({ userId, linkId }); server/_core/index.ts:413 mounts the routes; client/src/pages/goal/referral-proof/GoalReferralProof.tsx:56-58 the /referral-proof page create, consent and revoke actions; client/src/pages/goal/referral-proof/referralProofData.ts:48,58,70,81; client/src/App.tsx:292 the route; server/seekerAgentRoutes.ts (60 /api/agent/v1/* routes) has no referral-proof route; server/seekerAgentDeps.ts:236 createSeekerAgentSourceDeps does not carry the referral-proof store; shared/seekerAgents.ts:437 AGENT_ERROR has no referral-proof scope message; client/public/llms.txt:51,66 lists the grant surface and never names referral proof. Fix per packet docs/plans/AGENT-ACT-referral-proof.md: add GET /api/agent/v1/referral-proof (any live grant: the grant owner’s own seeker-side proof list), POST /api/agent/v1/referral-proof (send scope; strict referralProofCreateInputSchema; same create store: 201 created / 200 existing, link_active 409, not_available 404, invalid_input 400), POST /api/agent/v1/referral-proof/:id/consent and POST /api/agent/v1/referral-proof/:id/revoke (send scope; strict empty body; same consent/revoke store: idempotent, participant-only, link_inactive 409, not_available 404) behind the existing agent switch, agentGuard and a 30/min route limiter; the agent acts only on the grant owner’s own seeker-side items (the referrer’s own consent stays in the referrer’s own signed-in session, D-030); add AGENT_ERROR.referralProofScope; wire the referral-proof store through createSeekerAgentSourceDeps; audit each call with only the request id or link id, never the token, URL, company name or role title; list the routes and truthful rules in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentReferralProof.test.ts. No schema, migration, new scope, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person’s /referral-proof page, the public /proof/:token page and the referrer’s own consent stay as they are. Shares server/seekerAgentRoutes.ts, server/seekerAgentDeps.ts, shared/seekerAgents.ts, client/public/llms.txt and scripts/llmsTxt.test.ts with the open agent rows; whoever lands second merges current main and keeps both changes. Packet docs/plans/AGENT-ACT-referral-proof.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-short-country-jobs-query.md",
+      "syncedTo": "D-888",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-short-country-jobs-query",
+      "title": "\"uk jobs\", \"us jobs\", \"uk roles\", \"us openings\" and \"remote jobs uk\" answer the word \"uk\"/\"us\" as a title query instead of the UK/US jobs: let a leading two-letter country alias split before a job-search word as a place on /jobs and the one search box (D-887)",
+      "lane": "search-short-country-jobs-query",
+      "branch": "agent/queue/search-short-country-jobs-query",
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "shared/jobsResults.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-short-country-jobs-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-888 CEO review (D-515 stand-in, seeker journey search; D-795, D-804, D-815, D-837, D-862, D-876, D-881, D-884, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 47fb0d200, web cb156940c) GET /api/jobs/results?q=uk%20jobs&offset=0 answers total 1065 with splitQuery uk and no location while ?q=jobs%20in%20uk answers 1396 with splitLocation uk, ?q=uk%20engineer 470 with splitLocation uk, ?q=london%20jobs 1588 with splitLocation london and ?q=uae%20jobs 117 with splitLocation uae; ?q=us%20jobs 28323 with splitQuery us while ?q=jobs%20in%20us 15762 and ?q=us%20engineer 5526 with splitLocation us; ?q=uk%20roles, ?q=uk%20openings, ?q=uk%20careers and ?q=uk%20vacancies all 1065 with splitQuery uk; ?q=us%20roles and ?q=us%20openings 28323 with splitQuery us; ?q=remote%20jobs%20uk 181 with splitQuery uk and splitWorkMode remote while ?q=uk%20remote%20jobs and ?q=remote%20jobs%20in%20uk 178 with splitLocation uk; GET /api/search?q=uk%20jobs&locationDetails=1&offset=0 answers kind job-title total 425 splitQuery uk no locationResult and ?q=us%20jobs kind job-title total 1531 splitQuery us while ?q=uk%20engineer has locationResult location uk state matched query engineer, ?q=london%20jobs locationResult location london state matched and ?q=jobs%20in%20uk locationResult location uk state matched total 1396; /jobs?q=uk%20jobs at 1280 shows Showing jobs in India, from your internet connection country and 16 jobs match this search; GET /api/locations?q=uk returns United Kingdom and ?q=us United States. Cause: server/locationSearch.ts:299 splitTrailingLocation rejects a two-letter place unless after in (location.length <= 2 && !afterIn), so the D-795 leading-place probe splitTrailingLocation(jobs uk) (server/jobExplorerStore.ts:912, server/search.ts:1003) returns null; server/locationSearch.ts:331 splitLeadingLocation requires queryHasJobTitleWords(query) after the place while jobs, roles, openings, careers and vacancies are JOB_SEARCH_QUERY_WORDS (shared/jobsResults.ts:300-303), not title words; shared/jobsResults.ts:352-359 leadingPlaceCandidate(uk jobs) returns uk but the probe is blocked by the two-letter rule. Fix: in server/locationSearch.ts let a leading two-letter country alias (uk, us) split before a job-search word as a place — in splitLeadingLocation accept a rest that is only JOB_SEARCH_QUERY_WORDS when the head is a country alias, or let the D-795 probe confirm a two-letter country alias after a job-search word; keep the two-letter rule for trailing places without in (so engineer uk stays unchanged) and keep the D-876 common-word alias guard (qa, ai, hr, bi, pr, pm, sde are never places); keep leadingPlaceCandidate and placeOnlyJobQuery consistent; server/jobExplorerStore.ts and server/search.ts use the new split so uk jobs, us jobs, uk roles, uk openings, uk careers, uk vacancies, us roles, us openings and remote jobs uk answer the UK/US jobs and GET /api/search?q=uk%20jobs answers kind job-title with locationResult location uk state matched; keep jobs in uk, jobs in us, uk engineer, us engineer, london jobs, uae jobs, remote jobs in uk, uk remote jobs, engineer in uk, qa engineer, ai engineer, jobs in phoenix and jobs for software engineer unchanged; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts; live readback after deploy. Shares server/locationSearch.ts, shared/jobsResults.ts, server/jobExplorerStore.ts and server/search.ts with the open SEARCH-abbreviation-place-alias, SEARCH-state-code-place-query and LOC-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
