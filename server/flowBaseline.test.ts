@@ -224,6 +224,22 @@ describe("D-018 baseline aggregation", () => {
     expect(baseline.demand[1]).toEqual({ companyDomain: "beta.com", waitingAsks: 1, oldestWaitingDays: 1, verifiedReferrers: 0 });
   });
 
+  it("reports the full waiting-demand company count before the top-12 slice (D-799)", async () => {
+    const domains = Array.from({ length: 15 }, (_, index) => `demand${String(index + 1).padStart(2, "0")}.example`);
+    // One pending ask each, oldest first: demand15 (15 days) down to demand01 (1 day).
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => domains.map((domain, index) => request(index + 1, domain, "pending", NOW - (index + 1) * DAY)),
+    }), { nowMs: NOW, operatorDomains: [] });
+
+    expect(baseline.demand).toHaveLength(12);
+    expect(baseline.demand.map(row => row.companyDomain)).toEqual(domains.slice(3).reverse());
+    expect(baseline.demandSummary).toEqual({ totalCompanies: 15, shownCompanies: 12 });
+
+    const none = await buildFlowBaseline(fixture(), { nowMs: NOW, operatorDomains: [] });
+    expect(none.demandSummary).toEqual({ totalCompanies: 0, shownCompanies: 0 });
+    expect(emptyFlowBaseline(NOW).demandSummary).toEqual({ totalCompanies: 0, shownCompanies: 0 });
+  });
+
   it("excludes operator-domain waiting asks from demand and coverage waitingAsks (D-704)", async () => {
     const operator = operatorDomains("ops@skipwait.me");
     const baseline = await buildFlowBaseline(fixture({
