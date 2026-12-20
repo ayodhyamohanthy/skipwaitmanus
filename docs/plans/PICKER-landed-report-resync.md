@@ -5,7 +5,7 @@
 | Task / tier | `PICKER-landed-report-resync` / Tier 2 |
 | Lane / branch | `picker-landed-report-resync` / `agent/queue/picker-landed-report-resync` |
 | Packet | `docs/plans/PICKER-landed-report-resync.md` |
-| Checked | main `d9d5eb90d`, D-971 |
+| Checked | main `d9d5eb90d`, D-972 |
 | Depends on | none |
 
 ## Why
@@ -74,7 +74,7 @@ separate D-942 hand-off: each needs its own holder's `landed` report and is not 
 
 Register Tier 2 row `PICKER-landed-report-resync` (lane `picker-landed-report-resync`, branch
 `agent/queue/picker-landed-report-resync`, packet `docs/plans/PICKER-landed-report-resync.md`,
-`syncedTo: D-971`, `dependsOn: []`): exempt bug-issue tasks from the landed-report-not-done gap,
+`syncedTo: D-972`, `dependsOn: []`): exempt bug-issue tasks from the landed-report-not-done gap,
 give a non-bug latest-landed/todo row a re-sync hand-off instead of leaving it stale with no
 holder, reconcile the three stuck rows to `done`, and cover both with red-first tests.
 
@@ -132,4 +132,4 @@ picker and registry truth.
 
 ## Status
 
-Registered by CEO review (D-971, 21 Dec 2026) on main `d9d5eb90d`; status `todo`, not built.
+Registered by CEO review (D-972, 21 Dec 2026) on main `d9d5eb90d`; status `todo`, not built.
