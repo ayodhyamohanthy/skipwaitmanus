@@ -1370,6 +1370,71 @@ describe("SEARCH-jobs-at-company-place-alias (D-843): jobs at <company> when the
   });
 });
 
+describe("SEARCH-role-company-place-alias (D-868): role + company when the name is also a place alias", () => {
+  const companyPlaceResolver: JobPlaceResolver = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+    version: 1, attribution: "Place data: GeoNames", license: "https://creativecommons.org/licenses/by/4.0/",
+    modified: "Filtered, normalized and coordinates rounded to two decimals.",
+    sources: [
+      { file: "cities15000.zip", url: "https://download.geonames.org/export/dump/cities15000.zip", sha256: "b".repeat(64) },
+      { file: "admin1CodesASCII.txt", url: "https://download.geonames.org/export/dump/admin1CodesASCII.txt", sha256: "b".repeat(64) },
+      { file: "countryInfo.txt", url: "https://download.geonames.org/export/dump/countryInfo.txt", sha256: "b".repeat(64) },
+    ],
+    places: [
+      { kind: "country", id: 1, name: "Bulgaria", asciiName: "Bulgaria", aliases: ["Bulgaria", "BG"], countryCode: "BG", population: 6_500_000 },
+      { kind: "country", id: 2, name: "United States", asciiName: "United States", aliases: ["United States", "US"], countryCode: "US", population: 330_000_000 },
+      { kind: "region", id: 10, name: "Sofia City", asciiName: "Sofia City", aliases: [], countryCode: "BG", regionCode: "BG.22", population: 0 },
+      { kind: "region", id: 11, name: "Arizona", asciiName: "Arizona", aliases: [], countryCode: "US", regionCode: "US.AZ", population: 0 },
+      { kind: "city", id: 200, name: "Sofia", asciiName: "Sofia", aliases: ["sofi"], countryCode: "BG", regionCode: "BG.22", population: 1_200_000, latitude: 42.7, longitude: 23.3, featureCode: "PPL" },
+      { kind: "city", id: 201, name: "Phoenix", asciiName: "Phoenix", aliases: [], countryCode: "US", regionCode: "US.AZ", population: 1_600_000, latitude: 33.45, longitude: -112.07, featureCode: "PPL" },
+    ],
+  })));
+
+  it.each([
+    ["sofi engineer", "sofi", "SoFi"],
+    ["engineer sofi", "sofi", "SoFi"],
+    ["sofi software engineer", "sofi", "SoFi"],
+    ["software engineer sofi", "sofi", "SoFi"],
+    ["engineer at sofi", "sofi", "SoFi"],
+    ["software engineer at sofi", "sofi", "SoFi"],
+    ["engineer in sofi", "sofi", "SoFi"],
+    ["engineer at snyk", "snyk", "Snyk"],
+    ["engineer at vanta", "vanta", "Vanta"],
+    ["engineer at zeta", "zeta", "Zeta"],
+    ["engineer at google", "google", "Google"],
+  ] as const)("%j searches %j's matching jobs with no splitLocation", async (typed, company, companyName) => {
+    const test = companySearchFixture({ checks: [[companyName]], total: 67, places: companyPlaceResolver });
+    const result = await test.store.results(query({ q: typed }));
+    expect(result.total).toBe(67);
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    const summary = render(test.execute.mock.calls[1]![0] as SQL);
+    expect(summary.params.some(value => typeof value === "string" && value.includes(company))).toBe(true);
+    const page = render(test.execute.mock.calls[6]![0] as SQL);
+    expect(page.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
+    expect(page.params).toContain(`%${company}%`);
+  });
+
+  it("keeps engineer in phoenix as the Phoenix place, not the Phoenix company", async () => {
+    const test = fixture({ total: 112, vocabulary: [{ locations: '["Phoenix"]', workMode: "hybrid" }], places: companyPlaceResolver });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "engineer in phoenix" }));
+    expect(result.splitQuery).toBe("engineer");
+    expect(result.splitLocation).toBe("phoenix");
+  });
+
+  it("keeps jobs in phoenix as the Phoenix place and jobs at sofi as the company", async () => {
+    const phoenix = fixture({ total: 256, vocabulary: [{ locations: '["Phoenix"]', workMode: "hybrid" }], places: companyPlaceResolver });
+    phoenix.execute.mockResolvedValueOnce([[], []]);
+    const jobsInPhoenix = await phoenix.store.results(query({ q: "jobs in phoenix" }));
+    expect(jobsInPhoenix.splitPlaceOnly).toBe(true);
+    expect(jobsInPhoenix.splitLocation).toBe("phoenix");
+    const jobsAtSofi = companySearchFixture({ checks: [[], ["SoFi"], [], ["SoFi"]], listed: [{ slug: "sofi", name: "SoFi" }], listedAfter: 2, total: 67, places: companyPlaceResolver });
+    const sofi = await jobsAtSofi.store.results(query({ q: "jobs at sofi" }));
+    expect(sofi.splitLocation).toBeUndefined();
+    expect(sofi.splitQuery).toBeUndefined();
+  });
+});
+
 describe("SEARCH-remote-prefix-query (D-772): a leading remote becomes the Remote work mode", () => {
   const remoteFacets = () => {
     const facets = DEFAULT_FACETS();

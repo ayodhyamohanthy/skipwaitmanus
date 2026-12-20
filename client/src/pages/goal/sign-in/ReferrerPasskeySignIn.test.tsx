@@ -21,13 +21,25 @@ vi.mock("@simplewebauthn/browser", () => ({
   browserSupportsWebAuthnAutofill: async () => false,
 }));
 
-const authState = vi.hoisted(() => ({ isLoaded: true, isSignedIn: false, userId: "11", getToken: vi.fn().mockResolvedValue("test-token") }));
-vi.mock("@/_core/auth", () => ({ useAuth: () => authState, SignInButton: ({ children }: { children?: React.ReactNode }) => <>{children}</> }));
+const authState = vi.hoisted(() => ({ isLoaded: true, isSignedIn: false, userId: "11", getToken: vi.fn().mockResolvedValue("test-token"), openSignIn: vi.fn() }));
+vi.mock("@/_core/auth", () => ({
+  useAuth: () => authState,
+  useUser: () => ({ user: { id: "11", emailAddresses: [{ emailAddress: "ref@acme.com" }] } }),
+  SignInButton: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+}));
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useLocation: () => ["/referrer-home", vi.fn()],
+  useRoute: () => [true, { linkToken: "tok-1" }],
   useSearch: () => "",
+  Redirect: () => null,
 }));
+vi.mock("@/hooks/useReferrerAccess", () => ({
+  useReferrerAccess: () => ({ status: "checking" }),
+  referrerAccessKey: (userId: string | null) => ["referrer-access", userId] as const,
+}));
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
+vi.mock("sonner", () => ({ toast: vi.fn() }));
 
 const postJSON = vi.fn();
 beforeEach(() => {
@@ -45,6 +57,10 @@ import GoalReferrerHome from "../referrer-home/GoalReferrerHome";
 import GoalReferrerSetup from "../referrer-home/GoalReferrerSetup";
 import GoalVerify from "../verify/GoalVerify";
 import GoalReferrerImpact from "../referrer/GoalReferrerImpact";
+import GoalEmailReviewAction from "../email-review/GoalEmailReviewAction";
+import GoalInbox from "../inbox/GoalInbox";
+import MyCompanyInbox from "@/pages/MyCompanyInbox";
+import { ConversationSignInGate } from "@/pages/conversation/SeekerConversation";
 
 beforeEach(() => {
   webauthnSupported = true;
@@ -412,5 +428,163 @@ describe("D-817 referrer passkey surfaces", () => {
     expect(passkey.getAttribute("data-g-primary")).toBeNull();
     const link = screen.getByRole("link", { name: /Sign in with work email/ });
     expect(link.getAttribute("data-g-primary")).toBe("true");
+  });
+});
+
+describe("D-838 referrer passkey on the remaining sign-in gates", () => {
+  function stubRoutes(routes: Record<string, unknown>) {
+    postJSON.mockImplementation(async (url: string) => routes[url] ?? { ok: true, status: 200, data: {} });
+  }
+  function seedReferrerDevice({ passkeyHint = false }: { passkeyHint?: boolean } = {}) {
+    writePasskeyDevicePolicy({ version: 1, declines: { count: 0, firstDeclinedAt: null }, lastRemovedAt: null, credentialIds: [], lastSignIn: null });
+    if (passkeyHint) recordSuccessfulSignIn({ plane: "referrer", method: "passkey" });
+  }
+  const stubAvailability = (enabled: boolean) => stubRoutes({ "/api/auth/passkey/referrer/availability": enabled ? AVAIL_ON : AVAIL_OFF });
+  const renderWithQuery = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
+
+  it("the /email-review/:token gate leads with the passkey and keeps Sign in with work email outline when the hint is set", async () => {
+    stubAvailability(true);
+    seedReferrerDevice({ passkeyHint: true });
+    const { container } = renderWithQuery(<GoalEmailReviewAction />);
+    const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+    expect(passkey.getAttribute("data-g-primary")).toBe("true");
+    const link = screen.getByRole("link", { name: "Sign in with work email" });
+    expect(link.getAttribute("data-g-primary")).toBeNull();
+    expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Femail-review%2Ftok-1");
+    expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+  });
+
+  it("the /email-review/:token gate keeps Sign in with work email primary and the passkey outline without the hint", async () => {
+    stubAvailability(true);
+    seedReferrerDevice();
+    renderWithQuery(<GoalEmailReviewAction />);
+    const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+    expect(passkey.getAttribute("data-g-primary")).toBeNull();
+    expect(screen.getByRole("link", { name: "Sign in with work email" }).getAttribute("data-g-primary")).toBe("true");
+  });
+
+  it("the /email-review/:token gate hides the passkey when availability is off", async () => {
+    stubAvailability(false);
+    seedReferrerDevice({ passkeyHint: true });
+    renderWithQuery(<GoalEmailReviewAction />);
+    await waitFor(() => expect(postJSON).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
+    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Sign in with work email" }).getAttribute("data-g-primary")).toBe("true");
+  });
+
+  it("the /queue gate leads with the passkey beside Use company email when the hint is set", async () => {
+    stubAvailability(true);
+    seedReferrerDevice({ passkeyHint: true });
+    renderWithQuery(<MyCompanyInbox />);
+    const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+    expect(passkey.getAttribute("data-g-primary")).toBe("true");
+    const action = screen.getByRole("link", { name: "Use company email" });
+    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(action.getAttribute("data-g-primary")).toBeNull();
+  });
+
+  it("the /queue gate shows the passkey outline without the hint and keeps Use company email", async () => {
+    stubAvailability(true);
+    seedReferrerDevice();
+    renderWithQuery(<MyCompanyInbox />);
+    const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+    expect(passkey.getAttribute("data-g-primary")).toBeNull();
+    const action = screen.getByRole("link", { name: "Use company email" });
+    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(action.getAttribute("data-g-primary")).toBe("true");
+  });
+
+  it("the /queue gate hides the passkey when availability is off", async () => {
+    stubAvailability(false);
+    seedReferrerDevice({ passkeyHint: true });
+    renderWithQuery(<MyCompanyInbox />);
+    await waitFor(() => expect(postJSON).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
+    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
+    const action = screen.getByRole("link", { name: "Use company email" });
+    expect(action.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fqueue");
+    expect(action.getAttribute("data-g-primary")).toBe("true");
+  });
+
+  it("the /inbox gate shows the passkey outline beside the work-email line and keeps the seeker Sign in primary", async () => {
+    stubAvailability(true);
+    seedReferrerDevice({ passkeyHint: true });
+    renderWithQuery(<GoalInbox />);
+    const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+    expect(passkey.getAttribute("data-g-primary")).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-g-primary")).toBe("true");
+    expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Finbox");
+  });
+
+  it("the /inbox gate shows the passkey outline without the hint and hides it when availability is off", async () => {
+    stubAvailability(true);
+    seedReferrerDevice();
+    renderWithQuery(<GoalInbox />);
+    expect((await screen.findByRole("button", { name: "Use a passkey" })).getAttribute("data-g-primary")).toBeNull();
+    cleanup();
+    stubAvailability(false);
+    seedReferrerDevice({ passkeyHint: true });
+    renderWithQuery(<GoalInbox />);
+    await waitFor(() => expect(postJSON).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
+    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-g-primary")).toBe("true");
+  });
+
+  it("the shared /conversation/:id gate shows the passkey outline and keeps the seeker Sign in primary", async () => {
+    window.history.replaceState({}, "", "/conversation/601");
+    stubAvailability(true);
+    seedReferrerDevice({ passkeyHint: true });
+    try {
+      renderWithQuery(<ConversationSignInGate returnPath="/requests" />);
+      const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+      expect(passkey.getAttribute("data-g-primary")).toBeNull();
+      expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-g-primary")).toBe("true");
+      expect(screen.getByRole("link", { name: /sign in with your work email/i }).getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("the referrer-only /conversation/:id gate from the inbox leads with the passkey when the hint is set and keeps the work-email link outline", async () => {
+    window.history.replaceState({}, "", "/conversation/601?from=inbox");
+    stubAvailability(true);
+    seedReferrerDevice({ passkeyHint: true });
+    try {
+      renderWithQuery(<ConversationSignInGate returnPath="/inbox" />);
+      const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+      expect(passkey.getAttribute("data-g-primary")).toBe("true");
+      const link = screen.getByRole("link", { name: "Sign in with your work email" });
+      expect(link.getAttribute("data-g-primary")).toBeNull();
+      expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("the referrer-only /conversation/:id gate from the inbox keeps the work-email link primary without the hint", async () => {
+    window.history.replaceState({}, "", "/conversation/601?from=inbox");
+    stubAvailability(true);
+    seedReferrerDevice();
+    try {
+      renderWithQuery(<ConversationSignInGate returnPath="/inbox" />);
+      const passkey = await screen.findByRole("button", { name: "Use a passkey" });
+      expect(passkey.getAttribute("data-g-primary")).toBeNull();
+      expect(screen.getByRole("link", { name: "Sign in with your work email" }).getAttribute("data-g-primary")).toBe("true");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("the /conversation/:id gate hides the passkey when availability is off", async () => {
+    window.history.replaceState({}, "", "/conversation/601");
+    stubAvailability(false);
+    seedReferrerDevice({ passkeyHint: true });
+    try {
+      renderWithQuery(<ConversationSignInGate returnPath="/requests" />);
+      await waitFor(() => expect(postJSON).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
+      expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
+      expect(screen.getByRole("button", { name: "Sign in" }).getAttribute("data-g-primary")).toBe("true");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
   });
 });

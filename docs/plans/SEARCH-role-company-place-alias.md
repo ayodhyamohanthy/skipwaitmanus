@@ -65,4 +65,4 @@ Shares `server/search.ts`, `server/jobExplorerStore.ts`, `server/jobExplorerRout
 
 ## Status
 
-- SEARCH-role-company-place-alias: todo — registered by CEO review (D-868), 2026-12-20.
+- SEARCH-role-company-place-alias: done — a2efb07a2 — DeepSeek V4.1 Flash 1214 · f67f — 2026-12-20 — branch agent/queue/search-role-company-place-alias — role + company queries read the listed company when the split place is only a gazetteer alias (`sofi engineer`, `engineer at sofi`, `engineer in sofi`, `engineer at snyk/vanta/zeta/google`); `engineer in phoenix` stays the city; red-first tests in `server/search.test.ts`, `server/jobExplorerStore.test.ts`, `server/jobExplorerRoutes.test.ts` and `server/locationSearch.test.ts`; 6 focused files/1391 tests pass, `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` clean; required CI, landing and live readback follow.
