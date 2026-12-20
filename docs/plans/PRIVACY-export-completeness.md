@@ -102,6 +102,29 @@ member list) and `server/dataExport.test.ts:10-13` only checks the ZIP wrapper.
    codes, and ephemeral security rows (OTP codes, rate limits, session revocations). A token value
    from `referralShareCards` / `referrerFastTrackLinks` / `personalReferralInvites` /
    `requestShareLinks` is not exported; their state and timestamps are.
+
+   **Implemented sections beyond the step 1 list** (state/timestamps only, never the token/hash):
+   `shareCards`, `fastTrackLinks`, `personalInvites`, `requestShareLinks`, `wallLink`,
+   `verifiedHistoryLinks`, `referralProofLinks`, `driveCoHosts`, `openReferralInterests`,
+   `referrerSearchInterests`, `preAcceptQuestions`, `landedJourney`, `userFollows`, `exportRequests`,
+   `employmentHistory`, `moderationAppeals`, `subscriptionCancellationFeedback`, `seekerLevels`,
+   `trustScoreSnapshots`, `agentDrafts`, `agentEvents`, `assistantConnections`, `developerApps`,
+   `askInviteLinks`, `referralReviewDeliveries`, `referrerReviewEmailLinks`, `companyClaimChallenges`,
+   `referralDocumentAccessGrants`, `referralAvailabilitySlots`, `askWorkItems`, `askOrigins`,
+   `askCosts`, `personalReferralRewards`, `companyCoverageRewards`, `planCreditGrants`,
+   `promoCreditGrants`, `bandedReferralBalances`, `billingInvoices`, `billingCustomers`,
+   `companyBonusReports`.
+
+   **Deliberate omissions (named here and in the `server/db.ts` comment):** live credentials and
+   single-use secrets (`referrerSlackWebhooks.webhookUrl`, `assistantTokens.tokenHash`, OTP codes and
+   rate limits, passkey challenges, session revocations, `oauthAuthCodes`, `referrerStepUps`,
+   `referrerContinuityIntents`, `identityLinkAudits`, feedback screenshot bytes/keys, card grant
+   token hashes, digest receipts and delivery leases); another person's private text or identifiers
+   (`employerTalentIntroRequests`, `employerTalentRefs`, `profileUnlocks`, moderation evidence,
+   admin notes, operational activity logs); and internal ops/audit rows. `referralOutcomeReports`
+   has no `updatedAt` column on main, so `outcomeReports` exports `createdAt` only. The live QA
+   `EXPORT_SECTIONS` also gains the existing `pushDevices` section it had omitted, so its exact ZIP
+   member list matches `exportUserData` again.
 3. Update `scripts/liveQaPrivacy.mjs` (`EXPORT_SECTIONS`, per-section field allow-lists,
    `exportOwnershipProblems`, `exportCounts`) and `scripts/liveQaPrivacy.test.ts` so the manual
    privacy QA validates the exact new ZIP member list, ownership and no-secret rule; update
