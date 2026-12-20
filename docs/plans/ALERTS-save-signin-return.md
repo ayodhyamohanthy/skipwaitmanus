@@ -99,4 +99,4 @@ money, login, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- ALERTS-save-signin-return: todo — 2026-12-20 — branch agent/queue/alerts-save-signin-return
+- ALERTS-save-signin-return: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-21 — branch agent/queue/alerts-save-signin-return
