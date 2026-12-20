@@ -155,6 +155,13 @@ describe("worldwide location lookup", () => {
     expect((await findLocationSuggestions("work from home engineer", index)).suggestions).toEqual([]);
     expect((await findLocationSuggestions("data analyst", index)).suggestions).toEqual([]);
   });
+  it.each(["remote work jobs", "remote work roles", "work remote jobs", "Remote work jobs"])("D-830: suggests Remote for %j", async query => {
+    expect((await findLocationSuggestions(query, index)).suggestions[0]).toEqual({ id: "remote", kind: "remote", label: "Remote" });
+  });
+  it("D-830: leaves remote work role queries unchanged", async () => {
+    expect((await findLocationSuggestions("remote work engineer", index)).suggestions).toEqual([]);
+    expect((await findLocationSuggestions("remote work data analyst", index)).suggestions).toEqual([]);
+  });
   it.each([
     ["part time", null],
     ["full time", null],
