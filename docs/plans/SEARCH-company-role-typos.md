@@ -142,4 +142,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-company-role-typos: todo — registered by CEO review (D-835), 2026-12-20.
+- SEARCH-company-role-typos: in progress — Kimi k3.1 pro · 8972 — 2026-12-20 — branch agent/queue/search-company-role-typos — `mixedQueryWords`/`correctedMixedCompanyQuery` in `server/companySearch.ts` wired into `/api/jobs/results`, `/api/search` and `/jobs`/`/explore` with red-first tests in the six named suites; unverified: post-deploy live read.

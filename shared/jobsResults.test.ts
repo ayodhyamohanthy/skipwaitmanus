@@ -268,6 +268,9 @@ describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
   it("D-773: carries an optional correctedQuery and accepts exact=1 in the query", () => {
     const corrected = { ...page, correctedQuery: "Stripe" };
     expect(jobsResultsResponseSchema.parse(corrected)).toEqual(corrected);
+    // D-835: the corrected words of a mixed company-and-role query, the same one field.
+    const mixed = { ...page, correctedQuery: "Stripe software engineer" };
+    expect(jobsResultsResponseSchema.parse(mixed)).toEqual(mixed);
     expect(jobsResultsResponseSchema.parse(page).correctedQuery).toBeUndefined();
     for (const correctedQuery of ["", "  ", "x".repeat(161), 7, null]) {
       expect(jobsResultsResponseSchema.safeParse({ ...page, correctedQuery }).success).toBe(false);
