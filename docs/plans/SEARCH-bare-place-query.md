@@ -102,4 +102,4 @@ Source on main `c4e8eca4e`:
 
 ## Status
 
-- SEARCH-bare-place-query: todo — registered by CEO review (D-862), 2026-12-20.
+- SEARCH-bare-place-query: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 8dc9 — 2026-12-20 — branch agent/queue/search-bare-place-query
