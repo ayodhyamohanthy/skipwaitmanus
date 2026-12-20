@@ -407,4 +407,22 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("never the raw work email");
     expect(line).toContain("never a job title, dates or current employment");
   });
+
+  it("documents the agent alert-channel routes and the truthful acting sentence (D-443, D-869)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading, connecting and disconnecting that person's own Slack or Teams alert channel through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/alert-channels/slack"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/alert-channels`");
+    expect(line).toContain("`/alert-channels/slack`");
+    expect(line).toContain("`/alert-channels/teams`");
+    expect(line).toContain("`GET /api/agent/v1/alert-channels` returns the grant owner's masked alert channel");
+    expect(line).toContain("`PUT /api/agent/v1/alert-channels/slack` and `PUT /api/agent/v1/alert-channels/teams` need the `send` scope");
+    expect(line).toContain("same Slack/Teams webhook validation, one-destination-per-person and destination-taken rules as the person's own Settings → Notifications");
+    expect(line).toContain("`DELETE /api/agent/v1/alert-channels` needs the `send` scope");
+    expect(line).toContain("WhatsApp alerts stay person-only");
+    expect(line).toContain("never the stored webhook URL");
+  });
 });
