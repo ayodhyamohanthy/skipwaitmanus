@@ -13,6 +13,7 @@ type Answers = {
   commits?: string[];
   ci?: Record<string, string | null>;
   deployRuns?: string[];
+  deployRunObjects?: Array<{ status: string; conclusion: string | null; updated_at?: string }>;
   dispatchStatus?: number;
 };
 
@@ -41,6 +42,7 @@ const server = createServer((request, response) => {
     if (request.method === "POST") { response.writeHead(answers.dispatchStatus ?? 204); response.end(); return; }
   }
   if (url.pathname.includes("/actions/workflows/") && url.pathname.endsWith("/runs")) {
+    if (answers.deployRunObjects) return json({ workflow_runs: answers.deployRunObjects });
     return json({ workflow_runs: (answers.deployRuns ?? []).map(sha => ({ status: "queued", head_sha: sha })) });
   }
   response.writeHead(404); response.end("{}");
@@ -121,8 +123,28 @@ describe("reconcile production with main", () => {
     const result = run(server.url);
     const dispatched = await server.dispatched();
     await server.close();
-    expect(result.stderr).toContain("already queued or running");
+    expect(result.stderr).toContain("already queued, running or recently failed");
     expect(dispatched).toHaveLength(0);
+  });
+
+  it("does not retry a deploy that failed for this head minutes ago", async () => {
+    const recent = new Date(Date.now() - 5 * 60_000).toISOString();
+    const server = await serve({ health: { commitSha: "old1111" }, commits: ["new2222"], ci: { new2222: "success" }, deployRunObjects: [{ status: "completed", conclusion: "failure", updated_at: recent }] });
+    const result = run(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.stderr).toContain("recently failed");
+    expect(dispatched).toHaveLength(0);
+  });
+
+  it("does dispatch again when the only failed deploy for this head is old", async () => {
+    const old = new Date(Date.now() - 3 * 60 * 60_000).toISOString();
+    const server = await serve({ health: { commitSha: "old1111" }, commits: ["new2222"], ci: { new2222: "success" }, deployRunObjects: [{ status: "completed", conclusion: "failure", updated_at: old }] });
+    const result = run(server.url);
+    const dispatched = await server.dispatched();
+    await server.close();
+    expect(result.stderr).toContain("dispatching deploy-api.yml");
+    expect(dispatched).toHaveLength(1);
   });
 
   it("refuses to guess when production reports no commit", async () => {
