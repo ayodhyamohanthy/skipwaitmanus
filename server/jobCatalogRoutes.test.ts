@@ -226,6 +226,51 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     expect(filtered.body.jobs.every((j: { title: string; level: number }) => /analyst/i.test(j.title) && j.level === 2)).toBe(true);
   });
 
+  it("D-872: a plain company jobs call keeps its six keys and omits total", async () => {
+    const { app } = appWith({}, [jobRow()]);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body).sort()).toEqual(["completeness", "facets", "jobs", "nextCursor", "source", "syncedAt"]);
+    expect(res.body).not.toHaveProperty("total");
+    companyJobsResponseSchema.parse(res.body);
+  });
+
+  it("D-872: cursor adds the matching total for the same filters and leaves nextCursor unchanged", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => jobRow({ id: i + 1, externalId: String(i + 1), title: i % 2 ? "Engineer" : "Analyst", level: (i % 10) + 1 }));
+    const { app } = appWith({}, many);
+    const page1 = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(page1.status).toBe(200);
+    expect(page1.body.total).toBe(60);
+    expect(page1.body.nextCursor).toBe("50");
+    expect(page1.body.jobs).toHaveLength(50);
+    companyJobsResponseSchema.parse(page1.body);
+    const page2 = await request(app).get("/api/companies/acme/jobs?cursor=50");
+    expect(page2.status).toBe(200);
+    expect(page2.body.total).toBe(60);
+    expect(page2.body.nextCursor).toBeNull();
+    expect(page2.body.jobs).toHaveLength(10);
+    companyJobsResponseSchema.parse(page2.body);
+    expect(page1.body.jobs.length + page2.body.jobs.length).toBe(page1.body.total);
+    const filtered = await request(app).get("/api/companies/acme/jobs?q=analyst&level=1&cursor=0");
+    expect(filtered.status).toBe(200);
+    expect(filtered.body.total).toBe(6);
+    expect(filtered.body.jobs).toHaveLength(6);
+    companyJobsResponseSchema.parse(filtered.body);
+    const filteredPlain = await request(app).get("/api/companies/acme/jobs?q=analyst&level=1");
+    expect(filteredPlain.body.jobs).toHaveLength(6);
+    expect(filteredPlain.body).not.toHaveProperty("total");
+    expect(filtered.body.total).toBe(filteredPlain.body.jobs.length);
+  });
+
+  it("D-872: an unavailable read omits total even when cursor is sent", async () => {
+    const { app } = appWith({ enabled: false });
+    const res = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(res.status).toBe(200);
+    expect(res.body.completeness).toBe("unavailable");
+    expect(res.body).not.toHaveProperty("total");
+    companyJobsResponseSchema.parse(res.body);
+  });
+
   it.each(["India", "Karnataka", "Bangalore"])("finds Bengaluru through %s without changing the source text", async location => {
     const { app } = appWith({}, [jobRow(), jobRow({ id: 2, externalId: "2", locations: ["London"] })]);
     const res = await request(app).get("/api/companies/acme/jobs").query({ location });
@@ -310,6 +355,14 @@ describe("job catalog error reporting (PR #650 review finding)", () => {
     expect(res.status).toBe(500);
     expect(res.body.error).toBe("We could not load the job catalog right now");
     expect(captureServerError).toHaveBeenCalled();
+  });
+
+  it("D-872: a failed read answers no total even when cursor is sent", async () => {
+    const { app, store } = appWith();
+    store.listCatalogJobs.mockRejectedValueOnce(new Error("db down"));
+    const res = await request(app).get("/api/companies/acme/jobs?cursor=0");
+    expect(res.status).toBe(500);
+    expect(res.body).not.toHaveProperty("total");
   });
 });
 

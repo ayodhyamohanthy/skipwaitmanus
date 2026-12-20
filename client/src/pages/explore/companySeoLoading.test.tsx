@@ -9,7 +9,10 @@ import { companySeoDocumentSchema } from "@shared/companySeo";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 
 const route = vi.hoisted(() => ({ path: "/explore/example-works" }));
+const access = vi.hoisted(() => ({ status: "signed-out" } as { status: string; access?: Record<string, unknown> }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => access }));
 vi.mock("wouter", () => ({
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useRoute: (pattern: string) => {
     if (pattern === "/explore/:slug" && route.path.startsWith("/explore/")) return [true, { slug: route.path.slice("/explore/".length) }];
     if (pattern === "/companies/:domain" && route.path.startsWith("/companies/")) return [true, { domain: route.path.slice("/companies/".length) }];
@@ -45,6 +48,7 @@ function renderAt(path: string, document: CompanySeoDocument) {
 }
 
 beforeEach(() => {
+  access.status = "signed-out"; access.access = undefined;
   vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-20T12:00:00.000Z"));
 });
 afterEach(() => {
@@ -68,5 +72,15 @@ describe("company route-code loading referrer invitation", () => {
     const link = screen.getByRole("link", { name: "Verify your work email to give referrals" });
     expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
     expect(link.getAttribute("href")).toBe(referrerSignInHref());
+  });
+
+  it("follows the signed-in referrer verdict on the loading fallback (D-940)", () => {
+    access.status = "unverified"; access.access = { verified: false, domain: "", workEmailDomain: null, companyName: null, companyInitials: null };
+    const unverified = renderAt("/companies/acme.com", documentFor({ kind: "worldwide", domain: "acme.com" }));
+    expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe("/verify");
+    unverified.unmount();
+    access.status = "verified"; access.access = { verified: true, domain: "acme.com", workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A", codeRequired: false };
+    renderAt("/companies/acme.com", documentFor({ kind: "worldwide", domain: "acme.com" }));
+    expect(screen.getByRole("link", { name: "Review referral requests" }).getAttribute("href")).toBe("/queue");
   });
 });

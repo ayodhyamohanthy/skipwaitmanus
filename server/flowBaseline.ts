@@ -133,13 +133,16 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
   }
 
   // Expiries are the sweep's own events: when the ask actually lapsed, not when it was written.
+  // D-907: count an expire only for a real ask (createdById holds every request that passed
+  // isRealAsk, including one created before the window); operator, admin, suspended and
+  // sandbox asks never inflate the card.
   let expiriesTotal = 0;
   let expiriesLast7 = 0;
   // Time to a referrer's first decision: the earliest accept or pass per ask.
   const firstDecision = new Map<number, number>();
   for (const transition of transitions) {
     const at = toMs(transition.createdAt);
-    if (transition.action === "expire") {
+    if (transition.action === "expire" && createdById.has(transition.requestId)) {
       expiriesTotal += 1;
       if (at >= nowMs - WEEK_MS) expiriesLast7 += 1;
     }
@@ -238,7 +241,14 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     byPlan: Array.from(byPlan.entries()).map(([plan, planCount]) => ({ plan, count: planCount })).sort((a, b) => b.count - a.count || a.plan.localeCompare(b.plan)),
   };
 
-  const unmappedCompanies = new Set(requests.map(request => request.companyDomain.trim().toLowerCase()).filter(domain => domain && !companyByDomain.has(domain)));
+  // D-910: the data-quality row counts the same real-ask cohort inside the window as the weekly table,
+  // not every request row ever (admin, suspended and out-of-window asks are not current market asks).
+  const unmappedCompanies = new Set(requests
+    .filter(request => {
+      const domain = request.companyDomain.trim().toLowerCase();
+      return isRealAsk(request, domain) && weekKeyFor(toMs(request.createdAt), weeks) !== null && domain && !companyByDomain.has(domain);
+    })
+    .map(request => request.companyDomain.trim().toLowerCase()));
   const dataQuality = [
     { id: "asks_without_transition", label: "Asks with no state-machine record", count: requestsWithoutTransitions, hint: "A request row in this window with no transition event at all, sandbox excluded; the next read of that ask should be audited." },
     { id: "companies_off_directory", label: "Company domains not in the directory", count: unmappedCompanies.size, hint: "Asks carry a domain the company directory does not list, so availability cannot be derived for them." },

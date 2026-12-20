@@ -5,7 +5,7 @@
 | Task / tier | `SEARCH-for-connector-query` / Tier 2 |
 | Lane / branch | `search-for-connector-query` / `agent/queue/search-for-connector-query` |
 | Packet | `docs/plans/SEARCH-for-connector-query.md` |
-| Checked | main `5deb95e5b`, D-884 |
+| Checked | main `5deb95e5b`, D-964 |
 | Depends on | none (shares `shared/jobTitleTerms.ts`, `shared/jobsResults.ts`, `server/locationSearch.ts`, `server/jobExplorerStore.ts`, `server/search.ts` and the `/jobs` and `/explore` clients with open `SEARCH-*` rows; whoever lands second merges current main and keeps both changes) |
 
 ## Why
@@ -171,4 +171,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-for-connector-query: todo — registered by CEO review (D-884), 2026-12-20.
+- SEARCH-for-connector-query: todo — registered by CEO review (D-964), 2026-12-20.
