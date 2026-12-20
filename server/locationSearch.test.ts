@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadGazetteer, type GazetteerIndex } from "./gazetteer";
-import { findLocationSuggestions, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { barePlaceQuery, findLocationSuggestions, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 
 let index: GazetteerIndex;
 beforeAll(async () => { index = await loadGazetteer(); }, 60_000);
@@ -410,6 +410,29 @@ describe("isKnownPlaceName (D-833)", () => {
 
   it.each(["stripe", "engineer", "", "zzzzzz", "remote jobs"])("rejects %j", async phrase => {
     expect(await isKnownPlaceName(phrase, index)).toBe(false);
+  });
+});
+
+describe("SEARCH-bare-place-query (D-862): a bare multi-word place is the place, not a title word", () => {
+  it.each([
+    ["san francisco", "san francisco"],
+    ["San Francisco", "san francisco"],
+    ["new york", "new york"],
+    ["los angeles", "los angeles"],
+    ["hong kong", "hong kong"],
+    ["new delhi", "new delhi"],
+    ["navi mumbai", "navi mumbai"],
+    ["bay area", "bay area"],
+  ] as const)("reads %j as the place %j", async (phrase, place) => {
+    expect(await barePlaceQuery(phrase, index)).toBe(place);
+  });
+
+  it.each([
+    "engineer", "social media", "data center", "jobs", "remote", "remote jobs",
+    "jobs in san francisco", "engineer in san francisco", "engineer in bay area", "new grad",
+    "part time", "full time", "bengaluru", "london", "bay", "area", "zzzzzz", "",
+  ])("leaves %j to the existing split", async phrase => {
+    expect(await barePlaceQuery(phrase, index)).toBeNull();
   });
 });
 
