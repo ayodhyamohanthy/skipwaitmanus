@@ -31935,7 +31935,7 @@
       "tier": 2,
       "lane": "refer-password-signin-landing",
       "branch": "agent/queue/refer-password-signin-landing",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-913",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -31946,6 +31946,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-913 CEO review (D-515 stand-in, referrer journey sign-in; D-494, D-495, D-817, D-792, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 4ab702cff): GoalSignInDialog sets skipwait:referrer-otp-landing on mount (client/src/pages/goal/referrer/GoalReferrer.tsx:112) and renders <GoalOtpSignIn /> with no onSignedIn (:134); the page effect consumes the marker and sends the referrer to safeReturnTo || /inbox (:383-386). Under D-494 a returning referrer is password-first (GoalOtpSignIn.tsx:27); code, passkey and password-save paths reload the page when onSignedIn is absent (:88,96,99), but the password path calls window.location.assign(/referrer-home) (:93), so the dialog landing (/inbox or returnTo=/post-opportunity) is skipped and markReferrerOtpLanding(false) (only on dialog close/Escape, GoalReferrer.tsx:117,123) never runs, leaving the marker 1 in sessionStorage so a later /referrer visit in the same tab redirects to /inbox. ReferrerPasswordForm.tsx:31-38 posts { email, password } with no returnTo; server/_core/referrerPassword.ts:197 returns safeSignInReturnTo(body.returnTo, origin) ?? /referrer-home and the wrapper ignores the argument. Fix per packet docs/plans/REFER-password-signin-landing.md: in client/src/pages/goal/referrer/GoalOtpSignIn.tsx:93 change the password path no-onSignedIn fallback to window.location.reload() like the other paths, keeping onSignedIn() when provided; red-first tests in client/src/pages/goal/referrer/GoalOtpSignIn.test.tsx (password with no onSignedIn reloads and never assigns /referrer-home; with onSignedIn calls it and does not reload; code/passkey paths unchanged). Keep ReferrerPasswordForm, GoalReferrerCodeForm, the server password route and the marker module unchanged. No server, API shape, schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-password-signin-landing.md."
+    },
+    {
+      "id": "PRIVACY-export-completeness",
+      "title": "The personal-data export is still the ten-section payload from before later features: add the person's job alerts, saved roles, blocks, reports, verified employers, consents, outcomes, circles/drives, notifications, preferences, feedback, suggestions, drafts, agent grants, login aliases and referrer-side history (D-481, D-153, D-437)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-export-completeness.md",
+      "tier": 1,
+      "lane": "privacy-export-completeness",
+      "branch": "agent/queue/privacy-export-completeness",
+      "status": "todo",
+      "syncedTo": "D-917",
+      "dependsOn": [],
+      "epic": "FINAL-open-all",
+      "owns": [
+        "server/db.ts",
+        "server/dataExport.ts",
+        "server/dataExport.test.ts",
+        "server/privacyExportCompleteness.test.ts",
+        "scripts/liveQaPrivacy.mjs",
+        "scripts/liveQaPrivacy.test.ts",
+        "docs/plans/PRIVACY-export-completeness.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-917 CEO review (D-481 focus: the final-version data export; D-481, D-153, D-437, D-019, D-434, D-085): code read 20 Dec 2026 (main 3678e94d7, live API d3212d019): server/db.ts:1600-1626 exportUserData(userId) returns only account, profile, referralRequests (only jobSeekerId = userId, :1605), uploadedDocuments, acceptedConversations, publishedOpportunities, creditWallets, creditTransactions, privacyRequests and pushDevices (consent/device state only), while client/src/pages/TrustPrivacy.tsx:76 promises \"When signed in, Settings gives you a copy of the personal data held for your account\" (:20 \"Export or delete your data anytime from Settings.\") and the ZIP README server/dataExport.ts:32 says \"Each file is one section of the data we keep for you, as JSON:\". Omitted person-owned records: seekerJobAlerts (:929), seekerAlerts (:905), savedRoles (:1296), accountPreferences (:443), notifications (:1957), alertChannelDestinations status/hint (:978), userBlocks (:1929), safetyReports filed (:405), companySuggestions (:460), userFeedback (:3276), seekerVerifiedEmployers (:3902), verifiedLoginAliases (:323), openReferralConsents (:2870), referrerSearchConsents (:3619), referrerSearchExclusions (:3638), talentDiscoveryConsents (:1196), seekerTalentHides (:1268), referralOutcomeReports (:1422), referralCircleMembers (:1666), referralDrives (:1574), referralDriveRoles (:1600), referralRequestSaves (:1747), referralRequestPasses (:1754), askDrafts (:1023), seekerAgentGrants metadata (:2596) and referrer-side referralRequests (:1605 filters only jobSeekerId). Fix: extend exportUserData with own-rows-only, explicit-allow-list sections for these groups (never another person's private text, tokens, hashes, ciphertext or screenshot bytes); keep existing keys and format skipwait.me-personal-data-export-v1; update scripts/liveQaPrivacy.mjs EXPORT_SECTIONS, ownership and allow-lists plus its test; red-first server/privacyExportCompleteness.test.ts, server/dataExport.test.ts and scripts/liveQaPrivacy.test.ts; keep the 10 MB cap and 7-day expiry; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy-text, legal-text or erase-workflow change. Packet docs/plans/PRIVACY-export-completeness.md."
     },
     {
       "id": "REFER-email-review-evidence",
