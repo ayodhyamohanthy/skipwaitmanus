@@ -69,9 +69,8 @@ RULES rows are done (board and open PRs checked 20 Dec 2026).
   flows render `PostRulesDeclineChoices` with `request.rules` and call a new `onDeclineRule(index)`
   prop; keep the general pass reasons below it.
 - **`client/src/pages/ReferralConversation.tsx`**: pass `onDeclineRule` that calls
-  `decideReview(request.id, "declined", index === null ? "role_not_a_fit" : "role_not_a_fit",
-  fetchToken, undefined, undefined, index)` — the same `declineReason` the queue sends — and sets
-  `passed` on success.
+  `decideReview(request.id, "declined", "role_not_a_fit", fetchToken, undefined, undefined, index)`
+  — the same `declineReason` the queue sends — and sets `passed` on success.
 - **`client/src/pages/conversation/ReferrerConversation.*.test.tsx`** and
   **`client/src/pages/referralConversation.test.tsx`** (red first): a rules request preview shows
   the rules and the seeker's answers on the conversation page; the pass flow shows the "Didn't
