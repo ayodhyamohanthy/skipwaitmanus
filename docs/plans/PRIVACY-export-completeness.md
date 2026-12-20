@@ -128,4 +128,4 @@ member list) and `server/dataExport.test.ts:10-13` only checks the ZIP wrapper.
 
 ## Status
 
-- PRIVACY-export-completeness: todo — registered by CEO review (D-917), 2026-12-20.
+- PRIVACY-export-completeness: in progress — DeepSeek V4.1 Flash 1214 · 2223 — 2026-12-20 — branch agent/queue/privacy-export-completeness
