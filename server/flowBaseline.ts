@@ -202,9 +202,14 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     atOrAboveThreeAvailable: coverageRows.filter(row => row.availableReferrers >= 3).length,
   };
 
-  const demand = Array.from(waitingByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, waitingAsks: entry.waiting, oldestWaitingDays: daysSince(entry.oldestMs, nowMs), verifiedReferrers: coverageByDomain.get(companyDomain)?.verified ?? 0 }))
-    .sort((a, b) => b.waitingAsks - a.waitingAsks || b.oldestWaitingDays - a.oldestWaitingDays || a.companyDomain.localeCompare(b.companyDomain))
-    .slice(0, MAX_COMPANY_ROWS);
+  const demandRows = Array.from(waitingByDomain.entries()).map(([companyDomain, entry]) => ({ companyDomain, waitingAsks: entry.waiting, oldestWaitingDays: daysSince(entry.oldestMs, nowMs), verifiedReferrers: coverageByDomain.get(companyDomain)?.verified ?? 0 }))
+    .sort((a, b) => b.waitingAsks - a.waitingAsks || b.oldestWaitingDays - a.oldestWaitingDays || a.companyDomain.localeCompare(b.companyDomain));
+  const demand = demandRows.slice(0, MAX_COMPANY_ROWS);
+  // D-799: the demand table's top-12 slice reports how many companies with waiting demand exist in full.
+  const demandSummary = {
+    totalCompanies: demandRows.length,
+    shownCompanies: demand.length,
+  };
 
   // Subscribers: a paid plan is a plan other than free; a trial is a Free wallet inside its window.
   const paidWallets = wallets.filter(wallet => wallet.plan !== "free");
@@ -236,6 +241,7 @@ export async function buildFlowBaseline(source: FlowBaselineSource, options: Bui
     decisionLatency: { sampleSize: latencySamples.length, medianHours: latency.medianHours, p90Hours: latency.p90Hours },
     coverage,
     coverageSummary,
+    demandSummary,
     demand,
     externalReferrers: { activeLast7Days: activeLast7.size, activeInWindow: activeInWindow.size, excludedOperatorDomains: [...operator] },
     subscribers,

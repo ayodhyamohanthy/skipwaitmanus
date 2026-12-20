@@ -29775,7 +29775,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-demand-summary.md",
       "syncedTo": "D-799",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30061,7 +30061,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SUPPLY-kit-truth.md",
       "syncedTo": "D-814",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30105,7 +30105,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AUTH-referrer-passkey-surfaces.md",
       "syncedTo": "D-817",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30148,6 +30148,32 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-818 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-439, D-153, D-430, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main af9a06dda, API 4834fab27, web e2f7ca72c): GET /api/company-seo/directory/google answers state empty, presence none, total 0 (also microsoft, amazon, wipro, infosys, accenture, cognizant, capgemini, servicenow, iqvia, citiustech, lenovo, kpmg, blackrock, bnp-paribas); tcs and go-neutrinos answer state empty, presence present, total 0; the raw /explore/google HTML contains Request now · goes to Google employees as they join and /explore/tcs contains Referrers here, but the hydrated page at 1280 shows no presence line and no Know someone at <Company>? Share this page so your request reaches them sooner. share block for google, microsoft, amazon, tcs, wipro and go-neutrinos, while /explore/openai (state ready, presence none, total 906) shows the presence line, the explainer and the share block. Code: client/src/pages/ExploreCompany.tsx:243 renders CompanySeoSourceState whenever seoDocument.state !== ready; client/src/pages/explore/CompanySeoDirectory.tsx:68-80 CompanySeoSourceState renders only the heading, state line, Retry and website link; client/src/pages/explore/CompanyJobs.tsx:175-176,201-205 holds the presence line (Verified referrers have joined / referrerPresenceLabel(none, name)), the no-referrer explainer (noReferrerYetExplainer) and the share block (Know someone at <Company>? Share this page... + GoalShareButton) only in the ready path; client/src/pages/explore/CompanySeoLoading.tsx:64 renders the presence label in the SEO shell, so the raw HTML has it and hydration removes it. Fix: add a shared client/src/pages/explore/CompanyPresence.tsx for the presence line, the no-referrer explainer and the share block; use it in CompanyJobs and in CompanySeoSourceState (from document.presence, document.name and document.canonicalPath, no presence line when presence is unknown); keep the ready-state page, jobs list, filters, ask drawer, retry and website links, unavailable state and SEO metadata unchanged; red-first tests in client/src/pages/companySeo.test.tsx; 1280/390 captures in design/goal-ui/captures/company-presence-empty-source/. Shares client/src/pages/explore/CompanyJobs.tsx and client/src/pages/ExploreCompany.tsx with the todo REFER-company-verify-return row; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-careers-page-url.md",
+      "syncedTo": "D-819",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-careers-page-url",
+      "title": "A pasted careers page URL (\"https://stripe.com/careers\") resolves the company but answers no jobs and a blank results body: answer it like a company website (the D-768 reading) when no specific job is found (D-819)",
+      "lane": "search-careers-page-url",
+      "branch": "agent/queue/search-careers-page-url",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.test.tsx",
+        "design/goal-ui/captures/search-careers-page-url/",
+        "docs/plans/SEARCH-careers-page-url.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-819 CEO review (seeker journey, search; D-363, D-768, D-763, D-501, D-765, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 7830dd953, API 4834fab27) GET /api/search?q=https%3A%2F%2Fstripe.com%2Fcareers&typos=1&locationDetails=1&offset=0 answers kind job-link, companies [stripe], jobs [], total 0, jobLink null, catalogState ok; https://www.google.com/careers companies [google] 0 jobs; https://notion.so/careers companies [notion] 0 jobs; https://stripe.com/jobs and https://stripe.com/about companies [stripe] 0 jobs; https://skipwait.me/explore?q=https%3A%2F%2Fstripe.com%2Fcareers at 1280 signed out shows the combobox option Stripe but no company row, no job list, no See all jobs and no no-match line; while GET /api/search?q=stripe.com&offset=0 answers kind company-website, companies [stripe], 20 jobs, total 725, nextOffset 20 (D-768 works). Code: server/search.ts:52-63 classifySearchInput returns job-link for any URL with a path; the job-link branch resolves owner with companyForHost but fills jobs only for an exact catalog match or a permitted board job; client/src/pages/explore/universalSearch.ts:168 noMatch false while companies.length > 0; Explore.tsx:197-201,325 searchSpeaks true so directoryBody null; UniversalSearchResults.tsx:30-42,81-117 returns null while jobs empty and jobLink null. Fix: in server/search.ts job-link branch, when the URL is on a directory company's own domain and no specific job is found (no exact catalog match, no permitted board job, posting preview yields no job title/role), answer like a company website: the D-768 reading (kind company-website, companies [owner], the company's open jobs with owner.name and ownCompanyIds [owner.id], offset/total/nextOffset, location/loc and locationDetails ranking, updatedAt, locationResult/locationMatch, keeping discovered, discoveryState, jobLink null, catalogState and failure handling); a specific job URL the preview resolves stays job-link; unknown domain, forbidden host, board job URL and every existing fixture unchanged. Client universalSearch.ts/UniversalSearchResults.tsx/Explore.tsx: prove the D-768 company-website rendering covers the pasted careers page URL (resolved company row, Jobs at <Company>, See all jobs with q=<Company>, paged list) and change only what tests show is missing. Red-first tests in server/search.test.ts, client/src/pages/explore/universalSearch.test.tsx, client/src/pages/explore.test.tsx; 1280/390 captures in design/goal-ui/captures/search-careers-page-url/; live readback after deploy. Shares server/search.ts, client/src/pages/explore/universalSearch.ts, UniversalSearchResults.tsx and Explore.tsx with the open JOBS-url-any, SEARCH-remote-in-place-query, SEARCH-leading-place-query, SEARCH-employment-type-jobs-query and LOC-typeahead rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
