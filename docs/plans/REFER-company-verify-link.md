@@ -5,7 +5,7 @@
 | Task / tier | `REFER-company-verify-link` / Tier 2 |
 | Lane / branch | `refer-company-verify-link` / `agent/queue/refer-company-verify-link` |
 | Packet | `docs/plans/REFER-company-verify-link.md` |
-| Checked | main `553505e35`, D-939 |
+| Checked | main `2e4e7ed60`, D-940 |
 | Depends on | none |
 
 ## Why
@@ -177,4 +177,4 @@ signed-out links still use `referrerSignInHref()`; only the signed-in states cha
 
 ## Status
 
-- REFER-company-verify-link: registered — CEO review D-939 — 2026-12-21 — branch agent/queue/refer-company-verify-link.
+- REFER-company-verify-link: registered — CEO review D-940 — 2026-12-21 — branch agent/queue/refer-company-verify-link.

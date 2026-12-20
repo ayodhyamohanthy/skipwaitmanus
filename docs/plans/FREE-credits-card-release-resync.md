@@ -59,3 +59,7 @@ sees a wrong page today.
 
 No application runtime, schema, migration, switch, environment key, dependency, provider call,
 price, money, login, identity, privacy or legal-text change.
+
+## Status
+
+- FREE-credits-card-release-resync: in progress — DeepSeek V4.1 Flash 1214 · c1e7 — 2026-12-21 — branch agent/queue/free-credits-card-release-resync. Merged PR #3958's branch, renumbered D-873 to D-939, resolved the `FINAL-open-all` §5.9 conflict, kept main's lines and added the `FREE-credits-card-release` row; `scripts/registerShape.test.ts` 5 pass, `validateAssignments` [], `queueJsonCanonical --check`, `taskRows --check`, `decision-id-check` and `git diff --check` clean; PR opened.
