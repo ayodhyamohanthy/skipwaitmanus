@@ -9,7 +9,7 @@ import { registerSeekerAgentRoutes, resetAgentCallWindowsForTest, type GrantRow,
 
 const NOW = new Date("2026-12-19T09:00:00.000Z");
 const HOUR = 60 * 60 * 1000;
-const KEY = "swa_" + "n".repeat(64);
+const KEY = "swa_" + "b".repeat(64);
 const LIST_UNAVAILABLE = "We could not load your private updates. Try again in a moment.";
 const READ_UNAVAILABLE = "We could not update that notification. Try again in a moment.";
 
@@ -32,7 +32,7 @@ const NOTIFICATION_OTHER = {
 type NotificationRow = typeof NOTIFICATION_MESSAGE | typeof NOTIFICATION_WITHDRAWN | typeof NOTIFICATION_SYSTEM | typeof NOTIFICATION_OTHER;
 
 const grantFor = (overrides: Partial<GrantRow> = {}): GrantRow => ({
-  id: 1, userId: 7, name: "update-bot", keyPrefix: "swa_nnnn", canLookup: true, canDraft: true, canSend: true, autoSend: false,
+  id: 1, userId: 7, name: "update-bot", keyPrefix: "swa_bbbb", canLookup: true, canDraft: true, canSend: true, autoSend: false,
   maxCreditsPerAsk: 10, maxCreditsPerDay: 20, maxCreditsPerWeek: 50, maxAsksPerDay: 3,
   expiresAt: new Date(NOW.getTime() + HOUR), revokedAt: null, lastUsedAt: null, createdAt: NOW,
   ...overrides,
