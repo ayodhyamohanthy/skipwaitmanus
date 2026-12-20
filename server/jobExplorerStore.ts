@@ -19,7 +19,7 @@ import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
-import { splitTrailingLocation } from "./locationSearch";
+import { splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { foldLocation } from "../shared/jobLocation";
 
 export class JobExplorerUnavailableError extends Error {
@@ -498,6 +498,11 @@ function typedSplitPlace(rawQuery: string, folded: string): string {
     const tail = tokens.slice(-size).join(" ");
     if (foldLocation(tail) === folded) return tail;
   }
+  // D-815: the place may be the leading words instead ("Bengaluru software engineer").
+  for (let size = Math.min(5, tokens.length - 1); size >= 1; size -= 1) {
+    const head = tokens.slice(0, size).join(" ");
+    if (foldLocation(head) === folded) return head;
+  }
   return folded;
 }
 
@@ -709,9 +714,13 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       }
       // D-770/D-514 (BUG-2671): a trailing place in the words splits when no place was chosen; the
       // connection's country default (locDefault=1) is not a chosen place, so an inline place wins.
+      // D-815: with no trailing place, a leading place plus role words splits the same way.
       let placeCandidate: { query: string; location: string } | null = null;
       if (query.q && !query.loc && (!query.location || query.locDefault === "1")) {
         try { placeCandidate = await splitTrailingLocation(query.q); } catch { placeCandidate = null; }
+        if (!placeCandidate) {
+          try { placeCandidate = await splitLeadingLocation(query.q); } catch { placeCandidate = null; }
+        }
       }
       const now = (options.now ?? (() => new Date()))();
       const database = await (options.database ?? productionDatabase)();

@@ -18,7 +18,7 @@ import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
 import { isBareWorkModePhrase, isRemoteJobsQuery, leadingPlaceCandidate, placeOnlyJobQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord } from "../shared/jobsResults";
-import { splitTrailingLocation } from "./locationSearch";
+import { splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { canonicalJobApplyUrl, isForbiddenJobLinkHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
@@ -453,6 +453,11 @@ function typedPlace(query: string, folded: string): string {
     const tail = tokens.slice(-size).join(" ");
     if (foldLocation(tail) === folded) return tail;
   }
+  // D-815: the place may be the leading words instead ("Bengaluru software engineer").
+  for (let size = Math.min(5, tokens.length - 1); size >= 1; size -= 1) {
+    const head = tokens.slice(0, size).join(" ");
+    if (foldLocation(head) === folded) return head;
+  }
   return folded;
 }
 
@@ -666,11 +671,22 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const whole = matchedFor(query);
   let split: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
   if ((!location || locationDefault) && whole.length === 0) {
+    let splitFailed = false;
     try {
       split = await splitTrailingLocation(query);
     } catch {
+      splitFailed = true;
       catalogState = "unavailable";
       reportSearchFailure("location_split");
+    }
+    // D-815: "london engineer", "bengaluru software engineer" — no trailing place, so try a leading one.
+    if (!split && !splitFailed) {
+      try {
+        split = await splitLeadingLocation(query);
+      } catch {
+        catalogState = "unavailable";
+        reportSearchFailure("location_split");
+      }
     }
   }
   let matched = whole.length > 0 || !split ? whole : matchedFor(split.query);

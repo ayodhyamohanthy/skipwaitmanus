@@ -2622,3 +2622,68 @@ describe("SEARCH-employment-type-query (D-789): part time and full time are not 
     expect(searchResponseSchema.parse(result)).toEqual(result);
   });
 });
+
+describe("SEARCH-leading-place-query (D-815): a leading place plus role words searches that place's jobs", () => {
+  const londonEngineer = job({ id: 901, title: "Software Engineer", locations: ["London"], workMode: "onsite" });
+  const bengaluruEngineer = job({ id: 902, title: "Software Engineer", locations: ["Bengaluru"], workMode: "onsite" });
+  const newYorkEngineer = job({ id: 903, title: "Software Engineer", locations: ["New York"], workMode: "onsite" });
+  const indiaDesigner = job({ id: 904, title: "Designer", locations: ["India"], workMode: "hybrid" });
+  const catalog = [londonEngineer, bengaluruEngineer, newYorkEngineer, indiaDesigner];
+  const searchDeps = (over: Partial<UniversalSearchDeps> = {}) => deps({ loadDirectory: async () => snapshot([]), ...over });
+  const matchingJobs = (q: string, _limit?: number, location?: string) => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return catalog.filter(row => words.every(word => row.title.toLowerCase().includes(word))
+      && (!location || row.locations.some(place => place.toLowerCase() === location.toLowerCase())));
+  };
+
+  it.each([
+    ["london engineer", "engineer", "london", 901],
+    ["bengaluru software engineer", "software engineer", "bengaluru", 902],
+    ["new york engineer", "engineer", "new york", 903],
+    ["india designer", "designer", "india", 904],
+  ] as const)("%j searches %j in %j and answers its jobs", async (queryText, words, place, id) => {
+    const reads = vi.fn(async (q: string, limit: number, location?: string) => matchingJobs(q, limit, location));
+    const result = await runUniversalSearch(queryText, searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith(words, SEARCH_JOB_LIMIT * 5, place);
+    expect(result.locationResult).toMatchObject({ location: place, query: words });
+    expect(result.jobs[0]?.id).toBe(id);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("composes the leading place with the job-search-word strip", async () => {
+    const reads = vi.fn(async (q: string, limit: number, location?: string) => matchingJobs(q, limit, location));
+    const result = await runUniversalSearch("london engineer jobs", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(result.kind).toBe("job-title");
+    expect(result.splitQuery).toBe("engineer");
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "london");
+    expect(result.jobs[0]?.id).toBe(901);
+  });
+
+  it("keeps an explicit location the seeker chose over a leading place", async () => {
+    const reads = vi.fn(async (q: string, limit: number, location?: string) => matchingJobs(q, limit, location));
+    await runUniversalSearch("london engineer", searchDeps({ searchJobs: reads }), undefined, "India", true);
+    expect(reads).toHaveBeenCalledWith("london engineer", SEARCH_JOB_LIMIT * 5, "India");
+    const readsAgain = vi.fn(async (q: string, limit: number, location?: string) => matchingJobs(q, limit, location));
+    const result = await runUniversalSearch("london engineer", searchDeps({ searchJobs: readsAgain }), undefined, "India");
+    expect(result.locationResult).toBeUndefined();
+  });
+
+  it("lets the leading place win over the connection's country default (locDefault=1)", async () => {
+    const reads = vi.fn(async (q: string, limit: number, location?: string) => matchingJobs(q, limit, location));
+    const result = await runUniversalSearch("london engineer", searchDeps({ searchJobs: reads }), undefined, "India", true, false, true);
+    expect(result.locationResult).toMatchObject({ location: "london", query: "engineer" });
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "london");
+  });
+
+  it("keeps a company whose name starts with a place and no-place queries unchanged", async () => {
+    const companyReads = vi.fn(async () => catalog);
+    const company = await runUniversalSearch("London Stock Exchange", searchDeps({ searchJobs: companyReads }), undefined, undefined, true);
+    expect(company.locationResult).toBeUndefined();
+    expect(companyReads.mock.calls[0]?.[0]).toBe("London Stock Exchange");
+    const plainReads = vi.fn(async () => catalog);
+    const plain = await runUniversalSearch("engineer", searchDeps({ searchJobs: plainReads }), undefined, undefined, true);
+    expect(plain.locationResult).toBeUndefined();
+    expect(plainReads.mock.calls[0]?.[0]).toBe("engineer");
+  });
+});

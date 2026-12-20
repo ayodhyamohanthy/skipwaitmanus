@@ -1,5 +1,6 @@
 import { locationSearchResponseSchema, LOCATION_SEARCH_LIMIT, type LocationSearchResponse, type LocationSuggestion } from "../shared/locationSearch";
 import { foldLocation } from "../shared/jobLocation";
+import { queryHasJobTitleWords } from "../shared/jobTitleTerms";
 import { isRemoteJobsQuery } from "../shared/jobsResults";
 import { loadGazetteer, type GazetteerCountry, type GazetteerIndex, type GazetteerMatch, type GazetteerPlace } from "./gazetteer";
 import { extraNames } from "./jobPlaces";
@@ -167,6 +168,31 @@ export async function splitTrailingLocation(phrase: string, index?: GazetteerInd
       exact: true, limit: 1, ...(scoped ? { kinds: ["country"] as const } : {}),
     }).length > 0;
     if (found) return { query: rest.join(" ").replace(/[,\s]+$/, ""), location };
+  }
+  return null;
+}
+
+// SEARCH-leading-place-query (D-815): a place typed first ("london engineer", "bengaluru software
+// engineer") is the Location filter, not a title word. Exact gazetteer names and everyday country names
+// only; a job-search, employment-type or title word is never a leading place, a leading "in" is not a
+// place, and a leading "remote" stays with the remote phrases (D-772/D-777/D-796/D-813).
+export async function splitLeadingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
+  const tokens = phrase.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  const first = foldLocation(tokens[0] ?? "");
+  if (!first || first === "in" || first === "remote") return null;
+  const places = index ?? await loadGazetteer();
+  for (let size = Math.min(4, tokens.length - 1); size >= 1; size--) {
+    const head = tokens.slice(0, size).join(" ");
+    const location = foldLocation(head);
+    if (!location) continue;
+    if (location.split(" ").some(word => JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || TITLE_WORDS.has(word))) continue;
+    if (size > 3 && !isCountryAlias(places, location)) continue;
+    const rest = tokens.slice(size);
+    const query = rest.join(" ").replace(/[,\s]+$/, "");
+    if (!query || !queryHasJobTitleWords(query)) continue;
+    const found = isCountryAlias(places, location) || places.search(head, { exact: true, limit: 1 }).length > 0;
+    if (found) return { query, location };
   }
   return null;
 }
