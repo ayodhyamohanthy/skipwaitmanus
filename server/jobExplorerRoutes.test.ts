@@ -814,3 +814,69 @@ describe("SEARCH-common-word-place-split (D-829): common job-search words reach 
     expect(response.body.splitLocation).toBe("india");
   });
 });
+
+describe("SEARCH-bare-place-query (D-862): bare multi-word places reach the real store as the place's jobs", () => {
+  const sfRow = {
+    id: 93, companyId: 42, companySlug: "acme", companyName: "Acme", title: "Software Engineer", locations: '["San Francisco"]',
+    workMode: "onsite", department: null, jobFunction: jobFunctionSchema.options[0], level: 5,
+    applyUrl: "https://acme.example/careers/software-engineer", snippet: "Stored public snippet", publishedAt: null,
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+  };
+  function barePlaceStore(total: number) {
+    const summary = {
+      total: String(total), location_total: String(total), updated_at: null, posted_salary: "0", referrer_count: "0",
+      posted_day: "0", posted_week: "0", posted_month: "0",
+      work_onsite: "0", work_hybrid: "0", work_remote: "0", work_unknown: "0",
+      employment_full_time: "0", employment_part_time: "0", employment_contract: "0",
+      employment_temporary: "0", employment_internship: "0",
+    };
+    const replies: object[] = [
+      [[summary], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[], []],
+      [[sfRow], []],
+    ];
+    let index = 0;
+    const execute = vi.fn(async (statement: SQL): Promise<object> => {
+      const sqlText = new MySqlDialect().sqlToQuery(statement).sql;
+      if (sqlText.includes("LOWER(TRIM(c.name)) =")) return [[], []];
+      if (sqlText.includes("SELECT DISTINCT j.locations")) return [[{ locations: '["San Francisco"]', workMode: "onsite" }], []];
+      return replies[index++] ?? [[], []];
+    });
+    const snapshot = { execute, presentCompanyIds: async () => new Set<number>(), presentCompanyIdsAll: async () => new Set<number>() };
+    const store = storeModule.createJobExplorerStore({
+      database: async () => ({ readSnapshot: read => read(snapshot) }),
+      now: () => new Date("2026-12-20T12:00:00.000Z"),
+    });
+    const app = express();
+    registerJobExplorerRoutes(app, { store, enabled: () => true, reportError: vi.fn() });
+    return app;
+  }
+
+  it.each([
+    ["san francisco", "san francisco", 4665],
+    ["new york", "new york", 3423],
+    ["los angeles", "los angeles", 144],
+    ["bay area", "bay area", 4665],
+  ] as const)("q=%j answers the place's jobs with splitPlaceOnly, splitLocation %j and no splitQuery", async (q, place, total) => {
+    const response = await request(barePlaceStore(total)).get("/api/jobs/results").query({ q });
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(total);
+    expect(response.body.splitPlaceOnly).toBe(true);
+    expect(response.body.splitLocation).toBe(place);
+    expect(response.body).not.toHaveProperty("splitQuery");
+  });
+
+  it("q=san francisco answers the same total and jobs as q=jobs in san francisco", async () => {
+    const bare = await request(barePlaceStore(4665)).get("/api/jobs/results").query({ q: "san francisco" });
+    const jobsIn = await request(barePlaceStore(4665)).get("/api/jobs/results").query({ q: "jobs in san francisco" });
+    expect(bare.status).toBe(200);
+    expect(jobsIn.status).toBe(200);
+    expect(bare.body.total).toBe(jobsIn.body.total);
+    expect(bare.body.jobs).toEqual(jobsIn.body.jobs);
+    expect(bare.body.splitPlaceOnly).toBe(true);
+    expect(bare.body.splitLocation).toBe("san francisco");
+  });
+});

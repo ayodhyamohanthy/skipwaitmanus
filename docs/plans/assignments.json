@@ -30816,6 +30816,30 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-company-suggestions.md",
+      "syncedTo": "D-874",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-company-suggestions",
+      "title": "An agent acting for a seeker cannot suggest a company or list their suggestions: the company-suggestion routes are session-only and the agent API has no company-suggestions route (D-443)",
+      "lane": "agent-act-company-suggestions",
+      "branch": "agent/queue/agent-act-company-suggestions",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentCompanySuggestions.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-company-suggestions.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-874 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API 1bdd8b3e7, web cb156940c): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; POST /api/company-suggestions answers 401 Sign in to suggest a company; GET /api/company-suggestions/mine answers 401 Sign in to view your suggestions; GET/POST /api/agent/v1/company-suggestions and GET /api/agent/v1/company-suggestions/mine answer 404 Not found. On main 150afa3f5: server/safetyRoutes.ts:62 POST /api/company-suggestions (session-only deps.resolveIdentity, reads { companyName, website, role, jobFunction }, calls createCompanySuggestion, records company_suggestion.filed, answers 201 { suggestion }, maps the store plain validation messages to 400), :76 GET /api/company-suggestions/mine (session-only, private no-store, answers { suggestions }); :32 and :53 are the safety-report routes, which stay in the person own signed-in session; server/_core/index.ts:596 mounts the routes with db.createCompanySuggestion and db.listMyCompanySuggestions; server/db.ts:1335 CompanyDemandVote = { id, companyName, jobFunction, alreadyRecorded }, :1344 createCompanySuggestion(userId, input) validates the name (2-160 chars, Name the company you want to see), the optional website (http(s)://, <=512), the optional jobFunction (jobFunctionSchema), and role (employee or seeker, default seeker), returns the person live row with alreadyRecorded: true on a repeat without spending the allowance, and answers You can suggest up to 3 companies a day on a fourth suggestion in 24 hours; :1370 listMyCompanySuggestions(userId) returns { id, companyName, jobFunction, status, createdAt } newest first, limit 50; server/seekerAgentRoutes.ts (56 /api/agent/v1/* routes) has no company-suggestions route; shared/seekerAgents.ts:29 has the three scopes lookup/draft/send and :437 AGENT_ERROR; client/src/pages/goal/seeker-small/GoalSuggestCompany.tsx:55 is the live /suggest-company form and client/src/components/referrer-home/referrerData.ts:407 posts the same route; client/public/llms.txt:51,66 lists the grant REST surface with no company-suggestions path. Add GET /api/agent/v1/company-suggestions (any live grant, own suggestions { id, companyName, jobFunction, status, createdAt }, newest first, limit 50) and POST /api/agent/v1/company-suggestions (send scope, strict { companyName, website?, role?, jobFunction? }, same createCompanySuggestion store: 201 { suggestion: { id, companyName, jobFunction, alreadyRecorded } }, repeat replay with alreadyRecorded: true, 400 with the store plain messages including the three-a-day cap) behind the existing agent switch, agentGuard and a 30/min route limiter; add AGENT_ERROR.companySuggestionScope and strict shared schemas; wire companySuggestions in server/seekerAgentDeps.ts to db.listMyCompanySuggestions and db.createCompanySuggestion; audit agent.company_suggestions_list/agent.company_suggestion_create with only the suggestion id and alreadyRecorded, never the company name, website or job function; llms.txt and pinned test updated; red-first server/seekerAgentCompanySuggestions.test.ts. Safety reports, account preferences, notifications, company alerts, circles, saved roles, resume upload, verified employers, alert channels, ATS consent and account deletion out of scope. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-alert-channels.md",
       "syncedTo": "D-869",
       "status": "done",
@@ -30981,7 +31005,7 @@
       "tier": 2,
       "lane": "search-bare-place-query",
       "branch": "agent/queue/search-bare-place-query",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-862",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -31302,6 +31326,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-877 CEO review (seeker journey, search; D-503, D-816, D-793, D-804, D-770, D-759, D-837, D-829, D-815, D-813, D-795, D-796, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7), GET /api/jobs/results?q=engineer%20in%20new%20york,%20ny answers total 3 with no split while ?q=engineer&location=new%20york,%20ny answers 1019; ?q=engineer%20in%20san%20francisco,%20ca 3 vs 1790; ?q=engineer%20in%20london,%20uk 2 vs 269; ?q=engineer%20in%20austin,%20tx 4 vs 201; ?q=engineer%20in%20toronto,%20on 16 vs 233; ?q=engineer%20in%20sydney,%20nsw 0 vs 68; ?q=engineer%20in%20seattle,%20wa 8 vs 507; ?q=engineer%20in%20dublin,%20ie 57 and ?q=engineer%20in%20london,%20united%20kingdom 269 split because ie and united kingdom are gazetteer terms. Code on main 2c2736f95: server/locationSearch.ts:216-243 splitTrailingLocation checks places.search(scoped ?? tail, { exact: true, limit: 1 }) against the gazetteer's own terms only and never applies the everyday country names (withCountryQualifiers, D-793) or the state/province codes (US_STATE_CODES/PROVINCE_CODES in server/jobPlaces.ts, D-816); server/jobExplorerStore.ts and server/search.ts call splitTrailingLocation. Fix: in server/locationSearch.ts splitTrailingLocation resolve a comma-qualified tail through the same qualifier rules the typeahead and the place resolver use — the everyday country names (withCountryQualifiers, D-793) and the state/province codes (US_STATE_CODES/PROVINCE_CODES from server/jobPlaces.ts, D-816) — so engineer in New York, NY returns { query: engineer, location: new york, ny }, engineer in San Francisco, CA { query: engineer, location: san francisco, ca }, engineer in London, UK { query: engineer, location: london, uk }, and engineer in Austin, TX, Toronto, ON, Sydney, NSW and Seattle, WA split the same way; keep the qualified-query precision (Dublin, IE stays Dublin, Ireland; Dublin, US stays Dublin, Ohio), the D-756/D-762/D-778/D-793/D-804/D-816 suggestions and every existing split unchanged. Red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts; keep every existing fixture unchanged. Shares server/locationSearch.ts with the open LOC-typeahead-state-qualified, LOC-typeahead-country-short-names and SEARCH-abbreviation-place-alias rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-qualified-place-split.md."
+    },
+    {
+      "id": "REFER-home-public-ref",
+      "title": "The referrer home waiting list shows a sequential Ref-<1000+id> instead of the server's HMAC public ref the queue shows: parse publicRef on the home inbox row and render the server's R-XXXXX ref (D-089, D-153)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-home-public-ref.md",
+      "tier": 2,
+      "lane": "refer-home-public-ref",
+      "branch": "agent/queue/refer-home-public-ref",
+      "status": "todo",
+      "syncedTo": "D-879",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/referrer-home/referrerData.ts",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "docs/plans/REFER-home-public-ref.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-879 CEO review (D-515 stand-in, referrer journey focus; D-089, D-153, D-437, D-434, D-200, D-085): code read 20 Dec 2026 (main 583ae51dd): client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:107 renders Ref-<GoalNum>{1000 + item.id}</GoalNum> (Ref-1031 for request 31) while server/privateReferralRoutes.ts:1630 loadInbox adds publicRef: publicAskRef(id) to every inbox row and server/askRef.ts:5,17 publicAskRef returns the HMAC R-XXXXX ref instead of the sequential database id, which leaks volume and ordering; the queue detail pane shows it (client/src/pages/MyCompanyInbox.tsx:58,485 refId={preview?.publicRef ?? item.publicRef}); the approved comp uses R-8F3K2 (design/goal-ui/pick/referral-queue.html); docs/KIT_V4_AUDIT.md:224 flagged the Ref-#### suffix. Cause: client/src/components/referrer-home/referrerData.ts:29-48 inboxRowSchema has no publicRef field, so Zod strips the server ref, and client/src/pages/referrerHomeGoal.test.tsx:172,399,405,407-408,422,426-427 pins Ref-1031 for id 31. Fix: add optional publicRef to inboxRowSchema; render item.publicRef in the goal-referrer-row-ref span and omit the ref when absent (never 1000 + item.id); keep the ref first and visible at 390; red-first tests in client/src/pages/referrerHomeGoal.test.tsx. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
       "id": "EXPLORE-company-jobs-more",
