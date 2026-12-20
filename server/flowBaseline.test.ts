@@ -631,6 +631,70 @@ describe("D-018 baseline aggregation", () => {
   });
 });
 
+describe("D-828 listed company domain family", () => {
+  const DEC20 = Date.UTC(2026, 11, 20, 12, 0, 0);
+  const created = Date.UTC(2026, 11, 18, 9, 0, 0); // 2 days before, inside the 2026-12-14 week
+  const ask = (id: number, domain: string) => ({ ...request(id, domain, "pending", created), role: "user", userSuspended: false, personSuspended: false });
+  const fresh = (userId: number, domain: string) => referrer(userId, domain, { workEmailVerifiedAt: new Date(DEC20 - 2 * DAY) });
+  const neutrinosDomains = [
+    { companyId: 3, domain: "neutrinos.com", isPrimary: true },
+    { companyId: 3, domain: "goneutrinos.com", isPrimary: false },
+  ];
+
+  it("groups a listed company's domains into one demand row, one coverage row, one uncovered test and one company count", async () => {
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [ask(1, "goneutrinos.com"), ask(2, "goneutrinos.com"), ask(3, "neutrinos.com")],
+      loadReferrerProfiles: async () => [fresh(11, "neutrinos.com")],
+      loadCompanyDomains: async () => neutrinosDomains,
+    }), { nowMs: DEC20, operatorDomains: [] });
+
+    expect(baseline.demand).toEqual([{ companyDomain: "neutrinos.com", waitingAsks: 3, oldestWaitingDays: 2, verifiedReferrers: 1 }]);
+    expect(baseline.coverage).toEqual([{ companyDomain: "neutrinos.com", verifiedReferrers: 1, availableReferrers: 1, pausedOrFull: 0, waitingAsks: 3 }]);
+    expect(baseline.coverageSummary).toEqual({ totalCompanies: 1, shownCompanies: 1, atOrAboveOneAvailable: 1, atOrAboveTwoAvailable: 0, atOrAboveThreeAvailable: 0 });
+    expect(baseline.demandSummary).toEqual({ totalCompanies: 1, shownCompanies: 1 });
+    expect(baseline.weeks[baseline.weeks.length - 1]).toMatchObject({ weekStart: "2026-12-14", asks: 3, waiting: 3, uncovered: 0 });
+  });
+
+  it("keeps an unlisted or hidden company's domains as exact singletons", async () => {
+    // No listed family row: the same fixture keeps two demand rows and the alias's false zero-coverage gap.
+    const exact = await buildFlowBaseline(fixture({
+      loadRequests: async () => [ask(1, "goneutrinos.com"), ask(2, "goneutrinos.com"), ask(3, "neutrinos.com")],
+      loadReferrerProfiles: async () => [fresh(11, "neutrinos.com")],
+      loadCompanyDomains: async () => [],
+    }), { nowMs: DEC20, operatorDomains: [] });
+    expect(exact.demand.map(row => row.companyDomain)).toEqual(["goneutrinos.com", "neutrinos.com"]);
+    expect(exact.demand[0]).toMatchObject({ companyDomain: "goneutrinos.com", waitingAsks: 2, verifiedReferrers: 0 });
+    expect(exact.weeks[exact.weeks.length - 1]).toMatchObject({ uncovered: 2 });
+    expect(exact.coverageSummary?.totalCompanies).toBe(1);
+
+    // A row for an unrelated listed company never pulls an unregistered domain into its family.
+    const unrelated = await buildFlowBaseline(fixture({
+      loadRequests: async () => [ask(1, "goneutrinos.com")],
+      loadReferrerProfiles: async () => [fresh(11, "neutrinos.com")],
+      loadCompanyDomains: async () => [{ companyId: 9, domain: "acme.example", isPrimary: true }, { companyId: 9, domain: "acme-old.example", isPrimary: false }],
+    }), { nowMs: DEC20, operatorDomains: [] });
+    expect(unrelated.demand).toEqual([{ companyDomain: "goneutrinos.com", waitingAsks: 1, oldestWaitingDays: 2, verifiedReferrers: 0 }]);
+    expect(unrelated.weeks[unrelated.weeks.length - 1]).toMatchObject({ uncovered: 1 });
+  });
+
+  it("keeps operator-domain waiting asks and referrers excluded when a listed family exists", async () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const baseline = await buildFlowBaseline(fixture({
+      loadRequests: async () => [ask(1, "skipwait.me"), ask(2, "acme.example"), ask(3, "acme-old.example")],
+      loadReferrerProfiles: async () => [fresh(99, "skipwait.me"), fresh(20, "acme.example")],
+      loadCompanyDomains: async () => [
+        { companyId: 1, domain: "skipwait.me", isPrimary: true },
+        { companyId: 2, domain: "acme.example", isPrimary: true },
+        { companyId: 2, domain: "acme-old.example", isPrimary: false },
+      ],
+    }), { nowMs: DEC20, operatorDomains: operator });
+
+    expect(baseline.demand).toEqual([{ companyDomain: "acme.example", waitingAsks: 2, oldestWaitingDays: 2, verifiedReferrers: 1 }]);
+    expect(baseline.coverage.map(row => row.companyDomain)).toEqual(["acme.example"]);
+    expect(baseline.weeks[baseline.weeks.length - 1]).toMatchObject({ asks: 2, uncovered: 0 });
+  });
+});
+
 describe("baseline maths (shared contract)", () => {
   it("buckets by the UTC Monday, four whole weeks oldest first", () => {
     expect(baselineWeekStarts(NOW)).toEqual(["2026-09-21", "2026-09-28", "2026-10-05", "2026-10-12"]);
