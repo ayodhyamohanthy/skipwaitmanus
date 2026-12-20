@@ -75,6 +75,8 @@ empty-state company page.
   joined` and no explainer; the unavailable state keeps the presence line and share block; a ready company
   keeps today's presence line, explainer and share block; `client/src/pages/explore/companyJobs.test.tsx`
   keeps passing unchanged.
+- **`client/src/components/goal/goalBoundary.test.ts`**: add `pages/explore/CompanyPresence.tsx` to
+  `MOVED_SURFACES` (the new goal-native component imports `GoalShareButton`).
 - **Captures**: `design/goal-ui/captures/company-presence-empty-source/` — 1280 and 390 of the empty-state
   company page with the presence line, explainer and share block.
 - **This packet**: Status line, evidence.
