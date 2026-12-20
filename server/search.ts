@@ -22,6 +22,7 @@ import { isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from ".
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { canonicalJobApplyUrl, isForbiddenJobLinkHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
+import { ownJobPageId } from "../shared/jobPath";
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import { parseCareerPage } from "./jobSources/careerPage";
 import { careerIo, permittedCareerRead } from "./jobSources/careerRead";
@@ -34,7 +35,7 @@ import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
-import { createJobLinkCatalogJobLookup, type JobLinkCatalogLookupInput } from "./jobLinkCatalogLookup";
+import { createJobLinkCatalogJobByIdLookup, createJobLinkCatalogJobLookup, type JobLinkCatalogJobRow, type JobLinkCatalogLookupInput } from "./jobLinkCatalogLookup";
 import { loadJobPlaceResolver } from "./jobPlaces";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { captureServerError } from "./sentry";
@@ -335,6 +336,11 @@ export type UniversalSearchDeps = {
    * applyUrl match and the posting read decide as before.
    */
   findCatalogJobByBoard?: (input: JobLinkCatalogLookupInput) => Promise<CatalogJobCandidateRow | null>;
+  /**
+   * SEARCH-own-job-page-link (D-866): the catalog row a SkipWait job page URL names, by its catalog
+   * id (open or closed). Absent, the URL falls through to the posting read as before.
+   */
+  findCatalogJobById?: (jobId: number) => Promise<JobLinkCatalogJobRow | null>;
   /** JOBS-url-any: read the single JobPosting on a permitted board's job URL or a company's own page. */
   readJobPosting?: (canonicalUrl: string) => Promise<JobPostingRead | undefined>;
   /** JOBS-url-any: queue a permitted board for jobs-index admission (best effort; never fails the answer). */
@@ -565,11 +571,29 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     let jobs: SearchJobHit[] = [];
     let updatedAt: string | undefined;
     let owner: AdminCompany | undefined;
+    let ownJobPage = false;
     const forbidden = host ? isForbiddenJobLinkHost(host) : false;
     const board = host && !forbidden ? permittedJobBoardFromUrl(url) : null;
     if (shape === "job-link" && isValidTargetRoleUrl(url) && canonicalUrl) {
       let exact: CatalogJobRow | undefined;
-      if (deps.findCatalogJobByUrl && deps.catalogEnabled()) {
+      // SEARCH-own-job-page-link (D-866): a SkipWait job page URL names a catalog job by its id, never
+      // the skipwait.me directory company; resolve it from the catalog before any posting read.
+      const ownJobId = ownJobPageId(canonicalUrl);
+      ownJobPage = ownJobId !== null;
+      if (ownJobId !== null) {
+        if (deps.findCatalogJobById && deps.catalogEnabled()) {
+          try {
+            const row = await deps.findCatalogJobById(ownJobId);
+            if (row) [exact] = createCatalogRowValidator().validate([row]);
+          } catch (error) {
+            catalogState = "unavailable";
+            if (!(error instanceof SearchRecoveryError && error.reported)) {
+              reportSearchFailure(error instanceof SearchRecoveryError ? error.failure : "catalog_read");
+            }
+          }
+        }
+      }
+      if (ownJobId === null && deps.findCatalogJobByUrl && deps.catalogEnabled()) {
         try {
           exact = await deps.findCatalogJobByUrl(canonicalUrl);
         } catch (error) {
@@ -582,7 +606,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
       // SEARCH-board-job-link (D-763): a permitted board job URL with a provider, board token and job id
       // answers from the open catalog row by that identity (the lookup the preview route uses) before the
       // posting read, which a board's cross-site redirect defeats. The exact applyUrl match stays first.
-      if (!exact && catalogState === "ok" && board?.isJobUrl && board.externalId && deps.findCatalogJobByBoard) {
+      if (ownJobId === null && !exact && catalogState === "ok" && board?.isJobUrl && board.externalId && deps.findCatalogJobByBoard) {
         try {
           const row = await deps.findCatalogJobByBoard({ provider: board.provider, boardToken: board.boardToken, externalId: board.externalId });
           if (row) [exact] = createCatalogRowValidator().validate([row]);
@@ -593,7 +617,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
           }
         }
       }
-      if (exact) {
+      if (exact && exact.closedAt === null) {
         // 1. Exact catalog match on the canonical apply URL: that job.
         updatedAt = exact.updatedAt ?? undefined;
         owner = snapshot.companies.find(company => company.id === exact.companyId || company.slug === exact.companySlug);
@@ -610,6 +634,25 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
           }
         } else {
           jobs = [jobHit(exact, snapshot.presentIds, false)];
+        }
+      } else if (ownJobId !== null) {
+        // SEARCH-own-job-page-link (D-866): a closed or unknown SkipWait job page URL answers honestly
+        // with the real company (or none), never the skipwait.me directory company.
+        if (exact) {
+          owner = snapshot.companies.find(company => company.id === exact.companyId || company.slug === exact.companySlug);
+          jobLink = searchJobLinkSchema.parse({
+            url: canonicalUrl,
+            companySlug: owner?.slug ?? null,
+            companyName: owner?.name ?? exact.companyName ?? null,
+            roleTitle: exact.title.trim() || null,
+            employerConfidence: "verified",
+            status: "unreachable",
+          });
+        } else {
+          jobLink = searchJobLinkSchema.parse({
+            url: canonicalUrl, companySlug: null, companyName: null, roleTitle: null,
+            employerConfidence: "unreachable", status: "unreachable",
+          });
         }
       } else if (forbidden) {
         // 4. A host we may not read: never fetched to check; the company comes only from the link text when unambiguous.
@@ -650,7 +693,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     } else if (shape === "job-link" && !forbidden) {
       owner = host ? companyForHost(snapshot, host) : undefined;
     }
-    owner ??= host && !forbidden ? companyForHost(snapshot, host) : undefined;
+    owner ??= host && !forbidden && !ownJobPage ? companyForHost(snapshot, host) : undefined;
     // SEARCH-careers-page-url (D-819): a pasted careers page URL on a directory company's own domain
     // ("https://stripe.com/careers") resolves the company but no specific job; answer it like a company
     // website (D-768): the company's own open jobs, total/nextOffset and location ranking.
@@ -695,7 +738,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     }
     let discovered: DiscoveredCompany[] = [];
     let discoveryState: "ok" | "degraded" | undefined;
-    if (!owner && host && !forbidden && !board) {
+    if (!owner && host && !forbidden && !board && !ownJobPage) {
       const workDomain = workDomainFor(host);
       const brand = shape === "company-website" ? getDomainWithoutSuffix(workDomain) : null;
       const label = brand ?? workDomain.split(".")[0] ?? "";
@@ -1837,6 +1880,7 @@ export function createUniversalSearchDeps(resolveEmployerDomainFromTargetUrl: (u
     catalogEnabled: () => JOB_CATALOG_ENABLED,
     findCatalogJobByUrl: findCatalogJobByApplyUrl,
     findCatalogJobByBoard: createJobLinkCatalogJobLookup(),
+    findCatalogJobById: createJobLinkCatalogJobByIdLookup(),
     readJobPosting: readJobPostingFromPage,
     queueJobBoard: queueJobBoardForIndex,
   };

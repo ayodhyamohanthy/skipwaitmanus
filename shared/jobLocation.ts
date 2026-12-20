@@ -16,6 +16,17 @@ export function foldLocation(value: string): string {
   return value.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(LOCATION_SEPARATORS, " ").trim();
 }
 
+// What boards send when they have no place at all ("N/A", "LOCATION", "TBD"). Dropped at sync and never shown as a
+// job's location; shared by the server's sync filter and the company page and ask drawer's rawLocation fallback (D-842).
+const PLACEHOLDERS = new Set(["location", "locations", "tbd", "tba", "n a", "na", "none", "null", "undefined",
+  "unknown", "not specified", "unspecified", "to be determined", "to be announced"]);
+
+/** True when a source location is a placeholder rather than a place, or is blank. */
+export function isPlaceholderLocation(value: string): boolean {
+  const folded = foldLocation(value);
+  return !folded || PLACEHOLDERS.has(folded);
+}
+
 // Common other names for the same place, both ways. Small on purpose: exact place names do the rest.
 const ALIAS_GROUPS: readonly (readonly string[])[] = [
   ["bengaluru", "bangalore"],
