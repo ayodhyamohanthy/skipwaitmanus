@@ -30076,6 +30076,55 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-814 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-015, D-128, D-173, D-180, D-174, D-219, D-089/D-421, D-147, D-176, D-624, D-729, D-805, D-153, D-437, D-434, D-515, D-085): docs/SUPPLY_SPRINT.md (last touched Oct 24) says waiting requests expire after 7 days (line 32); the referral link is a Fast-Track Link card on /queue (116, 241); quotes 3 free credits and credits wording (128, 131, 252); lists D-050 not live, deleted CandidatePreviewCard.tsx and rejected D-035 (142, 247-250); reads openToReferrals:true from /api/companies (264). Current main f4927d395: ASK_NO_EXPIRY_ENABLED true (shared/askNoExpiry.ts:15), REQUEST_INBOX_LINK_ENABLED true and Your referral link (GoalReferralLinkPanel) only on /referrer-home (GoalReferrerHome.tsx:327), /queue has no link card (MyCompanyInbox.tsx:337-351), moneyCopy.ts:30-41 is referral-only and banded sale on, ReferrerCreditsCard unmounted, D-050 done and D-147 keeps declines charged, live /api/companies?limit=1000 returns 749 companies with keys blurb, domains, functions, industry, initials, location, name, slug and 0 openToReferrals. Fix: rewrite docs/SUPPLY_SPRINT.md to current truth and check every link live; add scripts/supplyKitContract.test.ts (node env, briefContract.test.ts pattern) pinning the live link location/name, no-expiry demand, current money facts, founder-only and private-copy rules, and absence of Fast-Track Link, openToReferrals, Referral credits, 3 free credits, expire after 7 days, CandidatePreviewCard, D-050 not live and standalone credit(s). Docs only; no outreach sent; no runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-leading-place-query.md",
+      "syncedTo": "D-815",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-leading-place-query",
+      "title": "Place-first queries answer title matches instead of the jobs in that place: \"london engineer\" 32 vs 485, \"bengaluru software engineer\" 0 vs 123, \"new york engineer\" 4 vs 1,020 — split a leading place into the Location filter on /api/jobs/results, /api/search and /jobs",
+      "lane": "search-leading-place-query",
+      "branch": "agent/queue/search-leading-place-query",
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-leading-place-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-815 CEO review (D-503, D-770, D-772, D-777, D-783, D-795, D-798, D-799, D-804, D-811, D-813, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main aa5903a03) GET /api/jobs/results?q=london%20engineer answers total 32 with no split while ?location=London&q=engineer answers 485; ?q=bengaluru%20engineer 1 vs 333; ?q=india%20engineer 11 vs 544; ?q=new%20york%20engineer 4 vs 1,020; ?q=san%20francisco%20engineer 18 vs 1,790; ?q=bengaluru%20software%20engineer 0 vs 123; ?q=new%20york%20software%20engineer 0 vs 392; ?q=london%20software%20engineer 16 vs 159; ?q=india%20designer 3 vs 25; ?q=bengaluru%20designer 0 vs 18; GET /api/search?q=london%20engineer&loc=India&locationDetails=1&locDefault=1&typos=1&offset=0 answers kind job-title, total 32, locationResult {location: India, state: none}; /jobs?q=bengaluru%20software%20engineer renders No jobs match this search. Code: server/locationSearch.ts:148-174 (splitTrailingLocation reads tokens.slice(-size) only); server/jobExplorerStore.ts:714,762; server/search.ts:667-670; shared/jobsResults.ts:296-309 (leadingPlaceCandidate strips trailing job-search words only for a place-only query, D-795); client/src/pages/jobs/JobsResultsPage.tsx:84-109 already applies splitQuery/splitLocation. Fix: add a pure splitLeadingLocation(phrase, index?) in server/locationSearch.ts beside splitTrailingLocation that reads a leading known place (1-3 words or an everyday country name, exact gazetteer match or country alias, never a JOB_SEARCH_WORDS/EMPLOYMENT_TYPE_WORDS/TITLE_WORDS word) followed by at least one role word and returns { query: remaining words, location: typed place }; a leading in is not a place, a leading remote stays with D-772/D-777/D-796/D-813, a company whose own name starts with a place (London Stock Exchange) stays whole through the caller's listed-company check (D-770), and a query with no leading place is unchanged; apply it in server/jobExplorerStore.ts when no place was chosen (a connection default locDefault=1 does not count, D-514) and the trailing split found nothing, returning splitQuery/splitLocation like the trailing split (london engineer -> location=London, q=engineer; bengaluru software engineer -> location=Bengaluru, q=software engineer; london engineer jobs -> the same after the job-search-word strip); use the same helper in server/search.ts so london engineer answers the London engineer jobs with locationResult {location: london, state: matched} and splitQuery: engineer; keep every existing trailing, remote, work-mode, employment-type and place-only split unchanged. Red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts and server/search.test.ts; keep every existing fixture unchanged. Shares server/locationSearch.ts, server/jobExplorerStore.ts and server/search.ts with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-leading-place-query.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-referrer-passkey-surfaces.md",
+      "syncedTo": "D-817",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AUTH-referrer-passkey-surfaces",
+      "title": "The remaining referrer sign-in surfaces still do not lead with the passkey: the /referrer dialog's code form shows Use a passkey as an outline button below the email field and rules with Send my code primary, the /referrer-home, /referrer-setup and /verify gates keep Sign in with work email primary beside an outline passkey button, and /referrer/impact has no passkey button — lead them with the passkey when the device's last confirmed sign-in was a referrer passkey (D-495, D-792)",
+      "lane": "referrer-passkey-surfaces",
+      "branch": "agent/queue/referrer-passkey-surfaces",
+      "owns": [
+        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+        "client/src/pages/goal/sign-in/ReferrerPasskeySignIn.tsx",
+        "client/src/pages/goal/sign-in/ReferrerPasskeySignIn.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
+        "docs/plans/AUTH-referrer-passkey-surfaces.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-817 CEO review (D-515 stand-in, referrer journey sign-in; D-495, D-494, D-408, D-030, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main aa5903a03, API 68af2fde3) signed-out /referrer at 1280 and 390: the auto-opened dialog shows the password form (with Use a passkey); after Email me a code instead the code form shows Work email, the five employer-rules lines (What SkipWait does with your work email / The five things SkipWait does and does not do), then Use a passkey (outline), Not you? Forget this email, Send my code (primary), Sign in with password instead. Signed-out /referrer-home at 1280 and 390, /referrer-setup and /verify at 1280: Your next step shows Sign in with work email (primary link) and Use a passkey (outline button). Signed-out /referrer/impact at 1280: Sign in with work email link only, no passkey button. GET /api/auth/passkey/referrer/availability answers {enabled:true}. Code on main aa5903a03: GoalOtpSignIn.tsx:125 renders ReferrerPasskeyButton without primary below the email field (:118-123) and ReferrerFears (:124); :128 Send my code is variant primary; the file never imports shouldLeadWithPasskey; ReferrerPasskeySignIn.tsx:148-152 ReferrerPasskeySignInLink renders ReferrerPasskeyButton without primary; GoalReferrerHome.tsx:212, GoalReferrerSetup.tsx:187 and GoalVerify.tsx:261-263 render the Sign in with work email link as variant primary beside ReferrerPasskeySignInLink; GoalReferrerImpact.tsx:93 renders only the Sign in with work email link; ReferrerPasswordForm.tsx:25 and GoalReferrerCodeForm.tsx:43 use shouldLeadWithPasskey(referrer) (D-792, commit 80b1007f4), written by recordSuccessfulSignIn({plane: referrer, method: passkey}) (ReferrerPasskeySignIn.tsx:80); passkeyOfferPolicy.ts:106 shouldLeadWithPasskey(plane). Fix: in GoalOtpSignIn.tsx import shouldLeadWithPasskey and browserSupportsWebAuthn, compute passkeyLeading = shouldLeadWithPasskey(referrer) and passkeyReady = referrerPasskeysEnabled && passkeyAvailability.enabled && browserSupportsWebAuthn(), render ReferrerPasskeyButton with primary above the email field and make Send my code outline when passkeyLeading && passkeyReady, keep the outline button below the field and Send my code primary otherwise; in ReferrerPasskeySignIn.tsx render the passkey button primary in ReferrerPasskeySignInLink when shouldLeadWithPasskey(referrer) is true (and availability is enabled), outline otherwise; in GoalReferrerHome.tsx, GoalReferrerSetup.tsx, GoalVerify.tsx and GoalReferrerImpact.tsx make the Sign in with work email link outline when the passkey leads (or place the passkey primary above it) and add ReferrerPasskeySignInLink to the /referrer/impact gate; reuse ReferrerPasskeyButton / signInWithReferrerPasskey and never call a seeker passkey route (D-408 (2)); red-first tests in client/src/pages/goal/sign-in/ReferrerPasskeySignIn.test.tsx (or a new test beside it) for the GoalOtpSignIn code form with the hint (primary passkey above the email field, Send my code outline), without the hint (outline below the field), availability off (hidden), and the gates (passkey primary when the hint is set, outline otherwise); loginRule.test.tsx and signIn.test.tsx stay green; live readback after deploy. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AUTH-referrer-passkey-surfaces.md."
     }
   ]
 }
