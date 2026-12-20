@@ -4,9 +4,18 @@
 // name or domain in the audit, no new scope and no talent-consent change.
 import express from "express";
 import request from "supertest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { getTableColumns } from "drizzle-orm";
+import type { MySqlTable } from "drizzle-orm/mysql-core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { companies, companyDomains, employerAccounts, employerTalentRefs, profileUnlocks, seekerTalentHides } from "../drizzle/schema";
 import { AGENT_ERROR, AGENT_HOURLY_CALL_CAP } from "../shared/seekerAgents";
+import { addSeekerTalentHide, listSeekerTalentHides, removeSeekerTalentHide } from "./db";
+import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { registerSeekerAgentRoutes, resetAgentCallWindowsForTest, type GrantRow, type SeekerAgentRouteDeps } from "./seekerAgentRoutes";
+
+const dbMocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
+vi.mock("drizzle-orm/mysql2", () => ({ drizzle: dbMocks.drizzle }));
+vi.mock("mysql2/promise", () => ({ createPool: dbMocks.createPool }));
 
 const NOW = new Date("2026-12-19T09:00:00.000Z");
 const HOUR = 60 * 60 * 1000;
@@ -377,5 +386,90 @@ describe("talent-hides audit detail (D-443 (2), D-930)", () => {
     expect(audit).not.toContain("acme.com");
     expect(audit).not.toContain("Globex");
     expect(audit).not.toContain("globex.com");
+  });
+});
+
+describe("talent-hides real store route path (D-443 (2), D-930)", () => {
+  const store = createInMemoryDrizzle();
+  const full = (table: MySqlTable, values: Row): Row => ({
+    ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])),
+    ...values,
+  });
+
+  beforeEach(() => {
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    dbMocks.createPool.mockResolvedValue({});
+    dbMocks.drizzle.mockReturnValue(store.db);
+    store.reset([
+      [companies, [full(companies, { id: 1, slug: "acme", name: "Acme Corp", initials: "AC", status: "listed" })]],
+      [companyDomains, [full(companyDomains, { id: 1, companyId: 1, domain: "acme.com", isPrimary: true })]],
+      [employerAccounts, []],
+      [profileUnlocks, []],
+      [employerTalentRefs, []],
+      [seekerTalentHides, []],
+    ]);
+  });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("lists, adds and removes the grant owner's own hidden company through the real db store", async () => {
+    const events: Harness["events"] = [];
+    const storeDep = {
+      findGrantByKeyHash: vi.fn(async () => grantFor()),
+      touchLastUsed: async () => undefined,
+      isPaused: async () => false,
+      recordEvent: async (input: Harness["events"][number]) => { events.push(input); },
+    } as unknown as SeekerAgentRouteDeps["store"];
+    const app = express();
+    app.use(express.json());
+    registerSeekerAgentRoutes(app, {
+      enabled: () => true,
+      allowedUser: userId => userId === 7,
+      resolveIdentity: async () => ({ account: { id: 7 } }),
+      store: storeDep,
+      listCompanies: async () => [],
+      prices: async () => ({}) as never,
+      quoteCost: () => ({ level: 1, cost: 1 }),
+      getCompanyDirectoryEntry: async () => undefined,
+      listResumes: async () => [],
+      listRequests: async () => [],
+      notifySendRequest: async () => undefined,
+      now: () => NOW.getTime(),
+      talentHides: { list: listSeekerTalentHides, add: addSeekerTalentHide, remove: removeSeekerTalentHide },
+    });
+
+    const created = await postHide(app, { companyDomain: "acme.com" });
+    expect(created.status).toBe(201);
+    expect(created.body.hide).toMatchObject({ companyId: 1, companyName: "Acme Corp", companyDomain: "acme.com", created: true });
+    const hideId = created.body.hide.id as number;
+    expect(store.rows(seekerTalentHides)).toEqual([
+      expect.objectContaining({ seekerUserId: 7, companyId: 1, companyName: "Acme Corp", companyDomain: "acme.com" }),
+    ]);
+
+    const duplicate = await postHide(app, { companyId: 1 });
+    expect(duplicate.status).toBe(200);
+    expect(duplicate.body.hide).toMatchObject({ id: hideId, companyId: 1, companyName: "Acme Corp", companyDomain: "acme.com", created: false });
+    expect(store.rows(seekerTalentHides)).toHaveLength(1);
+
+    const listed = await getHides(app);
+    expect(listed.status).toBe(200);
+    expect(listed.body.hides).toEqual([
+      { id: hideId, companyId: 1, companyName: "Acme Corp", companyDomain: "acme.com", createdAt: expect.any(String) },
+    ]);
+
+    const removed = await deleteHide(app, hideId);
+    expect(removed.status).toBe(200);
+    expect(removed.body).toEqual({ removed: true });
+    expect(store.rows(seekerTalentHides)).toEqual([]);
+
+    const gone = await deleteHide(app, hideId);
+    expect(gone.status).toBe(404);
+    expect(gone.body).toEqual({ error: "That hidden company could not be found" });
+    expect(events.map(event => event.action)).toEqual([
+      "agent.talent_hide_added",
+      "agent.talent_hide_added",
+      "agent.talent_hides_list",
+      "agent.talent_hide_removed",
+      "agent.talent_hide_removed",
+    ]);
   });
 });
