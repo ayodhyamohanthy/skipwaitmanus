@@ -45,9 +45,9 @@ Code facts on `3bfda4ede`:
   (encrypted), `:709` `POST /api/documents/uploads` + `:722` chunks + `:763` complete (the
   chunk-encrypted upload the browser uses). Every one authenticates with
   `deps.resolveIdentity(req)` only (session).
-- `server/documentValidation.ts:26-48` `validatePrivateDocument` checks the extension, the
+- `server/documentValidation.ts:26-36` `validatePrivateDocument` checks the extension, the
   declared MIME type, the file signature and `MAX_PRIVATE_DOCUMENT_BYTES`
-  (`server/documentChecks/policy.ts:1`, 10 MB); `:50-73` `preparePrivateDocument` runs
+  (`server/documentChecks/policy.ts:1`, 10 MB); `:50-79` `preparePrivateDocument` runs
   `checkPdf`/`checkDoc`/`checkDocx` and re-encodes images.
 - `server/seekerAgentRoutes.ts:187` has the `listResumes` dep (`listMyUnattachedResumes`),
   `:2314-2321` is the session-only `GET /api/seeker/agents/resumes` (answers `{ resumes: [{ id,
@@ -181,7 +181,7 @@ privacy or legal-text change. The person's own document routes and store stay un
   continue`); `GET`/`POST https://skipwait.me/api/agent/v1/resumes` (404 each); `GET
   https://skipwait.me/llms.txt`.
 - `server/privateReferralRoutes.ts:377-378,409-417,681,690,700,709,722,763`;
-  `server/documentValidation.ts:26-73`; `server/documentChecks/policy.ts:1`;
+  `server/documentValidation.ts:26-36,50-79`; `server/documentChecks/policy.ts:1`;
   `server/seekerAgentRoutes.ts:187,2314-2321`; `server/seekerAgentDeps.ts`;
   `server/agentSendApproval.ts:194-203`; `server/db.ts:1010-1013`; `shared/seekerAgents.ts:28,383`;
   `server/mcpServer.ts:35-59`; `client/src/lib/resumeUpload.ts:44-60`;
