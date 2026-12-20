@@ -128,14 +128,25 @@ export class GithubRateLimitError extends Error {
   }
 }
 
-export function formatRateLimitStop(resetEpochSec, nowMs = Date.now()) {
+/**
+ * Why the stop message names the authentication it used.
+ *
+ * On 20 Dec 2026 a session reported "the shared GitHub account's hourly read limit" for an hour, and the
+ * merge it was waiting on was never blocked: the picker had no token, so it was running unauthenticated on
+ * 60 requests per hour per IP, and the message named a 5,000/hour account bucket it was not touching. A stop
+ * message that misnames its own cause teaches everyone to wait, so it says which limit it hit.
+ */
+export function formatRateLimitStop(resetEpochSec, nowMs = Date.now(), { authenticated = true } = {}) {
+  const which = authenticated
+    ? "This is the shared GitHub account's hourly read limit, not a task block"
+    : "NO TOKEN: this run is unauthenticated, so it is limited to 60 requests per hour per IP, not the account's 5,000; set GH_TOKEN (or GITHUB_TOKEN, or git config github.token) and rerun now instead of waiting";
   if (Number.isFinite(resetEpochSec) && resetEpochSec > 0) {
     const resetMs = resetEpochSec * 1000;
     const utc = new Date(resetMs).toISOString().replace(/\.\d{3}Z$/, " UTC").replace("T", " ");
     const mins = Math.max(1, Math.ceil((resetMs - nowMs) / 60_000));
-    return `STOP: GitHub REST read allowance is spent; resets at ${utc} (in ${mins} min). This is the shared GitHub account's hourly read limit, not a task block; rerun after the reset.`;
+    return `STOP: GitHub REST read allowance is spent; resets at ${utc} (in ${mins} min). ${which}; rerun after the reset.`;
   }
-  return "STOP: GitHub REST read allowance is spent; this is the shared GitHub account's hourly read limit, not a task block; rerun after the reset.";
+  return `STOP: GitHub REST read allowance is spent; ${which}; rerun after the reset.`;
 }
 
 function splitRepo(repo) {

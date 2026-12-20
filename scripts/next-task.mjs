@@ -797,7 +797,7 @@ export async function github(repo, reqPath, {
             attempt -= 1;
             continue;
           }
-          throw new GithubRateLimitError(formatRateLimitStop(rl.resetEpochSec, currentNow), rl);
+          throw new GithubRateLimitError(formatRateLimitStop(rl.resetEpochSec, currentNow, { authenticated: Boolean(resolvedToken) }), rl);
         }
         const error = Object.assign(new Error(`GitHub ${reqPath} answered ${res.status}`), { status: res.status });
         if (attempt < GITHUB_READ_ATTEMPTS && isTransientGithubFailure(error)) { await sleepAsync(RETRY_DELAY_MS * attempt); continue; }

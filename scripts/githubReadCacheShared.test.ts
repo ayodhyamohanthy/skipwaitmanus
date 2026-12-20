@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { cacheEntryPath, readCachedEntry, sharedGithubCacheDir, writeCachedEntry } from "./githubReadCache.mjs";
+import { cacheEntryPath, formatRateLimitStop, readCachedEntry, sharedGithubCacheDir, writeCachedEntry } from "./githubReadCache.mjs";
 
 const directories: string[] = [];
 const temp = () => {
@@ -45,5 +45,26 @@ describe("the read cache belongs to the machine, not to one clone", () => {
     expect(readCachedEntry(cache as string, "o/other", "/pulls?state=open")).toBeNull();
     expect(cacheEntryPath(cache as string, "o/r", "/pulls?state=open")).not.toBe(cacheEntryPath(cache as string, "o/r", "/pulls?state=closed"));
     expect(statSync(cache as string).mode & 0o777).toBe(0o700);
+  });
+});
+
+describe("the rate-limit stop names the limit it actually hit", () => {
+  it("says the account limit when the run was authenticated", () => {
+    const message = formatRateLimitStop(1_800_000_000, 1_799_999_000, { authenticated: true });
+    expect(message).toContain("shared GitHub account's hourly read limit");
+    expect(message).not.toContain("NO TOKEN");
+  });
+
+  it("says there is no token, and how many reads that allows, when the run was not authenticated", () => {
+    const message = formatRateLimitStop(1_800_000_000, 1_799_999_000, { authenticated: false });
+    expect(message).toContain("NO TOKEN");
+    expect(message).toContain("60 requests per hour");
+    expect(message).toContain("set GH_TOKEN");
+    expect(message).not.toContain("shared GitHub account's hourly read limit");
+  });
+
+  it("keeps the wording without a reset time too", () => {
+    expect(formatRateLimitStop(null, Date.now(), { authenticated: false })).toContain("NO TOKEN");
+    expect(formatRateLimitStop(null, Date.now(), { authenticated: true })).toContain("shared GitHub account's hourly read limit");
   });
 });
