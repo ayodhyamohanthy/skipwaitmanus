@@ -30424,6 +30424,35 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-832 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-439, D-153, D-430, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main c51c326aa, API 4834fab27, web e2f7ca72c): the Ask for a referral drawer on /explore/google at 1280 and 390 shows Only verified Google employees can see it, Referrers see your job link and reasons... and Uses 1 from your balance when a verified employee can see it, with no Request now · goes to Google employees as they join and no explainer, while GET /api/company-seo/directory/google answers presence none; /explore/tcs shows Only verified TCS employees can see it with presence present; GET /api/companies lists 749 companies with 0 carrying referrerPresence (the list omits it, D-174 public-payload) and GET /api/companies/google answers referrerPresence none. Code: client/src/pages/explore/AskDrawer.tsx:237 renders only the Only verified ${company.name} employees can see it mark (company: PublicCompany | null at :76 carries referrerPresence from the company page); client/src/pages/Ask.tsx:145 renders the same mark from useCompanyDirectory() (:71-72), whose list omits presence, while useCompany(slug) (client/src/lib/companyDirectory.ts:64) reads /api/companies/:slug with presence; shared/referrerPresenceCopy.ts has referrerPresenceLabel(none, name) and noReferrerYetExplainer(name); client/src/pages/explore/CompanyJobs.tsx:175-176 is the presence line and explainer pattern. Fix: in client/src/pages/explore/AskDrawer.tsx, when company?.referrerPresence === none, render under the Only verified <Company> employees can see it mark the honest line referrerPresenceLabel(none, company.name) and the explainer noReferrerYetExplainer(company.name) (data-testid ask-waiting-explainer), keeping the mark only for present or undefined; in client/src/pages/Ask.tsx, resolve the company detail with useCompany(company?.slug ?? \"\") and pass its referrerPresence to the same line and explainer, keeping the mark only while loading or absent; red-first tests in client/src/pages/exploreDrawer.test.tsx and client/src/pages/ask.test.tsx; 1280/390 captures in design/goal-ui/captures/ask-presence-no-referrer/. Shares client/src/pages/explore/AskDrawer.tsx and client/src/pages/Ask.tsx with the todo ASK-evidence-signed-out, PITCH-ui and ASK-drawer-refund-phone rows; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "SEARCH-company-role-typos",
+      "title": "A misspelled company name plus role words (\"stirpe engineer\", \"googel engineer\", \"amazn manager\") answers 0 jobs on /jobs and /explore while the correctly spelled query answers 157, 1 and 4",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-company-role-typos.md",
+      "tier": 2,
+      "lane": "search-company-role-typos",
+      "branch": "agent/queue/search-company-role-typos",
+      "status": "todo",
+      "syncedTo": "D-835",
+      "dependsOn": [],
+      "owns": [
+        "server/companySearch.ts",
+        "server/companySearch.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/SEARCH-company-role-typos.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-835 CEO review (D-498, D-503, D-773, D-786, D-790, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main ff9a492fd, API 4834fab27, web 6c6d5c739): GET /api/jobs/results?q=stirpe%20engineer&offset=0 answers total 0 with no correctedQuery, ?q=stripe%20engineer&offset=0 157 (first Staff Software Engineer, Transactional Databases), ?q=stirpe%20software%20engineer 0 vs ?q=stripe%20software%20engineer 50, ?q=googel%20engineer 0 vs ?q=google%20engineer 1, ?q=googel%20manager 0 vs ?q=google%20manager 1, ?q=amazn%20manager 0 vs ?q=amazon%20manager 4, ?q=microsft%20manager 0 vs ?q=microsoft%20manager 2; GET /api/search?q=stirpe%20engineer&offset=0&typos=1 answers kind job-title, total 0, didYouMean [] while ?q=stripe%20engineer&offset=0&typos=1 answers 157; /jobs?q=stirpe%20engineer renders 0 jobs match this search. and No jobs match this search.; /explore?q=stirpe%20engineer renders No matching companies yet. Code: server/jobExplorerStore.ts:477-500 correctedCompanyName is called only when queryHasJobTitleWords(query.q) is false (:799-800); server/search.ts:1014-1017 searchCompaniesForgiving runs only when !queryHasJobTitleWords(searchText); server/companySearch.ts:103-140 searchCompaniesForgiving matches the whole query, not the company words of a mixed query; server/jobExplorerStore.ts:116-141 companyNameSearchSql and mixedTitleTermsSql already read a mixed query's company words; shared/jobTitleTerms.ts:558-561 queryHasJobTitleWords. Fix: in server/companySearch.ts add a helper that reads a mixed query's company words (the non-title words, with the D-790 connector at stripped) and, when the literal search finds no jobs and the query names no listed company, tries searchCompaniesForgiving on the company words; when it returns a clear correctedQuery naming a listed company, search the corrected company name plus the role words (stirpe engineer -> Stripe engineer -> 157; stirpe software engineer -> 50; googel engineer -> 1; amazn manager -> 4; microsft manager -> 2) and return the additive correctedQuery on /api/jobs/results and /api/search; /jobs and /explore show the existing Showing results for <corrected>. Search instead for <typed> line and the Search instead link re-asks with exact=1; a query that already matches jobs or names a listed company, a query with no clear correction, a query with no role words (the D-773/D-498 bare-company path stays), and every existing fixture stay unchanged. Red-first tests in shared/jobsResults.test.ts, server/companySearch.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; keep every existing fixture unchanged. Shares server/companySearch.ts, server/jobExplorerStore.ts, server/search.ts, shared/jobsResults.ts and the /jobs//explore pages with the open JOBS-company-typo-query, SEARCH-* and COPY-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-company-role-typos.md."
     }
   ]
 }
