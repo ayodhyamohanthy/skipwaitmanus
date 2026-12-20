@@ -1,5 +1,5 @@
 import { locationSearchResponseSchema, LOCATION_SEARCH_LIMIT, type LocationSearchResponse, type LocationSuggestion } from "../shared/locationSearch";
-import { foldLocation } from "../shared/jobLocation";
+import { foldLocation, locationTerms } from "../shared/jobLocation";
 import { queryHasJobTitleWords } from "../shared/jobTitleTerms";
 import { isRemoteJobsQuery } from "../shared/jobsResults";
 import { loadGazetteer, type GazetteerCountry, type GazetteerIndex, type GazetteerMatch, type GazetteerPlace } from "./gazetteer";
@@ -227,6 +227,27 @@ const CAREER_STAGE_WORDS = new Set(["grad", "mid"]);
 // so "social media", "data center", "dev ops", "fine art", "ml ops" and "it ops" are searched as
 // typed instead of split.
 const COMMON_WORD_PLACE_ALIASES = new Set(["media", "center", "centre", "art", "ops", "law", "mobile", "ios", "ml", "it"]);
+
+// SEARCH-bare-place-query (D-862): a whole query that is only a known place ("san francisco", "new york",
+// "navi mumbai", "bay area") is the Location filter with no title words, not a split that leaves the first
+// word as a title search. A job-search, employment-type, career-stage or title word, a common-word place
+// alias, a two-letter name or a single word stays as typed.
+export async function barePlaceQuery(phrase: string, index?: GazetteerIndex): Promise<string | null> {
+  const tokens = phrase.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  const folded = foldLocation(phrase);
+  if (!folded || folded.length <= 2) return null;
+  if (folded.split(" ").some(word =>
+    JOB_SEARCH_WORDS.has(word) || EMPLOYMENT_TYPE_WORDS.has(word) || CAREER_STAGE_WORDS.has(word)
+    || TITLE_WORDS.has(word) || COMMON_WORD_PLACE_ALIASES.has(word))) return null;
+  const places = index ?? await loadGazetteer();
+  // An exact gazetteer name or everyday country name, a shared alias group ("bay area" -> San Francisco),
+  // or a gazetteer prefix ("navi mumbai" is part of Panvel's alias "Navi Mumbai Panvel Raigarh").
+  const known = await isKnownPlaceName(phrase, places)
+    || locationTerms(folded).length > 1
+    || places.search(phrase.trim(), { limit: 1 }).length > 0;
+  return known ? folded : null;
+}
 
 /** Exact aliases only; preserve scoped Remote and never strip the complete query. */
 export async function splitTrailingLocation(phrase: string, index?: GazetteerIndex): Promise<{ query: string; location: string } | null> {
