@@ -225,4 +225,4 @@ store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-circles: todo — registered by D-847 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
+- AGENT-ACT-circles: in progress — Claude Sonnet 4.5 · b607 — 2026-12-20 — branch agent/queue/agent-act-circles.
