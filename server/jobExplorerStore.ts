@@ -5,7 +5,7 @@ import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/sch
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema, splitLeadingRemoteQuery, stripJobSearchWord,
+  jobsResultsSalaryPeriodSchema, leadingPlaceCandidate, placeOnlyJobQuery, splitLeadingRemoteQuery, stripJobSearchWord,
   type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
@@ -508,7 +508,7 @@ async function readJobResults(
   now: Date,
   places: JobPlaceResolver,
   facetCache: Map<string, CachedFacets>,
-  split: { splitQuery?: string; splitWorkMode?: "remote"; splitLocation?: string } = {},
+  split: { splitQuery?: string; splitWorkMode?: "remote"; splitLocation?: string; splitPlaceOnly?: true } = {},
 ): Promise<JobsResultsResponse> {
   const cacheKey = facetCacheKey(query);
   const cached = facetCache.get(cacheKey);
@@ -644,6 +644,7 @@ async function readJobResults(
     ...(split.splitWorkMode === undefined ? {} : { splitWorkMode: split.splitWorkMode }),
     ...(split.splitQuery === undefined ? {} : { splitQuery: split.splitQuery }),
     ...(split.splitLocation === undefined ? {} : { splitLocation: split.splitLocation }),
+    ...(split.splitPlaceOnly === true ? { splitPlaceOnly: true as const } : {}),
     facets: aggregates.facets, nextOffset,
   });
   if (!cachedFresh) {
@@ -666,9 +667,10 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       // D-772: a leading "remote" is the Remote work mode, not a required title word.
       const split = splitLeadingRemoteQuery(parsed);
       let query = split.query;
-      let splitValues: { splitQuery?: string; splitWorkMode?: "remote"; splitLocation?: string } = split;
-      // D-770/D-514 (BUG-2671): a trailing place in the words splits when no place was chosen; the
-      // connection's country default (locDefault=1) is not a chosen place, so an inline place wins.
+      let splitValues: { splitQuery?: string; splitWorkMode?: "remote"; splitLocation?: string; splitPlaceOnly?: true } = split;
+      // D-795: the leading-place form ("bengaluru jobs", "london openings") keeps the place first; the
+      // trailing word is a job-search word, so splitTrailingLocation leaves it whole. The job-search-word
+      // block below probes the kept phrase as a place after checking no listed company owns it.
       let placeCandidate: { query: string; location: string } | null = null;
       if (query.q && !query.loc && (!query.location || query.locDefault === "1")) {
         try { placeCandidate = await splitTrailingLocation(query.q); } catch { placeCandidate = null; }
@@ -678,19 +680,36 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       if (!database) throw new JobExplorerUnavailableError();
       const places = await (options.places ?? loadJobPlaceResolver)();
       return database.readSnapshot(async snapshot => {
+        const applyPlaceOnly = (only: { place: string; remote: boolean }): void => {
+          const { location: _location, loc: _loc, locDefault: _locDefault, ...rest } = query;
+          if (only.remote) {
+            query = jobsResultsQuerySchema.parse({ ...rest, q: "", workMode: "remote" });
+            splitValues = { ...splitValues, splitPlaceOnly: true, splitWorkMode: "remote" };
+          } else {
+            query = jobsResultsQuerySchema.parse({ ...rest, q: "", location: only.place });
+            splitValues = { ...splitValues, splitPlaceOnly: true, splitLocation: only.place };
+          }
+        };
+        const wholeCompany = async (): Promise<boolean> => rows(z.strictObject({ id: z.number() }), await snapshot.execute(sql
+          `SELECT c.id AS id FROM companies c WHERE c.status = 'listed' AND LOWER(TRIM(c.name)) = ${query.q.trim().toLowerCase().replace(/\s+/g, " ")} LIMIT 1`)).length > 0;
         if (placeCandidate) {
           // A company whose own name is the whole query ("Acme London") stays whole, never split (D-770).
-          const whole = rows(z.strictObject({ id: z.number() }), await snapshot.execute(sql
-            `SELECT c.id AS id FROM companies c WHERE c.status = 'listed' AND LOWER(TRIM(c.name)) = ${query.q.trim().toLowerCase().replace(/\s+/g, " ")} LIMIT 1`));
-          if (whole.length === 0) {
-            const place = typedSplitPlace(query.q, placeCandidate.location);
-            query = jobsResultsQuerySchema.parse({ ...query, q: placeCandidate.query, location: place });
-            splitValues = { ...splitValues, splitQuery: placeCandidate.query, splitLocation: place };
+          const place = typedSplitPlace(query.q, placeCandidate.location);
+          const only = placeOnlyJobQuery(query.q, place);
+          const placeOnlyAllowed = only !== null && !(only.remote && query.workMode !== undefined);
+          if (!(await wholeCompany())) {
+            if (placeOnlyAllowed && query.exact !== "1") applyPlaceOnly(only);
+            else {
+              query = jobsResultsQuerySchema.parse({ ...query, q: placeCandidate.query, location: place });
+              splitValues = { ...splitValues, splitQuery: placeCandidate.query, splitLocation: place };
+            }
           }
         }
         // D-783: "engineer jobs", "data analyst roles" — strip a job-search word when the whole query and
         // the kept words name no listed company (a company's own name is never stripped); exact=1 searches
         // the typed words, and "Remote roles"/"remote jobs" stay for the leading-remote split.
+        // D-795: when the kept phrase is a place ("bengaluru jobs", "london openings"), answer that place's
+        // jobs instead; the same listed-company read keeps "google careers" and "stripe careers" whole.
         if (query.q && query.exact !== "1") {
           const stripped = stripJobSearchWord(query.q);
           const kept = stripped?.query.trim() ?? "";
@@ -698,8 +717,20 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
             const listed = rows(listedCompanyNameRow, await snapshot.execute(sql`
               SELECT c.slug AS slug, c.name AS name FROM companies c WHERE c.status = 'listed' ORDER BY c.sortOrder ASC, c.id ASC`));
             if (!namesListedCompany(listed, query.q) && !namesListedCompany(listed, kept)) {
-              query = jobsResultsQuerySchema.parse({ ...query, q: stripped.query });
-              splitValues = { ...splitValues, splitQuery: stripped.query };
+              const leading = leadingPlaceCandidate(query.q);
+              let leadingPlace: string | null = null;
+              if (leading && leading.toLowerCase() === kept.toLowerCase() && !placeCandidate) {
+                try {
+                  const probe = await splitTrailingLocation(`jobs ${leading}`);
+                  if (probe && foldLocation(probe.location) === foldLocation(leading) && foldLocation(probe.query) === "jobs") leadingPlace = leading;
+                } catch { leadingPlace = null; }
+              }
+              const only = leadingPlace ? placeOnlyJobQuery(query.q, leadingPlace) : null;
+              if (only && !(only.remote && query.workMode !== undefined)) applyPlaceOnly(only);
+              else {
+                query = jobsResultsQuerySchema.parse({ ...query, q: stripped.query });
+                splitValues = { ...splitValues, splitQuery: stripped.query };
+              }
             }
           }
         }
