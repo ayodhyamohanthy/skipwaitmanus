@@ -41,6 +41,14 @@ describe("seeker write admission", () => {
     expect(allowCreate(body, "different-journey-request-key", { ...state(), key })).toBe(false);
     expect(allowCreate(body, "short", state())).toBe(false);
   });
+  // FIRSTVISIT-packet-contact (§2.8): the live composer prefills the demo seeker's own sign-in email as contactEmail,
+  // so the run's own send must be admitted while any other contact value is refused.
+  it("admits the demo seeker's own prefilled contact email and refuses any other contact", () => {
+    expect(allowCreate({ ...body, contactEmail: ACCOUNTS.seeker.email }, key, state())).toBe(true);
+    expect(allowCreate({ ...body, contactEmail: "someone-else@example.test" }, key, state())).toBe(false);
+    expect(allowCreate({ ...body, contactPhone: "+91 98765 43210" }, key, state())).toBe(true);
+    expect(allowCreate({ ...body, contactLinkedIn: "https://www.linkedin.com/in/demo" }, key, state())).toBe(true);
+  });
   it("refuses wrong actors, pre-existing rows, another company, and irreversible outcome controls before a write", () => {
     const action = { audience: "seeker", email: ACCOUNTS.seeker.email, method: "POST", pathname: "/api/company-referrals/2/withdraw", rows: [row()] };
     expect(allowMutation(action, state())).toBe(true);
