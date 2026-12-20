@@ -1021,6 +1021,22 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(screen.getByRole("link", { name: "See all jobs for “remote jobs”" }).getAttribute("href")).toBe("/jobs?workMode=remote");
   });
 
+  it("D-811: a hybrid-jobs query shows the hybrid jobs and links See all jobs to /jobs?workMode=hybrid", async () => {
+    searchState.value = "?q=hybrid%20jobs";
+    const hybridJobs = Array.from({ length: 20 }, (_, index) => ({
+      id: index + 1, companySlug: "wipro", companyName: "Wipro", title: `Backend Engineer ${index + 1}`,
+      locations: ["Bengaluru"], applyUrl: `https://wipro.com/careers/${index + 1}`, publishedAt: null, level: 5,
+      referrerPresence: "none",
+    }));
+    stubDirectory(ALL_OPEN, [], { search: {
+      kind: "job-title", query: "hybrid jobs", companies: [], discovered: [], jobLink: null, catalogState: "ok",
+      jobs: hybridJobs, splitWorkMode: "hybrid",
+    } });
+    renderWithQuery(<Explore />);
+    expect(await screen.findByRole("list", { name: "Jobs" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "See all jobs for “hybrid jobs”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid");
+  });
+
   it("D-768: a pasted company website shows the resolved company's directory row and its jobs", async () => {
     searchState.value = "?q=wipro.com";
     stubDirectory(ALL_OPEN, [], { search: {

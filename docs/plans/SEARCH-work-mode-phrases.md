@@ -186,4 +186,5 @@ ranking-order change. The location typeahead is unchanged (there is no Hybrid or
 
 ## Status
 
-- SEARCH-work-mode-phrases: todo — registered by CEO review (D-811), 2026-12-20.
+- SEARCH-work-mode-phrases: built — new-provider-19/deepseekv4.1-flash-1214 · 2680 — 2026-12-20 — branch agent/queue/search-work-mode-phrases — shared/jobsResults.ts reads hybrid/onsite phrases and widens splitWorkMode; server/jobExplorerStore.ts and server/search.ts apply them (bare, role words, D-798 place form, explicit mode/location wins); client JobsResultsPage.tsx, universalSearch.ts, UniversalSearchResults.tsx and SearchJobsPaged.tsx carry the work mode; red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, JobsResultsPage.test.tsx, universalSearch.test.tsx, SearchJobsPaged.test.tsx and explore.test.tsx; affected suites 1,465 passed (jobAsk load flake passes alone); pnpm check, token audit, migration lint, deploy triggers and pnpm build pass; full vitest 26,286 passed with 5 unrelated failures (3 known macOS script flakes + 2 load flakes passing alone); required CI and live readback follow the PR.
+- Registered by CEO review (D-811), 2026-12-20.
