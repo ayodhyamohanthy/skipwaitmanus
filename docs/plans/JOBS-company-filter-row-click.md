@@ -94,4 +94,4 @@ money, login, identity, privacy, legal-text or ranking-order change.
 
 ## Status
 
-- JOBS-company-filter-row-click: todo — 2026-12-20 — branch agent/queue/jobs-company-filter-row-click
+- JOBS-company-filter-row-click: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · b3af — 2026-12-20 — branch agent/queue/jobs-company-filter-row-click
