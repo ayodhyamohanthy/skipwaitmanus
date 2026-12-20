@@ -61,13 +61,14 @@ function companyFromHtml(slug: string): PublicCompany | undefined {
 }
 
 /** One door. Prefer the cached directory, then matching public HTML, while the detail confirms it. */
-export function useCompany(slug: string) {
+export function useCompany(slug: string, options: { enabled?: boolean } = {}) {
   const client = useQueryClient();
   return useQuery({
     queryKey: companyDirectoryKeys.one(slug),
     queryFn: () => fetchCompany(slug),
     staleTime: 60_000,
     retry: retryTransient,
+    enabled: options.enabled ?? true,
     placeholderData: () => client.getQueryData<CompanyDirectoryResponse>(companyDirectoryKeys.all)?.companies.find(company => company.slug === slug) ?? companyFromHtml(slug),
   });
 }
