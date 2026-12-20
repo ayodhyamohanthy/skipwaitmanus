@@ -30818,7 +30818,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-alert-channels.md",
       "syncedTo": "D-869",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -31282,8 +31282,31 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/AGENT-ACT-notifications.md",
+      "packet": "docs/plans/SEARCH-qualified-place-split.md",
       "syncedTo": "D-877",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-qualified-place-split",
+      "title": "\"engineer in New York, NY\" and \"engineer in London, UK\" answer 3 and 2 jobs while the location filter has 1,019 and 269: resolve comma-qualified places through the typeahead/place-resolver qualifier rules in the trailing-place splitter",
+      "lane": "search-qualified-place-split",
+      "branch": "agent/queue/search-qualified-place-split",
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-qualified-place-split.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-877 CEO review (seeker journey, search; D-503, D-816, D-793, D-804, D-770, D-759, D-837, D-829, D-815, D-813, D-795, D-796, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7), GET /api/jobs/results?q=engineer%20in%20new%20york,%20ny answers total 3 with no split while ?q=engineer&location=new%20york,%20ny answers 1019; ?q=engineer%20in%20san%20francisco,%20ca 3 vs 1790; ?q=engineer%20in%20london,%20uk 2 vs 269; ?q=engineer%20in%20austin,%20tx 4 vs 201; ?q=engineer%20in%20toronto,%20on 16 vs 233; ?q=engineer%20in%20sydney,%20nsw 0 vs 68; ?q=engineer%20in%20seattle,%20wa 8 vs 507; ?q=engineer%20in%20dublin,%20ie 57 and ?q=engineer%20in%20london,%20united%20kingdom 269 split because ie and united kingdom are gazetteer terms. Code on main 2c2736f95: server/locationSearch.ts:216-243 splitTrailingLocation checks places.search(scoped ?? tail, { exact: true, limit: 1 }) against the gazetteer's own terms only and never applies the everyday country names (withCountryQualifiers, D-793) or the state/province codes (US_STATE_CODES/PROVINCE_CODES in server/jobPlaces.ts, D-816); server/jobExplorerStore.ts and server/search.ts call splitTrailingLocation. Fix: in server/locationSearch.ts splitTrailingLocation resolve a comma-qualified tail through the same qualifier rules the typeahead and the place resolver use — the everyday country names (withCountryQualifiers, D-793) and the state/province codes (US_STATE_CODES/PROVINCE_CODES from server/jobPlaces.ts, D-816) — so engineer in New York, NY returns { query: engineer, location: new york, ny }, engineer in San Francisco, CA { query: engineer, location: san francisco, ca }, engineer in London, UK { query: engineer, location: london, uk }, and engineer in Austin, TX, Toronto, ON, Sydney, NSW and Seattle, WA split the same way; keep the qualified-query precision (Dublin, IE stays Dublin, Ireland; Dublin, US stays Dublin, Ohio), the D-756/D-762/D-778/D-793/D-804/D-816 suggestions and every existing split unchanged. Red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts and server/search.test.ts; keep every existing fixture unchanged. Shares server/locationSearch.ts with the open LOC-typeahead-state-qualified, LOC-typeahead-country-short-names and SEARCH-abbreviation-place-alias rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-qualified-place-split.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-notifications.md",
+      "syncedTo": "D-878",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -31302,7 +31325,7 @@
         "docs/plans/AGENT-ACT-notifications.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-877 CEO review (D-443, D-178, D-141, D-434, D-085): live API 7a3c6408f with a well-formed unknown swa_ key answers 401 This agent key is not valid on GET /api/agent/v1/interests, 401 Sign in to view your private updates on GET /api/notifications, 401 Sign in to update your private notifications on POST /api/notifications/1/read, and 404 Not found on GET /api/agent/v1/notifications. server/privateReferralRoutes.ts:527,569 are session-only (list whitelists id, category, title, body, readAt, createdAt, kind, refId, requestWithdrawn at :534; read validates a positive integer id and calls deps.markNotificationRead(identity.account.id, notificationId) at :576); server/db.ts:5793 listNotifications(userId) and :5804 markNotificationRead(userId, notificationId) (own-only where id and userId, idempotent readAt update); drizzle/schema.ts:1957 the notifications table; server/seekerAgentRoutes.ts has no notifications route; client/public/llms.txt:67 lists the grant REST surface with no notifications path; server/mcpServer.ts:35-59 exposes search_jobs, list_my_requests, list_my_alerts, list_my_resumes, propose_ask with no notifications tool. Add GET /api/agent/v1/notifications (any live grant: own updates with the person's whitelist, newest first) and POST /api/agent/v1/notifications/:notificationId/read (needs the draft scope, AGENT_ERROR.notificationsScope, strict positive integer id, same markNotificationRead(grant.userId, notificationId), { success: true }, never reports another user's id) behind the existing agent switch and agentGuard; wire listNotifications/markNotificationRead through optional deps in server/seekerAgentDeps.ts; one audit event naming only the action and notification id; list the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; notification creation, email delivery and preferences stay person-only."
+      "note": "D-878 CEO review (D-443, D-178, D-141, D-434, D-085): live API 7a3c6408f with a well-formed unknown swa_ key answers 401 This agent key is not valid on GET /api/agent/v1/interests, 401 Sign in to view your private updates on GET /api/notifications, 401 Sign in to update your private notifications on POST /api/notifications/1/read, and 404 Not found on GET /api/agent/v1/notifications. server/privateReferralRoutes.ts:527,569 are session-only (list whitelists id, category, title, body, readAt, createdAt, kind, refId, requestWithdrawn at :534; read validates a positive integer id and calls deps.markNotificationRead(identity.account.id, notificationId) at :576); server/db.ts:5793 listNotifications(userId) and :5804 markNotificationRead(userId, notificationId) (own-only where id and userId, idempotent readAt update); drizzle/schema.ts:1957 the notifications table; server/seekerAgentRoutes.ts has no notifications route; client/public/llms.txt:67 lists the grant REST surface with no notifications path; server/mcpServer.ts:35-59 exposes search_jobs, list_my_requests, list_my_alerts, list_my_resumes, propose_ask with no notifications tool. Add GET /api/agent/v1/notifications (any live grant: own updates with the person's whitelist, newest first) and POST /api/agent/v1/notifications/:notificationId/read (needs the draft scope, AGENT_ERROR.notificationsScope, strict positive integer id, same markNotificationRead(grant.userId, notificationId), { success: true }, never reports another user's id) behind the existing agent switch and agentGuard; wire listNotifications/markNotificationRead through optional deps in server/seekerAgentDeps.ts; one audit event naming only the action and notification id; list the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentRequests.test.ts. No MCP tool, schema, migration, new scope, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; notification creation, email delivery and preferences stay person-only."
     }
   ]
 }
