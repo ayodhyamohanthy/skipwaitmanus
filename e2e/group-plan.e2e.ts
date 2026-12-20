@@ -452,14 +452,16 @@ test("GROUP-qa: purchase, partial payment, claim, grant, on-behalf send, spend b
     expect(buyerProposal.body.proposal).not.toHaveProperty("requestId");
     const outsiderProposal = await request(qa.app).get(`/api/group-plans/proposals/${firstApproval.id}`).set(qaHeaders("outsider"));
     expect(outsiderProposal.status).toBe(404);
-    // The candidate view exposes no buyer email/name, document bytes or request id before approval; the
-    // numeric buyerId and proposal idempotencyKey remain (recorded as a remaining gap in the acceptance doc).
+    // The candidate view exposes no buyer email/name, document bytes, request id, numeric buyerId or
+    // proposal idempotencyKey before approval (GROUP-qa gap 6 fixed).
     const candidateView = await request(qa.app).get(`/api/group-plans/proposals/${firstApproval.id}`).set(qaHeaders("candidateA"));
     expect(candidateView.status).toBe(200);
     const candidateText = JSON.stringify(candidateView.body);
     expect(candidateText).not.toContain(buyer.email);
     expect(candidateText).not.toContain(buyer.name);
     expect(candidateText).not.toContain("fileKey");
+    expect(candidateView.body.proposal).not.toHaveProperty("buyerId");
+    expect(candidateView.body.proposal).not.toHaveProperty("idempotencyKey");
     // The created request carries the candidate's own note and document, never the buyer's draft note.
     const [firstRequest] = await world.fx.select().from(referralRequests).where(eq(referralRequests.id, requestIds[0]!));
     expect(firstRequest?.personalPitch).toBe("My own final note");
