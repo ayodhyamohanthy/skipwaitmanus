@@ -111,4 +111,4 @@ call, no price, money-rule, login, identity, privacy or legal-text change (aggre
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-805 (D-515 stand-in, D-064 supply focus); docs-only carrier.
+- ADMIN-supply-counts: in progress — new-provider-18/deepseekv4.1-flash-1214 · 03e6 — 2026-12-20 — branch agent/queue/admin-supply-counts
