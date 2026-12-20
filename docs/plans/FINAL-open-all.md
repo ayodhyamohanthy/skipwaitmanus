@@ -247,7 +247,7 @@ value is `"true"`; this switch is a project-token string that is off when blank:
   release's open incident light (D-212), and the sink stays dark until the owner adds the public project token as
   the repository variable `VITE_MIXPANEL_TOKEN`; live arrival proof is unverified until then.
 
-### 5.6 December 20 recount: a built Clarity replay switched off with no finishing row (D-864)
+### 5.6 December 20 recount: a built Clarity replay switched off with no finishing row (D-865)
 
 A recount of the Pages build env (`.github/workflows/deploy-pages.yml`) against the repository secrets it reads found
 the consent-gated Microsoft Clarity session replay built and CSP-wired (`AUDIT-analytics-consent` done, D-490 A5,
@@ -255,7 +255,7 @@ PR #2632, `d1342e53e`) but never loaded, with no row that turns it on. The D-619
 scanned `*_ENABLED = false` constants, Worker/`.env.example` string switches, `"true"` `VITE_*` flags and the Mixpanel
 token; this switch is a `VITE_*` value read from a repository secret that was never added:
 
-- `VITE_CLARITY_PROJECT_ID` → `ANALYTICS-clarity-release` (D-864, Tier 2) — `clarityConfig.ts:10-21` returns null when
+- `VITE_CLARITY_PROJECT_ID` → `ANALYTICS-clarity-release` (D-865, Tier 2) — `clarityConfig.ts:10-21` returns null when
   the build carries no project id, `clarity.ts:73-88` then returns false before `Clarity.init`, and
   `CookieConsent.tsx:186` renders the essential-only notice ("Essential cookies only: they keep you signed in and the
   site working.") with no "Accept all" choice. `.github/workflows/deploy-pages.yml:93` reads
