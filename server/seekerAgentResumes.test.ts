@@ -209,7 +209,7 @@ describe("POST /api/agent/v1/resumes (D-443 (2), D-846)", () => {
     const res = await uploadRequest(app.app);
     expect(res.status).toBe(503);
     expect(res.body).toEqual({ error: "We could not upload that document. Please try again." });
-    expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.resume_upload", outcome: "failure", detail: `resume upload failed (${pdfFixture().length} bytes)` }));
+    expect(app.events).toContainEqual(expect.objectContaining({ action: "agent.resume_upload", outcome: "failure", detail: "resume upload failed" }));
   });
 });
 
