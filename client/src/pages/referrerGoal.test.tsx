@@ -31,12 +31,12 @@ const ACCESS = { verifiedCompanyAccess: true, workEmailDomain: "acme.com", compa
 const UNVERIFIED = { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null };
 const PREFS = { preferences: { referralCapacity: 3, preferAreas: ["Design"], referrerVisibility: "anon", notifyNewAsk: true, paused: false } };
 const renderWithQuery = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>{ui}</QueryClientProvider>);
-function stubWorkspace(impactSummary?: unknown) {
+function stubWorkspace(impactSummary?: unknown, preferences: unknown = PREFS) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
     if (path.endsWith("/access")) return ok(ACCESS);
     if (path.endsWith("/referrer-preferences") && init?.method === "PUT") return ok({ preferences: { referralCapacity: 4, preferAreas: ["Design"], paused: false } });
-    if (path.endsWith("/referrer-preferences")) return ok(PREFS);
+    if (path.endsWith("/referrer-preferences")) return ok(preferences);
     if (path.endsWith("/api/referrer/impact-summary")) return ok(impactSummary ?? { acceptedReferrals: 2, introductions: 2, activeConversations: 1, outcomesShared: 1, pendingRequests: 1, declinedRequests: 0, unreadMessages: 3, recentAccepted: [{ id: 9, companyDomain: "acme.com", acceptedAt: new Date(Date.now() - 86400000).toISOString() }] });
     if (path.includes("/api/company-referrals/inbox")) return fail(403, { error: "Verify your work email to view private company requests." });
     return ok({});
@@ -177,6 +177,51 @@ describe("Goal /referrer workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: /Finish/ }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(fetchMock.mock.calls.some(call => String(call[0]).endsWith("/referrer-preferences") && call[1]?.method === "PUT" && String(call[1]?.body).includes('"preferAreas"'))).toBeTruthy();
+  });
+
+  it("shows the monthly capacity control in step 2 and saves the chosen capacity with the lane", async () => {
+    const fetchMock = stubWorkspace();
+    renderWithQuery(<Referrer />);
+    fireEvent.click(await screen.findByRole("button", { name: /Set up as a referrer/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Continue/ }));
+    expect(await screen.findByText(/Verified ·/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(await screen.findByText("Choose your lane.")).toBeTruthy();
+    expect(screen.getByText("Pick the main kind of role you can assess and how many referral requests you want to receive.")).toBeTruthy();
+    const capacity = screen.getByRole("slider", { name: "Monthly referral capacity" }) as HTMLInputElement;
+    expect(capacity.value).toBe("3");
+    expect(capacity.min).toBe("1");
+    expect(capacity.max).toBe("15");
+    expect(screen.getByText("3 referral requests each month")).toBeTruthy();
+    fireEvent.change(capacity, { target: { value: "7" } });
+    expect(screen.getByText("7 referral requests each month")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Finish/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const put = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/referrer-preferences") && call[1]?.method === "PUT");
+    expect(put).toBeTruthy();
+    const body = JSON.parse(String(put?.[1]?.body));
+    expect(body.referralCapacity).toBe(7);
+    expect(body.preferAreas).toEqual(["Design"]);
+  });
+
+  it("shows a saved capacity other than 3 before any change and does not overwrite it", async () => {
+    const savedSix = { preferences: { ...PREFS.preferences, referralCapacity: 6 } };
+    const fetchMock = stubWorkspace(undefined, savedSix);
+    renderWithQuery(<Referrer />);
+    fireEvent.click(await screen.findByRole("button", { name: /Set up as a referrer/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Continue/ }));
+    expect(await screen.findByText(/Verified ·/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    expect(await screen.findByText("Choose your lane.")).toBeTruthy();
+    const capacity = screen.getByRole("slider", { name: "Monthly referral capacity" }) as HTMLInputElement;
+    expect(capacity.value).toBe("6");
+    expect(screen.getByText("6 referral requests each month")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Finish/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const put = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/referrer-preferences") && call[1]?.method === "PUT");
+    expect(put).toBeTruthy();
+    const body = JSON.parse(String(put?.[1]?.body));
+    expect(body.referralCapacity).toBe(6);
   });
 
   it("shows the goal overview with one black commit and a quiet impact link for signed-in visitors", async () => {
