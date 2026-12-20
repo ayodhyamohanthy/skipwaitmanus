@@ -58,4 +58,4 @@ Shares `shared/jobsResults.ts`, `shared/search.ts`, `server/search.ts`, `server/
 
 ## Status
 
-- SEARCH-remote-place-order: todo — registered by CEO review (D-832), 2026-12-20.
+- SEARCH-remote-place-order: todo — registered by CEO review (D-833), 2026-12-20.
