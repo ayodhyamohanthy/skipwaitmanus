@@ -117,6 +117,44 @@ describe("discovered /ask composer", () => {
     expect(sessionStorage.getItem(ASK_IDEMPOTENCY_KEY)).toBeNull();
   });
 
+  // SCORECARD-ask-unlisted (owner, 21 Dec 2026): the composer opens the door itself for a company the
+  // directory does not hold. The worldwide search's verified candidate becomes the request's company, so
+  // the send leaves flagged for coverage instead of stopping at a list the employer is not on.
+  it("resolves an unmatched link through the worldwide search and sends that verified company", async () => {
+    const swiggy = { name: "Swiggy", domain: "swiggy.in" };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      const method = init?.method ?? "GET";
+      // The composer parses this with the route's own strict schema (shared/search.ts), so the stub
+      // answers a complete body: a partial one throws, the effect's catch swallows it, and nothing is set.
+      if (path.startsWith("/api/search")) return json(200, { kind: "company-name", query: "swiggy", companies: [], discovered: [{ ...swiggy, source: "wikidata" }], discoveryState: "ok", jobLink: null, jobs: [], catalogState: "ok" });
+      if (path === "/api/companies") return json(200, { companies: [DIRECTORY_COMPANY] });
+      if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 0 } });
+      if (path === "/api/profile/setup") return json(200, { goal: "Actively looking", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "", resume: { id: 77, fileName: "resume.pdf" } });
+      if (path === "/api/ask-drafts" && method === "GET") return json(200, { draft: null });
+      if (path === "/api/ask-drafts" && method === "DELETE") return json(200, { ok: true });
+      if (path === "/api/company-referrals" && method === "POST") return json(200, { requestId: 502, companyDomain: swiggy.domain, coverageStatus: "waiting_for_company_coverage", fastTrack: false });
+      return json(404, { error: "not found" });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderAsk();
+    await screen.findByText("resume.pdf");
+    const field = screen.getByLabelText("Job link") as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "https://jobs.smartrecruiters.com/swiggy/6000000001399697" } });
+    fireEvent.blur(field);
+    // The verified company the search returned is now this request's company.
+    await waitFor(() => expect(screen.getByText(swiggy.domain)).toBeTruthy());
+    expect(screen.getByRole("heading", { name: `Get referred at ${swiggy.name}.` })).toBeTruthy();
+    fillReasons();
+    send();
+    await waitFor(() => expect(posts(fetchMock)).toHaveLength(1));
+    expect(JSON.parse(String(posts(fetchMock)[0][1]?.body))).toMatchObject({
+      discoveredCompany: swiggy,
+      expectedCoverage: "waiting_for_company_coverage",
+      targetRoleUrl: "https://jobs.smartrecruiters.com/swiggy/6000000001399697",
+    });
+  });
+
   it("switch off retains the required-link form and never sends a discovery identity", async () => {
     state.enabled = false;
     const fetchMock = stub();
