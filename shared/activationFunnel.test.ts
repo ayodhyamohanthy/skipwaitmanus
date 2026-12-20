@@ -214,6 +214,69 @@ describe("activation funnel contract and builder (D-054)", () => {
   });
 });
 
+describe("activation funnel real-ask scope (D-807)", () => {
+  const operator = ["skipwait.me", "reviewer.skipwait.me"];
+  const ask = (id: number, overrides: Partial<ActivationFunnelRequestRow> = {}): ActivationFunnelRequestRow => requestRow({
+    id,
+    companyDomain: "acme.com",
+    role: "user",
+    userSuspended: false,
+    personSuspended: false,
+    ...overrides,
+  });
+
+  it("counts only the real request beside admin, suspended and operator-domain requests", () => {
+    const requests: ActivationFunnelRequestRow[] = [
+      ask(1, { status: "approved", coverageVisibleAt: at(1) }),
+      ask(2, { role: "admin", status: "approved", coverageVisibleAt: at(1) }),
+      ask(3, { userSuspended: true, status: "approved", coverageVisibleAt: at(1) }),
+      ask(4, { personSuspended: true, status: "approved", coverageVisibleAt: at(1) }),
+      ask(5, { companyDomain: "skipwait.me", status: "approved", coverageVisibleAt: at(1) }),
+    ];
+    const transitions: ActivationFunnelTransitionRow[] = [
+      transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made" }),
+      transition({ referralRequestId: 2, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 2, action: "progress", resultingStatus: "intro_made" }),
+      transition({ referralRequestId: 3, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 4, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 5, action: "approve", resultingStatus: "approved" }),
+    ];
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, operatorDomains: operator, requests, transitions, authEvents: [] });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.request_sent.count).toBe(1);
+    expect(byKey.seen_by_referrer.count).toBe(1);
+    expect(byKey.accepted.count).toBe(1);
+    expect(byKey.referred.count).toBe(1);
+  });
+
+  it("keeps the real request's accepted and referred transitions and ignores excluded ids", () => {
+    const requests: ActivationFunnelRequestRow[] = [
+      ask(1, { status: "pending", coverageVisibleAt: at(1) }),
+      ask(2, { role: "admin", status: "pending", coverageVisibleAt: at(1) }),
+      ask(3, { companyDomain: "reviewer.skipwait.me", status: "pending", coverageVisibleAt: at(1) }),
+    ];
+    const transitions: ActivationFunnelTransitionRow[] = [
+      transition({ referralRequestId: 1, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 1, action: "progress", resultingStatus: "intro_made" }),
+      transition({ referralRequestId: 2, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 2, action: "progress", resultingStatus: "intro_made" }),
+      transition({ referralRequestId: 3, action: "approve", resultingStatus: "approved" }),
+      transition({ referralRequestId: 3, action: "progress", resultingStatus: "intro_made" }),
+    ];
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, operatorDomains: operator, requests, transitions, authEvents: [] });
+    const byKey = Object.fromEntries(funnel.steps.map(step => [step.key, step]));
+    expect(byKey.request_sent.count).toBe(1);
+    expect(byKey.seen_by_referrer.count).toBe(1);
+    expect(byKey.accepted.count).toBe(1);
+    expect(byKey.referred.count).toBe(1);
+  });
+
+  it("keeps calls without operator domains valid and counts rows without the new fields", () => {
+    const funnel = buildActivationFunnel({ nowMs: NOW, windowDays: 30, requests: [requestRow({ id: 1 })], transitions: [], authEvents: [] });
+    expect(funnel.steps.find(step => step.key === "request_sent")?.count).toBe(1);
+  });
+});
+
 describe("admin flow-health activation funnel route (D-054)", () => {
   const app = (deps: Parameters<typeof registerPrivateReferralRoutes>[1]) => {
     const server = express();
