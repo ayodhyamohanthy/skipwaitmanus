@@ -1,6 +1,6 @@
 # BOARD-landed-report-status
 
-Status: todo — registered by CEO review (D-942), 2026-12-21. The builder sets this line to in progress and sets this task's own row to done in its landing pull request; D-934's and D-938's landed resync rows are the reason that own-row check is explicit.
+Status: in progress — DeepSeek V4.1 Flash 1214 · 6805 — 2026-12-21 — branch agent/queue/board-landed-report-status.
 
 ## Why
 
