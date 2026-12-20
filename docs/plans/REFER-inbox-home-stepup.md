@@ -143,5 +143,5 @@ login-rule, identity, privacy or legal-text change; the session gate and every s
 
 ## Status
 
-- REFER-inbox-home-stepup: in progress — ZCode · bcf6 — 2026-12-20 — branch agent/queue/refer-inbox-home-stepup.
+- REFER-inbox-home-stepup: in progress — ZCode · bcf6 — 2026-12-20 — `/inbox` shows `GoalWorkEmailStepUp` in place and skips the seeker "Find a referrer" plan under `code_required` while the seeker side stays available; `/referrer-home` carries `codeRequired` without the gated inbox reads and shows the step-up instead of the load error, reopening in place after the code; red-first tests in `inboxGoal.test.tsx`, `referrerHomeGoal.test.tsx` and `fetchReferrerHome.test.ts`; 1280/390 captures in `design/goal-ui/captures/refer-inbox-home-stepup/PROOF.md`; check, tokens, migrations, triggers and build pass — live signed-in journey and exact-release check unverified until deploy.
 - 20 Dec 2026: registered by CEO review (D-901).
