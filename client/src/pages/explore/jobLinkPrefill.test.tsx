@@ -365,3 +365,38 @@ describe("the drawer on a company door (packet T4/T5/T6/T6b)", () => {
     expect(within(drawer).queryByText(/You can still send it/)).toBeNull();
   });
 });
+
+describe("preview visit labels (D-937)", () => {
+  const previewBody = (fetchMock: ReturnType<typeof vi.fn>, index = 0) => JSON.parse(String((previewCalls(fetchMock)[index][1] as RequestInit).body)) as Record<string, unknown>;
+  const withReferrer = async (referrer: string, run: () => Promise<void>) => {
+    Object.defineProperty(document, "referrer", { configurable: true, get: () => referrer });
+    try { await run(); } finally { Reflect.deleteProperty(document, "referrer"); }
+  };
+
+  it.each([
+    ["", "direct"],
+    ["https://www.google.com/search?q=engineer", "search"],
+    ["https://www.linkedin.com/feed/", "social"],
+    ["https://news.example.com/article", "referral"],
+  ])("sends the closed source label for referrer %s and the ask_link_valid step, never the raw referrer", async (referrer, expected) => {
+    await withReferrer(referrer, async () => {
+      const fetchMock = stub();
+      const drawer = await openDoorDrawer();
+      fillLink(drawer, "https://boards.greenhouse.io/wipro/jobs/61");
+      await waitFor(() => expect(previewCalls(fetchMock)).toHaveLength(1));
+      const body = previewBody(fetchMock);
+      expect(body).toEqual({ url: "https://boards.greenhouse.io/wipro/jobs/61", source: expected, step: "ask_link_valid" });
+      if (referrer) expect(JSON.stringify(body)).not.toContain(referrer);
+    });
+  });
+
+  it("labels a same-host referrer as internal", async () => {
+    await withReferrer(`${window.location.origin}/explore`, async () => {
+      const fetchMock = stub();
+      const drawer = await openDoorDrawer();
+      fillLink(drawer, "https://boards.greenhouse.io/wipro/jobs/62");
+      await waitFor(() => expect(previewCalls(fetchMock)).toHaveLength(1));
+      expect(previewBody(fetchMock)).toMatchObject({ source: "internal", step: "ask_link_valid" });
+    });
+  });
+});
