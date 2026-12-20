@@ -236,6 +236,22 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     expect(drawer.textContent).not.toContain("701 Product Designer");
   });
 
+  it("shows Location not stated in the drawer when the job's rawLocation is a placeholder", async () => {
+    stub();
+    const original = { rawLocation: catalogJob.rawLocation, locations: catalogJob.locations };
+    catalogJob.rawLocation = "N/A";
+    catalogJob.locations = [];
+    try {
+      renderDoor();
+      const drawer = await pickJob();
+      expect(within(drawer).getByText("Location not stated")).toBeTruthy();
+      expect(within(drawer).queryByText("N/A")).toBeNull();
+    } finally {
+      catalogJob.rawLocation = original.rawLocation;
+      catalogJob.locations = original.locations;
+    }
+  });
+
   it.each(["pending", "error", "invalid-cost"] as const)("blocks a job send while its quote is %s", async mode => {
     const fetchMock = stub({ quote: mode });
     renderDoor();
