@@ -221,3 +221,7 @@ niche languages and the two-letter abbreviations stay with D-876/D-906 and D-880
 No schema, migration, switch, environment key, dependency, provider, price, money, login,
 identity, privacy, legal-text or ranking-order change; the `/api/locations` typeahead stays
 as today (a person typing a place still gets El Cerrito, Spring, Séguéla and the rest).
+
+## Status
+
+- SEARCH-tech-word-place-alias: in progress — DeepSeek V4.1 Flash 1214 · 9d55 — 2026-12-21 — branch agent/queue/search-tech-word-place-alias.
