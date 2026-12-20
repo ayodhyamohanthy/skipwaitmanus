@@ -74,7 +74,7 @@ removed in `finally` (verified: zero `group-qa-%` users/companies and zero group
    audit; the journey uses it.
 6. **Candidate proposal view exposed the numeric `buyerId` and proposal `idempotencyKey`**. Fixed:
    the candidate view and list project `GroupPlanCandidateProposal` without either field.
-7. **Banded plan wallets resolved to Free entitlements** (`openRequests` 3). Fixed by D-950: a
+7. **Banded plan wallets resolved to Free entitlements** (`openRequests` 3). Fixed by D-968: a
    banded plan wallet resolves to its banded label and paid open-request cap (Early to Mid 8, Mid to
    Senior 15, Senior to Executive 30), with catalog-only features at Free level.
 8. **Term started at payment, not at candidate claim** (D-413 (4)). Fixed: the seat term starts at

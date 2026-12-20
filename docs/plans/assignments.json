@@ -32856,7 +32856,7 @@
       "lane": "group-qa-gaps",
       "branch": "agent/queue/group-qa-gaps",
       "status": "todo",
-      "syncedTo": "D-950",
+      "syncedTo": "D-968",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [

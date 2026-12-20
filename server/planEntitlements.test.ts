@@ -70,7 +70,7 @@ describe("plan entitlement resolver (Oct 14 2026 pricing decision, 19_plans comp
     for (const plan of ENTITLED_PLAN_IDS) expect(planEntitlementsFor(plan).legacy).toBe(false);
   });
 
-  // D-950 (GROUP-qa gap 7): a banded plan wallet resolves to its own banded entitlements, not Free.
+  // D-968 (GROUP-qa gap 7): a banded plan wallet resolves to its own banded entitlements, not Free.
   it("a banded plan wallet resolves to its banded label and paid open-request cap, not Free", () => {
     expect(resolve(paid("early_to_mid"))).toMatchObject({
       plan: "early_to_mid", planLabel: "Early to Mid", openRequests: BANDED_OPEN_REQUESTS.early_to_mid,

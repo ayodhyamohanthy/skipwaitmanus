@@ -83,7 +83,7 @@ real provider mapping land" and no lane is assigned those fixes.
   enqueues any paid allocation with no obligation (`enqueueMissingPaid`).
 - Gap 5: admin route `POST /api/admin/group-plans/refunds` calls `recoverRefund`; the journey uses it.
 - Gap 6: the candidate proposal view and list omit `buyerId` and `idempotencyKey`.
-- Gap 7: D-950 ruling — banded plan wallets resolve to their banded label and paid open-request
+- Gap 7: D-968 ruling — banded plan wallets resolve to their banded label and paid open-request
   cap (8/15/30), catalog-only features at Free level.
 - Gap 8: the seat term starts at candidate claim and runs one full calendar month (D-413 (4)).
 - Gap 9: the claim route returns the allocation UUID, not the numeric activation-outbox id.

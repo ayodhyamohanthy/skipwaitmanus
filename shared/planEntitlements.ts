@@ -120,7 +120,7 @@ function isCatalogPlan(plan: string): boolean {
   return (CATALOG_PLAN_IDS as readonly string[]).includes(plan);
 }
 
-/** A banded plan id (D-219): the plans on sale, whose wallets resolve to their own entitlements (D-950). */
+/** A banded plan id (D-219): the plans on sale, whose wallets resolve to their own entitlements (D-968). */
 function isBandedPlanId(plan: string): plan is PlanFamilyId {
   return (PLAN_FAMILY_IDS as readonly string[]).includes(plan);
 }
@@ -128,7 +128,7 @@ function isBandedPlanId(plan: string): plan is PlanFamilyId {
 /**
  * True while a catalog plan or pass is billing: active or non-renewing, inside the current term (JS clock, never DB NOW()).
  * A stored plan outside the catalog (retired Pro/Max, reserved Land ids) is never active, whatever its status.
- * D-950: a banded plan wallet (personal or group seat) is active on the same rule.
+ * D-968: a banded plan wallet (personal or group seat) is active on the same rule.
  */
 export function isPaidPlanActive(wallet: Omit<EntitlementWallet, "trialEndsAt">, now: Date = new Date()): boolean {
   if (!isCatalogPlan(wallet.plan) && !isBandedPlanId(wallet.plan)) return false;
@@ -163,7 +163,7 @@ function fromCatalog(plan: CatalogPlan): PlanEntitlements {
 }
 
 /**
- * D-950 (GROUP-qa gap 7): a banded plan wallet resolves to its own banded entitlements —
+ * D-968 (GROUP-qa gap 7): a banded plan wallet resolves to its own banded entitlements —
  * the banded label and the paid open-request cap for its band — instead of Free. Catalog-only
  * features (tools, showcase, assistants, custom link, private insights) stay at Free level and
  * the banded included referrals live in the banded ledger, not in legacy credits.
@@ -186,7 +186,7 @@ function fromBanded(planId: PlanFamilyId): PlanEntitlements {
  * the rules of the plan that granted a cycle's credits after that plan's term
  * has ended. Unknown ids, the retired Pro/Max (D-067) and the reserved
  * pre-decision Land ids read as Free. A banded plan id reads as that banded
- * plan (D-950).
+ * plan (D-968).
  */
 export function planEntitlementsFor(plan: string): PlanEntitlements {
   const catalog = CATALOG_PLANS.find(candidate => candidate.id === plan);

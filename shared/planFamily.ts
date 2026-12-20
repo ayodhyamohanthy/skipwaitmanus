@@ -65,7 +65,7 @@ export const PLAN_FAMILY: readonly PlanFamilyEntry[] = [
 ] as const;
 
 /**
- * D-950 (GROUP-qa gap 7): open referral requests a banded-plan wallet may hold at once.
+ * D-968 (GROUP-qa gap 7): open referral requests a banded-plan wallet may hold at once.
  * The banded plans replaced the legacy catalog plans, so each band takes the paid cap of
  * the catalog tier it replaced: Start 8, Momentum 15, Land Focus 30. This is an anti-spam
  * entitlement, not a price or an included-referral count (D-219 unchanged).

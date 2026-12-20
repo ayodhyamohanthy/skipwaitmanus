@@ -67,7 +67,7 @@ describe("open-ask slots contract", () => {
     expect(slotsOnSale(trial, 4)).toMatchObject({ plan: "free", planLabel: "Momentum trial", cap: 15, full: false, nextPlan: { id: "land_focus", openRequests: 30 } });
   });
 
-  it("a banded plan wallet holds its banded cap, not Free's three (D-950, GROUP-qa gap 7)", () => {
+  it("a banded plan wallet holds its banded cap, not Free's three (D-968, GROUP-qa gap 7)", () => {
     expect(slotsOnSale(ent("early_to_mid"), 7)).toMatchObject({ plan: "early_to_mid", planLabel: "Early to Mid", cap: 8, full: false });
     expect(slotsOnSale(ent("early_to_mid"), 8).full).toBe(true);
     expect(slotsOnSale(ent("mid_to_senior"), 14)).toMatchObject({ cap: 15, full: false });
