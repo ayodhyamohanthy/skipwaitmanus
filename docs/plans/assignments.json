@@ -25006,6 +25006,28 @@
       "epic": "ROADMAP"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEO-job-posting-required-fields.md",
+      "syncedTo": "D-871",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEO-job-posting-required-fields",
+      "title": "Every job page JobPosting fails Google required fields: addressCountry is never written (38,443 pages), remote roles carry TELECOMMUTE with no applicantLocationRequirements and \"Remote\" as a locality, and description is a 400-character snippet cut mid-word",
+      "lane": "seo-job-posting-required-fields",
+      "branch": "agent/queue/seo-job-posting-required-fields",
+      "owns": [
+        "shared/jobPostingPlace.ts",
+        "shared/jobPostingPlace.test.ts",
+        "functions/jobs/[id].ts",
+        "scripts/jobPageFunction.test.ts",
+        "docs/plans/SEO-job-posting-required-fields.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-871 CEO review (seeker journey, search and agent-readiness; D-545, D-465 (6), D-443, D-793, D-854, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 1bdd8b3e7, web 1bdd8b3e7) every /jobs/<id> JobPosting writes addressLocality from the board label and never addressCountry (/jobs/536383 San Francisco, /jobs/413749 India onsite, /jobs/504626 three countries remote) while Google requires addressCountry; /jobs/510213, /jobs/544460 and /jobs/517829 put the literal Remote or a US state in addressLocality with jobLocationType TELECOMMUTE and no applicantLocationRequirements, and /jobs/491129 (no location) claims TELECOMMUTE with nothing else; description is the stored 400-character snippet cut mid-word (/jobs/517829 ends evaluated, and mon) against Google incomplete-content policy; directApply absent although every apply finishes on the employer ATS. total 38443 with facet Remote 4712. D-545 built these pages so SkipWait can appear in Google job results, so the markup cannot currently qualify on any page."
+    },
+    {
       "id": "A11Y-post-opportunity-heading-buttons",
       "title": "Post an opportunity (/post-opportunity): fix axe serious label-content-name-mismatch on the two opportunity-kind buttons at 1280/390 and give the page its one h1",
       "row": "ROADMAP",
