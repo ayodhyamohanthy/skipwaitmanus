@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
+import { jobsResultsQuerySchema, splitLeadingRemoteQuery } from "@shared/jobsResults";
 import JobsResultsPage, { GOAL_PAGE, jobsAlertFilters } from "./JobsResultsPage";
 import { fixtureJobs, jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
@@ -663,6 +664,33 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs keeps its role words"
     await new Promise(resolve => setTimeout(resolve, 60));
     expect(resultCalls()).toBe(2);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=data&offset=0");
+  });
+});
+
+describe("SEARCH-for-connector-query (D-964): a remote job query does not turn the connector for into a role", () => {
+  it.each([
+    ["remote jobs for software engineer", "software engineer"],
+    ["remote work for data analyst", "data analyst"],
+  ] as const)("%j applies the remote split as %j", async (typed, words) => {
+    window.history.replaceState(null, "", `/jobs?${new URLSearchParams({ q: typed }).toString()}`);
+    const split = splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: typed }));
+    expect(split.splitWorkMode).toBe("remote");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === typed
+        ? resultPage({ splitQuery: split.splitQuery, splitWorkMode: split.splitWorkMode, total: 475 })
+        : resultPage({ total: 475 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe(words);
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe(words);
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain(`/api/jobs/results?${new URLSearchParams({ q: words, workMode: "remote", offset: "0" }).toString()}`);
   });
 });
 
