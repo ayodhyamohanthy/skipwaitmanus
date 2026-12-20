@@ -267,4 +267,4 @@ merges current `main` and keeps both changes.
 
 ## Status
 
-- SEARCH-career-stage-level-query: todo — registered by CEO review (D-892), 2026-12-20.
+- SEARCH-career-stage-level-query: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 4caa — 2026-12-20 — branch agent/queue/search-career-stage-level-query
