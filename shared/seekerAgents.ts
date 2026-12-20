@@ -573,4 +573,6 @@ export const AGENT_ERROR = {
   referralProofScope: "This agent cannot manage your referral proof links",
   /** D-443 (2), D-895 (AGENT-ACT-invite-link): creating or revoking a waiting request's one-time invite link needs the `send` scope. */
   inviteLinkScope: "This agent cannot create or revoke invite links",
+  /** D-443 (2), D-911 (AGENT-ACT-account-preferences): changing the person's language, time zone or date format needs the `send` scope. */
+  preferencesScope: "This agent cannot change your settings",
 } as const;
