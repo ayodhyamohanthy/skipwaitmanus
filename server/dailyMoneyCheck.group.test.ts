@@ -132,6 +132,22 @@ describe("listGroupPlanMoneyCheckFindings (GROUP-recovery §6.7)", () => {
     expect(findings.filter(line => line.startsWith("group_plan_seat_count_mismatch"))).toHaveLength(2);
   });
 
+  it("never flags a draft for missing allocations, because a draft cannot have any", async () => {
+    // insertAllocations only accepts a "quoted" order, so a draft with recipients and no allocation rows is
+    // the normal state of an abandoned checkout, not a money finding.
+    seed({ orderState: "draft" });
+    store.reset([[groupPlanAllocations, []]]);
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings.filter(line => line.startsWith("group_plan_seat_count_mismatch"))).toEqual([]);
+  });
+
+  it("still flags a quoted order whose allocations do not match its recipients", async () => {
+    seed({ orderState: "quoted" });
+    store.reset([[groupPlanAllocations, []]]);
+    const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
+    expect(findings.filter(line => line.startsWith("group_plan_seat_count_mismatch"))).toHaveLength(1);
+  });
+
   it("flags a paid order with an unpaid allocation or component", async () => {
     seed({ orderState: "paid", allocationState: "awaiting_payment", componentState: "pending_payment" });
     const findings = await listGroupPlanMoneyCheckFindings(NOW, 50);
