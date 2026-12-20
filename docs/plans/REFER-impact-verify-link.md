@@ -150,4 +150,4 @@ existing in-portal `/verify` enrollment.
 
 ## Status
 
-- REFER-impact-verify-link: todo — registered by CEO review (D-882), 2026-12-20.
+- REFER-impact-verify-link: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-20 — branch agent/queue/refer-impact-verify-link
