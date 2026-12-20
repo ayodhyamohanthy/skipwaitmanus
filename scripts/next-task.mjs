@@ -581,6 +581,7 @@ export function avoidSetOf(values) {
 }
 
 export function argsOf(argv) {
+  warnIfUnauthenticated();
   const out = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -631,6 +632,19 @@ function ghToken() {
 }
 
 const githubTokenOf = () => process.env.GH_TOKEN || process.env.GITHUB_TOKEN || tryGit("config", "--get", "github.token") || ghToken();
+
+/**
+ * Say it before it costs anyone an hour.
+ *
+ * A run with no token makes unauthenticated requests: 60 per hour per IP instead of the account's 5,000, and
+ * a 304 on an unauthenticated request still counts, so the read cache cannot help either. On 20 Dec 2026 a
+ * session sat out an hour waiting for a "shared allowance" it was not touching. The picker now names the
+ * missing token on the way in, once per run, and keeps going.
+ */
+function warnIfUnauthenticated() {
+  if (githubTokenOf()) return;
+  console.error("next-task: no GitHub token (GH_TOKEN, GITHUB_TOKEN, git config github.token, or the gh CLI): this run is unauthenticated, so GitHub allows 60 requests per hour per IP instead of the account's 5,000, and cache 304s still count. Set GH_TOKEN and rerun.");
+}
 
 /**
  * PICKER-network-retry (D-324, D-321 (11)): one dropped connection must not stop every session.
