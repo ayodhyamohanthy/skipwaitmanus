@@ -67,11 +67,15 @@ describe("index.html starts the /requests reads early (PERF-requests-usable, Ref
   });
 
   it("starts nothing on other routes even when this browser signed someone in", () => {
-    for (const url of ["https://skipwait.me/", "https://skipwait.me/explore", "https://skipwait.me/requests/12", "https://skipwait.me/conversation/4201"]) {
+    for (const url of ["https://skipwait.me/", "https://skipwait.me/requests/12", "https://skipwait.me/conversation/4201"]) {
       const { calls, started } = boot(url, { signedIn: true });
       expect(calls, url).toEqual([]);
       expect(started[HOLDER], url).toBeUndefined();
     }
+    // /explore starts its own directory and default-location reads (PERF-phone-budget-2500, issue 2239).
+    const explore = boot("https://skipwait.me/explore", { signedIn: true });
+    expect(explore.calls.map(call => call.url)).toEqual(["/api/companies", "/api/locations/default"]);
+    expect(explore.started[HOLDER]).toBeUndefined();
   });
 
   it("leaves the existing employer billing, referrer-home and inbox starts unchanged", () => {
