@@ -150,7 +150,14 @@ function CompanyMultiSelect({ selected, companies, onChange }: {
                 const checked = selected.includes(option.slug);
                 return (
                   <li key={option.slug}>
-                    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-g-control px-2 py-1.5 hover:bg-g-surface-hover">
+                    <label
+                      className="flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-g-control px-2 py-1.5 hover:bg-g-surface-hover"
+                      // JOBS-company-filter-row-click (D-914): pressing the row text would blur the
+                      // focused control to the body and close the panel before the label click toggles
+                      // the checkbox; keep focus where it is so the click selects the company. The
+                      // checkbox itself keeps its native focus and keyboard behavior.
+                      onMouseDown={event => { if (!(event.target instanceof HTMLInputElement)) event.preventDefault(); }}
+                    >
                       <span className="flex min-w-0 items-center gap-2">
                         <input
                           type="checkbox"

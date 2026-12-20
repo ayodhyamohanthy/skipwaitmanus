@@ -15,7 +15,7 @@ import { resultPage } from "./jobsResults.fixtures";
 const facets = resultPage().facets;
 
 function Harness({ onChange }: { onChange?: (next: Filters) => void }) {
-  const [filters, setFilters] = useState<Filters>({ q: "" });
+  const [filters, setFilters] = useState<Filters>({ q: "", location: undefined, industry: undefined });
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
   return (
     <QueryClientProvider client={client}>
