@@ -32858,7 +32858,7 @@
       "syncedTo": "D-930",
       "lane": "agent-act-talent-hides",
       "branch": "agent/queue/agent-act-talent-hides",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
