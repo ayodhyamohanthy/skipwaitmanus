@@ -30407,7 +30407,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QA-verify-unmarked-fixed-bug-issues.md",
       "syncedTo": "D-884",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -31415,6 +31415,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-885 CEO review (agent readiness, D-443, D-178, D-141, D-434, D-085): live 20 Dec 2026 (API 47fb0d200, web cb156940c): with a well-formed unknown swa_ grant bearer, GET /api/agent/v1/requests answers 401 This agent key is not valid; POST /api/landed/journey with {} answers 401 Sign in to send your thank-you; POST /api/agent/v1/landed/journey answers 404 Not found; GET /landed answers 200. On main 8a883cd0e: shared/landedJourney.ts:7 PAY_FORWARD_CHOICES = [yes, later], :11 THANK_YOU_MAX_LENGTH = 600, :18-27 landedJourneyRequestSchema (strict { referralRequestId, message?, shareOnWall?, payForward? } with at least one of message/shareOnWall/payForward), :31-38 landedJourneyStateSchema ({ referralRequestId, thankYouMessage, shareOnWall, payForward, delivered }); server/privateReferralRoutes.ts:1962 POST /api/landed/journey (session-only deps.resolveIdentity, :1972 503 when the dep is absent, :1973 calls deps.recordLandedJourney); server/db.ts:5622 recordLandedJourney (owner-only ask.jobSeekerId === userId, hired-only ask.status === closed with a referrer, create-if-absent row, message trimmed to 600, one delivery claim in a transaction that also writes the conversation message, delivered false when the note is saved but not delivered); client/src/pages/goal/seeker-small/GoalLanded.tsx:33,40,48 (the /landed page send-thanks and pay-forward mutations), client/src/components/landed/landedModel.ts:40-44 (sendLandedJourney posts /api/landed/journey), client/src/App.tsx:247 the /landed route; server/seekerAgentRoutes.ts has /requests/:requestId/outcomes (:936, :969) and /requests/:requestId/conversation (:711, :769) but no landed-journey route; server/seekerAgentDeps.ts:236 createSeekerAgentSourceDeps does not carry recordLandedJourney; shared/seekerAgents.ts:437-508 AGENT_ERROR has no landed-journey scope message; client/public/llms.txt:51,66 lists the grant surface and never names the landed thank-you. Fix per packet docs/plans/AGENT-ACT-landed-journey.md: add POST /api/agent/v1/requests/:requestId/landed-journey on the same recordLandedJourney store, needing the existing send scope, taking the same strict landedJourneyRequestSchema body, following the same ownership (the grant owner's own request), hired-only (closed with a referrer), 600-character message, shareOnWall, payForward and deliver-once rules, returning landedJourneyStateSchema; wire recordLandedJourney through createSeekerAgentSourceDeps; document the route in client/public/llms.txt beside the outcomes and conversation sentences; red-first route tests (401 unknown key, 403 without send, 400 invalid body, 404 another user's request, 409 not hired, 200 state, replay delivers once, no second conversation message). No schema, migration, new scope, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change; the person's /landed route and the referrer's private wall stay as they are. Shares server/seekerAgentRoutes.ts, server/seekerAgentDeps.ts, shared/seekerAgents.ts, client/public/llms.txt and scripts/llmsTxt.test.ts with the open agent rows; whoever lands second merges current main and keeps both changes. Packet docs/plans/AGENT-ACT-landed-journey.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-impact-verify-link.md",
+      "syncedTo": "D-882",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REFER-impact-verify-link",
+      "title": "The signed-in unverified referrer impact page sends \"Add work email\" to the standalone work-email sign-in instead of the in-portal /verify enrollment: point it at /verify like the queue, home, setup, desk and settings (D-882)",
+      "lane": "refer-impact-verify-link",
+      "branch": "agent/queue/refer-impact-verify-link",
+      "owns": [
+        "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
+        "client/src/pages/referrerImpact.test.tsx",
+        "client/src/pages/goal/referrer/referrerImpactContinuity.test.tsx",
+        "docs/plans/REFER-impact-verify-link.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-882 CEO review (D-515 stand-in, referrer journey focus; D-057, D-245, D-494, D-721, D-853, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (web cb156940c) signed-out /referrer/impact at 390 shows Sign in with work email -> /sign-in?intent=referrer&returnTo=%2Freferrer%2Fimpact plus Use a passkey (correct, unchanged); live assets/index-Dqhz9G6U.js -> assets/ReferrerImpact-Dbbkr3jc.js -> assets/GoalReferrerImpact-DEDbW06-.js renders the signed-in unverified branch Verify your work email. / Confirm a company email with a one-time code to unlock your private referral impact. with Add work email linking to H(/referrer/impact) where H is referrerSignInHref (function ph(e=/referrer-setup){return /sign-in?+new URLSearchParams({intent:referrer,returnTo:Kue(e)})}); live assets/MyCompanyInbox-DVoui0dz.js carries Add work email and Verify your work email. and the queue unverified state uses go(/verify) on main (MyCompanyInbox.tsx:317); live /sign-in?intent=referrer at 390 shows the standalone work-email code form. Code on main d6cb39af9: GoalReferrerImpact.tsx:95,106-115; GoalReferrer.tsx:87,446-447; MyCompanyInbox.tsx:317; GoalReferrerHome.tsx:256-257; GoalReferrerSetup.tsx:220; AccountSection.tsx:43; verifyApi.ts; server/_core/otpLogin.ts:124-190 (/api/auth/otp/verify resolves the work email to its canonical account and mints a session for that account, not an in-portal add); GoalWorkEmailStepUp.tsx:1-5 (standalone code sign-in would make another account); referrerImpact.test.tsx:37,43-50 (test named routes signed-in members without a verified work email to the work-email setup but asserts the sign-in href); referrerImpactContinuity.test.tsx:76. Fix: in GoalReferrerImpact.tsx change the signed-in unverified Add work email link from referrerSignInHref(/referrer/impact) to /verify; keep the signed-out gate on referrerSignInHref(/referrer/impact), the passkey link, copy and one primary action unchanged; red-first tests in referrerImpact.test.tsx (signed-in unverified href /verify, no /sign-in link; signed-out gate still referrerSignInHref(/referrer/impact); verified and code_required unchanged) and referrerImpactContinuity.test.tsx (gap-state href /verify); affected referrer impact, continuity, queue, home, setup, verify and settings suites stay green. Related surface not covered by this row: GoalPostOpportunity.tsx:96-106 merges signed-out and unverified and uses referrerSignInHref(/post-opportunity) for both (employer/opportunity posting surface, noted for a future row). No server, schema, migration, API shape, route, switch, env key, dependency, provider, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
       "id": "REFER-conversation-rules",
