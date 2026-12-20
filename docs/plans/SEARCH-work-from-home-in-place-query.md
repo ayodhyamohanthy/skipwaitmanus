@@ -142,4 +142,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-work-from-home-in-place-query: todo — registered by CEO review (D-861), 2026-12-20.
+- SEARCH-work-from-home-in-place-query: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 5903 — 2026-12-20: read packet and D-856..D-861; extending the D-813 remote-in-place reading for D-796 work-from-home phrases with a place (red-first tests next); nothing verified yet.
