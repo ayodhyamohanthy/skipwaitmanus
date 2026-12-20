@@ -19,7 +19,7 @@ renders `<GoalOtpSignIn />` with no `onSignedIn` prop (line 134).
 
 Under D-494 a returning referrer on a remembered device is password-first: `GoalOtpSignIn` starts in
 `mode === "password"` when `hasSignedInBefore(rememberedSignInEmail("referrer"), "referrer")`
-(`client/src/pages/goal/referrer/GoalOtpSignIn.tsx:26`). The code, passkey and password-save paths
+(`client/src/pages/goal/referrer/GoalOtpSignIn.tsx:27`). The code, passkey and password-save paths
 all reload the page when `onSignedIn` is absent (`GoalOtpSignIn.tsx:88,96,99`), so `/referrer`
 reloads, consumes the marker and follows its landing. The password path is the exception:
 
@@ -97,7 +97,7 @@ environment key, dependency, price, money, login, identity, privacy, legal or ra
 
 - Code read 20 Dec 2026 (main `4ab702cff`):
   `client/src/pages/goal/referrer/GoalReferrer.tsx:107-136,383-386`;
-  `client/src/pages/goal/referrer/GoalOtpSignIn.tsx:26,88,92-100`;
+  `client/src/pages/goal/referrer/GoalOtpSignIn.tsx:27,88,92-100`;
   `client/src/pages/goal/sign-in/ReferrerPasswordForm.tsx:31-38`;
   `client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx:96-98`;
   `client/src/pages/goal/sign-in/GoalSignInPage.tsx:157,205`;
