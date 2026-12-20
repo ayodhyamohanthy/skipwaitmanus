@@ -30552,7 +30552,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/AUTH-referrer-passkey-gates.md",
       "syncedTo": "D-838",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
