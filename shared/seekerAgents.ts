@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { BandedAskQuote } from "./acceptedAskCost";
 import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
+import { atsEmployerConsentFieldSchema, atsEmployerProviderSchema, atsEmployerSubmitErrorCodeSchema } from "./atsEmployerSubmit";
 import { jobFunctionSchema } from "./jobFunctions";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
@@ -414,6 +415,27 @@ export const agentResumeUploadResponseSchema = z.strictObject({
 export type AgentResumeUploadResponse = z.infer<typeof agentResumeUploadResponseSchema>;
 
 /**
+ * D-443 (2), D-863 (AGENT-ACT-ats-consent): the grant owner's own ATS submission consent view,
+ * the same shape the person's /api/company-referrals/:requestId/ats-consent route returns.
+ */
+export const agentAtsConsentStateSchema = z.enum([
+  "not_connected", "unsupported_provider", "awaiting_seeker_consent", "consented",
+  "withdrawn", "sending", "sent_to_ats", "failed", "reconcile_pending",
+]);
+export const agentAtsConsentViewSchema = z.strictObject({
+  state: agentAtsConsentStateSchema,
+  companyName: z.string().min(1).max(200),
+  provider: atsEmployerProviderSchema.nullable(),
+  fields: z.array(z.strictObject({ key: atsEmployerConsentFieldSchema, available: z.boolean() })).max(5),
+  approvedFields: z.array(atsEmployerConsentFieldSchema).max(5),
+  seekerApprovedAt: z.string().nullable(),
+  seekerWithdrawnAt: z.string().nullable(),
+  sentAt: z.string().nullable(),
+  errorCode: atsEmployerSubmitErrorCodeSchema.nullable(),
+});
+export type AgentAtsConsentView = z.infer<typeof agentAtsConsentViewSchema>;
+
+/**
  * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the agent's view of one verified past employer —
  * the same fields the person's own Settings -> Verified employers list returns (id, company name,
  * work-email domain and verification date), never the raw work email or another account's rows.
@@ -537,6 +559,8 @@ export const AGENT_ERROR = {
   resumeScope: "This agent cannot upload a resume",
   /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
   circlesScope: "This agent cannot change your circles",
+  /** D-443 (2), D-863 (AGENT-ACT-ats-consent): allowing the exact fields or withdrawing ATS sharing needs the `send` scope. */
+  atsConsentScope: "This agent cannot change ATS sharing",
   /** D-443 (2), D-858 (AGENT-ACT-vouch-evidence): starting a code, verifying it or removing a verified past employer needs the `send` scope. */
   vouchScope: "This agent cannot manage verified employers",
   /** D-443 (2), D-869 (AGENT-ACT-alert-channels): connecting or disconnecting the person's Slack/Teams alert channel needs the `send` scope. */
