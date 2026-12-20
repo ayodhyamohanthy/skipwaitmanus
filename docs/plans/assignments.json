@@ -30884,6 +30884,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-854 CEO review (D-793, D-756, D-464, D-441, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API f3d46a346, web 6aa70aba2): GET /api/locations?q=USA answers Concord [city], United States [country], Remote in United States [remote], Concord, North Carolina, United States [city] while ?q=US answers United States first; ?q=America answers Americana, São Paulo, Brazil [city], American Samoa [country], Remote in American Samoa [remote]; ?q=Britain answers no suggestions; ?q=U.S. answers Wuxi, Jiangsu, China [city], Fushun, Liaoning, China [city], U.S. Virgin Islands [country]; ?q=U.S.A. and ?q=U.K. answer no suggestions; GET /api/jobs/results?q=engineer&location=usa answers total 5548 (same as location=United%20States 5548) while location=Concord answers 0; location=america answers 27 (raw text matches on North America) and location=britain answers 1 (raw text match on Great Britain) while location=Great%20Britain answers 467 and location=UK 470. Cause: server/data/gazetteer.json holds USA as an exact alias of United States and of Concord, Usa River and Yokkaichi and holds no America, Britain, U.S., U.S.A. or U.K.; server/locationSearch.ts:192-196 (D-756) adds a bare Concord suggestion first because the exact city match is only an alias of the query and several cities are named Concord; server/jobPlaces.ts:81-84 COUNTRY_NAMES has US: [United States of America] and GB: [UK, Great Britain] only; shared/jobLocation.ts:20-32 ALIAS_GROUPS has [united states, usa, us] and [united kingdom, uk] only; foldLocation turns U.S. into u s. Fix per packet docs/plans/LOC-typeahead-country-short-names.md: add USA, America, U.S., U.S.A. to the US names and Britain, U.K. to the GB names in COUNTRY_NAMES and ALIAS_GROUPS, and in findLocationSuggestions skip the bare ambiguous-city suggestion when the exact city match is only an alias of the query and an exact country match exists; keep US, UK, Great Britain, United States of America, SF, San Francisco, New York, Ontario, India and Remote unchanged. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "PICKER-lock-self-heal",
+      "title": "A killed session's malformed run lock must not lock its clone until a person deletes the file: age it from its own mtime past the takeover bound",
+      "row": "D-212",
+      "packet": "docs/plans/PICKER-lock-self-heal.md",
+      "tier": 2,
+      "syncedTo": "D-852",
+      "lane": "picker-single-flight",
+      "branch": "agent/queue/picker-lock-self-heal",
+      "status": "done",
+      "dependsOn": [],
+      "owns": [
+        "scripts/next-task.mjs",
+        "scripts/nextTaskRunQueue.test.ts",
+        "scripts/nextTaskCommonDirLock.test.ts",
+        "docs/plans/PICKER-lock-self-heal.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Reversal already covered by D-470 (a stale holder is not a live one) and D-515 (a lock record is not a claim on a task): a malformed or unreadable run-lock record stays a live holder only while it is fresh, and after the 30 minute takeover bound it is treated as a crash leftover. The decision register entry for this change lands as its own documentation pull request, so a fix blocking every coding agent does not wait on the register."
     }
   ]
 }
