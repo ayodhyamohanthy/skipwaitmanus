@@ -17,7 +17,7 @@ import { pathToFileURL } from "node:url";
 
 const TIMES = "e2e/shard-times.json";
 const PLAN = "e2e/shard-plan.json";
-const DEFAULT_SHARDS = 6;
+const DEFAULT_SHARDS = 4;
 // Greedy longest-first guarantees every shard is within one file of the ideal share, so that is the bound:
 // max load <= ideal + longest file. It is provable rather than a tuned number, and it still catches a plan
 // that piles the suite into one shard.
