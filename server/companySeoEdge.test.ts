@@ -463,7 +463,8 @@ describe("directory company door with the feature on", () => {
     expect(response.headers.get("retry-after")).toBe("60");
     const dom = parse(await response.text());
     expect(dom.querySelector('[data-company-seo-state="unavailable"]')).not.toBeNull();
-    expect(dom.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load jobs");
+    expect(dom.querySelector('[role="alert"]')?.textContent).toContain("We couldn’t reach Cedarworks’s careers board just now, so we can’t say yet which jobs it lists.");
+    expect(dom.body.textContent).not.toContain("Check your connection");
   });
 
   it("passes a D-536 opening-only company page through to Pages instead of rendering a 404", async () => {
