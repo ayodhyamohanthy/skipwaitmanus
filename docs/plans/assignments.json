@@ -31310,7 +31310,7 @@
       "tier": 2,
       "lane": "search-abbreviation-place-alias",
       "branch": "agent/queue/search-abbreviation-place-alias",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-876",
       "dependsOn": [],
       "epic": "ROADMAP",
