@@ -29346,7 +29346,7 @@
       "syncedTo": "D-766",
       "lane": "queue-row-on-branch",
       "branch": "agent/queue/queue-row-on-branch",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "owns": [
         "scripts/nextTaskCore.mjs",
@@ -29527,6 +29527,29 @@
       "note": "D-789 CEO review (seeker journey, search; D-758, D-770, D-772, D-783, D-777, D-788, D-153, D-437, D-434, D-200, D-085): live 2026-12-20 on main fd1106c06 (web/API 11510de60): GET /api/jobs/results?q=part%20time&offset=0 answers total 0, splitQuery part, splitLocation time, while ?q=part-time&offset=0 answers total 209 (first Part Time - Advanced Practice Provider(Washington County)); ?q=full%20time&offset=0 answers total 0, splitQuery full, splitLocation time, while ?q=full-time&offset=0 answers total 173; ?q=engineer%20part&offset=0 and ?q=engineer%20day&offset=0 answer 0 with splitLocation part and day; ?q=software%20engineer%20full%20time&offset=0 answers 0 with splitQuery software engineer full, splitLocation time; ?q=engineer%20part%20time&offset=0 answers 0 with splitQuery engineer part, splitLocation time; ?q=part%20time%20remote&offset=0 answers 147 (splitQuery part time, splitLocation remote) and ?q=full%20time%20remote&offset=0 answers 119; GET /api/search?q=part%20time&loc=India&locationDetails=1&locDefault=1&typos=1&offset=0 answers total 1273, locationResult {location: time, state: none, query: part}, first Partner SE @ LaunchDarkly; ?q=full%20time... answers total 596, locationResult {location: time, state: none, query: full}, first Full Stack Engineer @ Mednet; ?q=part-time&offset=0&locationDetails=1 answers total 209 and ?q=full-time&offset=0&locationDetails=1 answers total 173. Rendered signed out: /jobs?q=part%20time rewrites to /jobs?q=part&location=time and shows every facet 0 and No jobs match this search. while /jobs?q=part-time lists the Part Time jobs; /jobs?q=full%20time shows No jobs match this search. while /jobs?q=full-time lists the Full Time jobs; /explore?q=part%20time shows 0 in time · 1,273 across all locations and No matching jobs in time right now. Cause: server/locationSearch.ts:70-95 splitTrailingLocation guards only JOB_SEARCH_WORDS (roles, jobs, openings, careers, hiring, vacancies, positions, D-758) and TITLE_WORDS (:89), while server/data/gazetteer.json holds city Time (NO) name Time, Perth (AU) alias part and Dayton (US) alias day; server/jobExplorerStore.ts:660-680 splits a trailing place when locDefault=1 and applies it as the location filter; server/search.ts:637-660 splits the trailing place and falls back to all locations with state none. Fix: in server/locationSearch.ts add a reviewed EMPLOYMENT_TYPE_WORDS set (time, part, day — the common employment-type words that are exact gazetteer aliases) and skip a trailing place whose words are in it beside the existing JOB_SEARCH_WORDS guard (:89), so part time, full time, engineer part, engineer day, software engineer full time and engineer part time are never split; keep real place splits (Engineer in Bengaluru, engineer Raleigh, engineer in Raleigh, part time in India -> place India, part time remote -> place Remote), the D-758 guard and every D-756/D-762/D-778 suggestion unchanged. Red-first tests in server/locationSearch.test.ts (null for part time, full time, engineer part, engineer day, software engineer full time, engineer part time; controls part time in india, part time remote, Engineer in Bengaluru, engineer Raleigh, Remote roles), server/jobExplorerStore.test.ts and server/jobExplorerRoutes.test.ts (q=part time answers total 209 with no split fields, q=full time 173, q=engineer part and q=engineer day the same as engineer, q=part time in india still splits India, q=part time remote still splits Remote) and server/search.test.ts (q=part time total 209 with no locationResult.query split, q=full time 173, q=part time in india still splits India); keep every existing fixture unchanged. Shares server/locationSearch.ts and server/locationSearch.test.ts with the open SEARCH-try-chips, SEARCH-role-jobs-query, SEARCH-remote-jobs-query and LOC-typeahead rows, and server/search.test.ts, server/jobExplorerStore.test.ts, server/jobExplorerRoutes.test.ts with the open search rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-new-grad-query.md",
+      "syncedTo": "D-810",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-new-grad-query",
+      "title": "\"new grad\" answers 0 jobs on /jobs and wrong company-first results on /explore because the trailing-place splitter reads \"grad\" as Grad, Slovenia (and \"mid\" as Mérida): guard common career-stage words from the trailing-place split",
+      "lane": "search-new-grad-query",
+      "branch": "agent/queue/search-new-grad-query",
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-new-grad-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-810 CEO review (seeker journey, search; D-758, D-770, D-778, D-783, D-789, D-793, D-795, D-796, D-798, D-802, D-804, D-806, D-153, D-437, D-434, D-200, D-085): live 2026-12-20 (web efbf0817f, API 68af2fde3): GET /api/jobs/results?q=new%20grad&offset=0 answers total 0, splitQuery new, splitLocation grad, every facet empty, while ?q=new%20grad&location=United%20States&offset=0 answers total 101, ?q=new%20grad&loc=United%20States&offset=0 142, ?q=new%20grad&location=India&offset=0 1, ?q=new%20grad%20engineer&location=United%20States&offset=0 82, ?q=new%20grad%20software%20engineer&location=United%20States&offset=0 47, ?q=graduate&offset=0 69 and ?q=new%20graduate&offset=0 42; GET /api/search?q=new%20grad&locationDetails=1&typos=1&offset=0 answers kind company-name, total 3963, locationResult {location: grad, state: none, query: new}, companies Brand New Day and jobs such as New Business Enterprise Account Executive while ?q=new%20grad&loc=United%20States&locationDetails=1&typos=1&offset=0 answers kind job-title, total 142, no query split and ?q=new%20graduate&locationDetails=1&typos=1&offset=0 answers kind job-title, total 42; rendered signed-out /jobs?q=new%20grad shows No jobs match this search.; ?q=engineer%20mid&offset=0 answers total 1, splitQuery engineer, splitLocation mid (Merida alias MID) while q=engineer answers 11869. Cause on main e2f7ca72c: server/locationSearch.ts:143-164 splitTrailingLocation guards only JOB_SEARCH_WORDS (:136, D-758) and EMPLOYMENT_TYPE_WORDS (:140, D-789), while server/data/gazetteer.json holds region Grad (SI, id 3344939, population 0) as an exact name and Merida (MX) alias MID; server/jobExplorerStore.ts:703 splits a trailing place when no place was chosen and applies it as the Location filter; server/search.ts:666-669 splits the same way, searches new with location grad and falls back to company-first results. Fix: in server/locationSearch.ts add a reviewed CAREER_STAGE_WORDS set (grad -> Grad SI; mid -> Merida alias MID) and skip a trailing place whose words are in it beside the existing JOB_SEARCH_WORDS and EMPLOYMENT_TYPE_WORDS guards (:156), so new grad, software engineer grad, engineer mid and mid grad are never split; keep real place splits (new grad in India -> place india, new grad remote -> place remote, Engineer in Bengaluru, engineer Raleigh), the D-758/D-789 guards and every D-756/D-762/D-778/D-793 suggestion unchanged. Red-first tests in server/locationSearch.test.ts (null for new grad, software engineer grad, engineer mid; controls new grad in india, new grad remote, Engineer in Bengaluru, engineer Raleigh, Remote roles, part time, full time), server/jobExplorerStore.test.ts and server/jobExplorerRoutes.test.ts (q=new grad answers the same catalog jobs as with an explicit location and no splitQuery/splitLocation; q=engineer mid same as q=engineer; q=new grad in india still splits India) and server/search.test.ts (q=new grad has no locationResult query new / location grad split and answers kind job-title with the catalog New Grad jobs instead of the company-name fallback; q=new grad&loc=United States keeps the explicit location; q=new grad in india still splits India); keep every existing fixture unchanged. Shares server/locationSearch.ts and server/locationSearch.test.ts with the open SEARCH-employment-type-jobs-query (D-806, PR #3813), LOC-inline-country-alias (D-804, PR #3807) and SEARCH-inline-country-query (D-804, PR #3812) rows, and the search test files with the open search rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
       "id": "SEARCH-role-at-company",
       "title": "Role-at-company queries fail: \"engineer at stripe\" answers 2 jobs and \"designer at stripe\" 0 while \"engineer stripe\" answers 157 and \"designer stripe\" 23; treat the connector \"at\" as a separator on /api/jobs/results and /api/search",
       "row": "ROADMAP",
@@ -29622,8 +29645,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-baseline-active-reverify.md",
-      "syncedTo": "D-794",
-      "status": "todo",
+      "syncedTo": "D-796",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -29752,7 +29775,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-demand-summary.md",
       "syncedTo": "D-799",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -29819,7 +29842,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/MONEY-check-unmatched-refund-scan.md",
       "syncedTo": "D-803",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -29856,6 +29879,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-804 CEO review (D-441, D-464, D-770, D-772, D-777, D-793, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main 346e8d469): GET /api/jobs/results?q=engineer%20in%20uk answers total 25 with no split while q=engineer&location=UK answers 470 (same as United Kingdom 470); q=engineer%20in%20uae 3 vs location=UAE 18; q=engineer%20in%20korea 19 vs location=Korea 148; q=engineer%20in%20great%20britain 0 vs location=Great%20Britain 467; q=engineer%20in%20czech%20republic 0 with splitQuery 'engineer in czech' and splitLocation 'republic' vs location=Czech%20Republic 10; q=engineer%20in%20united%20states%20of%20america 0 vs location=United%20States%20of%20America 5560; q=engineer%20in%20united%20kingdom 470 splits correctly; GET /api/search?q=engineer%20in%20uk (and uae, korea, great britain, czech republic, united states of america) answers kind job-title, jobs [], total 0, no locationResult, while q=engineer%20in%20united%20kingdom answers 20 jobs. Cause: splitTrailingLocation (server/locationSearch.ts:76-100) asks the gazetteer index for an exact match and the bundled gazetteer holds only the GeoNames ISO aliases for countries (GB GB/GBR, KR KOR/KR, AE AE/ARE, CZ CZ/CZE, US US/USA), while the everyday names live only in COUNTRY_NAMES/extraNames (server/jobPlaces.ts:79-90) used by the job place resolver; server/search.ts:637-645 and server/jobExplorerStore.ts both call splitTrailingLocation. No open row covers this: LOC-typeahead-country-names (D-793) is the /api/locations typeahead (findLocationSuggestions), not the inline splitter. Fix: in splitTrailingLocation, also accept the everyday country names the job place resolver already knows (COUNTRY_NAMES in server/jobPlaces.ts, shared from one table, never copied), so a trailing uk, uae, korea, great britain, czech republic, united states of america (and the other COUNTRY_NAMES aliases) splits as the country and the words before it search the role (engineer in uk -> query engineer, location uk, 470; engineer in czech republic -> query engineer, location czech republic, 10, never republic); keep the exact/prefix gazetteer matches, the D-770 inline-place split, the D-772/D-777 remote phrases, the D-758 job-search-word guard and the location.length <= 2 && !afterIn guard unchanged; red-first tests in server/locationSearch.test.ts, server/search.test.ts and server/jobExplorerStore.test.ts; live readback after deploy. Shares server/locationSearch.ts and server/locationSearch.test.ts with the open LOC-typeahead-country-names row; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "id": "LOC-typeahead-state-qualified",
+      "title": "Location typeahead and filter fail \"City, ST\" queries: \"New York, NY\", \"San Francisco, CA\", \"Austin, TX\", \"Toronto, ON\", \"Sydney, NSW\" answer no suggestions and the filter returns 7 (not 3422), 3 (not 4665), 320 (not 528), 158 (not 300): parse the state/province code in the typeahead and match a candidate's own region code in the filter",
+      "row": "ROADMAP",
+      "packet": "docs/plans/LOC-typeahead-state-qualified.md",
+      "tier": 2,
+      "syncedTo": "D-816",
+      "lane": "loc-typeahead-state-qualified",
+      "branch": "agent/queue/loc-typeahead-state-qualified",
+      "status": "todo",
+      "dependsOn": [],
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobPlaces.ts",
+        "server/jobPlaces.test.ts",
+        "docs/plans/LOC-typeahead-state-qualified.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-816 CEO review (D-464, D-441, D-756, D-762, D-778, D-793, D-804, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 4834fab27, main aa5903a03): GET /api/locations?q=New%20York%2C%20NY (and San%20Francisco%2C%20CA, Austin%2C%20TX, Seattle%2C%20WA, Boston%2C%20MA, Chicago%2C%20IL, Los%20Angeles%2C%20CA, Toronto%2C%20ON, Vancouver%2C%20BC, Sydney%2C%20NSW, Melbourne%2C%20VIC) answers suggestions [], while q=New%20York suggests New York [region] and New York City, New York, United States [city] and q=San%20Francisco suggests San Francisco; GET /api/jobs/results?location=New%20York%2C%20NY answers total 7 (vs location=New%20York 3422), San%20Francisco%2C%20CA 3 (vs 4665), Austin%2C%20TX 320 (vs 528), Sydney%2C%20NSW 158 (vs 300), Seattle%2C%20WA 968 (same as 968). Cause: findLocationSuggestions (server/locationSearch.ts:15-75) calls places.search(query) on the gazetteer index, which matches no name, asciiName or alias for 'New York, NY'; candidatesFor('New York') (server/jobPlaces.ts:184-199) returns the region New York whose matchesQualifier (:200-203) checks only the candidate's ancestors' terms, not its own region code, so the qualifier 'NY' does not match and the filter falls back to text matching (7 jobs); US_STATE_CODES and PROVINCE_CODES (:58-75) already hold the codes and parseLocation (:158-171) already parses a comma-separated qualifier. No open row covers this: LOC-typeahead-country-names (D-793) is everyday country names; LOC-typeahead-shared-name (D-778) is a bare name shared by a region and another place; LOC-typeahead-new-york (D-762) is the bare New York suggestion; LOC-typeahead-city-match (D-756) is the full City, Region, Country label matching few jobs; LOC-inline-country-alias (D-804) is the inline country splitter. Fix: in findLocationSuggestions, parse a trailing state or province code after a comma and suggest the matching gazetteer city (and its Remote-in-country suggestion when it is a country) using the same codes the job place resolver knows (US_STATE_CODES and PROVINCE_CODES in server/jobPlaces.ts, shared from one table, never copied), keeping the existing exact/prefix ranking, the D-756/D-762/D-778/D-793 rules, Remote and every existing suggestion unchanged; in server/jobPlaces.ts, make the qualifier match a candidate's own region code too, so location=New York, NY resolves to the New York region/city (3422), San Francisco, CA to San Francisco (4665), Austin, TX to Austin (528), Sydney, NSW to Sydney (300), keeping the qualified-query precision (Dublin, IE stays Dublin, Ireland; Dublin, US stays Dublin, Ohio) and every existing place resolution unchanged; red-first tests in server/locationSearch.test.ts and server/jobPlaces.test.ts; live readback after deploy. Shares server/locationSearch.ts, server/locationSearch.test.ts and server/jobPlaces.ts with the open LOC-typeahead-country-names, LOC-typeahead-shared-name and LOC-typeahead-city-match rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     },
     {
       "row": "ROADMAP",
@@ -29957,6 +30001,181 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-811 CEO review (seeker journey, search; D-503, D-772, D-777, D-796, D-783, D-770, D-514, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main 1359265ad): GET /api/jobs/results?q=hybrid%20jobs&offset=0 answers total 0, ?q=hybrid%20roles 0, ?q=hybrid%20jobs&location=India&locDefault=1 0, ?q=hybrid 106 and ?q=hybrid%20engineer 11, and ?q=onsite%20jobs, ?q=on-site%20jobs, ?q=on%20site%20jobs, ?q=onsite%20roles, ?q=work%20from%20office%20jobs, ?q=in%20office%20jobs and ?q=in-office%20jobs 0 (?q=onsite 11, ?q=work%20from%20office 4, ?q=onsite%20engineer 1), while ?workMode=hybrid answers total 2321 (&location=India 203, &q=engineer 671), ?workMode=onsite 31398 (&location=India 2575, &q=engineer 9775) and ?q=remote%20jobs/?q=work%20from%20home answer the Remote work mode (D-777/D-796); GET /api/search?q=hybrid%20jobs&offset=0&locationDetails=1 answers kind job-title, total 0, no locationResult (?q=onsite%20jobs, ?q=on-site%20jobs and ?q=work%20from%20office 0; ?q=hybrid%20engineer 11) while ?q=remote%20jobs answers 4709 jobs with locationResult location remote state matched; /jobs?q=hybrid%20jobs renders No jobs match this search.; GET /api/locations?q=hybrid and ?q=onsite return no suggestions. Cause: readRemoteWorkPhrase (shared/jobsResults.ts:156-173), isRemoteJobsQuery (:177-185) and splitLeadingRemote (:195-205) recognise only remote phrases or a leading remote; splitLeadingRemoteQuery (:270-303) and splitWorkMode (:385, z.literal(remote)) know only remote; /api/search work-mode read is typed workMode?: remote with catalogJobQueryParts equating only catalogJobs.workMode = remote (server/search.ts:146-150,184-197,681-698,783,798,1257-1263) and shared/search.ts:101-133 has no work-mode field; the /jobs page (client/src/pages/jobs/JobsResultsPage.tsx:84-110) and /explore client (client/src/pages/explore/universalSearch.ts:162, UniversalSearchResults.tsx:90-111, SearchJobsPaged.tsx:38-66) apply only the remote split. Fix: recognise hybrid and onsite/on-site/on site/work from office/in office/in-office with an optional job-search word or work as the Hybrid and Onsite work modes on /api/jobs/results, /api/search and /jobs (bare phrase: work mode with no title words; phrase + role words: work mode with those title words; explicit workMode or place wins, locDefault=1 does not, D-514; single-word hybrid/onsite and remote roles, remote data analyst, work from home stay unchanged; the D-798 place reading follows the work mode); widen splitWorkMode to the three modes in shared/jobsResults.ts and add it additively to shared/search.ts with no locationResult place for hybrid/onsite; widen the /api/search work-mode read to the three modes; apply splitWorkMode in JobsResultsPage.tsx and in universalSearch.ts/UniversalSearchResults.tsx/SearchJobsPaged.tsx (See all jobs to /jobs?workMode=<mode>, page 2 keeps the work mode); keep the location typeahead unchanged (no place suggestion for a work mode). Red-first shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx, client/src/pages/explore/universalSearch.test.tsx, client/src/pages/explore/SearchJobsPaged.test.tsx and client/src/pages/explore.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, shared/search.ts, server/search.ts, server/jobExplorerStore.ts, client/src/pages/jobs/JobsResultsPage.tsx, client/src/pages/explore/universalSearch.ts, client/src/pages/explore/UniversalSearchResults.tsx and client/src/pages/explore/SearchJobsPaged.tsx with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-employment-type-jobs-query.md",
+      "syncedTo": "D-812",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-employment-type-jobs-query",
+      "title": "Full-time, part-time, contract, temporary and internship phrases answer title matches instead of the matching employment-type filters: treat a bare employment-type phrase as the employmentType filter on /api/jobs/results, /api/search, /jobs and /explore",
+      "lane": "search-employment-type-jobs-query",
+      "branch": "agent/queue/search-employment-type-jobs-query",
+      "owns": [
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "shared/search.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore/SearchJobsPaged.tsx",
+        "docs/plans/SEARCH-employment-type-jobs-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-812 CEO review (D-503, D-501, D-772, D-777, D-783, D-789, D-796, D-811, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main 178396a41) GET /api/jobs/results?q=full-time answers total 173 while ?employmentType=full_time answers 13,268; ?q=part-time 209 vs part_time 232; ?q=contract 276 (first Commercial Contracts Specialist, full_time) vs employmentType=contract 583; ?q=internship 136 and ?q=internships 12 vs internship 235; ?q=temporary 46 vs temporary 40; ?q=full%20time and ?q=part%20time still split to time on live (on main D-789 guards the split and answers 173/209); ?q=contract%20jobs and ?q=internship%20jobs answer 0 on live (on main D-783 strips jobs and answers 276/136); /jobs?q=full%20time renders No jobs match this search. Code: shared/jobsResults.ts:177-205 (isRemoteJobsQuery, splitLeadingRemote) recognises only remote phrases and a leading remote, :221 stripJobSearchWord, :311 splitLeadingRemoteQuery, :424-428 response schema splitQuery/splitWorkMode: remote/splitLocation; server/jobExplorerStore.ts:668,742; server/search.ts:149,195,684,696,1289 (catalogJobQueryParts supports only workMode remote and no employment-type filter); server/locationSearch.ts:140,156 (EMPLOYMENT_TYPE_WORDS, D-789, guards the splitter only); client/src/pages/jobs/JobsResultsPage.tsx:84-109; client/src/pages/explore/universalSearch.ts:164. Fix: add a pure shared helper in shared/jobsResults.ts recognising a bare employment-type phrase (case-insensitive, optionally plus one job-search word): full time/full-time/fulltime -> full_time, part time/part-time/parttime -> part_time, contract (and contract jobs/roles) -> contract, temporary/temp -> temporary, internship/internships -> internship; a phrase followed by role words (contract manager, temporary assistant) stays a title search; an explicit employmentType the seeker chose wins; a connection default locDefault=1 does not count (D-514); work-mode phrases stay with D-811 SEARCH-work-mode-phrases and remote phrases with D-772/D-777/D-796; extend the /api/jobs/results response schema with splitEmploymentType; apply in server/jobExplorerStore.ts after the trailing-place split and the job-search-word strip (full time jobs in india -> employmentType=full_time, location=India, no title words); use the same helper in server/search.ts and extend the catalog job read (catalogJobQueryParts, searchCatalogJobRows, searchCatalogJobPage, rankedSearchJobs, rankedSearchPage) to accept the employmentType filter, returning splitEmploymentType in shared/search.ts; apply the split on /jobs (JobsResultsPage.tsx) and /explore (universalSearch.ts, UniversalSearchResults.tsx, SearchJobsPaged.tsx) like the work-mode split. Red-first tests in shared/jobsResults.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; keep every existing fixture unchanged. Shares shared/jobsResults.ts, shared/search.ts, server/jobExplorerStore.ts, server/search.ts, client/src/pages/jobs/JobsResultsPage.tsx and the /explore client files with the open SEARCH-work-mode-phrases (D-811) and SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-employment-type-jobs-query.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-remote-in-place-query.md",
+      "syncedTo": "D-813",
+      "status": "done",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-remote-in-place-query",
+      "title": "\"remote in india\" and \"remote jobs in india\" answer the wrong jobs or 0 in the one search box while the Remote work mode in India has 205: read a leading remote plus \"in <place>\" or a trailing place as the Remote work mode in that place (D-813)",
+      "lane": "search-remote-in-place-query",
+      "branch": "agent/queue/search-remote-in-place-query",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "shared/search.ts",
+        "shared/search.test.ts",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "design/goal-ui/captures/search-remote-in-place-query/",
+        "docs/plans/SEARCH-remote-in-place-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-813 CEO review (seeker journey, search; D-503, D-798, D-772, D-777, D-770, D-795, D-464, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 6de6f114c, API 68af2fde3) GET /api/search?q=remote%20in%20india&locationDetails=1&offset=0 answers kind company-name, total 1505, discovered [Remote], locationResult {location india, state matched, query remote}; ?q=remote%20in%20bengaluru 1505; ?q=remote%20jobs%20in%20india 0; ?q=remote%20engineer%20in%20india 11878; ?q=remote%20in%20india&loc=India and &loc=Remote 0; while /api/jobs/results?workMode=remote&location=India answers 205, &location=Bengaluru 11, &location=United%20States 2214, &location=London 74; controls ?q=remote%20jobs (20 jobs, total 4710, locationResult remote matched) and ?q=remote%20data%20analyst (locationResult remote matched query data analyst) work. Code: server/search.ts:670 splitTrailingLocation splits the trailing place first so remote in india becomes query remote + location india; :684 isRemoteJobsQuery null; :696 splitLeadingRemote null for the single word remote; :149,195 rankedSearchJobs/rankedSearchPage support workMode remote or place but not remote+place; shared/jobsResults.ts:178-205; shared/search.ts:101-153 has splitQuery/splitPlaceOnly but no splitWorkMode/splitLocation; client/src/pages/explore/universalSearch.ts:164; UniversalSearchResults.tsx:91-117. Fix: in server/search.ts read a leading remote (optionally with a job-search word) plus in <place> or a trailing place as the Remote work mode in that place (workMode remote + location filter), returning kind job-title, the place's remote jobs, total = remote-in-place count, locationResult {location <place>, state matched}, additive splitWorkMode remote and splitLocation <place> (no splitQuery); explicit loc/workMode wins; remote data analyst, remote jobs, engineer in bengaluru, jobs in bengaluru and every existing fixture unchanged. shared/search.ts optional splitWorkMode/splitLocation; client universalSearch.ts/UniversalSearchResults.tsx See all jobs link /jobs?workMode=remote&location=<place>, paged list uses the place, alert offer hidden. Red-first tests in server/search.test.ts, shared/search.test.ts, client/src/pages/explore/universalSearch.test.tsx; 1280/390 captures in design/goal-ui/captures/search-remote-in-place-query/; live readback after deploy. Shares server/search.ts, shared/search.ts, client/src/pages/explore/universalSearch.ts and UniversalSearchResults.tsx with the open JOBS-remote-in-place, SEARCH-employment-type-jobs-query, SEARCH-work-mode-phrases, SEARCH-company-title-query and LOC-typeahead rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SUPPLY-kit-truth.md",
+      "syncedTo": "D-814",
+      "status": "done",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SUPPLY-kit-truth",
+      "title": "The D-064 supply outreach kit has drifted from live product truth: rewrite its referral-link location, no-expiry demand, money wording, obsolete gaps and retired openToReferrals field against current decisions and pin the truth",
+      "lane": "supply-kit-truth",
+      "branch": "agent/queue/supply-kit-truth",
+      "owns": [
+        "docs/SUPPLY_SPRINT.md",
+        "scripts/supplyKitContract.test.ts",
+        "docs/plans/SUPPLY-kit-truth.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-814 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-015, D-128, D-173, D-180, D-174, D-219, D-089/D-421, D-147, D-176, D-624, D-729, D-805, D-153, D-437, D-434, D-515, D-085): docs/SUPPLY_SPRINT.md (last touched Oct 24) says waiting requests expire after 7 days (line 32); the referral link is a Fast-Track Link card on /queue (116, 241); quotes 3 free credits and credits wording (128, 131, 252); lists D-050 not live, deleted CandidatePreviewCard.tsx and rejected D-035 (142, 247-250); reads openToReferrals:true from /api/companies (264). Current main f4927d395: ASK_NO_EXPIRY_ENABLED true (shared/askNoExpiry.ts:15), REQUEST_INBOX_LINK_ENABLED true and Your referral link (GoalReferralLinkPanel) only on /referrer-home (GoalReferrerHome.tsx:327), /queue has no link card (MyCompanyInbox.tsx:337-351), moneyCopy.ts:30-41 is referral-only and banded sale on, ReferrerCreditsCard unmounted, D-050 done and D-147 keeps declines charged, live /api/companies?limit=1000 returns 749 companies with keys blurb, domains, functions, industry, initials, location, name, slug and 0 openToReferrals. Fix: rewrite docs/SUPPLY_SPRINT.md to current truth and check every link live; add scripts/supplyKitContract.test.ts (node env, briefContract.test.ts pattern) pinning the live link location/name, no-expiry demand, current money facts, founder-only and private-copy rules, and absence of Fast-Track Link, openToReferrals, Referral credits, 3 free credits, expire after 7 days, CandidatePreviewCard, D-050 not live and standalone credit(s). Docs only; no outreach sent; no runtime, schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-leading-place-query.md",
+      "syncedTo": "D-815",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-leading-place-query",
+      "title": "Place-first queries answer title matches instead of the jobs in that place: \"london engineer\" 32 vs 485, \"bengaluru software engineer\" 0 vs 123, \"new york engineer\" 4 vs 1,020 — split a leading place into the Location filter on /api/jobs/results, /api/search and /jobs",
+      "lane": "search-leading-place-query",
+      "branch": "agent/queue/search-leading-place-query",
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-leading-place-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-815 CEO review (D-503, D-770, D-772, D-777, D-783, D-795, D-798, D-799, D-804, D-811, D-813, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main aa5903a03) GET /api/jobs/results?q=london%20engineer answers total 32 with no split while ?location=London&q=engineer answers 485; ?q=bengaluru%20engineer 1 vs 333; ?q=india%20engineer 11 vs 544; ?q=new%20york%20engineer 4 vs 1,020; ?q=san%20francisco%20engineer 18 vs 1,790; ?q=bengaluru%20software%20engineer 0 vs 123; ?q=new%20york%20software%20engineer 0 vs 392; ?q=london%20software%20engineer 16 vs 159; ?q=india%20designer 3 vs 25; ?q=bengaluru%20designer 0 vs 18; GET /api/search?q=london%20engineer&loc=India&locationDetails=1&locDefault=1&typos=1&offset=0 answers kind job-title, total 32, locationResult {location: India, state: none}; /jobs?q=bengaluru%20software%20engineer renders No jobs match this search. Code: server/locationSearch.ts:148-174 (splitTrailingLocation reads tokens.slice(-size) only); server/jobExplorerStore.ts:714,762; server/search.ts:667-670; shared/jobsResults.ts:296-309 (leadingPlaceCandidate strips trailing job-search words only for a place-only query, D-795); client/src/pages/jobs/JobsResultsPage.tsx:84-109 already applies splitQuery/splitLocation. Fix: add a pure splitLeadingLocation(phrase, index?) in server/locationSearch.ts beside splitTrailingLocation that reads a leading known place (1-3 words or an everyday country name, exact gazetteer match or country alias, never a JOB_SEARCH_WORDS/EMPLOYMENT_TYPE_WORDS/TITLE_WORDS word) followed by at least one role word and returns { query: remaining words, location: typed place }; a leading in is not a place, a leading remote stays with D-772/D-777/D-796/D-813, a company whose own name starts with a place (London Stock Exchange) stays whole through the caller's listed-company check (D-770), and a query with no leading place is unchanged; apply it in server/jobExplorerStore.ts when no place was chosen (a connection default locDefault=1 does not count, D-514) and the trailing split found nothing, returning splitQuery/splitLocation like the trailing split (london engineer -> location=London, q=engineer; bengaluru software engineer -> location=Bengaluru, q=software engineer; london engineer jobs -> the same after the job-search-word strip); use the same helper in server/search.ts so london engineer answers the London engineer jobs with locationResult {location: london, state: matched} and splitQuery: engineer; keep every existing trailing, remote, work-mode, employment-type and place-only split unchanged. Red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts and server/search.test.ts; keep every existing fixture unchanged. Shares server/locationSearch.ts, server/jobExplorerStore.ts and server/search.ts with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-leading-place-query.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-referrer-passkey-surfaces.md",
+      "syncedTo": "D-817",
+      "status": "done",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AUTH-referrer-passkey-surfaces",
+      "title": "The remaining referrer sign-in surfaces still do not lead with the passkey: the /referrer dialog's code form shows Use a passkey as an outline button below the email field and rules with Send my code primary, the /referrer-home, /referrer-setup and /verify gates keep Sign in with work email primary beside an outline passkey button, and /referrer/impact has no passkey button — lead them with the passkey when the device's last confirmed sign-in was a referrer passkey (D-495, D-792)",
+      "lane": "referrer-passkey-surfaces",
+      "branch": "agent/queue/referrer-passkey-surfaces",
+      "owns": [
+        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+        "client/src/pages/goal/sign-in/ReferrerPasskeySignIn.tsx",
+        "client/src/pages/goal/sign-in/ReferrerPasskeySignIn.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
+        "docs/plans/AUTH-referrer-passkey-surfaces.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-817 CEO review (D-515 stand-in, referrer journey sign-in; D-495, D-494, D-408, D-030, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main aa5903a03, API 68af2fde3) signed-out /referrer at 1280 and 390: the auto-opened dialog shows the password form (with Use a passkey); after Email me a code instead the code form shows Work email, the five employer-rules lines (What SkipWait does with your work email / The five things SkipWait does and does not do), then Use a passkey (outline), Not you? Forget this email, Send my code (primary), Sign in with password instead. Signed-out /referrer-home at 1280 and 390, /referrer-setup and /verify at 1280: Your next step shows Sign in with work email (primary link) and Use a passkey (outline button). Signed-out /referrer/impact at 1280: Sign in with work email link only, no passkey button. GET /api/auth/passkey/referrer/availability answers {enabled:true}. Code on main aa5903a03: GoalOtpSignIn.tsx:125 renders ReferrerPasskeyButton without primary below the email field (:118-123) and ReferrerFears (:124); :128 Send my code is variant primary; the file never imports shouldLeadWithPasskey; ReferrerPasskeySignIn.tsx:148-152 ReferrerPasskeySignInLink renders ReferrerPasskeyButton without primary; GoalReferrerHome.tsx:212, GoalReferrerSetup.tsx:187 and GoalVerify.tsx:261-263 render the Sign in with work email link as variant primary beside ReferrerPasskeySignInLink; GoalReferrerImpact.tsx:93 renders only the Sign in with work email link; ReferrerPasswordForm.tsx:25 and GoalReferrerCodeForm.tsx:43 use shouldLeadWithPasskey(referrer) (D-792, commit 80b1007f4), written by recordSuccessfulSignIn({plane: referrer, method: passkey}) (ReferrerPasskeySignIn.tsx:80); passkeyOfferPolicy.ts:106 shouldLeadWithPasskey(plane). Fix: in GoalOtpSignIn.tsx import shouldLeadWithPasskey and browserSupportsWebAuthn, compute passkeyLeading = shouldLeadWithPasskey(referrer) and passkeyReady = referrerPasskeysEnabled && passkeyAvailability.enabled && browserSupportsWebAuthn(), render ReferrerPasskeyButton with primary above the email field and make Send my code outline when passkeyLeading && passkeyReady, keep the outline button below the field and Send my code primary otherwise; in ReferrerPasskeySignIn.tsx render the passkey button primary in ReferrerPasskeySignInLink when shouldLeadWithPasskey(referrer) is true (and availability is enabled), outline otherwise; in GoalReferrerHome.tsx, GoalReferrerSetup.tsx, GoalVerify.tsx and GoalReferrerImpact.tsx make the Sign in with work email link outline when the passkey leads (or place the passkey primary above it) and add ReferrerPasskeySignInLink to the /referrer/impact gate; reuse ReferrerPasskeyButton / signInWithReferrerPasskey and never call a seeker passkey route (D-408 (2)); red-first tests in client/src/pages/goal/sign-in/ReferrerPasskeySignIn.test.tsx (or a new test beside it) for the GoalOtpSignIn code form with the hint (primary passkey above the email field, Send my code outline), without the hint (outline below the field), availability off (hidden), and the gates (passkey primary when the hint is set, outline otherwise); loginRule.test.tsx and signIn.test.tsx stay green; live readback after deploy. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AUTH-referrer-passkey-surfaces.md."
+    },
+    {
+      "id": "COMPANY-presence-empty-source",
+      "title": "Company pages with no listed jobs lose the referrer presence line and the share prompt after hydration: Google, Microsoft, Amazon, TCS and Wipro show neither while OpenAI shows both",
+      "row": "ROADMAP",
+      "packet": "docs/plans/COMPANY-presence-empty-source.md",
+      "tier": 2,
+      "lane": "company-presence-empty-source",
+      "branch": "agent/queue/company-presence-empty-source",
+      "status": "todo",
+      "syncedTo": "D-818",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/explore/CompanyPresence.tsx",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/CompanySeoDirectory.tsx",
+        "client/src/pages/companySeo.test.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "design/goal-ui/captures/company-presence-empty-source/",
+        "docs/plans/COMPANY-presence-empty-source.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-818 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-439, D-153, D-430, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main af9a06dda, API 4834fab27, web e2f7ca72c): GET /api/company-seo/directory/google answers state empty, presence none, total 0 (also microsoft, amazon, wipro, infosys, accenture, cognizant, capgemini, servicenow, iqvia, citiustech, lenovo, kpmg, blackrock, bnp-paribas); tcs and go-neutrinos answer state empty, presence present, total 0; the raw /explore/google HTML contains Request now · goes to Google employees as they join and /explore/tcs contains Referrers here, but the hydrated page at 1280 shows no presence line and no Know someone at <Company>? Share this page so your request reaches them sooner. share block for google, microsoft, amazon, tcs, wipro and go-neutrinos, while /explore/openai (state ready, presence none, total 906) shows the presence line, the explainer and the share block. Code: client/src/pages/ExploreCompany.tsx:243 renders CompanySeoSourceState whenever seoDocument.state !== ready; client/src/pages/explore/CompanySeoDirectory.tsx:68-80 CompanySeoSourceState renders only the heading, state line, Retry and website link; client/src/pages/explore/CompanyJobs.tsx:175-176,201-205 holds the presence line (Verified referrers have joined / referrerPresenceLabel(none, name)), the no-referrer explainer (noReferrerYetExplainer) and the share block (Know someone at <Company>? Share this page... + GoalShareButton) only in the ready path; client/src/pages/explore/CompanySeoLoading.tsx:64 renders the presence label in the SEO shell, so the raw HTML has it and hydration removes it. Fix: add a shared client/src/pages/explore/CompanyPresence.tsx for the presence line, the no-referrer explainer and the share block; use it in CompanyJobs and in CompanySeoSourceState (from document.presence, document.name and document.canonicalPath, no presence line when presence is unknown); keep the ready-state page, jobs list, filters, ask drawer, retry and website links, unavailable state and SEO metadata unchanged; red-first tests in client/src/pages/companySeo.test.tsx; 1280/390 captures in design/goal-ui/captures/company-presence-empty-source/. Shares client/src/pages/explore/CompanyJobs.tsx and client/src/pages/ExploreCompany.tsx with the todo REFER-company-verify-return row; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-careers-page-url.md",
+      "syncedTo": "D-819",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "SEARCH-careers-page-url",
+      "title": "A pasted careers page URL (\"https://stripe.com/careers\") resolves the company but answers no jobs and a blank results body: answer it like a company website (the D-768 reading) when no specific job is found (D-819)",
+      "lane": "search-careers-page-url",
+      "branch": "agent/queue/search-careers-page-url",
+      "owns": [
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/explore/universalSearch.ts",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.test.tsx",
+        "design/goal-ui/captures/search-careers-page-url/",
+        "docs/plans/SEARCH-careers-page-url.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-819 CEO review (seeker journey, search; D-363, D-768, D-763, D-501, D-765, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 7830dd953, API 4834fab27) GET /api/search?q=https%3A%2F%2Fstripe.com%2Fcareers&typos=1&locationDetails=1&offset=0 answers kind job-link, companies [stripe], jobs [], total 0, jobLink null, catalogState ok; https://www.google.com/careers companies [google] 0 jobs; https://notion.so/careers companies [notion] 0 jobs; https://stripe.com/jobs and https://stripe.com/about companies [stripe] 0 jobs; https://skipwait.me/explore?q=https%3A%2F%2Fstripe.com%2Fcareers at 1280 signed out shows the combobox option Stripe but no company row, no job list, no See all jobs and no no-match line; while GET /api/search?q=stripe.com&offset=0 answers kind company-website, companies [stripe], 20 jobs, total 725, nextOffset 20 (D-768 works). Code: server/search.ts:52-63 classifySearchInput returns job-link for any URL with a path; the job-link branch resolves owner with companyForHost but fills jobs only for an exact catalog match or a permitted board job; client/src/pages/explore/universalSearch.ts:168 noMatch false while companies.length > 0; Explore.tsx:197-201,325 searchSpeaks true so directoryBody null; UniversalSearchResults.tsx:30-42,81-117 returns null while jobs empty and jobLink null. Fix: in server/search.ts job-link branch, when the URL is on a directory company's own domain and no specific job is found (no exact catalog match, no permitted board job, posting preview yields no job title/role), answer like a company website: the D-768 reading (kind company-website, companies [owner], the company's open jobs with owner.name and ownCompanyIds [owner.id], offset/total/nextOffset, location/loc and locationDetails ranking, updatedAt, locationResult/locationMatch, keeping discovered, discoveryState, jobLink null, catalogState and failure handling); a specific job URL the preview resolves stays job-link; unknown domain, forbidden host, board job URL and every existing fixture unchanged. Client universalSearch.ts/UniversalSearchResults.tsx/Explore.tsx: prove the D-768 company-website rendering covers the pasted careers page URL (resolved company row, Jobs at <Company>, See all jobs with q=<Company>, paged list) and change only what tests show is missing. Red-first tests in server/search.test.ts, client/src/pages/explore/universalSearch.test.tsx, client/src/pages/explore.test.tsx; 1280/390 captures in design/goal-ui/captures/search-careers-page-url/; live readback after deploy. Shares server/search.ts, client/src/pages/explore/universalSearch.ts, UniversalSearchResults.tsx and Explore.tsx with the open JOBS-url-any, SEARCH-remote-in-place-query, SEARCH-leading-place-query, SEARCH-employment-type-jobs-query and LOC-typeahead rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }

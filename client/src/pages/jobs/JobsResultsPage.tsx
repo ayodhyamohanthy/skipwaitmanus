@@ -86,14 +86,16 @@ export default function JobsResultsPage() {
   const splitWorkMode = first?.splitWorkMode;
   const splitLocation = first?.splitLocation;
   const splitPlaceOnly = first?.splitPlaceOnly === true;
-  // D-772/D-770: a leading "remote" is the Work mode filter; an inline place is the Location filter;
-  // the box shows the split words and the address carries ?q=data+analyst&workMode=remote or ?q=Engineer&location=Bengaluru.
-  // D-777: a bare remote-job phrase comes back with splitWorkMode only; clear the words and apply Remote.
-  // D-798: "remote in india" comes back with splitWorkMode and splitLocation but no splitQuery; clear the words.
-  const nextQuery = splitQuery ?? (splitWorkMode === "remote" ? "" : undefined);
+  // D-772/D-770/D-811: a leading "remote" or a hybrid/onsite phrase is the Work mode filter; an inline
+  // place is the Location filter; the box shows the split words and the address carries
+  // ?q=data+analyst&workMode=remote or ?q=Engineer&location=Bengaluru.
+  // D-777/D-796/D-811: a bare work-mode phrase comes back with splitWorkMode only; clear the words and apply it.
+  // D-798: "remote in india" / "hybrid jobs in india" comes back with splitWorkMode and splitLocation but no
+  // splitQuery; clear the words.
+  const nextQuery = splitQuery ?? (splitWorkMode ? "" : undefined);
   useEffect(() => {
-    if (nextQuery === undefined || (!splitLocation && splitWorkMode !== "remote")) return;
-    const nextWorkMode = splitLocation ? (splitWorkMode === "remote" ? "remote" as const : nav.filters.workMode) : "remote" as const;
+    if (nextQuery === undefined || (!splitLocation && !splitWorkMode)) return;
+    const nextWorkMode = splitWorkMode ?? nav.filters.workMode;
     const nextLocation = splitLocation ?? undefined;
     if (nav.filters.q === nextQuery && nav.filters.workMode === nextWorkMode && nav.filters.location === nextLocation) return;
     if (splitLocation) locationTouched.current = true;
@@ -104,7 +106,7 @@ export default function JobsResultsPage() {
   // kept words. Mirror them into the box and URL once, keeping the page and every other filter, so the
   // alert, paging and filters use the words actually searched.
   useEffect(() => {
-    if (!splitQuery || splitLocation || splitWorkMode === "remote") return;
+    if (!splitQuery || splitLocation || splitWorkMode) return;
     if (nav.filters.q === splitQuery) return;
     try { nav.filter({ ...nav.filters, q: splitQuery }, true, nav.page); }
     catch { /* the split answer still shows the jobs */ }

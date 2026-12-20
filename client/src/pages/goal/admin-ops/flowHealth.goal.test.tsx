@@ -191,6 +191,34 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.queryByText(/top 12 of/)).toBeNull();
   });
 
+  it("discloses the top-12 slice of companies with waiting demand (D-799)", async () => {
+    const truncated = {
+      ...BASELINE,
+      demandSummary: { totalCompanies: 15, shownCompanies: 12 },
+      demand: Array.from({ length: 12 }, (_, index) => ({
+        companyDomain: `demand${String(index + 1).padStart(2, "0")}.example`,
+        waitingAsks: 1, oldestWaitingDays: 1, verifiedReferrers: 0,
+      })),
+    };
+    stub({ health: reply({ health: HEALTH, baseline: truncated }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText(/Showing the top 12 of 15 companies with waiting demand\./)).toBeTruthy();
+  });
+
+  it("shows no demand slice note when every waiting-demand company fits", async () => {
+    stub({ health: reply({ health: HEALTH, baseline: { ...BASELINE, demandSummary: { totalCompanies: 1, shownCompanies: 1 } } }) });
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText("Requests created")).toBeTruthy();
+    expect(screen.queryByText(/companies with waiting demand/)).toBeNull();
+  });
+
+  it("shows no demand slice note when an older answer has no demandSummary", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText("Requests created")).toBeTruthy();
+    expect(screen.queryByText(/companies with waiting demand/)).toBeNull();
+  });
+
   it("shows the live banded plan and extra-referral revenue beside legacy credit-pack payments", async () => {
     stub();
     renderPage(<GoalAdminFlowHealth />);

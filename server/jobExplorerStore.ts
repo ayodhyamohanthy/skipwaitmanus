@@ -5,7 +5,7 @@ import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/sch
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, leadingPlaceCandidate, placeOnlyJobQuery, splitLeadingRemote, splitLeadingRemoteQuery, stripJobSearchWord,
+  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, leadingPlaceCandidate, placeOnlyJobQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
   type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
@@ -508,7 +508,7 @@ async function readJobResults(
   now: Date,
   places: JobPlaceResolver,
   facetCache: Map<string, CachedFacets>,
-  split: { splitQuery?: string; splitWorkMode?: "remote"; splitLocation?: string; splitPlaceOnly?: true } = {},
+  split: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true } = {},
 ): Promise<JobsResultsResponse> {
   const cacheKey = facetCacheKey(query);
   const cached = facetCache.get(cacheKey);
@@ -667,7 +667,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       // D-772: a leading "remote" is the Remote work mode, not a required title word.
       const split = splitLeadingRemoteQuery(parsed);
       let query = split.query;
-      let splitValues: { splitQuery?: string; splitWorkMode?: "remote"; splitLocation?: string; splitPlaceOnly?: true } = split;
+      let splitValues: { splitQuery?: string; splitWorkMode?: "remote" | "hybrid" | "onsite"; splitLocation?: string; splitPlaceOnly?: true } = split;
       // D-798: "remote in india", "remote jobs in india" — the gazetteer confirms the place after a
       // leading remote phrase; "remote in sales" keeps today's D-772 title search.
       if (split.splitLocation) {
@@ -677,23 +677,33 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           known = Boolean(candidate && foldLocation(candidate.location) === foldLocation(split.splitLocation));
         } catch { known = false; }
         if (!known) {
-          const leading = splitLeadingRemote(parsed.q);
-          if (leading) {
-            const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = parsed;
-            query = jobsResultsQuerySchema.parse({ ...rest, location: undefined, q: leading.query, workMode: "remote" });
-            splitValues = { splitQuery: leading.query, splitWorkMode: "remote" };
+          if (split.splitWorkMode === "remote") {
+            const leading = splitLeadingRemote(parsed.q);
+            if (leading) {
+              const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = parsed;
+              query = jobsResultsQuerySchema.parse({ ...rest, location: undefined, q: leading.query, workMode: "remote" });
+              splitValues = { splitQuery: leading.query, splitWorkMode: "remote" };
+            }
+          } else if (split.splitWorkMode === "hybrid" || split.splitWorkMode === "onsite") {
+            // D-811: "hybrid in sales" — the word after the phrase is not a known place, so it stays a title search in that work mode.
+            const phrase = splitWorkModePhrase(parsed.q);
+            if (phrase) {
+              const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = parsed;
+              query = jobsResultsQuerySchema.parse({ ...rest, location: undefined, q: phrase.query, workMode: phrase.mode });
+              splitValues = { splitQuery: phrase.query, splitWorkMode: phrase.mode };
+            }
           }
         }
       }
       // D-798: "remote india", "remote jobs india", "remote work in india" — a trailing place after a
       // bare remote phrase is the Location filter, with no title words.
-      if (split.splitWorkMode === "remote" && split.splitQuery && !split.splitLocation && query.q) {
+      if (split.splitWorkMode && split.splitQuery && !split.splitLocation && query.q) {
         try {
           const candidate = await splitTrailingLocation(parsed.q);
-          if (candidate && isBareRemotePhrase(candidate.query)) {
+          if (candidate && isBareWorkModePhrase(candidate.query) === split.splitWorkMode) {
             const place = typedSplitPlace(parsed.q, candidate.location);
             query = jobsResultsQuerySchema.parse({ ...query, q: "", location: place });
-            splitValues = { splitWorkMode: "remote", splitLocation: place };
+            splitValues = { splitWorkMode: split.splitWorkMode, splitLocation: place };
           }
         } catch { /* keep today's split */ }
       }

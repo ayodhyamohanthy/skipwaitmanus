@@ -35,9 +35,11 @@ function writeExplorePage(page: number, replace = false): void {
  * numbered pages and Next. The same `/api/jobs/results` read as /jobs, ranked by relevance with the chosen
  * place first (D-441), 50 roles a page. D-720: the page lives in the address as page=<n> like /jobs.
  */
-export function SearchJobsPaged({ query, location, onOpenJobLink, fallback }: {
+export function SearchJobsPaged({ query, location, workMode, onOpenJobLink, fallback }: {
   query: string;
   location: string;
+  /** D-811/D-813: the work mode a phrase set; absent for a plain search. */
+  workMode?: "remote" | "hybrid" | "onsite";
   onOpenJobLink(slug: string, url: string): void;
   /** The search box's first matches, kept visible while the full list loads or if it fails. */
   fallback?: ReactNode;
@@ -45,25 +47,26 @@ export function SearchJobsPaged({ query, location, onOpenJobLink, fallback }: {
   const [, navigate] = useLocation();
   const online = useOnlineStatus();
   const [page, setPage] = useState(() => readExplorePage(typeof window !== "undefined" ? window.location.search : ""));
-  const previousSearch = useRef({ query, location });
+  const previousSearch = useRef({ query, location, workMode });
   useEffect(() => {
     const onPopState = () => setPage(readExplorePage(window.location.search));
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
   useEffect(() => {
-    if (previousSearch.current.query === query && previousSearch.current.location === location) return;
-    previousSearch.current = { query, location };
+    if (previousSearch.current.query === query && previousSearch.current.location === location && previousSearch.current.workMode === workMode) return;
+    previousSearch.current = { query, location, workMode };
     setPage(1);
     writeExplorePage(1, true);
-  }, [query, location]);
+  }, [query, location, workMode]);
   const results = useQuery({
-    queryKey: ["explore-jobs-results", query, location, page],
+    queryKey: ["explore-jobs-results", query, location, workMode ?? "", page],
     queryFn: ({ signal }) => fetchJobsResultsPage({
       q: query,
       location: undefined,
       industry: undefined,
       ...(location ? { loc: location } : {}),
+      ...(workMode ? { workMode } : {}),
       sort: "relevant",
       offset: jobsResultsPageOffset(page),
     }, signal),
