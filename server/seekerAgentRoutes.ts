@@ -77,7 +77,15 @@ import {
   agentResumeUploadResponseSchema,
   type AgentResume,
   type AgentResumeUploadResponse,
+  agentVerifiedEmployerSchema,
+  agentVerifiedEmployersResponseSchema,
+  agentVerifiedEmployerCodeResponseSchema,
+  agentVerifiedEmployerVerifyResponseSchema,
+  agentVerifiedEmployerRemoveResponseSchema,
+  type AgentVerifiedEmployer,
 } from "../shared/seekerAgents";
+import { VOUCH_EVIDENCE_ENABLED, vouchEmployerNameSchema, vouchWorkEmailSchema } from "../shared/vouchEvidence";
+import { VouchEvidenceStoreError, type VouchStoreErrorCode } from "./vouchEvidenceStore";
 import { DocumentValidationError } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
@@ -406,8 +414,39 @@ export type SeekerAgentRouteDeps = {
     revokeInvite: (userId: number, input: unknown) => Promise<ReferralCircleRevokeResult>;
     leave: (userId: number, input: unknown) => Promise<ReferralCircleLeaveResult>;
   };
+  /**
+   * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past
+   * employers store (`createVouchEvidenceStore`), always on the grant owner's user
+   * id; the code TTL, attempt lock, 5-employer cap, domain-only storage and owner
+   * scope stay single-sourced. The same deliverable-domain check, three rate limits
+   * and code email the person's own Settings -> Verified employers routes use.
+   * Optional so an older caller answers 503 until wired; `enabled` defaults to
+   * VOUCH_EVIDENCE_ENABLED.
+   */
+  vouchEvidence?: {
+    enabled?: () => boolean;
+    list: (userId: number) => Promise<Array<{ id: number; companyName: string; emailDomain: string; verifiedAt: string }>>;
+    createCode: (userId: number, input: { companyName: string; email: string }) => Promise<{ verificationId: string }>;
+    verifyCode: (userId: number, input: { verificationId: string; code: string }) => Promise<{ id: number; companyName: string; emailDomain: string; verifiedAt: string }>;
+    remove: (userId: number, employerId: number) => Promise<void>;
+  };
   now?: () => number;
 };
+
+/**
+ * D-443 (2), D-858: a typed refusal from the verified-employers dep (deliverable domain,
+ * rate limit or failed send) that the route maps to its own status and plain message.
+ */
+export class AgentVouchEvidenceError extends Error {
+  readonly status: number;
+  readonly retryAfterSeconds?: number;
+  constructor(status: number, message: string, retryAfterSeconds?: number) {
+    super(message);
+    this.name = "AgentVouchEvidenceError";
+    this.status = status;
+    if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
 
 const grantView = (grant: GrantRow, paused: boolean, nowMs: number, autoSendActive = true): AgentGrantView => ({
   id: grant.id,
@@ -2598,6 +2637,159 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "failure", detail: `circle ${circleId}` });
       return circleUnavailable(res);
+    }
+  });
+
+  // ---- AGENT-ACT-vouch-evidence (D-443 (2), D-858): the grant owner's own verified past employers ----
+  // Same store, code TTL, attempt lock, 5-employer cap, domain-only storage and owner scope as the
+  // person's own Settings -> Verified employers routes. Any live grant may list; starting a code,
+  // verifying it and removing one need the `send` scope. The raw work email is never returned or audited.
+  const vouchLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const vouchOn = () => (deps.vouchEvidence?.enabled ? deps.vouchEvidence.enabled() : VOUCH_EVIDENCE_ENABLED);
+  const vouchCopy: Readonly<Record<VouchStoreErrorCode, string>> = {
+    invalid_input: "Check the details and try again.",
+    code_invalid: "That code is not correct. Check the 6 digits and try again.",
+    code_expired: "That code has expired. Send a new code.",
+    code_locked: "Too many wrong codes. Send a new code.",
+    employer_limit: "You can verify up to 5 employers. Remove one before adding another.",
+    employer_not_found: "That verified employer was not found.",
+    employer_invalid: "Choose up to 3 verified past employers.",
+    temporarily_unavailable: "We could not save this right now. Try again.",
+  };
+  const vouchError = (res: Response, error: unknown, fallback: string) => {
+    if (error instanceof VouchEvidenceStoreError) return noStore(res).status(error.status).json({ error: vouchCopy[error.code] });
+    if (error instanceof AgentVouchEvidenceError) {
+      if (error.retryAfterSeconds !== undefined) {
+        const seconds = setRetryAfter(res, error.retryAfterSeconds);
+        return noStore(res).status(error.status).json({ error: error.message, retryAfterSeconds: seconds });
+      }
+      return noStore(res).status(error.status).json({ error: error.message });
+    }
+    return noStore(res).status(503).json({ error: fallback });
+  };
+  const vouchFieldMessage = (error: z.ZodError, fallback: string): string => {
+    const message = error.issues[0]?.message ?? "";
+    if (!message || /^(Invalid input|Too small|Too big|Invalid string)/i.test(message)) return fallback;
+    return message;
+  };
+  const vouchEmployerView = (row: { id: number; companyName: string; emailDomain: string; verifiedAt: string }): AgentVerifiedEmployer => agentVerifiedEmployerSchema.parse({
+    id: row.id, companyName: row.companyName, emailDomain: row.emailDomain, verifiedAt: row.verifiedAt,
+  });
+  const vouchEmployerIdOf = (req: Request): number | undefined => {
+    const raw = req.params.employerId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const vouchCodeBody = z.strictObject({ companyName: vouchEmployerNameSchema, email: vouchWorkEmailSchema });
+  const vouchVerifyBody = z.strictObject({
+    verificationId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+    code: z.string().regex(/^\d{6}$/),
+  });
+
+  app.get("/api/agent/v1/verified-employers", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employers_list");
+    if (!grant) return;
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employers_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your verified employers are unavailable right now. Try again in a moment." });
+    }
+    try {
+      const rows = await deps.vouchEvidence.list(grant.userId);
+      const view = agentVerifiedEmployersResponseSchema.parse({ employers: rows.map(vouchEmployerView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employers_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employers_list", outcome: "failure" });
+      return vouchError(res, error, "We could not load your verified employers");
+    }
+  });
+
+  app.post("/api/agent/v1/verified-employers/code", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employer_code");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "denied", detail: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+    }
+    const parsed = vouchCodeBody.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: vouchFieldMessage(parsed.error, "Enter the company name and your work email at that company.") });
+    }
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not send a code right now. Try again." });
+    }
+    try {
+      const created = await deps.vouchEvidence.createCode(grant.userId, parsed.data);
+      const view = agentVerifiedEmployerCodeResponseSchema.parse({ verificationId: created.verificationId });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "success", detail: `verification ${created.verificationId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = (error instanceof VouchEvidenceStoreError || error instanceof AgentVouchEvidenceError) && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : error instanceof AgentVouchEvidenceError ? `status ${error.status}` : undefined });
+      return vouchError(res, error, "We could not send a code right now. Try again.");
+    }
+  });
+
+  app.post("/api/agent/v1/verified-employers/verify", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employer_verify");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "denied", detail: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+    }
+    const parsed = vouchVerifyBody.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Enter the 6-digit code we emailed you." });
+    }
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "failure", detail: "verification unavailable" });
+      return noStore(res).status(503).json({ error: "We could not verify that code right now. Try again." });
+    }
+    try {
+      const employer = await deps.vouchEvidence.verifyCode(grant.userId, parsed.data);
+      const view = agentVerifiedEmployerVerifyResponseSchema.parse({ employer: vouchEmployerView(employer) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "success", detail: `employer ${employer.id}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof VouchEvidenceStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : "verification failed" });
+      return vouchError(res, error, "We could not verify that code right now. Try again.");
+    }
+  });
+
+  app.delete("/api/agent/v1/verified-employers/:employerId", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employer_remove");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "denied", detail: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+    }
+    const employerId = vouchEmployerIdOf(req);
+    if (employerId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "denied", detail: "invalid employer" });
+      return noStore(res).status(404).json({ error: vouchCopy.employer_not_found });
+    }
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "failure", detail: `employer ${employerId}` });
+      return noStore(res).status(503).json({ error: "We could not remove that verified employer right now. Try again." });
+    }
+    try {
+      await deps.vouchEvidence.remove(grant.userId, employerId);
+      const view = agentVerifiedEmployerRemoveResponseSchema.parse({ removed: true, id: employerId });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "success", detail: `employer ${employerId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof VouchEvidenceStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : `employer ${employerId}` });
+      return vouchError(res, error, "We could not remove that verified employer right now. Try again.");
     }
   });
 
