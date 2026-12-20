@@ -6,7 +6,7 @@
 | Lane / branch | `company-presence-freshness` / `agent/queue/company-presence-freshness` |
 | Depends on | none |
 | Tracked issue | none open |
-| Checked | main `87ba4ed5e`, D-839 |
+| Checked | main `87ba4ed5e`, D-840 |
 
 ## Why
 
@@ -108,4 +108,4 @@ identity, privacy, legal-text or ranking-order change. Public responses keep the
 
 ## Status
 
-- 20 Dec 2026: registered by CEO review D-839 (D-515 stand-in, D-064 supply focus); docs-only carrier.
+- 20 Dec 2026: registered by CEO review D-840 (D-515 stand-in, D-064 supply focus); docs-only carrier.
