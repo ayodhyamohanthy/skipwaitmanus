@@ -25,7 +25,7 @@ import { reloadOnceForStaleChunk } from "./lib/lazyWithReload";
 import { initClarity } from "./lib/clarity";
 import { applyAnalyticsConsent, readCookieConsent } from "./lib/cookieConsent";
 
-// PERF-phone-budget-2500 (#2239): the install, push and badge UI is not needed for the first
+// PERF-phone-budget-2500 (issue 2239): the install, push and badge UI is not needed for the first
 // paint; loading it on demand keeps it out of the entry bundle.
 const InstallPrompt = lazy(() => import("./components/install/InstallPrompt").then(module => ({ default: module.InstallPrompt })));
 const InstallBar = lazy(() => import("./components/install/InstallBar").then(module => ({ default: module.InstallBar })));

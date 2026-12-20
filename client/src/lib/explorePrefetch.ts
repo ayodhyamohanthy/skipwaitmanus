@@ -1,4 +1,4 @@
-// PERF-phone-budget-2500 (#2239): index.html starts /explore's directory and default-location reads
+// PERF-phone-budget-2500 (issue 2239): index.html starts /explore's directory and default-location reads
 // at page load, in parallel with the entry and route chunks, so the page does not wait for auth.me
 // and the first render before its data request starts. Each read takes its one early answer once;
 // a stale, absent or failed answer asks the server normally.

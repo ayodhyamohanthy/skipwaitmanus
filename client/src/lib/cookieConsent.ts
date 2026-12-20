@@ -1,4 +1,4 @@
-// PERF-phone-budget-2500 (#2239): the consent helpers live apart from the banner component so
+// PERF-phone-budget-2500 (issue 2239): the consent helpers live apart from the banner component so
 // main.tsx can apply the stored choice at boot without pulling the banner and landing copy into
 // the entry bundle. CookieConsent.tsx re-exports these for every existing importer.
 import Clarity from "@microsoft/clarity";

@@ -1,4 +1,4 @@
-// PERF-phone-budget-2500 (#2239): split out of App.tsx so the job-path parser (and zod) is not
+// PERF-phone-budget-2500 (issue 2239): split out of App.tsx so the job-path parser (and zod) is not
 // part of the entry bundle; the route loads it only when a /jobs/<id>-<slug> link is opened.
 import { Redirect } from "wouter";
 import { parseJobPathSegment } from "@shared/jobPath";

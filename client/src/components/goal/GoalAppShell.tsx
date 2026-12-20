@@ -16,7 +16,7 @@ import { initialsOf, signedInIdentityOf } from "./SignedInAs";
 import { useShellClaimOfferSlots } from "./GoalClaimOfferButton";
 import type { GoalNavId } from "./nav";
 
-// PERF-phone-budget-2500 (#2239): the signed-in-only menu, welcome and passkey offer load on demand,
+// PERF-phone-budget-2500 (issue 2239): the signed-in-only menu, welcome and passkey offer load on demand,
 // so the public /explore graph does not preload them.
 const AccountMenu = lazy(() => import("@/components/AccountMenu").then(module => ({ default: module.AccountMenu })));
 const SignedInWelcome = lazy(() => import("./SignedInWelcome").then(module => ({ default: module.SignedInWelcome })));

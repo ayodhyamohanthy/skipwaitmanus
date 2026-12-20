@@ -1,4 +1,4 @@
-// PERF-phone-budget-2500 (#2239): the toaster (sonner) is split out of PwaStatus and loaded on
+// PERF-phone-budget-2500 (issue 2239): the toaster (sonner) is split out of PwaStatus and loaded on
 // demand by App.tsx, so the toast library is not part of the entry bundle.
 import { Toaster } from "@/components/ui/sonner";
 import { GOAL_TOASTER_PROPS } from "./goal/wrapper/goalToaster";

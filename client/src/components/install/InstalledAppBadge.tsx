@@ -1,4 +1,4 @@
-// PERF-phone-budget-2500 (#2239): split out of PwaStatus so the installed-app badge reads
+// PERF-phone-budget-2500 (issue 2239): split out of PwaStatus so the installed-app badge reads
 // (referrer access, inbox rows) load only when the badge is mounted, not in the entry bundle.
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";

@@ -16,7 +16,7 @@ import { OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./componen
 import { DeferredMount } from "./components/DeferredMount";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
-// PERF-phone-budget-2500 (#2239): the signed-in shell, the toaster, the company SEO fallback and
+// PERF-phone-budget-2500 (issue 2239): the signed-in shell, the toaster, the company SEO fallback and
 // the job-path redirect are not needed for the first paint of the public routes; loading them on
 // demand keeps them (and their schema modules) out of the entry bundle.
 const AppShell = lazy(() => import("./components/AppShell").then(module => ({ default: module.AppShell })));
@@ -172,7 +172,7 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
 
 function Router() {
   const [path] = useLocation();
-  // PERF-phone-budget-2500 (#2239): the company SEO skeleton is only for the company routes; every
+  // PERF-phone-budget-2500 (issue 2239): the company SEO skeleton is only for the company routes; every
   // other route shows the plain loading screen, so its chunk graph never loads on / or /explore.
   const companyRoute = /^\/(?:explore\/[^/]+|companies\/[^/]+)/.test(path);
   const routeFallback = companyRoute

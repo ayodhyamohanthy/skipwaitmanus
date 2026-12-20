@@ -7,7 +7,7 @@ import { smokeState } from "@/contexts/smokeRuntime";
 import { safeAuthReturnTo, signInPagePath } from "@shared/authReturnTo";
 import { resetSignedInWelcome } from "@/lib/signedInWelcome";
 import { DeferredMount } from "@/components/DeferredMount";
-// PERF-phone-budget-2500 (#2239): the device prompt and push bookkeeping are not needed for the
+// PERF-phone-budget-2500 (issue 2239): the device prompt and push bookkeeping are not needed for the
 // first paint; loading them on demand keeps them out of the entry bundle.
 const DeviceAutoPrompt = lazy(() => import("@/components/auth/DeviceAutoPrompt").then(module => ({ default: module.DeviceAutoPrompt })));
 

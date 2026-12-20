@@ -44,7 +44,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); state.signedIn = true; });
 describe("GoalAppShell account avatar (P0-goal-shell-sign-out)", () => {
   it("opens the account menu with Sign out from the avatar", async () => {
     renderShell();
-    // PERF-phone-budget-2500 (#2239): AccountMenu is lazy, so wait for its chunk to resolve.
+    // PERF-phone-budget-2500 (issue 2239): AccountMenu is lazy, so wait for its chunk to resolve.
     const avatars = await screen.findAllByRole("button", { name: "Account menu" });
     expect(avatars.length).toBeGreaterThan(0);
     fireEvent.pointerDown(avatars[0], { button: 0, ctrlKey: false });

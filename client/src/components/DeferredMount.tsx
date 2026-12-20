@@ -1,4 +1,4 @@
-// PERF-phone-budget-2500 (#2239): non-critical app chrome (install, push, badge, device prompt,
+// PERF-phone-budget-2500 (issue 2239): non-critical app chrome (install, push, badge, device prompt,
 // toaster) mounts after the page has loaded and the browser is idle, so its chunks never compete
 // with the route's own first paint. It still mounts on every visit, just a moment later.
 import { useEffect, useState, type ReactNode } from "react";

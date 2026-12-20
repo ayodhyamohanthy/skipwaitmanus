@@ -84,7 +84,7 @@ describe("GoalAppShell identity (D-493)", () => {
 
   it("the first landing shows the welcome line once; a later mount does not", async () => {
     const first = renderShell();
-    // PERF-phone-budget-2500 (#2239): SignedInWelcome is lazy, so wait for its chunk to resolve.
+    // PERF-phone-budget-2500 (issue 2239): SignedInWelcome is lazy, so wait for its chunk to resolve.
     expect((await screen.findByTestId("signed-in-welcome")).textContent).toContain("Welcome, Priya. You're signed in as job seeker.");
     first.unmount();
     renderShell();

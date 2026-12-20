@@ -18,7 +18,7 @@ describe("skipwait.me metadata and route loading", () => {
   it("shows the kit loading skeleton while dashboard-heavy screens are imported on demand", () => {
     expect(app).toContain('lazy(() => import("./pages/MyRequests")');
     expect(app).toContain('lazy(() => import("./pages/MyCompanyInbox")');
-    // PERF-phone-budget-2500 (#2239): the company SEO fallback is lazy and only used on company
+    // PERF-phone-budget-2500 (issue 2239): the company SEO fallback is lazy and only used on company
     // routes; every other route shows LoadingScreen while its page chunk loads.
     expect(app).toContain('const routeFallback = companyRoute');
     expect(app).toContain('<Suspense fallback={routeFallback}>');
