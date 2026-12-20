@@ -31863,6 +31863,7 @@
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
+        "docs/plans/tasks/0002-agent-act-open-referrals.json",
         "server/seekerAgentRoutes.ts",
         "server/seekerAgentDeps.ts",
         "shared/seekerAgents.ts",

@@ -157,6 +157,7 @@ parallel missing consent half of the same live feature.
   their own live grant.
 - **`scripts/llmsTxt.test.ts`**: pin the new route lines, the scope rule and the corrected acting
   sentence.
+- **`docs/plans/tasks/0002-agent-act-open-referrals.json`**: this row's file under the one-file-per-new-row rule (D-849), copied into the queue.
 - **This packet**: Status line and evidence.
 - **`docs/plans/assignments.json`**: row state only.
 
