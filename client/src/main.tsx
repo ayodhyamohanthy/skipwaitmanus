@@ -10,6 +10,7 @@ import { AuthProvider } from "./_core/auth";
 import { DisplayPrefsSync } from "./components/DisplayPrefsSync";
 import { SignedInHintSync } from "./components/SignedInHintSync";
 import { MOBILE_INSTALL_PROMPT } from "./components/install/installFlags";
+import { attachInstallCapture } from "./components/install/installCapture";
 import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
@@ -30,6 +31,8 @@ const InstallPrompt = lazy(() => import("./components/install/InstallPrompt").th
 const InstallBar = lazy(() => import("./components/install/InstallBar").then(module => ({ default: module.InstallBar })));
 const WebPushOffer = lazy(() => import("./components/push/WebPushControls").then(module => ({ default: module.WebPushOffer })));
 const InstalledAppBadge = lazy(() => import("./components/install/InstalledAppBadge").then(module => ({ default: module.InstalledAppBadge })));
+// The browser fires beforeinstallprompt once, possibly before the lazy install UI mounts; capture it at boot.
+attachInstallCapture();
 
 const clientSentryActive = initClientSentry();
 // SENTRY-dec3: Vite reports a page file that failed to preload (gone after a deploy); reload once instead of
