@@ -254,6 +254,29 @@ describe("useUniversalSearch", () => {
     expect(result.current.rankedQuery).toBeUndefined();
   });
 
+  it.each(["remote work jobs", "remote work roles", "work remote jobs"])("D-830: flags %j as the remote work-mode list", async query => {
+    stub(200, answer({ query, jobs: [job({ id: 12, locationMatch: true })], locationResult: { location: "remote", state: "matched" } }));
+    const { result } = renderHook(() => useUniversalSearch(query, true, "India", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.remoteJobs).toBe(true);
+    expect(result.current.rankedLocation).toBe("remote");
+    expect(result.current.rankedQuery).toBeUndefined();
+  });
+
+  it.each([
+    ["remote work engineer", "engineer"],
+    ["remote work data analyst", "data analyst"],
+    ["work remote engineer", "engineer"],
+  ] as const)("D-830: carries splitWorkMode remote and splitQuery %j for %j", async (query, words) => {
+    stub(200, answer({ query, splitWorkMode: "remote", splitQuery: words, jobs: [job({ id: 15, locationMatch: true })], locationResult: { location: "remote", state: "matched", query: words } }));
+    const { result } = renderHook(() => useUniversalSearch(query, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe("remote");
+    expect(result.current.splitQuery).toBe(words);
+    expect(result.current.rankedQuery).toBe(words);
+    expect(result.current.remoteJobs).toBe(false);
+  });
+
   it.each([["hybrid jobs", "hybrid"], ["onsite jobs", "onsite"], ["work from office", "onsite"]])("D-811: carries splitWorkMode %s for %j", async (query, mode) => {
     stub(200, answer({ query, splitWorkMode: mode as "hybrid" | "onsite", jobs: [job({ id: 14 })] }));
     const { result } = renderHook(() => useUniversalSearch(query, true), { wrapper });

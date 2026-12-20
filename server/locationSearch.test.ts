@@ -155,6 +155,13 @@ describe("worldwide location lookup", () => {
     expect((await findLocationSuggestions("work from home engineer", index)).suggestions).toEqual([]);
     expect((await findLocationSuggestions("data analyst", index)).suggestions).toEqual([]);
   });
+  it.each(["remote work jobs", "remote work roles", "work remote jobs", "Remote work jobs"])("D-830: suggests Remote for %j", async query => {
+    expect((await findLocationSuggestions(query, index)).suggestions[0]).toEqual({ id: "remote", kind: "remote", label: "Remote" });
+  });
+  it("D-830: leaves remote work role queries unchanged", async () => {
+    expect((await findLocationSuggestions("remote work engineer", index)).suggestions).toEqual([]);
+    expect((await findLocationSuggestions("remote work data analyst", index)).suggestions).toEqual([]);
+  });
   it.each([
     ["part time", null],
     ["full time", null],
@@ -224,6 +231,21 @@ describe("worldwide location lookup", () => {
     ["remote roles", null],
     ["engineer in czech", null],
   ] as const)("D-804: splits an everyday country name as a trailing place, and keeps today's splits: %s", async (phrase, expected) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+  it.each([
+    ["new grad", null],
+    ["software engineer grad", null],
+    ["engineer mid", null],
+    ["mid grad", null],
+    ["new grad in india", { query: "new grad", location: "india" }],
+    ["new grad remote", { query: "new grad", location: "remote" }],
+    ["Engineer in Bengaluru", { query: "Engineer", location: "bengaluru" }],
+    ["engineer Raleigh", { query: "engineer", location: "raleigh" }],
+    ["Remote roles", null],
+    ["part time", null],
+    ["full time", null],
+  ] as const)("D-810: never splits a career-stage word as a trailing place, and keeps real places: %s", async (phrase, expected) => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
   });
 });

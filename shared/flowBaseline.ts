@@ -186,12 +186,17 @@ export function countVerifiedCoverageByDomain(referrers: readonly CoverageReferr
 /** Flow-health "Company coverage gaps" row (D-610): aggregate counts only. */
 export type CoverageGap = { companyDomain: string; waitingRequests: number; verifiedCoverage: number };
 export type CoverageGapRequest = { companyDomain: string; status: string; referrerId: number | null; role?: string | null; userSuspended?: boolean | null; personSuspended?: boolean | null };
+/** D-820: counts over the full uncovered-gap list before the top-12 slice. */
+export type CoverageGapsSummary = { totalCompanies: number; shownCompanies: number };
+/** The coverage-gaps table's top-12 slice (D-610). */
+export const COVERAGE_GAP_LIMIT = 12;
 
 /**
  * Flow-health "Company coverage gaps" (D-610): eligible waiting requests (D-086/D-710)
- * at companies with no verified, external referrer, largest waiting count first, capped at 12.
+ * at companies with no verified, external referrer, largest waiting count first.
+ * The full sorted list before any top-12 slice (D-820).
  */
-export function computeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = 12): CoverageGap[] {
+export function listCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[]): CoverageGap[] {
   const coverage = countVerifiedCoverageByDomain(referrers, operatorDomains);
   const operator = new Set(operatorDomains.map(domain => domain.trim().toLowerCase()).filter(Boolean));
   const waitingByCompany = new Map<string, number>();
@@ -205,8 +210,18 @@ export function computeCoverageGaps(referrers: readonly CoverageReferrerCandidat
   return Array.from(waitingByCompany.entries())
     .map(([companyDomain, waitingRequests]) => ({ companyDomain, waitingRequests, verifiedCoverage: coverage.get(companyDomain) ?? 0 }))
     .filter(item => item.verifiedCoverage === 0)
-    .sort((a, b) => b.waitingRequests - a.waitingRequests)
-    .slice(0, Math.max(0, limit));
+    .sort((a, b) => b.waitingRequests - a.waitingRequests);
+}
+
+/** Flow-health "Company coverage gaps" (D-610): the full list capped at `limit` (12 by default). */
+export function computeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = COVERAGE_GAP_LIMIT): CoverageGap[] {
+  return listCoverageGaps(referrers, requests, operatorDomains).slice(0, Math.max(0, limit));
+}
+
+/** D-820: the full uncovered-gap count and the displayed rows, from the same list the table slices. */
+export function summarizeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = COVERAGE_GAP_LIMIT): CoverageGapsSummary {
+  const all = listCoverageGaps(referrers, requests, operatorDomains);
+  return { totalCompanies: all.length, shownCompanies: Math.min(all.length, Math.max(0, limit)) };
 }
 
 /** Days since the oldest waiting ask, floored at 0. */

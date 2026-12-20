@@ -143,6 +143,8 @@ export type ActivationFunnel = z.infer<typeof activationFunnelSchema>;
 export const flowHealthSchema = z.object({
   funnel: z.object({ requestsCreated: z.number(), requestsClaimed: z.number(), decisionsRecorded: z.number(), waitingForCoverage: z.number() }),
   coverageGaps: z.array(z.object({ companyDomain: z.string(), waitingRequests: z.number(), verifiedCoverage: z.number() })).default([]),
+  /** D-820: counts over the full uncovered-gap list before the top-12 slice; optional so older API answers still parse. */
+  coverageGapsSummary: z.object({ totalCompanies: z.number().int().nonnegative(), shownCompanies: z.number().int().nonnegative() }).optional(),
   instrumentation: z.object({ uploadedDocuments: z.number(), recordedFailures: z.number(), moneyRequestsDetected: z.number().optional() }),
   /** Optional so an older API answer still parses; absent means the funnel was not measured. */
   signInCodes: signInCodeFunnelSchema.nullable().optional(),
@@ -163,7 +165,7 @@ export const revenueSummarySchema = z.object({
 export type RevenueSummary = z.infer<typeof revenueSummarySchema>;
 
 /** What the kit page renders when a payload arrives without the field. */
-export const EMPTY_FLOW_HEALTH: FlowHealth = { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0 }, signInCodes: null, activationFunnel: null };
+export const EMPTY_FLOW_HEALTH: FlowHealth = { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], coverageGapsSummary: { totalCompanies: 0, shownCompanies: 0 }, instrumentation: { uploadedDocuments: 0, recordedFailures: 0 }, signInCodes: null, activationFunnel: null };
 export const EMPTY_REVENUE: RevenueSummary = { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: EMPTY_BANDED_REVENUE, recordedAt: "" };
 
 export type FlowHealthReport = { health: FlowHealth; baseline: z.infer<typeof flowBaselineSchema> | null; revenue: RevenueSummary };

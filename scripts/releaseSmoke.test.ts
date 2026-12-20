@@ -1,5 +1,6 @@
 // REL-release-verify (D-212): pins every rule of the post-deploy release smoke
 // and the release-verify workflow on fixtures. No network.
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { planCatalogResponseSchema } from "../shared/billingCatalog";
@@ -417,6 +418,50 @@ describe("incident text", () => {
 const workflowText = (file: string) => readFileSync(`.github/workflows/${file}`, "utf8");
 const nameLine = (text: string) => /^name:\s*(.+)$/m.exec(text)?.[1]?.trim();
 
+/** The actions/github-script body of a workflow's "Notify sync status" step, with GitHub expressions filled in. */
+function notifyScript(file: string, status: string, workflow: string, sha: string): string {
+  const lines = workflowText(file).split("\n");
+  const step = lines.findIndex(l => l.includes("- name: Notify sync status"));
+  expect(step).toBeGreaterThan(-1);
+  const scriptAt = lines.findIndex((l, i) => i > step && /^\s*script: \|\s*$/.test(l));
+  expect(scriptAt).toBeGreaterThan(step);
+  const indent = /^(\s*)/.exec(lines[scriptAt])![1].length;
+  const body: string[] = [];
+  for (let i = scriptAt + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim() !== "" && /^(\s*)/.exec(line)![1].length <= indent) break;
+    body.push(line.slice(Math.min(indent + 2, line.length)));
+  }
+  return body.join("\n")
+    .replace(/\$\{\{\s*job\.status\s*\}\}/g, status)
+    .replace(/\$\{\{\s*github\.workflow\s*\}\}/g, workflow)
+    .replace(/\$\{\{\s*github\.sha\s*\}\}/g, sha);
+}
+
+type OpenIncident = { number: number; title: string; body?: string | null; pull_request?: object };
+
+/** Run a workflow's "Notify sync status" script against a fake GitHub and report what it did. */
+async function runNotify(file: string, status: string, workflow: string, sha: string, open: OpenIncident[]) {
+  const script = notifyScript(file, status, workflow, sha);
+  const comments: number[] = [], closed: number[] = [], created: Array<{ title: string; body: string }> = [];
+  const github = {
+    paginate: async () => open,
+    rest: {
+      issues: {
+        listForRepo: {},
+        createComment: async ({ issue_number }: { issue_number: number }) => { comments.push(issue_number); },
+        update: async ({ issue_number, state }: { issue_number: number; state: string }) => { if (state === "closed") closed.push(issue_number); },
+        createLabel: async () => {},
+        create: async ({ title, body }: { title: string; body: string }) => { created.push({ title, body }); return { data: { number: 900 + created.length } }; },
+      },
+    },
+  };
+  const context = { repo: { owner: "o", repo: "r" }, serverUrl: "https://github.com", runId: "1" };
+  const fn = new Function("github", "context", "console", `return (async () => {\n${script}\n})();`);
+  await fn(github, context, { log: () => {} });
+  return { comments, closed, created };
+}
+
 describe("release-verify.yml", () => {
   const wf = existsSync(".github/workflows/release-verify.yml") ? workflowText("release-verify.yml") : "";
 
@@ -475,7 +520,7 @@ describe("deploy workflow notices", () => {
     const lines = text.split("\n");
     const title = lines.find(l => l.includes("const title = `Deploy failed: "));
     const start = lines.findIndex(l => l.includes("const marker = `— workflow: "));
-    const end = lines.findIndex((l, i) => i > start && l.includes("const existing = open.find(ours);"));
+    const end = lines.findIndex((l, i) => i > start && l.includes("const matching = open.filter(ours);"));
     expect(title).toBeDefined();
     expect(start).toBeGreaterThan(0);
     expect(end).toBeGreaterThan(start);
@@ -493,10 +538,61 @@ describe("deploy workflow notices", () => {
     expect(ours({ title: `Deploy failed: ${workflow}`, body: failed, pull_request: {} })).toBe(false);
   });
 
-  it("deploy-pages.yml opens its did-not-converge issue with the notify marker first", () => {
-    expect(workflowText("deploy-pages.yml")).toContain(
-      "--body \"$(printf 'Deploy failure — workflow: %s, commit: %s, run: %s/%s/actions/runs/%s\\n\\n%s' \"$WORKFLOW\" \"$GITHUB_SHA\"",
-    );
+  // D-827: one failed run opened two incidents (#3846, #3847) because the did-not-converge step and the
+  // notify step each created one; the next success closed only the first, so light 7 stayed red.
+  it.each([
+    ["deploy-api.yml", "Deploy API (Cloudflare Containers)"],
+    ["deploy-pages.yml", "Deploy Web (Cloudflare Pages)"],
+  ])("%s closes every matching open incident on success", async (file, workflow) => {
+    const sha = "a".repeat(40);
+    const failed = `Deploy failure — workflow: ${workflow}, commit: ${sha}, run: https://github.com/o/r/actions/runs/1`;
+    const open = [
+      { number: 3846, title: `Deploy failed: ${workflow}`, body: failed },
+      { number: 3847, title: `Deploy failed: ${workflow}`, body: failed },
+      { number: 12, title: "P0: unrelated incident", body: "something else" },
+    ];
+    const result = await runNotify(file, "success", workflow, sha, open);
+    expect(result.closed.sort()).toEqual([3846, 3847]);
+    expect(result.comments.sort()).toEqual([3846, 3847]);
+    expect(result.created).toEqual([]);
+  });
+
+  it.each([
+    ["deploy-api.yml", "Deploy API (Cloudflare Containers)"],
+    ["deploy-pages.yml", "Deploy Web (Cloudflare Pages)"],
+  ])("%s opens one incident on failure and comments on an existing one", async (file, workflow) => {
+    const sha = "a".repeat(40);
+    const opened = await runNotify(file, "failure", workflow, sha, []);
+    expect(opened.created).toHaveLength(1);
+    expect(opened.created[0].title).toBe(`Deploy failed: ${workflow}`);
+    const existing = await runNotify(file, "failure", workflow, sha, [{ number: 7, title: `Deploy failed: ${workflow}`, body: "" }]);
+    expect(existing.created).toEqual([]);
+    expect(existing.comments).toEqual([7]);
+  });
+
+  it("deploy-pages.yml did-not-converge step reuses an existing incident (title or marker) and never creates a second one", () => {
+    const text = workflowText("deploy-pages.yml");
+    const start = text.indexOf("- name: Record that the web was not deployed because the API did not converge");
+    const end = text.indexOf("- name:", start + 1);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    const step = text.slice(start, end);
+    expect(step).not.toContain("gh issue create");
+    expect(step).toContain("gh issue comment");
+    const match = /node -e '([^']+)'/.exec(step);
+    expect(match).not.toBeNull();
+    const workflow = "Deploy Web (Cloudflare Pages)";
+    const title = `Deploy failed: ${workflow}`;
+    const sha = "a".repeat(40);
+    const failed = `Deploy failure — workflow: ${workflow}, commit: ${sha}, run: https://github.com/o/r/actions/runs/1`;
+    const run = (open: unknown[]) => execFileSync(process.execPath, ["-e", match![1]], {
+      input: JSON.stringify(open),
+      env: { ...process.env, TITLE: title, WORKFLOW: workflow },
+      encoding: "utf8",
+    });
+    expect(run([{ number: 3846, title: "P0: renamed", body: failed }])).toBe("3846");
+    expect(run([{ number: 3847, title, body: "" }])).toBe("3847");
+    expect(run([{ number: 9, title: "P0: other", body: "unrelated" }])).toBe("");
   });
 
   it("deploy-api.yml keeps the D-238 shape: id: deploy, both verify steps runtime-only, marker on the shipped commit", () => {
