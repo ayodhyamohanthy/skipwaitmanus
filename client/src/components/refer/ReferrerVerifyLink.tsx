@@ -1,14 +1,16 @@
-// REFER-company-verify-link (D-940, D-919, D-057): the company-page and demand-line
-// "Verify your work email" links follow the signed-in referrer verdict. A signed-out
-// visitor keeps the work-email sign-in; a signed-in unverified account adds its work
-// email at the in-portal /verify enrollment (never the standalone sign-in, which
-// would mint a session for another account); a code_required session gets the
-// in-session step-up; a verified referrer gets a real next step.
+// REFER-company-verify-link (D-940, D-919, D-057) and REFER-door-entries (D-948):
+// the company-page and demand-line "Verify your work email" links follow the
+// signed-in referrer verdict. A signed-out visitor meets the referrer door /refer
+// before any work-email field (D-508/D-511); a signed-in unverified account adds
+// its work email at the in-portal /verify enrollment (never the standalone sign-in,
+// which would mint a session for another account); a code_required session gets
+// the in-session step-up; a verified referrer gets a real next step.
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 
 export type ReferrerVerifyLinkProps = {
   children: ReactNode;
@@ -34,7 +36,9 @@ export function ReferrerVerifyLink({ children, companyDomain, className, onClick
       ? <Link href="/queue" className={className} onClick={onClick}>Review referral requests</Link>
       : <Link href="/post-opportunity" className={className} onClick={onClick}>Share a role</Link>;
   }
-  // signed-out and error: the work-email sign-in (a failed verdict check never dead-ends).
+  // signed-out: the referrer door before any work-email field (D-508/D-511).
+  if (access.status === "signed-out") return <Link href={REFER_DOOR_ROUTE} className={className} onClick={onClick}>{children}</Link>;
+  // error: the work-email sign-in (a failed verdict check never dead-ends).
   return <Link href={referrerSignInHref()} className={className} onClick={onClick}>{children}</Link>;
 }
 
