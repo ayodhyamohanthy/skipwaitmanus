@@ -425,4 +425,20 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("WhatsApp alerts stay person-only");
     expect(line).toContain("never the stored webhook URL");
   });
+
+  it("documents the agent landed-journey route and the truthful acting sentence (D-443, D-885)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("sending that person's own landed thank-you");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/landed-journey"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/landed-journey`");
+    expect(line).toContain("`POST /api/agent/v1/requests/<id>/landed-journey` needs the `send` scope");
+    expect(line).toContain("sends the grant owner's own landed thank-you");
+    expect(line).toContain("private thank-you wall");
+    expect(line).toContain("pay-it-forward (`yes` or `later`)");
+    expect(line).toContain("same ownership, hired-only, 600-character and deliver-once rules as the person's own `/landed` page");
+    expect(line).toContain("replaying the note never sends a second message");
+  });
 });
