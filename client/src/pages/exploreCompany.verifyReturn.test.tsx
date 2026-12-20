@@ -95,15 +95,14 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.history.replaceState({}, "", "/"); });
 
 describe("listed-company employee sign-in return (D-702)", () => {
-  it("sends the employee link to referrer setup, not back to the public company page", async () => {
+  it("sends the signed-out employee link to the referrer door /refer, not back to the public company page", async () => {
     renderDoor();
     const link = await screen.findByRole("link", { name: "Work at Wipro? Verify your work email" });
     const href = link.getAttribute("href") ?? "";
-    expect(href).toBe(referrerSignInHref());
-    expect(href).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+    expect(href).toBe("/refer");
     expect(href).not.toContain(encodeURIComponent("/explore/wipro"));
-    const returnTo = new URLSearchParams(href.split("?")[1]).get("returnTo");
-    expect(safeReturnTo(returnTo)).toBe("/referrer-setup");
+    expect(href).not.toContain("/sign-in");
+    expect(safeReturnTo(new URLSearchParams(referrerSignInHref().split("?")[1]).get("returnTo"))).toBe("/referrer-setup");
   });
 
   it("work-email OTP success from that returnTo opens referrer setup", () => {
