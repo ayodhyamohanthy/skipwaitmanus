@@ -32696,6 +32696,30 @@
       "note": "D-949 CEO review (red/blocked/re-sync rows focus; D-200, D-085, D-515, D-509, D-434, D-153, D-437): GROUP-release is parked at owner (D-760, D-826) on the owner's one-line yes to the Group sales/consent wording (D-434 (3), D-542 (3)) and on QA gaps 1-9 in docs/qa/group-plan-acceptance.md § Remaining gaps (blocking a real-provider or live release); the 22 GROUP build rows are done (board GROUP 22/23 done, 1 PR = GROUP-release) and no open queue row covers any gap. Gaps: (1) multi-seat shared plan component cannot grant the second candidate (tokenBalances.subscriptionId unique index token_balances_subscription_unique, ER_DUP_ENTRY, pinned in e2e/group-plan.e2e.ts); (2) real Chargebee adapter refuses plan/recurring components (unsupported_composition in validatedOrder, server/groupPlanProvider.ts); (3) production quote witness refuses group_terms_unconfirmed (volumeDiscountBasis unconfirmed, institutionApproved false, no admin institution-approval store); (4) activation email enqueue only via admin retry (retryAllocation); (5) recoverRefund has no mounted route or job caller; (6) candidate proposal view exposes numeric buyerId and proposal idempotencyKey; (7) banded plan wallets resolve to Free entitlements (planEntitlementsFor falls back to FREE_PLAN, openRequests 3) - needs a recorded ruling; (8) term starts at payment, not at candidate claim as D-413 (4) states; (9) claim route returns the numeric activation-outbox id, not the allocation UUID. Fix per packet docs/plans/GROUP-qa-gaps.md: fix gaps 1-6, 8 and 9 with red-first tests, record a ruling for gap 7 before code, flip the pinned multi-seat assertion, re-run the composed journey on the exact candidate SHA and record the evidence in docs/qa/group-plan-acceptance.md. Keep GROUP_PLAN_ENABLED and GROUP_DELEGATED_SEND_ENABLED false and VITE_GROUP_PLAN false; no price, legal, login, identity, privacy or money-rule change; the owner's one-line yes to the sales/consent wording stays with the owner. Packet docs/plans/GROUP-qa-gaps.md."
     },
     {
+      "id": "REFER-shell-surface-routes",
+      "title": "The shell's referrer-surface check misses /drives/new and /verified-history: their signed-out Sign in opens the seeker sign-in and a verified referrer sees the seeker allowance pill and claim offer (D-030, D-055, D-222)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-shell-surface-routes.md",
+      "tier": 2,
+      "lane": "refer-shell-surface-routes",
+      "branch": "agent/queue/refer-shell-surface-routes",
+      "status": "todo",
+      "syncedTo": "D-947",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/lib/referrerSignIn.ts",
+        "client/src/lib/referrerSignIn.test.ts",
+        "client/src/components/AppShell.tsx",
+        "client/src/components/goal/GoalAppShell.tsx",
+        "client/src/components/appShell.test.tsx",
+        "docs/plans/REFER-shell-surface-routes.md",
+        "docs/plans/tasks/1296-REFER-shell-surface-routes.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-947 CEO review (D-515 stand-in, referrer journey shell; D-030, D-055, D-222, D-467, D-721, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 0b9d70002): client/src/components/AppShell.tsx:24-26 defines REFERRER_SURFACE = /^\\/(queue|referrer(\\/|-|$)|verify|post-opportunity)/ and :49 uses it for the signed-out Sign in link (:67), referralCountLinked={!onReferrerSurface} (:88, hiding the seeker allowance pill and its /plans link, D-222) and useShellClaimOfferSlots({ onReferrerSurface }) (:50-55, suppressing the seeker early-bird claim offer and its seeker reads, D-055; GoalClaimOfferButton.tsx:248-274, shared/earlyBirdOffer.ts:9), but /drives/new (client/src/App.tsx:316-318, GoalCreateDrive.tsx:218-228 sends its own signed-out gate to referrerSignInHref(\"/drives/new\")) and /verified-history (App.tsx:295-297, GoalVerifiedHistory.tsx:122-128 sends its own signed-out gate to referrerSignInHref(\"/verified-history\"), linked from GoalReferrerHome.tsx:328-331) are wrapped in AppShell and not matched, so their shell Sign in goes to /sign-in (the seeker sign-in) and a signed-in verified referrer sees the seeker allowance pill linked to /plans and may see the early-bird claim offer; GoalAppShell.tsx:28 carries a second regex that also misses them. /drive/:driveSlug is a public drive page for seekers too and /invite has a seeker request mode, so both stay shared surfaces; /email-review/:linkToken renders its own GoalFrame, not AppShell. Fix per packet docs/plans/REFER-shell-surface-routes.md: export isReferrerSurfacePath(path) from client/src/lib/referrerSignIn.ts matching /queue, /referrer, /referrer-*, /referrer/*, /verify, /post-opportunity, /drives/new and /verified-history; replace the local regex in AppShell.tsx and the inline regex in GoalAppShell.tsx with it; red-first tests in a new client/src/lib/referrerSignIn.test.ts and in client/src/components/appShell.test.tsx (add /drives/new and /verified-history to the signed-out Sign in href, hidden allowance pill and D-467 referrer-route lists, keeping the seeker /requests assertions). No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login method, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-shell-surface-routes.md."
+    },
+    {
       "id": "ENTRY-wall-link",
       "title": "The public referrals link page /referrer/wall-link is live but has no in-app entry: the verified-referrer account menu, referrer home and wall offer no public-link action, so a referrer can only reach it by typing the URL (D-481, D-568)",
       "row": "ROADMAP",
