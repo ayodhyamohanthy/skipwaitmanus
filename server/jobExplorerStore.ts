@@ -5,7 +5,7 @@ import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/sch
 import {
   JOBS_RESULTS_EMPLOYMENT_TYPES, JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsPostedSalarySchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, leadingPlaceCandidate, placeFirstRemoteQuery, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
+  jobsResultsSalaryPeriodSchema, isBareRemotePhrase, isBareWorkModePhrase, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitLeadingRemoteQuery, splitWorkModePhrase, stripJobSearchWord,
   type JobsResultsEmploymentType, type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, JOB_TITLE_VOCABULARY, jobTitleTermPattern, queryHasJobTitleWords, queryHasTechnicalSkill, stripRoleAtConnector, technicalSkillLikeSpellings, tokenizeJobTitleWords } from "../shared/jobTitleTerms";
@@ -778,6 +778,26 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
               splitValues = { splitQuery: candidate.query, splitWorkMode: "remote", splitLocation: candidate.place };
             }
           }
+        }
+      }
+      // D-857: "bengaluru hybrid jobs", "bengaluru onsite jobs", "new york hybrid openings" — a place-first
+      // hybrid/onsite phrase leaves the place as the title words (D-811); when those words end in a known
+      // place, they are the Location filter and the answer is that work mode's jobs there with no title
+      // words, exactly as choosing both filters does. A non-place word ("gaming hybrid jobs") keeps today's
+      // title search, and a chosen work mode or place (the connection default locDefault=1 does not count,
+      // D-514) keeps it too.
+      if ((splitValues.splitWorkMode === "hybrid" || splitValues.splitWorkMode === "onsite") && splitValues.splitQuery && !splitValues.splitLocation
+        && parsed.exact !== "1" && parsed.workMode === undefined && parsed.q
+        && ((parsed.location === undefined && parsed.loc === undefined) || parsed.locDefault === "1")) {
+        const candidate = placeFirstWorkModeQuery(parsed.q);
+        let known = false;
+        if (candidate) {
+          try { known = await isKnownPlaceName(candidate.place); } catch { known = false; }
+        }
+        if (candidate && known) {
+          const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = parsed;
+          query = jobsResultsQuerySchema.parse({ ...rest, q: "", location: candidate.place, workMode: candidate.mode });
+          splitValues = { splitWorkMode: candidate.mode, splitLocation: candidate.place };
         }
       }
       // D-770/D-514 (BUG-2671): a trailing place in the words splits when no place was chosen; the

@@ -689,6 +689,23 @@ describe("UniversalSearchResults", () => {
     renderResults(<UniversalSearchResults state={ready({ query: "hybrid jobs in india", splitWorkMode: "hybrid", rankedLocation: "india", jobs: many })} onOpenJobLink={vi.fn()} />);
     expect(screen.getByRole("link", { name: "See all jobs for “hybrid jobs in india”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid&location=india");
   });
+
+  it("D-857: a place-first hybrid answer lists the place's hybrid jobs and links See all jobs to both filters", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locations: ["Bengaluru"], locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "bengaluru hybrid jobs", splitWorkMode: "hybrid", splitLocation: "bengaluru", rankedLocation: "bengaluru", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in bengaluru" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByRole("link", { name: "See all jobs for “bengaluru hybrid jobs”" }).getAttribute("href")).toBe("/jobs?workMode=hybrid&location=bengaluru");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-857: maps a place-first hybrid answer to splitWorkMode, splitLocation and a matched place", async () => {
+    stub(200, answer({ query: "bengaluru hybrid jobs", splitWorkMode: "hybrid", splitLocation: "bengaluru", locationResult: { location: "bengaluru", state: "matched" } }));
+    const { result } = renderHook(() => useUniversalSearch("bengaluru hybrid jobs", true, "", undefined, false), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.splitWorkMode).toBe("hybrid");
+    expect(result.current.splitLocation).toBe("bengaluru");
+    expect(result.current.rankedQuery).toBeUndefined();
+  });
 });
 
 describe("D-441 location first", () => {

@@ -324,6 +324,26 @@ export function placeFirstRemoteQuery(query: string): { place: string; query: st
 }
 
 /**
+ * D-857: a place-first hybrid or onsite phrase — the place words before the phrase, when the phrase
+ * leaves no role words ("bengaluru hybrid jobs", "new york onsite roles", "bengaluru hybrid openings",
+ * "bengaluru in office jobs"). Null when the phrase carries role words ("bengaluru hybrid engineer",
+ * which already answers as that work mode with the role words), when "hybrid"/"onsite" stand alone, when
+ * a job-search or "in" word is part of the place, or when no hybrid/onsite phrase ends the words. The
+ * caller confirms the place with the gazetteer.
+ */
+export function placeFirstWorkModeQuery(query: string): { place: string; mode: "hybrid" | "onsite" } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  for (let at = 1; at <= 4 && at < tokens.length; at += 1) {
+    const mode = isBareWorkModePhrase(tokens.slice(at).join(" "));
+    if (mode !== "hybrid" && mode !== "onsite") continue;
+    const place = tokens.slice(0, at).join(" ");
+    if (!place || place.split(" ").some(word => word.toLowerCase() === "in" || JOB_SEARCH_QUERY_WORDS.has(word.toLowerCase()))) return null;
+    return { place, mode };
+  }
+  return null;
+}
+
+/**
  * D-783: the query with its job-search word(s) removed. Drops a leading "jobs at"/"careers at"/"jobs for"
  * pair and every whole word from JOB_SEARCH_QUERY_WORDS, and returns the kept words beside the removed ones.
  * Returns null when no word was removed or no word remains ("jobs" and "careers" alone stay as today).

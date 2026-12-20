@@ -1100,6 +1100,54 @@ describe("SEARCH-work-mode-phrases (D-811): hybrid and onsite phrases answer the
     const remoteResult = await runUniversalSearch("remote jobs", searchDeps({ searchJobs: async (_q, _l, _loc, _own, workMode) => workMode === "remote" ? catalog.filter(row => row.workMode === "remote") : catalog }), undefined, undefined, true);
     expect(remoteResult).toHaveProperty("locationResult", { location: "remote", state: "matched" });
   });
+
+  it.each([
+    ["bengaluru hybrid jobs", "hybrid", [701, 703]],
+    ["bengaluru hybrid roles", "hybrid", [701, 703]],
+    ["bengaluru hybrid openings", "hybrid", [701, 703]],
+    ["bengaluru onsite jobs", "onsite", [704]],
+  ] as const)("%j answers the %s work mode in Bengaluru with a matched locationResult", async (query, mode, ids) => {
+    const reads = vi.fn(async (_q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: Mode) =>
+      workMode === "hybrid" || workMode === "onsite" ? catalog.filter(row => row.workMode === workMode) : catalog);
+    const result = await runUniversalSearch(query, searchDeps({ searchJobs: reads }), undefined, "India", true, false, true);
+    expect(result.kind).toBe("job-title");
+    expect(reads).toHaveBeenCalledWith("", SEARCH_JOB_LIMIT * 5, "bengaluru", [], mode);
+    expect(result.jobs.map(hit => hit.id)).toEqual(ids);
+    expect(result.splitWorkMode).toBe(mode);
+    expect(result.splitLocation).toBe("bengaluru");
+    expect(result).not.toHaveProperty("splitQuery");
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "matched" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("keeps a trailing place in the phrase's role words as the Location filter (hybrid engineer in bengaluru)", async () => {
+    const reads = vi.fn(async (q: string, _limit: number, location?: string, _own?: readonly number[], workMode?: Mode) =>
+      workMode === "hybrid" && location === "bengaluru" && q === "engineer" ? catalog.filter(row => row.workMode === "hybrid" && row.locations.includes("Bengaluru")) : catalog);
+    const result = await runUniversalSearch("hybrid engineer in bengaluru", searchDeps({ searchJobs: reads }), undefined, "India", true, false, true);
+    expect(reads).toHaveBeenCalledWith("engineer", SEARCH_JOB_LIMIT * 5, "bengaluru", [], "hybrid");
+    expect(result.jobs.map(hit => hit.id)).toEqual([701]);
+    expect(result.splitWorkMode).toBe("hybrid");
+    expect(result.splitLocation).toBe("bengaluru");
+    expect(result.splitQuery).toBe("engineer");
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "matched", query: "engineer" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("keeps a non-place word, a bare phrase and an explicit mode or place as they were", async () => {
+    const reads = vi.fn(async (_q: string, _limit: number, _location?: string, _own?: readonly number[], workMode?: Mode) =>
+      workMode === "hybrid" ? catalog.filter(row => row.workMode === "hybrid") : catalog);
+    const gaming = await runUniversalSearch("gaming hybrid jobs", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(reads).toHaveBeenCalledWith("gaming", SEARCH_JOB_LIMIT * 5, undefined, [], "hybrid");
+    expect(gaming).not.toHaveProperty("locationResult");
+    expect(gaming.splitQuery).toBe("gaming");
+    // "hybrid jobs in bengaluru" keeps today's D-798 reading.
+    const trailing = await runUniversalSearch("hybrid jobs in bengaluru", searchDeps({ searchJobs: reads }), undefined, undefined, true);
+    expect(trailing.splitWorkMode).toBe("hybrid");
+    expect(trailing).toHaveProperty("locationResult", { location: "bengaluru", state: "matched" });
+    const chosen = await runUniversalSearch("bengaluru hybrid jobs", searchDeps({ searchJobs: reads }), undefined, "Bengaluru", true);
+    expect(chosen.splitWorkMode).toBeUndefined();
+    expect(chosen.splitLocation).toBeUndefined();
+  });
 });
 
 describe("SEARCH-company-title-query (D-786): a company word and a role word find that company's jobs", () => {

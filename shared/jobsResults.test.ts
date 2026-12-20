@@ -31,6 +31,7 @@ import {
   isRemoteJobsQuery,
   leadingPlaceCandidate,
   placeFirstRemoteQuery,
+  placeFirstWorkModeQuery,
   placeOnlyJobQuery,
   splitLeadingRemote,
   splitLeadingRemoteQuery,
@@ -952,5 +953,39 @@ describe("SEARCH-remote-place-order (D-833): place-first remote phrase candidate
     "remote",
   ])("leaves %j unchanged", query => {
     expect(placeFirstRemoteQuery(query)).toBeNull();
+  });
+});
+
+describe("SEARCH-work-mode-place-query (D-857): place-first hybrid and onsite phrase candidate", () => {
+  it.each([
+    ["bengaluru hybrid jobs", "bengaluru", "hybrid"],
+    ["Bengaluru hybrid roles", "Bengaluru", "hybrid"],
+    ["bengaluru hybrid openings", "bengaluru", "hybrid"],
+    ["new york onsite roles", "new york", "onsite"],
+    ["bengaluru on-site jobs", "bengaluru", "onsite"],
+    ["bengaluru in office jobs", "bengaluru", "onsite"],
+    ["  bengaluru   hybrid   jobs  ", "bengaluru", "hybrid"],
+  ] as const)("reads %j as place %j in work mode %j", (query, place, mode) => {
+    expect(placeFirstWorkModeQuery(query)).toEqual({ place, mode });
+  });
+
+  it.each([
+    "hybrid jobs",
+    "onsite jobs",
+    "hybrid",
+    "onsite",
+    "hybrid engineer",
+    "bengaluru hybrid engineer",
+    "bengaluru onsite engineer",
+    "hybrid jobs in bengaluru",
+    "hybrid jobs bengaluru",
+    "bengaluru hybrid",
+    "in bengaluru hybrid jobs",
+    "bengaluru remote jobs",
+    "remote jobs in bengaluru",
+    "jobs in bengaluru",
+    "bengaluru jobs",
+  ])("leaves %j unchanged", query => {
+    expect(placeFirstWorkModeQuery(query)).toBeNull();
   });
 });

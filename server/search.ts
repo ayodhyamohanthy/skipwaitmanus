@@ -17,7 +17,7 @@ import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
 import { foldLocation } from "../shared/jobLocation";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, isTechnicalSkillTerm, jobTitleTermPattern, normalizeTitleText, queryHasJobTitleWords, queryHasTechnicalSkill, rankJobTitleWithSynonyms, stripRoleAtConnector, stripTechnicalSkillTerms, technicalSkillSqlReplacements, tokenizeJobTitleWords, type JobTitleTermGroup } from "../shared/jobTitleTerms";
 import { buildTitleFulltext } from "./jobTitleFulltext";
-import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
+import { isBareRemotePhrase, isBareWorkModePhrase, isRemoteJobsQuery, leadingPlaceCandidate, placeFirstRemoteQuery, placeFirstWorkModeQuery, placeOnlyJobQuery, splitEmploymentTypeQuery, splitLeadingRemote, splitWorkModePhrase, stripJobSearchWord, type JobsResultsEmploymentType } from "../shared/jobsResults";
 import { isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, SEARCH_MAX_OFFSET, searchJobLinkSchema, searchNextOffset, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
@@ -862,7 +862,11 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // D-811: "hybrid jobs", "hybrid engineer", "onsite jobs", "on-site engineer", "work from office",
   // "in office jobs" — the phrase sets the Hybrid or On-site work mode; the remaining words are the
   // title search, and "in <place>" or a trailing place after a bare phrase is the D-798 place form.
+  // D-857: a place before the phrase ("bengaluru hybrid jobs") is the Location filter, and so is a place
+  // trailing the phrase's role words ("hybrid engineer in bengaluru"); both answer the work mode in that
+  // place, as choosing the two filters does.
   let workModePhrase: { mode: "hybrid" | "onsite"; query: string; location?: string } | undefined;
+  let workModeSplitLocation: string | undefined;
   if (remoteJobsLocation === undefined && whole.length === 0 && (!location || locationDefault)) {
     const phrase = splitWorkModePhrase(query);
     if (phrase) {
@@ -880,16 +884,42 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
             if (!inPlace || foldLocation(candidate.location) === foldLocation(inPlace[1]!)) place = inPlace ? inPlace[1]! : candidate.location;
           }
         } catch { place = undefined; }
+        // D-857: a place before the phrase, when the phrase leaves only that place as its words.
+        if (!place) {
+          const candidate = placeFirstWorkModeQuery(query);
+          let known = false;
+          if (candidate) {
+            try { known = await isKnownPlaceName(candidate.place); } catch { known = false; }
+          }
+          if (candidate && known) place = candidate.place;
+        }
         if (place) {
           workModePhrase = { mode: phrase.mode, query: "", location: place };
           searchText = "";
           effectiveLocation = place;
           inline = null;
+          workModeSplitLocation = place;
         } else {
-          workModePhrase = { mode: phrase.mode, query: phrase.query };
-          searchText = phrase.query;
-          effectiveLocation = undefined;
-          inline = null;
+          // D-857: a place trailing the phrase's role words ("hybrid engineer in bengaluru").
+          let kept: { query: string; location: string } | null = null;
+          try { kept = await splitTrailingLocation(phrase.query); } catch { kept = null; }
+          const role = kept?.query.trim() ?? "";
+          let known = false;
+          if (kept) {
+            try { known = await isKnownPlaceName(kept.location); } catch { known = false; }
+          }
+          if (kept && known && role.length > 0) {
+            workModePhrase = { mode: phrase.mode, query: role, location: kept.location };
+            searchText = role;
+            effectiveLocation = kept.location;
+            inline = { query: role, location: kept.location };
+            workModeSplitLocation = kept.location;
+          } else {
+            workModePhrase = { mode: phrase.mode, query: phrase.query };
+            searchText = phrase.query;
+            effectiveLocation = undefined;
+            inline = null;
+          }
         }
       }
     }
@@ -1142,7 +1172,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     ...(locationResult ? { locationResult } : {}),
     ...(splitQuery ? { splitQuery } : workModePhrase?.query ? { splitQuery: workModePhrase.query } : {}),
     ...(splitWorkMode ? { splitWorkMode } : workModePhrase ? { splitWorkMode: workModePhrase.mode } : {}),
-    ...(splitLocation ? { splitLocation } : {}),
+    ...(splitLocation ?? workModeSplitLocation ? { splitLocation: splitLocation ?? workModeSplitLocation } : {}),
     ...(splitEmploymentType ? { splitEmploymentType } : {}),
     ...(splitPlaceOnly ? { splitPlaceOnly: true as const } : {}),
     ...typo,
