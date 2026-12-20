@@ -100,5 +100,7 @@ money, login, identity, privacy or legal-text change.
 
 ## Status
 
-- DEPLOY-catchup-duplicate-if: in progress — fixed on `agent/queue/deploy-catchup-duplicate-if` by CEO review
-  (D-900), 2026-12-20; red-first 8 failed / 102 passed after the fix; awaiting CI and landing.
+- DEPLOY-catchup-duplicate-if: landed — PR #4038 merged as `ced51bf48` (2026-12-20); red-first 8 failed / 102
+  passed after the fix; live on `ced51bf48`: Deploy API catch-up 50648452081 (job `catch-up` 33s), Deploy Web
+  catch-up 50648452071 and Release verify catch-up 50648457575/50648452103 all completed success with jobs
+  created (no workflow file issue).

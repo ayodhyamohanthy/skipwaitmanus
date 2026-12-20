@@ -109,4 +109,4 @@ or ranking-order change (restores D-030 on these three pages).
 
 ## Status
 
-- REFER-employee-header-signin: todo — registered by CEO review (D-909), 2026-12-20.
+- REFER-employee-header-signin: done — f95ba0132 — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-20 — branch agent/queue/refer-employee-header-signin. Built: `GoalStaticFrame` takes an optional `signInHref` (default `/sign-in`); `ReferDoor` passes `referrerSignInHref()`; `GoalGuidePage` passes `referrerSignInHref()` when `guide.callout` is set (the two employee guides) and keeps the default elsewhere. Red-first tests in `goalStaticFrame.test.tsx`, `referDoor.test.tsx` and `guideNextStep.test.tsx`; focused 3 files 19/19; `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` green; full local vitest 27,689 passed / 70 skipped with 6 unrelated flakes (3 macOS script tests + 3 parallel-load server tests) passing alone.
