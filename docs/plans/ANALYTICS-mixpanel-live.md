@@ -1,4 +1,4 @@
-# ANALYTICS-mixpanel-live: the Mixpanel sink is still dark live and its release row is already done (D-877)
+# ANALYTICS-mixpanel-live: the Mixpanel sink is still dark live and its release row is already done (D-962)
 
 | Field | Value |
 |---|---|
@@ -7,7 +7,7 @@
 | Status | owner — waits for the owner's repository variable (D-434 (3)) |
 | Depends on | none |
 | Tracked issue | #3462 (D-715) |
-| Checked | main `a4f1465b9`, live web `cb156940c`, live API `1bdd8b3e7`, D-877 |
+| Checked | main `a4f1465b9`, live web `cb156940c`, live API `1bdd8b3e7`, D-962 |
 
 ## Why
 
@@ -105,5 +105,5 @@ redeploy; the sink never loads. No data is stored on our side and there is no se
 
 ## Status
 
-- ANALYTICS-mixpanel-live: owner — registered by CEO review (D-877) for the remaining owner variable and live proof
+- ANALYTICS-mixpanel-live: owner — registered by CEO review (D-962) for the remaining owner variable and live proof
   after `ANALYTICS-mixpanel-release` was counted done while the sink stays dark, 2026-12-20.

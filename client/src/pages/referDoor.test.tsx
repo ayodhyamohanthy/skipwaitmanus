@@ -59,6 +59,13 @@ describe("/refer, the referrer's door", () => {
     }
   });
 
+  it("sends the header Sign in to the work-email referrer sign-in, not the seeker sign-in", () => {
+    render(<ReferDoor />);
+    const header = screen.getByRole("navigation", { name: "Site" });
+    const signIn = within(header).getByRole("link", { name: "Sign in" });
+    expect(signIn.getAttribute("href")).toBe(referrerSignInHref());
+  });
+
   it("Yes carries on to the existing work-email sign-in, through referrerSignInHref()", () => {
     render(<ReferDoor />);
     fireEvent.click(screen.getByRole("button", { name: "Yes" }));
