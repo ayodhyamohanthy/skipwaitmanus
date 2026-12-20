@@ -168,6 +168,16 @@ describe("GET /api/jobs/results", () => {
     expect(test.results).toHaveBeenCalledExactlyOnceWith({ q: "jobs at sofi", offset: 0 });
   });
 
+  it("SEARCH-role-company-place-alias (D-868): passes role + company queries through unchanged and keeps the strict response", async () => {
+    for (const q of ["sofi engineer", "engineer at sofi", "engineer in sofi"]) {
+      const test = resultsApp();
+      const response = await request(test.app).get(`/api/jobs/results?q=${encodeURIComponent(q)}`);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual(resultsBody);
+      expect(test.results).toHaveBeenCalledExactlyOnceWith({ q, offset: 0 });
+    }
+  });
+
   it("wires and reads the production store with the released source switch", async () => {
     const results = vi.fn(async () => resultsBody);
     const factory = vi.spyOn(storeModule, "createJobExplorerStore").mockReturnValue({ results });
