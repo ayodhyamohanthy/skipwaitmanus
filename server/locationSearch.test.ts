@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadGazetteer, type GazetteerIndex } from "./gazetteer";
-import { findLocationSuggestions, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { barePlaceQuery, findLocationSuggestions, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 
 let index: GazetteerIndex;
 beforeAll(async () => { index = await loadGazetteer(); }, 60_000);
@@ -413,6 +413,81 @@ describe("isKnownPlaceName (D-833)", () => {
   });
 });
 
+describe("SEARCH-place-space-qualifier (D-856): a space-separated qualifier in the typeahead and splitter", () => {
+  it.each([
+    ["london uk", "city:2643743", "London, England, United Kingdom"],
+    ["austin tx", "city:4671654", "Austin, Texas, United States"],
+    ["new york ny", "city:5128581", "New York City, New York, United States"],
+    ["san francisco ca", "city:5391959", "San Francisco, California, United States"],
+    ["toronto on", "city:6167865", "Toronto, Ontario, Canada"],
+    ["sydney nsw", "city:2147714", "Sydney, New South Wales, Australia"],
+    ["bengaluru india", "city:1277333", "Bengaluru, Karnataka, India"],
+  ] as const)("typeahead suggests the resolved place for %j", async (query, id, label) => {
+    expect((await findLocationSuggestions(query, index)).suggestions[0]).toEqual({ id, kind: "city", label });
+  });
+
+  it.each([
+    ["london, uk", "London, England, United Kingdom"],
+    ["austin, tx", "Austin, Texas, United States"],
+    ["new york, ny", "New York City, New York, United States"],
+    ["san francisco, ca", "San Francisco, California, United States"],
+    ["toronto, on", "Toronto, Ontario, Canada"],
+    ["sydney, nsw", "Sydney, New South Wales, Australia"],
+    ["bengaluru, india", "Bengaluru, Karnataka, India"],
+  ] as const)("comma-qualified %j keeps its resolved place", async (query, label) => {
+    expect((await findLocationSuggestions(query, index)).suggestions[0]?.label).toBe(label);
+  });
+
+  it.each([
+    ["engineer in london uk", "engineer", "london uk"],
+    ["engineer in austin tx", "engineer", "austin tx"],
+    ["engineer in new york ny", "engineer", "new york ny"],
+    ["engineer in san francisco ca", "engineer", "san francisco ca"],
+    ["engineer in toronto on", "engineer", "toronto on"],
+    ["engineer in sydney nsw", "engineer", "sydney nsw"],
+    ["engineer in bengaluru india", "engineer", "bengaluru india"],
+    ["engineer in london", "engineer", "london"],
+    ["engineer in bengaluru", "engineer", "bengaluru"],
+  ] as const)("splits %j into query %j and the typed location %j", async (phrase, query, location) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual({ query, location });
+  });
+
+  it.each([
+    "engineer in london zz",
+    "engineer in part time",
+    "engineer in social media",
+    "engineer in new grad",
+    "social media",
+    "data center",
+    "new grad",
+  ])("keeps %j unchanged", async phrase => {
+    expect(await splitTrailingLocation(phrase, index)).toBeNull();
+  });
+});
+
+describe("SEARCH-bare-place-query (D-862): a bare multi-word place is the place, not a title word", () => {
+  it.each([
+    ["san francisco", "san francisco"],
+    ["San Francisco", "san francisco"],
+    ["new york", "new york"],
+    ["los angeles", "los angeles"],
+    ["hong kong", "hong kong"],
+    ["new delhi", "new delhi"],
+    ["navi mumbai", "navi mumbai"],
+    ["bay area", "bay area"],
+  ] as const)("reads %j as the place %j", async (phrase, place) => {
+    expect(await barePlaceQuery(phrase, index)).toBe(place);
+  });
+
+  it.each([
+    "engineer", "social media", "data center", "jobs", "remote", "remote jobs",
+    "jobs in san francisco", "engineer in san francisco", "engineer in bay area", "new grad",
+    "part time", "full time", "bengaluru", "london", "bay", "area", "zzzzzz", "",
+  ])("leaves %j to the existing split", async phrase => {
+    expect(await barePlaceQuery(phrase, index)).toBeNull();
+  });
+});
+
 describe("isPlaceAliasOnly (D-868)", () => {
   it.each(["sofi", "snyk", "vanta", "google", "act"])("treats %j as an alias of another place", async phrase => {
     expect(await isPlaceAliasOnly(phrase, index)).toBe(true);
@@ -420,5 +495,29 @@ describe("isPlaceAliasOnly (D-868)", () => {
 
   it.each(["phoenix", "zeta", "bengaluru", "india", "not-a-place"])("keeps %j as a place's own name or unknown", async phrase => {
     expect(await isPlaceAliasOnly(phrase, index)).toBe(false);
+  });
+});
+
+describe("SEARCH-short-country-jobs-query (D-888): a leading two-letter country alias before a job-search word", () => {
+  it.each([
+    ["jobs uk", "jobs", "uk"],
+    ["roles uk", "roles", "uk"],
+    ["openings us", "openings", "us"],
+    ["remote jobs uk", "remote jobs", "uk"],
+  ] as const)("splitTrailingLocation(%j) confirms the place %j with the rest %j", async (phrase, query, location) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual({ query, location });
+  });
+
+  it.each(["engineer uk", "engineer us", "qa engineer", "ai engineer", "hr manager", "bi analyst", "pr manager", "pm analyst", "sde engineer", "remote in"])("splitTrailingLocation(%j) stays unsplit", async phrase => {
+    expect(await splitTrailingLocation(phrase, index)).toBeNull();
+  });
+
+  it.each(["qa engineer", "ai engineer", "hr manager", "bi analyst", "pr manager", "pm analyst", "sde engineer"])("splitLeadingLocation(%j) keeps the abbreviation as a title word (D-876)", async phrase => {
+    expect(await splitLeadingLocation(phrase, index)).toBeNull();
+  });
+
+  it("keeps uk engineer and jobs in uk as today's place splits", async () => {
+    expect(await splitLeadingLocation("uk engineer", index)).toEqual({ query: "engineer", location: "uk" });
+    expect(await splitTrailingLocation("jobs in uk", index)).toEqual({ query: "jobs", location: "uk" });
   });
 });
