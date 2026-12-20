@@ -31,6 +31,7 @@ import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchC
 import { VOUCH_QUESTION, vouchLabel, type VouchBasis } from "@shared/referralVouch";
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
+import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
 import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
 import { AtsSubmitCard } from "@/components/referrer-review/AtsSubmitCard";
@@ -242,6 +243,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {deciding ? (
               <PostRulesReview rules={request.rules ?? null} answers={request.ruleAnswers ?? null} rulesStillMatch={request.rulesStillMatch !== false} />
             ) : null}
+            {/* REFER-conversation-evidence (D-899, D-572): the shared evidence section, as the queue detail shows it. */}
+            {deciding ? <VouchEvidence requestId={request.id} /> : null}
             {deciding ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <GoalButton variant="primary" size="sm" disabledReason={offline} onClick={() => open("accept")}>Accept &amp; connect</GoalButton>

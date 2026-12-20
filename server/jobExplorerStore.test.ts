@@ -3262,3 +3262,104 @@ describe("SEARCH-place-alias-group-split (D-897): a shared place alias group rea
     expect(result.splitQuery).toBe("engineer");
   });
 });
+
+describe("SEARCH-career-stage-level-query (D-892): career-stage phrases map to the level filter", () => {
+  it("D-892: q=fresher engineer searches engineer at level 2 with splitQuery and splitLevel", async () => {
+    const test = fixture({ total: 301, filtered: ["levels"] });
+    const result = await test.store.results(query({ q: "fresher engineer" }));
+    expect(result.total).toBe(301);
+    expect(result.splitLevel).toBe(2);
+    expect(result.splitQuery).toBe("engineer");
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const page = statements[statements.length - 1]!;
+    expect(page.sql).toContain("j.level = ?");
+    expect(page.params).toContain(2);
+    expect(page.params.some(param => String(param).toLowerCase().includes("fresher"))).toBe(false);
+    expect(page.params.some(param => String(param).toLowerCase().includes("engineer"))).toBe(true);
+  });
+
+  it.each([
+    ["entry level engineer", 2, "engineer"],
+    ["entry-level engineer", 2, "engineer"],
+    ["entrylevel engineer", 2, "engineer"],
+    ["junior engineer", 2, "engineer"],
+    ["software engineer fresher", 2, "software engineer"],
+    ["mid level engineer", 4, "engineer"],
+    ["mid-level engineer", 4, "engineer"],
+    ["midlevel engineer", 4, "engineer"],
+  ] as const)("D-892: q=%j maps to level %i with query %j and no place split", async (q, level, kept) => {
+    const test = fixture({ total: 50, filtered: ["levels"] });
+    const result = await test.store.results(query({ q }));
+    expect(result.splitLevel).toBe(level);
+    expect(result.splitQuery).toBe(kept);
+    expect(result.splitLocation).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const page = statements[statements.length - 1]!;
+    expect(page.sql).toContain("j.level = ?");
+    expect(page.params).toContain(level);
+    expect(page.params.some(param => String(param).toLowerCase().split(/\W+/).includes("mid"))).toBe(false);
+  });
+
+  it.each([
+    ["fresher", 2],
+    ["freshers", 2],
+    ["entry level", 2],
+    ["junior", 2],
+    ["mid level", 4],
+    ["fresher jobs", 2],
+    ["entry level jobs", 2],
+    ["mid level roles", 4],
+  ] as const)("D-892: q=%j searches level %i with no title words", async (q, level) => {
+    const test = fixture({ total: 1200, filtered: ["levels"] });
+    if (q.split(" ").some(word => ["jobs", "roles", "openings", "careers"].includes(word))) test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.splitLevel).toBe(level);
+    expect(result.splitQuery).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const page = statements[statements.length - 1]!;
+    expect(page.sql).toContain("j.level = ?");
+    expect(page.params).toContain(level);
+  });
+
+  it("D-892: fresher engineer in india keeps the India place and sets level 2", async () => {
+    const test = fixture({ total: 20, filtered: ["levels"], vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "fresher engineer in india" }));
+    expect(result.splitLevel).toBe(2);
+    expect(result.splitQuery).toBe("engineer");
+    expect(result.splitLocation).toBe("india");
+    expect(result.total).toBe(20);
+  });
+
+  it("D-892: an explicit level wins and the typed words stay the title search", async () => {
+    const test = fixture({ total: 10, filtered: ["levels"] });
+    const result = await test.store.results(query({ q: "fresher engineer", level: 5 }));
+    expect(result.splitLevel).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const page = statements[statements.length - 1]!;
+    expect(page.params).toContain(5);
+    expect(page.params.some(param => String(param).toLowerCase().includes("fresher"))).toBe(true);
+  });
+
+  it("D-892: exact=1 keeps the typed career-stage words and sets no level", async () => {
+    const test = fixture({ total: 0, rows: [] });
+    const result = await test.store.results(query({ q: "fresher engineer", exact: "1" }));
+    expect(result.splitLevel).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const page = statements[statements.length - 1]!;
+    expect(page.sql).not.toContain("j.level = ?");
+    expect(page.params.some(param => String(param).toLowerCase().includes("fresher"))).toBe(true);
+  });
+
+  it.each(["entry clerk", "data entry", "new grad engineer", "graduate engineer", "senior engineer", "intern", "mid engineer"])("D-892: %j stays a title search with no level", async q => {
+    const test = fixture({ total: 10 });
+    const result = await test.store.results(query({ q }));
+    expect(result.splitLevel).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement as SQL));
+    const page = statements[statements.length - 1]!;
+    expect(page.sql).not.toContain("j.level = ?");
+  });
+});
