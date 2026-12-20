@@ -20,10 +20,14 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
   const { user } = useUser();
   const requestId = Number(params?.requestId);
   const validId = Number.isInteger(requestId) && requestId > 0;
-  const returnPath = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("from") === "inbox" ? "/inbox" : "/requests";
   const fetchToken = usePersistFn(getToken);
 
   const [role, setRole] = useState<ThreadRole | null>(null);
+  // D-853: a referrer returns to the queue when a link (review emails, Find candidates) carries no from=inbox;
+  // an Inbox-opened conversation returns to the Inbox for both roles, and a seeker keeps My referrals.
+  const returnPath = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("from") === "inbox"
+    ? "/inbox"
+    : role === "referrer-pending" || role === "referrer-claimed" ? "/queue" : "/requests";
   const [request, setRequest] = useState<ThreadRequest | null>(null);
   const [messages, setMessages] = useState<ThreadMessage[]>([]);
   const [referenceId, setReferenceId] = useState<string | null>(null);
