@@ -101,4 +101,5 @@ and never reads another user's updates.
 
 ## Status
 
-- AGENT-ACT-notifications: todo — registered by CEO review D-878 (agent readiness focus, D-443); no implementation yet.
+- AGENT-ACT-notifications: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · b1c8 — 2026-12-21 — branch agent/queue/agent-act-notifications.
+- 19 Dec 2026: registered by CEO review D-878 (agent readiness focus, D-443); no implementation yet.
