@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import type { PublicCompany } from "@shared/companies";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
+import { classifySource, type JourneySource } from "@shared/journeyDimensions";
 
 export const JOB_LINK_PREFILL_ENABLED = true;
 
@@ -104,6 +105,16 @@ export const FAILURE_COALESCE_MS = 3_000;
 
 export function resetJobLinkPreviewForTests(): void { cache.clear(); inFlight.clear(); failures.clear(); }
 
+/**
+ * D-937: the closed acquisition source label the browser can compute from `document.referrer`.
+ * Only the label is sent; the raw referrer never leaves the page. A test/SSR environment with no
+ * document sends `unknown`, which the server counts as a closed label rather than guessing.
+ */
+export function previewSourceLabel(): JourneySource {
+  if (typeof document === "undefined" || typeof window === "undefined") return "unknown";
+  return classifySource(document.referrer, window.location.host);
+}
+
 async function requestPreview(normalizedUrl: string): Promise<JobLinkPreview | null> {
   const cached = cache.get(normalizedUrl);
   if (cached !== undefined) return cached;
@@ -127,7 +138,7 @@ async function requestPreview(normalizedUrl: string): Promise<JobLinkPreview | n
       const response = await fetch("/api/job-link/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: normalizedUrl }),
+        body: JSON.stringify({ url: normalizedUrl, source: previewSourceLabel(), step: "ask_link_valid" }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (!response.ok) return fail();

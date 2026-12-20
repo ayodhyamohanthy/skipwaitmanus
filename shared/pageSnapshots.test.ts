@@ -12,7 +12,7 @@ import {
   snapshotKey,
   snapshotUsable,
 } from "./pageSnapshots";
-import { servePageSnapshot, warmPageSnapshots, type SnapshotStore } from "../src/pageSnapshots";
+import { servePageSnapshot, storePageSnapshot, warmPageSnapshots, type SnapshotStore } from "../src/pageSnapshots";
 
 const NOW = Date.parse("2026-12-20T06:00:00.000Z");
 const store = (rows: Record<string, { body: ArrayBuffer; storedAt: number; contentType: string | null }>) => {
@@ -114,5 +114,35 @@ describe("warming the copies", () => {
   it("does nothing at all when the feature is off", async () => {
     const results = await warmPageSnapshots({ store: store({}), countries: [], buildId: "b1", origin: "https://skipwait.me", now: () => NOW, fetchPage: async () => new Response("x") });
     expect(results).toEqual([]);
+  });
+});
+
+describe("storing the page the first visitor just received", () => {
+  const page = () => new Response(JSON.stringify({ jobs: [1, 2] }), { status: 200, headers: { "content-type": "application/json" } });
+  const context = (s: SnapshotStore) => ({ store: s, buildId: "build-1", now: () => NOW });
+
+  it("stores a 200 for the default page under this build and country, so the second visitor reads bytes", async () => {
+    const s = store({});
+    const request = new Request("https://skipwait.me/api/jobs/results?offset=0&location=India");
+    await expect(storePageSnapshot(request, page(), context(s))).resolves.toBe(true);
+    expect(s.writes.map(w => w.key)).toEqual([snapshotKey("build-1", "India")]);
+  });
+
+  it("stores nothing for a response that sets a cookie, a non-200, a filtered view or a signed-in request", async () => {
+    const s = store({});
+    const base = "https://skipwait.me/api/jobs/results?offset=0&location=India";
+    const withCookie = new Response("x", { status: 200, headers: { "set-cookie": "a=b" } });
+    await expect(storePageSnapshot(new Request(base), withCookie, context(s))).resolves.toBe(false);
+    await expect(storePageSnapshot(new Request(base), new Response("x", { status: 500 }), context(s))).resolves.toBe(false);
+    await expect(storePageSnapshot(new Request("https://skipwait.me/api/jobs/results?offset=50&location=India"), page(), context(s))).resolves.toBe(false);
+    await expect(storePageSnapshot(new Request(base, { headers: { authorization: "Bearer t" } }), page(), context(s))).resolves.toBe(false);
+    expect(s.writes).toEqual([]);
+  });
+
+  it("does nothing when the feature is off, and never throws into a visitor's request", async () => {
+    const request = new Request("https://skipwait.me/api/jobs/results?offset=0&location=India");
+    await expect(storePageSnapshot(request, page(), { store: null, buildId: "b", now: () => NOW })).resolves.toBe(false);
+    const broken = { read: async () => null, write: async () => { throw new Error("D1 down"); } } as SnapshotStore;
+    await expect(storePageSnapshot(request, page(), context(broken))).resolves.toBe(false);
   });
 });

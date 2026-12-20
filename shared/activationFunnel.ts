@@ -4,6 +4,19 @@
 // rather than invented (D-086, D-153); web analytics is the owner-provisioned step (D-054).
 import { z } from "zod";
 import { isDemandEligibleSeeker } from "./companyDemand";
+import { JOURNEY_DEVICES, JOURNEY_SOURCES, type JourneyDevice, type JourneySource } from "./journeyDimensions";
+
+/**
+ * D-054 addition (D-937): the closed step labels the server-side visit counter stores in
+ * `funnelDaily`. The client sends one of these with a valid job-link preview; the server
+ * validates it and never infers it from the request's Referer. `ask_link_valid` is a valid
+ * preview from the ask composer and never marks `ask_drafted` measured.
+ */
+export const FUNNEL_COUNTER_STEPS = ["landing_link_valid", "ask_link_valid"] as const;
+export type FunnelCounterStep = (typeof FUNNEL_COUNTER_STEPS)[number];
+export const funnelCounterStepSchema = z.enum(FUNNEL_COUNTER_STEPS);
+export const journeySourceSchema = z.enum(JOURNEY_SOURCES);
+export const journeyDeviceSchema = z.enum(JOURNEY_DEVICES);
 
 export const ACTIVATION_FUNNEL_STEPS = [
   "visit",
@@ -45,10 +58,20 @@ export const activationFunnelStepSchema = z.object({
 });
 export type ActivationFunnelStep = z.infer<typeof activationFunnelStepSchema>;
 
+/** D-937: valid job-link preview counts by closed source and device labels. Counts only. */
+export const activationFunnelVisitCountsSchema = z.object({
+  total: z.number().int().nonnegative(),
+  bySource: z.array(z.object({ source: journeySourceSchema, count: z.number().int().nonnegative() })),
+  byDevice: z.array(z.object({ device: journeyDeviceSchema, count: z.number().int().nonnegative() })),
+});
+export type ActivationFunnelVisitCounts = z.infer<typeof activationFunnelVisitCountsSchema>;
+
 export const activationFunnelSchema = z.object({
   windowDays: z.number().int().positive(),
   generatedAt: z.string(),
   steps: z.array(activationFunnelStepSchema),
+  /** D-937: additive visit counts; absent or null on an older API answer keeps visit not measured. */
+  visitCounts: activationFunnelVisitCountsSchema.nullable().optional(),
 });
 export type ActivationFunnel = z.infer<typeof activationFunnelSchema>;
 
@@ -77,6 +100,14 @@ export type ActivationFunnelAuthEventRow = {
   metadata: string | null;
   createdAt: Date | string;
 };
+/** One `funnelDaily` row: a UTC day, closed labels and a whole count. No identifier. */
+export type ActivationFunnelVisitRow = {
+  day: Date | string;
+  step: string;
+  source: string;
+  device: string;
+  count: number;
+};
 export type ActivationFunnelInput = {
   windowDays?: number;
   nowMs?: number;
@@ -86,10 +117,12 @@ export type ActivationFunnelInput = {
   requests: readonly ActivationFunnelRequestRow[];
   transitions: readonly ActivationFunnelTransitionRow[];
   authEvents: readonly ActivationFunnelAuthEventRow[];
+  /** D-937: `funnelDaily` rows in the window; absent or null keeps the visit step not measured. */
+  visitCounts?: readonly ActivationFunnelVisitRow[] | null;
 };
 
 const STEP_LABELS: Readonly<Record<ActivationFunnelStepKey, string>> = {
-  visit: "Visited the site",
+  visit: "Valid job-link previews",
   ask_drafted: "Drafted a request",
   sign_in: "Signed in",
   request_sent: "Request sent",
@@ -114,6 +147,13 @@ const ACCEPTED_STATUSES: ReadonlySet<string> = new Set(["approved", "intro_made"
 
 function timeOf(value: Date | string): number {
   return value instanceof Date ? value.getTime() : Date.parse(value);
+}
+
+/** A UTC day key (YYYY-MM-DD) for a DATE column value, or null when unreadable. */
+function dayKeyOf(value: Date | string): string | null {
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value.toISOString().slice(0, 10) : null;
+  const text = value.trim().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
 }
 
 function parseMetadata(raw: string | null): { reason?: string; emailKey?: string; maskedEmail?: string; plane?: string } | null {
@@ -191,8 +231,42 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
     if ((transition.action === "progress" || transition.action === "seeker_confirmed_referred") && transition.resultingStatus === "intro_made") referredIds.add(transition.referralRequestId);
   }
 
+  // D-937: valid job-link preview counts by closed source and device. Absent rows keep the visit
+  // step not measured (never zero); invalid labels and days outside the window are ignored.
+  const visitRows = input.visitCounts ?? null;
+  const visitMeasured = visitRows !== null;
+  const sinceDay = new Date(since).toISOString().slice(0, 10);
+  const todayDay = new Date(nowMs).toISOString().slice(0, 10);
+  const sourceTotals = new Map<JourneySource, number>();
+  const deviceTotals = new Map<JourneyDevice, number>();
+  let visitTotal = 0;
+  if (visitRows) {
+    const stepSet: ReadonlySet<string> = new Set(FUNNEL_COUNTER_STEPS);
+    const sourceSet: ReadonlySet<string> = new Set(JOURNEY_SOURCES);
+    const deviceSet: ReadonlySet<string> = new Set(JOURNEY_DEVICES);
+    for (const row of visitRows) {
+      if (!stepSet.has(row.step) || !sourceSet.has(row.source) || !deviceSet.has(row.device)) continue;
+      const day = dayKeyOf(row.day);
+      if (day === null || day < sinceDay || day > todayDay) continue;
+      const count = Number.isFinite(row.count) && row.count > 0 ? Math.floor(row.count) : 0;
+      if (count === 0) continue;
+      visitTotal += count;
+      const source = row.source as JourneySource;
+      const device = row.device as JourneyDevice;
+      sourceTotals.set(source, (sourceTotals.get(source) ?? 0) + count);
+      deviceTotals.set(device, (deviceTotals.get(device) ?? 0) + count);
+    }
+  }
+  const visitCounts: ActivationFunnelVisitCounts | null = visitMeasured
+    ? {
+        total: visitTotal,
+        bySource: JOURNEY_SOURCES.filter(source => sourceTotals.has(source)).map(source => ({ source, count: sourceTotals.get(source) ?? 0 })),
+        byDevice: JOURNEY_DEVICES.filter(device => deviceTotals.has(device)).map(device => ({ device, count: deviceTotals.get(device) ?? 0 })),
+      }
+    : null;
+
   const counts: Record<ActivationFunnelStepKey, number | null> = {
-    visit: null,
+    visit: visitMeasured ? visitTotal : null,
     sign_in: people.size,
     ask_drafted: null,
     request_sent: requests.length,
@@ -204,11 +278,11 @@ export function buildActivationFunnel(input: ActivationFunnelInput): ActivationF
   const steps: ActivationFunnelStep[] = [];
   let previous: number | null = null;
   for (const key of ACTIVATION_FUNNEL_STEPS) {
-    const measured = MEASURED_STEPS.has(key);
+    const measured = key === "visit" ? visitMeasured : MEASURED_STEPS.has(key);
     const count = measured ? counts[key] : null;
     const conversionPct = measured && count !== null && previous !== null && previous > 0 ? Math.round((count / previous) * 100) : null;
     steps.push({ key, label: STEP_LABELS[key], measured, count, conversionPct });
     if (measured && count !== null) previous = count;
   }
-  return { windowDays, generatedAt: new Date(nowMs).toISOString(), steps };
+  return { windowDays, generatedAt: new Date(nowMs).toISOString(), steps, visitCounts };
 }

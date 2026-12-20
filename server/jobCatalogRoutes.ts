@@ -130,7 +130,8 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       const preferLocation = typeof req.query.preferLocation === "string" ? req.query.preferLocation.trim().slice(0, 200) : "";
       const levelParam = typeof req.query.level === "string" ? Number(req.query.level) : NaN;
       const fn = typeof req.query.function === "string" ? req.query.function.trim().toLowerCase().slice(0, 60) : "";
-      const offset = typeof req.query.cursor === "string" && /^\d+$/.test(req.query.cursor) ? Number(req.query.cursor) : 0;
+      const cursor = typeof req.query.cursor === "string" && /^\d+$/.test(req.query.cursor) ? req.query.cursor : null;
+      const offset = cursor === null ? 0 : Number(cursor);
 
       const open = (await deps.store.listCatalogJobs(company.id)).filter((job) => !job.closedAt).sort(newestFirst);
       const queried = q ? open.filter((job) => job.title.toLowerCase().includes(q) || job.snippet.toLowerCase().includes(q)) : open;
@@ -173,6 +174,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
           snippet: job.snippet, publishedAt: job.publishedAt,
         })),
         nextCursor,
+        ...(cursor === null ? {} : { total: filtered.length }),
         facets,
         source: { companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl, status: source.status },
         syncedAt: source.lastFetchedAt ? source.lastFetchedAt.toISOString() : null,

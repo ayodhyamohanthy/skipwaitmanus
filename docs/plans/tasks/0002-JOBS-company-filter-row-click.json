@@ -1,0 +1,23 @@
+{
+  "row": "ROADMAP",
+  "packet": "docs/plans/JOBS-company-filter-row-click.md",
+  "syncedTo": "D-914",
+  "status": "todo",
+  "epic": "ROADMAP",
+  "tier": 2,
+  "dependsOn": [],
+  "id": "JOBS-company-filter-row-click",
+  "title": "Clicking a company row in the /jobs Company filter closes the dropdown without selecting it: the row is a label wrapping a checkbox and the dropdown's onBlur closes the panel before the label click toggles the checkbox, so only the small checkbox works (D-914)",
+  "lane": "jobs-company-filter-row-click",
+  "branch": "agent/queue/jobs-company-filter-row-click",
+  "owns": [
+    "client/src/pages/jobs/JobsResultsFilters.tsx",
+    "client/src/pages/jobs/JobsResultsPage.test.tsx",
+    "client/src/pages/jobs/JobsResultsFilters.test.tsx",
+    "design/goal-ui/captures/jobs-company-filter-row-click/**",
+    "docs/plans/tasks/0002-JOBS-company-filter-row-click.json",
+    "docs/plans/JOBS-company-filter-row-click.md",
+    "docs/plans/assignments.json"
+  ],
+  "note": "D-914 CEO review (seeker journey, search; D-432, D-503, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 1e43dadc8, API 0b1be7b9c, web 1210a3618): /jobs?q=engineer&location=India shows 545 jobs; open the Company filter (Company: Any company) and click/tap the Okta row text: the Company options panel closes and the URL stays /jobs?q=engineer&location=India with 545 jobs; clicking the small checkbox beside Okta works: /jobs?q=engineer&company=okta&location=India 47 jobs; on a phone (390, touch) tapping the Okta row closes the dropdown without selecting while tapping the checkbox selects. Code: client/src/pages/jobs/JobsResultsFilters.tsx:56-184 CompanyMultiSelect; :99-100 onBlur closes the panel when relatedTarget is outside; :153-171 each option row is a label wrapping a checkbox; clicking the label text blurs with relatedTarget null so setOpen(false) removes the panel before the label click toggles the checkbox. Tests click the checkbox directly (JobsResultsPage.test.tsx:229,231), so the row-click path is untested. Fix per packet docs/plans/JOBS-company-filter-row-click.md: make the company row click/tap select the company without the blur closing the panel first, keeping the checkbox, label, filter input, Escape/outside close and Clear companies; red-first tests for row click, checkbox click, outside click, Escape and Clear; 1280/390 captures in design/goal-ui/captures/jobs-company-filter-row-click/. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/JOBS-company-filter-row-click.md."
+}
