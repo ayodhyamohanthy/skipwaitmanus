@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { lostLines } from "./sharedFileDrift.mjs";
+import { lostLines, resolveBase } from "./sharedFileDrift.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const script = join(root, "scripts/sharedFileDrift.mjs");
@@ -55,6 +55,27 @@ describe("lostLines", () => {
 
   it("counts a repeated line, not just its presence", () => {
     expect(lostLines("x\nx\n", "x\n")).toEqual([{ line: "x", missing: 1 }]);
+  });
+});
+
+describe("resolveBase", () => {
+  it("uses origin/main without a pull-request merge ref", () => {
+    expect(resolveBase({})).toBe("origin/main");
+    expect(resolveBase({ GITHUB_REF: "refs/heads/main" })).toBe("origin/main");
+  });
+
+  it("uses the merge ref's first parent (HEAD^1) on a pull request", () => {
+    const sha = "a".repeat(40);
+    const fake = () => `${sha}\n`;
+    expect(resolveBase({ GITHUB_REF: "refs/pull/12/merge" }, fake)).toBe(sha);
+  });
+
+  it("falls back to origin/main when HEAD^1 cannot be read", () => {
+    const boom = () => {
+      throw new Error("no parent");
+    };
+    expect(resolveBase({ GITHUB_REF: "refs/pull/12/merge" }, boom)).toBe("origin/main");
+    expect(resolveBase({ GITHUB_REF: "refs/pull/12/merge" }, () => "")).toBe("origin/main");
   });
 });
 
