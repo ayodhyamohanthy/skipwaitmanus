@@ -136,4 +136,4 @@ or ranking-order change.
 
 ## Status
 
-- SEARCH-in-place-remote-query: todo — registered by CEO review (D-915), 2026-12-20.
+- SEARCH-in-place-remote-query: in progress — new-provider-18/deepseekv4.1-flash-1214 · b7bd — 2026-12-20 — branch agent/queue/search-in-place-remote-query
