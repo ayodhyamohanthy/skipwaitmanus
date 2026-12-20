@@ -23,6 +23,8 @@ vi.mock("@shared/reach", async original => ({ ...await original<typeof ReachModu
 vi.mock("@/lib/sentry", () => ({ captureClientError: vi.fn() }));
 vi.mock("wouter", () => ({ Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => <a href={href} {...props}>{children}</a>, useLocation: () => ["/", go] }));
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <div>Account</div> }));
+const referrerAccess = vi.hoisted(() => ({ status: "signed-out" as string }));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: referrerAccess.status }) }));
 vi.mock("sonner", () => ({ toast: vi.fn() }));
 // Preserve the existing page as the explicit JOBS_RESULTS_V2=false rollback contract.
 vi.mock("@shared/jobsResults", async importOriginal => ({
@@ -78,7 +80,7 @@ function stubJobs({ list = jobs, jobsStatus = 200, saved = [] as number[], toggl
 
 let queryClient: QueryClient;
 const render = (ui: React.ReactElement) => renderUi(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>);
-beforeEach(() => { queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }); localStorage.clear(); auth.isSignedIn = false; reach.enabled = false; getToken.mockReset().mockResolvedValue(null); window.history.replaceState(null, "", "/"); });
+beforeEach(() => { queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } }); localStorage.clear(); auth.isSignedIn = false; referrerAccess.status = "signed-out"; reach.enabled = false; getToken.mockReset().mockResolvedValue(null); window.history.replaceState(null, "", "/"); });
 afterEach(() => { cleanup(); queryClient.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
 
 describe("goal /wall", () => {
@@ -93,6 +95,19 @@ describe("goal /wall", () => {
     expect(screen.getByText("Verified employee at")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Share an opening you can refer for" }).getAttribute("href")).toBe("/post-opportunity");
     expect(container.textContent).not.toMatch(/@/);
+  });
+
+  it("offers Share a referral drive to a verified referrer beside the opening link", async () => {
+    stubWall();
+    referrerAccess.status = "verified";
+    render(<GoalWall />);
+    await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+    expect(screen.getByRole("link", { name: "Share a referral drive" }).getAttribute("href")).toBe("/drives/new");
+    cleanup();
+    referrerAccess.status = "unverified";
+    render(<GoalWall />);
+    await screen.findByRole("heading", { level: 3, name: "Product Designer" });
+    expect(screen.queryByRole("link", { name: "Share a referral drive" })).toBeNull();
   });
 
   it("hands the chosen opening to /start as the referral draft", async () => {
