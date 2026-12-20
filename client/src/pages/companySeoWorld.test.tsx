@@ -89,7 +89,7 @@ describe("worldwide company door consumer edges", () => {
     expect(screen.getByRole("heading", { name: "Data Analyst" })).toBeTruthy();
     expect(screen.getByText(/Filters cover only these loaded jobs/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Open Acme’s greenhouse careers source/ }).getAttribute("href")).toBe("https://acme.com/jobs");
-    expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe(referrerSignInHref("/companies/acme.com"));
+    expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe(referrerSignInHref());
     expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
   });
 

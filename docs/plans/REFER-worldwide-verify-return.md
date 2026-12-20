@@ -116,4 +116,4 @@ and the work-email-only sign-in rule (D-030) stay the only referrer sign-in link
 
 ## Status
 
-- REFER-worldwide-verify-return: todo — registered by CEO review (D-844), 2026-12-20.
+- REFER-worldwide-verify-return: done — Claude Code · ec9f — 2026-12-20 — branch `agent/queue/refer-worldwide-verify-return` — code `a36cf9b0b`; both company-door employee links call `referrerSignInHref()` (`returnTo=%2Freferrer-setup`); red-first 3 assertions failed, 8 affected Vitest files / 89 tests pass, `pnpm check`, design-token audit, migration lint, deploy-trigger check, scope-check and `pnpm build` pass; 1280/390 captures in `design/goal-ui/captures/refer-worldwide-verify-return/` (4 images, 0 overflow, 0 page errors, 0 unmocked routes); live readback is in the landed report (D-520 (4)).
