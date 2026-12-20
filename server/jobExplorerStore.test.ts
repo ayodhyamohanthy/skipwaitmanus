@@ -3033,10 +3033,13 @@ describe("SEARCH-in-place-remote-query (D-915): an in-place remote phrase reads 
 
   it("keeps an explicit work mode or place as typed", async () => {
     const hybrid = fixture({ total: 10, filtered: ["workModes"] });
+    // D-896: the "in <tail>" company check reads the listed companies once before the placed search.
+    hybrid.execute.mockResolvedValueOnce([[], []]);
     const kept = await hybrid.store.results(query({ q: "engineer in india remote work", workMode: "hybrid" }));
     expect(kept.splitWorkMode).toBeUndefined();
     expect(kept.splitLocation).toBeUndefined();
     const placed = fixture({ total: 10, vocabulary: [{ locations: '["India"]', workMode: "hybrid" }] });
+    placed.execute.mockResolvedValueOnce([[], []]);
     const located = await placed.store.results(query({ q: "engineer in india remote work", location: "India" }));
     expect(located.splitWorkMode).toBeUndefined();
     expect(located.splitLocation).toBeUndefined();
