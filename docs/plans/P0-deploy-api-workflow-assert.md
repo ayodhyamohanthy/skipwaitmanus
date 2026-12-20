@@ -97,4 +97,4 @@ harmless and stay out of this P0 fix; cleaning them is a follow-up if a row is r
 
 ## Status
 
-- P0-deploy-api-workflow-assert: todo — registered by D-932 (CEO review stand-in, board's red rows focus, 2026-12-21).
+- P0-deploy-api-workflow-assert: in progress — new-provider-18/deepseekv4.1-flash-1214 · 2e48 — 2026-12-21 — branch agent/queue/p0-deploy-api-workflow-assert
