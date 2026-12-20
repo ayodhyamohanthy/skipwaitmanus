@@ -2342,12 +2342,10 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: AGENT_ERROR.resumeScope });
       return noStore(res).status(403).json({ error: AGENT_ERROR.resumeScope });
     }
-    const rawName = req.header("x-resume-filename");
-    const encodedName = typeof rawName === "string" ? rawName : "";
+    const encodedName = String(req.header("x-resume-filename") ?? "");
     let fileName = "";
     try { fileName = decodeURIComponent(encodedName).trim(); } catch { fileName = ""; }
-    const rawContentType = req.header("content-type");
-    const mimeType = (typeof rawContentType === "string" ? rawContentType : "").split(";", 1)[0]?.trim().toLowerCase() || "";
+    const mimeType = String(req.header("content-type") ?? "").split(";", 1)[0]?.trim().toLowerCase() || "";
     const allowedMime = (AGENT_RESUME_MIME_TYPES as readonly string[]).includes(mimeType);
     if (!fileName || fileName.length > 200 || !allowedMime || !Buffer.isBuffer(req.body) || req.body.length === 0) {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: "invalid resume upload" });
