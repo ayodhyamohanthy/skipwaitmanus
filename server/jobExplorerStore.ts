@@ -19,7 +19,7 @@ import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
-import { isKnownPlaceName, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
+import { barePlaceQuery, isKnownPlaceName, isPlaceAliasOnly, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 import { foldLocation } from "../shared/jobLocation";
 
 export class JobExplorerUnavailableError extends Error {
@@ -539,6 +539,8 @@ async function correctedMixedCompanyName(snapshot: JobExplorerSnapshot, q: strin
 
 /** D-770/D-514 (BUG-2671): the place as the seeker typed it, falling back to the folded place. */
 function typedSplitPlace(rawQuery: string, folded: string): string {
+  // D-862: a bare whole-query place ("san francisco", "San Francisco") keeps the typed words.
+  if (foldLocation(rawQuery) === folded) return rawQuery.trim();
   const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
   for (let size = Math.min(5, tokens.length - 1); size >= 1; size -= 1) {
     const tail = tokens.slice(-size).join(" ");
@@ -550,6 +552,35 @@ function typedSplitPlace(rawQuery: string, folded: string): string {
     if (foldLocation(head) === folded) return head;
   }
   return folded;
+}
+
+/**
+ * D-868: whether a place split that names a listed company should read as the company instead. The "at"
+ * connector ("engineer at sofi") always prefers the company; a role word beside the company or the "in"
+ * form ("sofi engineer", "engineer in sofi") prefers it only when the split location is a gazetteer alias,
+ * not the place's own name, so "engineer in phoenix" stays the city.
+ */
+async function companyPlaceAliasWins(snapshot: JobExplorerSnapshot, rawQuery: string, split: { query: string; location: string }): Promise<boolean> {
+  if (!queryHasJobTitleWords(rawQuery)) return false;
+  const location = normalizeCompanyName(split.location);
+  if (!location) return false;
+  const atConnector = stripRoleAtConnector(rawQuery) !== rawQuery;
+  if (!atConnector && !(await isPlaceAliasOnly(split.location))) return false;
+  const listed = rows(z.strictObject({ name: z.string() }), await snapshot.execute(sql`
+    SELECT c.name AS name FROM companies c WHERE c.status = 'listed' AND LOWER(c.name) LIKE ${likeSearchPattern(location).slice(1)} LIMIT ${COMPANY_SEARCH_WORD_MATCH_LIMIT}`));
+  return listed.some(company => normalizeCompanyName(company.name) === location);
+}
+
+/** D-868: "engineer in sofi" -> "engineer sofi" when the place split names a listed company; other queries unchanged. */
+function companyPlaceQuery(rawQuery: string, split: { query: string; location: string }): string {
+  const tokens = rawQuery.trim().split(/\s+/).filter(Boolean);
+  const locationTokens = split.location.split(" ");
+  if (tokens.length <= locationTokens.length) return rawQuery;
+  const tail = tokens.slice(tokens.length - locationTokens.length);
+  if (foldLocation(tail.join(" ")) !== split.location) return rawQuery;
+  const before = tokens.slice(0, tokens.length - locationTokens.length);
+  if (before.length < 2 || before[before.length - 1]?.toLowerCase() !== "in") return rawQuery;
+  return [...before.slice(0, -1), ...tail].join(" ");
 }
 
 /** One results read in the caller's snapshot: aggregates (cached 60 s) and the fresh page. */
@@ -723,12 +754,25 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       // D-798: "remote in india", "remote jobs in india" — the gazetteer confirms the place after a
       // leading remote phrase; "remote in sales" keeps today's D-772 title search.
       if (split.splitLocation) {
-        let known = false;
+        let confirmed: string | null = null;
         try {
           const candidate = await splitTrailingLocation(parsed.q);
-          known = Boolean(candidate && foldLocation(candidate.location) === foldLocation(split.splitLocation));
-        } catch { known = false; }
-        if (!known) {
+          if (candidate) {
+            const leadingPlace = foldLocation(split.splitLocation);
+            const trailingPlace = foldLocation(candidate.location);
+            // D-837: "in the <place>" uses one connector in both splitters. The trailing splitter also keeps
+            // a gazetteer name that starts with "The" ("the netherlands", "the hague"), which the shared
+            // leading phrase strips: accept that spelling and carry it through the answer.
+            if (trailingPlace === leadingPlace) confirmed = split.splitLocation;
+            else if (trailingPlace === `the ${leadingPlace}`) confirmed = candidate.location;
+          }
+        } catch { confirmed = null; }
+        if (confirmed) {
+          if (confirmed !== split.splitLocation) {
+            query = jobsResultsQuerySchema.parse({ ...query, location: confirmed });
+            splitValues = { ...splitValues, splitLocation: confirmed };
+          }
+        } else {
           if (split.splitWorkMode === "remote") {
             const leading = splitLeadingRemote(parsed.q);
             if (leading) {
@@ -803,11 +847,19 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       // D-770/D-514 (BUG-2671): a trailing place in the words splits when no place was chosen; the
       // connection's country default (locDefault=1) is not a chosen place, so an inline place wins.
       // D-815: with no trailing place, a leading place plus role words splits the same way.
+      // D-862: a bare multi-word place ("san francisco", "new york", "bay area") is the Location filter
+      // with no title words, not a split that leaves "san" as the query.
       let placeCandidate: { query: string; location: string } | null = null;
+      let barePlace: string | null = null;
       if (query.q && !query.loc && (!query.location || query.locDefault === "1")) {
-        try { placeCandidate = await splitTrailingLocation(query.q); } catch { placeCandidate = null; }
-        if (!placeCandidate) {
-          try { placeCandidate = await splitLeadingLocation(query.q); } catch { placeCandidate = null; }
+        if (query.exact !== "1") {
+          try { barePlace = await barePlaceQuery(query.q); } catch { barePlace = null; }
+        }
+        if (!barePlace) {
+          try { placeCandidate = await splitTrailingLocation(query.q); } catch { placeCandidate = null; }
+          if (!placeCandidate) {
+            try { placeCandidate = await splitLeadingLocation(query.q); } catch { placeCandidate = null; }
+          }
         }
       }
       const now = (options.now ?? (() => new Date()))();
@@ -827,6 +879,13 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         };
         const wholeCompany = async (): Promise<boolean> => rows(z.strictObject({ id: z.number() }), await snapshot.execute(sql
           `SELECT c.id AS id FROM companies c WHERE c.status = 'listed' AND LOWER(TRIM(c.name)) = ${query.q.trim().toLowerCase().replace(/\s+/g, " ")} LIMIT 1`)).length > 0;
+        // D-868: "sofi engineer", "engineer at sofi", "engineer in sofi" — a company name that is also a
+        // place alias is the company, not a place, when a role word sits beside it. "engineer in phoenix"
+        // stays the city.
+        if (placeCandidate && query.q && query.exact !== "1" && await companyPlaceAliasWins(snapshot, query.q, placeCandidate)) {
+          query = jobsResultsQuerySchema.parse({ ...query, q: companyPlaceQuery(query.q, placeCandidate) });
+          placeCandidate = null;
+        }
         // D-843: "jobs at sofi", "careers at snyk" — a company name that is also a place alias is the
         // company, not a place, when the query is a company-search word plus "at" plus a listed company.
         let companySearchWordWins = false;
@@ -836,7 +895,11 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
             companySearchWordWins = (await resolveCompanySearchWordQuery(snapshot, query)).q !== query.q;
           }
         }
-        if (placeCandidate && !companySearchWordWins) {
+        if (barePlace) {
+          // D-862: the whole query is a place; a listed company whose own name is the whole query stays whole.
+          const place = typedSplitPlace(query.q, barePlace);
+          if (!(await wholeCompany())) applyPlaceOnly({ place, remote: false });
+        } else if (placeCandidate && !companySearchWordWins) {
           // A company whose own name is the whole query ("Acme London") stays whole, never split (D-770).
           const place = typedSplitPlace(query.q, placeCandidate.location);
           const only = placeOnlyJobQuery(query.q, place);
@@ -873,8 +936,30 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
               const only = leadingPlace ? placeOnlyJobQuery(query.q, leadingPlace) : null;
               if (only && !(only.remote && query.workMode !== undefined)) applyPlaceOnly(only);
               else {
-                query = jobsResultsQuerySchema.parse({ ...query, q: stripped.query });
-                splitValues = { ...splitValues, splitQuery: stripped.query };
+                // D-845: after the job-search word is stripped, re-read the kept words for a leading remote
+                // phrase or a trailing place (an explicit work mode or chosen place still wins, D-514).
+                const keptQuery = jobsResultsQuerySchema.parse({ ...query, q: kept });
+                const remoteKept = splitLeadingRemoteQuery(keptQuery);
+                let keptPlace: { query: string; location: string } | null = null;
+                if (remoteKept.splitWorkMode !== "remote" && query.workMode === undefined && !query.loc && (!query.location || query.locDefault === "1")) {
+                  try { keptPlace = await splitTrailingLocation(kept); } catch { keptPlace = null; }
+                }
+                if (remoteKept.splitWorkMode === "remote") {
+                  query = remoteKept.query;
+                  splitValues = {
+                    ...splitValues,
+                    ...(remoteKept.splitQuery === undefined ? {} : { splitQuery: remoteKept.splitQuery }),
+                    splitWorkMode: remoteKept.splitWorkMode,
+                    ...(remoteKept.splitLocation === undefined ? {} : { splitLocation: remoteKept.splitLocation }),
+                  };
+                } else if (keptPlace && listed.length > 0 && !namesListedCompany(listed, keptPlace.query)) {
+                  const place = typedSplitPlace(kept, keptPlace.location);
+                  query = jobsResultsQuerySchema.parse({ ...query, q: keptPlace.query, location: place });
+                  splitValues = { ...splitValues, splitQuery: keptPlace.query, splitLocation: place };
+                } else {
+                  query = jobsResultsQuerySchema.parse({ ...query, q: stripped.query });
+                  splitValues = { ...splitValues, splitQuery: stripped.query };
+                }
               }
             }
           }

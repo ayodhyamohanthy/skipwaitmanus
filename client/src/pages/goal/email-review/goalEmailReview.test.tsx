@@ -72,7 +72,8 @@ describe("Goal /email-review signed-out safety", () => {
     render(<EmailReviewAction />);
     const signIn = await screen.findByRole("link", { name: "Sign in with work email" });
     expect(signIn.getAttribute("href")).toBe(referrerSignInHref("/email-review/tok-1"));
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-838: the only signed-out request is the public referrer passkey availability probe.
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
 });
 
@@ -93,7 +94,8 @@ describe("Goal /email-review states", () => {
     expect(await screen.findByText("Use your company email.")).toBeTruthy();
     const link = screen.getByRole("link", { name: "Sign in with work email" });
     expect(link.getAttribute("href")).toBe(referrerSignInHref("/email-review/tok-1"));
-    expect(fetchMock).not.toHaveBeenCalled();
+    // D-838: the only signed-out request is the public referrer passkey availability probe.
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
   });
 
   it("passes the Goal page contract with exactly one h1 and one black commit", async () => {

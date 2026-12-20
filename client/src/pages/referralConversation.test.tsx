@@ -104,7 +104,8 @@ describe("ReferralConversation thread", () => {
       const workEmail = screen.getByRole("link", { name: /sign in with your work email/i });
       expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601");
       expect(screen.getByText(/stay private to the two people/)).toBeTruthy();
-      expect(fetchMock).not.toHaveBeenCalled();
+      // D-838: the only signed-out request is the public referrer passkey availability probe.
+      expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
     } finally {
       window.history.replaceState({}, "", "/");
     }
@@ -123,7 +124,8 @@ describe("ReferralConversation thread", () => {
       expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
       const workEmail = screen.getByRole("link", { name: "Sign in with your work email" });
       expect(workEmail.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fconversation%2F601%3Ffrom%3Dinbox");
-      expect(fetchMock).not.toHaveBeenCalled();
+      // D-838: the only signed-out request is the public referrer passkey availability probe.
+      expect(fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual([]);
     } finally {
       window.history.replaceState({}, "", "/");
     }
@@ -245,6 +247,70 @@ describe("ReferralConversation thread", () => {
       expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "declined", declineReason: "timing", passReason: "at_capacity" }) }),
     ));
     expect(await screen.findByText("You passed privately.")).toBeTruthy();
+  });
+
+  it("returns a signed-in referrer to the queue from a conversation opened without from=inbox (D-853)", async () => {
+    stubFetch(url => url.endsWith("/mine") ? ok({ requests: [] }) : url.endsWith("/preview") ? ok({ request: referrerPreview }) : fail(404, "gone"));
+    window.history.replaceState({}, "", "/conversation/601");
+    try {
+      renderPage();
+      const page = await screen.findByTestId("goal-referrer-conversation");
+      const back = within(page).getByRole("link", { name: "All requests" });
+      expect(back.getAttribute("href")).toBe("/queue");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("points the passed-state All requests commit at the referrer queue without from=inbox (D-853)", async () => {
+    stubFetch(async url => {
+      if (url.endsWith("/mine")) return ok({ requests: [] });
+      if (url.endsWith("/preview")) return ok({ request: referrerPreview });
+      if (url.includes("/one-click-review")) return ok({ status: "passed", companyDomain: "acme.com" });
+      return fail(404, "gone");
+    });
+    window.history.replaceState({}, "", "/conversation/601");
+    try {
+      renderPage();
+      await screen.findByText("Would you refer this person?");
+      fireEvent.click(screen.getByRole("button", { name: /Pass privately/ }));
+      fireEvent.click(await screen.findByRole("radio", { name: /At capacity right now/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^Pass$/ }));
+      expect(await screen.findByText("You passed privately.")).toBeTruthy();
+      const page = screen.getByTestId("goal-referrer-conversation");
+      const links = within(page).getAllByRole("link", { name: "All requests" });
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) expect(link.getAttribute("href")).toBe("/queue");
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("keeps /inbox for a referrer conversation opened from the Inbox (D-853)", async () => {
+    stubFetch(url => url.endsWith("/mine") ? ok({ requests: [] }) : url.endsWith("/preview") ? ok({ request: referrerPreview }) : fail(404, "gone"));
+    window.history.replaceState({}, "", "/conversation/601?from=inbox");
+    try {
+      renderPage();
+      const page = await screen.findByTestId("goal-referrer-conversation");
+      expect(within(page).getByRole("link", { name: "Inbox" }).getAttribute("href")).toBe("/inbox");
+      expect(within(page).queryByRole("link", { name: "All requests" })).toBeNull();
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("keeps the seeker's My referrals return on a conversation without from=inbox (D-853)", async () => {
+    stubFetch(url => url.endsWith("/mine") ? ok({ requests: [seekerPending] }) : ok({ messages: [] }));
+    window.history.replaceState({}, "", "/conversation/601");
+    try {
+      renderPage();
+      const links = await screen.findAllByRole("link", { name: "My referrals" });
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) expect(link.getAttribute("href")).toBe("/requests");
+      expect(screen.queryByRole("link", { name: "All requests" })).toBeNull();
+    } finally {
+      window.history.replaceState({}, "", "/");
+    }
   });
 
   it("renders the approved conversation and sends a message through the request-scoped endpoint", async () => {

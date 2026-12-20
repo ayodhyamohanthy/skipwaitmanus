@@ -386,4 +386,59 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("need the `send` scope");
     expect(line).toContain("same 500-member cap, owner-only rotation, owner-cannot-leave, idempotent replay and no-member-identity rules as the person's own `/circles` routes");
     expect(line).toContain("an invite link is returned only to the owner and never logged");  });
+
+  it("documents the agent verified-employers routes and the truthful acting sentence (D-443, D-858)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("listing, verifying and removing that person's own verified past employers through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/verified-employers/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/verified-employers`");
+    expect(line).toContain("`/verified-employers/code`");
+    expect(line).toContain("`/verified-employers/verify`");
+    expect(line).toContain("`/verified-employers/<id>`");
+    expect(line).toContain("`GET /api/agent/v1/verified-employers` returns the grant owner's own verified past employers");
+    expect(line).toContain("`POST /api/agent/v1/verified-employers/code` needs the `send` scope");
+    expect(line).toContain("`POST /api/agent/v1/verified-employers/verify` needs the `send` scope");
+    expect(line).toContain("`DELETE /api/agent/v1/verified-employers/<id>` needs the `send` scope");
+    expect(line).toContain("follows the person's own deliverable-domain check, three rate limits (10/hour/user, 1/30s/email, 3/day/email) and code email");
+    expect(line).toContain("follows the person's own 10-minute, one-use, 5-attempt code rules");
+    expect(line).toContain("never the raw work email");
+    expect(line).toContain("never a job title, dates or current employment");
+  });
+
+  it("documents the agent alert-channel routes and the truthful acting sentence (D-443, D-869)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("reading, connecting and disconnecting that person's own Slack or Teams alert channel through the grant surface");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/alert-channels/slack"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/alert-channels`");
+    expect(line).toContain("`/alert-channels/slack`");
+    expect(line).toContain("`/alert-channels/teams`");
+    expect(line).toContain("`GET /api/agent/v1/alert-channels` returns the grant owner's masked alert channel");
+    expect(line).toContain("`PUT /api/agent/v1/alert-channels/slack` and `PUT /api/agent/v1/alert-channels/teams` need the `send` scope");
+    expect(line).toContain("same Slack/Teams webhook validation, one-destination-per-person and destination-taken rules as the person's own Settings → Notifications");
+    expect(line).toContain("`DELETE /api/agent/v1/alert-channels` needs the `send` scope");
+    expect(line).toContain("WhatsApp alerts stay person-only");
+    expect(line).toContain("never the stored webhook URL");
+  });
+
+  it("documents the agent company-suggestions routes and the truthful acting sentence (D-443, D-874)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("listing and suggesting that person's own companies through the grant surface");
+    expect(acting).toContain("Safety reports stay in the person's own signed-in session");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/company-suggestions"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/company-suggestions`");
+    expect(line).toContain("`GET /api/agent/v1/company-suggestions` returns the grant owner's own suggestions");
+    expect(line).toContain("`POST /api/agent/v1/company-suggestions` needs the `send` scope");
+    expect(line).toContain("same name, website, role and job-function validation, repeat replay and three-a-day cap as the person's own `/suggest-company` form");
+    expect(line).toContain("answers `201 { suggestion: { id, companyName, jobFunction, alreadyRecorded } }`");
+    expect(line).toContain("the audit log records only the suggestion id and `alreadyRecorded`, never the company name, website or job function");
+  });
 });

@@ -92,6 +92,7 @@ export { companySlugFromDomain };
 import { computeOpportunityRulesVersion, opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, opportunityDeclineMessage, opportunityRuleAnswersMatchRules, type OpportunityAskRuleAnswers, type OpportunityAskRules } from "../shared/opportunityAskRules";
 import { isCorporateEmailDomain } from "../shared/const";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
+import { ownJobPageId } from "../shared/jobPath";
 import { normalizeReferralRoleTitle } from "../shared/referralTitle";
 import { referralDisplayTitle, resolveReferralRoleTitle } from "./referralTitle";
 import { buildReferrerReviewAskSummary, emailStepsEnabled } from "./referrerAskView";
@@ -2029,6 +2030,26 @@ export async function resolveEmployerDomainFromTargetUrl(targetRoleUrl: string, 
 
 async function resolveEmployerFromTargetUrl(targetRoleUrl: string): Promise<EmployerDomainResolution | undefined> {
   const normalizedTargetRoleUrl = normalizeTargetRoleUrl(targetRoleUrl);
+  // SEARCH-own-job-page-link (D-866): a SkipWait job page URL names a catalog job; resolve its real
+  // employer from the catalog, never the skipwait.me directory company.
+  const ownJobId = ownJobPageId(normalizedTargetRoleUrl);
+  if (ownJobId !== null) {
+    const db = await getDb();
+    if (!db) throw new Error("Database unavailable");
+    const row = (await db.select({ domain: companyDomains.domain, companyName: companies.name })
+      .from(catalogJobs)
+      .innerJoin(companies, eq(companies.id, catalogJobs.companyId))
+      .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
+      .innerJoin(companyDomains, eq(companyDomains.companyId, companies.id))
+      .where(and(
+        eq(catalogJobs.id, ownJobId),
+        eq(companyJobSources.status, "verified"),
+        eq(companies.status, "listed"),
+      ))
+      .orderBy(desc(companyDomains.isPrimary), asc(companyDomains.id))
+      .limit(1))[0];
+    return row ? { domain: row.domain.toLowerCase(), evidence: "verified-job-source", companyName: row.companyName } : undefined;
+  }
   const directDomain = companyDomainFromTargetUrl(normalizedTargetRoleUrl);
   if (directDomain) return { domain: directDomain, evidence: "direct-domain" };
   const isBoardDomain = (domain: string) => {

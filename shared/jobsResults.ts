@@ -402,6 +402,10 @@ export function placeOnlyJobQuery(query: string, place: string | null | undefine
     const word = tokens[index]!;
     if (JOB_SEARCH_QUERY_WORDS.has(word)) { jobWords += 1; index += 1; continue; }
     if (word === "in") { index += 1; continue; }
+    if (word === "the" && !placeMatched && placeTokens.every((placeWord, offset) => tokens[index + 1 + offset] === placeWord)) {
+      index += 1;
+      continue;
+    }
     kept.push(word);
     index += 1;
   }
@@ -434,8 +438,12 @@ export function isBareRemotePhrase(query: string): boolean {
 function leadingRemotePlace(remaining: string): string | null {
   const tokens = remaining.trim().split(/\s+/).filter(Boolean);
   if (tokens.length < 2 || tokens[0]?.toLowerCase() !== "in") return null;
-  const place = tokens.slice(1).join(" ");
-  return place.length > 0 ? place : null;
+  // D-837: "in the uk" and "in the united states" use the same "in the" connector as the trailing splitter.
+  // The store still confirms the place against the trailing split, so a name that starts with "The"
+  // ("the netherlands", "the hague") is kept as the gazetteer spells it.
+  const place = tokens[1]?.toLowerCase() === "the" ? tokens.slice(2) : tokens.slice(1);
+  const text = place.join(" ");
+  return text.length > 0 ? text : null;
 }
 
 /**
@@ -448,6 +456,8 @@ function leadingRemotePlace(remaining: string): string | null {
  * D-798: a leading remote phrase followed only by "in <place>" ("remote in india", "remote jobs in
  * india") is the Remote work mode in that place, with no title words: `location` and `splitLocation`
  * carry the typed place and no `splitQuery` is returned. The store confirms the place with the gazetteer.
+ * D-837: "in the uk" and "in the united states" use the trailing splitter's one "in the" connector; the
+ * store still restores a gazetteer name that begins with "The" ("the netherlands", "the hague").
  */
 export function splitLeadingRemoteQuery(query: JobsResultsQuery): {
   query: JobsResultsQuery;

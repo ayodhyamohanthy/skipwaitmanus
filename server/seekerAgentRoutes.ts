@@ -77,7 +77,31 @@ import {
   agentResumeUploadResponseSchema,
   type AgentResume,
   type AgentResumeUploadResponse,
+  agentVerifiedEmployerSchema,
+  agentVerifiedEmployersResponseSchema,
+  agentVerifiedEmployerCodeResponseSchema,
+  agentVerifiedEmployerVerifyResponseSchema,
+  agentVerifiedEmployerRemoveResponseSchema,
+  type AgentVerifiedEmployer,
+  agentCompanySuggestionSchema,
+  agentCompanySuggestionsResponseSchema,
+  agentCompanySuggestionCreateResponseSchema,
+  agentCompanySuggestionInputSchema,
+  type AgentCompanySuggestion,
 } from "../shared/seekerAgents";
+import { parseJobFunction } from "../shared/jobFunctions";
+import { VOUCH_EVIDENCE_ENABLED, vouchEmployerNameSchema, vouchWorkEmailSchema } from "../shared/vouchEvidence";
+import { VouchEvidenceStoreError, type VouchStoreErrorCode } from "./vouchEvidenceStore";
+import {
+  ALERTS_CHANNELS_ENABLED,
+  alertChannelMutationResponseSchema,
+  alertChannelStatusResponseSchema,
+  slackChannelPutInputSchema,
+  teamsChannelPutInputSchema,
+  type AlertChannelDestination,
+  type AlertChannelStatusResponse,
+} from "../shared/alertChannels";
+import { AlertChannelsStoreError, type AlertChannelMutation } from "./alertChannelsStore";
 import { DocumentValidationError } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
@@ -406,8 +430,78 @@ export type SeekerAgentRouteDeps = {
     revokeInvite: (userId: number, input: unknown) => Promise<ReferralCircleRevokeResult>;
     leave: (userId: number, input: unknown) => Promise<ReferralCircleLeaveResult>;
   };
+  /**
+   * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past
+   * employers store (`createVouchEvidenceStore`), always on the grant owner's user
+   * id; the code TTL, attempt lock, 5-employer cap, domain-only storage and owner
+   * scope stay single-sourced. The same deliverable-domain check, three rate limits
+   * and code email the person's own Settings -> Verified employers routes use.
+   * Optional so an older caller answers 503 until wired; `enabled` defaults to
+   * VOUCH_EVIDENCE_ENABLED.
+   */
+  vouchEvidence?: {
+    enabled?: () => boolean;
+    list: (userId: number) => Promise<Array<{ id: number; companyName: string; emailDomain: string; verifiedAt: string }>>;
+    createCode: (userId: number, input: { companyName: string; email: string }) => Promise<{ verificationId: string }>;
+    verifyCode: (userId: number, input: { verificationId: string; code: string }) => Promise<{ id: number; companyName: string; emailDomain: string; verifiedAt: string }>;
+    remove: (userId: number, employerId: number) => Promise<void>;
+  };
+  /**
+   * D-443 (2), D-869 (AGENT-ACT-alert-channels): the person's own alert-channel
+   * store (`getAlertChannelsStore()`), always on the grant owner's user id; the
+   * webhook validation, encryption, one-destination-per-person, destination-taken
+   * and masked-hint rules stay single-sourced. Optional so an older caller answers
+   * 503 until wired; `enabled` defaults to ALERTS_CHANNELS_ENABLED.
+   */
+  alertChannels?: {
+    enabled?: () => boolean;
+    status: (userId: number) => Promise<AlertChannelStatusResponse>;
+    connect: (userId: number, channel: "slack" | "teams", input: unknown) => Promise<AlertChannelMutation>;
+    disconnect: (userId: number) => Promise<AlertChannelStatusResponse>;
+  };
+  /**
+   * D-443 (2), D-874 (AGENT-ACT-company-suggestions): the person's own company-suggestions store
+   * (`listMyCompanySuggestions`, `createCompanySuggestion`), always on the grant owner's user id;
+   * name, website, role and function validation, repeat replay and the three-a-day cap stay
+   * single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  companySuggestions?: {
+    list: (userId: number) => Promise<Array<{
+      id: number;
+      companyName: string;
+      jobFunction: string | null;
+      status: string;
+      createdAt: Date | string;
+    }>>;
+    create: (userId: number, input: {
+      companyName: string;
+      website?: string | null;
+      role?: "seeker" | "employee";
+      jobFunction?: string | null;
+    }) => Promise<{
+      id: number;
+      companyName: string;
+      jobFunction: string | null;
+      alreadyRecorded: boolean;
+    }>;
+  };
   now?: () => number;
 };
+
+/**
+ * D-443 (2), D-858: a typed refusal from the verified-employers dep (deliverable domain,
+ * rate limit or failed send) that the route maps to its own status and plain message.
+ */
+export class AgentVouchEvidenceError extends Error {
+  readonly status: number;
+  readonly retryAfterSeconds?: number;
+  constructor(status: number, message: string, retryAfterSeconds?: number) {
+    super(message);
+    this.name = "AgentVouchEvidenceError";
+    this.status = status;
+    if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
 
 const grantView = (grant: GrantRow, paused: boolean, nowMs: number, autoSendActive = true): AgentGrantView => ({
   id: grant.id,
@@ -2598,6 +2692,364 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "failure", detail: `circle ${circleId}` });
       return circleUnavailable(res);
+    }
+  });
+
+  // ---- AGENT-ACT-vouch-evidence (D-443 (2), D-858): the grant owner's own verified past employers ----
+  // Same store, code TTL, attempt lock, 5-employer cap, domain-only storage and owner scope as the
+  // person's own Settings -> Verified employers routes. Any live grant may list; starting a code,
+  // verifying it and removing one need the `send` scope. The raw work email is never returned or audited.
+  const vouchLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const vouchOn = () => (deps.vouchEvidence?.enabled ? deps.vouchEvidence.enabled() : VOUCH_EVIDENCE_ENABLED);
+  const vouchCopy: Readonly<Record<VouchStoreErrorCode, string>> = {
+    invalid_input: "Check the details and try again.",
+    code_invalid: "That code is not correct. Check the 6 digits and try again.",
+    code_expired: "That code has expired. Send a new code.",
+    code_locked: "Too many wrong codes. Send a new code.",
+    employer_limit: "You can verify up to 5 employers. Remove one before adding another.",
+    employer_not_found: "That verified employer was not found.",
+    employer_invalid: "Choose up to 3 verified past employers.",
+    temporarily_unavailable: "We could not save this right now. Try again.",
+  };
+  const vouchError = (res: Response, error: unknown, fallback: string) => {
+    if (error instanceof VouchEvidenceStoreError) return noStore(res).status(error.status).json({ error: vouchCopy[error.code] });
+    if (error instanceof AgentVouchEvidenceError) {
+      if (error.retryAfterSeconds !== undefined) {
+        const seconds = setRetryAfter(res, error.retryAfterSeconds);
+        return noStore(res).status(error.status).json({ error: error.message, retryAfterSeconds: seconds });
+      }
+      return noStore(res).status(error.status).json({ error: error.message });
+    }
+    return noStore(res).status(503).json({ error: fallback });
+  };
+  const vouchFieldMessage = (error: z.ZodError, fallback: string): string => {
+    const message = error.issues[0]?.message ?? "";
+    if (!message || /^(Invalid input|Too small|Too big|Invalid string)/i.test(message)) return fallback;
+    return message;
+  };
+  const vouchEmployerView = (row: { id: number; companyName: string; emailDomain: string; verifiedAt: string }): AgentVerifiedEmployer => agentVerifiedEmployerSchema.parse({
+    id: row.id, companyName: row.companyName, emailDomain: row.emailDomain, verifiedAt: row.verifiedAt,
+  });
+  const vouchEmployerIdOf = (req: Request): number | undefined => {
+    const raw = req.params.employerId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const vouchCodeBody = z.strictObject({ companyName: vouchEmployerNameSchema, email: vouchWorkEmailSchema });
+  const vouchVerifyBody = z.strictObject({
+    verificationId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+    code: z.string().regex(/^\d{6}$/),
+  });
+
+  app.get("/api/agent/v1/verified-employers", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employers_list");
+    if (!grant) return;
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employers_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your verified employers are unavailable right now. Try again in a moment." });
+    }
+    try {
+      const rows = await deps.vouchEvidence.list(grant.userId);
+      const view = agentVerifiedEmployersResponseSchema.parse({ employers: rows.map(vouchEmployerView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employers_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employers_list", outcome: "failure" });
+      return vouchError(res, error, "We could not load your verified employers");
+    }
+  });
+
+  app.post("/api/agent/v1/verified-employers/code", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employer_code");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "denied", detail: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+    }
+    const parsed = vouchCodeBody.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: vouchFieldMessage(parsed.error, "Enter the company name and your work email at that company.") });
+    }
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not send a code right now. Try again." });
+    }
+    try {
+      const created = await deps.vouchEvidence.createCode(grant.userId, parsed.data);
+      const view = agentVerifiedEmployerCodeResponseSchema.parse({ verificationId: created.verificationId });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "success", detail: `verification ${created.verificationId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = (error instanceof VouchEvidenceStoreError || error instanceof AgentVouchEvidenceError) && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : error instanceof AgentVouchEvidenceError ? `status ${error.status}` : undefined });
+      return vouchError(res, error, "We could not send a code right now. Try again.");
+    }
+  });
+
+  app.post("/api/agent/v1/verified-employers/verify", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employer_verify");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "denied", detail: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+    }
+    const parsed = vouchVerifyBody.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Enter the 6-digit code we emailed you." });
+    }
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "failure", detail: "verification unavailable" });
+      return noStore(res).status(503).json({ error: "We could not verify that code right now. Try again." });
+    }
+    try {
+      const employer = await deps.vouchEvidence.verifyCode(grant.userId, parsed.data);
+      const view = agentVerifiedEmployerVerifyResponseSchema.parse({ employer: vouchEmployerView(employer) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "success", detail: `employer ${employer.id}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof VouchEvidenceStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : "verification failed" });
+      return vouchError(res, error, "We could not verify that code right now. Try again.");
+    }
+  });
+
+  app.delete("/api/agent/v1/verified-employers/:employerId", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employer_remove");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "denied", detail: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+    }
+    const employerId = vouchEmployerIdOf(req);
+    if (employerId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "denied", detail: "invalid employer" });
+      return noStore(res).status(404).json({ error: vouchCopy.employer_not_found });
+    }
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "failure", detail: `employer ${employerId}` });
+      return noStore(res).status(503).json({ error: "We could not remove that verified employer right now. Try again." });
+    }
+    try {
+      await deps.vouchEvidence.remove(grant.userId, employerId);
+      const view = agentVerifiedEmployerRemoveResponseSchema.parse({ removed: true, id: employerId });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "success", detail: `employer ${employerId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof VouchEvidenceStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : `employer ${employerId}` });
+      return vouchError(res, error, "We could not remove that verified employer right now. Try again.");
+    }
+  });
+
+  // ---- AGENT-ACT-alert-channels (D-443 (2), D-869): the grant owner's own Slack/Teams alert channel ----
+  // Same alert-channels store, webhook validators, one-destination-per-person, destination-taken
+  // and masked-hint rules as the person's own Settings -> Notifications routes. Any live grant may
+  // read the masked status; connecting or disconnecting needs the `send` scope. The stored webhook
+  // URL is never returned or audited; the audit detail names only the channel.
+  const alertChannelLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const alertChannelsOn = () => (deps.alertChannels?.enabled ? deps.alertChannels.enabled() : ALERTS_CHANNELS_ENABLED);
+  const alertChannelDestinationView = (destination: AlertChannelDestination | null): AlertChannelDestination | null => destination
+    ? { channel: destination.channel, status: destination.status, hint: destination.hint }
+    : null;
+  const alertChannelFieldMessage = (error: z.ZodError, fallback: string): string => {
+    const message = error.issues[0]?.message ?? "";
+    if (!message || /^(Invalid input|Too small|Too big|Invalid string|Unrecognized key)/i.test(message)) return fallback;
+    return message;
+  };
+  const alertChannelError = (res: Response, error: unknown, fallback: string) => {
+    if (error instanceof AlertChannelsStoreError) return noStore(res).status(error.status).json({ error: error.message });
+    return noStore(res).status(503).json({ error: fallback });
+  };
+
+  app.get("/api/agent/v1/alert-channels", alertChannelLimit, async (req, res) => {
+    if (!deps.enabled() || !alertChannelsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.alert_channel_status");
+    if (!grant) return;
+    if (!deps.alertChannels) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_status", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your alert channel is unavailable right now. Try again in a moment." });
+    }
+    try {
+      const status = await deps.alertChannels.status(grant.userId);
+      const view = alertChannelStatusResponseSchema.parse({ destination: alertChannelDestinationView(status.destination) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_status", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_status", outcome: "failure" });
+      return alertChannelError(res, error, "Your alert channel is unavailable right now. Try again in a moment.");
+    }
+  });
+
+  const connectAlertChannel = (channel: "slack" | "teams") => async (req: Request, res: Response) => {
+    if (!deps.enabled() || !alertChannelsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.alert_channel_connect");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_connect", outcome: "denied", detail: channel });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.alertChannelScope });
+    }
+    const parsed = (channel === "slack" ? slackChannelPutInputSchema : teamsChannelPutInputSchema).safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_connect", outcome: "denied", detail: channel });
+      return noStore(res).status(400).json({
+        error: alertChannelFieldMessage(parsed.error, channel === "slack"
+          ? "Paste a Slack incoming webhook URL that starts with https://hooks.slack.com/."
+          : "Paste a Microsoft Teams webhook URL from webhook.office.com or logic.azure.com."),
+      });
+    }
+    const unavailableMessage = channel === "slack"
+      ? "We could not connect Slack alerts right now. Try again."
+      : "We could not connect Microsoft Teams alerts right now. Try again.";
+    if (!deps.alertChannels) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_connect", outcome: "failure", detail: channel });
+      return noStore(res).status(503).json({ error: unavailableMessage });
+    }
+    try {
+      const saved = await deps.alertChannels.connect(grant.userId, channel, parsed.data);
+      const destination = alertChannelDestinationView(saved.destination);
+      if (!destination) throw new Error("Alert channel destination missing");
+      const view = alertChannelMutationResponseSchema.parse({ destination });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_connect", outcome: "success", detail: channel });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof AlertChannelsStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_connect", outcome: denied ? "denied" : "failure", detail: channel });
+      return alertChannelError(res, error, unavailableMessage);
+    }
+  };
+  app.put("/api/agent/v1/alert-channels/slack", alertChannelLimit, connectAlertChannel("slack"));
+  app.put("/api/agent/v1/alert-channels/teams", alertChannelLimit, connectAlertChannel("teams"));
+
+  app.delete("/api/agent/v1/alert-channels", alertChannelLimit, async (req, res) => {
+    if (!deps.enabled() || !alertChannelsOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.alert_channel_disconnect");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_disconnect", outcome: "denied" });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.alertChannelScope });
+    }
+    if (!deps.alertChannels) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_disconnect", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not disconnect your alert channel right now. Try again." });
+    }
+    try {
+      const status = await deps.alertChannels.disconnect(grant.userId);
+      const view = alertChannelStatusResponseSchema.parse({ destination: alertChannelDestinationView(status.destination) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_disconnect", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof AlertChannelsStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_disconnect", outcome: denied ? "denied" : "failure" });
+      return alertChannelError(res, error, "We could not disconnect your alert channel right now. Try again.");
+    }
+  });
+
+  // ---- AGENT-ACT-company-suggestions (D-443 (2), D-874): the person's own company suggestions ----
+  // Same company-suggestions store, validation, repeat replay and three-a-day cap as the person's
+  // own /suggest-company form. Any live grant lists the grant owner's own suggestions; suggesting a
+  // company needs the existing `send` scope. Audit detail names only the suggestion id and
+  // `alreadyRecorded` — never the company name, website or job function.
+  const companySuggestionLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const COMPANY_SUGGESTION_ROLE_MESSAGE = "Choose whether you are looking to join or already work there";
+  const COMPANY_SUGGESTION_FALLBACK = "Check the details and try again";
+  const COMPANY_SUGGESTION_MESSAGES = {
+    list: "We could not load your suggestions. Try again in a moment.",
+    create: "We could not save this suggestion. Try again in a moment.",
+  };
+  const COMPANY_SUGGESTION_STORE_MESSAGES = new Set([
+    "Name the company you want to see",
+    "Company websites must start with http:// or https://",
+    "Choose a work function from the list",
+    "You can suggest up to 3 companies a day",
+  ]);
+  const companySuggestionInputMessage = (error: z.ZodError): string => {
+    const field = error.issues[0]?.path[0];
+    if (field === "companyName") return "Name the company you want to see";
+    if (field === "website") return "Company websites must start with http:// or https://";
+    if (field === "role") return COMPANY_SUGGESTION_ROLE_MESSAGE;
+    if (field === "jobFunction") return "Choose a work function from the list";
+    return COMPANY_SUGGESTION_FALLBACK;
+  };
+  const companySuggestionView = (row: {
+    id: number;
+    companyName: string;
+    jobFunction: string | null;
+    status: string;
+    createdAt: Date | string;
+  }): AgentCompanySuggestion => agentCompanySuggestionSchema.parse({
+    id: row.id,
+    companyName: row.companyName,
+    jobFunction: parseJobFunction(row.jobFunction),
+    status: row.status,
+    createdAt: isoOf(row.createdAt),
+  });
+
+  app.get("/api/agent/v1/company-suggestions", companySuggestionLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.company_suggestions_list");
+    if (!grant) return;
+    if (!deps.companySuggestions) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_suggestions_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.list });
+    }
+    try {
+      const rows = await deps.companySuggestions.list(grant.userId);
+      const view = agentCompanySuggestionsResponseSchema.parse({ suggestions: rows.map(companySuggestionView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_suggestions_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_suggestions_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.list });
+    }
+  });
+
+  app.post("/api/agent/v1/company-suggestions", companySuggestionLimit, async (req, res) => {
+    const action = "agent.company_suggestion_create";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.companySuggestionScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.companySuggestionScope });
+    }
+    const parsed = agentCompanySuggestionInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: companySuggestionInputMessage(parsed.error) });
+    }
+    if (!deps.companySuggestions) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.create });
+    }
+    try {
+      const created = await deps.companySuggestions.create(grant.userId, parsed.data);
+      const view = agentCompanySuggestionCreateResponseSchema.parse({
+        suggestion: {
+          id: created.id,
+          companyName: created.companyName,
+          jobFunction: parseJobFunction(created.jobFunction),
+          alreadyRecorded: created.alreadyRecorded,
+        },
+      });
+      event({
+        userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success",
+        detail: `suggestion ${view.suggestion.id} alreadyRecorded ${view.suggestion.alreadyRecorded}`,
+      });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      if (error instanceof Error && COMPANY_SUGGESTION_STORE_MESSAGES.has(error.message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "rejected" });
+        return noStore(res).status(400).json({ error: error.message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.create });
     }
   });
 
