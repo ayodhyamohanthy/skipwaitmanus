@@ -32765,6 +32765,41 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-956 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-363, D-043, D-473, D-055, D-437, D-434, D-200, D-085): fixture on main cb156940c (SUPPLY_REWARD_V2_ENABLED true): a listed company with companyDomains neutrinos.com (primary) and goneutrinos.com (sibling) and an active companyCoverageInvitations row at neutrinos.com; fulfillCompanyCoverageInvitation(joiner, { inviteCode, workEmailDomain: \"goneutrinos.com\" }) answers {\"rewarded\":false,\"reason\":\"ineligible\"} and marks the invitation ineligible; completeWorkEmailOtpEnrollment({ receipt, email: \"joiner@goneutrinos.com\", userId, inviteCode }) answers {\"workEmailDomain\":\"goneutrinos.com\",\"reward\":{\"rewarded\":false},\"replayed\":false} and leaves the invitation active; the exact-domain control (\"neutrinos.com\") answers {\"rewarded\":false,\"reason\":\"pending_first_decision\"} and completed. Code: server/db.ts:2114 (invitation.companyDomain === domain) and :5912 (invitation.companyDomain !== workEmailDomain) compare by exact string, and server/supplyReward.ts:147 does the same inside createPendingSupplyRewardTx, while every other path treats a listed company’s registered domains as one company (resolveListedCompanyDomainFamily, server/companyDomainRouting.ts:8-24, used at server/db.ts:3028, :3514, :3538, :4402; D-363, D-828) and docs/SUPPLY_SPRINT.md:40 states the rule for a referrer’s listed domain. Neutrinos (go-neutrinos) is D-064 corridor shortlist #4 (docs/SUPPLY_SPRINT.md:47) and lists neutrinos.com and goneutrinos.com (shared/companyDirectorySeed.ts:32); a request keeps either listed domain from its job link (server/db.ts:2765-2772) and writes the invitation at that exact domain (:3208). The invited colleague still verifies and receives the waiting asks (server/db.ts:2149) but the inviter’s pending reward is never created, the legacy path burns the invitation as ineligible, the OTP path leaves it active with no reason, and recordReachInviteArrivalSafely never records the arrival (:2139, :5939). Task: in completeWorkEmailOtpEnrollment (server/db.ts:2113-2114) and fulfillCompanyCoverageInvitation (:5911-5913) match the joiner’s normalised work-email domain against resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain).domains instead of exact equality, and replace the exact compare in createPendingSupplyRewardTx (server/supplyReward.ts:147) with the same listed-family check; keep active/self/duplicate/own-employer/sandbox checks, D-055, D-473 pending behaviour and the unlisted-or-other-company refusal; red-first tests in server/reachInvites.test.ts and server/supplyReward.test.ts. No schema, migration, switch, env key, dependency, price, money-rule, login, identity, privacy, legal, ranking or copy change. Packet docs/plans/REFER-coverage-invite-domain-family.md."
+    },
+    {
+      "id": "PERF-phone-budget-2500-next",
+      "title": "The six phone routes are still above the 2500 ms budget after the entry-bundle and static-serving cuts (CI sample: home 4739.5, explore 4390.3, requests 4504.4, referrer-home 5328.4, queue 5552.5, inbox 4787.3 ms): cut the remaining route-chunk graph, fonts and API round trips",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-phone-budget-2500-next.md",
+      "tier": 2,
+      "lane": "perf-phone-budget-2500-next",
+      "branch": "agent/queue/perf-phone-budget-2500-next",
+      "status": "todo",
+      "syncedTo": "D-967",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "docs/plans/PERF-phone-budget-2500-next.md",
+        "docs/plans/assignments.json",
+        "scripts/perf-budget.mjs",
+        "scripts/perfBudget.test.ts",
+        "e2e/perfBudget.e2e.ts",
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/Explore.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "server/_core/staticAssets.ts",
+        "server/_core/vite.ts",
+        "client/src/App.tsx",
+        "client/src/main.tsx",
+        "client/src/_core/auth.tsx",
+        "client/index.html",
+        "docs/qa/perf-phone-budget-2500-next.md"
+      ],
+      "note": "D-967 follow-up to D-941/D-943 (issue #2239, phone speed budget): PR #4126 (5e753cf7c, head e6a74ec7b) cut the cold-load boundary roughly in half but all six routes are still above 2500 ms. CI perf-budget sample on e6a74ec7b (artifact perf-budget-50683001225-1-shard1) against main (perf-budget-50672817098-1-shard1): / 9347.1 -> 4739.5 ms, /explore 10277.2 -> 4390.3 ms, /requests 9893.0 -> 4504.4 ms, /referrer-home 10207.9 -> 5328.4 ms, /queue 9872.0 -> 5552.5 ms, /inbox 9481.2 -> 4787.3 ms. Local production-build measurement (390x844, Slow 4G 150 ms/200 KB/s/93.75 KB/s, 4x CPU, cache disabled): /explore 9581 -> 3991 ms, / 9044 -> 4397 ms. What PR #4126 changed: clean URLs + brotli/gzip static serving (server/_core/staticAssets.ts); entry bundle 1,059,910 B -> 548,740 B raw (166 KB gzip) via lazy-loading the signed-in shell, toaster, device prompt, install/push/badge UI, company SEO fallback and job-path redirect; route flags and cookie-consent helpers split out of schema modules; zod jitless via zod/v4/core; landing font preloads removed from explore.html; /explore prefetch; boot-time beforeinstallprompt capture. Remaining /explore boundary: entry 151 KB compressed (2.2 s), route-chunk preload graph ~176 KB (67 modulepreloads: schemas 24 KB, seo 19 KB, useCreditBalance 13 KB, Explore 6.5 KB, GoalAppShell 6.2 KB, referrerData 5.7 KB, extensionHandoff 4.7 KB, moneyCopy 4.2 KB, feedback 4 KB, reach/BestBets/jobsResults ~3 KB each), four Instrument Sans weights 69 KB + JetBrains Mono 22 KB, CSS 39 KB, and the auth.me then /api/companies + /api/locations/default round trips; the local server's strict CSP blocks the inline prefetch scripts that production Pages allows. Task: reproduce the six-route CI perf-budget sample on current main, cut the remaining critical path worst route first (/queue, /referrer-home, /inbox, /, /requests, /explore) across the route-chunk preload graph, the font payload, the API round trips and the entry bundle's remaining large modules, keep real data readiness, authentication/privacy, the 2500 ms target and the PERF-*-lcp rows unchanged, and close issue #2239 only when a matching valid CI sample meets 2500 ms on all six routes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/PERF-phone-budget-2500-next.md."
     }
   ]
 }
