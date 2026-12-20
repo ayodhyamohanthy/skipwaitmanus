@@ -1,0 +1,118 @@
+// PERF-jobs-cold-snapshot: the stored first page is only ever used while it is fresh, only for the default
+// view, and never for a signed-in request; its age travels on every response that uses it.
+import { describe, expect, it } from "vitest";
+import {
+  SNAPSHOT_AGE_HEADER,
+  SNAPSHOT_CACHE_LABEL,
+  SNAPSHOT_MAX_AGE_MS,
+  SNAPSHOT_STORED_AT_HEADER,
+  parseSnapshotCountries,
+  snapshotAge,
+  snapshotHeaders,
+  snapshotKey,
+  snapshotUsable,
+} from "./pageSnapshots";
+import { servePageSnapshot, warmPageSnapshots, type SnapshotStore } from "../src/pageSnapshots";
+
+const NOW = Date.parse("2026-12-20T06:00:00.000Z");
+const store = (rows: Record<string, { body: ArrayBuffer; storedAt: number; contentType: string | null }>) => {
+  const writes: { key: string; storedAt: number }[] = [];
+  const value: SnapshotStore & { writes: typeof writes } = {
+    writes,
+    async read(key) { return rows[key] ?? null; },
+    async write(key, body, contentType, storedAt) { writes.push({ key, storedAt }); rows[key] = { body, storedAt, contentType }; },
+  };
+  return value;
+};
+const page = () => new TextEncoder().encode('{"jobs":[]}').buffer;
+
+describe("the snapshot key", () => {
+  it("separates builds and countries, and names the no-location page", () => {
+    expect(snapshotKey("abc123", "India")).toBe("jobs-first|abc123|India");
+    expect(snapshotKey("abc123", null)).toBe("jobs-first|abc123|none");
+    expect(snapshotKey("def456", "India")).not.toBe(snapshotKey("abc123", "India"));
+  });
+});
+
+describe("the countries worth keeping", () => {
+  it("takes only labels the site can ask for, case and space insensitively, without duplicates", () => {
+    expect(parseSnapshotCountries("India, united states ,INDIA,Not A Country,Germany")).toEqual(["India", "United States", "Germany"]);
+  });
+  it("is empty when unset, blank or all-invalid, which is how the feature is turned off", () => {
+    expect(parseSnapshotCountries(undefined)).toEqual([]);
+    expect(parseSnapshotCountries("  ")).toEqual([]);
+    expect(parseSnapshotCountries("Atlantis")).toEqual([]);
+  });
+});
+
+describe("freshness", () => {
+  it("measures age from the stored time", () => {
+    expect(snapshotAge(NOW - 1_000, NOW)).toBe(1_000);
+    expect(snapshotAge(0, NOW)).toBeNull();
+    expect(snapshotAge(NOW + 5_000, NOW)).toBeNull();
+  });
+  it("is usable up to the window and not a millisecond past it", () => {
+    expect(snapshotUsable(NOW - SNAPSHOT_MAX_AGE_MS + 1, NOW)).toBe(true);
+    expect(snapshotUsable(NOW - SNAPSHOT_MAX_AGE_MS, NOW)).toBe(false);
+    expect(snapshotUsable(NOW - SNAPSHOT_MAX_AGE_MS * 10, NOW)).toBe(false);
+  });
+  it("puts its age on the response so it is never mistaken for live", () => {
+    const headers = snapshotHeaders(NOW - 90_000, NOW, "application/json");
+    expect(headers.get(SNAPSHOT_AGE_HEADER)).toBe("90");
+    expect(headers.get(SNAPSHOT_STORED_AT_HEADER)).toBe(new Date(NOW - 90_000).toISOString());
+    expect(headers.get("x-edge-cache")).toBe(SNAPSHOT_CACHE_LABEL);
+    expect(headers.get("cache-control")).toBe("public, max-age=60");
+    expect(headers.get("content-type")).toBe("application/json");
+  });
+});
+
+describe("answering from a stored copy", () => {
+  const url = "https://skipwait.me/api/jobs/results?offset=0&location=India";
+  const context = (s: SnapshotStore | null) => ({ store: s, buildId: "b1", now: () => NOW });
+
+  it("serves a fresh copy of the default page for that country", async () => {
+    const rows = { [snapshotKey("b1", "India")]: { body: page(), storedAt: NOW - 60_000, contentType: "application/json" } };
+    const response = await servePageSnapshot(new Request(url), context(store(rows)));
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get(SNAPSHOT_AGE_HEADER)).toBe("60");
+    expect(await response?.text()).toBe('{"jobs":[]}');
+  });
+
+  it("refuses an old copy rather than serving it as live", async () => {
+    const rows = { [snapshotKey("b1", "India")]: { body: page(), storedAt: NOW - SNAPSHOT_MAX_AGE_MS - 1, contentType: null } };
+    expect(await servePageSnapshot(new Request(url), context(store(rows)))).toBeNull();
+  });
+
+  it("answers nothing for a filtered view, a signed-in request, or a build with no copy", async () => {
+    const rows = { [snapshotKey("b1", "India")]: { body: page(), storedAt: NOW, contentType: null } };
+    const s = store(rows);
+    expect(await servePageSnapshot(new Request("https://skipwait.me/api/jobs/results?offset=0&location=India&q=engineer"), context(s))).toBeNull();
+    expect(await servePageSnapshot(new Request(url, { headers: { authorization: "Bearer t" } }), context(s))).toBeNull();
+    expect(await servePageSnapshot(new Request(url), context(store({})))).toBeNull();
+    expect(await servePageSnapshot(new Request(url), context(null))).toBeNull();
+  });
+});
+
+describe("warming the copies", () => {
+  it("stores each country's page and the no-location page, and reports a refusal without storing", async () => {
+    const s = store({});
+    const seen: string[] = [];
+    const results = await warmPageSnapshots({
+      store: s, countries: ["India", "Germany"], buildId: "b1", origin: "https://skipwait.me", now: () => NOW,
+      fetchPage: async url => {
+        seen.push(url);
+        if (url.includes("Germany")) return new Response("no", { status: 500 });
+        return new Response('{"jobs":[]}', { status: 200, headers: { "content-type": "application/json" } });
+      },
+    });
+    expect(seen[0]).toBe("https://skipwait.me/api/jobs/results?offset=0");
+    expect(seen[1]).toContain("location=India");
+    expect(results.map(r => [r.country, r.stored])).toEqual([[null, true], ["India", true], ["Germany", false]]);
+    expect(s.writes.map(w => w.key)).toEqual([snapshotKey("b1", null), snapshotKey("b1", "India")]);
+  });
+
+  it("does nothing at all when the feature is off", async () => {
+    const results = await warmPageSnapshots({ store: store({}), countries: [], buildId: "b1", origin: "https://skipwait.me", now: () => NOW, fetchPage: async () => new Response("x") });
+    expect(results).toEqual([]);
+  });
+});
