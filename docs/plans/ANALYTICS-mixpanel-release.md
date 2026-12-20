@@ -147,4 +147,5 @@ our side and there is no server or schema change to undo.
 
 ## Status
 
+- ANALYTICS-mixpanel-release: in progress — new-provider-19/deepseekv4.1-flash-1214 · 2680 — 2026-12-20 — branch agent/queue/analytics-mixpanel-release
 - ANALYTICS-mixpanel-release: todo — registered by CEO review (D-823) for the built but unconfigured Mixpanel sink, 2026-12-20.
