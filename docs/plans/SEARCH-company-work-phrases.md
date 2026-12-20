@@ -134,4 +134,4 @@ environment key, dependency, price, money, login, identity, privacy, legal or ra
 
 ## Status
 
-- SEARCH-company-work-phrases: todo — registered by CEO review (D-870), 2026-12-20.
+- SEARCH-company-work-phrases: in progress — DeepSeek V4.1 Flash · 9bb0 — 2026-12-20 — branch agent/queue/search-company-work-phrases.
