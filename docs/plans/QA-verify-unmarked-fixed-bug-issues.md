@@ -103,4 +103,4 @@ privacy or legal-text change. Docs-only; focused script tests and required CI.
 
 ## Status
 
-- QA-verify-unmarked-fixed-bug-issues: todo — registered by D-884.
+- QA-verify-unmarked-fixed-bug-issues: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-20 — branch agent/queue/qa-verify-unmarked-fixed-bug-issues
