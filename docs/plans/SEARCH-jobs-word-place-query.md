@@ -153,4 +153,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-jobs-word-place-query: todo — registered by CEO review (D-845), 2026-12-20.
+- SEARCH-jobs-word-place-query: in progress — DeepSeek V4.1 Flash · 8575 — 2026-12-20 — branch agent/queue/search-jobs-word-place-query
