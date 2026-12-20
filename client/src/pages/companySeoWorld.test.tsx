@@ -7,7 +7,7 @@ import type * as CompanySeoModule from "@shared/companySeo";
 import type * as CompaniesModule from "@shared/companies";
 import { companySeoDocumentSchema } from "@shared/companySeo";
 import { ASK_PREFILL_KEY, readAskPrefill } from "@/lib/askPrefill";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 
 const { state, go, read, retry, metadata, access } = vi.hoisted(() => {
   const state: { enabled: boolean; requests: boolean; online: boolean; document: CompanySeoDocument | undefined; pending: boolean; error: boolean; redirect: string | null } = { enabled: true, requests: true, online: true, document: undefined, pending: false, error: false, redirect: null };
@@ -92,7 +92,7 @@ describe("worldwide company door consumer edges", () => {
     expect(screen.getByRole("heading", { name: "Data Analyst" })).toBeTruthy();
     expect(screen.getByText(/Filters cover only these loaded jobs/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Open Acme’s greenhouse careers source/ }).getAttribute("href")).toBe("https://acme.com/jobs");
-    expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe(referrerSignInHref());
+    expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe(REFER_DOOR_ROUTE);
     expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
   });
 
