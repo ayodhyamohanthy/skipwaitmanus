@@ -90,4 +90,4 @@ real provider mapping land" and no lane is assigned those fixes.
 
 ## Status
 
-- `GROUP-qa-gaps`: in progress — new-provider-18/deepseekv4.1-flash-1214 · dc53 — 2026-12-21 — branch agent/queue/group-qa-gaps
+- `GROUP-qa-gaps`: done — PR #4134 — new-provider-18/deepseekv4.1-flash-1214 · dc53 — 2026-12-21 — branch agent/queue/group-qa-gaps
