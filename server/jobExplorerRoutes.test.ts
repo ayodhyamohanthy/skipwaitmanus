@@ -168,6 +168,24 @@ describe("GET /api/jobs/results", () => {
     expect(test.results).toHaveBeenCalledExactlyOnceWith({ q: "jobs at sofi", offset: 0 });
   });
 
+  it.each([
+    "jobs for stripe",
+    "work at stripe",
+    "working at stripe",
+    "stripe job",
+    "stripe job openings",
+    "google job",
+    "google job openings",
+    "jobs for google",
+    "work at google",
+  ])("SEARCH-company-work-phrases (D-870): passes %j through unchanged and keeps the strict response", async q => {
+    const test = resultsApp();
+    const response = await request(test.app).get(`/api/jobs/results?q=${encodeURIComponent(q)}`);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual(resultsBody);
+    expect(test.results).toHaveBeenCalledExactlyOnceWith({ q, offset: 0 });
+  });
+
   it("SEARCH-role-company-place-alias (D-868): passes role + company queries through unchanged and keeps the strict response", async () => {
     for (const q of ["sofi engineer", "engineer at sofi", "engineer in sofi"]) {
       const test = resultsApp();
