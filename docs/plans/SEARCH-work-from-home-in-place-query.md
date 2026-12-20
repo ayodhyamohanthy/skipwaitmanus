@@ -142,4 +142,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-work-from-home-in-place-query: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 5903 — 2026-12-20: read packet and D-856..D-861; extending the D-813 remote-in-place reading for D-796 work-from-home phrases with a place (red-first tests next); nothing verified yet.
+- SEARCH-work-from-home-in-place-query: green — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 5903 — 2026-12-20: `remoteInPlaceQuery` reads D-796 work-from-home phrases before a place as the Remote work mode in that place, with role words kept as the title search; PR #3984 (commit `16a9e11fd`, merged with main `5cbe16f7a` at `7c7ee22f2`); red-first 17→0 (18 D-861 tests) + 2 client pins, focused 476 passed, check/audit/migration-lint/deploy-triggers/build pass, full vitest 26,960 passed with 12 load/env failures passing in isolation; live readback unverified until deploy.
