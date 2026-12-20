@@ -77,7 +77,9 @@ jobs:
           fetch-depth: 0
       - id: tip
         env:
-          HEAD_SHA: ${{ needs.resolve-target.outputs.target }}
+          # This job resolves the target, so it cannot read its own output; HEAD_SHA is the fallback this run
+          # deploys when no candidate is green yet, which is the commit the run was queued for.
+          HEAD_SHA: ${{ github.sha }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_API_URL: ${{ github.api_url }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -200,7 +202,9 @@ jobs:
 
   # Source retirement: read-only, after unchanged exact-head CI gate.
   source-retirement:
-    needs: release-gate
+    # DEPLOY-newest-tested: this job reads the resolved target, so it must need the job that produces it.
+    # Without the edge the expression is empty and the preflight refuses an unverified delta.
+    needs: [resolve-target, release-gate]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -259,7 +263,7 @@ jobs:
         run: bash scripts/apply-deploy-migrations.sh
 
   deploy:
-    needs: migrate-db
+    needs: [resolve-target, migrate-db]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
