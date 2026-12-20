@@ -54,8 +54,9 @@ docs-only PR #3644). A named session that ran `--claim` at 12:52Z was handed the
    `scripts/liveQaWaitForDeploys.test.ts`). It changed no `client/`, `shared/`, `server/` or
    `functions/` path, so `postFixFailureProven` (`scripts/nextTaskCore.mjs:328-339`) returns false and
    `augmentBugIssueTasks` (`scripts/next-task.mjs:1107-1118`) computes no round; BUG-2665 stays done.
-2. **A non-deployed PR from the issue's branch is treated as its fix.** #3632's own-branch PR #3643 is a
-   docs/status note (merged; outside the newest-100 page) and #3633's open PR #3644 says
+2. **A non-deployed PR from the issue's branch is treated as its fix.** #3632's own-branch PR #3643 changed only docs and QA scripts
+   (`docs/plans/QA-automated-testers.md`, `scripts/live-qa-network.mjs`, `scripts/liveQaNetwork.test.ts`;
+   merged, outside the newest-100 page) and #3633's open PR #3644 says
    `Superseded: PR #3641 (BUG-3629) …`; `supersededByOf` yields #3641 (scripts/workflow files only).
    Either way a merged PR that changed no deployed path counts as the issue's fix (`bugIssueFixEvidence`
    at `scripts/nextTaskCore.mjs:301-303`, `bugFixLanded` at `scripts/nextTaskCore.mjs:1234-1235`), so
