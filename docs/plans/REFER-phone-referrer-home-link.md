@@ -5,7 +5,7 @@
 | Task / tier | `REFER-phone-referrer-home-link` / Tier 2 |
 | Lane / branch | `refer-phone-referrer-home-link` / `agent/queue/refer-phone-referrer-home-link` |
 | Packet | `docs/plans/REFER-phone-referrer-home-link.md` |
-| Checked | main `18bd83f55`, D-894 |
+| Checked | main `194643ed1`, D-894 |
 | Depends on | none |
 
 ## Why
@@ -24,8 +24,9 @@ counterpart:
   (`goalNavFor`) plus `GoalMoreMenu`; no `/referrer-home` link.
 - `client/src/components/goal/GoalMoreMenu.tsx:15-20` — the More menu lists Help & safety, Terms,
   Privacy, Support (plus notifications, install, feedback and appearance); no referrer home.
-- `client/src/components/AccountMenu.tsx:81-92` — `ReferrerMenuItems` renders only "My Company
-  Inbox" (`/inbox`) and "My impact" (`/referrer/impact`); no referrer home.
+- `client/src/components/AccountMenu.tsx:81-93` — `ReferrerMenuItems` renders only "My Company
+  Inbox" (`/inbox`), "My impact" (`/referrer/impact`) and "Share a referral drive" (`/drives/new`,
+  added by `ENTRY-live-pages`, D-891); no referrer home.
 - `client/src/components/goal/SignedInAs.tsx:96-101` — `roleSwitchFor` shows "Go to asking"
   (`/explore`) on every referrer surface (`/queue`, `/inbox`, `/referrer`, `/verify`,
   `/post-opportunity`), so the account menu's only switch link on those pages leads away from the
@@ -49,18 +50,18 @@ No open row or pull request covers it: `REFER-verify-company-search` (D-887) is 
 company picker, `REFER-conversation-rules` (D-886) is rules on the conversation page,
 `REFER-email-review-rules` (open PR #4026) is the review-email rules summary, `REFER-home-public-ref`
 (D-879) is the home ref format, `REFER-impact-verify-link` (D-882) is the impact page verify link,
-`ENTRY-live-pages` (D-891) adds account-menu entries for `/referral-proof`, `/verified-history` and
-`/drives/new`, and `SHELL-sidebar-240` (D-477) is the desktop sidebar (board and open PRs checked
-20 Dec 2026).
+`ENTRY-live-pages` (D-891, landed `194643ed1`) added account-menu entries for `/referral-proof`,
+`/verified-history` and `/drives/new` but not `/referrer-home`, and `SHELL-sidebar-240` (D-477) is
+the desktop sidebar (board and open PRs checked 20 Dec 2026).
 
 ## What to build (`owns`)
 
 - **`client/src/components/AccountMenu.tsx`**: in `ReferrerMenuItems` (the server-verdict gate for
   `verified` and `code_required`), add a `MenuItem` labelled "Referrer home" that navigates to
   `/referrer-home` (use an already imported icon such as `Users` or `BriefcaseBusiness`), beside
-  "My Company Inbox" and "My impact". Keep the existing gate, order of the other items and every
-  other menu entry unchanged. This gives phone and desktop one direct entry without adding a
-  seventh slot to the phone bottom bar at 320px.
+  "My Company Inbox", "My impact" and "Share a referral drive". Keep the existing gate, order of the
+  other items and every other menu entry unchanged. This gives phone and desktop one direct entry
+  without adding a seventh slot to the phone bottom bar at 320px.
 - **`client/src/components/accountMenu.test.tsx`** (red first): a server-verified referrer sees
   "Referrer home" and selecting it lands on `/referrer-home`; an unverified account (and a failed
   access check) does not see it; the existing "My Company Inbox", "My impact" and sign-out tests
@@ -94,10 +95,10 @@ dependency, price, money, login, identity, privacy, legal or ranking-order chang
 
 ## Sources
 
-- Code read 20 Dec 2026 (main `18bd83f55`): `client/src/components/goal/nav.ts:20-33`;
+- Code read 20 Dec 2026 (main `194643ed1`): `client/src/components/goal/nav.ts:20-33`;
   `client/src/components/goal/GoalShell.tsx:249-256,341-361`;
   `client/src/components/goal/GoalMoreMenu.tsx:15-20`;
-  `client/src/components/AccountMenu.tsx:81-92`;
+  `client/src/components/AccountMenu.tsx:81-93`;
   `client/src/components/goal/SignedInAs.tsx:90-101`;
   `client/src/components/goal/SignedInWelcome.tsx`;
   `client/src/pages/MyCompanyInbox.tsx:341-345`;
