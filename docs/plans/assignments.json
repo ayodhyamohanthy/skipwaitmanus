@@ -21752,6 +21752,73 @@
       "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The tokenised entry routes lack recorded Gauge 8/8 and Agent proof and live 1280/390 captures; only the /refer referrer own-link state passed at 320/390/1280 in LQ-referrer-journey. Prove each with a fresh token in live QA (or its owning sandbox journey) at 1280/390, record Gauge/Agent lines and queue real defects as their own rows (D-200). No login or money change."
     },
     {
+      "row": "QUEUE",
+      "packet": "docs/plans/QUEUE-deploy-reconcile.md",
+      "syncedTo": "D-890",
+      "status": "todo",
+      "epic": "QUEUE",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "QUEUE-deploy-reconcile",
+      "title": "Deploy API livelocked because CI completion queues a run that replaces the pending one; reconcile production with main on a ten-minute clock instead (D-890)",
+      "lane": "queue-deploy-reconcile",
+      "branch": "agent/queue/deploy-reconcile",
+      "owns": [
+        "scripts/deployReconcile.mjs",
+        "scripts/deployReconcile.test.ts",
+        ".github/workflows/deploy-reconcile.yml",
+        "docs/plans/QUEUE-deploy-reconcile.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md"
+      ],
+      "note": "Measured 20 Dec 2026: last successful Deploy API run 10:39Z, then 34 runs, 22 cancelled with zero jobs, production stuck on 47fb0d200. Owner direction: a livelock is not a queue, build the reconciliation now."
+    },
+    {
+      "row": "QUEUE",
+      "packet": "docs/plans/QUEUE-catch-up-any-earlier-run.md",
+      "syncedTo": "D-965",
+      "status": "todo",
+      "epic": "QUEUE",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "QUEUE-catch-up-any-earlier-run",
+      "title": "The catch-up workflows still decide one head three times because D-865 counted only completed runs; count a run in flight as the decision (D-965)",
+      "lane": "queue-catch-up-any-earlier-run",
+      "branch": "agent/queue/catch-up-any-earlier-run",
+      "owns": [
+        "scripts/catchUpOncePerHead.mjs",
+        "scripts/catchUpOncePerHead.test.ts",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/plans/QUEUE-catch-up-any-earlier-run.md"
+      ],
+      "note": "Measured 20 Dec 2026 11:41Z: 25 of the last 100 runs on one head, three whole dispatch batches, oldest queued run 18 minutes old. Owner direction: remove the gates that make a merge wait."
+    },
+    {
+      "row": "QUEUE",
+      "packet": "docs/plans/QUEUE-row-files.md",
+      "syncedTo": "D-849",
+      "status": "todo",
+      "epic": "QUEUE",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "QUEUE-row-files",
+      "title": "Two lanes adding work to the queue conflict in docs/plans/assignments.json: a new row goes in its own file and a generator copies it in, keeping the picker's read path and every landing instruction unchanged (D-849)",
+      "lane": "queue-row-files",
+      "branch": "agent/queue/queue-row-files",
+      "owns": [
+        "scripts/taskRows.mjs",
+        "scripts/taskRows.test.ts",
+        "docs/plans/tasks/",
+        ".gitattributes",
+        "AGENTS.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/plans/QUEUE-row-files.md"
+      ],
+      "note": "Owner direction 20 Dec 2026: remove the gates that make a merge wait, one change per PR, do not wait for one merge before starting the next. Measured before the fix: one pull request (#3909) took three collisions in twenty-five minutes. Proof in D-849 (4)."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
       "syncedTo": "D-582",
@@ -30130,6 +30197,28 @@
       "note": "D-815 CEO review (D-503, D-770, D-772, D-777, D-783, D-795, D-798, D-799, D-804, D-811, D-813, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 68af2fde3, main aa5903a03) GET /api/jobs/results?q=london%20engineer answers total 32 with no split while ?location=London&q=engineer answers 485; ?q=bengaluru%20engineer 1 vs 333; ?q=india%20engineer 11 vs 544; ?q=new%20york%20engineer 4 vs 1,020; ?q=san%20francisco%20engineer 18 vs 1,790; ?q=bengaluru%20software%20engineer 0 vs 123; ?q=new%20york%20software%20engineer 0 vs 392; ?q=london%20software%20engineer 16 vs 159; ?q=india%20designer 3 vs 25; ?q=bengaluru%20designer 0 vs 18; GET /api/search?q=london%20engineer&loc=India&locationDetails=1&locDefault=1&typos=1&offset=0 answers kind job-title, total 32, locationResult {location: India, state: none}; /jobs?q=bengaluru%20software%20engineer renders No jobs match this search. Code: server/locationSearch.ts:148-174 (splitTrailingLocation reads tokens.slice(-size) only); server/jobExplorerStore.ts:714,762; server/search.ts:667-670; shared/jobsResults.ts:296-309 (leadingPlaceCandidate strips trailing job-search words only for a place-only query, D-795); client/src/pages/jobs/JobsResultsPage.tsx:84-109 already applies splitQuery/splitLocation. Fix: add a pure splitLeadingLocation(phrase, index?) in server/locationSearch.ts beside splitTrailingLocation that reads a leading known place (1-3 words or an everyday country name, exact gazetteer match or country alias, never a JOB_SEARCH_WORDS/EMPLOYMENT_TYPE_WORDS/TITLE_WORDS word) followed by at least one role word and returns { query: remaining words, location: typed place }; a leading in is not a place, a leading remote stays with D-772/D-777/D-796/D-813, a company whose own name starts with a place (London Stock Exchange) stays whole through the caller's listed-company check (D-770), and a query with no leading place is unchanged; apply it in server/jobExplorerStore.ts when no place was chosen (a connection default locDefault=1 does not count, D-514) and the trailing split found nothing, returning splitQuery/splitLocation like the trailing split (london engineer -> location=London, q=engineer; bengaluru software engineer -> location=Bengaluru, q=software engineer; london engineer jobs -> the same after the job-search-word strip); use the same helper in server/search.ts so london engineer answers the London engineer jobs with locationResult {location: london, state: matched} and splitQuery: engineer; keep every existing trailing, remote, work-mode, employment-type and place-only split unchanged. Red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts and server/search.test.ts; keep every existing fixture unchanged. Shares server/locationSearch.ts, server/jobExplorerStore.ts and server/search.ts with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-leading-place-query.md."
     },
     {
+      "id": "SEARCH-leading-place-space-qualifier",
+      "title": "Place-first queries with a space-qualified place (\"austin tx engineer\", \"new york ny hybrid jobs\") split at the shorter place and leave the qualifier as a title word: read the D-856 space qualifier in splitLeadingLocation and isKnownPlaceName (D-503, D-815, D-856)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-leading-place-space-qualifier.md",
+      "tier": 2,
+      "lane": "search-leading-place-space-qualifier",
+      "branch": "agent/queue/search-leading-place-space-qualifier",
+      "status": "todo",
+      "syncedTo": "D-967",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.test.ts",
+        "docs/plans/SEARCH-leading-place-space-qualifier.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-967 CEO review (seeker journey, search; D-503, D-815, D-856, D-897, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API and web 0b1be7b9c): GET /api/jobs/results?q=austin%20tx%20engineer answers total 4 with splitQuery \"tx engineer\", splitLocation \"austin\" while q=engineer&location=austin%20tx answers 201; new york ny engineer 24 (ny engineer/new york) vs 1,020; london uk engineer 19 (uk engineer/london) vs 485; san francisco ca engineer 206 (ca engineer/san francisco) vs 1,790; bengaluru india engineer 6 (india engineer/bengaluru) vs 333; toronto on engineer 68 (on engineer/toronto) vs 233; sydney nsw engineer 0 (nsw engineer/sydney) vs 68; austin tx hybrid jobs 1 (splitQuery austin tx, splitWorkMode hybrid) vs location=austin%20tx&workMode=hybrid 175; austin tx remote jobs 0 vs 25; new york ny hybrid jobs 0 vs 325; london uk remote jobs 1 vs 68; austin tx remote engineer 0 vs q=engineer&location=austin%20tx&workMode=remote 6; austin tx hybrid engineer 1 vs 96; new york ny hybrid engineer 2 vs 147; london uk remote engineer 0 vs 17; the unqualified leading place (austin engineer 201, austin hybrid jobs 175) and the trailing space-qualified form (engineer in austin tx 201, hybrid jobs in austin tx 175) already work; the one search box mirrors it (q=austin%20tx%20engineer&locationDetails=1 answers locationResult location austin, query tx engineer; q=austin%20tx%20hybrid%20jobs answers 2,315 with no locationResult while q=austin%20hybrid%20jobs answers 175). Cause: server/locationSearch.ts:397 splitLeadingLocation found checks only isCountryAlias, locationTerms and an exact gazetteer match (never the D-856 spaceQualifierQueries rewrite splitTrailingLocation uses at :369-371), and server/locationSearch.ts:39-46 isKnownPlaceName likewise never resolves a space-qualified place, so placeFirstRemoteQuery (server/jobExplorerStore.ts:813-816, server/search.ts:932-935) and placeFirstWorkModeQuery (server/jobExplorerStore.ts:838-841, server/search.ts:1004-1007) reject austin tx/new york ny/london uk. Fix per packet docs/plans/SEARCH-leading-place-space-qualifier.md: read the D-856 spaceQualifierQueries rewrite in isKnownPlaceName and in splitLeadingLocation found, keeping the longest head first; red-first tests in server/locationSearch.test.ts, server/jobExplorerStore.test.ts and server/search.test.ts; live readback after deploy. Shares server/locationSearch.ts, server/locationSearch.test.ts, server/jobExplorerStore.test.ts and server/search.test.ts with the open SEARCH-* rows; whoever lands second merges current main and keeps both changes. No schema, migration, API shape, switch, environment key, dependency, provider call, price, money, login, identity, privacy, legal or ranking-order change."
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/AUTH-referrer-passkey-surfaces.md",
       "syncedTo": "D-817",
@@ -32679,7 +32768,7 @@
       "tier": 2,
       "lane": "board-stuck-docs-prs",
       "branch": "agent/queue/board-stuck-docs-prs",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-949",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -32791,6 +32880,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-956 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-363, D-043, D-473, D-055, D-437, D-434, D-200, D-085): fixture on main cb156940c (SUPPLY_REWARD_V2_ENABLED true): a listed company with companyDomains neutrinos.com (primary) and goneutrinos.com (sibling) and an active companyCoverageInvitations row at neutrinos.com; fulfillCompanyCoverageInvitation(joiner, { inviteCode, workEmailDomain: \"goneutrinos.com\" }) answers {\"rewarded\":false,\"reason\":\"ineligible\"} and marks the invitation ineligible; completeWorkEmailOtpEnrollment({ receipt, email: \"joiner@goneutrinos.com\", userId, inviteCode }) answers {\"workEmailDomain\":\"goneutrinos.com\",\"reward\":{\"rewarded\":false},\"replayed\":false} and leaves the invitation active; the exact-domain control (\"neutrinos.com\") answers {\"rewarded\":false,\"reason\":\"pending_first_decision\"} and completed. Code: server/db.ts:2114 (invitation.companyDomain === domain) and :5912 (invitation.companyDomain !== workEmailDomain) compare by exact string, and server/supplyReward.ts:147 does the same inside createPendingSupplyRewardTx, while every other path treats a listed company’s registered domains as one company (resolveListedCompanyDomainFamily, server/companyDomainRouting.ts:8-24, used at server/db.ts:3028, :3514, :3538, :4402; D-363, D-828) and docs/SUPPLY_SPRINT.md:40 states the rule for a referrer’s listed domain. Neutrinos (go-neutrinos) is D-064 corridor shortlist #4 (docs/SUPPLY_SPRINT.md:47) and lists neutrinos.com and goneutrinos.com (shared/companyDirectorySeed.ts:32); a request keeps either listed domain from its job link (server/db.ts:2765-2772) and writes the invitation at that exact domain (:3208). The invited colleague still verifies and receives the waiting asks (server/db.ts:2149) but the inviter’s pending reward is never created, the legacy path burns the invitation as ineligible, the OTP path leaves it active with no reason, and recordReachInviteArrivalSafely never records the arrival (:2139, :5939). Task: in completeWorkEmailOtpEnrollment (server/db.ts:2113-2114) and fulfillCompanyCoverageInvitation (:5911-5913) match the joiner’s normalised work-email domain against resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain).domains instead of exact equality, and replace the exact compare in createPendingSupplyRewardTx (server/supplyReward.ts:147) with the same listed-family check; keep active/self/duplicate/own-employer/sandbox checks, D-055, D-473 pending behaviour and the unlisted-or-other-company refusal; red-first tests in server/reachInvites.test.ts and server/supplyReward.test.ts. No schema, migration, switch, env key, dependency, price, money-rule, login, identity, privacy, legal, ranking or copy change. Packet docs/plans/REFER-coverage-invite-domain-family.md."
+    },
+    {
+      "id": "REFER-settings-gate",
+      "title": "/settings Notifications renders referrer alert controls for a code_required session and their saves fail with the step-up message and no code field: gate the Referrer alerts section on useReferrerAccess with GoalWorkEmailStepUp (D-057, D-245, D-494, D-408, D-901)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-settings-gate.md",
+      "tier": 2,
+      "lane": "refer-settings-gate",
+      "branch": "agent/queue/refer-settings-gate",
+      "status": "todo",
+      "syncedTo": "D-950",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/goal/settings/NotificationsSection.tsx",
+        "client/src/components/settings/settingsQueries.ts",
+        "client/src/pages/settings.slackTriage.test.tsx",
+        "client/src/pages/settingsGoal.test.tsx",
+        "docs/plans/REFER-settings-gate.md",
+        "docs/plans/tasks/1294-REFER-settings-gate.json",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-950 CEO review (referrer journey focus; D-057, D-245, D-494, D-408, D-901, D-919, D-923, D-933, D-935, D-936, D-940, D-153, D-437, D-434, D-200, D-085): code read 21 Dec 2026 (main 46bd87961): client/src/pages/goal/settings/NotificationsSection.tsx:39,59-69 reads useCompanyAccess and shows the Referrer alerts section (NewAskEmailRow :19-36 and SlackAlerts :67) whenever hasVerifiedWorkEmail(access.data) is true; useCompanyAccess (client/src/components/settings/settingsQueries.ts:6-8) calls fetchCompanyAccess (client/src/components/settings/settingsApi.ts:112-114), which returns only { verifiedCompanyAccess, workEmailDomain } and drops codeRequired, while the server sends codeRequired: body.verifiedCompanyAccess && !sessionPasses (server/privateReferralRoutes.ts:1354), and hasVerifiedWorkEmail (settingsApi.ts:118 -> isVerifiedReferrer, shared/referrerAccess.ts:69) is true for a code_required session. Both referrer actions inside are behind the D-057 session gate (server/referrerSessionGate.ts:270-292, 403 workEmailCodeRequiredBody(), shared/referrerStepUp.ts:25-26): PUT /api/referrer-preferences is in REFERRER_ACTION_ROUTES at server/referrerSessionGate.ts:123 (GET server/profileRoutes.ts:112-120 is not gated), so the email switch loads (NotificationsSection.tsx:21) and clicking it calls saveReferrerPreferences (:23 -> client/src/components/referrer-home/referrerData.ts:135-144,170-172) which throws the step-up sentence and the row shows only the generic 'We could not save that. Try again.' (:33) with no code field; GET/PUT/DELETE /api/referrer/slack-webhook are in REFERRER_ACTION_ROUTES at server/referrerSessionGate.ts:88-90 (handlers server/privateReferralRoutes.ts:537-566), so SlackAlerts (client/src/pages/goal/settings/slackAlerts.tsx:14) gets the 403, fetchSlackStatus (settingsApi.ts:146-148; readReply :104-110) throws 'Confirm your work email with a code to continue.', and :41 renders that step-up sentence as the GoalErrorState title with 'Nothing was changed. Check your connection and try again.' and a Try again that can never succeed, no code field and no step-up. Tests client/src/pages/settings.slackTriage.test.tsx:34-79 and settingsGoal.test.tsx:177-205,352-362 stub only a verified access payload and never cover code_required. No open row or PR covers it: D-935 wall-link, D-936 drives and referrer-setup, D-940 company verify links, D-933 find-candidates, D-923 conversation, D-901 inbox/home. Fix per packet docs/plans/REFER-settings-gate.md: in NotificationsSection read useReferrerAccess and render the referrer-alerts part by status - checking shows a status line and no switch/Slack form or referrer fetch, error shows the existing retryable access GoalErrorState, code_required shows GoalWorkEmailStepUp access={access.access} inside Section title=Referrer alerts with no NewAskEmailRow/SlackAlerts and no referrer fetch, unverified/signed-out render nothing (unchanged), verified shows the existing controls; update the useCompanyAccess comment in settingsQueries.ts and keep How we reach you, push, alert channels and copy unchanged; red-first tests in client/src/pages/settings.slackTriage.test.tsx mocking useReferrerAccess (code_required step-up with no switch/Slack form and no referrer fetch, checking, error retry, unverified hidden, verified existing tests green) and update the affected settingsGoal.test.tsx notifications/access-error cases without weakening them. No server, API shape, schema, migration, route, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/REFER-settings-gate.md."
     }
   ]
 }
