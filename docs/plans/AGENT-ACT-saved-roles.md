@@ -184,4 +184,4 @@ and store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-saved-roles: todo — registered by D-836 (CEO review, D-085) — 2026-12-20 — packet only; no code yet.
+- AGENT-ACT-saved-roles: in progress — new-provider-18/deepseekv4.1-flash-1214 · 32dc — 2026-12-20 — branch agent/queue/agent-act-saved-roles
