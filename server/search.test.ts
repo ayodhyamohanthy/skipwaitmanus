@@ -4463,3 +4463,63 @@ describe("SEARCH-career-stage-level-query (D-892): career-stage phrases map to t
     }
   });
 });
+
+describe("SEARCH-company-place-jobs-query (D-966): a company and a place with a job-search word in the one search box", () => {
+  const meta = company({ id: 6, slug: "meta", name: "Meta", domains: ["meta.com"] });
+  const openai = company({ id: 7, slug: "openai", name: "OpenAI", domains: ["openai.com"] });
+  const amazon = company({ id: 8, slug: "amazon", name: "Amazon", domains: ["amazon.com"] });
+  const companies = [acme, stripe, google, meta, openai, amazon];
+  const catalog = [
+    job({ id: 301, title: "Payments Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe", locations: ["London"] }),
+    job({ id: 302, title: "Software Engineer", companyId: google.id, companySlug: "google", companyName: "Google", locations: ["London"] }),
+    job({ id: 303, title: "Research Engineer", companyId: openai.id, companySlug: "openai", companyName: "OpenAI", locations: ["London"] }),
+    job({ id: 304, title: "Software Engineer", companyId: meta.id, companySlug: "meta", companyName: "Meta", locations: ["London"] }),
+    job({ id: 305, title: "Operations Manager", companyId: amazon.id, companySlug: "amazon", companyName: "Amazon", locations: ["London"] }),
+  ];
+  const searchDeps = (searchJobs: UniversalSearchDeps["searchJobs"]) => deps({
+    loadDirectory: async () => ({ companies, presentIds: new Set<number>() }),
+    searchJobs,
+  });
+
+  it("q=london stripe jobs searches the Stripe jobs in London with locationResult query stripe", async () => {
+    const reads = vi.fn(async () => catalog);
+    const result = await runUniversalSearch("london stripe jobs", searchDeps(reads), undefined, undefined, true);
+    expect(result.locationResult).toEqual({ location: "london", state: "matched", query: "stripe" });
+    expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(result.kind).toBe("company-name");
+    expect(reads).toHaveBeenCalledWith("stripe", SEARCH_JOB_LIMIT * 5, "london", [stripe.id]);
+    const explicitReads = vi.fn(async () => catalog);
+    const explicit = await runUniversalSearch("stripe", searchDeps(explicitReads), undefined, "london", true);
+    expect(result.jobs.map(hit => hit.id)).toEqual(explicit.jobs.map(hit => hit.id));
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("q=london stripe without a job-search word searches the Stripe jobs in London", async () => {
+    const reads = vi.fn(async () => catalog);
+    const result = await runUniversalSearch("london stripe", searchDeps(reads), undefined, undefined, true);
+    expect(result.locationResult).toEqual({ location: "london", state: "matched", query: "stripe" });
+    expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(reads).toHaveBeenCalledWith("stripe", SEARCH_JOB_LIMIT * 5, "london", [stripe.id]);
+  });
+
+  it.each([
+    ["london google jobs", "google"],
+    ["london meta jobs", "meta"],
+    ["london openai jobs", "openai"],
+    ["london amazon jobs", "amazon"],
+  ] as const)("q=%j reads %j as the company and london as the place", async (q, slug) => {
+    const reads = vi.fn(async () => catalog);
+    const result = await runUniversalSearch(q, searchDeps(reads), undefined, undefined, true);
+    expect(result.locationResult).toEqual({ location: "london", state: "matched", query: slug });
+    expect(result.companies.map(hit => hit.slug)).toEqual([slug]);
+    expect(result.kind).toBe("company-name");
+  });
+
+  it("keeps q=stripe london jobs as the Stripe jobs in London", async () => {
+    const reads = vi.fn(async () => catalog);
+    const result = await runUniversalSearch("stripe london jobs", searchDeps(reads), undefined, undefined, true);
+    expect(result.locationResult).toEqual({ location: "london", state: "matched", query: "stripe" });
+    expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(reads).toHaveBeenCalledWith("stripe", SEARCH_JOB_LIMIT * 5, "london", [stripe.id]);
+  });
+});
