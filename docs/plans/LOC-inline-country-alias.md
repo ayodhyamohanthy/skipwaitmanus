@@ -106,6 +106,7 @@ unchanged; only the trailing country alias now splits.
 
 ## Status
 
+- LOC-inline-country-alias: in progress — new-provider-19/deepseekv4.1-flash-1214 · 800d — 2026-12-20 — branch agent/queue/loc-inline-country-alias
 - 20 Dec 2026: registered by CEO review D-804 (new-provider-19/deepseekv4.1-flash-1214 · 2680)
   under D-441, D-464, D-770, D-772, D-777, D-793, D-153, D-437, D-434, D-200, D-085; docs-only
   carrier, no build yet.
