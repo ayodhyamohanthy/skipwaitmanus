@@ -353,4 +353,19 @@ describe("llms.txt (D-443)", () => {
     expect(acting).toBeDefined();
     expect(acting).toContain("requesting, checking and downloading that person's own data export through the grant surface");
   });
+
+  it("documents the agent resume routes and the truthful acting sentence (D-443, D-846)", () => {
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/resumes"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/resumes`");
+    expect(line).toContain("`GET /api/agent/v1/resumes` returns the grant owner's own resumes");
+    expect(line).toContain("`POST /api/agent/v1/resumes` needs the `send` scope");
+    expect(line).toContain("takes the raw file bytes with `Content-Type` one of `application/pdf`");
+    expect(line).toContain("`X-Resume-Filename` the URL-encoded file name");
+    expect(line).toContain("follows the person's own 10 MB cap, signature and active-content checks");
+    expect(line).toContain("answering `201 { resume: { id, fileName, mimeType, fileSize } }`");
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("listing and uploading that person's own resumes through the grant surface");
+  });
 });

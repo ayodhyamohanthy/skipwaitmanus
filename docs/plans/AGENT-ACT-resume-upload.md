@@ -89,16 +89,20 @@ referrer-search visibility) stay in the person's own signed-in session.
     account's rows).
   - `POST /api/agent/v1/resumes`: needs the existing `send` scope (`grant.canSend`); without it
     answers `403 { error: AGENT_ERROR.resumeScope }` and never touches the store. Accepts the
-    same JSON body the person's `POST /api/documents` accepts: `{ fileName, mimeType, dataUrl }`
-    with `fileName` 1-200 chars, `mimeType` one of the five allowed types, `dataUrl` a base64
-    `data:<mime>;base64,<data>` string whose decoded bytes are 1 byte to 10 MB (a 14 MB JSON body
-    cap, 413 `"Documents must be 10 MB or smaller"`). Calls `deps.uploadResume(grant.userId,
-    { fileName, mimeType, buffer })`, which runs the same `preparePrivateDocument` + `storagePut`
-    + `createReferralAttachment` pipeline the person's route uses (never re-implement validation,
-    active-content checks or storage). Answers `201 { resume: { id, fileName, mimeType, fileSize } }`;
-    a `DocumentValidationError` answers its own status and plain message (400 invalid
-    type/signature, 413 size); a missing dep or any other failure answers 503/500 with a plain
-    message.
+    same raw upload shape the person's `POST /api/documents/raw` route accepts: `Content-Type`
+    one of the five allowed types, `X-Resume-Filename` a URL-encoded file name (1-200 chars after
+    decoding), body 1 byte to 10 MB (a route-level `express.raw` parser with a 10 MB limit; the
+    global 256 KB JSON parser in `server/_core/index.ts` skips these content types, so no
+    unowned file changes; a larger body answers 413 `"Documents must be 10 MB or smaller"`). The
+    JSON `{ fileName, mimeType, dataUrl }` body named in D-846 is replaced by this raw shape
+    because that global parser rejects JSON bodies over 256 KB and `server/_core/index.ts` is not
+    in this row's `owns`; the same pipeline, five types, 10 MB cap and responses are kept. Calls
+    `deps.uploadResume(grant.userId, { fileName, mimeType, buffer })`, which runs the same
+    `preparePrivateDocument` + `storagePut` + `createReferralAttachment` pipeline the person's
+    route uses (never re-implement validation, active-content checks or storage). Answers
+    `201 { resume: { id, fileName, mimeType, fileSize } }`; a `DocumentValidationError` answers its
+    own status and plain message (400 invalid type/signature, 413 size); a missing dep or any
+    other failure answers 503 with a plain message.
   - Record one audit event per call (`agent.resumes_list`, `agent.resume_upload`) with outcome
     `success` / `denied` / `failure`; the detail names only the MIME type and byte size — never
     the file name, bytes or content.
@@ -106,22 +110,22 @@ referrer-search visibility) stay in the person's own signed-in session.
   mimeType, buffer }) => Promise<{ id, fileName, mimeType, fileSize }>`) to
   `SeekerAgentRouteDeps` in `server/seekerAgentRoutes.ts`, wire it in
   `createSeekerAgentSourceDeps()` to the same document pipeline the person's route uses
-  (`preparePrivateDocument`, `storagePut`, `createReferralAttachment`), and add `"uploadResume"`
-  to the function's return `Pick`. `server/_core/index.ts` already spreads that object into
-  `registerSeekerAgentRoutes`; if the pipeline needs the storage/attachment deps passed in, add
-  them there beside the existing `registerPrivateReferralRoutes` wiring.
+  (`preparePrivateDocument`, the same R2/Forge/DB `storagePut` selection, `createReferralAttachment`,
+  the owner's `skipwait/private-referrals/<openId>/` prefix), and add `"uploadResume"` to the
+  function's return `Pick`. `server/_core/index.ts` already spreads that object into
+  `registerSeekerAgentRoutes` and needs no change.
 - **`shared/seekerAgents.ts`**: add `resumeScope: "This agent cannot upload a resume"` to
-  `AGENT_ERROR`; add strict `agentResumeSchema`, `agentResumesResponseSchema`,
-  `agentResumeUploadInputSchema` (fileName, mimeType enum, dataUrl max length) and
-  `agentResumeUploadResponseSchema` so the agent view is one contract.
+  `AGENT_ERROR`; add `AGENT_RESUME_MIME_TYPES`, strict `agentResumeSchema`,
+  `agentResumesResponseSchema` and `agentResumeUploadResponseSchema` so the agent view is one
+  contract.
 - **`server/seekerAgentResumes.test.ts`**: red-first route tests — any live grant lists only its
   own resumes; a grant with `send` uploads a valid PDF and answers 201 with the new resume; a
   grant without `send` answers 403 and never calls the upload dep; an invalid MIME type, a
-  mismatched signature or a >10 MB payload answers 400/413 with the plain message; a missing
-  fileName or dataUrl answers 400; the agent switch off answers 404 before identity or store
-  work; revoked, expired, paused grants and calls over the per-grant cap are refused as the
-  existing routes refuse them; an unavailable upload dep answers 503; each success, denial and
-  failure records its audit event with only the MIME type and byte size.
+  missing or empty file name, a mismatched signature or a >10 MB payload answers 400/413 with the
+  plain message; the agent switch off answers 404 before identity or store work; revoked,
+  expired, paused grants and calls over the per-grant cap are refused as the existing routes
+  refuse them; an unavailable upload dep answers 503; each success, denial and failure records
+  its audit event with only the MIME type and byte size.
 - **`client/public/llms.txt`**: list `GET /api/agent/v1/resumes` and `POST /api/agent/v1/resumes`
   on the grant REST surface (any live grant lists the grant owner's resumes; uploading needs the
   `send` scope and follows the same 10 MB, five-type and active-content rules as the person's own

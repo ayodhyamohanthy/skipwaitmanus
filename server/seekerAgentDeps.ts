@@ -4,7 +4,12 @@
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { assistantApprovals, notifications, referralAttachments, seekerAgentControls, seekerAgentDrafts, seekerAgentEvents, seekerAgentGrants, users } from "../drizzle/schema";
 import { getDb } from "./db";
-import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole } from "./db";
+import { askLevelCostEnabled, countRecentMessagesBySender, getApprovedReferralProgressStatus, listJobSeekerCompanyReferrals, listReferralConversation, previewBandedAskCost, confirmReferredBySeekerForUser, reconfirmWaitingAsk, sendReferralConversationMessage, updateReferralProgress, withdrawCompanyReferralRequest, getMyProfile, updateMyProfile, listMyWorkItems, createWorkItem, updateWorkItem, deleteWorkItem, listSavedRoles, setSavedRole, createReferralAttachment } from "./db";
+import { preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK } from "./documentValidation";
+import { sanitizeDocumentName } from "./documentUpload";
+import { r2Configured, storagePut as r2StoragePut } from "./storageCloudflare";
+import { storagePut as forgeStoragePut } from "./storage";
+import { dbStoragePut } from "./storageDb";
 import { getSeekerSetup, updateSeekerSetup } from "./seekerSetup";
 import { defaultBlockUser, defaultFindCounterpart, defaultListBlocks, defaultUnblockUser, getBlockedRequestIds as getBlockedReferralRequestIds } from "./blocksRoutes";
 import { readPreAcceptQuestion, replyPreAcceptQuestion } from "./preAcceptQuestionStore";
@@ -216,7 +221,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport"> {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport"> {
   const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
@@ -369,6 +374,24 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       latest: userId => getLatestDataExport(userId),
       request: userId => requestDataExport(userId),
       file: (userId, id) => getDataExportFile(userId, id),
+    },
+    /**
+     * D-443 (2), D-846 (AGENT-ACT-resume-upload): the person's own private resume
+     * upload pipeline (`preparePrivateDocument` + `storagePut` +
+     * `createReferralAttachment`), on the grant owner's own private prefix. The
+     * same five types, 10 MB cap, signature/active-content checks and storage
+     * backend selection the person's own upload routes use.
+     */
+    uploadResume: async (userId, input) => {
+      const db = await requireDb();
+      const [owner] = await db.select({ openId: users.openId }).from(users).where(eq(users.id, userId)).limit(1);
+      if (!owner?.openId) throw new Error("Account is not available");
+      const prepared = await preparePrivateDocument(input, UPLOAD_ACTIVE_CONTENT_CHECK);
+      const path = `skipwait/private-referrals/${owner.openId}/${Date.now()}-${sanitizeDocumentName(prepared.fileName)}`;
+      const put = (r2Configured() ? r2StoragePut : process.env.BUILT_IN_FORGE_API_URL && process.env.BUILT_IN_FORGE_API_KEY ? forgeStoragePut : dbStoragePut) as (key: string, data: Buffer, contentType?: string) => Promise<{ key: string }>;
+      const { key } = await put(path, prepared.buffer, prepared.mimeType);
+      const { id } = await createReferralAttachment(userId, { fileName: prepared.fileName, mimeType: prepared.mimeType, fileSize: prepared.fileSize, fileKey: key });
+      return { id, fileName: prepared.fileName, mimeType: prepared.mimeType, fileSize: prepared.fileSize };
     },
     /**
      * SKIPPY-6 / D-060: one in-app notice, and at most one email a day with a

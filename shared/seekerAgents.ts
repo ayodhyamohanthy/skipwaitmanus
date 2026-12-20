@@ -380,6 +380,37 @@ export type AgentSavedRolesResponse = z.infer<typeof agentSavedRolesResponseSche
 export const agentSavedRoleResultSchema = z.strictObject({ saved: z.boolean() });
 export type AgentSavedRoleResult = z.infer<typeof agentSavedRoleResultSchema>;
 
+/**
+ * D-443 (2), D-846 (AGENT-ACT-resume-upload): the five resume types the person's own upload routes
+ * accept, and the agent's view of one resume — the same fields the person's resume list returns,
+ * never the file bytes or another account's rows.
+ */
+export const AGENT_RESUME_MIME_TYPES = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "image/png",
+  "image/jpeg",
+] as const;
+export type AgentResumeMimeType = (typeof AGENT_RESUME_MIME_TYPES)[number];
+export const agentResumeSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  fileName: z.string().max(200),
+  createdAt: z.iso.datetime(),
+});
+export type AgentResume = z.infer<typeof agentResumeSchema>;
+export const agentResumesResponseSchema = z.strictObject({ resumes: z.array(agentResumeSchema) });
+export type AgentResumesResponse = z.infer<typeof agentResumesResponseSchema>;
+export const agentResumeUploadResponseSchema = z.strictObject({
+  resume: z.strictObject({
+    id: z.number().int().positive().max(2_147_483_647),
+    fileName: z.string().max(200),
+    mimeType: z.enum(AGENT_RESUME_MIME_TYPES),
+    fileSize: z.number().int().positive().max(10 * 1024 * 1024),
+  }),
+});
+export type AgentResumeUploadResponse = z.infer<typeof agentResumeUploadResponseSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -438,4 +469,6 @@ export const AGENT_ERROR = {
   profileScope: "This agent cannot change your profile or work",
   /** D-443 (2), D-774 (AGENT-ACT-data-export): requesting or downloading the personal data export needs the `send` scope. */
   dataExportScope: "This agent cannot request or download your data export",
+  /** D-443 (2), D-846 (AGENT-ACT-resume-upload): uploading a resume needs the `send` scope. */
+  resumeScope: "This agent cannot upload a resume",
 } as const;
