@@ -31051,6 +31051,30 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-company-alerts.md",
+      "syncedTo": "D-734",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-company-alerts",
+      "title": "An agent acting for a seeker cannot list, add, pause or delete watched-company alerts: the seeker-alert routes are session-only and the agent API has no company-alert route (D-443)",
+      "lane": "agent-act-company-alerts",
+      "branch": "agent/queue/agent-act-company-alerts",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentCompanyAlerts.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-company-alerts.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-734 CEO review (D-443, D-439, D-455, D-640, D-178, D-141, D-434, D-085): live API 475304e09 with a well-formed unknown swa_ key answers 401 This agent key is not valid on GET /api/agent/v1/requests, 401 Sign in to view your alerts on GET /api/seeker-alerts, 401 Sign in to watch a company on POST /api/seeker-alerts, 401 Sign in to change your alerts on PATCH /api/seeker-alerts/1 and 401 Sign in to remove your alerts on DELETE /api/seeker-alerts/1 (the routes check the session only), while GET /api/agent/v1/seeker-alerts, /api/agent/v1/company-alerts and /api/agent/v1/alerts answer 404 Not found. server/privateReferralRoutes.ts:1272,1281,1293,1306 are the four session-only seeker-alert routes; server/db.ts:748,753,770,778 are listSeekerAlerts (id, companyDomain, paused, notifiedAt, createdAt), createSeekerAlert (normalizeAlertDomain, savedAlerts cap via shared/alerts.ts:9,19,27, unique (userId, companyDomain) index), setSeekerAlertPaused and deleteSeekerAlert (foreign id = This alert is not in your account); server/db.ts:791 notifySeekerAlertsForCompany notifies every unpaused watcher once on work-email verification (server/privateReferralRoutes.ts:969,977). The agent surface has saved job-search /job-alerts (server/seekerAgentRoutes.ts:1223,1242,1271,1305) and no company-alert route; MCP list_my_alerts (server/mcpServer.ts:47,110-113, wired at server/_core/index.ts:552) reads watched-company alerts only; agent switches are live (wrangler.jsonc:87-89); llms.txt:67 lists the grant REST surface without company alerts. Add GET /api/agent/v1/company-alerts (any live grant; { alerts } whitelisted newest first), POST /api/agent/v1/company-alerts (draft scope; strict { companyDomain }; 201 { alert }; store 400 messages kept; duplicate/cap refused), PATCH /api/agent/v1/company-alerts/:alertId (draft scope; strict { paused: boolean }; { alert }) and DELETE /api/agent/v1/company-alerts/:alertId (draft scope; { deleted: true, id }) behind deps.enabled(), agentGuard and an explicit route limiter, through new optional deps in server/seekerAgentDeps.ts calling the same four server/db.ts functions with grant.userId; 403 AGENT_ERROR.companyAlertsScope without draft; 400 malformed input/id; 404 foreign/missing; 503 closed sentence when unavailable or unwired; one audit event per call naming only the alert id; list the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentCompanyAlerts.test.ts. No MCP tool, schema, migration, new scope, switch, environment key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-company-suggestions.md",
       "syncedTo": "D-874",
       "status": "done",
