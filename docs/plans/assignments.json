@@ -8936,6 +8936,26 @@
       "epic": "D-212"
     },
     {
+      "id": "AUTH-one-tap-auto-silent",
+      "title": "A signed-out first visit on a slow or flaky connection shows an unprompted Google sign-in error toast when the background One Tap ceremony request fails: fail quietly before any prompt or user action",
+      "row": "ROADMAP",
+      "packet": "docs/plans/AUTH-one-tap-auto-silent.md",
+      "tier": 2,
+      "lane": "auth-one-tap-auto-silent",
+      "branch": "agent/queue/auth-one-tap-auto-silent",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/components/auth/DeviceAutoPrompt.tsx",
+        "client/src/components/auth/deviceAutoPrompt.test.tsx",
+        "docs/plans/AUTH-one-tap-auto-silent.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-925 CEO review (D-510, D-408, D-437, D-200): run 50625460050 slow-4G captures for /, /explore, /explore/wipro and /jobs all show the toast ONE_TAP_NETWORK_FAILED (client/src/components/auth/DeviceAutoPrompt.tsx:255,275-281) because the QA guard aborts the background POST /api/auth/one-tap/ceremony (scripts/live-qa-network.mjs:75-101); a person who never interacted with Google sign-in is told to check their connection on arrival. Keep visible errors after a picked account or visible prompt (#2850); fail quietly when the background ceremony cannot reach SkipWait; flip deviceAutoPrompt.test.tsx:414 red first and pin that a picked-account verify network failure still notifies."
+    },
+    {
       "id": "D-048-R-employer-talent",
       "title": "Release the goal employer-talent page to production: add \"employer-talent\" to RELEASED (built and landed in D-048-p3-employer-talent) (D-317)",
       "row": "D-048",
@@ -24639,6 +24659,31 @@
       "note": "D-543. Refs #2665 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): network-seeker /requests at 390 reports Commit usable 9531 ms > 5000 ms (17 Dec run 49988414559), the seventh occurrence since #1993; /requests serves the landing index.html and its MyRequests chunk is not preloaded. Reproduce with local slow-4G A/B before changing code; no dependency, paid service, copy or visual change."
     },
     {
+      "id": "PERF-requests-usable-live",
+      "title": "`/requests` at 390 slow 4G still fails its live budget after PERF-requests-usable and BUG-2665 merged: bring LCP under 4000 ms and the primary action usable under 5000 ms",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-requests-usable.md",
+      "tier": 2,
+      "lane": "perf-requests-usable-live",
+      "branch": "agent/queue/perf-requests-usable-live",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.*.test.tsx",
+        "docs/plans/PERF-requests-usable.md",
+        "docs/qa/perf-requests-usable.md",
+        "design/goal-ui/captures/perf-requests-usable/**"
+      ],
+      "note": "D-925 CEO review (D-373 (6), D-409, D-438): matching post-fix live QA still fails /requests at 390 on web cb156940 (contains #3271 and #2891) — run 50625460050 reports LCP 7748 ms > 4000 and commit usable 6960 ms > 5000 (issue #2665, open), and run 50448562678 reported 5924/5522 ms; measure the live 390 waterfall and fix the remaining measured cause; the QA filer closes #2665 only on a matching live pass (D-409)."
+    },
+    {
       "id": "PERF-inbox-usable",
       "title": "`/inbox` at 390 slow 4G: primary action usable under 5000 ms after the preload fix (#2739)",
       "row": "ROADMAP",
@@ -24947,6 +24992,34 @@
       ],
       "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Clean slow-4G probe run 50175794871 on release bb4cc39f measured signed-in employer routes over the 4000 ms LCP budget at 390/1280: /employer/talent 4312/4184 ms, /employer/billing 4960/4944 ms, /employer/opportunities 4348/4124 ms, /post-opportunity 5152/4960 ms; /employer LCP is 1268/1264 ms but that paint is the loading skeleton and the account heading/real numbers first paint at 5626/5142 ms. Evidence design/goal-ui/captures/quality-employer/a11y-20261218/route-timing.json and PROOF.md. Reproduce each slice with a paired local slow-4G A/B at 390 and 1280 on a production build before changing code; if a route does not reproduce, record the paired evidence and change no code for it. Where it reproduces, make the smallest change that brings LCP to <= 4000 ms without changing what an employer sees, using the existing scripts/routePreload.ts schema and scripts/prerender-public-pages.tsx shell/preload output. Acceptance: paired A/B evidence for each route in docs/qa/, focused route-preload/prerender tests, required CI green on the exact head, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "PERF-explore-company-lcp",
+      "title": "`/explore/<slug>` company page at 390 slow 4G: bring the primary action usable under 5000 ms (and LCP under 4000 ms) without changing what a seeker or employer sees",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-explore-company-lcp.md",
+      "tier": 2,
+      "lane": "perf-explore-company-lcp",
+      "branch": "agent/queue/perf-explore-company-lcp",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/companyPagePreloads.ts",
+        "scripts/companyPagePreloads.test.ts",
+        "scripts/companyPageFunction.test.ts",
+        "functions/explore/[slug].ts",
+        "src/companySeoEdge.ts",
+        "server/companySeoEdge.test.ts",
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/pages/exploreCompany.*.test.tsx",
+        "docs/plans/PERF-explore-company-lcp.md",
+        "docs/qa/perf-explore-company-lcp.md",
+        "design/goal-ui/captures/perf-explore-company-lcp/**",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-925 CEO review (D-409, D-438, D-437, D-434, D-200): Live QA network-public at 390 on web cb156940 measured document 200, LCP 2752 ms and commit usable 5613 ms > 5000 ms on /explore/wipro (run 50625460050, issue #3632 open); the 19 Dec 05:23 UTC run 50448562678 (web cf8a4695) measured 2524/4409 ms. Reproduce at 390 on a production build and live with the slow-4G profile, record the waterfall (document, entry, CSS, company preload chunks, API), make the smallest measured change, keep every public company fact, JSON-LD, cache-control, layout and accessible name unchanged; the QA filer closes #3632 only on a matching live pass (D-409)."
     },
     {
       "row": "ROADMAP",
@@ -28229,6 +28302,36 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-738 CEO review (D-438/D-409/D-514/D-434): Live QA network-public at 390 reports /jobs LCP 4232 ms > 4000 ms and commit usable 6480 ms > 5000 ms (#3528, release cf8a4695, run 50448562678). Reproduce with a local slow-4G A/B before changing the /jobs preload graph, first-paint CSS or a deferred request; no visible content, layout, copy, URL or keyboard change, no new dependency, key or paid service; the QA filer closes #3528 on a matching live pass. D-742 CEO review (D-515 stand-in): blocked report cleared; owns widened with functions/jobs/index.ts, shared/jobsListPageHtml.ts, shared/jobsListPageHtml.test.ts, scripts/jobsListPageFunction.test.ts and docs/plans/assignments.json so the measured streaming fix (send the /jobs shell immediately and inject the server-rendered list when /api/jobs/results answers, keeping the no-JS list and the same visible page) can land; P0-jobs-page-fallback PR #3571 merged so functions/jobs/index.ts is free."
+    },
+    {
+      "id": "PERF-jobs-lcp-live",
+      "title": "`/jobs` at 390 slow 4G still fails its live budget after PERF-jobs-lcp merged: bring LCP under 4000 ms and the commit-usable action under 5000 ms without changing what a seeker sees",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-jobs-lcp.md",
+      "tier": 2,
+      "lane": "perf-jobs-lcp-live",
+      "branch": "agent/queue/perf-jobs-lcp-live",
+      "status": "todo",
+      "syncedTo": "D-925",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/JobExplorer.tsx",
+        "client/src/pages/jobs/**",
+        "docs/plans/PERF-jobs-lcp.md",
+        "docs/qa/perf-jobs-lcp.md",
+        "design/goal-ui/captures/perf-jobs-lcp/**",
+        "functions/jobs/index.ts",
+        "shared/jobsListPageHtml.ts",
+        "shared/jobsListPageHtml.test.ts",
+        "scripts/jobsListPageFunction.test.ts",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-925 CEO review (D-373 (6), D-409, D-438): the live QA acceptance is still unmet on web cb156940 (contains #3618) — run 50625460050 at 390 reports /jobs LCP 7564 ms > 4000 and commit usable 7561 ms > 5000 (issue #3633, open), and run 50448562678 reported 4232/6480 ms; measure the live 390 waterfall (document, entry, CSS, preloads, /api/jobs/results) and fix the remaining measured cause; the QA filer closes #3633 only on a matching live pass (D-409)."
     },
     {
       "row": "ROADMAP",
@@ -32765,109 +32868,6 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-956 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-363, D-043, D-473, D-055, D-437, D-434, D-200, D-085): fixture on main cb156940c (SUPPLY_REWARD_V2_ENABLED true): a listed company with companyDomains neutrinos.com (primary) and goneutrinos.com (sibling) and an active companyCoverageInvitations row at neutrinos.com; fulfillCompanyCoverageInvitation(joiner, { inviteCode, workEmailDomain: \"goneutrinos.com\" }) answers {\"rewarded\":false,\"reason\":\"ineligible\"} and marks the invitation ineligible; completeWorkEmailOtpEnrollment({ receipt, email: \"joiner@goneutrinos.com\", userId, inviteCode }) answers {\"workEmailDomain\":\"goneutrinos.com\",\"reward\":{\"rewarded\":false},\"replayed\":false} and leaves the invitation active; the exact-domain control (\"neutrinos.com\") answers {\"rewarded\":false,\"reason\":\"pending_first_decision\"} and completed. Code: server/db.ts:2114 (invitation.companyDomain === domain) and :5912 (invitation.companyDomain !== workEmailDomain) compare by exact string, and server/supplyReward.ts:147 does the same inside createPendingSupplyRewardTx, while every other path treats a listed company’s registered domains as one company (resolveListedCompanyDomainFamily, server/companyDomainRouting.ts:8-24, used at server/db.ts:3028, :3514, :3538, :4402; D-363, D-828) and docs/SUPPLY_SPRINT.md:40 states the rule for a referrer’s listed domain. Neutrinos (go-neutrinos) is D-064 corridor shortlist #4 (docs/SUPPLY_SPRINT.md:47) and lists neutrinos.com and goneutrinos.com (shared/companyDirectorySeed.ts:32); a request keeps either listed domain from its job link (server/db.ts:2765-2772) and writes the invitation at that exact domain (:3208). The invited colleague still verifies and receives the waiting asks (server/db.ts:2149) but the inviter’s pending reward is never created, the legacy path burns the invitation as ineligible, the OTP path leaves it active with no reason, and recordReachInviteArrivalSafely never records the arrival (:2139, :5939). Task: in completeWorkEmailOtpEnrollment (server/db.ts:2113-2114) and fulfillCompanyCoverageInvitation (:5911-5913) match the joiner’s normalised work-email domain against resolveListedCompanyDomainFamily(tx as LedgerTx, invitation.companyDomain).domains instead of exact equality, and replace the exact compare in createPendingSupplyRewardTx (server/supplyReward.ts:147) with the same listed-family check; keep active/self/duplicate/own-employer/sandbox checks, D-055, D-473 pending behaviour and the unlisted-or-other-company refusal; red-first tests in server/reachInvites.test.ts and server/supplyReward.test.ts. No schema, migration, switch, env key, dependency, price, money-rule, login, identity, privacy, legal, ranking or copy change. Packet docs/plans/REFER-coverage-invite-domain-family.md."
-    },
-    {
-      "id": "PERF-jobs-lcp-live",
-      "title": "`/jobs` at 390 slow 4G still fails its live budget after PERF-jobs-lcp merged: bring LCP under 4000 ms and the commit-usable action under 5000 ms without changing what a seeker sees",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PERF-jobs-lcp.md",
-      "tier": 2,
-      "lane": "perf-jobs-lcp-live",
-      "branch": "agent/queue/perf-jobs-lcp-live",
-      "status": "todo",
-      "syncedTo": "D-925",
-      "dependsOn": [],
-      "epic": "ROADMAP",
-      "owns": [
-        "scripts/routePreload.ts",
-        "scripts/routePreload.test.ts",
-        "scripts/prerender-public-pages.tsx",
-        "scripts/prerenderOutput.test.ts",
-        "client/src/pages/JobExplorer.tsx",
-        "client/src/pages/jobs/**",
-        "docs/plans/PERF-jobs-lcp.md",
-        "docs/qa/perf-jobs-lcp.md",
-        "design/goal-ui/captures/perf-jobs-lcp/**",
-        "functions/jobs/index.ts",
-        "shared/jobsListPageHtml.ts",
-        "shared/jobsListPageHtml.test.ts",
-        "scripts/jobsListPageFunction.test.ts",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-925 CEO review (D-373 (6), D-409, D-438): the live QA acceptance is still unmet on web cb156940 (contains #3618) — run 50625460050 at 390 reports /jobs LCP 7564 ms > 4000 and commit usable 7561 ms > 5000 (issue #3633, open), and run 50448562678 reported 4232/6480 ms; measure the live 390 waterfall (document, entry, CSS, preloads, /api/jobs/results) and fix the remaining measured cause; the QA filer closes #3633 only on a matching live pass (D-409)."
-    },
-    {
-      "id": "PERF-requests-usable-live",
-      "title": "`/requests` at 390 slow 4G still fails its live budget after PERF-requests-usable and BUG-2665 merged: bring LCP under 4000 ms and the primary action usable under 5000 ms",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PERF-requests-usable.md",
-      "tier": 2,
-      "lane": "perf-requests-usable-live",
-      "branch": "agent/queue/perf-requests-usable-live",
-      "status": "todo",
-      "syncedTo": "D-925",
-      "dependsOn": [],
-      "epic": "ROADMAP",
-      "owns": [
-        "scripts/routePreload.ts",
-        "scripts/routePreload.test.ts",
-        "scripts/prerender-public-pages.tsx",
-        "scripts/prerenderOutput.test.ts",
-        "client/src/pages/MyRequests.tsx",
-        "client/src/pages/myRequests.*.test.tsx",
-        "docs/plans/PERF-requests-usable.md",
-        "docs/qa/perf-requests-usable.md",
-        "design/goal-ui/captures/perf-requests-usable/**"
-      ],
-      "note": "D-925 CEO review (D-373 (6), D-409, D-438): matching post-fix live QA still fails /requests at 390 on web cb156940 (contains #3271 and #2891) — run 50625460050 reports LCP 7748 ms > 4000 and commit usable 6960 ms > 5000 (issue #2665, open), and run 50448562678 reported 5924/5522 ms; measure the live 390 waterfall and fix the remaining measured cause; the QA filer closes #2665 only on a matching live pass (D-409)."
-    },
-    {
-      "id": "PERF-explore-company-lcp",
-      "title": "`/explore/<slug>` company page at 390 slow 4G: bring the primary action usable under 5000 ms (and LCP under 4000 ms) without changing what a seeker or employer sees",
-      "row": "ROADMAP",
-      "packet": "docs/plans/PERF-explore-company-lcp.md",
-      "tier": 2,
-      "lane": "perf-explore-company-lcp",
-      "branch": "agent/queue/perf-explore-company-lcp",
-      "status": "todo",
-      "syncedTo": "D-925",
-      "dependsOn": [],
-      "epic": "ROADMAP",
-      "owns": [
-        "scripts/companyPagePreloads.ts",
-        "scripts/companyPagePreloads.test.ts",
-        "scripts/companyPageFunction.test.ts",
-        "functions/explore/[slug].ts",
-        "src/companySeoEdge.ts",
-        "server/companySeoEdge.test.ts",
-        "client/src/pages/ExploreCompany.tsx",
-        "client/src/pages/exploreCompany.*.test.tsx",
-        "docs/plans/PERF-explore-company-lcp.md",
-        "docs/qa/perf-explore-company-lcp.md",
-        "design/goal-ui/captures/perf-explore-company-lcp/**",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-925 CEO review (D-409, D-438, D-437, D-434, D-200): Live QA network-public at 390 on web cb156940 measured document 200, LCP 2752 ms and commit usable 5613 ms > 5000 ms on /explore/wipro (run 50625460050, issue #3632 open); the 19 Dec 05:23 UTC run 50448562678 (web cf8a4695) measured 2524/4409 ms. Reproduce at 390 on a production build and live with the slow-4G profile, record the waterfall (document, entry, CSS, company preload chunks, API), make the smallest measured change, keep every public company fact, JSON-LD, cache-control, layout and accessible name unchanged; the QA filer closes #3632 only on a matching live pass (D-409)."
-    },
-    {
-      "id": "AUTH-one-tap-auto-silent",
-      "title": "A signed-out first visit on a slow or flaky connection shows an unprompted Google sign-in error toast when the background One Tap ceremony request fails: fail quietly before any prompt or user action",
-      "row": "ROADMAP",
-      "packet": "docs/plans/AUTH-one-tap-auto-silent.md",
-      "tier": 2,
-      "lane": "auth-one-tap-auto-silent",
-      "branch": "agent/queue/auth-one-tap-auto-silent",
-      "status": "todo",
-      "syncedTo": "D-925",
-      "dependsOn": [],
-      "epic": "ROADMAP",
-      "owns": [
-        "client/src/components/auth/DeviceAutoPrompt.tsx",
-        "client/src/components/auth/deviceAutoPrompt.test.tsx",
-        "docs/plans/AUTH-one-tap-auto-silent.md",
-        "docs/plans/assignments.json"
-      ],
-      "note": "D-925 CEO review (D-510, D-408, D-437, D-200): run 50625460050 slow-4G captures for /, /explore, /explore/wipro and /jobs all show the toast ONE_TAP_NETWORK_FAILED (client/src/components/auth/DeviceAutoPrompt.tsx:255,275-281) because the QA guard aborts the background POST /api/auth/one-tap/ceremony (scripts/live-qa-network.mjs:75-101); a person who never interacted with Google sign-in is told to check their connection on arrival. Keep visible errors after a picked account or visible prompt (#2850); fail quietly when the background ceremony cannot reach SkipWait; flip deviceAutoPrompt.test.tsx:414 red first and pin that a picked-account verify network failure still notifies."
     }
   ]
 }
