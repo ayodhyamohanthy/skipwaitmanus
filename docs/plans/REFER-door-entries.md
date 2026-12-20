@@ -97,5 +97,4 @@ work-email field; `REFER-verify-company-search` (D-887) is the company picker;
 
 ## Status
 
-- `REFER-door-entries`: registered by CEO review D-948 on 21 Dec 2026 (main `51102d20f`); build not
-  started.
+- `REFER-door-entries`: in progress — DeepSeek V4.1 Flash 1214 · 2edd — 2026-12-21 — branch agent/queue/refer-door-entries — registered by CEO review D-948 on 21 Dec 2026 (main `51102d20f`); build started.
