@@ -132,4 +132,4 @@ legal or ranking-order change.
 
 ## Status
 
-- AUTH-referrer-passkey-surfaces: todo — registered by CEO review D-817 (2026-12-20); no build yet.
+- AUTH-referrer-passkey-surfaces: in progress — new-provider-19/deepseekv4.1-flash-1214 · 8d1f — 2026-12-20 — branch agent/queue/referrer-passkey-surfaces
