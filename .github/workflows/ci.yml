@@ -59,6 +59,10 @@ jobs:
   queue-gate:
     name: queue gate (branch naming, D-166)
     runs-on: ubuntu-latest
+    # CI-queue-slots (owner, 20 Dec): a branch-name check gates nothing on a push to main, and it should not
+    # compete for a runner with the jobs that gate a deploy. Nothing needs this job (typecheck does not), so
+    # skipping it on a main push costs nothing.
+    if: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
       pull-requests: read
@@ -334,17 +338,19 @@ jobs:
   # back to the head schema and warns, so a broken tool never reddens a pull
   # request for a reason that is not a breach.
   e2e-shard:
-    name: e2e journeys (shard ${{ matrix.shard }}/6)
+    name: e2e journeys (shard ${{ matrix.shard }}/4)
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # 846 tests take ~12 min plus ~3 min setup on a slower runner; 15 min cancelled the suite at test 843/846.
     timeout-minutes: 20
-    # GATE-e2e-shard: six shards of measured duration (scripts/e2eShardPlan.mjs). The aggregator job below
+    # GATE-e2e-shard: four shards of measured duration (scripts/e2eShardPlan.mjs). Four, not six: what CI
+    # is short of is job slots, not wall time, so two fewer jobs per run buys more than two saved minutes.
+    # The aggregator job below
     # is the one named `e2e journeys`, so the required check and the release gate keep the name they know.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4]
     services:
       mysql:
         image: mysql:8.0
@@ -504,7 +510,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$SHARD_RESULT" = "success" ]; then
-            echo "All six e2e shards passed."
+            echo "All four e2e shards passed."
             exit 0
           fi
           echo "::error::e2e shards did not all pass (aggregate: $SHARD_RESULT)."
@@ -515,7 +521,9 @@ jobs:
   capture-plan:
     name: release captures (plan)
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'pull_request' }}
+    # CI-queue-slots (owner, 20 Dec): a draft pull request releases nothing, so it plans nothing. Off the
+    # per-push path for drafts, and it never gates a merge in any case.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == false }}
     timeout-minutes: 5
     permissions:
       contents: read
