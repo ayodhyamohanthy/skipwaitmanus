@@ -229,6 +229,18 @@ describe("GET /api/jobs/results", () => {
     expect(results).toHaveBeenCalledExactlyOnceWith({ q: "remote jobs", offset: 0 });
   });
 
+  it("D-798: passes a remote-in-place split through the strict response with splitWorkMode and splitLocation and no splitQuery", async () => {
+    const split: JobsResultsResponse = { ...resultsBody, splitWorkMode: "remote", splitLocation: "india" };
+    const results = vi.fn(async () => split);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "remote in india" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitWorkMode).toBe("remote");
+    expect(response.body.splitLocation).toBe("india");
+    expect(response.body).not.toHaveProperty("splitQuery");
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "remote in india", offset: 0 });
+  });
+
   it("D-755/D-452 (8): passes the list-level updatedAt through the strict response and refuses a malformed one", async () => {
     const timed: JobsResultsResponse = { ...resultsBody, updatedAt: "2026-12-19T14:40:00.000Z" };
     const test = resultsApp({ store: fullStore({ results: async () => timed }) });

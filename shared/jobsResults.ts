@@ -244,16 +244,39 @@ export function placeOnlyJobQuery(query: string, place: string | null | undefine
 }
 
 /**
+ * D-798: "remote", "remote jobs", "remote roles", "remote work" — a leading remote phrase with no role
+ * words. Used by the store to decide whether a trailing place after a leading "remote" is the Location
+ * filter ("remote india", "remote jobs india") rather than a role search ("remote engineer").
+ */
+export function isBareRemotePhrase(query: string): boolean {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || tokens[0]?.toLowerCase() !== "remote") return false;
+  return tokens.length === 1 || (tokens.length === 2 && REMOTE_JOBS_WORDS.has(tokens[1]!.toLowerCase()));
+}
+
+/** D-798: "in <place>" after a leading remote phrase ("remote in india", "remote jobs in bengaluru"). */
+function leadingRemotePlace(remaining: string): string | null {
+  const tokens = remaining.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2 || tokens[0]?.toLowerCase() !== "in") return null;
+  const place = tokens.slice(1).join(" ");
+  return place.length > 0 ? place : null;
+}
+
+/**
  * D-772: the effective /jobs query for a leading "remote". Only when the seeker chose no work mode and
  * no explicit place (a connection default, `locDefault=1`, does not count as a chosen place, D-514):
  * the leading "remote" becomes the Remote work mode and the rest of the words the title search.
  * D-777: a bare remote-job phrase ("remote jobs", "remote roles", "remote work") is the Remote work
  * mode with no title words, so no `splitQuery` is returned.
+ * D-798: a leading remote phrase followed only by "in <place>" ("remote in india", "remote jobs in
+ * india") is the Remote work mode in that place, with no title words: `location` and `splitLocation`
+ * carry the typed place and no `splitQuery` is returned. The store confirms the place with the gazetteer.
  */
 export function splitLeadingRemoteQuery(query: JobsResultsQuery): {
   query: JobsResultsQuery;
   splitQuery?: string;
   splitWorkMode?: "remote";
+  splitLocation?: string;
 } {
   if (query.workMode !== undefined) return { query };
   if ((query.location !== undefined || query.loc !== undefined) && query.locDefault !== "1") return { query };
@@ -268,6 +291,14 @@ export function splitLeadingRemoteQuery(query: JobsResultsQuery): {
   const leading = splitLeadingRemote(query.q);
   if (!leading) return { query };
   const { locDefault: _locDefault, location: _location, loc: _loc, ...rest } = query;
+  const place = leadingRemotePlace(leading.query);
+  if (place) {
+    return {
+      query: { ...rest, location: place, q: "", workMode: "remote" },
+      splitWorkMode: "remote",
+      splitLocation: place,
+    };
+  }
   return {
     query: { ...rest, location: undefined, q: leading.query, workMode: "remote" },
     splitQuery: leading.query,
