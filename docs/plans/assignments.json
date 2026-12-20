@@ -29643,7 +29643,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-jobs-in-place-query.md",
       "syncedTo": "D-795",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -29879,6 +29879,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-807 CEO review (money and funnel numbers; D-018, D-054, D-086, D-593, D-610, D-637, D-644, D-704, D-710, D-712, D-733, D-800, D-153, D-437, D-434, D-200, D-085): main dc92a6ca5. getReferralFlowHealth (server/db.ts:4551) selects every non-sandbox request with companyDomain, role, userSuspended, personSuspended; buildFlowHealthFunnel (server/flowHealthFunnel.ts:55-79; request type :26-31) returns requestsCreated: requests.length and waitingForCoverage: pending && flag with no demand-eligibility or operator-domain check; server/db.ts:4579 calls it with the unscoped list while computeCoverageGaps(... operatorDomains()) at :4577 drops admin, suspended and operator-domain rows (shared/flowBaseline.ts:186-202, shared/companyDemand.ts:81-86). The activation funnel query (server/db.ts:4565-4566) filters only createdAt >= since and not-sandbox; buildActivationFunnel (shared/activationFunnel.ts:143) filters window + sandboxSeekerId only, so request_sent (:185), seen_by_referrer (:186), accepted (:187) and referred (:188) count those rows too. Fixture (clock 2026-12-20 12:00 UTC; one real pending acme.com ask beside an admin-role ask, a suspended-user ask and a skipwait.me operator ask, all pending unassigned waitingForCoverage) gives flowHealthFunnel requestsCreated 4, waitingForCoverage 4, activation request_sent 4, while coverageGaps on the same rows is acme.com waitingRequests 1; the real-ask answer is 1, 1 and 1. Fix: apply !operatorSet.has(domain) && isDemandEligibleSeeker(request) in both builders (extend FlowHealthFunnelRequest and ActivationFunnelRequestRow with the four fields, pass operatorDomains() from getReferralFlowHealth, join jobs/users/canonicalPeople on the activation request query) before the request counts; keep sign-in, sign-in-code, coverage, demand, baseline and every other number unchanged. Red-first tests in server/flowHealthFunnel.test.ts and shared/activationFunnel.test.ts. Shares server/db.ts with other open rows; whoever lands second merges main and keeps both. No schema, migration, API shape, panel copy, switch, environment key, dependency, provider call, price, money, login, identity, privacy or legal-text change; aggregates only."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-seeker-journey-smooth-scroll.md",
+      "syncedTo": "D-808",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "QA-seeker-journey-smooth-scroll",
+      "title": "Live QA seeker-journey fails at 320px on /ask#quote (issue #3729): the browser context leaves the app global smooth scroll on, so the keyboard walk focus snapshot reads the focused Send button still outside the viewport — add reducedMotion: reduce to the seeker-journey contexts and re-run the proof",
+      "lane": "qa-seeker-journey-smooth-scroll",
+      "branch": "agent/queue/qa-seeker-journey-smooth-scroll",
+      "owns": [
+        "scripts/live-qa-seeker-journey.mjs",
+        "scripts/liveQaSeekerJourney.test.ts",
+        "docs/plans/QA-seeker-journey-smooth-scroll.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-808 CEO review (D-515 stand-in, open bug issues focus; D-409, D-462, D-437, D-434, D-200, D-085): issue #3729 (open, bug, automated) from manual live QA run 50534609201 (2026-12-19T20:15Z, mode seeker-journey, stable release API 8accee1ff, web c4fc4ce799) reports Could not prove: The visible one-referral price matches the free-only allocation at 320x640 with status null and failureCode journey_step_failed, so the 390 and 1280 viewports never ran. summary.json route /ask#quote width 320 fails; quote-320.yml shows the page fully rendered with the cost line Uses 1 from your balance when a verified employee can see it and the Send referral request button present, so the quote arrived and the price line matched; the step last check is keyboardStep(page, { selector: main button[data-g-primary=true] }) (Send was not reachable with visible keyboard focus). client/src/index.css:34 sets html { scroll-behavior: smooth; } and scripts/live-qa-seeker-journey.mjs:119 creates the browser context as browser.newContext({ viewport: VIEWPORTS[0], serviceWorkers: block }) without reducedMotion: reduce, so scripts/liveQaA11y.mjs:203-206 presses Tab and immediately evaluates focusSnapshot, whose inViewport requires the focused element rect to intersect the viewport; with smooth scrolling the focus scroll is animated, so right after Tab the focused element can still be outside the viewport and focusProblem returns focus is not visible in the viewport; at 320px the /ask page is 3,744 px tall (quote-320.png), so the scroll from the reasons to the Send button is long. The same class of failure was already fixed for the agent live QA on branch agent/bug/live-agent-oauth-code-dot (af4a5dfc8, reducedMotion: reduce on the context), which is not on main. No queue row or open PR covers #3729 (QA-seeker-journey-live is the older D-462 runner-build row). Fix: create the seeker and referrer browser contexts in scripts/live-qa-seeker-journey.mjs with reducedMotion: reduce beside viewport and serviceWorkers: block, so the app @media (prefers-reduced-motion: reduce) rule turns the global smooth scroll off and the keyboard walk focus snapshot sees the focused element in the viewport immediately; keep every step, selector, timeout and assertion unchanged; red-first test in scripts/liveQaSeekerJourney.test.ts that runSeekerJourney creates its contexts with reducedMotion: reduce (and the existing viewport/serviceWorkers options) and that the quote step keyboard walk still runs; keep every existing fixture unchanged. After the fix lands, a manual Live QA (signed in) seeker-journey dispatch on the exact head completes the quote step at 320, 390 and 1280 and closes #3729 (D-409). No product, copy, price, money, login, identity, privacy, legal, schema, migration, switch, environment key, dependency or ranking change; the product smooth scroll stays as it is for users. Packet docs/plans/QA-seeker-journey-smooth-scroll.md."
     },
     {
       "row": "ROADMAP",

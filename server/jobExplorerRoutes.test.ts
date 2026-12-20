@@ -509,6 +509,38 @@ describe("SEARCH-role-jobs-query (D-783): role-query split fields", () => {
   });
 });
 
+describe("SEARCH-jobs-in-place-query (D-795): place-only split fields", () => {
+  it("returns additive splitPlaceOnly with splitLocation and no splitQuery", async () => {
+    const splitBody = { ...resultsBody, splitPlaceOnly: true as const, splitLocation: "bengaluru", total: 908 };
+    const results = vi.fn(async () => splitBody);
+    const test = resultsApp({ store: fullStore({ results }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "jobs in bengaluru", location: "India", locDefault: "1" });
+    expect(response.status).toBe(200);
+    expect(results).toHaveBeenCalledExactlyOnceWith({ q: "jobs in bengaluru", location: "India", locDefault: "1", offset: 0 });
+    expect(response.body.splitPlaceOnly).toBe(true);
+    expect(response.body.splitLocation).toBe("bengaluru");
+    expect(response.body).not.toHaveProperty("splitQuery");
+    expect(response.body.total).toBe(908);
+  });
+
+  it("returns splitPlaceOnly with splitWorkMode remote for a remote place", async () => {
+    const splitBody = { ...resultsBody, splitPlaceOnly: true as const, splitWorkMode: "remote" as const, total: 4713 };
+    const test = resultsApp({ store: fullStore({ results: async () => splitBody }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "jobs in remote" });
+    expect(response.status).toBe(200);
+    expect(response.body.splitPlaceOnly).toBe(true);
+    expect(response.body.splitWorkMode).toBe("remote");
+    expect(response.body).not.toHaveProperty("splitLocation");
+  });
+
+  it("refuses a place-only response that also carries splitQuery", async () => {
+    const bad = { ...resultsBody, splitPlaceOnly: true, splitLocation: "bengaluru", splitQuery: "jobs" };
+    const test = resultsApp({ store: fullStore({ results: async () => bad as JobsResultsResponse }) });
+    const response = await request(test.app).get("/api/jobs/results").query({ q: "jobs in bengaluru" });
+    expect(response.status).toBe(500);
+  });
+});
+
 describe("SEARCH-employment-type-query (D-789): part time and full time reach the real store with no split", () => {
   const jobRow = {
     id: 91, companyId: 42, companySlug: "acme", companyName: "Acme", title: "Part Time - Advanced Practice Provider", locations: '["Remote"]',

@@ -29,6 +29,8 @@ import {
   JOB_SEARCH_QUERY_WORDS,
   isBareRemotePhrase,
   isRemoteJobsQuery,
+  leadingPlaceCandidate,
+  placeOnlyJobQuery,
   splitLeadingRemote,
   splitLeadingRemoteQuery,
   stripJobSearchWord,
@@ -505,6 +507,50 @@ describe("SEARCH-remote-jobs-query (D-777): bare remote-job phrases are the Remo
     expect(splitLeadingRemote("remote roles")).toBeNull();
     expect(splitLeadingRemote("Remote roles")).toBeNull();
     expect(splitLeadingRemoteQuery(jobsResultsQuerySchema.parse({ q: "remote" })).splitWorkMode).toBeUndefined();
+  });
+});
+
+describe("placeOnlyJobQuery (SEARCH-jobs-in-place-query, D-795)", () => {
+  it.each([
+    ["jobs in bengaluru", "bengaluru", { place: "bengaluru", remote: false }],
+    ["jobs bengaluru", "bengaluru", { place: "bengaluru", remote: false }],
+    ["bengaluru jobs", "bengaluru", { place: "bengaluru", remote: false }],
+    ["Bengaluru openings", "Bengaluru", { place: "Bengaluru", remote: false }],
+    ["london vacancies", "london", { place: "london", remote: false }],
+    ["careers in india", "india", { place: "india", remote: false }],
+    ["roles in remote", "remote", { place: "remote", remote: true }],
+    ["hiring in new york", "new york", { place: "new york", remote: false }],
+    ["jobs in usa", "usa", { place: "usa", remote: false }],
+    ["  jobs   in   Bengaluru  ", "Bengaluru", { place: "Bengaluru", remote: false }],
+  ] as const)("reads %j with place %j as a place-only job query", (query, place, expected) => {
+    expect(placeOnlyJobQuery(query, place)).toEqual(expected);
+  });
+
+  it.each([
+    ["jobs", null],
+    ["jobs", ""],
+    ["engineer in bengaluru", "bengaluru"],
+    ["stripe careers", null],
+    ["jobs at stripe", "stripe"],
+    ["", "bengaluru"],
+    ["jobs in", "bengaluru"],
+  ] as const)("leaves %j with place %j unchanged", (query, place) => {
+    expect(placeOnlyJobQuery(query, place)).toBeNull();
+  });
+
+  it("finds the leading-place phrase before trailing job-search words", () => {
+    expect(leadingPlaceCandidate("bengaluru jobs")).toBe("bengaluru");
+    expect(leadingPlaceCandidate("new york openings")).toBe("new york");
+    expect(leadingPlaceCandidate("jobs in bengaluru")).toBeNull();
+    expect(leadingPlaceCandidate("jobs")).toBeNull();
+  });
+
+  it("accepts the additive splitPlaceOnly flag in the strict response, with splitLocation or splitWorkMode", () => {
+    const base = { jobs: [], total: 0, facets: EMPTY_JOBS_RESULTS_FACETS, nextOffset: null };
+    expect(jobsResultsResponseSchema.parse({ ...base, splitPlaceOnly: true, splitLocation: "bengaluru" })).toMatchObject({ splitPlaceOnly: true, splitLocation: "bengaluru" });
+    expect(jobsResultsResponseSchema.parse({ ...base, splitPlaceOnly: true, splitWorkMode: "remote" })).toMatchObject({ splitPlaceOnly: true, splitWorkMode: "remote" });
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitPlaceOnly: false }).success).toBe(false);
+    expect(jobsResultsResponseSchema.safeParse({ ...base, splitPlaceOnly: true, splitLocation: "bengaluru", splitQuery: "jobs" }).success).toBe(false);
   });
 });
 
