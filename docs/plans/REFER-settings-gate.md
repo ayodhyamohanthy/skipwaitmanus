@@ -158,4 +158,4 @@ rule stay unchanged.
 
 ## Status
 
-- REFER-settings-gate: registered — CEO review D-950 — 2026-12-21 — branch agent/queue/refer-settings-gate.
+- REFER-settings-gate: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 0e27 — 2026-12-21 — branch agent/queue/refer-settings-gate.
