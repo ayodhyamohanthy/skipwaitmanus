@@ -682,3 +682,49 @@ describe("goal /admin/flow-health first answers after delivery (D-438, switch of
     expect(within(section).queryByRole("status")).toBeNull();
   });
 });
+
+describe("activation funnel visit counts (D-937)", () => {
+  const MEASURED_VISIT = {
+    ...ACTIVATION,
+    steps: ACTIVATION.steps.map(step => step.key === "visit" ? { ...step, label: "Valid job-link previews", measured: true, count: 7, conversionPct: null } : step),
+    visitCounts: {
+      total: 7,
+      bySource: [{ source: "direct", count: 2 }, { source: "search", count: 5 }],
+      byDevice: [{ device: "desktop", count: 2 }, { device: "mobile", count: 5 }],
+    },
+  };
+
+  it("shows the visit total, the source/device breakdown and the honest limits", async () => {
+    stub({ health: reply({ health: { ...HEALTH, activationFunnel: MEASURED_VISIT }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
+    const section = within(heading.closest("section") as HTMLElement);
+    expect(section.getByText(/Visit counts valid job-link previews; drafted is not measured server-side/)).toBeTruthy();
+    const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
+    expect(funnelTable.getByText("Valid job-link previews")).toBeTruthy();
+    expect(funnelTable.getByText("7")).toBeTruthy();
+    expect(funnelTable.getAllByText("Not measured")).toHaveLength(1);
+    expect(funnelTable.getAllByText("Not measured server-side")).toHaveLength(1);
+    expect(section.getByText("Total 7 valid preview calls in the last 30 days.")).toBeTruthy();
+    const bySource = within(section.getByRole("region", { name: "Valid job-link previews by source" }));
+    expect(bySource.getByText("Direct (no referrer)")).toBeTruthy();
+    expect(bySource.getByText("Search")).toBeTruthy();
+    expect(bySource.getByText("5")).toBeTruthy();
+    const byDevice = within(section.getByRole("region", { name: "Valid job-link previews by device" }));
+    expect(byDevice.getByText("Mobile")).toBeTruthy();
+    expect(byDevice.getByText("Desktop")).toBeTruthy();
+    expect(section.getByText(/Counts valid job-link preview calls that reach the server, not people or page views/)).toBeTruthy();
+    expect(section.getByText(/direct never means typed the URL/)).toBeTruthy();
+    expect(section.getByText(/obvious crawlers are dropped/)).toBeTruthy();
+  });
+
+  it("keeps the not-measured visit label when an older API answer has no visitCounts", async () => {
+    stub({ health: reply({ health: { ...HEALTH, activationFunnel: ACTIVATION }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const heading = await screen.findByRole("heading", { level: 2, name: "Activation funnel" });
+    const section = within(heading.closest("section") as HTMLElement);
+    const funnelTable = within(section.getByRole("region", { name: "Activation funnel" }));
+    expect(funnelTable.getAllByText("Not measured")).toHaveLength(2);
+    expect(section.queryByRole("region", { name: "Valid job-link previews by source" })).toBeNull();
+  });
+});

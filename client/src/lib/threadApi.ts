@@ -7,6 +7,7 @@ import { isOpenAskAttachment, referralContactSchema, referrerAskAttachmentSchema
 import { vouchBasisSchema, type VouchBasis } from "@shared/referralVouch";
 import { opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, type OpportunityAskRuleAnswers, type OpportunityAskRules } from "@shared/opportunityAskRules";
 import { readApiJson } from "@/lib/apiResponse";
+import { WORK_EMAIL_CODE_REQUIRED } from "@shared/referrerStepUp";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "./referrerStepUpApi";
 import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance, type ConfirmedAcceptance } from "./vouchAcceptance";
 
@@ -149,6 +150,20 @@ export type ThreadMessage = { id: number; body: string; isMine: boolean; created
 export type ThreadRole = "seeker" | "referrer-pending" | "referrer-claimed";
 type TokenGetter = () => Promise<string | null>;
 
+/**
+ * D-057/D-245 (REFER-conversation-stepup): the server refused a referrer thread read because this
+ * session needs the in-session work-email step-up. Typed so the conversation page shows the step-up
+ * instead of mistaking the refusal for an unavailable thread.
+ */
+export class ThreadCodeRequiredError extends Error {
+  readonly status = 403 as const;
+  readonly code: typeof WORK_EMAIL_CODE_REQUIRED = WORK_EMAIL_CODE_REQUIRED;
+  constructor(message: string) {
+    super(message);
+    this.name = "ThreadCodeRequiredError";
+  }
+}
+
 export async function authedFetch(path: string, getToken: TokenGetter, init?: RequestInit) {
   const token = await getToken();
   let response: Response;
@@ -159,8 +174,13 @@ export async function authedFetch(path: string, getToken: TokenGetter, init?: Re
   }
   const payload = await readApiJson<Record<string, unknown>>(response, FALLBACK_ERROR);
   // D-057: a referrer action refused for this session re-checks the verdict, so the page shows the step-up.
-  if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
-  if (!response.ok) throw new Error(typeof payload.error === "string" ? payload.error : FALLBACK_ERROR);
+  const codeRequired = isWorkEmailCodeRequired(response.status, payload);
+  if (codeRequired) notifyWorkEmailCodeRequired();
+  if (!response.ok) {
+    const message = typeof payload.error === "string" ? payload.error : FALLBACK_ERROR;
+    if (codeRequired) throw new ThreadCodeRequiredError(message);
+    throw new Error(message);
+  }
   return payload;
 }
 
@@ -192,7 +212,12 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
   }
   let previewPayload: Record<string, unknown> | null = null;
   try { previewPayload = await authedFetch(`/api/company-referrals/${requestId}/preview`, getToken); }
-  catch { /* not an available preview for this account; try the claimed detail */ }
+  catch (reason) {
+    // A session that needs the work-email step-up is not "no available preview": surface it so the
+    // conversation page can show the step-up in place.
+    if (reason instanceof ThreadCodeRequiredError) throw reason;
+    /* not an available preview for this account; try the claimed detail */
+  }
   if (previewPayload) {
     const { request } = parse(previewSchema, previewPayload);
     return {
