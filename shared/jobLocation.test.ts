@@ -1,6 +1,6 @@
 // D-441: one location matcher for the server's ranking and the client's labels.
 import { describe, expect, it } from "vitest";
-import { foldLocation, jobMatchesLocation, locationTerms, preferredLocationSchema, splitTrailingLocation } from "./jobLocation";
+import { foldLocation, isPlaceholderLocation, jobMatchesLocation, locationTerms, preferredLocationSchema, splitTrailingLocation } from "./jobLocation";
 
 describe("jobMatchesLocation", () => {
   it("matches whole words after folding case, accents and punctuation", () => {
@@ -34,6 +34,16 @@ describe("jobMatchesLocation", () => {
     expect(preferredLocationSchema.safeParse("").success).toBe(false);
     expect(preferredLocationSchema.safeParse("　 ").success).toBe(false);
     expect(preferredLocationSchema.safeParse("x".repeat(201)).success).toBe(false);
+  });
+});
+
+describe("isPlaceholderLocation (D-842)", () => {
+  it.each(["N/A", "na", "LOCATION", "TBD", "not specified", "unknown", ""])("treats %s as a placeholder", value => {
+    expect(isPlaceholderLocation(value)).toBe(true);
+  });
+
+  it.each(["Remote", "Bengaluru", "US - National", "US - Premium", "AMER"])("keeps %s as a real location", value => {
+    expect(isPlaceholderLocation(value)).toBe(false);
   });
 });
 
