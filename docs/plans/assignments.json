@@ -30181,7 +30181,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-coverage-gaps-summary.md",
       "syncedTo": "D-820",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30386,31 +30386,44 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/ANALYTICS-signup-complete-methods.md",
-      "syncedTo": "D-833",
+      "packet": "docs/plans/QA-verify-orphaned-fixed-bug-issues.md",
+      "syncedTo": "D-831",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
-      "id": "ANALYTICS-signup-complete-methods",
-      "title": "signup_complete fires only for email-code and password sign-ins, missing email link, social, passkey and the device auto prompt",
-      "lane": "analytics-signup-complete-methods",
-      "branch": "agent/queue/analytics-signup-complete-methods",
+      "id": "QA-verify-orphaned-fixed-bug-issues",
+      "title": "Verify and close the four open bug issues already fixed on live: #3576, #3585, #3586, #3587 (reopen a fix row for any that still reproduces)",
+      "lane": "qa-verify-orphaned-fixed-bug-issues",
+      "branch": "agent/queue/qa-verify-orphaned-fixed-bug-issues",
       "owns": [
-        "client/src/lib/journeyEvents.ts",
-        "client/src/pages/goal/sign-in/GoalEmailLinkConfirm.tsx",
-        "client/src/pages/goal/sign-in/GoalPostSignInCompletion.tsx",
-        "client/src/components/goal/GoalPasskeySignIn.tsx",
-        "client/src/components/auth/DeviceAutoPrompt.tsx",
-        "client/src/lib/mixpanel.test.ts",
-        "client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx",
-        "client/src/pages/goal/sign-in/postSignInCompletion.test.tsx",
-        "client/src/components/goal/GoalPasskeySignIn.test.tsx",
-        "client/src/components/auth/deviceAutoPrompt.test.tsx",
-        "docs/plans/ANALYTICS-signup-complete-methods.md",
+        "docs/qa/fixed-bug-issues-verification-3.md",
+        "docs/plans/QA-verify-orphaned-fixed-bug-issues.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-833 CEO review (money and funnel numbers, D-054 analytics; D-715, D-054, D-204 (3), D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (web 6c6d5c739, API 4834fab27, main c51c326aa): the D-715 signup_complete journey event fires only for email-code and password sign-ins. client/src/lib/journeyEvents.ts:13-18,72-78 defines signup_complete and trackSignupComplete(method: string) with no closed label union; only call sites on main are GoalSeekerEmailCode.tsx:86 trackSignupComplete(\"code\") and GoalSeekerForm.tsx:221 trackSignupComplete(\"password\"). GoalEmailLinkConfirm.tsx:31-35 completes a link sign-in with method link and no journeyEvents import; GoalSeekerForm.tsx:37-38 sends social OAuth through postSignInDestination({ plane: seeker, method: social }) and GoalPostSignInCompletion.tsx:82-115 finishes it with no event; GoalPasskeySignIn.tsx:191-207,215-234 verifies a passkey and navigates with no event; DeviceAutoPrompt.tsx:230-237,302-306 verifies a conditional seeker passkey and Google One Tap and navigates with no event (referrer surface :374-380 uses the referrer runner); passkeyOfferPolicy.ts:11-12 closes the method list to code, link, password, social plus passkey; signInCompletionNavigation.ts:12-14 uses the completion URL only when browserSupportsWebAuthn(). Live web 6c6d5c73966f6d2880d04136a61e23720aeae11c serves assets/SignIn-C2IRiP50.js whose only two signup_complete helper calls pass code and password, assets/GoalPasskeySignIn-aNdqzDMO.js imports no journeyEvents chunk, the index chunk (holding /api/auth/one-tap/verify) imports none, and assets/journeyEvents-UlhUVnIv.js carries all four event names. No open row or PR covers it: ANALYTICS-mixpanel-release (D-823) owns only the Pages workflow, config pin and QA note; ANALYTICS-mixpanel-consent is done; D-054-activation-funnel and ADMIN-flow-health-funnel-scope are the server-side admin funnel. Fix: type trackSignupComplete with the closed labels [code, link, password, social, google, passkey]; fire link in GoalEmailLinkConfirm.tsx on a seeker signedIn and none for a referrer link; fire social once in GoalPostSignInCompletion.tsx for a consumed social attempt (code, password and link keep firing at their verify steps so nothing double counts); fire passkey in GoalPasskeySignIn.tsx on button and autofill success and on the seeker conditional passkey in DeviceAutoPrompt.tsx, and google on seeker One Tap success (never on the referrer surface); keep the consent gate (no event before Accept all, crawler drop, no id, email, free text or token); red-first tests in client/src/lib/mixpanel.test.ts, emailLinkSignIn.test.tsx, postSignInCompletion.test.tsx, GoalPasskeySignIn.test.tsx and deviceAutoPrompt.test.tsx; keep the honest no-WebAuthn social limit written in the packet. No schema, migration, switch, env key, dependency, price, money-rule, login-rule, identity, privacy-text, legal-text, ranking-order or server API change. Packet docs/plans/ANALYTICS-signup-complete-methods.md."
+      "note": "D-831 CEO review (D-515 stand-in, open bug/incident issues focus; D-633, D-642, D-703, D-751, D-753, D-409, D-591, D-434, D-085): four open bug issues are already fixed on the live canonical release but no queue row covers their verification or closure. Live 20 Dec 2026 (main 3611d1020, API 4834fab27, web 6c6d5c739): #3576, #3585, #3586, #3587 all OPEN, 0 comments; fixing PRs #3577 ab0476d60, #3608 2fe073f9d, #3620 2cdd8b182, #3659 62cb2d068 (D-753 preferLocation), #3668 b44544221 merged and all ancestors of both live SHAs. #3585/#3586/#3587 have only the bug label so the picker bug-issue flow never queues them (scripts/nextTaskCore.mjs:160-167 requires bug plus automated/ai-tester or ux-gap); #3576 merged fix makes BUG-3576 count done while the issue stays open; docs/qa/perf-jobs-cold.md records the first live readback (e6587d164) still made two /api/companies/stripe/jobs requests and says #3585 cannot close on this pass, then the D-753 fix with live readback pending and none recorded after. QA-verify-fixed-bug-issues (in-review) lists 14 other issues; QA-verify-newer-fixed-bug-issues (done) 12 others; open PR #3489 (D-642) 4 others. Task: for each of the four run the exact live check on skipwait.me / its API and the shipped tests on the live release SHA (docs/qa/fixed-bug-issues-verification-2.md method), record URL/command, measured result, live release SHA, date and fixing PR/commit in docs/qa/fixed-bug-issues-verification-3.md; close each verified-fixed issue with one evidence comment; leave any that still reproduces open with its failing check and report blocked so a fix row can be registered. No code, schema, migration, route, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; docs-only; focused script tests and required CI."
+    },
+    {
+      "id": "ASK-presence-no-referrer",
+      "title": "The ask drawer and /ask at a company with no verified referrers say only \"Only verified <Company> employees can see it\" and never \"goes to <Company> employees as they join\"",
+      "row": "ROADMAP",
+      "packet": "docs/plans/ASK-presence-no-referrer.md",
+      "tier": 2,
+      "lane": "ask-presence-no-referrer",
+      "branch": "agent/queue/ask-presence-no-referrer",
+      "status": "todo",
+      "syncedTo": "D-832",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/exploreDrawer.test.tsx",
+        "client/src/pages/ask.test.tsx",
+        "design/goal-ui/captures/ask-presence-no-referrer/",
+        "docs/plans/ASK-presence-no-referrer.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-832 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-439, D-153, D-430, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main c51c326aa, API 4834fab27, web e2f7ca72c): the Ask for a referral drawer on /explore/google at 1280 and 390 shows Only verified Google employees can see it, Referrers see your job link and reasons... and Uses 1 from your balance when a verified employee can see it, with no Request now · goes to Google employees as they join and no explainer, while GET /api/company-seo/directory/google answers presence none; /explore/tcs shows Only verified TCS employees can see it with presence present; GET /api/companies lists 749 companies with 0 carrying referrerPresence (the list omits it, D-174 public-payload) and GET /api/companies/google answers referrerPresence none. Code: client/src/pages/explore/AskDrawer.tsx:237 renders only the Only verified ${company.name} employees can see it mark (company: PublicCompany | null at :76 carries referrerPresence from the company page); client/src/pages/Ask.tsx:145 renders the same mark from useCompanyDirectory() (:71-72), whose list omits presence, while useCompany(slug) (client/src/lib/companyDirectory.ts:64) reads /api/companies/:slug with presence; shared/referrerPresenceCopy.ts has referrerPresenceLabel(none, name) and noReferrerYetExplainer(name); client/src/pages/explore/CompanyJobs.tsx:175-176 is the presence line and explainer pattern. Fix: in client/src/pages/explore/AskDrawer.tsx, when company?.referrerPresence === none, render under the Only verified <Company> employees can see it mark the honest line referrerPresenceLabel(none, company.name) and the explainer noReferrerYetExplainer(company.name) (data-testid ask-waiting-explainer), keeping the mark only for present or undefined; in client/src/pages/Ask.tsx, resolve the company detail with useCompany(company?.slug ?? \"\") and pass its referrerPresence to the same line and explainer, keeping the mark only while loading or absent; red-first tests in client/src/pages/exploreDrawer.test.tsx and client/src/pages/ask.test.tsx; 1280/390 captures in design/goal-ui/captures/ask-presence-no-referrer/. Shares client/src/pages/explore/AskDrawer.tsx and client/src/pages/Ask.tsx with the todo ASK-evidence-signed-out, PITCH-ui and ASK-drawer-refund-phone rows; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
