@@ -1,4 +1,4 @@
-import { locationTerms } from "../shared/jobLocation";
+import { isPlaceholderLocation, locationTerms } from "../shared/jobLocation";
 import { loadGazetteer, type GazetteerIndex, type GazetteerPlace } from "./gazetteer";
 import { captureServerError } from "./sentry";
 
@@ -47,13 +47,8 @@ const normalizedTerms = (value: string): readonly string[] => Array.from(new Set
   fold(value), ...locationTerms(value).map(fold),
 ].filter(Boolean)));
 
-// What boards send when they have no place at all. Dropped at sync and never offered as a filter.
-const PLACEHOLDERS = new Set(["location", "locations", "tbd", "tba", "n a", "na", "none", "null", "undefined",
-  "unknown", "not specified", "unspecified", "to be determined", "to be announced"]);
-export function isPlaceholderLocation(value: string): boolean {
-  const folded = fold(value);
-  return !folded || PLACEHOLDERS.has(folded);
-}
+// D-842: the placeholder rule is shared with the client's company-page and ask-drawer location fallbacks.
+export { isPlaceholderLocation };
 
 // JOBS-1930-location-state-codes (D-628): the 50 USPS state codes plus DC. A bare code is a US state,
 // never a country ISO alias (GA Gabon, AZ Azerbaijan, CA Canada) or a same-named foreign city (Pa, Wa).
@@ -78,9 +73,10 @@ const PROVINCE_CODES: Readonly<Record<string, Readonly<Record<string, string>>>>
 };
 // The everyday names job boards write for a country whose gazetteer name differs ("London, UK", "Seoul, Korea").
 // D-793: shared with the location typeahead (`server/locationSearch.ts`), so both resolve the same names.
+// D-854: the short names people type ("USA", "America", "Britain", "U.S.", "U.S.A.", "U.K.") resolve the same way.
 export const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
-  GB: ["UK", "Great Britain"], KR: ["Korea", "Republic of Korea"], AE: ["UAE"], CZ: ["Czech Republic"],
-  US: ["United States of America"], TR: ["Türkiye"],
+  GB: ["UK", "Great Britain", "Britain", "U.K."], KR: ["Korea", "Republic of Korea"], AE: ["UAE"], CZ: ["Czech Republic"],
+  US: ["United States of America", "USA", "America", "U.S.", "U.S.A."], TR: ["Türkiye"],
 };
 /** The postal code a region answers to: a USPS state code or a Canadian/Australian province code (D-628, D-741).
  * D-816: shared with the location typeahead so both read the same codes from one table. */
@@ -324,7 +320,10 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
       : matches.every(place => place.kind === "city") ? matches.map(place => place.id)
       : parts.length > 1 ? matches.filter(place => place.kind === "region").map(place => place.id)
       : [];
-    const baseRawTerms = parts.length > 1 ? [fold(parts.join(" "))].filter(Boolean) : normalizedTerms(parts[0] ?? "");
+    // D-854: "America" is also a word in multi-region labels ("North America", "Europe America"), which name no
+    // single country (D-743); the US alias matches resolved US places only, never raw text.
+    const baseRawTerms = parts.length > 1 ? [fold(parts.join(" "))].filter(Boolean)
+      : normalizedTerms(parts[0] ?? "").filter(term => term !== "america");
     // D-816: a state- or province-qualified city ("San Francisco, CA", "Sydney, NSW") also matches stored
     // bare-name jobs ("San Francisco") when it is the dominant city of that name; a country-qualified
     // query ("Dublin, IE") and a non-dominant city ("Dublin, CA") stay precise.

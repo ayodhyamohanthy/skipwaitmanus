@@ -196,6 +196,30 @@ describe("useUniversalSearch", () => {
     expect(result.current.noMatch).toBe(false);
   });
 
+  it("SEARCH-jobs-word-place-query (D-845): exposes the remote location result query for a leading jobs word", async () => {
+    stub(200, answer({
+      query: "jobs remote software engineer",
+      splitQuery: "software engineer",
+      jobs: [job({ id: 31, title: "Software Engineer", locationMatch: true })],
+      locationResult: { location: "remote", state: "matched", query: "software engineer" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("jobs remote software engineer", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.rankedLocation).toBe("remote");
+    expect(result.current.rankedQuery).toBe("software engineer");
+    expect(result.current.jobs.map(item => item.id)).toEqual([31]);
+    expect(result.current.noMatch).toBe(false);
+  });
+
+  it("D-852: exposes a role word that is a company prefix (data jobs) as rankedQuery", async () => {
+    stub(200, answer({ query: "data jobs", splitQuery: "data", jobs: [job({ title: "Data Engineer" })] }));
+    const { result } = renderHook(() => useUniversalSearch("data jobs", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.rankedQuery).toBe("data");
+    expect(result.current.jobs.map(item => item.title)).toEqual(["Data Engineer"]);
+    expect(result.current.noMatch).toBe(false);
+  });
+
   it("D-765: a company-name answer for 'stripe careers' is not a no-match and carries the company and its jobs", async () => {
     stub(200, answer({
       kind: "company-name", query: "stripe careers",
@@ -843,6 +867,31 @@ describe("Explore resolved-company reach actions", () => {
     const results = await screen.findByTestId("universal-search-results");
     fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
     expect(reach.go).toHaveBeenCalledWith("/explore?q=product+designer&location=London&page=2&company=wipro", { replace: true });
+  });
+});
+
+// SEARCH-company-role-typos (D-835): a misspelled company name beside role words answers the company's
+// jobs with the honest correction line, and "Search instead" re-asks the typed words exactly.
+describe("SEARCH-company-role-typos (D-835): a corrected mixed query on /explore", () => {
+  const exploreFetch = (searchAnswer: SearchResponse) => {
+    const fetchMock = vi.fn(async (input: string) => {
+      const path = String(input);
+      if (path.startsWith("/api/search?")) return json(200, searchAnswer);
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+
+  it("shows the correction line for the company and role words and the corrected jobs", async () => {
+    const stripeJob = job({ title: "Payments Engineer", companyName: "Stripe", companySlug: "stripe" });
+    exploreFetch(answer({ query: "stirpe engineer", correctedQuery: "Stripe engineer", jobs: [stripeJob] }));
+    render(<QueryClientProvider client={client()}><Explore /></QueryClientProvider>);
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "stirpe engineer" } });
+    const line = await screen.findByTestId("company-search-corrected");
+    expect(line.textContent).toContain("Showing results for Stripe engineer.");
+    expect(line.textContent).toContain("Search instead for “stirpe engineer”");
+    expect((await screen.findByTestId("universal-search-results")).textContent).toContain("Payments Engineer");
   });
 });
 

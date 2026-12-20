@@ -8,6 +8,7 @@ import { jobFunctionSchema } from "../shared/jobFunctions";
 import { JOBS_RESULTS_V2, type JobsResultsResponse } from "../shared/jobsResults";
 import * as storeModule from "./jobExplorerStore";
 import { registerJobExplorerRoutes, registerJobExplorerRoutesWithDrizzle, type JobExplorerRouteDeps } from "./jobExplorerRoutes";
+import { splitTrailingLocation } from "./locationSearch";
 
 const identity = { account: { id: 7, openId: "workos_seeker" }, primaryEmail: { emailAddress: "seeker@example.com" } };
 
@@ -514,6 +515,35 @@ describe("D-770 inline place split", () => {
     const response = await request(test.app).get("/api/jobs/results?locDefault=true");
     expect(response.status).toBe(400);
     expect(test.results).not.toHaveBeenCalled();
+  });
+});
+
+describe("SEARCH-in-the-place-query (D-837): the route returns the same jobs for 'in the' and explicit locations", () => {
+  it.each([
+    ["engineer in the united states", "united states"],
+    ["engineer in the uk", "uk"],
+  ] as const)("q=%j matches q=engineer&location=%j with splitQuery engineer", async (q, place) => {
+    const results = vi.fn(async (input: Parameters<storeModule.JobExplorerStore["results"]>[0]): Promise<JobsResultsResponse> => {
+      const split = input.location ? null : await splitTrailingLocation(input.q ?? "");
+      const effectiveQuery = split ? split.query : (input.q ?? "");
+      const effectiveLocation = input.location ?? split?.location;
+      const matches = effectiveQuery === "engineer" && effectiveLocation === place;
+      return {
+        ...resultsBody,
+        jobs: matches ? resultsBody.jobs : [],
+        total: matches ? 1 : 0,
+        ...(split ? { splitQuery: split.query, splitLocation: split.location } : {}),
+      };
+    });
+    const test = resultsApp({ store: fullStore({ results }) });
+    const inline = await request(test.app).get("/api/jobs/results").query({ q });
+    const explicit = await request(test.app).get("/api/jobs/results").query({ q: "engineer", location: place });
+    expect(inline.status).toBe(200);
+    expect(explicit.status).toBe(200);
+    expect(inline.body.splitQuery).toBe("engineer");
+    expect(inline.body.splitLocation).toBe(place);
+    expect(inline.body.jobs).toEqual(explicit.body.jobs);
+    expect(inline.body.total).toBe(explicit.body.total);
   });
 });
 

@@ -4,6 +4,7 @@ import { ASK_WORK_ITEM_KINDS } from "./askWorkItems";
 import type { OpenReferralDecisionInput, OpenReferralDecisionResult, OpenReferralSeekerInbox } from "./openToReferrals";
 import { referralProgressUpdateStatuses } from "./referral";
 import type { ReferralOutcomeState, ReferralOutcomeWriteResult } from "./referralOutcomes";
+import { vouchPastEmployerSchema } from "./vouchEvidence";
 
 /*
  * Skippy step 5 (D-141): a seeker's own AI agents, granted by the seeker in
@@ -380,6 +381,59 @@ export type AgentSavedRolesResponse = z.infer<typeof agentSavedRolesResponseSche
 export const agentSavedRoleResultSchema = z.strictObject({ saved: z.boolean() });
 export type AgentSavedRoleResult = z.infer<typeof agentSavedRoleResultSchema>;
 
+/**
+ * D-443 (2), D-846 (AGENT-ACT-resume-upload): the five resume types the person's own upload routes
+ * accept, and the agent's view of one resume — the same fields the person's resume list returns,
+ * never the file bytes or another account's rows.
+ */
+export const AGENT_RESUME_MIME_TYPES = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "image/png",
+  "image/jpeg",
+] as const;
+export type AgentResumeMimeType = (typeof AGENT_RESUME_MIME_TYPES)[number];
+export const agentResumeSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  fileName: z.string().max(200),
+  createdAt: z.iso.datetime(),
+});
+export type AgentResume = z.infer<typeof agentResumeSchema>;
+export const agentResumesResponseSchema = z.strictObject({ resumes: z.array(agentResumeSchema) });
+export type AgentResumesResponse = z.infer<typeof agentResumesResponseSchema>;
+export const agentResumeUploadResponseSchema = z.strictObject({
+  resume: z.strictObject({
+    id: z.number().int().positive().max(2_147_483_647),
+    fileName: z.string().max(200),
+    mimeType: z.enum(AGENT_RESUME_MIME_TYPES),
+    fileSize: z.number().int().positive().max(10 * 1024 * 1024),
+  }),
+});
+export type AgentResumeUploadResponse = z.infer<typeof agentResumeUploadResponseSchema>;
+
+/**
+ * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the agent's view of one verified past employer —
+ * the same fields the person's own Settings -> Verified employers list returns (id, company name,
+ * work-email domain and verification date), never the raw work email or another account's rows.
+ */
+export const agentVerifiedEmployerSchema = z.strictObject({
+  id: z.number().int().positive().max(2_147_483_647),
+  ...vouchPastEmployerSchema.shape,
+});
+export type AgentVerifiedEmployer = z.infer<typeof agentVerifiedEmployerSchema>;
+export const agentVerifiedEmployersResponseSchema = z.strictObject({ employers: z.array(agentVerifiedEmployerSchema) });
+export type AgentVerifiedEmployersResponse = z.infer<typeof agentVerifiedEmployersResponseSchema>;
+export const agentVerifiedEmployerCodeResponseSchema = z.strictObject({ verificationId: z.string().min(1).max(128) });
+export type AgentVerifiedEmployerCodeResponse = z.infer<typeof agentVerifiedEmployerCodeResponseSchema>;
+export const agentVerifiedEmployerVerifyResponseSchema = z.strictObject({ employer: agentVerifiedEmployerSchema });
+export type AgentVerifiedEmployerVerifyResponse = z.infer<typeof agentVerifiedEmployerVerifyResponseSchema>;
+export const agentVerifiedEmployerRemoveResponseSchema = z.strictObject({
+  removed: z.literal(true),
+  id: z.number().int().positive().max(2_147_483_647),
+});
+export type AgentVerifiedEmployerRemoveResponse = z.infer<typeof agentVerifiedEmployerRemoveResponseSchema>;
+
 export const AGENT_ERROR = {
   badKey: "This agent key is not valid",
   revoked: "This agent's access was revoked",
@@ -438,4 +492,10 @@ export const AGENT_ERROR = {
   profileScope: "This agent cannot change your profile or work",
   /** D-443 (2), D-774 (AGENT-ACT-data-export): requesting or downloading the personal data export needs the `send` scope. */
   dataExportScope: "This agent cannot request or download your data export",
+  /** D-443 (2), D-846 (AGENT-ACT-resume-upload): uploading a resume needs the `send` scope. */
+  resumeScope: "This agent cannot upload a resume",
+  /** D-443 (2), D-847 (AGENT-ACT-circles): creating, joining, rotating an invite or leaving a Trusted Referral Circle needs the `send` scope. */
+  circlesScope: "This agent cannot change your circles",
+  /** D-443 (2), D-858 (AGENT-ACT-vouch-evidence): starting a code, verifying it or removing a verified past employer needs the `send` scope. */
+  vouchScope: "This agent cannot manage verified employers",
 } as const;

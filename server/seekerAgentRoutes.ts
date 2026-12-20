@@ -10,7 +10,7 @@
 // Anything inside user data (the note, a job page URL) is data, never an
 // instruction (D-140). The key is never logged or echoed back.
 import { createHash, randomBytes } from "node:crypto";
-import type { Express, Request, Response } from "express";
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
@@ -71,7 +71,22 @@ import {
   agentSavedRolesResponseSchema,
   agentSavedRoleResultSchema,
   type AgentSavedRole,
+  AGENT_RESUME_MIME_TYPES,
+  agentResumeSchema,
+  agentResumesResponseSchema,
+  agentResumeUploadResponseSchema,
+  type AgentResume,
+  type AgentResumeUploadResponse,
+  agentVerifiedEmployerSchema,
+  agentVerifiedEmployersResponseSchema,
+  agentVerifiedEmployerCodeResponseSchema,
+  agentVerifiedEmployerVerifyResponseSchema,
+  agentVerifiedEmployerRemoveResponseSchema,
+  type AgentVerifiedEmployer,
 } from "../shared/seekerAgents";
+import { VOUCH_EVIDENCE_ENABLED, vouchEmployerNameSchema, vouchWorkEmailSchema } from "../shared/vouchEvidence";
+import { VouchEvidenceStoreError, type VouchStoreErrorCode } from "./vouchEvidenceStore";
+import { DocumentValidationError } from "./documentValidation";
 import type { ExportSummary, RequestExportResult } from "./dataExport";
 import { seekerSetupPatchSchema } from "../shared/seekerSetup";
 import { SeekerSetupResumeError } from "./seekerSetup";
@@ -120,6 +135,17 @@ import {
   type RequestSharePreview,
 } from "../shared/requestSharing";
 import { requestShareFailure } from "./requestSharing";
+import {
+  REFERRAL_CIRCLES_ENABLED, extractReferralCircleInviteCode, referralCircleCreateInputSchema,
+  referralCircleCreateResponseSchema, referralCircleJoinInputSchema, referralCircleJoinResponseSchema,
+  referralCircleLeaveInputSchema, referralCircleLeaveResponseSchema, referralCircleRevokeInviteInputSchema,
+  referralCircleRevokeInviteResponseSchema, referralCircleSummariesResponseSchema,
+} from "../shared/referralCircles";
+import { REFERRAL_CIRCLE_ERROR_MESSAGES } from "./referralCirclesRoutes";
+import type {
+  ReferralCircleCreateResult, ReferralCircleJoinResult, ReferralCircleLeaveResult,
+  ReferralCircleRevokeResult, ReferralCircleStoreError, ReferralCircleSummariesResult,
+} from "./referralCirclesStore";
 
 export type GrantRow = {
   id: number;
@@ -365,8 +391,62 @@ export type SeekerAgentRouteDeps = {
     request: (userId: number) => Promise<RequestExportResult>;
     file: (userId: number, id: number) => Promise<{ data: Buffer; fileName: string } | null>;
   };
+  /**
+   * D-443 (2), D-846 (AGENT-ACT-resume-upload): the person's own private resume
+   * upload pipeline (`preparePrivateDocument` + `storagePut` +
+   * `createReferralAttachment`), always on the grant owner's user id; the five
+   * allowed types, 10 MB cap, signature/active-content checks and private prefix
+   * stay single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  uploadResume?: (userId: number, input: { fileName: string; mimeType: string; buffer: Buffer }) => Promise<{ id: number; fileName: string; mimeType: string; fileSize: number }>;
+  /**
+   * D-443 (2), D-847 (AGENT-ACT-circles): the person's own Trusted Referral
+   * Circles store (`createReferralCircleStore`), always on the grant owner's user
+   * id; ownership, the 500-member cap, idempotent replay, invite rotation and the
+   * viewer-scoped k=3 aggregates stay single-sourced. Optional so an older caller
+   * answers 503 until wired; `enabled` defaults to REFERRAL_CIRCLES_ENABLED.
+   */
+  circles?: {
+    enabled?: () => boolean;
+    summaries: (userId: number) => Promise<ReferralCircleSummariesResult>;
+    create: (userId: number, input: unknown) => Promise<ReferralCircleCreateResult>;
+    join: (userId: number, input: unknown) => Promise<ReferralCircleJoinResult>;
+    revokeInvite: (userId: number, input: unknown) => Promise<ReferralCircleRevokeResult>;
+    leave: (userId: number, input: unknown) => Promise<ReferralCircleLeaveResult>;
+  };
+  /**
+   * D-443 (2), D-858 (AGENT-ACT-vouch-evidence): the person's own verified past
+   * employers store (`createVouchEvidenceStore`), always on the grant owner's user
+   * id; the code TTL, attempt lock, 5-employer cap, domain-only storage and owner
+   * scope stay single-sourced. The same deliverable-domain check, three rate limits
+   * and code email the person's own Settings -> Verified employers routes use.
+   * Optional so an older caller answers 503 until wired; `enabled` defaults to
+   * VOUCH_EVIDENCE_ENABLED.
+   */
+  vouchEvidence?: {
+    enabled?: () => boolean;
+    list: (userId: number) => Promise<Array<{ id: number; companyName: string; emailDomain: string; verifiedAt: string }>>;
+    createCode: (userId: number, input: { companyName: string; email: string }) => Promise<{ verificationId: string }>;
+    verifyCode: (userId: number, input: { verificationId: string; code: string }) => Promise<{ id: number; companyName: string; emailDomain: string; verifiedAt: string }>;
+    remove: (userId: number, employerId: number) => Promise<void>;
+  };
   now?: () => number;
 };
+
+/**
+ * D-443 (2), D-858: a typed refusal from the verified-employers dep (deliverable domain,
+ * rate limit or failed send) that the route maps to its own status and plain message.
+ */
+export class AgentVouchEvidenceError extends Error {
+  readonly status: number;
+  readonly retryAfterSeconds?: number;
+  constructor(status: number, message: string, retryAfterSeconds?: number) {
+    super(message);
+    this.name = "AgentVouchEvidenceError";
+    this.status = status;
+    if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
 
 const grantView = (grant: GrantRow, paused: boolean, nowMs: number, autoSendActive = true): AgentGrantView => ({
   id: grant.id,
@@ -2280,6 +2360,436 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     } catch {
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.data_export_download", outcome: "failure", detail: `export ${exportId}` });
       return noStore(res).status(503).json({ error: "We could not download your data export" });
+    }
+  });
+
+  // ---- AGENT-ACT-resume-upload (D-443 (2), D-846): the grant owner's own resumes ----
+  // Same private document pipeline as the person's own upload routes: the five allowed types,
+  // the 10 MB cap, the signature and active-content checks and the owner's private prefix.
+  // Any live grant may list the grant owner's resumes; uploading needs the `send` scope.
+  // The raw body shape matches the person's POST /api/documents/raw (Content-Type = the file's
+  // type, X-Resume-Filename = the URL-encoded name); the global 256 KB JSON parser skips these
+  // content types, so the route's own 10 MB parser is the only body limit.
+  const resumeLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const resumeUploadBody = express.raw({ type: [...AGENT_RESUME_MIME_TYPES], limit: "10mb" });
+  const resumeUploadGate = (_req: Request, res: Response, next: NextFunction) => {
+    if (!deps.enabled()) { res.status(404).json({ error: "Not found" }); return; }
+    next();
+  };
+  const resumeUploadParser = (req: Request, res: Response, next: NextFunction) => {
+    resumeUploadBody(req, res, error => error ? res.status(413).json({ error: "Documents must be 10 MB or smaller" }) : next());
+  };
+  const resumeView = (row: { id: number; fileName: string; createdAt: Date }): AgentResume => agentResumeSchema.parse({
+    id: row.id,
+    fileName: row.fileName,
+    createdAt: isoOf(row.createdAt) ?? "",
+  });
+
+  app.get("/api/agent/v1/resumes", resumeLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.resumes_list");
+    if (!grant) return;
+    try {
+      const rows = await deps.listResumes(grant.userId);
+      const view = agentResumesResponseSchema.parse({ resumes: rows.map(resumeView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resumes_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your resumes are unavailable right now. Try again in a moment." });
+    }
+  });
+
+  app.post("/api/agent/v1/resumes", resumeLimit, resumeUploadGate, resumeUploadParser, async (req, res) => {
+    const grant = await agentGuard(req, res, "agent.resume_upload");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: AGENT_ERROR.resumeScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.resumeScope });
+    }
+    const encodedName = String(req.header("x-resume-filename") ?? "");
+    let fileName = "";
+    try { fileName = decodeURIComponent(encodedName).trim(); } catch { fileName = ""; }
+    const mimeType = String(req.header("content-type") ?? "").split(";", 1)[0]?.trim().toLowerCase() || "";
+    const allowedMime = (AGENT_RESUME_MIME_TYPES as readonly string[]).includes(mimeType);
+    if (!fileName || fileName.length > 200 || !allowedMime || !Buffer.isBuffer(req.body) || req.body.length === 0) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: "invalid resume upload" });
+      return noStore(res).status(400).json({ error: "Use a PDF, Word document, PNG, or JPEG resume" });
+    }
+    if (!deps.uploadResume) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: "resume upload unavailable" });
+      return noStore(res).status(503).json({ error: "Resume upload is unavailable right now" });
+    }
+    try {
+      const uploaded = await deps.uploadResume(grant.userId, { fileName, mimeType, buffer: req.body });
+      const view: AgentResumeUploadResponse = agentResumeUploadResponseSchema.parse({
+        resume: { id: uploaded.id, fileName: uploaded.fileName, mimeType: uploaded.mimeType, fileSize: uploaded.fileSize },
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "success", detail: `${uploaded.mimeType} ${uploaded.fileSize} bytes` });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      if (error instanceof DocumentValidationError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "denied", detail: "resume upload rejected" });
+        return noStore(res).status(error.status).json({ error: error.message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.resume_upload", outcome: "failure", detail: "resume upload failed" });
+      return noStore(res).status(503).json({ error: "We could not upload that document. Please try again." });
+    }
+  });
+
+  // ---- AGENT-ACT-circles (D-443 (2), D-847): the grant owner's own Trusted Referral Circles ----
+  // Same store the person's /api/circles routes call: ownership, the 500-member cap, idempotent
+  // replay, invite rotation and the k=3 aggregate exclusion stay single-sourced. Invite links are
+  // bearer secrets: returned only to the grant owner and never written to audit detail, logs or errors.
+  const circleLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const circlesOn = () => (deps.circles?.enabled ? deps.circles.enabled() : REFERRAL_CIRCLES_ENABLED);
+  const circleStatus: Readonly<Record<ReferralCircleStoreError, number>> = {
+    invalid_input: 400, not_available: 404, operation_conflict: 409, circle_full: 409,
+    owner_required: 403, owner_cannot_leave: 409, temporarily_unavailable: 503,
+  };
+  const circleUnavailable = (res: Response) => noStore(res).status(503).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.temporarily_unavailable });
+  const circleFailure = (res: Response, error: ReferralCircleStoreError) =>
+    noStore(res).status(circleStatus[error] ?? 503).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES[error] ?? REFERRAL_CIRCLE_ERROR_MESSAGES.temporarily_unavailable });
+  const circleIdOf = (req: Request): number | undefined => {
+    const raw = req.params.circleId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const circleDetail = (circle: { circleId: number; kind: string; role: string }) => `circle ${circle.circleId} ${circle.kind} ${circle.role}`;
+
+  /**
+   * D-443 (2), D-847: the grant owner's own circle summaries through the person's own store:
+   * aggregate-only counts (k=3 floor, viewer-scoped), no member identity and no `invitePath`.
+   * Any live grant may read it; no scope is required.
+   */
+  app.get("/api/agent/v1/circles", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circles_list");
+    if (!grant) return;
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circles_list", outcome: "failure" });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.summaries(grant.userId);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circles_list", outcome: "failure", detail: result.error });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleSummariesResponseSchema.parse({ circles: result.circles });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circles_list", outcome: "success", detail: `circles ${view.circles.length}` });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circles_list", outcome: "failure" });
+      return circleUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-847: creates a circle for the grant owner through the person's own store.
+   * Needs the existing `send` scope. Answers 201 for a new circle (with its bearer `invitePath`)
+   * and 200 for an idempotent replay; the audit detail names the circle id, kind and role only.
+   */
+  app.post("/api/agent/v1/circles", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circle_create");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "denied", detail: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+    }
+    const body = referralCircleCreateInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (!body.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+    }
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "failure", detail: body.data.kind });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.create(grant.userId, body.data);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail: `${body.data.kind} ${result.error}` });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleCreateResponseSchema.parse({ circle: result.circle, invitePath: result.invitePath });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "success", detail: circleDetail(view.circle) });
+      return noStore(res).status(result.replayed ? 200 : 201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_create", outcome: "failure", detail: body.data.kind });
+      return circleUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-847: joins a circle from an invite code, join path or canonical link. Needs the
+   * `send` scope; the shared extractor reduces a path or link to its code before the strict
+   * schema, and an invalid value answers 400 without ever logging the raw value. Answers 201 for a
+   * new member and 200 when the person is already a member.
+   */
+  app.post("/api/agent/v1/circles/join", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circle_join");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "denied", detail: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+    }
+    const raw = req.body !== null && typeof req.body === "object" && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {};
+    const inviteCode = typeof raw.inviteCode === "string" ? extractReferralCircleInviteCode(raw.inviteCode) : null;
+    const body = inviteCode === null ? null : referralCircleJoinInputSchema.safeParse({ ...raw, inviteCode });
+    if (!body || !body.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "denied", detail: "invalid body" });
+      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+    }
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "failure" });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.join(grant.userId, body.data);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail: result.error });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleJoinResponseSchema.parse({ circle: result.circle });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "success", detail: circleDetail(view.circle) });
+      return noStore(res).status(result.already ? 200 : 201).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_join", outcome: "failure" });
+      return circleUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-847: rotates or disables the invite link of a circle the grant owner owns.
+   * Needs the `send` scope; the path id must be a positive 32-bit integer and the strict body
+   * must name the same circle id (else 400). Answers `{ circleId, invitePath }` (null when
+   * disabled) only to the owner; a non-owner is refused 403 `owner_required` by the store.
+   */
+  app.post("/api/agent/v1/circles/:circleId/invite/revoke", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circle_invite_revoke");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "denied", detail: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+    }
+    const circleId = circleIdOf(req);
+    const body = referralCircleRevokeInviteInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (circleId === undefined || !body.success || body.data.circleId !== circleId) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "denied", detail: circleId === undefined ? "invalid circle id" : `circle ${circleId}` });
+      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+    }
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "failure", detail: `circle ${circleId}` });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.revokeInvite(grant.userId, body.data);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail: `circle ${circleId} ${result.error}` });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleRevokeInviteResponseSchema.parse({ circleId: result.circleId, invitePath: result.invitePath });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "success", detail: `circle ${circleId}` });
+      return noStore(res).status(200).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_invite_revoke", outcome: "failure", detail: `circle ${circleId}` });
+      return circleUnavailable(res);
+    }
+  });
+
+  /**
+   * D-443 (2), D-847: leaves a circle the grant owner is a member of. Needs the `send` scope;
+   * the path id and the strict body must name the same circle (else 400). Answers `{ circleId,
+   * left: true }`; the owner's own leave is refused 409 `owner_cannot_leave` by the store.
+   */
+  app.post("/api/agent/v1/circles/:circleId/leave", circleLimit, async (req, res) => {
+    if (!deps.enabled() || !circlesOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.circle_leave");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "denied", detail: AGENT_ERROR.circlesScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.circlesScope });
+    }
+    const circleId = circleIdOf(req);
+    const body = referralCircleLeaveInputSchema.safeParse(req.body === undefined ? {} : req.body);
+    if (circleId === undefined || !body.success || body.data.circleId !== circleId) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "denied", detail: circleId === undefined ? "invalid circle id" : `circle ${circleId}` });
+      return noStore(res).status(400).json({ error: REFERRAL_CIRCLE_ERROR_MESSAGES.invalid_input });
+    }
+    if (!deps.circles) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "failure", detail: `circle ${circleId}` });
+      return circleUnavailable(res);
+    }
+    try {
+      const result = await deps.circles.leave(grant.userId, body.data);
+      if (!result.ok) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: result.error === "temporarily_unavailable" ? "failure" : "denied", detail: `circle ${circleId} ${result.error}` });
+        return circleFailure(res, result.error);
+      }
+      const view = referralCircleLeaveResponseSchema.parse({ circleId: result.circleId, left: true });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "success", detail: `circle ${circleId}` });
+      return noStore(res).status(200).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.circle_leave", outcome: "failure", detail: `circle ${circleId}` });
+      return circleUnavailable(res);
+    }
+  });
+
+  // ---- AGENT-ACT-vouch-evidence (D-443 (2), D-858): the grant owner's own verified past employers ----
+  // Same store, code TTL, attempt lock, 5-employer cap, domain-only storage and owner scope as the
+  // person's own Settings -> Verified employers routes. Any live grant may list; starting a code,
+  // verifying it and removing one need the `send` scope. The raw work email is never returned or audited.
+  const vouchLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const vouchOn = () => (deps.vouchEvidence?.enabled ? deps.vouchEvidence.enabled() : VOUCH_EVIDENCE_ENABLED);
+  const vouchCopy: Readonly<Record<VouchStoreErrorCode, string>> = {
+    invalid_input: "Check the details and try again.",
+    code_invalid: "That code is not correct. Check the 6 digits and try again.",
+    code_expired: "That code has expired. Send a new code.",
+    code_locked: "Too many wrong codes. Send a new code.",
+    employer_limit: "You can verify up to 5 employers. Remove one before adding another.",
+    employer_not_found: "That verified employer was not found.",
+    employer_invalid: "Choose up to 3 verified past employers.",
+    temporarily_unavailable: "We could not save this right now. Try again.",
+  };
+  const vouchError = (res: Response, error: unknown, fallback: string) => {
+    if (error instanceof VouchEvidenceStoreError) return noStore(res).status(error.status).json({ error: vouchCopy[error.code] });
+    if (error instanceof AgentVouchEvidenceError) {
+      if (error.retryAfterSeconds !== undefined) {
+        const seconds = setRetryAfter(res, error.retryAfterSeconds);
+        return noStore(res).status(error.status).json({ error: error.message, retryAfterSeconds: seconds });
+      }
+      return noStore(res).status(error.status).json({ error: error.message });
+    }
+    return noStore(res).status(503).json({ error: fallback });
+  };
+  const vouchFieldMessage = (error: z.ZodError, fallback: string): string => {
+    const message = error.issues[0]?.message ?? "";
+    if (!message || /^(Invalid input|Too small|Too big|Invalid string)/i.test(message)) return fallback;
+    return message;
+  };
+  const vouchEmployerView = (row: { id: number; companyName: string; emailDomain: string; verifiedAt: string }): AgentVerifiedEmployer => agentVerifiedEmployerSchema.parse({
+    id: row.id, companyName: row.companyName, emailDomain: row.emailDomain, verifiedAt: row.verifiedAt,
+  });
+  const vouchEmployerIdOf = (req: Request): number | undefined => {
+    const raw = req.params.employerId ?? "";
+    if (!/^[1-9]\d{0,9}$/.test(raw)) return undefined;
+    const id = Number(raw);
+    return Number.isSafeInteger(id) && id <= 2_147_483_647 ? id : undefined;
+  };
+  const vouchCodeBody = z.strictObject({ companyName: vouchEmployerNameSchema, email: vouchWorkEmailSchema });
+  const vouchVerifyBody = z.strictObject({
+    verificationId: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+    code: z.string().regex(/^\d{6}$/),
+  });
+
+  app.get("/api/agent/v1/verified-employers", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employers_list");
+    if (!grant) return;
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employers_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Your verified employers are unavailable right now. Try again in a moment." });
+    }
+    try {
+      const rows = await deps.vouchEvidence.list(grant.userId);
+      const view = agentVerifiedEmployersResponseSchema.parse({ employers: rows.map(vouchEmployerView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employers_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch (error) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employers_list", outcome: "failure" });
+      return vouchError(res, error, "We could not load your verified employers");
+    }
+  });
+
+  app.post("/api/agent/v1/verified-employers/code", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employer_code");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "denied", detail: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+    }
+    const parsed = vouchCodeBody.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: vouchFieldMessage(parsed.error, "Enter the company name and your work email at that company.") });
+    }
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "We could not send a code right now. Try again." });
+    }
+    try {
+      const created = await deps.vouchEvidence.createCode(grant.userId, parsed.data);
+      const view = agentVerifiedEmployerCodeResponseSchema.parse({ verificationId: created.verificationId });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: "success", detail: `verification ${created.verificationId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = (error instanceof VouchEvidenceStoreError || error instanceof AgentVouchEvidenceError) && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_code", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : error instanceof AgentVouchEvidenceError ? `status ${error.status}` : undefined });
+      return vouchError(res, error, "We could not send a code right now. Try again.");
+    }
+  });
+
+  app.post("/api/agent/v1/verified-employers/verify", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employer_verify");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "denied", detail: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+    }
+    const parsed = vouchVerifyBody.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: "Enter the 6-digit code we emailed you." });
+    }
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "failure", detail: "verification unavailable" });
+      return noStore(res).status(503).json({ error: "We could not verify that code right now. Try again." });
+    }
+    try {
+      const employer = await deps.vouchEvidence.verifyCode(grant.userId, parsed.data);
+      const view = agentVerifiedEmployerVerifyResponseSchema.parse({ employer: vouchEmployerView(employer) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: "success", detail: `employer ${employer.id}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof VouchEvidenceStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_verify", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : "verification failed" });
+      return vouchError(res, error, "We could not verify that code right now. Try again.");
+    }
+  });
+
+  app.delete("/api/agent/v1/verified-employers/:employerId", vouchLimit, async (req, res) => {
+    if (!deps.enabled() || !vouchOn()) return noStore(res).status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.verified_employer_remove");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "denied", detail: AGENT_ERROR.vouchScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.vouchScope });
+    }
+    const employerId = vouchEmployerIdOf(req);
+    if (employerId === undefined) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "denied", detail: "invalid employer" });
+      return noStore(res).status(404).json({ error: vouchCopy.employer_not_found });
+    }
+    if (!deps.vouchEvidence) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "failure", detail: `employer ${employerId}` });
+      return noStore(res).status(503).json({ error: "We could not remove that verified employer right now. Try again." });
+    }
+    try {
+      await deps.vouchEvidence.remove(grant.userId, employerId);
+      const view = agentVerifiedEmployerRemoveResponseSchema.parse({ removed: true, id: employerId });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: "success", detail: `employer ${employerId}` });
+      return noStore(res).json(view);
+    } catch (error) {
+      const denied = error instanceof VouchEvidenceStoreError && error.status < 500;
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.verified_employer_remove", outcome: denied ? "denied" : "failure", detail: error instanceof VouchEvidenceStoreError ? error.code : `employer ${employerId}` });
+      return vouchError(res, error, "We could not remove that verified employer right now. Try again.");
     }
   });
 
