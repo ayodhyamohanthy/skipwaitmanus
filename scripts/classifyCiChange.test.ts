@@ -869,8 +869,21 @@ describe("CI-docs-light: only an all-documentation diff goes light", () => {
     for (const baseIsDefaultBranch of [false, "false", undefined, null, 1, "TRUE"]) {
       expect(pr(read(["docs/a.md"]), { baseIsDefaultBranch }).docsOnly, String(baseIsDefaultBranch)).toBe(false);
     }
-    // Every push, dispatch, merge group or unknown event runs the full suite.
-    for (const eventName of ["push", "workflow_dispatch", "merge_group", "schedule", "", undefined]) {
+    // CI-docs-light-on-main: a push to the default branch goes light on the same allow-list, from a
+    // merge-base read only, and never takes the empty marker path.
+    const push = (diff: unknown, extra: Record<string, unknown> = {}) =>
+      decide({ eventName: "push", base: SHA_A, head: SHA_B, diff: diff as never, baseIsDefaultBranch: true, ...extra });
+    expect(push(read(["docs/a.md"])).docsOnly).toBe(true);
+    expect(push(read(["docs/a.md", "server/db.ts"])).docsOnly).toBe(false);
+    expect(push(pinnedPair(["docs/a.md"])).docsOnly).toBe(false);
+    expect(push(read(["docs/a.md"]), { baseIsDefaultBranch: false }).docsOnly).toBe(false);
+    expect(push(read(["docs/a.md"]), { baseIsDefaultBranch: "TRUE" }).docsOnly).toBe(false);
+    expect(push(read(["docs/a.md"]), { base: "0".repeat(40) }).docsOnly).toBe(false);
+    const emptyPush = push(read([]));
+    expect(emptyPush.markerOnly).toBe(false);
+    expect(emptyPush.docsOnly).toBe(false);
+    // Every other event still runs the full suite.
+    for (const eventName of ["workflow_dispatch", "merge_group", "schedule", "", undefined]) {
       expect(pr(read(["docs/a.md"]), { eventName }).docsOnly, String(eventName)).toBe(false);
     }
     for (const [base, head] of [["main", SHA_B], [SHA_A, SHA_A], [SHA_A, ""]] as Array<[unknown, unknown]>) {

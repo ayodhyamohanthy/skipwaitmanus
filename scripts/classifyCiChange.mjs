@@ -194,12 +194,18 @@ function contradiction(reason, changedFiles, mode = null) {
  */
 export function decide({ eventName, base, head, diff, eventClaimedEmpty = false, baseIsDefaultBranch = false } = {}) {
   const mode = diff && typeof diff.mode === "string" ? diff.mode : null;
-  if (eventName !== "pull_request") {
-    return substantive("not a pull request event: every push, dispatch and re-run runs the full required steps");
+  // CI-docs-light-on-main (21 Dec 2026): a push to the default branch is the same question as a pull
+  // request - what changed between two commits - so the same allow-list may grant the light path for it.
+  // It may never grant the empty fast path (that stays a pull request with a merge base and a default
+  // base, M1) and it changes nothing about which steps are required: only the heavy ones skip.
+  const pushToDefault = eventName === "push" && isTrue(baseIsDefaultBranch);
+  if (eventName !== "pull_request" && !pushToDefault) {
+    return substantive("not a pull request or a push to the default branch: every other run runs the full required steps");
   }
   const pinnedBase = parseSha(base);
   const pinnedHead = parseSha(head);
   if (!pinnedBase || !pinnedHead) return substantive("base or head is not a pinned commit SHA");
+  if (/^0+$/.test(pinnedBase)) return substantive("the push has no previous commit, so there is nothing to compare");
   if (pinnedBase === pinnedHead) return substantive("base and head are the same commit");
   if (!diff || diff.ok !== true || !Array.isArray(diff.files) || typeof diff.identical !== "boolean") {
     return substantive(`the diff could not be read: ${(diff && diff.reason) || "no result from the reader"}`);
@@ -237,7 +243,11 @@ export function decide({ eventName, base, head, diff, eventClaimedEmpty = false,
     }
     return substantive(`${files.length} file(s) changed between the pinned base and head`, files.length, mode);
   }
-  // L1: an empty pinned pair is not proof that the pull request is empty.
+  // L1: an empty pinned pair is not proof that the pull request is empty, and an empty push is not a
+  // marker: only a pull request may take the empty fast path.
+  if (eventName !== "pull_request") {
+    return substantive("an empty push has nothing to check, but it is not a pull request marker");
+  }
   if (mode !== TRUSTED_MODE) {
     return substantive("no merge base resolved, so an empty pinned pair cannot prove the pull request is empty");
   }

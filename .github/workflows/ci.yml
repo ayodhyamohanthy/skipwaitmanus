@@ -144,6 +144,12 @@ jobs:
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
       - name: Canonical task list
         run: node scripts/queueJsonCanonical.mjs --check
+      # QUEUE-row-files (D-849): a new row goes in docs/plans/tasks/<number>-<id>.json and the generator
+      # copies it into the list the picker and the gates read. Nothing ran the check, so a lane that added
+      # a row file and never regenerated was invisible to every reader - the writer changed and the readers
+      # did not. This fails naming the row and the one-line fix.
+      - name: Queue row files are in the list
+        run: node scripts/taskRows.mjs --check
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Typecheck
