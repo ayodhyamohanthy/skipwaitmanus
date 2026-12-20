@@ -191,21 +191,73 @@ export type CoverageGapsSummary = { totalCompanies: number; shownCompanies: numb
 /** The coverage-gaps table's top-12 slice (D-610). */
 export const COVERAGE_GAP_LIMIT = 12;
 
+/** A registered company-domain row: exact domain, its company and whether it is the primary domain. */
+export type RegisteredCompanyDomain = { companyId: number; domain: string; isPrimary?: boolean | null };
+
+const normalizeCompanyDomain = (domain: string) => domain.trim().toLowerCase();
+
+/**
+ * D-828: maps every exact registered domain of a listed company to one company key
+ * (the company's primary domain), mirroring resolveListedCompanyDomainFamily (D-363).
+ * Exact registered domains only: an unlisted domain, subdomain or suffix never matches
+ * (it is simply absent from the map and stays its own key). A domain claimed by more
+ * than one company is ambiguous and never grouped.
+ */
+export function companyDomainFamily(rows: readonly RegisteredCompanyDomain[]): Map<string, string> {
+  const byCompany = new Map<number, Map<string, boolean>>();
+  for (const row of rows) {
+    const domain = normalizeCompanyDomain(row.domain);
+    if (!domain) continue;
+    const owned = byCompany.get(row.companyId) ?? new Map<string, boolean>();
+    owned.set(domain, (owned.get(domain) ?? false) || row.isPrimary === true);
+    byCompany.set(row.companyId, owned);
+  }
+  const owners = new Map<string, Set<number>>();
+  for (const [companyId, owned] of Array.from(byCompany.entries())) {
+    for (const domain of Array.from(owned.keys())) {
+      const ids = owners.get(domain) ?? new Set<number>();
+      ids.add(companyId);
+      owners.set(domain, ids);
+    }
+  }
+  const family = new Map<string, string>();
+  for (const [companyId, owned] of Array.from(byCompany.entries())) {
+    const ordered = Array.from(owned.entries()).map(([domain, isPrimary]) => ({ domain, isPrimary }))
+      .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || (a.domain < b.domain ? -1 : a.domain > b.domain ? 1 : 0));
+    const unambiguous = ordered.filter(row => owners.get(row.domain)?.size === 1);
+    const key = unambiguous[0]?.domain;
+    if (!key) continue;
+    for (const row of unambiguous) family.set(row.domain, key);
+  }
+  return family;
+}
+
 /**
  * Flow-health "Company coverage gaps" (D-610): eligible waiting requests (D-086/D-710)
  * at companies with no verified, external referrer, largest waiting count first.
  * The full sorted list before any top-12 slice (D-820).
+ * D-828: with registered company-domain rows, a listed company's exact domains count as one
+ * company keyed by its primary domain; without them (or with an empty list) every domain is
+ * its own company, exactly as before.
  */
-export function listCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[]): CoverageGap[] {
-  const coverage = countVerifiedCoverageByDomain(referrers, operatorDomains);
+export function listCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], companyDomains: readonly RegisteredCompanyDomain[] = []): CoverageGap[] {
+  const family = companyDomainFamily(companyDomains);
+  const companyKey = (domain: string) => family.get(domain) ?? domain;
+  const coverage = new Map<string, number>();
+  for (const [domain, count] of Array.from(countVerifiedCoverageByDomain(referrers, operatorDomains).entries())) {
+    const key = companyKey(domain);
+    coverage.set(key, (coverage.get(key) ?? 0) + count);
+  }
   const operator = new Set(operatorDomains.map(domain => domain.trim().toLowerCase()).filter(Boolean));
   const waitingByCompany = new Map<string, number>();
   for (const request of requests) {
     if (request.status !== "pending" || request.referrerId) continue;
     if (!isDemandEligibleSeeker(request)) continue;
-    const domain = request.companyDomain.trim().toLowerCase();
+    const domain = normalizeCompanyDomain(request.companyDomain);
     if (operator.has(domain)) continue;
-    waitingByCompany.set(domain, (waitingByCompany.get(domain) ?? 0) + 1);
+    const company = companyKey(domain);
+    if (operator.has(company)) continue;
+    waitingByCompany.set(company, (waitingByCompany.get(company) ?? 0) + 1);
   }
   return Array.from(waitingByCompany.entries())
     .map(([companyDomain, waitingRequests]) => ({ companyDomain, waitingRequests, verifiedCoverage: coverage.get(companyDomain) ?? 0 }))
@@ -214,13 +266,13 @@ export function listCoverageGaps(referrers: readonly CoverageReferrerCandidate[]
 }
 
 /** Flow-health "Company coverage gaps" (D-610): the full list capped at `limit` (12 by default). */
-export function computeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = COVERAGE_GAP_LIMIT): CoverageGap[] {
-  return listCoverageGaps(referrers, requests, operatorDomains).slice(0, Math.max(0, limit));
+export function computeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = COVERAGE_GAP_LIMIT, companyDomains: readonly RegisteredCompanyDomain[] = []): CoverageGap[] {
+  return listCoverageGaps(referrers, requests, operatorDomains, companyDomains).slice(0, Math.max(0, limit));
 }
 
 /** D-820: the full uncovered-gap count and the displayed rows, from the same list the table slices. */
-export function summarizeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = COVERAGE_GAP_LIMIT): CoverageGapsSummary {
-  const all = listCoverageGaps(referrers, requests, operatorDomains);
+export function summarizeCoverageGaps(referrers: readonly CoverageReferrerCandidate[], requests: readonly CoverageGapRequest[], operatorDomains: readonly string[], limit = COVERAGE_GAP_LIMIT, companyDomains: readonly RegisteredCompanyDomain[] = []): CoverageGapsSummary {
+  const all = listCoverageGaps(referrers, requests, operatorDomains, companyDomains);
   return { totalCompanies: all.length, shownCompanies: Math.min(all.length, Math.max(0, limit)) };
 }
 

@@ -159,6 +159,19 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("saving, pausing/resuming or removing one needs the `draft` scope");
   });
 
+  it("documents the agent saved-roles routes on the grant REST surface and the truthful acting sentence (D-443, D-836)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("listing, saving and unsaving that person's own saved roles through the grant surface");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/saved-roles/<id>"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/saved-roles`");
+    expect(line).toContain("`/saved-roles/<id>`");
+    expect(line).toContain("same job-availability and idempotency rules as the person's own Save button");
+    expect(line).toContain("any live grant may list the grant owner's own saved roles");
+    expect(line).toContain("saving or unsaving one (`PUT` or `DELETE /api/agent/v1/saved-roles/<id>`) needs the `draft` scope");
+  });
+
   it("documents the agent progress route on the grant REST surface and its scope and milestone rules (D-443, D-635)", () => {
     const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/requests/<id>/progress"));
     expect(line).toBeDefined();

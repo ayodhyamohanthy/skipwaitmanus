@@ -6,7 +6,7 @@
 | Lane / branch | `search-jobs-at-company-place-alias` / `agent/queue/search-jobs-at-company-place-alias` |
 | Depends on | none (shares search files with the open search rows, D-765/D-771/D-783/D-795) |
 | Tracked issue | none (measured live on 20 Dec 2026; D-765, D-771, D-783, D-795) |
-| Checked | main `8da42012a`, live API `4834fab27`, live web `6c6d5c739`, D-833 |
+| Checked | main `5509850ce`, live API `4834fab27`, live web `6c6d5c739`, D-841 |
 
 ## Why
 
@@ -70,4 +70,4 @@ Shares `server/search.ts`, `server/jobExplorerStore.ts`, `server/jobExplorerRout
 
 ## Status
 
-- SEARCH-jobs-at-company-place-alias: todo — registered by CEO review (D-837), 2026-12-20.
+- SEARCH-jobs-at-company-place-alias: todo — registered by CEO review (D-843), 2026-12-20.
