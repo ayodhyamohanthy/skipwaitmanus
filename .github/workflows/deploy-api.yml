@@ -141,11 +141,10 @@ jobs:
             # changed path is documentation. On any other commit skipped stays a fail, and a check that
             # never ran at all (no run for that name) stays a fail everywhere. The read fails closed:
             # an unreadable diff or an empty one counts as not-documentation.
-            docs_only=false
-            if changed=$(git diff --no-renames --name-only "$candidate^1" "$candidate" 2>/dev/null) && [ -n "$changed" ] \
-              && ! printf '%s\n' "$changed" | grep -Ev '^(docs/|agent/)|[.]md$' >/dev/null; then
-              docs_only=true
-            fi
+            docs_only=$(GITHUB_EVENT_NAME=push BASE_SHA="$candidate^1" HEAD_SHA="$candidate" \
+              EVENT_CLAIMED_EMPTY=false BASE_IS_DEFAULT_BRANCH=true \
+              node scripts/classifyCiChange.mjs 2>/dev/null | sed -n 's/^docs_only=//p')
+            if [ "$docs_only" != "true" ]; then docs_only=false; fi
             verdict=$(curl -sS --max-time 20 \
               -H "Authorization: Bearer $GITHUB_TOKEN" \
               -H "Accept: application/vnd.github+json" \

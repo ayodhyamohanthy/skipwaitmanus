@@ -302,7 +302,10 @@ export function classify(env = {}, read = readGitDiff) {
   const head = parseSha(source.HEAD_SHA);
   const eventClaimedEmpty = isTrue(source.EVENT_CLAIMED_EMPTY);
   const baseIsDefaultBranch = isTrue(source.BASE_IS_DEFAULT_BRANCH);
-  if (eventName !== "pull_request" || !base || !head || base === head) {
+  // CI-docs-light-on-main: a push to the default branch is read like a pull request, so the allow-list can
+  // decide it. Every other event, and any push without a pinned pair, stays substantive without a read.
+  const pushToDefault = eventName === "push" && baseIsDefaultBranch;
+  if ((eventName !== "pull_request" && !pushToDefault) || !base || !head || base === head) {
     return decide({ eventName, base: source.BASE_SHA, head: source.HEAD_SHA, diff: { ok: false, reason: "not read" }, eventClaimedEmpty, baseIsDefaultBranch });
   }
   let diff;
