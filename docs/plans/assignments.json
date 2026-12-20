@@ -32108,6 +32108,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-914 CEO review (seeker journey, search; D-432, D-503, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 1e43dadc8, API 0b1be7b9c, web 1210a3618): /jobs?q=engineer&location=India shows 545 jobs; open the Company filter (Company: Any company) and click/tap the Okta row text: the Company options panel closes and the URL stays /jobs?q=engineer&location=India with 545 jobs; clicking the small checkbox beside Okta works: /jobs?q=engineer&company=okta&location=India 47 jobs; on a phone (390, touch) tapping the Okta row closes the dropdown without selecting while tapping the checkbox selects. Code: client/src/pages/jobs/JobsResultsFilters.tsx:56-184 CompanyMultiSelect; :99-100 onBlur closes the panel when relatedTarget is outside; :153-171 each option row is a label wrapping a checkbox; clicking the label text blurs with relatedTarget null so setOpen(false) removes the panel before the label click toggles the checkbox. Tests click the checkbox directly (JobsResultsPage.test.tsx:229,231), so the row-click path is untested. Fix per packet docs/plans/JOBS-company-filter-row-click.md: make the company row click/tap select the company without the blur closing the panel first, keeping the checkbox, label, filter input, Escape/outside close and Clear companies; red-first tests for row click, checkbox click, outside click, Escape and Clear; 1280/390 captures in design/goal-ui/captures/jobs-company-filter-row-click/. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/JOBS-company-filter-row-click.md."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ALERTS-save-signin-return.md",
+      "syncedTo": "D-922",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ALERTS-save-signin-return",
+      "title": "Alert me to new matching jobs signed out loses the alert at sign-in: the button promises Sign in to save the search, opens sign-in with returnTo to the same search, and after sign-in nothing saves the alert, so the person must click it again (D-922)",
+      "lane": "alerts-save-signin-return",
+      "branch": "agent/queue/alerts-save-signin-return",
+      "owns": [
+        "client/src/pages/explore/SaveSearchAlertButton.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/pages/explore/SaveSearchAlertButton.test.tsx",
+        "design/goal-ui/captures/alerts-save-signin-return/**",
+        "docs/plans/tasks/0003-ALERTS-save-signin-return.json",
+        "docs/plans/ALERTS-save-signin-return.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-922 CEO review (seeker journey, search; D-455, D-475, D-776, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main 460fedc09, API 764f1e9ff, web 1210a3618), signed out at 1280: /jobs?q=engineer&location=India shows Alert me to new matching jobs with Sign in to save “engineer” in India. One email a day at most, only when a new job matches.; clicking it navigates to https://skipwait.me/sign-in?returnTo=%2Fjobs%3Fq%3Dengineer%26location%3DIndia; after sign-in the return target is the same search with no claim marker or resume step. Code: client/src/pages/explore/SaveSearchAlertButton.tsx:88 calls openSignIn({ returnTo: pathname + search }) only; grep -rn pendingAlert|saveAlert|claim.*alert client/src returns nothing; compare PLANS-claim-signin-return (D-776, client/src/components/plans/claimReturn.ts + PlansV2Connected.tsx:29-48) which writes a claim marker into the sign-in return URL and resumes the action once after sign-in, stripping the marker before the request. Fix per packet docs/plans/ALERTS-save-signin-return.md: carry a one-shot save marker in the sign-in returnTo when signed out; after sign-in, when the marker is present and the search is not already saved, save the alert once with the existing idempotency key and strip the marker before the request; show the existing Alert saved. state; on failure show the existing error and keep the marker stripped; keep the signed-in behavior, omitted-filter line, already-saved state and ALERTS_DIGEST_ENABLED gate unchanged; red-first tests for signed-out marker, signed-in return saves once and strips, return without marker does not save, already-saved does not save again, failed save shows error and does not loop; 1280/390 captures in design/goal-ui/captures/alerts-save-signin-return/. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal-text or ranking-order change. Packet docs/plans/ALERTS-save-signin-return.md."
     }
   ]
 }
