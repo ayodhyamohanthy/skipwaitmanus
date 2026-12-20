@@ -175,4 +175,5 @@ ranking-order change.
 
 ## Status
 
-- SEARCH-place-alias-group-split: todo — registered by CEO review (D-897), 2026-12-20.
+- SEARCH-place-alias-group-split: in progress — new-provider-19/deepseekv4.1-flash-1214 · a289 — 2026-12-20 — branch agent/queue/search-place-alias-group-split.
+- 20 Dec 2026: registered by CEO review (D-897), 2026-12-20.
