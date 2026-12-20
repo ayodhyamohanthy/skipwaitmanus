@@ -599,6 +599,48 @@ describe("SEARCH-role-jobs-query (D-783): a role plus jobs keeps its role words"
   });
 });
 
+describe("SEARCH-jobs-word-place-query (D-845): the job word stripped before the place or remote split", () => {
+  it("applies the trailing place split as the Location filter, query box and URL", async () => {
+    window.history.replaceState(null, "", "/jobs?q=software+engineer+remote+jobs");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "software engineer remote jobs"
+        ? resultPage({ splitQuery: "software engineer", splitLocation: "remote", total: 475 })
+        : resultPage({ total: 475 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("software engineer");
+      expect(params.get("location")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("software engineer");
+    expect((screen.getByRole("combobox", { name: /^Location/ }) as HTMLInputElement).value).toBe("remote");
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=software+engineer&location=remote&offset=0");
+  });
+
+  it("applies the leading job word's remote split as the Work mode filter, query box and URL", async () => {
+    window.history.replaceState(null, "", "/jobs?q=jobs+remote+software+engineer");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "jobs remote software engineer"
+        ? resultPage({ splitQuery: "software engineer", splitWorkMode: "remote", total: 475 })
+        : resultPage({ total: 475 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("software engineer");
+      expect(params.get("workMode")).toBe("remote");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("software engineer");
+    expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("remote");
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toContain("/api/jobs/results?q=software+engineer&workMode=remote&offset=0");
+  });
+});
+
 describe("SEARCH-jobs-in-place-query (D-795): a place-only job query clears the box and applies the place once", () => {
   it("applies splitLocation as the Location filter and clears the query once, without a loop", async () => {
     window.history.replaceState(null, "", "/jobs?q=jobs+in+bengaluru");
