@@ -441,4 +441,20 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("same ownership, hired-only, 600-character and deliver-once rules as the person's own `/landed` page");
     expect(line).toContain("replaying the note never sends a second message");
   });
+
+  it("documents the agent company-suggestions routes and the truthful acting sentence (D-443, D-874)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("listing and suggesting that person's own companies through the grant surface");
+    expect(acting).toContain("Safety reports stay in the person's own signed-in session");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/company-suggestions"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/company-suggestions`");
+    expect(line).toContain("`GET /api/agent/v1/company-suggestions` returns the grant owner's own suggestions");
+    expect(line).toContain("`POST /api/agent/v1/company-suggestions` needs the `send` scope");
+    expect(line).toContain("same name, website, role and job-function validation, repeat replay and three-a-day cap as the person's own `/suggest-company` form");
+    expect(line).toContain("answers `201 { suggestion: { id, companyName, jobFunction, alreadyRecorded } }`");
+    expect(line).toContain("the audit log records only the suggestion id and `alreadyRecorded`, never the company name, website or job function");
+  });
 });

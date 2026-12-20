@@ -83,6 +83,11 @@ import {
   agentVerifiedEmployerVerifyResponseSchema,
   agentVerifiedEmployerRemoveResponseSchema,
   type AgentVerifiedEmployer,
+  agentCompanySuggestionSchema,
+  agentCompanySuggestionsResponseSchema,
+  agentCompanySuggestionCreateResponseSchema,
+  agentCompanySuggestionInputSchema,
+  type AgentCompanySuggestion,
 } from "../shared/seekerAgents";
 import {
   landedJourneyRequestSchema,
@@ -90,6 +95,7 @@ import {
   type LandedJourneyRequest,
   type LandedJourneyState,
 } from "../shared/landedJourney";
+import { parseJobFunction } from "../shared/jobFunctions";
 import { VOUCH_EVIDENCE_ENABLED, vouchEmployerNameSchema, vouchWorkEmailSchema } from "../shared/vouchEvidence";
 import { VouchEvidenceStoreError, type VouchStoreErrorCode } from "./vouchEvidenceStore";
 import {
@@ -467,6 +473,32 @@ export type SeekerAgentRouteDeps = {
    */
   landedJourney?: {
     record: (userId: number, input: LandedJourneyRequest) => Promise<LandedJourneyState>;
+  };
+  /**
+   * D-443 (2), D-874 (AGENT-ACT-company-suggestions): the person's own company-suggestions store
+   * (`listMyCompanySuggestions`, `createCompanySuggestion`), always on the grant owner's user id;
+   * name, website, role and function validation, repeat replay and the three-a-day cap stay
+   * single-sourced. Optional so an older caller answers 503 until wired.
+   */
+  companySuggestions?: {
+    list: (userId: number) => Promise<Array<{
+      id: number;
+      companyName: string;
+      jobFunction: string | null;
+      status: string;
+      createdAt: Date | string;
+    }>>;
+    create: (userId: number, input: {
+      companyName: string;
+      website?: string | null;
+      role?: "seeker" | "employee";
+      jobFunction?: string | null;
+    }) => Promise<{
+      id: number;
+      companyName: string;
+      jobFunction: string | null;
+      alreadyRecorded: boolean;
+    }>;
   };
   now?: () => number;
 };
@@ -3004,6 +3036,108 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof AlertChannelsStoreError && error.status < 500;
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.alert_channel_disconnect", outcome: denied ? "denied" : "failure" });
       return alertChannelError(res, error, "We could not disconnect your alert channel right now. Try again.");
+    }
+  });
+
+  // ---- AGENT-ACT-company-suggestions (D-443 (2), D-874): the person's own company suggestions ----
+  // Same company-suggestions store, validation, repeat replay and three-a-day cap as the person's
+  // own /suggest-company form. Any live grant lists the grant owner's own suggestions; suggesting a
+  // company needs the existing `send` scope. Audit detail names only the suggestion id and
+  // `alreadyRecorded` — never the company name, website or job function.
+  const companySuggestionLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const COMPANY_SUGGESTION_ROLE_MESSAGE = "Choose whether you are looking to join or already work there";
+  const COMPANY_SUGGESTION_FALLBACK = "Check the details and try again";
+  const COMPANY_SUGGESTION_MESSAGES = {
+    list: "We could not load your suggestions. Try again in a moment.",
+    create: "We could not save this suggestion. Try again in a moment.",
+  };
+  const COMPANY_SUGGESTION_STORE_MESSAGES = new Set([
+    "Name the company you want to see",
+    "Company websites must start with http:// or https://",
+    "Choose a work function from the list",
+    "You can suggest up to 3 companies a day",
+  ]);
+  const companySuggestionInputMessage = (error: z.ZodError): string => {
+    const field = error.issues[0]?.path[0];
+    if (field === "companyName") return "Name the company you want to see";
+    if (field === "website") return "Company websites must start with http:// or https://";
+    if (field === "role") return COMPANY_SUGGESTION_ROLE_MESSAGE;
+    if (field === "jobFunction") return "Choose a work function from the list";
+    return COMPANY_SUGGESTION_FALLBACK;
+  };
+  const companySuggestionView = (row: {
+    id: number;
+    companyName: string;
+    jobFunction: string | null;
+    status: string;
+    createdAt: Date | string;
+  }): AgentCompanySuggestion => agentCompanySuggestionSchema.parse({
+    id: row.id,
+    companyName: row.companyName,
+    jobFunction: parseJobFunction(row.jobFunction),
+    status: row.status,
+    createdAt: isoOf(row.createdAt),
+  });
+
+  app.get("/api/agent/v1/company-suggestions", companySuggestionLimit, async (req, res) => {
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.company_suggestions_list");
+    if (!grant) return;
+    if (!deps.companySuggestions) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_suggestions_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.list });
+    }
+    try {
+      const rows = await deps.companySuggestions.list(grant.userId);
+      const view = agentCompanySuggestionsResponseSchema.parse({ suggestions: rows.map(companySuggestionView) });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_suggestions_list", outcome: "success" });
+      return noStore(res).json(view);
+    } catch {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.company_suggestions_list", outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.list });
+    }
+  });
+
+  app.post("/api/agent/v1/company-suggestions", companySuggestionLimit, async (req, res) => {
+    const action = "agent.company_suggestion_create";
+    if (!deps.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, action);
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: AGENT_ERROR.companySuggestionScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.companySuggestionScope });
+    }
+    const parsed = agentCompanySuggestionInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json({ error: companySuggestionInputMessage(parsed.error) });
+    }
+    if (!deps.companySuggestions) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.create });
+    }
+    try {
+      const created = await deps.companySuggestions.create(grant.userId, parsed.data);
+      const view = agentCompanySuggestionCreateResponseSchema.parse({
+        suggestion: {
+          id: created.id,
+          companyName: created.companyName,
+          jobFunction: parseJobFunction(created.jobFunction),
+          alreadyRecorded: created.alreadyRecorded,
+        },
+      });
+      event({
+        userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "success",
+        detail: `suggestion ${view.suggestion.id} alreadyRecorded ${view.suggestion.alreadyRecorded}`,
+      });
+      return noStore(res).status(201).json(view);
+    } catch (error) {
+      if (error instanceof Error && COMPANY_SUGGESTION_STORE_MESSAGES.has(error.message)) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "denied", detail: "rejected" });
+        return noStore(res).status(400).json({ error: error.message });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: "failure" });
+      return noStore(res).status(503).json({ error: COMPANY_SUGGESTION_MESSAGES.create });
     }
   });
 

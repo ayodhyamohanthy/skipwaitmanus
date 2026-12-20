@@ -28,6 +28,8 @@ const profileSchema = z.object({ profile: z.object({ workEmailVerifiedAt: timest
 const impactSchema = z.object({ summary: z.object({ reviewed: count, approved: count, introductions: count, interviews: count, offers: count, repliedWithin3DaysPct: z.number().min(0).max(100).nullish() }) });
 const inboxRowSchema = z.object({
   id: z.number().int().positive(),
+  // D-879: the server's HMAC public ref (R-XXXXX) the queue shows; an older server may omit it.
+  publicRef: z.string().regex(/^R-[0-9A-HJKMNP-TV-Z]{5}$/).optional().catch(undefined),
   companyDomain: z.string().min(1),
   jobFunction: jobFunctionFieldSchema,
   status: z.enum(referralStatuses),

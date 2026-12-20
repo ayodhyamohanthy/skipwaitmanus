@@ -445,3 +445,27 @@ describe("isPlaceAliasOnly (D-868)", () => {
     expect(await isPlaceAliasOnly(phrase, index)).toBe(false);
   });
 });
+
+describe("SEARCH-short-country-jobs-query (D-888): a leading two-letter country alias before a job-search word", () => {
+  it.each([
+    ["jobs uk", "jobs", "uk"],
+    ["roles uk", "roles", "uk"],
+    ["openings us", "openings", "us"],
+    ["remote jobs uk", "remote jobs", "uk"],
+  ] as const)("splitTrailingLocation(%j) confirms the place %j with the rest %j", async (phrase, query, location) => {
+    expect(await splitTrailingLocation(phrase, index)).toEqual({ query, location });
+  });
+
+  it.each(["engineer uk", "engineer us", "qa engineer", "ai engineer", "hr manager", "bi analyst", "pr manager", "pm analyst", "sde engineer", "remote in"])("splitTrailingLocation(%j) stays unsplit", async phrase => {
+    expect(await splitTrailingLocation(phrase, index)).toBeNull();
+  });
+
+  it.each(["qa engineer", "ai engineer", "hr manager", "bi analyst", "pr manager", "pm analyst", "sde engineer"])("splitLeadingLocation(%j) keeps the abbreviation as a title word (D-876)", async phrase => {
+    expect(await splitLeadingLocation(phrase, index)).toBeNull();
+  });
+
+  it("keeps uk engineer and jobs in uk as today's place splits", async () => {
+    expect(await splitLeadingLocation("uk engineer", index)).toEqual({ query: "engineer", location: "uk" });
+    expect(await splitTrailingLocation("jobs in uk", index)).toEqual({ query: "jobs", location: "uk" });
+  });
+});
