@@ -5,7 +5,7 @@
 | Task / tier | `SEARCH-in-company-query` / Tier 2 |
 | Lane / branch | `search-in-company-query` / `agent/queue/search-in-company-query` |
 | Packet | `docs/plans/SEARCH-in-company-query.md` |
-| Checked | main `6a385ce7c` at merge (evidence read at `d6cb39af9`; live API `47fb0d200`, web `cb156940c`, read 2026-12-20 16:55 IST), D-896 |
+| Checked | main `772515127` at merge (evidence read at `d6cb39af9`; live API `47fb0d200`, web `cb156940c`, read 2026-12-20 16:55 IST), D-896 |
 | Depends on | none (shares the search files with the open `SEARCH-company-work-phrases`, D-870, the open `SEARCH-abbreviation-place-alias`, D-876, and the merged `SEARCH-role-company-place-alias`, D-868) |
 
 ## Why
