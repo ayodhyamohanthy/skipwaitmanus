@@ -34,7 +34,7 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 | Claim your company (D-107) | built and live | `COMPANY_CLAIM_ENABLED` / `VITE_COMPANY_CLAIM` true (released) | `COMPANY-claim-release` |
 | Suggesting a company (`/api/company-suggestions`) | built and live | on | `QA-final-safety` |
 | Reporting / blocking a user (`/api/safety-reports`, `/report`) | built and live | on | `QA-final-safety` |
-| Data export (`data-export-sweep`) | built and live | on | `QA-final-privacy` |
+| Data export (`data-export-sweep`) | built and live (payload still ten sections; later personal data omitted) | on | `QA-final-privacy` verified the existing sections; `PRIVACY-export-completeness` (§5.7) finishes the missing sections |
 | Account deletion | request path live; completion built | `ERASURE_COMPLETION_ENABLED` false | `QA-final-privacy`, `PRIVACY-erasure-recovery-contracts` → `-migration` → `PRIVACY-erasure-recovery` → `PRIVACY-erasure-release` |
 | Passkeys | seeker and referrer released (`DEVICE-SIGNIN-seeker-release`, `DEVICE-SIGNIN-referrer-passkeys`, `-release`) | `REFERRER_PASSKEY_SIGNIN_ENABLED = true` (`shared/referrerPasskeys.ts:4`) | done |
 
@@ -269,3 +269,22 @@ has a finishing row or a recorded deliberate-off decision (D-619, D-641, D-724, 
 - Config value: `VITE_MIXPANEL_TOKEN` → `ANALYTICS-mixpanel-release` (D-823).
 - Released since D-766: `VITE_SHARE_WIN_CARD` → `SHARE-win-card-release` and `VITE_ONE_TAP_PAY_SIGNIN` →
   `AUTH-one-tap-pay-release` (both done), and the inventory now shows agent access and referrer passkeys as released.
+
+### 5.7 December 20 recount: the live data export still returns ten sections (D-917)
+
+A recount of the D-481 final-version list on main `3678e94d7` found the data export live but
+incomplete: `exportUserData(userId)` in `server/db.ts:1600-1626` returns only `account`, `profile`,
+`referralRequests` (seeker side only, `:1605`), `uploadedDocuments`, `acceptedConversations`,
+`publishedOpportunities`, `creditWallets`, `creditTransactions`, `privacyRequests` and `pushDevices`,
+while the Privacy Policy promises "a copy of the personal data held for your account"
+(`client/src/pages/TrustPrivacy.tsx:76`) and the ZIP README says "Each file is one section of the
+data we keep for you" (`server/dataExport.ts:32`). The person's job and company alerts, saved
+roles, preferences, notifications, alert-channel state, blocks, filed reports, company suggestions,
+feedback, verified past employers, login aliases, consents, private outcome reports, circles and
+drives, referrer saves/passes, drafts, agent-grant metadata and referrer-side request history are
+absent; most of those tables are already deleted by `server/privacyErasureSteps.ts`.
+
+- `PRIVACY-export-completeness` → (D-917, Tier 1) — extend `exportUserData` with own-rows-only,
+  explicit-allow-list sections for those records (never another person's private text, tokens,
+  hashes, ciphertext or screenshot bytes), keep the existing keys and format, and update the
+  privacy Live QA section list. Packet: `docs/plans/PRIVACY-export-completeness.md`.
