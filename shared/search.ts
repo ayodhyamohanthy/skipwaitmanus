@@ -117,6 +117,10 @@ export const searchResponseSchema = z
     splitQuery: z.string().trim().min(1).max(SEARCH_QUERY_MAX).optional(),
     /** D-795: true when the query was job-search words plus a place ("jobs in Bengaluru") and answered that place's jobs with no title words; absent when none. */
     splitPlaceOnly: z.literal(true).optional(),
+    /** D-813: "remote" when the query was a leading remote phrase plus a place ("remote in india") and answered the Remote work mode in that place; absent when no split. */
+    splitWorkMode: z.literal("remote").optional(),
+    /** D-813: the place the Remote work mode was read in ("remote in india" -> "india"); absent when no split. */
+    splitLocation: z.string().trim().min(1).max(160).optional(),
     /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */
     ...companyTypoFields,
     /** SEARCH-api-paging: the full count of matching open jobs; present only when `offset` was sent. */

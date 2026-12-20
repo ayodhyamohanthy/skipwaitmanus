@@ -91,6 +91,10 @@ export interface UniversalSearchState {
   remoteJobs?: boolean;
   /** D-795: the whole query was job-search words plus a place ("jobs in Bengaluru") and the server answered that place's jobs with no title words. */
   splitPlaceOnly?: boolean;
+  /** D-813: the server read a leading remote phrase plus a place ("remote in india") as the Remote work mode in that place. */
+  splitWorkMode?: "remote";
+  /** D-813: the place the Remote work mode was read in ("remote in india" -> "india"); absent when no split. */
+  splitLocation?: string;
   /** What the server decided the input is; null until an answer arrives. */
   kind: SearchResponse["kind"] | null;
   /** Directory companies (the typeahead's suggestions), presence included. */
@@ -161,7 +165,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
   // A degraded discovery or unavailable catalog says nothing about whether the query matches.
   const noMatch = data.companies.length === 0 && data.discovered.length === 0 && data.jobs.length === 0 && data.jobLink === null && data.discoveryState !== "degraded" && data.catalogState === "ok";
   return {
-    status: "ready", query, location, rankedLocation: data.locationResult?.location, rankedQuery: data.splitPlaceOnly ? "" : data.splitQuery ?? data.locationResult?.query, remoteJobs: Boolean(data.kind === "job-title" && isRemoteJobsQuery(query) && data.locationResult), splitPlaceOnly: data.splitPlaceOnly === true || undefined, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
+    status: "ready", query, location, rankedLocation: data.locationResult?.location, rankedQuery: data.splitPlaceOnly ? "" : data.splitQuery ?? data.locationResult?.query, remoteJobs: Boolean(data.kind === "job-title" && isRemoteJobsQuery(query) && data.locationResult), splitPlaceOnly: data.splitPlaceOnly === true || undefined, splitWorkMode: data.splitWorkMode, splitLocation: data.splitLocation, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
     discoveryState: data.discoveryState, jobLink: data.jobLink, jobs: data.jobs, catalogState: data.catalogState,
     updatedAt: data.updatedAt,
     correctedQuery: data.correctedQuery ?? null, didYouMean: data.suggestions ?? [], noMatch, retry,

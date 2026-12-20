@@ -232,6 +232,19 @@ describe("useUniversalSearch", () => {
     expect(result.current.jobs.map(item => item.title)).toEqual(["Backend Engineer"]);
   });
 
+  it("D-813: exposes splitWorkMode and splitLocation for a remote-in-place answer", async () => {
+    stub(200, answer({
+      query: "remote in india", splitWorkMode: "remote", splitLocation: "india",
+      jobs: [job({ id: 14, locationMatch: true })], locationResult: { location: "india", state: "matched" },
+    }));
+    const { result } = renderHook(() => useUniversalSearch("remote in india", true, "United States", undefined, true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"), { timeout: UNIVERSAL_SEARCH_DEBOUNCE_MS + 2_000 });
+    expect(result.current.splitWorkMode).toBe("remote");
+    expect(result.current.splitLocation).toBe("india");
+    expect(result.current.rankedLocation).toBe("india");
+    expect(result.current.jobs.map(item => item.id)).toEqual([14]);
+  });
+
   it.each(["work from home", "wfh", "work from anywhere", "work from home jobs", "wfh jobs", "remote work from home"])("D-796: flags %j as the remote work-mode list", async query => {
     stub(200, answer({ query, jobs: [job({ id: 12, locationMatch: true })], locationResult: { location: "remote", state: "matched" } }));
     const { result } = renderHook(() => useUniversalSearch(query, true, "India", undefined, true), { wrapper });
@@ -243,7 +256,7 @@ describe("useUniversalSearch", () => {
 });
 
 describe("UniversalSearchResults", () => {
-  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation" | "rankedQuery" | "remoteJobs" | "splitPlaceOnly">> = {}) => ({
+  const ready = (over: Partial<SearchResponse> & Partial<Pick<UniversalSearchState, "suggestions" | "location" | "rankedLocation" | "rankedQuery" | "remoteJobs" | "splitPlaceOnly" | "splitWorkMode" | "splitLocation">> = {}) => ({
     status: "ready" as const, query: "product designer", kind: "job-title" as const,
     suggestions: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" as const, noMatch: false,
     retry: () => undefined, ...over,
@@ -569,6 +582,21 @@ describe("UniversalSearchResults", () => {
     const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
     renderResults(<UniversalSearchResults state={ready({ query: "jobs in remote", splitPlaceOnly: true, rankedQuery: "", rankedLocation: "remote", jobs: many })} onOpenJobLink={vi.fn()} />);
     expect(screen.getByRole("link", { name: "See all jobs for “jobs in remote”" }).getAttribute("href")).toBe("/jobs?workMode=remote");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-813: a remote-in-place answer lists the place's remote jobs, hides the alert and links See all jobs to /jobs?workMode=remote&location=<place>", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "remote in india", splitWorkMode: "remote", splitLocation: "india", rankedLocation: "india", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(within(screen.getByRole("list", { name: "Matching jobs in india" })).getAllByRole("listitem")).toHaveLength(20);
+    expect(screen.getByRole("link", { name: "See all jobs for “remote in india”" }).getAttribute("href")).toBe("/jobs?workMode=remote&location=india");
+    expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
+  });
+
+  it("D-813: a remote role-in-place answer keeps the role words in the See all jobs link and hides the alert", () => {
+    const many = Array.from({ length: 20 }, (_, i) => job({ id: 1000 + i, applyUrl: `https://acme.com/careers/${i}`, locationMatch: true }));
+    renderResults(<UniversalSearchResults state={ready({ query: "remote engineer in india", splitWorkMode: "remote", splitLocation: "india", rankedLocation: "india", rankedQuery: "engineer", jobs: many })} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "See all jobs for “remote engineer in india”" }).getAttribute("href")).toBe("/jobs?workMode=remote&location=india&q=engineer");
     expect(screen.queryByRole("button", { name: "Alert me to new matching jobs" })).toBeNull();
   });
 });

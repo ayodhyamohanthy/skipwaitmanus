@@ -88,15 +88,20 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   // D-768: a pasted company website searches the resolved company's name, never the URL.
   // D-777: a bare remote-job phrase answered the Remote work-mode list; its "See all jobs" link opens /jobs?workMode=remote.
   // D-795: a place-only answer ("jobs in Bengaluru") lists that place's jobs with no title words to save.
+  // D-813: a remote-in-place answer ("remote in india") lists the Remote work mode in that place; its "See all jobs"
+  // link opens /jobs?workMode=remote&location=<place> (with the role words when any remain).
   const remoteJobs = state.remoteJobs === true;
   const splitPlaceOnly = state.splitPlaceOnly === true;
+  const splitWorkMode = state.splitWorkMode;
+  const splitLocation = state.splitLocation;
+  const remoteInPlace = splitWorkMode === "remote" && Boolean(splitLocation);
   const splitQuery = state.rankedQuery;
-  const rankedQuery = splitQuery ?? (named && state.kind === "company-website" ? named.name : state.query.trim());
-  const alertLocation = splitQuery || remoteJobs ? rankedLocation : location;
+  const rankedQuery = splitQuery ?? (remoteInPlace ? "" : named && state.kind === "company-website" ? named.name : state.query.trim());
+  const alertLocation = splitQuery || remoteJobs || remoteInPlace ? rankedLocation : location;
   // ALERTS-ui: a job-title search can become a saved alert, whether or not anything matches yet (hidden while the
   // digest switch is off). A company or a job link is not a title search, so it never offers one. A remote-jobs
-  // answer carries no title words to save, so it offers none either; a place-only answer carries none.
-  const alert = ALERTS_DIGEST_ENABLED && state.kind === "job-title" && !jobLink && !named && !remoteJobs && !splitPlaceOnly && rankedQuery.length >= 2
+  // answer carries no title words to save, so it offers none either; a place-only or remote-in-place answer carries none.
+  const alert = ALERTS_DIGEST_ENABLED && state.kind === "job-title" && !jobLink && !named && !remoteJobs && !splitPlaceOnly && !remoteInPlace && rankedQuery.length >= 2
     ? <SaveSearchAlertButton filters={{ query: rankedQuery, location: alertLocation || null }} /> : null;
   // No result of its own: the box's existing no-match line already says what to
   // try next (paste the job link, request the company), so this section stays
@@ -108,13 +113,18 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
     ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT
       ? (rankedLocation.toLowerCase() === "remote" ? "/jobs?workMode=remote" : rankedLocation ? `/jobs?location=${encodeURIComponent(rankedLocation)}` : null)
       : null)
-    : remoteJobs
-      ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT ? "/jobs?workMode=remote" : null)
-      : !jobLink && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery
-        ? `/jobs?${new URLSearchParams({ q: rankedQuery, ...(alertLocation ? { location: alertLocation } : {}) }).toString()}` : null;
+    : remoteInPlace
+      ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT
+        ? `/jobs?${new URLSearchParams({ workMode: "remote", location: splitLocation!, ...(rankedQuery ? { q: rankedQuery } : {}) }).toString()}`
+        : null)
+      : remoteJobs
+        ? (!jobLink && jobs.length >= SEARCH_JOB_LIMIT ? "/jobs?workMode=remote" : null)
+        : !jobLink && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery
+          ? `/jobs?${new URLSearchParams({ q: rankedQuery, ...(alertLocation ? { location: alertLocation } : {}) }).toString()}` : null;
   // #3396 follow-up: a full first page opens the whole list here with numbered pages and Next, ranked by
-  // relevance with the chosen place first (D-441). Short answers keep the plain list below.
-  const paged = !jobLink && !named && !remoteJobs && !splitPlaceOnly && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery.length > 0;
+  // relevance with the chosen place first (D-441). Short answers keep the plain list below. A remote-in-place
+  // answer keeps the plain list (the paged read has no work-mode filter yet) and links to /jobs above.
+  const paged = !jobLink && !named && !remoteJobs && !splitPlaceOnly && !remoteInPlace && state.kind === "job-title" && jobs.length >= SEARCH_JOB_LIMIT && rankedQuery.length > 0;
   const own = named?.slug ? jobs.filter(job => job.companySlug === named.slug) : [];
   const others = named ? jobs.filter(job => !own.includes(job)) : [];
   // D-768: a pasted company website names the resolved company, never the URL, in the headings and link.
