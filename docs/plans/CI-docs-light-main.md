@@ -55,9 +55,19 @@ had. Every other commit on main, and every pull request, is unchanged.
 
 A type error, a unit or component failure, or a build break introduced by a docs-only commit. The code in such
 a commit is byte-identical to its parent's, so the only way to break one is through a file the allow-list
-admits, and no build imports a Markdown or JSON file from `docs/`, `design/` or `research/`. It does not
-loosen the deploy guarantee: a commit still ships only when its own CI is green, and a skipped required check
-now counts as a pass on a docs-only commit only - before this change it counted on any commit.
+admits - and that assumption is now a check, not a sentence. `scripts/docsLightImportGuard.test.ts` walks
+`client/src`, `server`, `shared` and `src` and fails when any of them imports a path the allow-list admits, or
+when `tsconfig.json`, `vite.config.ts` or `vitest.config.ts` aliases `docs/`, `design/` or `research/`.
+
+Its first run found the real build input, and it sits outside the allow-list: `design/goal-ui/content.json` is
+imported by `shared/shareImpactCard.ts`, `shared/i18n/catalog.ts` and `client/src/pages/CompanyClaim.tsx`, and
+the allow-list admits only `.md` under `design/` and `research/`, never `.json`. A change to that file already
+runs the full suite, so the skip set is what is actually safe rather than what the sentence claimed. Red-first:
+a planted `import x from "../docs/DECISIONS.md"` in `shared/` fails the guard naming the target, and removing
+it passes.
+
+It does not loosen the deploy guarantee: a commit still ships only when its own CI is green, and a skipped
+required check now counts as a pass on a docs-only commit only - before this change it counted on any commit.
 
 ## Rollback
 
