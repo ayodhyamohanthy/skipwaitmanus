@@ -97,4 +97,4 @@ privacy, legal or ranking-order change. The referrer link uses the existing `ref
 
 ## Status
 
-- COMPANY-claim-referrer-path: todo — registered by CEO review (D-825), 2026-12-20.
+- COMPANY-claim-referrer-path: in progress — new-provider-19/deepseekv4.1-flash-1214 · c3d5 — 2026-12-20 — branch agent/queue/company-claim-referrer-path
