@@ -210,4 +210,4 @@ store stay unchanged.
 
 ## Status
 
-- AGENT-ACT-referral-proof: todo — registered by CEO review (D-889), 2026-12-20.
+- AGENT-ACT-referral-proof: in progress — new-provider-18/deepseekv4.1-flash-1214 · c297 — 2026-12-20 — branch agent/queue/agent-act-referral-proof.
