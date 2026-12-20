@@ -862,3 +862,38 @@ describe("SEARCH-remote-place-order (D-833): a place-first remote answer applies
     expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("engineer");
   });
 });
+
+describe("SEARCH-career-stage-level-query (D-892): career-stage phrases apply the Level filter", () => {
+  it("applies splitLevel and splitQuery to the filter, the query box and the URL", async () => {
+    window.history.replaceState(null, "", "/jobs?q=fresher+engineer");
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ splitQuery: "engineer", splitLevel: 2, total: 4973 }))));
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBe("engineer");
+      expect(params.get("level")).toBe("2");
+    });
+    expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("engineer");
+    expect((screen.getByRole("combobox", { name: /^Level/ }) as HTMLSelectElement).value).toBe("2");
+  });
+
+  it("clears the query box for a bare career-stage phrase and keeps a split location", async () => {
+    window.history.replaceState(null, "", "/jobs?q=fresher+in+india");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), "http://localhost").searchParams;
+      return jsonResponse(params.get("q") === "fresher in india"
+        ? resultPage({ splitLevel: 2, splitLocation: "india", total: 13843 })
+        : resultPage({ total: 13843 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mount();
+    await screen.findByRole("heading", { name: "Platform Engineer 1", level: 2 });
+    await waitFor(() => {
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("q")).toBeNull();
+      expect(params.get("level")).toBe("2");
+      expect(params.get("location")).toBe("india");
+    });
+  });
+});
