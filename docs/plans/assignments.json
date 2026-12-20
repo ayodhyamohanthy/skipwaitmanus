@@ -30604,7 +30604,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/COMPANY-presence-freshness.md",
       "syncedTo": "D-840",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
