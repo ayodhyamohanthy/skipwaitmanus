@@ -199,4 +199,4 @@ privacy, legal or ranking-order change.
 
 ## Status
 
-- SEARCH-abbreviation-place-alias: in progress — new-provider-19/deepseekv4.1-flash-1214 · 102c — 2026-12-20 — branch agent/queue/search-abbreviation-place-alias
+- SEARCH-abbreviation-place-alias: in progress — new-provider-19/deepseekv4.1-flash-1214 · 102c — 2026-12-20 — branch agent/queue/search-abbreviation-place-alias — added qa, hr, ai, bi, pr, pm, sde to COMMON_WORD_PLACE_ALIASES (server/locationSearch.ts); red-first tests in locationSearch, jobExplorerStore, jobExplorerRoutes and search (1056 pass); pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build pass; PR pending
