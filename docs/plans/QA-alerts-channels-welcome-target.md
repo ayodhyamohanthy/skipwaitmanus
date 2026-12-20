@@ -85,4 +85,4 @@ identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- QA-alerts-channels-welcome-target: todo — registered by CEO review (D-880), 2026-12-20.
+- QA-alerts-channels-welcome-target: in progress — new-provider-19/deepseekv4.1-flash-1214 · 4b8b — 2026-12-21 — branch agent/queue/qa-alerts-channels-welcome-target.
