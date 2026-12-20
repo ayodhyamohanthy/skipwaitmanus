@@ -29,6 +29,7 @@ import { vouchEmployerCodeEmail } from "./vouchEvidenceRoutes";
 import { getAlertChannelsStore } from "./alertChannelsStore";
 import { ALERTS_CHANNELS_ENABLED } from "../shared/alertChannels";
 import { createReferralProofStore } from "./referralProofStore";
+import { byorLinkEnabled, createAskInvite, revokeAskInvite } from "./askInvites";
 import { consumeLimits, hasDeliverableMailDomain, limiterKey, refundLimits } from "./workEmailOtp";
 import {
   VOUCH_EVIDENCE_ENABLED, VOUCH_VERIFICATION_MAX_RESENDS_PER_DAY, VOUCH_VERIFICATION_RESEND_COOLDOWN_SECONDS,
@@ -234,7 +235,7 @@ export async function createOAuthAgentGrant(input: {
 }
 
 /** Live read-only sources + pricing helpers for the route module. */
-export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "vouchEvidence" | "alertChannels" | "companySuggestions" | "landedJourney" | "referralProof"> {  const requireRequestShareStore = async () => {
+export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listCompanies" | "prices" | "quoteCost" | "getCompanyDirectoryEntry" | "listResumes" | "uploadResume" | "listRequests" | "notifySendRequest" | "withdrawRequest" | "reconfirmRequest" | "confirmReferredRequest" | "readClarification" | "replyClarification" | "openReferralInterests" | "jobAlerts" | "savedRoles" | "shareLinks" | "inviteLinks" | "blocks" | "recordProgress" | "readOutcome" | "writeOutcome" | "listReferralConversation" | "getApprovedReferralProgressStatus" | "sendReferralConversationMessage" | "countRecentMessagesBySender" | "getBlockedReferralRequestIds" | "profile" | "dataExport" | "circles" | "vouchEvidence" | "alertChannels" | "companySuggestions" | "landedJourney" | "referralProof"> {  const requireRequestShareStore = async () => {
     const database = await getDb();
     if (!database) throw new RequestShareStoreError({ error: "temporarily_unavailable" });
     return createRequestShareStore(database);
@@ -361,6 +362,17 @@ export function createSeekerAgentSourceDeps(): Pick<SeekerAgentRouteDeps, "listC
       metadata: async input => (await requireRequestShareStore()).metadata(input),
       create: async input => (await requireRequestShareStore()).create(input),
       revoke: async input => (await requireRequestShareStore()).revoke(input),
+    },
+    /**
+     * D-443 (2), D-895 (AGENT-ACT-invite-link): the person's own one-time invite-link
+     * store (`createAskInvite`, `revokeAskInvite`), always on the grant owner's user id;
+     * owner-only, waiting-only, one live link, weekly cap, expiry and idempotent revoke
+     * stay single-sourced in server/askInvites.ts.
+     */
+    inviteLinks: {
+      enabled: () => byorLinkEnabled(),
+      create: (userId, requestId) => createAskInvite(userId, requestId),
+      revoke: (userId, requestId) => revokeAskInvite(userId, requestId),
     },
     /**
      * D-443 (2), D-722 (AGENT-ACT-blocks): the person's own block list, block transaction,

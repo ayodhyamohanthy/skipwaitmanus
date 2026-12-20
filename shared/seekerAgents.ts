@@ -547,4 +547,6 @@ export const AGENT_ERROR = {
   landedJourneyScope: "This agent cannot send your thank-you",
   /** D-443 (2), D-889 (AGENT-ACT-referral-proof): creating, consenting to or revoking a referral proof link needs the `send` scope. */
   referralProofScope: "This agent cannot manage your referral proof links",
+  /** D-443 (2), D-895 (AGENT-ACT-invite-link): creating or revoking a waiting request's one-time invite link needs the `send` scope. */
+  inviteLinkScope: "This agent cannot create or revoke invite links",
 } as const;

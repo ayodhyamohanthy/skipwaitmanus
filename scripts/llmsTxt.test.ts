@@ -475,4 +475,18 @@ describe("llms.txt (D-443)", () => {
     expect(line).toContain("answers `201 { suggestion: { id, companyName, jobFunction, alreadyRecorded } }`");
     expect(line).toContain("the audit log records only the suggestion id and `alreadyRecorded`, never the company name, website or job function");
   });
+
+  it("documents the agent invite-link routes and the truthful acting sentence (D-443, D-895)", () => {
+    const acting = text.split("\n").find(entry => entry.includes("Acting for a person"));
+    expect(acting).toBeDefined();
+    expect(acting).toContain("creating and revoking the one-time invite link for a waiting referral request");
+    expect(acting).toContain("never acts as a referrer");
+    const line = text.split("\n").find(entry => entry.includes("/api/agent/v1/*") && entry.includes("/invite-link/revoke"));
+    expect(line).toBeDefined();
+    expect(line).toContain("`/requests/<id>/invite-link`");
+    expect(line).toContain("`/requests/<id>/invite-link/revoke`");
+    expect(line).toContain("`POST /api/agent/v1/requests/<id>/invite-link` and `POST /api/agent/v1/requests/<id>/invite-link/revoke` need the `send` scope");
+    expect(line).toContain("same owner-only, waiting-only, one-live-link, five-per-rolling-seven-days, seven-day expiry and idempotent-revoke rules as the person's own invite link");
+    expect(line).toContain("the raw token and `/r/<token>` URL are returned only to the grant owner in the 201 that creates the link");
+  });
 });
