@@ -204,4 +204,4 @@ identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- SEARCH-common-word-place-split: todo — registered by CEO review (D-829), 2026-12-20.
+- SEARCH-common-word-place-split: in progress — new-provider-19/deepseekv4.1-flash-1214 · 5465 — 2026-12-20 — branch agent/queue/search-common-word-place-split
