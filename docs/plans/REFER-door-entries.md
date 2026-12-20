@@ -97,5 +97,4 @@ work-email field; `REFER-verify-company-search` (D-887) is the company picker;
 
 ## Status
 
-- `REFER-door-entries`: registered by CEO review D-948 on 21 Dec 2026 (main `51102d20f`); build not
-  started.
+- `REFER-door-entries`: built — DeepSeek V4.1 Flash 1214 · 2edd — 2026-12-21 — branch agent/queue/refer-door-entries — `shared/companySeoHtml.ts` `employeeInvitation` and `ReferrerVerifyLink` signed-out state now link to `/refer` (`REFER_DOOR_ROUTE`), `GoalShell` defaults `giveReferralHref` to `/refer`; the error state keeps `referrerSignInHref()`; red-first tests updated in 10 files (239 passed) plus related suites (171 passed); `pnpm check`, design-token audit, migration lint, deploy-trigger check and `pnpm build` pass; full local vitest 1623 files / 28,254 tests passed with 7 unrelated failures (4 pass alone; 3 scripts tests fail on a temp-dir ENOENT in this environment); captures `design/goal-ui/captures/refer-door-entries/` at 1280/390 show both entries landing on `/refer` with the policy question and no overflow; live readback after deploy remains.
