@@ -237,6 +237,47 @@ export function stripJobSearchWord(query: string): { query: string; words: reado
   return { query: kept.join(" "), words };
 }
 
+/** D-795: the typed words before trailing job-search words ("bengaluru jobs" -> "bengaluru"), else null. */
+export function leadingPlaceCandidate(query: string): string | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length < 2) return null;
+  let end = tokens.length;
+  while (end > 0 && JOB_SEARCH_QUERY_WORDS.has(tokens[end - 1]!.toLowerCase())) end -= 1;
+  if (end === 0 || end === tokens.length) return null;
+  return tokens.slice(0, end).join(" ");
+}
+
+/**
+ * D-795 (SEARCH-jobs-in-place-query): a query that is only job-search words plus a known place, in either
+ * order ("jobs in bengaluru", "jobs bengaluru", "bengaluru jobs", "<place> openings", "roles in remote").
+ * `place` is the place the caller's gazetteer split found; null/missing or any other leftover word
+ * ("engineer in bengaluru", "jobs" alone) stays unchanged. Returns the typed place and the Remote flag.
+ */
+export function placeOnlyJobQuery(query: string, place: string | null | undefined): { place: string; remote: boolean } | null {
+  const placeText = typeof place === "string" ? place.trim() : "";
+  const foldedPlace = placeText.toLowerCase().replace(/\s+/g, " ");
+  const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!foldedPlace || tokens.length < 2) return null;
+  const placeTokens = foldedPlace.split(" ");
+  let jobWords = 0;
+  const kept: string[] = [];
+  let placeMatched = false;
+  for (let index = 0; index < tokens.length;) {
+    if (!placeMatched && placeTokens.every((word, offset) => tokens[index + offset] === word)) {
+      placeMatched = true;
+      index += placeTokens.length;
+      continue;
+    }
+    const word = tokens[index]!;
+    if (JOB_SEARCH_QUERY_WORDS.has(word)) { jobWords += 1; index += 1; continue; }
+    if (word === "in") { index += 1; continue; }
+    kept.push(word);
+    index += 1;
+  }
+  if (!placeMatched || jobWords === 0 || kept.length > 0) return null;
+  return { place: placeText, remote: foldedPlace === "remote" };
+}
+
 /**
  * D-798: "remote", "remote jobs", "remote roles", "remote work" — a leading remote phrase with no role
  * words. Used by the store to decide whether a trailing place after a leading "remote" is the Location
@@ -385,6 +426,8 @@ export const jobsResultsResponseSchema = z.strictObject({
   splitWorkMode: z.literal("remote").optional(),
   /** D-770: the place split from the trailing words of q, as the seeker typed it; absent when no split. */
   splitLocation: z.string().trim().min(1).max(200).optional(),
+  /** D-795: true when the whole query was job-search words plus a place ("jobs in Bengaluru"), answered as that place's jobs with no title words; absent when none. */
+  splitPlaceOnly: z.literal(true).optional(),
   /** D-773: the company name the results are for when a clear company-name typo was forgiven; absent when none. */
   correctedQuery: z.string().trim().min(1).max(160).optional(),
   facets: jobsResultsFacetsSchema,
@@ -395,6 +438,9 @@ export const jobsResultsResponseSchema = z.strictObject({
   }
   if (value.locationTotal !== undefined && value.locationTotal > value.total) {
     ctx.addIssue({ code: "custom", path: ["locationTotal"], message: "Location total stays inside the matches" });
+  }
+  if (value.splitPlaceOnly === true && value.splitQuery !== undefined) {
+    ctx.addIssue({ code: "custom", path: ["splitQuery"], message: "A place-only split has no title words to search" });
   }
   if (value.nextOffset !== null && (value.jobs.length !== JOBS_RESULTS_PAGE_SIZE
     || value.nextOffset < value.jobs.length || value.nextOffset >= value.total)) {

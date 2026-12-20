@@ -29643,7 +29643,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-jobs-in-place-query.md",
       "syncedTo": "D-795",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
