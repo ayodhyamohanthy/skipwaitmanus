@@ -102,4 +102,4 @@ Source on main `80fbe5d9b`:
 
 ## Status
 
-- EXPLORE-company-jobs-more: todo — registered by CEO review (D-872), 2026-12-20.
+- EXPLORE-company-jobs-more: in progress — DeepSeek V4.1 Flash · 7119 — 2026-12-20 — branch agent/queue/explore-company-jobs-more
