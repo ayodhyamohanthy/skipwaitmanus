@@ -29530,7 +29530,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-new-grad-query.md",
       "syncedTo": "D-810",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],

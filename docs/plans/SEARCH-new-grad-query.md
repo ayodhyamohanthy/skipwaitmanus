@@ -136,4 +136,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-new-grad-query: in progress — DeepSeek V4.1 Flash · 6bea — 2026-12-20 — branch agent/queue/search-new-grad-query
+- SEARCH-new-grad-query: done — 971aed638 — DeepSeek V4.1 Flash · 6bea — 2026-12-20 — branch agent/queue/search-new-grad-query — "new grad", "software engineer grad", "engineer mid" and "mid grad" are no longer split as Grad or Mérida; the real place splits ("new grad in India", "new grad remote", "Engineer in Bengaluru", "engineer Raleigh") and the D-758/D-789/D-804 guards are kept. Merged origin/main (SEARCH-work-mode-phrases) and kept both changes. Red first: 13 new D-810 cases failed for the split; after the guard the four affected suites are 626/626 and all seven search/job-explorer/locationSearch suites are 680/680. Gate: pnpm check 0, token audit OK, migration lint OK, deploy triggers OK, pnpm build 0. Required CI, landing and live readback remain pending.
