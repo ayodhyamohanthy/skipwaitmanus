@@ -171,4 +171,4 @@ legal or ranking-order change.
 
 ## Status
 
-- SEARCH-for-connector-query: todo — registered by CEO review (D-964), 2026-12-20.
+- SEARCH-for-connector-query: in progress — DeepSeek V4.1 Flash · 2daa — 2026-12-21 — branch agent/queue/search-for-connector-query
