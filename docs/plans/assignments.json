@@ -29775,7 +29775,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-demand-summary.md",
       "syncedTo": "D-799",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30035,7 +30035,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-remote-in-place-query.md",
       "syncedTo": "D-813",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30061,7 +30061,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SUPPLY-kit-truth.md",
       "syncedTo": "D-814",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -30125,6 +30125,29 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-817 CEO review (D-515 stand-in, referrer journey sign-in; D-495, D-494, D-408, D-030, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main aa5903a03, API 68af2fde3) signed-out /referrer at 1280 and 390: the auto-opened dialog shows the password form (with Use a passkey); after Email me a code instead the code form shows Work email, the five employer-rules lines (What SkipWait does with your work email / The five things SkipWait does and does not do), then Use a passkey (outline), Not you? Forget this email, Send my code (primary), Sign in with password instead. Signed-out /referrer-home at 1280 and 390, /referrer-setup and /verify at 1280: Your next step shows Sign in with work email (primary link) and Use a passkey (outline button). Signed-out /referrer/impact at 1280: Sign in with work email link only, no passkey button. GET /api/auth/passkey/referrer/availability answers {enabled:true}. Code on main aa5903a03: GoalOtpSignIn.tsx:125 renders ReferrerPasskeyButton without primary below the email field (:118-123) and ReferrerFears (:124); :128 Send my code is variant primary; the file never imports shouldLeadWithPasskey; ReferrerPasskeySignIn.tsx:148-152 ReferrerPasskeySignInLink renders ReferrerPasskeyButton without primary; GoalReferrerHome.tsx:212, GoalReferrerSetup.tsx:187 and GoalVerify.tsx:261-263 render the Sign in with work email link as variant primary beside ReferrerPasskeySignInLink; GoalReferrerImpact.tsx:93 renders only the Sign in with work email link; ReferrerPasswordForm.tsx:25 and GoalReferrerCodeForm.tsx:43 use shouldLeadWithPasskey(referrer) (D-792, commit 80b1007f4), written by recordSuccessfulSignIn({plane: referrer, method: passkey}) (ReferrerPasskeySignIn.tsx:80); passkeyOfferPolicy.ts:106 shouldLeadWithPasskey(plane). Fix: in GoalOtpSignIn.tsx import shouldLeadWithPasskey and browserSupportsWebAuthn, compute passkeyLeading = shouldLeadWithPasskey(referrer) and passkeyReady = referrerPasskeysEnabled && passkeyAvailability.enabled && browserSupportsWebAuthn(), render ReferrerPasskeyButton with primary above the email field and make Send my code outline when passkeyLeading && passkeyReady, keep the outline button below the field and Send my code primary otherwise; in ReferrerPasskeySignIn.tsx render the passkey button primary in ReferrerPasskeySignInLink when shouldLeadWithPasskey(referrer) is true (and availability is enabled), outline otherwise; in GoalReferrerHome.tsx, GoalReferrerSetup.tsx, GoalVerify.tsx and GoalReferrerImpact.tsx make the Sign in with work email link outline when the passkey leads (or place the passkey primary above it) and add ReferrerPasskeySignInLink to the /referrer/impact gate; reuse ReferrerPasskeyButton / signInWithReferrerPasskey and never call a seeker passkey route (D-408 (2)); red-first tests in client/src/pages/goal/sign-in/ReferrerPasskeySignIn.test.tsx (or a new test beside it) for the GoalOtpSignIn code form with the hint (primary passkey above the email field, Send my code outline), without the hint (outline below the field), availability off (hidden), and the gates (passkey primary when the hint is set, outline otherwise); loginRule.test.tsx and signIn.test.tsx stay green; live readback after deploy. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/AUTH-referrer-passkey-surfaces.md."
+    },
+    {
+      "id": "COMPANY-presence-empty-source",
+      "title": "Company pages with no listed jobs lose the referrer presence line and the share prompt after hydration: Google, Microsoft, Amazon, TCS and Wipro show neither while OpenAI shows both",
+      "row": "ROADMAP",
+      "packet": "docs/plans/COMPANY-presence-empty-source.md",
+      "tier": 2,
+      "lane": "company-presence-empty-source",
+      "branch": "agent/queue/company-presence-empty-source",
+      "status": "todo",
+      "syncedTo": "D-818",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/explore/CompanyPresence.tsx",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/CompanySeoDirectory.tsx",
+        "client/src/pages/companySeo.test.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "design/goal-ui/captures/company-presence-empty-source/",
+        "docs/plans/COMPANY-presence-empty-source.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-818 CEO review (D-515 stand-in, D-064 supply focus; D-064, D-439, D-153, D-430, D-437, D-434, D-200, D-085): live 20 Dec 2026 (main af9a06dda, API 4834fab27, web e2f7ca72c): GET /api/company-seo/directory/google answers state empty, presence none, total 0 (also microsoft, amazon, wipro, infosys, accenture, cognizant, capgemini, servicenow, iqvia, citiustech, lenovo, kpmg, blackrock, bnp-paribas); tcs and go-neutrinos answer state empty, presence present, total 0; the raw /explore/google HTML contains Request now · goes to Google employees as they join and /explore/tcs contains Referrers here, but the hydrated page at 1280 shows no presence line and no Know someone at <Company>? Share this page so your request reaches them sooner. share block for google, microsoft, amazon, tcs, wipro and go-neutrinos, while /explore/openai (state ready, presence none, total 906) shows the presence line, the explainer and the share block. Code: client/src/pages/ExploreCompany.tsx:243 renders CompanySeoSourceState whenever seoDocument.state !== ready; client/src/pages/explore/CompanySeoDirectory.tsx:68-80 CompanySeoSourceState renders only the heading, state line, Retry and website link; client/src/pages/explore/CompanyJobs.tsx:175-176,201-205 holds the presence line (Verified referrers have joined / referrerPresenceLabel(none, name)), the no-referrer explainer (noReferrerYetExplainer) and the share block (Know someone at <Company>? Share this page... + GoalShareButton) only in the ready path; client/src/pages/explore/CompanySeoLoading.tsx:64 renders the presence label in the SEO shell, so the raw HTML has it and hydration removes it. Fix: add a shared client/src/pages/explore/CompanyPresence.tsx for the presence line, the no-referrer explainer and the share block; use it in CompanyJobs and in CompanySeoSourceState (from document.presence, document.name and document.canonicalPath, no presence line when presence is unknown); keep the ready-state page, jobs list, filters, ask drawer, retry and website links, unavailable state and SEO metadata unchanged; red-first tests in client/src/pages/companySeo.test.tsx; 1280/390 captures in design/goal-ui/captures/company-presence-empty-source/. Shares client/src/pages/explore/CompanyJobs.tsx and client/src/pages/ExploreCompany.tsx with the todo REFER-company-verify-return row; whoever lands second merges current main and keeps both changes. No server, API shape, schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change."
     }
   ]
 }
