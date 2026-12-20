@@ -581,6 +581,24 @@ describe("mixpanel consent-gated journey sink config contract (D-715)", () => {
       expect(readFileSync(join(ROOT, file), "utf8")).not.toContain("VITE_MIXPANEL_TOKEN");
     }
   });
+
+  // ANALYTICS-mixpanel-release (D-823, D-481): the Pages build env reads the public project token from
+  // the owner's repository variable; an unset variable expands empty and the sink never loads. No token
+  // literal, secret or Worker pass-through is added, and .env.example stays blank.
+  it("ANALYTICS-mixpanel-release: the Pages build env reads the public token from a repository variable", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^VITE_MIXPANEL_TOKEN=$/m);
+    expect(example).not.toMatch(/^MIXPANEL_(SECRET|SERVICE_ACCOUNT|API_KEY)=/m);
+    const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+    const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+    const tokenLines = build.split("\n").filter(line => /VITE_MIXPANEL_TOKEN\s*:/.test(line));
+    expect(tokenLines).toHaveLength(1);
+    expect(tokenLines[0]).toMatch(/^\s+VITE_MIXPANEL_TOKEN:\s*\$\{\{\s*vars\.VITE_MIXPANEL_TOKEN\s*\}\}\s*$/);
+    expect(workerPassthroughKeys()).not.toContain("VITE_MIXPANEL_TOKEN");
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).not.toContain("VITE_MIXPANEL_TOKEN");
+    }
+  });
 });
 
 // AUTH-one-tap-pay-release (D-095 item 1, D-481, D-766): production turns the one-tap pay sign-in return on

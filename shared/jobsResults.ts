@@ -303,6 +303,27 @@ export const JOB_SEARCH_QUERY_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * D-833: a place-first remote phrase ("bengaluru remote jobs", "bengaluru remote engineer",
+ * "new york remote openings") — the place words before "remote" and the role words read from the
+ * remote phrase after it ("" for a bare remote-jobs phrase). Null when "remote" is not preceded by
+ * place words, a job-search or "in" word is part of the place ("bengaluru jobs remote", "in remote
+ * jobs"), or the words from "remote" on are not a remote reading. The caller confirms the place
+ * with the gazetteer.
+ */
+export function placeFirstRemoteQuery(query: string): { place: string; query: string } | null {
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  const at = tokens.findIndex(token => token.toLowerCase() === "remote");
+  if (at <= 0 || at > 4) return null;
+  const place = tokens.slice(0, at).join(" ");
+  if (!place || place.split(" ").some(word => word.toLowerCase() === "in" || JOB_SEARCH_QUERY_WORDS.has(word.toLowerCase()))) return null;
+  const remote = tokens.slice(at).join(" ");
+  if (isRemoteJobsQuery(remote)) return { place, query: "" };
+  const leading = splitLeadingRemote(remote);
+  if (!leading || /^in(\s|$)/i.test(leading.query)) return null;
+  return { place, query: leading.query };
+}
+
+/**
  * D-783: the query with its job-search word(s) removed. Drops a leading "jobs at"/"careers at"/"jobs for"
  * pair and every whole word from JOB_SEARCH_QUERY_WORDS, and returns the kept words beside the removed ones.
  * Returns null when no word was removed or no word remains ("jobs" and "careers" alone stay as today).

@@ -25,6 +25,7 @@ const JSON_ESCAPES: Readonly<Record<string, string>> = {
   "<": "\\u003c", ">": "\\u003e", "&": "\\u0026", "\u2028": "\\u2028", "\u2029": "\\u2029",
 };
 const html = (value: string): string => value.replace(/[&<>"']/g, character => HTML_ESCAPES[character] ?? character);
+const possessive = (name: string): string => `${name}${name.toLowerCase().endsWith("s") ? "’" : "’s"}`;
 const safeJson = (value: object): string => JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, character => JSON_ESCAPES[character] ?? character);
 const TEXT_LINK = "inline-flex min-h-11 items-center text-g-ink-2 underline underline-offset-[3px]";
 const MAIN = "mx-auto max-w-[696px] break-words px-4 py-6 text-g-body text-g-ink gdesk:px-8 gdesk:py-10";
@@ -57,14 +58,10 @@ function jobsMarkup(document: IdentifiedDocument): string {
   const heading = `<h2 id="company-seo-jobs" class="text-g-heading">Jobs at ${html(document.name)}</h2>`;
   let body: string;
   if (document.state === "unavailable") {
-    // PERF-company-cold-read: the 503 is answered when this company's first-ever read has not finished inside the
-    // 6 s answer wait, or when the careers sources did not answer. Both are ours or theirs, never the visitor's, so
-    // the copy must not tell someone with a working connection to check it. It says what is true of both cases:
-    // the jobs have not arrived yet and a retry shortly will usually have them.
-    body = `<div role="alert" class="mt-3"><p>We’re still gathering jobs from this company’s careers sources. That usually takes a moment — try again in a minute, or search for this company.</p>`
+    body = `<div role="alert" class="mt-3"><p>We couldn’t reach ${html(document.name)}’s careers board just now, so we can’t say yet which jobs it lists.</p>`
       + `<a href="${html(document.canonicalPath)}" class="${TEXT_LINK}">Try again</a></div>`;
   } else if (document.state === "empty") {
-    body = `<p class="mt-3">${document.sources.length ? "No jobs were returned by these checked careers sources." : "No jobs were returned by this successful careers check."}</p>`;
+    body = `<p class="mt-3">${document.sources.length ? "No jobs were returned by these checked careers sources." : `We can’t read ${html(possessive(document.name))} job list yet. Its jobs may be on its own careers site.`}</p>`;
   } else {
     body = `<p class="mt-2 text-g-meta">Showing ${document.jobs.length} of ${document.total} jobs from these checked sources.</p>`
       + `<ul aria-label="Careers-site jobs" class="mt-3 divide-y divide-g-hairline border-t border-g-hairline">`
