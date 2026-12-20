@@ -204,6 +204,36 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "SEARCH-for-connector-query",
+      "title": "The connector \"for\" is read as a place (Fortaleza alias FOR) and stays in the title query: \"remote jobs for software engineer\" answers 0 on /jobs and 85 on /explore (vs 475 and 3,644), \"for software engineer\" 0 on /jobs (vs 3,644), \"engineer for stripe\" 3 (vs 157), \"designer for stripe\" 0 (vs 23)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEARCH-for-connector-query.md",
+      "tier": 2,
+      "lane": "search-for-connector-query",
+      "branch": "agent/queue/search-for-connector-query",
+      "status": "todo",
+      "syncedTo": "D-964",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "shared/jobTitleTerms.ts",
+        "shared/jobTitleTerms.test.ts",
+        "shared/jobsResults.ts",
+        "shared/jobsResults.test.ts",
+        "server/locationSearch.ts",
+        "server/locationSearch.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/search.ts",
+        "server/search.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "docs/plans/SEARCH-for-connector-query.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-964 CEO review (seeker journey, search; D-790, D-829, D-783, D-770, D-772, D-777, D-796, D-811, D-813, D-815, D-830, D-837, D-845, D-503, D-153, D-437, D-434, D-200, D-085): live 20 Dec 2026 (API 47fb0d200, main 5deb95e5b): GET /api/jobs/results?q=for%20software%20engineer answers total 0 with splitQuery software engineer and splitLocation for while ?q=software%20engineer answers 3,644; ?q=for%20engineer 0 (splitLocation for) vs ?q=engineer 11,878; ?q=remote%20jobs%20for%20software%20engineer 0 (splitQuery software engineer, splitWorkMode remote, splitLocation for) vs ?q=remote%20software%20engineer 475; ?q=remote%20jobs%20for%20data%20analyst 0 vs 10; ?q=remote%20jobs%20for%20designer 0 vs 826; ?q=remote%20jobs%20for%20product%20manager 0 vs 1,281; ?q=remote%20work%20for%20data%20analyst 0 vs 10; ?q=engineer%20for%20stripe 3 vs ?q=engineer%20stripe 157; ?q=designer%20for%20stripe 0 vs 23; ?q=software%20engineer%20for%20stripe 1 vs 50; ?q=jobs%20for%20software%20engineer 3,644 (works: stripJobSearchWord drops the leading jobs for pair); GET /api/search?q=remote%20jobs%20for%20software%20engineer answers total 85 with locationResult remote matched query for software engineer while ?q=remote%20software%20engineer answers 3,644 with query software engineer; ?q=remote%20jobs%20for%20data%20analyst 0 (query for data analyst) vs 103; ?q=remote%20jobs%20for%20designer 7 vs 826; ?q=remote%20jobs%20for%20product%20manager 11 vs 1,281; ?q=for%20software%20engineer 3,644 with locationResult for none query software engineer; ?q=engineer%20for%20stripe 3 vs 157; ?q=designer%20for%20stripe 0 vs 23; ?q=software%20engineer%20for%20stripe 1 vs 50. Code on main 5deb95e5b: server/locationSearch.ts:253 (COMMON_WORD_PLACE_ALIASES), :256-290 (splitTrailingLocation), :294-320 (splitLeadingLocation); shared/jobsResults.ts:277-294 (splitLeadingRemote); shared/jobTitleTerms.ts:159-180 (stripRoleAtConnector, at only); server/data/gazetteer.json Fortaleza BR id 3399415 population 2,400,000 alias FOR; server/jobExplorerStore.ts:817 (placeCandidate), :868-918 (D-783 strip). Fix: guard for as a common connector word in splitLeadingLocation and splitTrailingLocation (never a place, like COMMON_WORD_PLACE_ALIASES); drop a leading connector for from the title reading (like stripRoleAtConnector for at: for software engineer -> software engineer; engineer for stripe -> engineer stripe; designer for stripe -> designer stripe; software engineer for stripe -> software engineer stripe); drop a leading for after a leading remote phrase in splitLeadingRemote (remote jobs for software engineer -> software engineer; remote work for data analyst -> data analyst); so /api/jobs/results?q=remote%20jobs%20for%20software%20engineer answers 475 with splitQuery software engineer and splitWorkMode remote, ?q=for%20software%20engineer 3,644 with no splitLocation for, ?q=engineer%20for%20stripe 157, ?q=designer%20for%20stripe 23, ?q=software%20engineer%20for%20stripe 50, ?q=remote%20jobs%20for%20data%20analyst 10, ?q=remote%20jobs%20for%20designer 826, ?q=remote%20jobs%20for%20product%20manager 1,281, ?q=remote%20work%20for%20data%20analyst 10; /api/search?q=remote%20jobs%20for%20software%20engineer answers 3,644 with locationResult remote/software engineer, ?q=remote%20jobs%20for%20data%20analyst 103, ?q=engineer%20for%20stripe 157, ?q=for%20software%20engineer 3,644 with no locationResult for; keep every existing control unchanged (jobs for software engineer 3,644, remote software engineer 475, remote jobs 4,709, remote work jobs 4,709, engineer stripe 157, engineer at stripe 157, for alone, a company whose name contains for, explicit workMode/location and exact=1). Red-first tests in shared/jobTitleTerms.test.ts, server/locationSearch.test.ts, server/jobExplorerStore.test.ts, server/search.test.ts, client/src/pages/jobs/JobsResultsPage.test.tsx and client/src/pages/explore/universalSearch.test.tsx; live readback after deploy. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal or ranking-order change. Packet docs/plans/SEARCH-for-connector-query.md."
+    },
+    {
       "id": "SENTRY-dec3",
       "title": "Fix the recurring production errors in the Dec 3 Sentry list: a page that fails to load after a deploy reloads once, the health probes stop creating performance issues, and the scheduled-job health read uses one query",
       "row": "ROADMAP",
@@ -31051,6 +31081,30 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-company-alerts.md",
+      "syncedTo": "D-734",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-company-alerts",
+      "title": "An agent acting for a seeker cannot list, add, pause or delete watched-company alerts: the seeker-alert routes are session-only and the agent API has no company-alert route (D-443)",
+      "lane": "agent-act-company-alerts",
+      "branch": "agent/queue/agent-act-company-alerts",
+      "owns": [
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "shared/seekerAgents.ts",
+        "server/seekerAgentCompanyAlerts.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-company-alerts.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-734 CEO review (D-443, D-439, D-455, D-640, D-178, D-141, D-434, D-085): live API 475304e09 with a well-formed unknown swa_ key answers 401 This agent key is not valid on GET /api/agent/v1/requests, 401 Sign in to view your alerts on GET /api/seeker-alerts, 401 Sign in to watch a company on POST /api/seeker-alerts, 401 Sign in to change your alerts on PATCH /api/seeker-alerts/1 and 401 Sign in to remove your alerts on DELETE /api/seeker-alerts/1 (the routes check the session only), while GET /api/agent/v1/seeker-alerts, /api/agent/v1/company-alerts and /api/agent/v1/alerts answer 404 Not found. server/privateReferralRoutes.ts:1272,1281,1293,1306 are the four session-only seeker-alert routes; server/db.ts:748,753,770,778 are listSeekerAlerts (id, companyDomain, paused, notifiedAt, createdAt), createSeekerAlert (normalizeAlertDomain, savedAlerts cap via shared/alerts.ts:9,19,27, unique (userId, companyDomain) index), setSeekerAlertPaused and deleteSeekerAlert (foreign id = This alert is not in your account); server/db.ts:791 notifySeekerAlertsForCompany notifies every unpaused watcher once on work-email verification (server/privateReferralRoutes.ts:969,977). The agent surface has saved job-search /job-alerts (server/seekerAgentRoutes.ts:1223,1242,1271,1305) and no company-alert route; MCP list_my_alerts (server/mcpServer.ts:47,110-113, wired at server/_core/index.ts:552) reads watched-company alerts only; agent switches are live (wrangler.jsonc:87-89); llms.txt:67 lists the grant REST surface without company alerts. Add GET /api/agent/v1/company-alerts (any live grant; { alerts } whitelisted newest first), POST /api/agent/v1/company-alerts (draft scope; strict { companyDomain }; 201 { alert }; store 400 messages kept; duplicate/cap refused), PATCH /api/agent/v1/company-alerts/:alertId (draft scope; strict { paused: boolean }; { alert }) and DELETE /api/agent/v1/company-alerts/:alertId (draft scope; { deleted: true, id }) behind deps.enabled(), agentGuard and an explicit route limiter, through new optional deps in server/seekerAgentDeps.ts calling the same four server/db.ts functions with grant.userId; 403 AGENT_ERROR.companyAlertsScope without draft; 400 malformed input/id; 404 foreign/missing; 503 closed sentence when unavailable or unwired; one audit event per call naming only the alert id; list the routes in client/public/llms.txt and pin them in scripts/llmsTxt.test.ts; red-first server/seekerAgentCompanyAlerts.test.ts. No MCP tool, schema, migration, new scope, switch, environment key, dependency, price, money, refund, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/AGENT-ACT-company-suggestions.md",
       "syncedTo": "D-874",
       "status": "done",
@@ -32858,7 +32912,7 @@
       "syncedTo": "D-930",
       "lane": "agent-act-talent-hides",
       "branch": "agent/queue/agent-act-talent-hides",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
