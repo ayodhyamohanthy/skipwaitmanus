@@ -3528,3 +3528,80 @@ describe("SEARCH-career-stage-level-query (D-892): career-stage phrases map to t
     expect(page.sql).not.toContain("j.level = ?");
   });
 });
+
+describe("SEARCH-company-place-jobs-query (D-966): a company and a place read as the company's jobs there", () => {
+  const listed = [
+    { slug: "stripe", name: "Stripe" }, { slug: "google", name: "Google" }, { slug: "meta", name: "Meta" },
+    { slug: "openai", name: "OpenAI" }, { slug: "amazon", name: "Amazon" },
+  ];
+  const placeVocabulary = [{ locations: '["London"]', workMode: "hybrid" }];
+  const stripeRow = { ...row(91), companyId: 43, companySlug: "stripe", companyName: "Stripe", locations: '["London"]' };
+
+  it.each([
+    ["stripe london jobs", "stripe"],
+    ["stripe london careers", "stripe"],
+    ["stripe london roles", "stripe"],
+    ["london stripe jobs", "stripe"],
+    ["london stripe", "stripe"],
+    ["london stripe careers", "stripe"],
+    ["openai london jobs", "openai"],
+    ["london openai jobs", "openai"],
+    ["london google jobs", "google"],
+    ["london meta jobs", "meta"],
+    ["london amazon jobs", "amazon"],
+  ] as const)("q=%j answers splitQuery %j in London", async (q, company) => {
+    const test = fixture({ total: 43, rows: [stripeRow], vocabulary: placeVocabulary });
+    test.execute.mockResolvedValueOnce([listed, []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.splitQuery).toBe(company);
+    expect(result.splitLocation).toBe("london");
+    expect(result.total).toBe(43);
+    expect(result.jobs.map(job => job.id)).toEqual([91]);
+    expect(test.execute).toHaveBeenCalledTimes(8);
+  });
+
+  it("q=stripe london jobs answers the same catalog jobs as q=stripe&location=london", async () => {
+    const inline = fixture({ total: 43, rows: [stripeRow], vocabulary: placeVocabulary });
+    inline.execute.mockResolvedValueOnce([listed, []]);
+    const explicit = fixture({ total: 43, rows: [stripeRow], vocabulary: placeVocabulary });
+    const inlineResult = await inline.store.results(query({ q: "stripe london jobs" }));
+    const explicitResult = await explicit.store.results(query({ q: "stripe", location: "london" }));
+    expect(inlineResult.splitQuery).toBe("stripe");
+    expect(inlineResult.splitLocation).toBe("london");
+    expect(inlineResult.total).toBe(explicitResult.total);
+    expect(inlineResult.jobs.map(job => job.id)).toEqual(explicitResult.jobs.map(job => job.id));
+  });
+
+  it("q=london stripe answers the same catalog jobs as q=stripe&location=london", async () => {
+    const inline = fixture({ total: 43, rows: [stripeRow], vocabulary: placeVocabulary });
+    inline.execute.mockResolvedValueOnce([listed, []]);
+    const explicit = fixture({ total: 43, rows: [stripeRow], vocabulary: placeVocabulary });
+    const inlineResult = await inline.store.results(query({ q: "london stripe" }));
+    const explicitResult = await explicit.store.results(query({ q: "stripe", location: "london" }));
+    expect(inlineResult.splitQuery).toBe("stripe");
+    expect(inlineResult.splitLocation).toBe("london");
+    expect(inlineResult.total).toBe(explicitResult.total);
+    expect(inlineResult.jobs.map(job => job.id)).toEqual(explicitResult.jobs.map(job => job.id));
+  });
+
+  it("keeps q=stripe london unchanged as the company's jobs in London", async () => {
+    const test = fixture({ total: 43, rows: [stripeRow], vocabulary: placeVocabulary });
+    test.execute.mockResolvedValueOnce([[], []]);
+    const result = await test.store.results(query({ q: "stripe london" }));
+    expect(result.splitQuery).toBe("stripe");
+    expect(result.splitLocation).toBe("london");
+    expect(result.total).toBe(43);
+    expect(test.execute).toHaveBeenCalledTimes(8);
+  });
+
+  it.each([
+    ["google careers", "Google", "google"],
+    ["stripe careers", "Stripe", "stripe"],
+  ] as const)("q=%j stays a company query with no place split", async (q, companyName, slug) => {
+    const test = companySearchFixture({ checks: [[], [companyName]] });
+    test.execute.mockResolvedValueOnce([[{ slug, name: companyName }], []]);
+    const result = await test.store.results(query({ q }));
+    expect(result.splitQuery).toBeUndefined();
+    expect(result.splitLocation).toBeUndefined();
+  });
+});
