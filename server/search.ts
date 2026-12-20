@@ -775,6 +775,26 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   let inline = whole.length === 0 && split ? split : null;
   let searchText = inline ? inline.query : query;
   let effectiveLocation = inline ? typedPlace(query, inline.location) : location;
+  // D-843: "jobs at sofi", "careers at snyk" — a company name that is also a place alias is the company,
+  // not a place, when the query is a company-search word plus "at" plus a listed company. "jobs in
+  // phoenix" keeps the place reading.
+  if (split && matched.length === 0 && !queryHasJobTitleWords(query)) {
+    const stripped = stripCompanySearchWord(query);
+    if (stripped) {
+      const strippedMatched = matchedFor(stripped.query);
+      const wordInName = strippedMatched.some(company => {
+        const nameWords = normalizeCompanyName(company.name).split(" ");
+        return stripped.words.some(word => nameWords.includes(word));
+      });
+      if (strippedMatched.length > 0 && !wordInName) {
+        matched = strippedMatched;
+        searchText = stripped.query;
+        inline = null;
+        effectiveLocation = location;
+        split = null;
+      }
+    }
+  }
   // D-813: "remote in india", "remote jobs in india", "remote engineer in india" — a leading "remote"
   // (optionally with a job-search word) plus "in <place>" or a trailing place is the Remote work mode in
   // that place. D-833: "bengaluru remote jobs", "new york remote openings" — the place-first order is

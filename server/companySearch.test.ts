@@ -94,6 +94,20 @@ describe("stripCompanySearchWord (SEARCH-company-careers-query, D-765)", () => {
   it.each(["stripe", "jobs", "careers", "Remote roles", "stripe roles", "software engineer", "  ", "careers at"])("leaves %j unchanged", query => {
     expect(stripCompanySearchWord(query)).toBeNull();
   });
+
+  it.each([
+    ["openings at stripe", "stripe", ["openings"]],
+    ["hiring at stripe", "stripe", ["hiring"]],
+    ["vacancies at stripe", "stripe", ["vacancies"]],
+    ["positions at stripe", "stripe", ["positions"]],
+    ["Openings at SoFi", "SoFi", ["openings"]],
+  ] as const)("D-843: strips the leading company-search word from %j", (query, expected, words) => {
+    expect(stripCompanySearchWord(query)).toEqual({ query: expected, words });
+  });
+
+  it.each(["openings at", "hiring at", "vacancies at", "positions at"])("D-843: leaves %j unchanged", query => {
+    expect(stripCompanySearchWord(query)).toBeNull();
+  });
 });
 
 describe("searchCompaniesForgiving (SEARCH-company-typos, D-498)", () => {
