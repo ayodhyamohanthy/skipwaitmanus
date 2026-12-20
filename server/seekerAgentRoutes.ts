@@ -16,14 +16,28 @@ import { z } from "zod";
 import { bandedAskQuoteSchema, type BandedAskQuote } from "../shared/acceptedAskCost";
 import {
   OPEN_TO_REFERRALS_ENABLED,
+  openReferralConsentInputSchema,
   openReferralDecisionInputSchema,
   openReferralDecisionResultSchema,
   openReferralSeekerInboxSchema,
+  type OpenReferralConsentInput,
   type OpenReferralDecisionInput,
   type OpenReferralDecisionResult,
   type OpenReferralSeekerInbox,
 } from "../shared/openToReferrals";
+import {
+  openReferralOptionsQuerySchema,
+  openReferralOptionsSchema,
+  openReferralPreviewInputSchema,
+  openReferralPreviewSchema,
+  openReferralSeekerStateSchema,
+  type OpenReferralOptions,
+  type OpenReferralPreview,
+  type OpenReferralPreviewInput,
+  type OpenReferralSeekerState,
+} from "../shared/openReferralSeeker";
 import { OpenReferralInterestError } from "./openToReferralsInterest";
+import { OpenReferralsError, type OpenReferralOptionsQuery } from "./openToReferralsStore";
 import { BlockCheckUnavailableError, getBlockedRequestIds as defaultGetBlockedRequestIds, type BlockEntry, type BlockResult } from "./blocksRoutes";
 import { isReferralProgressUpdateStatus, REFERRED_DEADLINE_ENABLED, type ReferralProgressUpdateStatus } from "../shared/referral";
 import { normalizeReferenceId, REFERENCE_ID_ERROR } from "../shared/referenceId";
@@ -573,6 +587,21 @@ export type SeekerAgentRouteDeps = {
     save: (userId: number, patch: Partial<AccountPreferences>) => Promise<AccountPreferences>;
     getLanguage: (userId: number) => Promise<LanguageCode | null>;
     saveLanguage: (userId: number, code: LanguageCode | null) => Promise<void>;
+  };
+  /**
+   * D-443 (2), D-905 (AGENT-ACT-open-referrals): the person's own Open to
+   * referrals consent store (`createOpenReferralStore`), always on the grant
+   * owner's user id; the canonical-person scope, idempotent replay, selection
+   * validation and immediate revocation stay single-sourced. Optional so an
+   * older caller answers 503 until wired; `enabled` defaults to
+   * OPEN_TO_REFERRALS_ENABLED.
+   */
+  openReferrals?: {
+    enabled?: () => boolean;
+    state: (userId: number) => Promise<OpenReferralSeekerState>;
+    options: (input: { userId: number; query: OpenReferralOptionsQuery }) => Promise<OpenReferralOptions>;
+    preview: (userId: number, input: OpenReferralPreviewInput) => Promise<OpenReferralPreview>;
+    consent: (userId: number, input: OpenReferralConsentInput) => Promise<OpenReferralSeekerState>;
   };
   now?: () => number;
 };
@@ -1575,6 +1604,135 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
       const denied = error instanceof OpenReferralInterestError && error.code !== "storage_unavailable";
       event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action, outcome: denied ? "denied" : "failure", detail: `interest ${ref}` });
       return interestError(res, error);
+    }
+  });
+
+  // ---- D-443 (2), D-905 (AGENT-ACT-open-referrals): the grant owner's own Open to referrals consent ----
+  // Same store the person's /api/open-referrals/seeker/* routes call: canonical-person scope,
+  // idempotent replay on idempotencyKey, own-employer and selection validation, and immediate
+  // revocation stay single-sourced. Any live grant reads state, options and the exact ceiling
+  // preview; granting or revoking needs the `send` scope and the `settings` source only (an
+  // agent-requested change is the person's settings decision, never the post-request prompt).
+  // Off (either switch) answers 404 before identity, body or store work. The audit detail names
+  // only the consent boolean, company and role-pair counts or the error code.
+  const openReferralsConsentOn = () => deps.openReferrals?.enabled?.() ?? OPEN_TO_REFERRALS_ENABLED;
+  const openReferralsLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const OPEN_REFERRALS_INVALID = { code: "invalid_request", error: "Check your choices and try again." } as const;
+  const openReferralsRolePairs = (targets: readonly { roleIds: readonly number[] }[]) =>
+    targets.reduce((total, target) => total + target.roleIds.length, 0);
+  const openReferralsError = (res: Response, error: unknown): Response => {
+    if (error instanceof OpenReferralsError) {
+      if (error.code === "storage_unavailable") return noStore(res).status(503).json({ code: error.code, error: AGENT_ERROR.interestUnavailable });
+      if (error.code === "identity_unavailable") return noStore(res).status(403).json({ code: error.code, error: error.message });
+      if (error.code === "consent_conflict" || error.code === "selection_unavailable" || error.code === "own_employer") {
+        return noStore(res).status(409).json({ code: error.code, error: error.message });
+      }
+      if (error.code === "company_unavailable") return noStore(res).status(404).json({ code: error.code, error: error.message });
+    }
+    return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+  };
+  const openReferralsFailureDetail = (error: unknown) => (error instanceof OpenReferralsError ? error.code : "storage_unavailable");
+
+  app.get("/api/agent/v1/open-referrals", openReferralsLimit, async (req, res) => {
+    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.open_referrals_state");
+    if (!grant) return;
+    if (!deps.openReferrals) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_state", outcome: "failure", detail: "storage_unavailable" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    }
+    try {
+      const state = openReferralSeekerStateSchema.parse(await deps.openReferrals.state(grant.userId));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_state", outcome: "success", detail: `consent ${state.consent}` });
+      return noStore(res).json(state);
+    } catch (error) {
+      const denied = error instanceof OpenReferralsError && error.code !== "storage_unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_state", outcome: denied ? "denied" : "failure", detail: openReferralsFailureDetail(error) });
+      return openReferralsError(res, error);
+    }
+  });
+
+  app.get("/api/agent/v1/open-referrals/options", openReferralsLimit, async (req, res) => {
+    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.open_referrals_options");
+    if (!grant) return;
+    const parsed = openReferralOptionsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_options", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json(OPEN_REFERRALS_INVALID);
+    }
+    if (!deps.openReferrals) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_options", outcome: "failure", detail: "storage_unavailable" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    }
+    try {
+      const options = openReferralOptionsSchema.parse(await deps.openReferrals.options({ userId: grant.userId, query: parsed.data }));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_options", outcome: "success", detail: `companies ${options.companies.length} roles ${options.roles.length}` });
+      return noStore(res).json(options);
+    } catch (error) {
+      const denied = error instanceof OpenReferralsError && error.code !== "storage_unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_options", outcome: denied ? "denied" : "failure", detail: openReferralsFailureDetail(error) });
+      return openReferralsError(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/open-referrals/preview", openReferralsLimit, async (req, res) => {
+    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.open_referrals_preview");
+    if (!grant) return;
+    const parsed = openReferralPreviewInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_preview", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json(OPEN_REFERRALS_INVALID);
+    }
+    if (!deps.openReferrals) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_preview", outcome: "failure", detail: "storage_unavailable" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    }
+    try {
+      const preview = openReferralPreviewSchema.parse(await deps.openReferrals.preview(grant.userId, parsed.data));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_preview", outcome: "success", detail: `companies ${parsed.data.targets.length} roles ${openReferralsRolePairs(parsed.data.targets)}` });
+      return noStore(res).json(preview);
+    } catch (error) {
+      const denied = error instanceof OpenReferralsError && error.code !== "storage_unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_preview", outcome: denied ? "denied" : "failure", detail: openReferralsFailureDetail(error) });
+      return openReferralsError(res, error);
+    }
+  });
+
+  app.post("/api/agent/v1/open-referrals/consent", openReferralsLimit, async (req, res) => {
+    if (!deps.enabled() || !openReferralsConsentOn()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.open_referrals_consent");
+    if (!grant) return;
+    if (!grant.canSend) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: "denied", detail: AGENT_ERROR.openReferralsScope });
+      return noStore(res).status(403).json({ error: AGENT_ERROR.openReferralsScope });
+    }
+    const parsed = openReferralConsentInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: "denied", detail: "invalid input" });
+      return noStore(res).status(400).json(OPEN_REFERRALS_INVALID);
+    }
+    const input = parsed.data;
+    if (input.source !== "settings") {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: "denied", detail: "after_request source" });
+      return noStore(res).status(400).json({ code: "invalid_request", error: "An agent can change Open to referrals only from your settings." });
+    }
+    const counts = input.consent
+      ? `companies ${input.targets.length} roles ${openReferralsRolePairs(input.targets)}`
+      : "companies 0 roles 0";
+    if (!deps.openReferrals) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: "failure", detail: "storage_unavailable" });
+      return noStore(res).status(503).json({ error: AGENT_ERROR.interestUnavailable });
+    }
+    try {
+      const state = openReferralSeekerStateSchema.parse(await deps.openReferrals.consent(grant.userId, input));
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: "success", detail: `consent ${input.consent} ${counts}` });
+      return noStore(res).json(state);
+    } catch (error) {
+      const denied = error instanceof OpenReferralsError && error.code !== "storage_unavailable";
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.open_referrals_consent", outcome: denied ? "denied" : "failure", detail: openReferralsFailureDetail(error) });
+      return openReferralsError(res, error);
     }
   });
 
