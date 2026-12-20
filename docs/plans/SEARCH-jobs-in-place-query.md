@@ -98,4 +98,4 @@ No other files are in this row. Shares `shared/jobsResults.ts`, `shared/search.t
 
 ## Status
 
-- SEARCH-jobs-in-place-query: todo — registered by CEO review (D-795), 2026-12-20.
+- SEARCH-jobs-in-place-query: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 099c — 2026-12-20 — branch agent/queue/search-jobs-in-place-query.
