@@ -5,7 +5,7 @@
 | Task / tier | `SEARCH-common-word-place-split` / Tier 2 |
 | Lane / branch | `search-common-word-place-split` / `agent/queue/search-common-word-place-split` |
 | Packet | `docs/plans/SEARCH-common-word-place-split.md` |
-| Checked | main `4260c8921` (live API `4834fab27`, web `e2f7ca72c`, read 2026-12-20), D-826 |
+| Checked | main `4260c8921` (live API `4834fab27`, web `e2f7ca72c`, read 2026-12-20), D-829 |
 | Depends on | none (shares `server/locationSearch.ts` and its tests with the open `SEARCH-new-grad-query` row, D-810) |
 
 ## Why
@@ -111,7 +111,7 @@ query shapes.
     `{ query: "social media", location: "india" }`, "data center remote" →
     `{ query: "data center", location: "remote" }`, "Engineer in Bengaluru", "engineer Raleigh"),
     the D-758/D-789/D-810 guards and every D-756/D-762/D-778/D-793 suggestion unchanged.
-- **`server/locationSearch.test.ts`** (red first): a D-826 block pinning `splitTrailingLocation`
+- **`server/locationSearch.test.ts`** (red first): a D-829 block pinning `splitTrailingLocation`
   null for "social media", "data center", "dev ops", "fine art", "paid media", "digital media",
   "contact center", "ml ops", "people ops", "corporate law", "react mobile", "apple ios"; controls
   "social media in india" → `{ query: "social media", location: "india" }`, "data center remote" →
@@ -204,4 +204,4 @@ identity, privacy, legal or ranking-order change.
 
 ## Status
 
-- SEARCH-common-word-place-split: todo — registered by CEO review (D-826), 2026-12-20.
+- SEARCH-common-word-place-split: todo — registered by CEO review (D-829), 2026-12-20.

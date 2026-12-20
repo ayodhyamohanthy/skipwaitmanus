@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadGazetteer, type GazetteerIndex } from "./gazetteer";
-import { findLocationSuggestions, splitTrailingLocation } from "./locationSearch";
+import { findLocationSuggestions, splitLeadingLocation, splitTrailingLocation } from "./locationSearch";
 
 let index: GazetteerIndex;
 beforeAll(async () => { index = await loadGazetteer(); }, 60_000);
@@ -225,5 +225,38 @@ describe("worldwide location lookup", () => {
     ["engineer in czech", null],
   ] as const)("D-804: splits an everyday country name as a trailing place, and keeps today's splits: %s", async (phrase, expected) => {
     expect(await splitTrailingLocation(phrase, index)).toEqual(expected);
+  });
+});
+
+describe("SEARCH-leading-place-query (D-815): a leading place plus role words splits into the Location filter", () => {
+  it.each([
+    ["london engineer", { query: "engineer", location: "london" }],
+    ["Bengaluru software engineer", { query: "software engineer", location: "bengaluru" }],
+    ["new york engineer", { query: "engineer", location: "new york" }],
+    ["india designer", { query: "designer", location: "india" }],
+    ["san francisco engineer", { query: "engineer", location: "san francisco" }],
+    ["london engineer jobs", { query: "engineer jobs", location: "london" }],
+    ["uk engineer", { query: "engineer", location: "uk" }],
+    ["united states of america engineer", { query: "engineer", location: "united states of america" }],
+  ] as const)("splits the leading place in %j", async (phrase, expected) => {
+    expect(await splitLeadingLocation(phrase, index)).toEqual(expected);
+  });
+
+  it.each([
+    "engineer in london",
+    "engineer london",
+    "remote engineer",
+    "remote in india",
+    "London Stock Exchange",
+    "jobs in bengaluru",
+    "bengaluru jobs",
+    "part time",
+    "hybrid engineer",
+    "onsite engineer",
+    "in london engineer",
+    "engineer",
+    "london",
+  ])("keeps %j unchanged", async phrase => {
+    expect(await splitLeadingLocation(phrase, index)).toBeNull();
   });
 });

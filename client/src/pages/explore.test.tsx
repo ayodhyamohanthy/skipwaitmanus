@@ -819,6 +819,18 @@ describe("Goal redesign of the find surfaces", () => {
     expect(claim.getAttribute("href")).toBe("/company/claim");
   });
 
+  // COMPANY-claim-referrer-path (D-825): an employee who wants to give referrals
+  // finds the work-email referrer path beside the claim link, not only at the bottom.
+  it("the door offers the referrer path beside the claim link", async () => {
+    stubDirectory();
+    vi.stubEnv("VITE_COMPANY_CLAIM", "true");
+    renderWithQuery(<ExploreCompany />);
+    const claim = await screen.findByRole("link", { name: "Claim this company" });
+    expect(claim.getAttribute("href")).toBe("/company/claim");
+    const referrer = screen.getByRole("link", { name: "Work at Wipro? Verify your work email" });
+    expect(referrer.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
+  });
+
   // N2 (PR #1161 re-review): the goal line held only a company name when it got
   // `truncate`; at 390 any name longer than about six characters lost its end.
   // The browser measurement lives in the row's captures; this pins the fix.
