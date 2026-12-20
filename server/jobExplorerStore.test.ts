@@ -1049,6 +1049,57 @@ describe("JOBS-company-careers-query (D-771): a company name plus careers or job
     expect(page.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
   });
 
+  it.each([
+    ["stripe job", "Stripe", "stripe"],
+    ["stripe job openings", "Stripe", "stripe"],
+    ["google job", "Google", "google"],
+    ["google job openings", "Google", "google"],
+    ["jobs for stripe", "Stripe", "stripe"],
+  ] as const)("D-870: %j searches %j so the company's own jobs lead, newest first", async (typed, companyName, company) => {
+    const test = companySearchFixture({ checks: [[], [companyName]] });
+    test.execute.mockResolvedValueOnce([[{ slug: company, name: companyName }], []]);
+    const result = await test.store.results(query({ q: typed }));
+    expect(result.total).toBe(1);
+    const wholeCheck = render(test.execute.mock.calls[1]![0] as SQL);
+    expect(wholeCheck.params).toContain(`${typed.toLowerCase()}%`);
+    const strippedCheck = render(test.execute.mock.calls[2]![0] as SQL);
+    expect(strippedCheck.params).toContain(`${company}%`);
+    const summary = render(test.execute.mock.calls[3]![0] as SQL);
+    expect(summary.params).toContain(`${company}%`);
+    expect(summary.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
+    const page = render(test.execute.mock.calls[8]![0] as SQL);
+    expect(page.params).toContain(`${company}%`);
+    expect(page.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
+  });
+
+  it.each([
+    ["work at stripe", "Stripe", "stripe"],
+    ["working at stripe", "Stripe", "stripe"],
+  ] as const)("D-870: %j searches %j so the company's own jobs lead, newest first", async (typed, companyName, company) => {
+    const test = companySearchFixture({ checks: [[], [companyName]] });
+    await test.store.results(query({ q: typed }));
+    expect(test.execute).toHaveBeenCalledTimes(8);
+    const wholeCheck = render(test.execute.mock.calls[0]![0] as SQL);
+    expect(wholeCheck.params).toContain(`${typed.toLowerCase()}%`);
+    const strippedCheck = render(test.execute.mock.calls[1]![0] as SQL);
+    expect(strippedCheck.params).toContain(`${company}%`);
+    const summary = render(test.execute.mock.calls[2]![0] as SQL);
+    expect(summary.params).toContain(`${company}%`);
+    expect(summary.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
+    const page = render(test.execute.mock.calls[7]![0] as SQL);
+    expect(page.params).toContain(`${company}%`);
+    expect(page.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
+  });
+
+  it("D-870: never strips a leading work word that is part of a company's own name", async () => {
+    const test = companySearchFixture({ checks: [[], ["Stripe Work"]] });
+    await test.store.results(query({ q: "work at stripe" }));
+    expect(test.execute).toHaveBeenCalledTimes(8);
+    const summary = render(test.execute.mock.calls[2]![0] as SQL);
+    expect(summary.params).toContain("work at stripe%");
+    expect(summary.params).not.toContain("stripe%");
+  });
+
   it("a company whose own name contains jobs or careers still matches the whole query", async () => {
     const test = companySearchFixture({ checks: [["Stripe Jobs"]] });
     test.execute.mockResolvedValueOnce([[{ slug: "stripe-jobs", name: "Stripe Jobs" }], []]);
@@ -1239,6 +1290,50 @@ describe("SEARCH-jobs-at-company-place-alias (D-843): jobs at <company> when the
     expect(summary.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
     const page = render(test.execute.mock.calls[10]![0] as SQL);
     expect(page.sql).toContain("ORDER BY (LOWER(c.name) LIKE ?) DESC, j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
+    expect(page.params).toContain(`${company}%`);
+  });
+
+  it.each([
+    ["jobs for sofi", "SoFi", "sofi"],
+    ["jobs for google", "Google", "google"],
+  ] as const)("D-870: %j searches %j so the company's own jobs lead, not the place alias", async (typed, companyName, company) => {
+    const test = companySearchFixture({
+      checks: [[], [companyName], [], [companyName]],
+      listed: [{ slug: company, name: companyName }],
+      listedAfter: 2,
+      total: 67,
+      places: companyPlaceResolver,
+    });
+    const result = await test.store.results(query({ q: typed }));
+    expect(result.total).toBe(67);
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    const summary = render(test.execute.mock.calls[5]![0] as SQL);
+    expect(summary.params).toContain(`${company}%`);
+    expect(summary.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
+    const page = render(test.execute.mock.calls[10]![0] as SQL);
+    expect(page.params).toContain(`${company}%`);
+  });
+
+  it.each([
+    ["work at sofi", "SoFi", "sofi"],
+    ["working at sofi", "SoFi", "sofi"],
+    ["work at google", "Google", "google"],
+    ["working at google", "Google", "google"],
+  ] as const)("D-870: %j searches %j so the company's own jobs lead, not the place alias", async (typed, companyName, company) => {
+    const test = companySearchFixture({
+      checks: [[], [companyName], [], [companyName]],
+      total: 67,
+      places: companyPlaceResolver,
+    });
+    const result = await test.store.results(query({ q: typed }));
+    expect(result.total).toBe(67);
+    expect(result.splitLocation).toBeUndefined();
+    expect(result.splitQuery).toBeUndefined();
+    const summary = render(test.execute.mock.calls[4]![0] as SQL);
+    expect(summary.params).toContain(`${company}%`);
+    expect(summary.params.some(value => typeof value === "string" && value.toLowerCase().includes(typed.toLowerCase()))).toBe(false);
+    const page = render(test.execute.mock.calls[9]![0] as SQL);
     expect(page.params).toContain(`${company}%`);
   });
 
@@ -1968,7 +2063,7 @@ describe("SEARCH-role-jobs-query (D-783): job-search words beside a role", () =>
     expect(statements.slice(1).every(statement => !statement.params.some(param => /jobs/i.test(String(param))))).toBe(true);
   });
 
-  it.each(["engineer roles", "engineer job", "engineer positions", "engineer vacancies", "data analyst jobs", "nurse jobs"])(
+  it.each(["engineer roles", "engineer job", "engineer positions", "engineer vacancies", "data analyst jobs", "nurse jobs", "jobs for software engineer"])(
     "strips the job word from %j", async q => {
       const test = fixture({ total: 3 });
       test.execute.mockResolvedValueOnce(listedCompanies(listed));

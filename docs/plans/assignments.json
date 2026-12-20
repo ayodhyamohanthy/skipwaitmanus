@@ -31281,7 +31281,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-company-work-phrases.md",
       "syncedTo": "D-870",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
